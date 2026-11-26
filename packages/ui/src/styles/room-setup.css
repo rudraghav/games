@@ -269,6 +269,59 @@
     margin: 0;
   }
 
+  /*
+   * A big lobby on a phone (more than ten seats, 600px and narrower): one short
+   * row per seat. The name wraps whole, the status sits beside it when there is
+   * room, and a host's bot controls open from one 44px "Change" button.
+   */
+  .lobby-seats[data-dense] {
+    gap: var(--space-1);
+  }
+  .lobby-seats[data-crowded][data-dense] .seat {
+    /* The 44px Change button sets the row height; text rows match it. */
+    padding: 0 0 0 var(--space-2);
+    gap: var(--space-2);
+    min-height: 44px;
+    border-radius: var(--radius-control);
+  }
+  .lobby-seats[data-crowded][data-dense] .seat--empty {
+    padding-block: var(--space-1);
+  }
+  .lobby-seats[data-dense] .seat .avatar,
+  .lobby-seats[data-dense] .empty-avatar {
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
+  }
+  .lobby-seats[data-dense] .seat-copy {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-2);
+  }
+  .lobby-seats[data-dense] .seat-copy strong {
+    flex: 0 1 auto;
+    max-width: 100%;
+    white-space: normal;
+  }
+  .lobby-seats[data-dense] .seat-copy strong,
+  .lobby-seats[data-dense] .seat-copy > span {
+    margin-top: 0;
+    line-height: 1.3;
+  }
+  .lobby-seats[data-dense] .seat .seat-kind {
+    padding-block: 1px;
+  }
+  .lobby-seats[data-dense] .seat:has(.bot-seat-controls) > .seat-action {
+    flex: 1 1 100%;
+    display: flex;
+    justify-content: flex-end;
+    padding-bottom: var(--space-1);
+  }
+  .bot-seat-collapse {
+    transform: rotate(180deg);
+  }
+
   /* Lobby: a bot's level, rename and remove controls. */
   .seat:has(.bot-seat-controls),
   .seat:has(.bot-rename) {

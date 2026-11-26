@@ -8,6 +8,7 @@ import { BotSeat } from './BotSeat';
 import { InvitePanel } from './InvitePanel';
 import { adultsOnly } from '@/shared/adults-only';
 import { isQuizSettings, quizSummary } from '@/shared/quiz-settings';
+import { useMediaQuery } from '@/shared/use-media-query';
 
 interface LobbyProps {
   room: Room;
@@ -87,6 +88,10 @@ export function Lobby({
   // A big table (up to 20 seats) puts Ready and Start above its long seat list.
   const crowded = room.capacity > 10;
   const controlsFirst = rematch || crowded;
+  // On a phone a big table is a dense list: one short row per seat, names whole,
+  // and a host's bot controls one tap away behind "Change <name>".
+  const phone = useMediaQuery('(max-width: 600px)');
+  const dense = crowded && phone;
   return (
     <section className="lobby" data-rematch={rematch || undefined}>
       <div className="lobby-body">
@@ -126,7 +131,11 @@ export function Lobby({
             </Button>
           ) : null}
         </div>
-        <div className="lobby-seats" data-crowded={crowded || undefined}>
+        <div
+          className="lobby-seats"
+          data-crowded={crowded || undefined}
+          data-dense={dense || undefined}
+        >
           {Array.from({ length: room.capacity }, (_, i) => {
             const member = seated[i];
             if (member?.isBot)
@@ -136,6 +145,7 @@ export function Lobby({
                   bot={member}
                   others={room.members.filter((m) => m.id !== member.id).map((m) => m.name)}
                   editable={host}
+                  dense={dense}
                   pending={pending}
                   onUpdate={updateBot ? (change) => updateBot(member.id, change) : undefined}
                   onRemove={host && removeBot ? () => removeBot(member.id) : undefined}
@@ -146,6 +156,7 @@ export function Lobby({
                 key={member?.id || i}
                 name={member?.name}
                 nameLayout="wrap"
+                compact={dense}
                 you={member?.id === selfId}
                 avatar={member?.avatar}
                 frame={member?.frame}

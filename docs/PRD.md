@@ -177,6 +177,18 @@ licensed online implementation. No timers, real-money features, public matchmaki
 new identities or hidden-state exposure are added. Source details and per-ticket
 acceptance are retained in `evidence/audit-fixes-2026-11-02/README.md`.
 
+## Big-screen host mode (26 November 2026)
+
+Any member of a multiplayer room can open **Open big screen** (Room options, new
+tab) to put the game on a TV or laptop while everyone plays on their phones. The
+screen shows the join link and code very large in the lobby and small in a
+corner during play, follows the table live, has no game controls, and carries
+only what a non-seated watcher may see (never the opener's own hand, ticket,
+dice or answer; the 18+ hold applies). Dedicated layouts: Quiz night, Housie,
+the prompt games (Most Likely, Hot Seat, Spill or Chill, Truth or Dare); every
+other game gets a generic layout with seats, scores, the last move and its table
+read-only. A 20-seat lobby on a phone is a dense one-row-per-seat list.
+
 ## Parlour games (26 November 2026)
 
 Housie (Tambola), Liar's Dice, Bluff (Cheat) and Truth or Dare extend the

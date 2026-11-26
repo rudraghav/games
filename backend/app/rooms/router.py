@@ -37,6 +37,7 @@ from app.rooms.schemas import (
     SantaLinks,
     SantaReveal,
     SavedReadingView,
+    ScreenView,
     UpdateBot,
     UsernameInput,
 )
@@ -139,6 +140,12 @@ def lookup(invite: str, actor: Actor, svc: Service) -> RoomLookup:
 @router.get("/rooms/{room_id}", response_model=RoomView)
 def get(room_id: str, actor: Actor, svc: Service) -> RoomView:
     return svc.get(actor, room_id)
+
+
+@router.get("/rooms/{room_id}/screen", response_model=ScreenView)
+def screen(room_id: str, actor: Actor, svc: Service) -> ScreenView:
+    """The room for a shared screen: public state only, for members."""
+    return svc.screen(actor, room_id)
 
 
 @router.post("/rooms/{room_id}/heartbeat", response_model=RoomView)

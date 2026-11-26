@@ -170,6 +170,23 @@ export function mapRoom(wire: Wire['RoomView']) {
   };
 }
 
+/**
+ * A shared screen's room (`GET /v1/rooms/{id}/screen`): public state only. It
+ * has no chat, invite token, invitations or bot schedule, and its table is the
+ * projection for a viewer with no seat. Mapped to the room shape so the same
+ * read-only table components can draw it.
+ */
+export function mapScreen(wire: Wire['ScreenView']) {
+  return mapRoom({
+    ...wire,
+    messages: [],
+    invite_token: null,
+    pending_invites: [],
+    bot_pending: false,
+    bot_due_at: null,
+  });
+}
+
 /** A player's own profile. Only they ever receive their username this way. */
 export function mapProfile(wire: Wire['OwnProfileView']) {
   const profile = profileGate.parse(wire);

@@ -89,10 +89,11 @@ from app.rooms.schemas import (
     SantaLinks,
     SantaReveal,
     SavedReadingView,
+    ScreenView,
     UpdateBot,
     clean_username,
 )
-from app.rooms.views import bot_level, room_view
+from app.rooms.views import bot_level, room_view, screen_view
 from app.settings import settings
 
 
@@ -548,6 +549,15 @@ class RoomService:
     def get(self, actor: Identity, room_id: str) -> RoomView:
         with self.session.begin():
             return room_view(self.repo, self._room(room_id, actor), actor.id, self.cipher)
+
+    def screen(self, actor: Identity, room_id: str) -> ScreenView:
+        """A member's shared-screen read: public state only, no side effects.
+
+        It does not renew the member's presence, so a screen left open on a TV
+        never keeps a player who walked away "connected".
+        """
+        with self.session.begin():
+            return screen_view(self.repo, self._room(room_id, actor), actor.id)
 
     def heartbeat(self, actor: Identity, room_id: str) -> RoomView:
         with self.session.begin():

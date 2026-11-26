@@ -354,6 +354,39 @@ configure, redacted joiner view through a burning-building round, refused move,
 idempotent confirmation, full view after, friendly rooms untouched) and
 `test_migrations.py` (upgrade and downgrade of `5b8e2d0c41f7`).
 
+## Shared screen (big-screen host mode)
+
+`GET /v1/rooms/{id}/screen` returns a `ScreenView`: the room as a TV or laptop
+everyone can see shows it. Any active human member may read it (404 for
+outsiders and members who left, 401 signed out); it has no side effects and no
+rate limit, like `GET /v1/rooms/{id}`.
+
+- The table is `screen_table(game_id, state)` in `views.py`: the engine's own
+  projection for `SCREEN_VIEWER` ("shared-screen", never a UUID, so never a
+  seat) with `actions` and `hand` emptied. Every engine already projects a
+  viewer without a seat as a watcher (the "outsider"/"nobody" views each game
+  tests), so the member who opens the screen gets none of their own hand,
+  ticket, dice, vote or answer, even while seated.
+- Unlike `room_view`, the screen carries the table and the public timeline
+  (`activity`, `last_action`) for any member, including a late arrival waiting
+  for the next seat: it is what everyone around the table can see.
+- Left out: chat, the invite token, pending invitations and the bot schedule.
+  Reading it does not renew presence, so a screen left on does not keep its
+  member "connected", and it never drives bots.
+- The 18+ hold applies to the member who asks, exactly as in `room_view`
+  (`adult_confirmation_required` and the redacted projection).
+
+Proof: `tests/test_screen.py` plays a real match for every registered game at
+its smallest and largest room (capped at 20) and checks at every step that every
+value on the screen is also in every seated player's view (common knowledge),
+that no `deck`, `seed` or `bag` key appears, that cards held in hand stay off it
+until a showdown, and the Quiz night, Housie and Liar's Dice specifics (no pick
+before a reveal, no ticket or marks, no dice). Documented viewer-relative values
+(the screen's own empty seat: "not blind", "0 own points") are listed there.
+`tests/test_screen_rooms.py` covers the HTTP side: outsiders, a lobby with no
+invite token or chat, presence untouched, every multiplayer game mid-match with
+bots, solo rooms, a quiz answered by two people and the 18+ hold.
+
 ## Private saved Tarot archive
 
 Generation uses a180-second saved lease around the bounded provider request.

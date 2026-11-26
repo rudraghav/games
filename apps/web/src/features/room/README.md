@@ -115,6 +115,42 @@ than ten seats renders its Ready / Start controls before the seat list and marks
 `.lobby-seats[data-crowded]` for tighter seats. A Quiz night lobby shows
 `quizSummary` instead of one chip per setting.
 
+On a phone (600px and narrower) a crowded lobby is dense (`data-dense`): `Seat`
+and `BotSeat` render `compact`, each row is 44px with the whole name, and for the
+host `BotSeat dense` shows the level as a badge with one **Change <name>**
+button that opens the level select, Rename and Remove plus **Done changing
+<name>** (focus returns to Change). Every seat is still one element in
+`.lobby-seats`.
+
+## Big screen (`screen/`)
+
+`/games/[gameId]/rooms/[id]/screen` renders `screen/BigScreen`. Room options
+offers **Open big screen** (a new-tab link, multiplayer rooms only) for every
+member. The page is its own full-viewport shell, not `RoomScreen`.
+
+- `useRoomScreen` reads `api.screen(id)` (`GET /v1/rooms/{id}/screen`, cached
+  under `keys.screen`), subscribes to the room's realtime channel and polls every
+  3s without it (15s with it). It sends no heartbeat and drives no bots.
+- `mapScreen` (api-client) maps the `ScreenView` to the `Room` shape with empty
+  chat, no invite token and no bot schedule, so table components can draw it.
+- `screen-layout.ts` chooses `lobby`, `quiz`, `housie`, `party`,
+  `truth-or-dare` or `generic` by family and never throws; an unknown game is
+  generic. `showsReadOnlyTable` lists the families whose table can draw a
+  watcher (not Tarot, Secret Santa, Shithead or the dedicated layouts).
+- `GenericScreen` draws the turn (`turnState` with no seat), the seats, the last
+  move (`latestMove`) and the table inside an `inert` section and an error
+  boundary, with `selfId=""` and no action handler.
+- Header: room and game names, Live/Updating, **Full screen** (only where the
+  Fullscreen API exists) and **Exit big screen**. The join line is in the lobby
+  body, then small in the bottom corner.
+- An 18+ room the member has not confirmed shows a line to confirm in the room.
+
+Unit coverage: `tests/big-screen.test.tsx` (routing, proxy allowlist, layout
+choice, unknown games, every game's real watcher projection from
+`stories/generated/screens.ts`, quiz/housie/lobby content). Browser:
+`tests/browser/big-screen.spec.ts`. Regenerate the screen fixtures with
+`scripts/export_screen_fixtures.py`; `check_contracts.py` checks them.
+
 ## Lobby: bots, invite panel and short links
 
 `Lobby.tsx` composes `BotSeat`, `InvitePanel` and `InviteByUsername`.

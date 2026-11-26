@@ -18,6 +18,7 @@ request and saved public reveals agree across all seats after refresh.
 - `/`: public, server-rendered lounge with 30 multiplayer games, Pop Tarot, Roulette, Slots and Secret Santa; search/category/group-size discovery, create/join and member-only room shortcuts.
 - `/games/[gameId]`: public game introduction, rules and play choices; opening or refreshing it never starts a session.
 - `/games/[gameId]/rooms/[id]`: authenticated membership-only multiplayer lobby, live table, results and room chat.
+- `/games/[gameId]/rooms/[id]/screen`: the room's big screen for a TV or laptop, opened from Room options → **Open big screen** (new tab) by any member. Public table only, live, no game controls.
 - `/games/tarot/play/[id]`: private active Tarot spread, opened directly by Start reading.
 - `/games/secret-santa/play/[id]`: the organiser's private Secret Santa page, opened by Organise a draw.
 - `/santa/[token]`: one person's private Secret Santa link. Any session may open it; it shows only that person's own draw and never links to the organiser's page.
@@ -386,6 +387,43 @@ Rooms seat up to 20. A lobby with more than ten seats puts Ready and Start above
 its seat list and tightens the seats; the player strip at a table scrolls inside
 itself with every name visible. Bot setup offers up to 19 bots, each with its
 own default name.
+
+## Big-screen host mode (26 November 2026)
+
+Anyone in a multiplayer room can choose **Open big screen** in Room options. It
+opens `/games/[gameId]/rooms/[id]/screen` in a new tab, signed in as that
+member, to put on a TV or laptop while everyone plays on their phones. The page
+reads `GET /v1/rooms/{id}/screen`, which never carries that member's own hand,
+ticket, dice or answer, follows the room the same way the room page does
+(realtime, else a read every 3 seconds), never sends a heartbeat and never drives
+bots. It has no game controls: only **Full screen** / **Leave full screen** and
+**Exit big screen** (back to the room).
+
+- Lobby: "Join on your phone", the short link and "code 482 913" very large,
+  then the seats filling up ("3 of 8 seats taken", Ready ticks, open seats).
+- During play the link and code sit small in the bottom corner.
+- Quiz night: the question and four lettered answers, "N of M answered" with a
+  tick per seat (never a pick), then the reveal (each answer's tally, the right
+  answer ticked and said in words) and the leaderboard; final scores at the end.
+- Housie: the last called number very large, the 1–90 board with called numbers
+  filled and ringed, the prizes with their winners, and the scores.
+- Most Likely, Hot Seat, Spill or Chill: round, spotlight, the prompt very
+  large, who has locked in, then the result and votes; Truth or Dare: whose
+  turn, Truth / Dare / Burning building in words, the prompt, the last turn.
+- Every other game: whose turn, the seats with scores and a turn mark, the last
+  move in words, and the game's own table drawn read-only in an inert frame
+  where it can draw a watcher (not Tarot, Secret Santa or Shithead). An unknown
+  game falls back to this layout without the table.
+- An 18+ room the member has not confirmed shows a line asking them to confirm
+  in the room on that device; nothing adult is sent.
+- A late arrival waiting for the next seat can open the screen too; it shows only
+  what everyone at the table can see.
+
+On a phone (600px and narrower) a lobby with more than ten seats is a dense
+list: one 44px row per seat with the whole name, the Bot tag and the level in
+words; the host opens a bot's level, rename and remove controls with its
+**Change <name>** button and closes them with **Done changing <name>**. A
+20-seat lobby's seat list is about 1,070px tall at 320px (it was about 2,000px).
 
 ## Home, progress and rewards (23 November 2026)
 

@@ -30,3 +30,4 @@ subprocess.run([sys.executable, str(root / "scripts/export_deal_scenarios.py"), 
 subprocess.run([sys.executable, str(root / "scripts/export_midgame_scenarios.py"), "--check"], cwd=root, check=True)
 subprocess.run([sys.executable, str(root / "scripts/export_fixtures.py"), "--game", "roulette",
                 "--game", "slots", "--check"], cwd=root, check=True)
+subprocess.run([sys.executable, str(root / "scripts/export_screen_fixtures.py"), "--check"], cwd=root, check=True)

@@ -30,13 +30,15 @@ const routes: [RegExp, readonly string[]][] = [
   // A 6-digit code, an older 8-character code or an invite token; never a path.
   [/^v1\/rooms\/lookup\/[A-Za-z0-9_-]{6,128}$/, ['GET']],
   [/^v1\/rooms\/[\da-f-]{36}$/, ['GET']],
+  // A room's shared screen: public state only, for members.
+  [/^v1\/rooms\/[\da-f-]{36}\/screen$/, ['GET']],
   [/^v1\/rooms\/[\da-f-]{36}\/reading$/, ['GET', 'POST']],
   [/^v1\/rooms\/[\da-f-]{36}\/astrology\/(places|chart)$/, ['POST']],
   // The organiser's links, and one person's own draw. Both are read-only.
   [/^v1\/rooms\/[\da-f-]{36}\/secret-santa\/links$/, ['GET']],
   [santaRevealRoute, ['GET']],
   [
-    /^v1\/rooms\/[\da-f-]{36}\/(heartbeat|start|actions|chat|claim-host|invite|abandon|leave)$/,
+    /^v1\/rooms\/[\da-f-]{36}\/(heartbeat|start|actions|chat|claim-host|invite|abandon|leave|adult-confirmation)$/,
     ['POST'],
   ],
   [/^v1\/rooms\/[\da-f-]{36}\/(ready|settings)$/, ['PUT']],

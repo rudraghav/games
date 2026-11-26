@@ -4,6 +4,7 @@ import type { paths } from './generated/schema';
 import {
   mapMe,
   mapRoom,
+  mapScreen,
   mapGame,
   mapProfile,
   mapPlayerSearch,
@@ -70,11 +71,7 @@ export {
 } from './casino-details';
 export { sheddingDetails } from './shedding-details';
 export { shitheadDetails } from './shithead-details';
-export {
-  housieDetails,
-  type HousieDetails,
-  type HousiePrizeKey,
-} from './housie-details';
+export { housieDetails, type HousieDetails, type HousiePrizeKey } from './housie-details';
 export { liarsDiceDetails, type LiarsDiceDetails, type LiarsDiceBid } from './liars-dice-details';
 export { bluffDetails, bluffRanks, type BluffDetails, type BluffRank } from './bluff-details';
 export {
@@ -275,6 +272,12 @@ export function createApi(accessToken?: () => Promise<string | null>) {
     },
     async room(id: string) {
       return mapRoom(unwrap(await client.GET('/v1/rooms/{room_id}', { params: params(id) })));
+    },
+    /** The room as a shared screen shows it: public state only, never this player's own seat. */
+    async screen(id: string) {
+      return mapScreen(
+        unwrap(await client.GET('/v1/rooms/{room_id}/screen', { params: params(id) })),
+      );
     },
     async heartbeat(id: string) {
       return mapRoom(

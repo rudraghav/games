@@ -243,6 +243,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rooms/{room_id}/screen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Screen
+         * @description The room for a shared screen: public state only, for members.
+         */
+        get: operations["screen_v1_rooms__room_id__screen_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rooms/{room_id}/heartbeat": {
         parameters: {
             query?: never;
@@ -1864,6 +1884,53 @@ export interface components {
             can_resume: boolean;
         };
         /**
+         * ScreenView
+         * @description A room for a shared screen (a TV or laptop everyone can see).
+         *
+         *     It carries only what a non-seated watcher may see: the engine's projection
+         *     for a viewer who holds no seat, with no actions, and none of the requesting
+         *     member's own hand, ticket, dice or answers. There is no chat, invite token,
+         *     pending invitation or bot schedule.
+         */
+        ScreenView: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Code */
+            code: string;
+            /** Game Id */
+            game_id: string;
+            /** Owner Id */
+            owner_id: string;
+            /** Capacity */
+            capacity: number;
+            /** Settings */
+            settings: {
+                [key: string]: boolean;
+            };
+            /** Status */
+            status: string;
+            /** Revision */
+            revision: number;
+            /** Match Id */
+            match_id: string | null;
+            /** Match Version */
+            match_version: number | null;
+            /** Members */
+            members: components["schemas"]["MemberView"][];
+            game: components["schemas"]["GameView"] | null;
+            /** Paused */
+            paused: boolean;
+            /** Missing Players */
+            missing_players: string[];
+            last_action?: components["schemas"]["PublicActionView"] | null;
+            /** Activity */
+            activity?: components["schemas"]["PublicMoveView"][];
+            /** Adult Confirmation Required */
+            adult_confirmation_required?: boolean;
+        };
+        /**
          * Section
          * @description Stored/wire contract also accepts readings saved before the expansion.
          */
@@ -2445,6 +2512,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoomView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    screen_v1_rooms__room_id__screen_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenView"];
                 };
             };
             /** @description Validation Error */

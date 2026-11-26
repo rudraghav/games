@@ -40,6 +40,15 @@ read the same durable history. See `backend/app/rooms/README.md` for the wire
 shape, public reveal paths and privacy boundaries. Casino `last_action` retains
 its existing narrow contract and animation behavior.
 
+`GET /v1/rooms/{id}/screen` (members only) serves the shared big screen. Its
+`ScreenView` table is the engine's projection for a viewer with no seat
+(`SCREEN_VIEWER`), with actions and hand emptied, so the member who opens it
+never receives their own private seat on a TV; chat, the invite token,
+invitations and the bot schedule are left out, the read does not renew presence,
+and the 18+ hold applies to the requester. `tests/test_screen.py` proves for every
+game, through real matches at both seat limits, that the screen shows only what
+every seat can see. See `backend/app/rooms/README.md`.
+
 Private state is not available through Supabase's public Data API. A safe room
 revision notification is broadcast transactionally. Channel policies check room
 membership. Clients fetch a fresh viewer projection; raw state never enters

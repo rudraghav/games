@@ -1,6 +1,6 @@
 'use client';
 import { useState, type FormEvent } from 'react';
-import { Check, Pencil, X } from 'lucide-react';
+import { Check, ChevronDown, Pencil, X } from 'lucide-react';
 import type { BotLevel, Room } from '@games/api-client';
 import { Button, Seat } from '@games/ui';
 import { botLevelChoices, botLevelLabel } from '@/shared/bot-seats';
@@ -15,6 +15,7 @@ export function BotSeat({
   bot,
   others,
   editable,
+  dense = false,
   pending,
   onUpdate,
   onRemove,
@@ -23,11 +24,17 @@ export function BotSeat({
   /** Names already taken at this table, so a rename cannot repeat one. */
   others: readonly string[];
   editable: boolean;
+  /**
+   * A big lobby on a phone: the seat is one short row that shows the level in
+   * words, and the host opens its controls with "Change <name>".
+   */
+  dense?: boolean;
   pending: boolean;
   onUpdate?: (change: { name?: string; level?: BotLevel }) => void;
   onRemove?: () => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
   const level = bot.botLevel ?? 'hard';
   const name = draft?.trim().replace(/\s+/g, ' ') ?? '';
   const clash =
@@ -47,15 +54,19 @@ export function BotSeat({
     close();
   }
   const canEdit = editable && Boolean(onUpdate);
+  // Collapsed, the row keeps the level visible and one 44px button opens the controls.
+  const collapsed = dense && !open && (canEdit || Boolean(onRemove));
+  const toggleId = `change-${bot.id}`;
   return (
     <Seat
       name={bot.name}
       nameLayout="wrap"
       avatar={bot.avatar}
       bot
+      compact={dense}
       ready={bot.ready}
       connected={bot.connected}
-      badge={canEdit ? undefined : botLevelLabel(level)}
+      badge={canEdit && !collapsed ? undefined : botLevelLabel(level)}
       nameEditor={
         draft !== null ? (
           <form className="bot-rename" onSubmit={save}>
@@ -100,7 +111,19 @@ export function BotSeat({
         ) : undefined
       }
       action={
-        draft !== null || !(canEdit || onRemove) ? undefined : (
+        draft !== null || !(canEdit || onRemove) ? undefined : collapsed ? (
+          <Button
+            id={toggleId}
+            size="icon"
+            variant="ghost"
+            aria-expanded={false}
+            aria-label={`Change ${bot.name}`}
+            title="Change level, name or remove"
+            onClick={() => setOpen(true)}
+          >
+            <ChevronDown size={16} aria-hidden="true" />
+          </Button>
+        ) : (
           <span className="bot-seat-controls">
             {canEdit ? (
               <>
@@ -140,6 +163,21 @@ export function BotSeat({
                 onClick={onRemove}
               >
                 <X size={15} aria-hidden="true" />
+              </Button>
+            ) : null}
+            {dense ? (
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-expanded
+                aria-label={`Done changing ${bot.name}`}
+                title="Done"
+                onClick={() => {
+                  setOpen(false);
+                  requestAnimationFrame(() => document.getElementById(toggleId)?.focus());
+                }}
+              >
+                <ChevronDown size={16} aria-hidden="true" className="bot-seat-collapse" />
               </Button>
             ) : null}
           </span>

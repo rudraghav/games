@@ -3,8 +3,9 @@ import time
 from cryptography.fernet import Fernet
 from pydantic import ValidationError
 
+from app.core.contracts import GameView
 from app.games.registry import ENGINES
-from app.models import Room
+from app.models import Match, Room
 from app.rooms.adult_content import held_back, redact
 from app.rooms.bots import next_bot_view
 from app.rooms.progress import worn_frame
@@ -18,7 +19,13 @@ from app.rooms.schemas import (
     PublicActionView,
     PublicMoveView,
     RoomView,
+    ScreenView,
 )
+
+# The viewer a shared screen is projected for. Player ids are UUIDs, so no seat
+# can ever be this one, and every engine projects a viewer without a seat as a
+# watcher: the table everyone at it can see, and no one's private hand.
+SCREEN_VIEWER = "shared-screen"
 
 
 def bot_level(stored: str | None) -> BotLevel:
@@ -26,33 +33,71 @@ def bot_level(stored: str | None) -> BotLevel:
     return "easy" if stored == "easy" else "medium" if stored == "medium" else "hard"
 
 
+def _members(members: list, now: float) -> list[MemberView]:
+    return [
+        MemberView(
+            id=p.id,
+            name=p.name,
+            avatar=p.avatar,
+            # The one thing about a player's rewards that others see.
+            frame=None if m.is_bot else worn_frame(p.cosmetics),
+            ready=m.ready,
+            seated=m.seated,
+            connected=m.is_bot or now - m.seen_at < 45,
+            last_seen=m.seen_at,
+            is_bot=m.is_bot,
+            bot_level=bot_level(m.bot_level) if m.is_bot else None,
+        )
+        for m, p in members
+    ]
+
+
+def _activity(repo: Repository, match_id: str) -> list[PublicMoveView]:
+    activity = []
+    for value in repo.public_activity(match_id):
+        try:
+            activity.append(PublicMoveView.model_validate(value))
+        except ValidationError:
+            # Legacy receipts have no history. A malformed optional record
+            # must not expose raw data or prevent loading the saved table.
+            continue
+    return activity
+
+
+def _missing(members: list, match: Match | None, room: Room, now: float) -> list[str]:
+    """Seated players whose presence lease ran out; the match pauses for them."""
+    if not match or room.status != "playing":
+        return []
+    return [
+        p
+        for p in match.participants
+        if not any(m.user_id == p and (m.is_bot or now - m.seen_at < 45) for m, _ in members)
+    ]
+
+
+def _held_back(repo: Repository, room: Room, user_id: str) -> bool:
+    # Read the membership directly: a member who just left is no longer active,
+    # but the response to their leave must stay redacted too.
+    viewer = repo.member(room.id, user_id)
+    return held_back(
+        room.game_id, room.settings,
+        viewer.adult_confirmed_at if viewer else None, viewer.is_bot if viewer else False,
+    )
+
+
 def room_view(repo: Repository, room: Room, user_id: str, cipher: Fernet) -> RoomView:
     members = repo.members(room.id)
     match = repo.match(room.match_id)
     participant = bool(match and user_id in match.participants)
     now = time.time()
-    missing = (
-        [
-            p
-            for p in match.participants
-            if not any(m.user_id == p and (m.is_bot or now - m.seen_at < 45) for m, _ in members)
-        ]
-        if match and room.status == "playing"
-        else []
-    )
+    missing = _missing(members, match, room, now)
     game = (
         ENGINES[match.game_id].project_view(match.state, user_id)
         if match and participant
         else None
     )
     # An adult edition stays out of this response until the viewer has confirmed.
-    # Read the membership directly: a member who just left is no longer active,
-    # but the response to their leave must stay redacted too.
-    viewer = repo.member(room.id, user_id)
-    adult_required = held_back(
-        room.game_id, room.settings,
-        viewer.adult_confirmed_at if viewer else None, viewer.is_bot if viewer else False,
-    )
+    adult_required = _held_back(repo, room, user_id)
     if game and adult_required:
         game = redact(game)
     bots = [
@@ -69,15 +114,7 @@ def room_view(repo: Repository, room: Room, user_id: str, cipher: Fernet) -> Roo
         repo.public_action(match.id, match.version)
         if match and participant and match.game_id in PUBLIC_ACTIONS and match.version > 1 else None
     )
-    activity = []
-    if match and participant:
-        for value in repo.public_activity(match.id):
-            try:
-                activity.append(PublicMoveView.model_validate(value))
-            except ValidationError:
-                # Legacy receipts have no history. A malformed optional record
-                # must not expose raw data or prevent loading the saved table.
-                continue
+    activity = _activity(repo, match.id) if match and participant else []
     return RoomView(
         id=room.id,
         name=room.name,
@@ -90,22 +127,7 @@ def room_view(repo: Repository, room: Room, user_id: str, cipher: Fernet) -> Roo
         revision=room.revision,
         match_id=room.match_id,
         match_version=match.version if match else None,
-        members=[
-            MemberView(
-                id=p.id,
-                name=p.name,
-                avatar=p.avatar,
-                # The one thing about a player's rewards that others see.
-                frame=None if m.is_bot else worn_frame(p.cosmetics),
-                ready=m.ready,
-                seated=m.seated,
-                connected=m.is_bot or now - m.seen_at < 45,
-                last_seen=m.seen_at,
-                is_bot=m.is_bot,
-                bot_level=bot_level(m.bot_level) if m.is_bot else None,
-            )
-            for m, p in members
-        ],
+        members=_members(members, now),
         messages=[
             MessageView(
                 id=m.id, user_id=m.user_id, body=m.body, kind=m.kind, created_at=m.created_at
@@ -128,5 +150,57 @@ def room_view(repo: Repository, room: Room, user_id: str, cipher: Fernet) -> Roo
         bot_due_at=match.bot_due_at if match and pending_bot else None,
         last_action=PublicActionView.model_validate(cue) if cue else None,
         activity=activity,
+        adult_confirmation_required=adult_required,
+    )
+
+
+def screen_table(game_id: str, state: dict) -> GameView:
+    """The table as a watcher with no seat sees it, with no controls.
+
+    Some public actions (catching a missed UNO) are offered to anyone, so they
+    are dropped here rather than relying on each engine.
+    """
+    view = ENGINES[game_id].project_view(state, SCREEN_VIEWER)
+    return view.model_copy(update={"actions": [], "hand": []})
+
+
+def screen_view(repo: Repository, room: Room, user_id: str) -> ScreenView:
+    """The room as a shared screen shows it: public state only.
+
+    The table is the engine's projection for `SCREEN_VIEWER`, a viewer with no
+    seat, so the member who opened the screen gets none of their own hand,
+    ticket, dice or answers, and nobody's moves can be made from it. The
+    room's 18+ hold applies to the member who asked, exactly as in `room_view`.
+    """
+    members = repo.members(room.id)
+    match = repo.match(room.match_id)
+    now = time.time()
+    game = screen_table(match.game_id, match.state) if match else None
+    adult_required = _held_back(repo, room, user_id)
+    if game and adult_required:
+        game = redact(game)
+    cue = (
+        repo.public_action(match.id, match.version)
+        if match and match.game_id in PUBLIC_ACTIONS and match.version > 1 else None
+    )
+    missing = _missing(members, match, room, now)
+    return ScreenView(
+        id=room.id,
+        name=room.name,
+        code=room.code,
+        game_id=room.game_id,
+        owner_id=room.owner_id,
+        capacity=room.capacity,
+        settings=room.settings,
+        status=room.status,
+        revision=room.revision,
+        match_id=room.match_id,
+        match_version=match.version if match else None,
+        members=_members(members, now),
+        game=game,
+        paused=bool(missing),
+        missing_players=missing,
+        last_action=PublicActionView.model_validate(cue) if cue else None,
+        activity=_activity(repo, match.id) if match else [],
         adult_confirmation_required=adult_required,
     )

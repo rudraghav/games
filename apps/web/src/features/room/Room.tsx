@@ -16,6 +16,7 @@ import {
   Flag,
   LogOut,
   History,
+  Tv,
   X,
 } from 'lucide-react';
 import { Button, Modal, Wordmark, TurnNotice, ChoiceGroup } from '@games/ui';
@@ -39,7 +40,7 @@ import { setGuideEnabled, useGuideEnabled } from '@/shared/tutorial/guide-prefer
 import { describeMove, latestMove } from './move-description';
 import { useMediaQuery } from '@/shared/use-media-query';
 import { forgetRoomMembership } from '@/shared/player-query';
-import { gamePath, roomPath } from '@/shared/game-paths';
+import { gamePath, roomPath, screenPath } from '@/shared/game-paths';
 import { AdultsOnlyGate } from './AdultsOnlyGate';
 import './room-rules.css';
 
@@ -599,10 +600,23 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
               {reading ? 'Saved readings' : 'Past games'}
             </Link>
           ) : (
-            <Button variant="secondary" onClick={() => setPanel('activity')}>
-              <History size={17} />
-              Game activity
-            </Button>
+            <>
+              <Button variant="secondary" onClick={() => setPanel('activity')}>
+                <History size={17} />
+                Game activity
+              </Button>
+              {/* For a TV or laptop everyone can see; it shows only the public table. */}
+              <a
+                href={screenPath(room)}
+                target="_blank"
+                rel="noopener"
+                className="button button--secondary button--md"
+                onClick={() => setPanel(null)}
+              >
+                <Tv size={17} aria-hidden="true" />
+                Open big screen
+              </a>
+            </>
           )}
           {!solo && host ? (
             <section className="room-options-group" aria-label="Host controls">

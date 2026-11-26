@@ -19,3 +19,8 @@ export function roomPath(room: { id: string; gameId: string }) {
 export function readingPath(matchId: string) {
   return `${gamePath('tarot')}/readings/${segment(matchId)}`;
 }
+
+/** A room's shared screen (a TV or laptop): the room path plus `/screen`, multiplayer only. */
+export function screenPath(room: { id: string; gameId: string }) {
+  return `${gamePath(room.gameId)}/rooms/${segment(room.id)}/screen`;
+}

@@ -1,0 +1,66 @@
+import type { Room } from '@games/api-client';
+import { gameById, games } from '@games/api-client/catalog';
+
+/**
+ * Which big-screen layout draws a room. Dedicated layouts cover the games most
+ * often played around a TV; every other game, and any family this build does
+ * not know, gets the generic layout. Choosing never throws.
+ */
+export type ScreenLayout = 'lobby' | 'quiz' | 'housie' | 'party' | 'truth-or-dare' | 'generic';
+
+const byFamily: Record<string, ScreenLayout> = {
+  quiz: 'quiz',
+  housie: 'housie',
+  party: 'party',
+  'truth-dare': 'truth-or-dare',
+};
+
+/** A game's family, or null for an id this build's catalogue does not have. */
+export function familyOf(gameId: string) {
+  return games.some((game) => game.id === gameId) ? gameById(gameId).family : null;
+}
+
+export function screenLayout(room: Pick<Room, 'status' | 'gameId' | 'game'>): ScreenLayout {
+  if (!room.game || room.status === 'lobby') return 'lobby';
+  // A rematch lobby keeps the final table on screen until the next match starts.
+  const family = familyOf(room.game.id ?? room.gameId);
+  return (family && byFamily[family]) || 'generic';
+}
+
+/**
+ * Families whose own table component can be drawn read-only beside the generic
+ * layout. Private or personal tables (a Tarot reading, a Secret Santa draw) and
+ * families with their own big layout are left out; an unknown family is too.
+ */
+const readOnlyTables = new Set([
+  'shedding',
+  'property',
+  'casino',
+  'rummy',
+  'grid',
+  'board',
+  'mancala',
+  'words',
+  'gems',
+  'flip-seven',
+  'trio',
+  'azul',
+  'cooperative-poker',
+  'number-rows',
+  'paper',
+  'boop',
+  // Not 'palace': Shithead's table reads the viewer's own seat and cannot draw a watcher.
+  'dice',
+  'bluff',
+]);
+
+export function showsReadOnlyTable(gameId: string) {
+  const family = familyOf(gameId);
+  return Boolean(family && readOnlyTables.has(family));
+}
+
+/** "482 913" read aloud, and the short link without its scheme. */
+export function joinLine(origin: string, code: string, group: (code: string) => string) {
+  const host = origin.replace(/^https?:\/\//, '');
+  return { link: `${host}/r/${code}`, code: group(code) };
+}

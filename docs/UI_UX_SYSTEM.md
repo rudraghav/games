@@ -645,9 +645,30 @@ question carries an ochre "Final question · double points" chip.
 ## Large rooms
 
 Rooms hold up to 20 seats. With more than ten, the lobby puts Ready and Start
-first and the seat list uses 8px gaps. In the table's player strip a short name
+first and the seat list uses 8px gaps. At 600px and narrower that list is dense
+(`.lobby-seats[data-dense]`, rules in `room-setup.css`): one row per seat at the
+44px target height, a 28px avatar, the name wrapping whole with the status beside
+it when it fits, and for the host each bot's controls behind one 44px
+**Change <name>** button (the level stays visible as a badge in words). In the table's player strip a short name
 keeps its letters together and the Bot tag wraps under it; the strip scrolls
 inside itself with its 44px previous/next controls.
+
+## Big screen
+
+Styles live in `packages/ui/src/styles/big-screen.css`; no new tokens. Built to
+be read from 3–4 metres: ink on the ivory canvas, nothing under 16px, body text
+`clamp(18px, 1.45vw, 32px)`, the question and prompt Fraunces
+`clamp(30px, 3.9vw, 84px)`, the lobby's link and code `clamp(32px, 4.6vw, 112px)`
+(the link breaks only after a slash), Housie's ball up to 420px with its number
+up to 220px. Surfaces are hairline cards on the canvas, no shadows. The right
+answer is a sage fill with a tick and the words "Right answer"; called Housie
+numbers are filled pine with an inner ring and say "called" to screen readers;
+answered seats carry a ticked disc and "Answered", the current seat a ringed dot
+and "Their turn". The header holds the room and game names, Live/Updating, and
+two quiet buttons (Full screen, Exit big screen). The join line sits in the
+page flow at the bottom right, never over the table. Motion: the ball and ticks
+scale in only with `prefers-reduced-motion: no-preference`. Read-only tables sit
+in an `inert` frame with their own-hand panel and move dock hidden.
 
 ## Parlour games (Housie, Liar's Dice, Bluff, Truth or Dare)
 

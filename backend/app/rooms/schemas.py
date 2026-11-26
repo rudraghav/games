@@ -362,6 +362,41 @@ class RoomView(BaseModel):
     )
 
 
+class ScreenView(BaseModel):
+    """A room for a shared screen (a TV or laptop everyone can see).
+
+    It carries only what a non-seated watcher may see: the engine's projection
+    for a viewer who holds no seat, with no actions, and none of the requesting
+    member's own hand, ticket, dice or answers. There is no chat, invite token,
+    pending invitation or bot schedule.
+    """
+
+    id: str
+    name: str
+    code: str
+    game_id: str
+    owner_id: str
+    capacity: int
+    settings: dict[str, bool]
+    status: str
+    revision: int
+    match_id: str | None
+    match_version: int | None
+    members: list[MemberView]
+    game: GameView | None
+    paused: bool
+    missing_players: list[str]
+    last_action: PublicActionView | None = None
+    activity: list[PublicMoveView] = Field(default_factory=list, max_length=80)
+    # The same 18+ hold as the room view: while the requesting member has not
+    # confirmed, `game` carries no adult text.
+    adult_confirmation_required: bool = Field(
+        default=False,
+        exclude_if=lambda value: not value,
+        json_schema_extra=_no_default,
+    )
+
+
 class RoomSummary(BaseModel):
     id: str
     name: str
