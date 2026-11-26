@@ -38,6 +38,10 @@ The Gang it only takes a free chip, never a crewmate's. Amount inputs use the
 option's minimum, as `Context.action` already does. When a Trio slip turns a
 different card, the bot's memory records the card it actually turned.
 
+Quiz night is the exception (`OWN_LEVEL_GAMES`): its policy applies the level
+itself, as how often the bot knows the answer, and no slip is added on top. The
+level reaches the policy as `Context.level`; every other policy ignores it.
+
 `test_bot_levels.py` checks that hard equals the level-free call for every game,
 that levels repeat for a seed, that slips are legal ordinary moves and that the
 steady actions are never replaced. `test_bot_policies.py` finishes every bot
@@ -73,6 +77,7 @@ bound.
 | Liar's Dice | Binomial chance that a bid holds given its own dice and the count of unseen dice; calls when the standing bid plus its best raise are together less likely than not |
 | Bluff | Honest play of every card of the declared rank; an occasional one-card bluff; calls a claim that cannot be true, a play that empties a hand, or on a weighted doubt |
 | Truth or Dare | Weighted pick of truth, dare or burning building; mostly `done`; random fates. A table move, not a claim that a bot answered |
+| Quiz night | Looks the visible question up in the public printed pack and answers it right with its level's chance, otherwise a random wrong option |
 
 The Gang scheduler must stop scheduling a chip-holding bot while a human is
 still choosing: the published basic game permits steals/returns, but an
@@ -95,7 +100,11 @@ or reveal, it waits long enough for people to read it first: Trio `continue`
 6s, and `next_round` / `next_heist` round summaries 8s. Bluff's reveal uses the
 same `continue` pause and Liar's Dice's reveal the same `next_round` pause. A
 Housie bot whose only move is `call_number` waits 3s, so each number stays up
-long enough for people to find it, mark it and claim. A person who holds that review advances it
+long enough for people to find it, mark it and claim. Quiz night bots answer
+3 to 9 seconds after a question appears (a time fixed per bot and question,
+from public identifiers), one drive at a time in that order; a bot that has
+answered waits 25 seconds before revealing, and 6 seconds on a reveal before
+`next`. A person who holds that review advances it
 whenever they choose. When the due bot could catch a person who has just
 reached one card without calling UNO, it waits `BOT_CATCH_GRACE_SECONDS` (3s)
 so the person has a fair chance to call it; a bot's own announcement keeps the
@@ -204,3 +213,29 @@ table's scoring going and is not a claim that a bot said or did anything.
 The Bluff and Truth or Dare pass is named `skip` because `pass` is a steady
 action: "the only move a player without a real one is offered". In these two
 games passing is a real choice.
+
+## Quiz night
+
+`app/bots/parlour.py`. **What a bot may know.** A Quiz night bot may consult
+the static question pack (`app/games/quiz_night/questions.py`): it is public
+game content shipped with the game, like a quiz book a well-read person has
+studied. It looks up the question shown in its own view by `id`, finds the
+pack's answer text among the four options as its view lists them, and so
+learns which option is right in this match. It never reads match state: not
+the saved correct index, not another player's pick, not the questions still to
+come. If a question were missing from the pack, it would guess.
+
+**Accuracy.** The bot knows the answer with chance 0.45 (easy), 0.70 (medium)
+or 0.88 (hard) per question, drawn from its private decision cursor; when it
+does not, it picks uniformly among the three wrong options. Because the level
+is the accuracy, the generic slip is not applied (`OWN_LEVEL_GAMES`).
+
+**Other moves.** A bot that can still answer always answers. A bot whose only
+move is `reveal` (it has answered, a person has not) reveals; the scheduler
+holds it for 25 seconds first. In a reveal it presses `next`.
+
+**Scheduling.** Among bots that can still answer, the scheduler picks the one
+with the shortest thinking time and waits only the gap since the last bot
+answer on that question, so a table of bots answers within about 9 seconds of
+the question rather than 9 seconds each. The first question of a match starts
+on the service's ordinary 0.8-second start delay.

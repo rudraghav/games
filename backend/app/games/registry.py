@@ -15,6 +15,7 @@ from app.games.holdem.engine import HoldemEngine
 from app.games.housie.engine import HousieEngine
 from app.games.liars_dice.engine import LiarsDiceEngine
 from app.games.party.engine import PartyEngine
+from app.games.quiz_night.engine import QuizNightEngine
 from app.games.roulette.engine import RouletteEngine
 from app.games.rummy.engine import RummyEngine
 from app.games.sea_salt_paper.engine import PaperEngine
@@ -66,6 +67,7 @@ ALL_ENGINES: list[Engine] = [
     LiarsDiceEngine(),
     BluffEngine(),
     TruthOrDareEngine(),
+    QuizNightEngine(),
 ]
 ENGINES: dict[str, Engine] = {engine.manifest.id: engine for engine in ALL_ENGINES}
 for _engine in ALL_ENGINES:

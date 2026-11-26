@@ -151,3 +151,22 @@ Housie's call order, the dice of other players and Bluff's face-down piles stay
 in the saved match state. Each game has a bot policy that reads only its own
 view. Backend rule and HTTP tests are local; the web tables and browser
 evidence are recorded separately in progress.txt.
+
+## Quiz night — 26 November 2026
+
+An original multiple-choice quiz for 2 to 20 players, written for an audience
+of mostly Indian adults playing with friends. Everyone answers the same
+question at once; the answer, every pick and the points are revealed when all
+have answered, or earlier when anyone presses reveal. 100 points a correct
+answer, 50 more for the first correct one, and the final question counts
+double. The pack is 320 original questions, 40 in each of eight categories
+(General knowledge, India, Movies & TV, Music, Sports, Science & nature,
+Geography, Food & drink), using only stable facts; `PACK.md` lists them all.
+
+| Module | Seats | Included format | Owning rules |
+| --- | --- | --- | --- |
+| Quiz night | 2–20 | 10, 15 or 20 questions from the chosen categories; simultaneous answers, reveal, first-correct bonus, double final | [Quiz night](../backend/app/games/quiz_night/README.md) |
+
+Rooms still cap seats below 20; the room-wide limit is being raised
+separately. Backend rule and HTTP tests are local; the web table is not built
+yet.

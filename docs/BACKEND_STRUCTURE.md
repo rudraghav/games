@@ -181,6 +181,16 @@ adult decks are separate lists and the adult fate labels are sent only when the
 room's adults-only rule is on. All four have bots that read only their own
 projection, and none needed a schema change.
 
+Quiz night (`quiz`, 26 November 2026) is a simultaneous table: the saved state
+holds each question's correct option index and the current picks, and neither
+reaches a projection before that question's reveal. A viewer sees who has
+answered and their own pick only. `current_player` is the first seat still to
+answer, and `null` while anyone may act. Its bot consults the static question
+pack (public content) for the question in its own view, at a per-level
+accuracy, and the scheduler spreads bot answers over a few seconds per
+question. The manifest allows 20 seats; room capacity limits are unchanged
+here. No schema change.
+
 Secret Santa's `organiser` family is a solo table with no bot and no score. The
 organiser types the people, pairs and groups; the engine decides exactly whether
 a complete draw exists and draws from its own saved random number. Who drew whom

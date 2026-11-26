@@ -103,7 +103,9 @@ def test_slips_keep_memory_accounting_and_only_make_ordinary_legal_moves(game_id
         if slips:
             break
     assert total
-    # Spill or Chill is a single honest answer: there is nothing to slip on.
+    # Spill or Chill is a single honest answer: there is nothing to slip on. (Quiz
+    # night applies its level itself; its lower levels differ from hard by answering
+    # wrong more often, which is also an ordinary legal move.)
     assert bool(slips) == (game_id != "spill-or-chill"), (game_id, level)
 
 

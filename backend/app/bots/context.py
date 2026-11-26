@@ -17,8 +17,12 @@ class BotDecision:
 
 
 class Context:
-    def __init__(self, view: GameView, player: str, memory: dict[str, Any] | None) -> None:
+    def __init__(
+        self, view: GameView, player: str, memory: dict[str, Any] | None, level: str = "hard"
+    ) -> None:
         self.view, self.player = view, player
+        # Only policies that apply their own difficulty read this (see OWN_LEVEL_GAMES).
+        self.level = level
         self.memory = deepcopy(memory or {})
         self.step = int(self.memory.get("step", 0)) + 1
         self.memory["step"] = self.step

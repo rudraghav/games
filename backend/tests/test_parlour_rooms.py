@@ -1,4 +1,4 @@
-"""Housie, Liar's Dice, Bluff and Truth or Dare through the real HTTP rooms.
+"""Housie, Liar's Dice, Bluff, Truth or Dare and Quiz night through the real HTTP rooms.
 
 Two people play whole matches with every response checked for the other
 player's secrets, and one person plays each game against bots to the end.
@@ -6,10 +6,11 @@ player's secrets, and one person plays each game against bots to the end.
 
 import itertools
 import json
+import time
 
 import pytest
 from fastapi.testclient import TestClient
-from room_helpers import player, require_isolated
+from room_helpers import ROOM_SEATS, most_seats, player, require_isolated
 from sqlalchemy import select
 from test_bots_rooms import begin, drive, move, unpaced
 
@@ -307,6 +308,91 @@ def test_one_person_plays_a_whole_match_against_bots(client, monkeypatch, game_i
     with sessions()() as db:
         bots = db.get(Match, room["match_id"]).bot_memory
     assert len(bots) == 2 and all(len(json.dumps(value)) <= 16384 for value in bots.values())
+
+
+QUIZ_LABELS = {"Answered", "Revealed the answer", "Moved to the next question"}
+
+
+def play_quiz_with_bots(client, seats, settings=None):
+    """One person answers every question first; the bots answer, reveal and move on."""
+    room, host = open_room(client, "quiz-night", seats, bots=seats - 1, settings=settings)
+    room = begin(client, room, host)
+    human = room["owner_id"]
+    memory = {"seed": 1}
+    human_moves = bot_moves = questions_seen = 0
+    for _ in range(80 * seats):
+        if room["status"] == "finished":
+            break
+        game, state = room["game"], saved_state(room)
+        text = json.dumps(room)
+        assert '"questions"' not in text and '"seed"' not in text
+        assert set(event["label"] for event in room["activity"]) <= QUIZ_LABELS
+        if game["phase"] == "question":
+            questions_seen += 1
+            # Before the reveal: no correct index and no other seat's pick.
+            assert game["detail"]["reveal"] is None and '"picks"' not in text
+            assert "answer" not in game["detail"]["question"]
+            assert game["detail"]["my_answer"] == state["picks"].get(human)
+            assert game["detail"]["answered"] == list(state["picks"])
+        if any(o["action"]["type"] == "answer" for o in game["actions"]):
+            decision = choose_action(GameView.model_validate(game), human, memory)
+            memory = decision.memory
+            response = move(client, room, host, decision.action.model_dump())
+            human_moves += 1
+        else:
+            assert room["bot_pending"], (game["phase"], game["actions"])
+            response = drive(client, room, host)
+            bot_moves += 1
+        assert response.status_code == 200, response.text
+        room = response.json()
+    state = saved_state(room)
+    assert room["status"] == "finished" and room["game"]["phase"] == "finished"
+    assert room["game"]["winners"] == state["winners"] and questions_seen
+    assert len(state["reveals"]) == len(state["questions"])
+    # Everyone answered every question; nobody had to reveal early.
+    assert all(len(r["answered"]) == seats for r in state["reveals"])
+    assert human_moves == len(state["questions"]) and bot_moves
+    told = labels(room)
+    assert set(told) == QUIZ_LABELS - {"Revealed the answer"}
+    assert told.count("Answered") == seats * len(state["questions"])
+    with sessions()() as db:
+        saved = db.get(Match, room["match_id"])
+    assert saved.result == {"winners": state["winners"], "scores": state["scores"]}
+    assert len(saved.bot_memory) == seats - 1
+    return room, state
+
+
+def test_one_person_plays_quiz_night_against_bots_and_settings_reach_the_table(client, monkeypatch):
+    unpaced(monkeypatch)
+    settings = {"questions_15": True, "india": False, "sports": False}
+    room, state = play_quiz_with_bots(client, 3, settings)
+    assert room["settings"]["questions_15"] is True and room["settings"]["questions_20"] is False
+    assert len(state["questions"]) == 15
+    assert not {q["category"] for q in state["questions"]} & {"india", "sports"}
+
+
+def test_quiz_night_fills_the_largest_room_with_bots_and_finishes(client, monkeypatch):
+    # The manifest allows 20 seats; rooms take ROOM_SEATS today. When rooms reach
+    # 20, this plays one person against 19 bots with no other change.
+    unpaced(monkeypatch)
+    seats = most_seats(ENGINES["quiz-night"].manifest.max_players)
+    room, _ = play_quiz_with_bots(client, seats)
+    assert len(room["game"]["players"]) == seats == min(20, ROOM_SEATS)
+
+
+def test_a_bot_waits_before_revealing_for_a_slow_person(client, monkeypatch):
+    # Bots answer at once here, but the reveal patience stays on.
+    unpaced(monkeypatch)
+    monkeypatch.setattr("app.rooms.bots.QUIZ_REVEAL_SECONDS", 25.0)
+    room, host = open_room(client, "quiz-night", 3, bots=2)
+    room = begin(client, room, host)
+    for _ in range(2):
+        room = drive(client, room, host).json()
+    assert room["game"]["detail"]["answered"] and room["owner_id"] not in room["game"]["detail"]["answered"]
+    assert room["bot_pending"] and room["bot_due_at"] > time.time() + 20
+    early = drive(client, room, host).json()
+    assert early["match_version"] == room["match_version"]  # too early: nothing happens
+    assert early["game"]["phase"] == "question"
 
 
 def test_a_housie_bot_claims_before_the_next_number_is_called(client, monkeypatch):

@@ -1,0 +1,351 @@
+# Quiz night question pack
+
+Generated from `questions.py` by `python -m app.games.quiz_night.questions > app/games/quiz_night/PACK.md`
+(run in `backend/`). Do not edit by hand. The correct answer is first and in bold;
+a match shows the four options in a shuffled order.
+
+320 questions in 8 categories.
+
+## General knowledge (40)
+
+- `gk-01` How many sides does a hexagon have? **6** · 5 · 7 · 8
+- `gk-02` How many minutes are there in one day? **1,440** · 1,240 · 1,400 · 1,640
+- `gk-03` How many days are there in a leap year? **366** · 365 · 364 · 367
+- `gk-04` What is the Roman numeral for 50? **L** · C · D · X
+- `gk-05` What is the smallest prime number? **2** · 1 · 3 · 0
+- `gk-06` What is the square root of 144? **12** · 14 · 11 · 16
+- `gk-07` How many zeros are there in one million? **6** · 5 · 7 · 9
+- `gk-08` Which day of the week is named after the Norse god Thor? **Thursday** · Tuesday · Wednesday · Friday
+- `gk-09` In Greek mythology, who is the king of the gods? **Zeus** · Poseidon · Hades · Apollo
+- `gk-10` Who painted the Mona Lisa? **Leonardo da Vinci** · Michelangelo · Raphael · Vincent van Gogh
+- `gk-11` Who wrote the play Romeo and Juliet? **William Shakespeare** · Christopher Marlowe · Charles Dickens · John Milton
+- `gk-12` Who wrote the novel Pride and Prejudice? **Jane Austen** · Charlotte Brontë · Emily Brontë · George Eliot
+- `gk-13` Which author created the detective Sherlock Holmes? **Arthur Conan Doyle** · Agatha Christie · Edgar Allan Poe · Charles Dickens
+- `gk-14` Agatha Christie's detective Hercule Poirot comes from which country? **Belgium** · France · Switzerland · Netherlands
+- `gk-15` Who wrote The Adventures of Tom Sawyer? **Mark Twain** · Jack London · Herman Melville · Charles Dickens
+- `gk-16` Who wrote the Harry Potter novels? **J. K. Rowling** · Roald Dahl · J. R. R. Tolkien · C. S. Lewis
+- `gk-17` In which year did the Second World War end? **1945** · 1944 · 1946 · 1939
+- `gk-18` Which famous ship sank on its first voyage in 1912? **Titanic** · Lusitania · Britannic · Queen Mary
+- `gk-19` Who was the first person to walk on the Moon? **Neil Armstrong** · Buzz Aldrin · Yuri Gagarin · Michael Collins
+- `gk-20` Who was the first human to travel into space? **Yuri Gagarin** · Neil Armstrong · Alan Shepard · John Glenn
+- `gk-21` Who was the first President of the United States? **George Washington** · Abraham Lincoln · Thomas Jefferson · John Adams
+- `gk-22` Who was the first woman to win a Nobel Prize? **Marie Curie** · Mother Teresa · Rosalind Franklin · Florence Nightingale
+- `gk-23` Who received the first US patent for the telephone, in 1876? **Alexander Graham Bell** · Thomas Edison · Nikola Tesla · Guglielmo Marconi
+- `gk-24` Who is often called the father of the computer? **Charles Babbage** · Alan Turing · John von Neumann · Tim Berners-Lee
+- `gk-25` The Statue of Liberty was a gift to the USA from which country? **France** · United Kingdom · Spain · Italy
+- `gk-26` Which ancient civilisation built Machu Picchu? **Inca** · Maya · Aztec · Olmec
+- `gk-27` Which Roman city was buried by the eruption of Mount Vesuvius in 79 AD? **Pompeii** · Carthage · Ostia · Verona
+- `gk-28` Which of the Seven Wonders of the Ancient World still stands? **Great Pyramid of Giza** · Lighthouse of Alexandria · Colossus of Rhodes · Hanging Gardens of Babylon
+- `gk-29` Which English charter of rights did King John agree to in 1215? **Magna Carta** · Bill of Rights · Domesday Book · Act of Union
+- `gk-30` Who is said to have declared 'Veni, vidi, vici'? **Julius Caesar** · Augustus · Nero · Cicero
+- `gk-31` Which British prime minister was nicknamed the Iron Lady? **Margaret Thatcher** · Theresa May · Winston Churchill · Tony Blair
+- `gk-32` What is the official language of Brazil? **Portuguese** · Spanish · French · Italian
+- `gk-33` Which of these languages is written in the Cyrillic script? **Russian** · Greek · Hungarian · Arabic
+- `gk-34` What is the currency of Japan? **Yen** · Won · Yuan · Ringgit
+- `gk-35` The kimono is the traditional dress of which country? **Japan** · China · Korea · Thailand
+- `gk-36` What is the fear of spiders called? **Arachnophobia** · Acrophobia · Claustrophobia · Agoraphobia
+- `gk-37` Which bird is widely used as a symbol of peace? **Dove** · Eagle · Swan · Sparrow
+- `gk-38` In which board game can a player 'castle'? **Chess** · Checkers · Ludo · Backgammon
+- `gk-39` How many cards are in a standard deck, without jokers? **52** · 54 · 48 · 56
+- `gk-40` What is the name of the fairy who travels with Peter Pan? **Tinker Bell** · Wendy · Tiger Lily · Silvermist
+
+## India (40)
+
+- `in-01` In which year did India become independent? **1947** · 1946 · 1950 · 1942
+- `in-02` India's Constitution came into effect on 26 January of which year? **1950** · 1947 · 1949 · 1952
+- `in-03` Who was India's first Prime Minister? **Jawaharlal Nehru** · Sardar Vallabhbhai Patel · Lal Bahadur Shastri · Rajendra Prasad
+- `in-04` Who was the first President of India? **Rajendra Prasad** · S. Radhakrishnan · Zakir Husain · V. V. Giri
+- `in-05` Who chaired the drafting committee of the Indian Constitution? **B. R. Ambedkar** · Jawaharlal Nehru · Rajendra Prasad · Sardar Vallabhbhai Patel
+- `in-06` Who wrote India's national anthem, Jana Gana Mana? **Rabindranath Tagore** · Bankim Chandra Chatterjee · Sarojini Naidu · Subramania Bharati
+- `in-07` Who wrote the national song Vande Mataram? **Bankim Chandra Chatterjee** · Rabindranath Tagore · Sri Aurobindo · Subramania Bharati
+- `in-08` Who was the first woman Prime Minister of India? **Indira Gandhi** · Sarojini Naidu · Pratibha Patil · Sucheta Kripalani
+- `in-09` Which Mughal emperor built the Taj Mahal? **Shah Jahan** · Akbar · Jahangir · Aurangzeb
+- `in-10` Who founded the Mughal Empire in India? **Babur** · Akbar · Humayun · Sher Shah Suri
+- `in-11` Which emperor turned to Buddhism after the Kalinga war? **Ashoka** · Chandragupta Maurya · Harsha · Kanishka
+- `in-12` In which year was the Battle of Plassey fought? **1757** · 1764 · 1761 · 1857
+- `in-13` In which city did the Jallianwala Bagh massacre take place? **Amritsar** · Lahore · Ludhiana · Jalandhar
+- `in-14` Gandhi's Salt March of 1930 began which movement? **Civil Disobedience Movement** · Quit India Movement · Non-Cooperation Movement · Swadeshi Movement
+- `in-15` In which year did the Quit India Movement begin? **1942** · 1930 · 1920 · 1945
+- `in-16` Who gave the slogan 'Jai Jawan Jai Kisan'? **Lal Bahadur Shastri** · Jawaharlal Nehru · Indira Gandhi · Atal Bihari Vajpayee
+- `in-17` Who said 'Give me blood, and I will give you freedom'? **Subhas Chandra Bose** · Bhagat Singh · Bal Gangadhar Tilak · Lala Lajpat Rai
+- `in-18` Who is known as the Iron Man of India? **Sardar Vallabhbhai Patel** · Bal Gangadhar Tilak · Subhas Chandra Bose · Lala Lajpat Rai
+- `in-19` How many spokes does the Ashoka Chakra on India's flag have? **24** · 22 · 26 · 32
+- `in-20` What is India's national aquatic animal? **Ganges river dolphin** · Gharial · Olive ridley turtle · Mahseer
+- `in-21` What is India's national tree? **Banyan** · Peepal · Neem · Mango
+- `in-22` The motto Satyameva Jayate is taken from which text? **Mundaka Upanishad** · Rigveda · Bhagavad Gita · Arthashastra
+- `in-23` What is India's highest civilian award? **Bharat Ratna** · Padma Vibhushan · Padma Bhushan · Param Vir Chakra
+- `in-24` Which is the largest state of India by area? **Rajasthan** · Madhya Pradesh · Maharashtra · Uttar Pradesh
+- `in-25` Which is the smallest state of India by area? **Goa** · Sikkim · Tripura · Mizoram
+- `in-26` Which state has the longest coastline in India? **Gujarat** · Andhra Pradesh · Tamil Nadu · Maharashtra
+- `in-27` Indian Standard Time is based on which line of longitude? **82.5° E** · 77.5° E · 80° E · 85° E
+- `in-28` Which city is known as the Pink City? **Jaipur** · Jodhpur · Udaipur · Bikaner
+- `in-29` The Charminar stands in which city? **Hyderabad** · Lucknow · Bhopal · Mysuru
+- `in-30` The Sun Temple at Konark is in which state? **Odisha** · West Bengal · Andhra Pradesh · Madhya Pradesh
+- `in-31` The Khajuraho temples are in which state? **Madhya Pradesh** · Uttar Pradesh · Rajasthan · Chhattisgarh
+- `in-32` Hampi, capital of the Vijayanagara Empire, is in which state? **Karnataka** · Andhra Pradesh · Telangana · Tamil Nadu
+- `in-33` The Ajanta caves are in which state? **Maharashtra** · Madhya Pradesh · Karnataka · Gujarat
+- `in-34` Which Indus Valley site is famous for its ancient dockyard? **Lothal** · Harappa · Mohenjo-daro · Kalibangan
+- `in-35` Kathakali, with its elaborate face make-up, comes from which state? **Kerala** · Tamil Nadu · Karnataka · Odisha
+- `in-36` Bihu is the main festival of which state? **Assam** · West Bengal · Odisha · Manipur
+- `in-37` Kaziranga National Park is famous for which animal? **One-horned rhinoceros** · Asiatic lion · Snow leopard · Red panda
+- `in-38` Who was the first Indian to travel into space? **Rakesh Sharma** · Kalpana Chawla · Ravish Malhotra · Vikram Sarabhai
+- `in-39` What is the popular name of ISRO's Mars Orbiter Mission of 2013? **Mangalyaan** · Chandrayaan-1 · Aditya-L1 · Gaganyaan
+- `in-40` In which field did C. V. Raman win the Nobel Prize in 1930? **Physics** · Chemistry · Medicine · Literature
+
+## Movies & TV (40)
+
+- `mt-01` Who directed the 1975 film Sholay? **Ramesh Sippy** · Yash Chopra · Manmohan Desai · Prakash Mehra
+- `mt-02` What is the name of the dacoit played by Amjad Khan in Sholay? **Gabbar Singh** · Mogambo · Shakaal · Kancha Cheena
+- `mt-03` 'Mogambo khush hua' is a famous line from which film? **Mr. India** · Karma · Tezaab · Ram Lakhan
+- `mt-04` 'Mere paas maa hai' is a famous line from which film? **Deewaar** · Trishul · Zanjeer · Shakti
+- `mt-05` Which 1973 film made Amitabh Bachchan the 'angry young man'? **Zanjeer** · Deewaar · Don · Anand
+- `mt-06` Which 1995 film has Raj, Simran and the famous 'palat' scene? **Dilwale Dulhania Le Jayenge** · Kuch Kuch Hota Hai · Dil To Pagal Hai · Yes Boss
+- `mt-07` In Kuch Kuch Hota Hai, what is Shah Rukh Khan's character called? **Rahul** · Raj · Aman · Prem
+- `mt-08` In Maine Pyar Kiya (1989), what is Salman Khan's character called? **Prem** · Raj · Rahul · Vijay
+- `mt-09` Which Aamir Khan film about a village cricket match was nominated for an Oscar? **Lagaan** · Dil Chahta Hai · 3 Idiots · Rang De Basanti
+- `mt-10` In 3 Idiots, which character is nicknamed 'Virus'? **Viru Sahastrabuddhe** · Ranchhoddas Chanchad · Chatur Ramalingam · Farhan Qureshi
+- `mt-11` Which film is about a dyslexic boy named Ishaan? **Taare Zameen Par** · Stanley Ka Dabba · Iqbal · Chillar Party
+- `mt-12` Which sport is at the heart of the film Dangal? **Wrestling** · Boxing · Kabaddi · Weightlifting
+- `mt-13` Chak De! India follows a national team in which sport? **Hockey** · Cricket · Football · Kabaddi
+- `mt-14` Bhaag Milkha Bhaag tells the story of which athlete? **Milkha Singh** · Paan Singh Tomar · Dhyan Chand · Mihir Sen
+- `mt-15` Who directed the Baahubali films? **S. S. Rajamouli** · Shankar · Mani Ratnam · Prashanth Neel
+- `mt-16` 'Naatu Naatu' won the Oscar for Best Original Song from which film? **RRR** · Baahubali 2 · Pushpa · KGF Chapter 2
+- `mt-17` Which song from Dil Se.. is famously danced on top of a moving train? **Chaiyya Chaiyya** · Jiya Jale · Satrangi Re · Ae Ajnabi
+- `mt-18` Tamil film fans call which superstar 'Thalaivar'? **Rajinikanth** · Kamal Haasan · Vijay · Ajith Kumar
+- `mt-19` Who directed Pather Panchali (1955)? **Satyajit Ray** · Ritwik Ghatak · Mrinal Sen · Bimal Roy
+- `mt-20` Which 1913 film is considered India's first full-length feature film? **Raja Harishchandra** · Alam Ara · Kisan Kanya · Mother India
+- `mt-21` What was India's first sound film, released in 1931? **Alam Ara** · Raja Harishchandra · Devdas · Achhut Kanya
+- `mt-22` Who hosted the first season of Kaun Banega Crorepati in 2000? **Amitabh Bachchan** · Shah Rukh Khan · Salman Khan · Anil Kapoor
+- `mt-23` Who produced the 1988 TV series Mahabharat? **B. R. Chopra** · Ramanand Sagar · Yash Chopra · Ekta Kapoor
+- `mt-24` Who directed the 1997 film Titanic? **James Cameron** · Steven Spielberg · Ridley Scott · Christopher Nolan
+- `mt-25` Which film has the line 'Life is like a box of chocolates'? **Forrest Gump** · Cast Away · The Green Mile · Big
+- `mt-26` In The Lion King (1994), who is Simba's father? **Mufasa** · Scar · Rafiki · Zazu
+- `mt-27` What is the name of the wizarding school in Harry Potter? **Hogwarts** · Beauxbatons · Durmstrang · Ilvermorny
+- `mt-28` Which actor played Captain Jack Sparrow? **Johnny Depp** · Orlando Bloom · Brad Pitt · Leonardo DiCaprio
+- `mt-29` What is the family name of Don Vito in The Godfather? **Corleone** · Soprano · Tattaglia · Barzini
+- `mt-30` Who directed Inception (2010)? **Christopher Nolan** · Denis Villeneuve · David Fincher · Ridley Scott
+- `mt-31` In Toy Story, what is the name of the cowboy toy? **Woody** · Buzz Lightyear · Hamm · Rex
+- `mt-32` In Star Wars, who turns out to be Luke Skywalker's father? **Darth Vader** · Obi-Wan Kenobi · Emperor Palpatine · Han Solo
+- `mt-33` In Finding Nemo, what is the name of Nemo's father? **Marlin** · Gill · Crush · Bruce
+- `mt-34` What is the name of the snowman in Frozen? **Olaf** · Sven · Kristoff · Hans
+- `mt-35` Which actor played the Joker in The Dark Knight (2008)? **Heath Ledger** · Joaquin Phoenix · Jack Nicholson · Jared Leto
+- `mt-36` Which actor played Iron Man in the Marvel films from 2008? **Robert Downey Jr.** · Chris Evans · Chris Hemsworth · Mark Ruffalo
+- `mt-37` In Friends, what is the name of the gang's favourite coffee shop? **Central Perk** · Monk's Café · MacLaren's · The Brew Spot
+- `mt-38` In Friends, what is Ross Geller's profession? **Palaeontologist** · Archaeologist · Geologist · Chef
+- `mt-39` In Game of Thrones, what is the name of Jon Snow's direwolf? **Ghost** · Nymeria · Summer · Grey Wind
+- `mt-40` In Breaking Bad, what alias does Walter White use? **Heisenberg** · Schrödinger · Oppenheimer · Feynman
+
+## Music (40)
+
+- `mu-01` Which playback singer was called the Nightingale of India? **Lata Mangeshkar** · Asha Bhosle · Shreya Ghoshal · Kavita Krishnamurthy
+- `mu-02` Which legendary singer is Lata Mangeshkar's younger sister? **Asha Bhosle** · Usha Uthup · Alka Yagnik · Kavita Krishnamurthy
+- `mu-03` Which composer scored his first feature film, Roja, in 1992? **A. R. Rahman** · Ilaiyaraaja · M. M. Keeravani · Anu Malik
+- `mu-04` A. R. Rahman won two Oscars for which film's music? **Slumdog Millionaire** · Lagaan · 127 Hours · Life of Pi
+- `mu-05` Who wrote the lyrics of 'Jai Ho' from Slumdog Millionaire? **Gulzar** · Javed Akhtar · Prasoon Joshi · Sameer
+- `mu-06` Who wrote the lyrics of 'Ae Mere Watan Ke Logon'? **Kavi Pradeep** · Sahir Ludhianvi · Shailendra · Majrooh Sultanpuri
+- `mu-07` Which singer was famous for yodelling in Hindi film songs? **Kishore Kumar** · Mohammed Rafi · Mukesh · Manna Dey
+- `mu-08` Composer R. D. Burman was popularly known by which name? **Pancham** · Dada · Chhote Nawab · Bappi
+- `mu-09` Who composed the music for the 1982 film Disco Dancer? **Bappi Lahiri** · R. D. Burman · Laxmikant–Pyarelal · Kalyanji–Anandji
+- `mu-10` Jagjit Singh is best known for singing which form? **Ghazal** · Qawwali · Bhangra · Thumri
+- `mu-11` Nusrat Fateh Ali Khan was a master of which devotional music? **Qawwali** · Ghazal · Bhajan · Thumri
+- `mu-12` Which instrument was Pandit Ravi Shankar famous for? **Sitar** · Sarod · Santoor · Veena
+- `mu-13` Ustad Zakir Hussain was a maestro of which instrument? **Tabla** · Mridangam · Pakhawaj · Dholak
+- `mu-14` Ustad Bismillah Khan is associated with which instrument? **Shehnai** · Sarangi · Bansuri · Sarod
+- `mu-15` Pandit Hariprasad Chaurasia plays which instrument? **Bansuri** · Santoor · Sitar · Shehnai
+- `mu-16` Garba, danced in circles during Navratri, comes from which state? **Gujarat** · Rajasthan · Maharashtra · Madhya Pradesh
+- `mu-17` Which Beatle wrote and sang the solo song 'Imagine'? **John Lennon** · Paul McCartney · George Harrison · Ringo Starr
+- `mu-18` How many notes are there in the Indian sargam? **7** · 5 · 8 · 12
+- `mu-19` How many beats are there in one cycle of Teentaal? **16** · 12 · 10 · 8
+- `mu-20` Which family of ragas is traditionally linked with the monsoon? **Malhar** · Bhairav · Yaman · Darbari
+- `mu-21` Which composer is one of the Trinity of Carnatic music? **Tyagaraja** · Purandara Dasa · Annamacharya · Kshetrayya
+- `mu-22` Who is called the father of Carnatic music? **Purandara Dasa** · Tyagaraja · Muthuswami Dikshitar · Annamacharya
+- `mu-23` The mridangam is the main percussion of which tradition? **Carnatic music** · Hindustani music · Qawwali · Baul music
+- `mu-24` Bhangra music and dance come from which region? **Punjab** · Rajasthan · Gujarat · Kashmir
+- `mu-25` Baul singers are associated with which state? **West Bengal** · Odisha · Assam · Bihar
+- `mu-26` How many keys does a standard modern piano have? **88** · 76 · 92 · 96
+- `mu-27` How many strings does a standard violin have? **4** · 5 · 6 · 3
+- `mu-28` How many lines does a standard musical staff have? **5** · 4 · 6 · 7
+- `mu-29` Which musical term means 'gradually getting louder'? **Crescendo** · Diminuendo · Staccato · Allegro
+- `mu-30` The trumpet belongs to which family of instruments? **Brass** · Woodwind · Percussion · Strings
+- `mu-31` The saxophone, though made of brass, is classed as which kind of instrument? **Woodwind** · Brass · Percussion · Strings
+- `mu-32` Who composed 'Für Elise'? **Ludwig van Beethoven** · Wolfgang Amadeus Mozart · Johann Sebastian Bach · Frédéric Chopin
+- `mu-33` Who composed the opera The Magic Flute? **Wolfgang Amadeus Mozart** · Ludwig van Beethoven · Giuseppe Verdi · Richard Wagner
+- `mu-34` Who composed The Four Seasons? **Antonio Vivaldi** · Johann Sebastian Bach · George Frideric Handel · Joseph Haydn
+- `mu-35` Which band released the album Abbey Road? **The Beatles** · The Rolling Stones · Pink Floyd · Queen
+- `mu-36` Freddie Mercury was the lead singer of which band? **Queen** · Led Zeppelin · The Who · Aerosmith
+- `mu-37` Who released the album Thriller in 1982? **Michael Jackson** · Prince · Stevie Wonder · Lionel Richie
+- `mu-38` Which singer-songwriter won the Nobel Prize in Literature in 2016? **Bob Dylan** · Leonard Cohen · Paul Simon · Bruce Springsteen
+- `mu-39` Bob Marley is most associated with which genre? **Reggae** · Ska · Calypso · Blues
+- `mu-40` The pop group ABBA came from which country? **Sweden** · Norway · Denmark · Finland
+
+## Sports (40)
+
+- `sp-01` How many players does each side have on the field in cricket? **11** · 9 · 10 · 12
+- `sp-02` How many legal balls make up an over in modern cricket? **6** · 5 · 8 · 4
+- `sp-03` In which year did India first win the Cricket World Cup? **1983** · 1987 · 1979 · 2011
+- `sp-04` Who captained India to the 1983 Cricket World Cup title? **Kapil Dev** · Sunil Gavaskar · Mohinder Amarnath · Ravi Shastri
+- `sp-05` Who captained India to the 2011 Cricket World Cup title? **MS Dhoni** · Sourav Ganguly · Virat Kohli · Rahul Dravid
+- `sp-06` India won the first men's T20 World Cup in which year? **2007** · 2009 · 2011 · 2014
+- `sp-07` Who scored the first double century in men's ODI cricket? **Sachin Tendulkar** · Virender Sehwag · Rohit Sharma · Chris Gayle
+- `sp-08` Which athlete is nicknamed the Payyoli Express? **P. T. Usha** · Milkha Singh · Anju Bobby George · Hima Das
+- `sp-09` In cricket, what is a batter's score of zero called? **Duck** · Love · Egg · Blank
+- `sp-10` Which ground is known as the Home of Cricket? **Lord's** · The Oval · Eden Gardens · Melbourne Cricket Ground
+- `sp-11` The Ranji Trophy is a competition in which sport? **Cricket** · Football · Hockey · Badminton
+- `sp-12` How many players per side are on the court in kabaddi? **7** · 5 · 6 · 9
+- `sp-13` Hockey legend Dhyan Chand was known by which nickname? **The Wizard** · The Flying Sikh · The Wall · The Little Master
+- `sp-14` Who won independent India's first individual Olympic medal, in 1952? **K. D. Jadhav** · Milkha Singh · Leander Paes · Dhyan Chand
+- `sp-15` Who was India's first individual Olympic gold medallist? **Abhinav Bindra** · Neeraj Chopra · Rajyavardhan Rathore · Leander Paes
+- `sp-16` Neeraj Chopra won Olympic gold in 2021 in which event? **Javelin throw** · Shot put · Discus throw · Hammer throw
+- `sp-17` Who was the first Indian woman to win an Olympic medal? **Karnam Malleswari** · P. T. Usha · Mary Kom · Saina Nehwal
+- `sp-18` Which Indian shuttler won silver at the 2016 Rio Olympics? **P. V. Sindhu** · Saina Nehwal · Jwala Gutta · Ashwini Ponnappa
+- `sp-19` Who became India's first chess grandmaster, in 1988? **Viswanathan Anand** · Dibyendu Barua · Pravin Thipsay · Koneru Humpy
+- `sp-20` How many rings are on the Olympic flag? **5** · 4 · 6 · 7
+- `sp-21` Where were the first modern Olympic Games held, in 1896? **Athens** · Paris · London · Rome
+- `sp-22` Which city hosted the 2010 Commonwealth Games? **Delhi** · Mumbai · Glasgow · Melbourne
+- `sp-23` Which country hosted the first FIFA World Cup, in 1930? **Uruguay** · Brazil · Italy · Argentina
+- `sp-24` How long is a standard football match, not counting stoppage time? **90 minutes** · 80 minutes · 100 minutes · 120 minutes
+- `sp-25` The Durand Cup is a tournament in which sport? **Football** · Hockey · Cricket · Polo
+- `sp-26` The Thomas Cup is a men's team championship in which sport? **Badminton** · Tennis · Table tennis · Squash
+- `sp-27` In tennis, what is a score of zero called? **Love** · Nil · Duck · Blank
+- `sp-28` Which Grand Slam tennis tournament is played on clay? **French Open** · Wimbledon · US Open · Australian Open
+- `sp-29` How many points win a standard game of badminton? **21** · 15 · 11 · 25
+- `sp-30` How many points is a basketball shot from beyond the arc worth? **3** · 2 · 4 · 1
+- `sp-31` How many players does each side have on court in volleyball? **6** · 5 · 7 · 9
+- `sp-32` In snooker, which coloured ball is worth the most points? **Black** · Pink · Blue · Brown
+- `sp-33` In golf, what is a score of one stroke under par called? **Birdie** · Eagle · Bogey · Albatross
+- `sp-34` How many holes are there on a standard full golf course? **18** · 9 · 12 · 21
+- `sp-35` What is the official distance of a marathon? **42.195 km** · 40 km · 42.5 km · 45 km
+- `sp-36` Sprinter Usain Bolt represented which country? **Jamaica** · Trinidad and Tobago · Bahamas · United States
+- `sp-37` In which country did judo originate? **Japan** · China · Korea · Thailand
+- `sp-38` In chess, which piece moves only diagonally? **Bishop** · Rook · Knight · King
+- `sp-39` How many pieces does each player start with in chess? **16** · 12 · 18 · 20
+- `sp-40` Which flag is waved as the winner crosses the line in Formula One? **Chequered flag** · Red flag · Green flag · Blue flag
+
+## Science & nature (40)
+
+- `sn-01` What is the chemical symbol for gold? **Au** · Ag · Go · Gd
+- `sn-02` What is a baby kangaroo called? **Joey** · Cub · Kid · Calf
+- `sn-03` Which gas do plants take in from the air to make their food? **Carbon dioxide** · Oxygen · Nitrogen · Hydrogen
+- `sn-04` What is the most abundant gas in Earth's atmosphere? **Nitrogen** · Oxygen · Carbon dioxide · Argon
+- `sn-05` At sea level, water boils at what temperature? **100 °C** · 90 °C · 110 °C · 120 °C
+- `sn-06` Water freezes at what temperature on the Fahrenheit scale? **32 °F** · 0 °F · 100 °F · 212 °F
+- `sn-07` What is the hardest naturally occurring substance? **Diamond** · Quartz · Topaz · Graphite
+- `sn-08` Which metal is liquid at ordinary room temperature? **Mercury** · Lead · Sodium · Tin
+- `sn-09` Which element has atomic number 1? **Hydrogen** · Helium · Oxygen · Carbon
+- `sn-10` What is the common name for nitrous oxide? **Laughing gas** · Marsh gas · Tear gas · Dry ice
+- `sn-11` Which bird lays the largest eggs? **Ostrich** · Emu · Albatross · Eagle
+- `sn-12` How many bones are there in the adult human body? **206** · 201 · 212 · 196
+- `sn-13` What is the largest organ of the human body? **Skin** · Liver · Lungs · Brain
+- `sn-14` Which organ produces insulin? **Pancreas** · Liver · Kidney · Spleen
+- `sn-15` Which protein in red blood cells carries oxygen? **Haemoglobin** · Insulin · Keratin · Collagen
+- `sn-16` Which blood group is known as the universal donor? **O negative** · AB positive · A negative · B positive
+- `sn-17` Sunlight helps the skin make which vitamin? **Vitamin D** · Vitamin A · Vitamin C · Vitamin K
+- `sn-18` A lack of vitamin C causes which disease? **Scurvy** · Rickets · Beriberi · Night blindness
+- `sn-19` Which part of the cell is called its powerhouse? **Mitochondria** · Nucleus · Ribosome · Golgi apparatus
+- `sn-20` Bees make honey from which part of flowers? **Nectar** · Pollen · Petals · Seeds
+- `sn-21` What is a group of lions called? **Pride** · Pack · Herd · Troop
+- `sn-22` Which kind of mosquito spreads malaria? **Anopheles** · Aedes · Culex · Mansonia
+- `sn-23` Who discovered penicillin, in 1928? **Alexander Fleming** · Louis Pasteur · Joseph Lister · Edward Jenner
+- `sn-24` Who developed the first vaccine, against smallpox? **Edward Jenner** · Louis Pasteur · Jonas Salk · Robert Koch
+- `sn-25` Who gave the three laws of motion? **Isaac Newton** · Galileo Galilei · Johannes Kepler · Albert Einstein
+- `sn-26` Who proposed the theory of relativity? **Albert Einstein** · Isaac Newton · Niels Bohr · Max Planck
+- `sn-27` What is the SI unit of force? **Newton** · Joule · Pascal · Watt
+- `sn-28` What is the SI unit of electric current? **Ampere** · Volt · Ohm · Watt
+- `sn-29` Roughly how fast does light travel in a vacuum? **300,000 km per second** · 30,000 km per second · 3,000 km per second · 3 million km per second
+- `sn-30` About how long does sunlight take to reach Earth? **8 minutes** · 8 seconds · 8 hours · 1 minute
+- `sn-31` Which planet is closest to the Sun? **Mercury** · Venus · Mars · Earth
+- `sn-32` Which is the largest planet in our solar system? **Jupiter** · Saturn · Neptune · Uranus
+- `sn-33` Which planet is often called the morning or evening star? **Venus** · Mars · Mercury · Jupiter
+- `sn-34` What mainly causes the tides in Earth's oceans? **The Moon's gravity** · Wind · Earth's magnetic field · Ocean currents
+- `sn-35` What is the scientific study of earthquakes called? **Seismology** · Meteorology · Volcanology · Ecology
+- `sn-36` What is the largest animal alive today? **Blue whale** · African elephant · Whale shark · Sperm whale
+- `sn-37` What is the fastest land animal? **Cheetah** · Leopard · Lion · Horse
+- `sn-38` Which is the largest species of big cat? **Tiger** · Lion · Jaguar · Leopard
+- `sn-39` How many hearts does an octopus have? **3** · 1 · 2 · 8
+- `sn-40` Which is the only mammal capable of true flight? **Bat** · Flying squirrel · Sugar glider · Colugo
+
+## Geography (40)
+
+- `ge-01` Which is the largest ocean on Earth? **Pacific Ocean** · Atlantic Ocean · Indian Ocean · Arctic Ocean
+- `ge-02` Which is the largest hot desert in the world? **Sahara** · Arabian Desert · Gobi · Kalahari
+- `ge-03` Which is the largest country in the world by area? **Russia** · Canada · China · United States
+- `ge-04` Which is the smallest country in the world by area? **Vatican City** · Monaco · San Marino · Liechtenstein
+- `ge-05` Which is the largest continent by area? **Asia** · Africa · North America · Europe
+- `ge-06` What is the capital of Australia? **Canberra** · Sydney · Melbourne · Perth
+- `ge-07` What is the capital of Canada? **Ottawa** · Toronto · Vancouver · Montreal
+- `ge-08` What is the capital of Brazil? **Brasília** · Rio de Janeiro · São Paulo · Salvador
+- `ge-09` What is the capital of Turkey? **Ankara** · Istanbul · Izmir · Antalya
+- `ge-10` What is the capital of New Zealand? **Wellington** · Auckland · Christchurch · Queenstown
+- `ge-11` What is the capital of Nepal? **Kathmandu** · Pokhara · Lalitpur · Biratnagar
+- `ge-12` What is the capital of Bhutan? **Thimphu** · Paro · Punakha · Gangtok
+- `ge-13` What is the capital of Kenya? **Nairobi** · Mombasa · Kampala · Addis Ababa
+- `ge-14` Mount Everest stands on the border of Nepal and which country? **China** · India · Bhutan · Pakistan
+- `ge-15` Mount Kilimanjaro is in which country? **Tanzania** · Kenya · Uganda · Ethiopia
+- `ge-16` Angel Falls, the world's highest waterfall, is in which country? **Venezuela** · Brazil · Colombia · Peru
+- `ge-17` Which river flows through Paris? **Seine** · Loire · Rhône · Rhine
+- `ge-18` Which river flows through Baghdad? **Tigris** · Euphrates · Jordan · Nile
+- `ge-19` Which is the longest river in Europe? **Volga** · Danube · Rhine · Dnieper
+- `ge-20` Which is the largest island in the world, not counting Australia? **Greenland** · New Guinea · Borneo · Madagascar
+- `ge-21` Which country is called the Land of the Rising Sun? **Japan** · China · South Korea · Thailand
+- `ge-22` Which African country was once called Abyssinia? **Ethiopia** · Eritrea · Somalia · Sudan
+- `ge-23` What was Sri Lanka called before 1972? **Ceylon** · Burma · Siam · Formosa
+- `ge-24` Where is the deepest known point in the oceans? **Mariana Trench** · Java Trench · Puerto Rico Trench · Tonga Trench
+- `ge-25` Which salty lake, where swimmers float easily, lies between Jordan and Israel? **Dead Sea** · Red Sea · Caspian Sea · Black Sea
+- `ge-26` Which is the largest inland body of water in the world? **Caspian Sea** · Lake Superior · Lake Victoria · Lake Baikal
+- `ge-27` The Panama Canal links the Atlantic Ocean with which ocean? **Pacific Ocean** · Indian Ocean · Arctic Ocean · Southern Ocean
+- `ge-28` The Suez Canal links the Mediterranean with which sea? **Red Sea** · Arabian Sea · Black Sea · Caspian Sea
+- `ge-29` Which mountain range is a traditional border between Europe and Asia? **Ural Mountains** · Alps · Carpathians · Pyrenees
+- `ge-30` Which desert covers much of Mongolia and northern China? **Gobi** · Thar · Kalahari · Atacama
+- `ge-31` Which two countries share the world's longest international border? **Canada and the USA** · India and Bangladesh · Chile and Argentina · China and Mongolia
+- `ge-32` Which imaginary line marks 0° longitude? **Prime Meridian** · Equator · International Date Line · Tropic of Cancer
+- `ge-33` Which strait separates India from Sri Lanka? **Palk Strait** · Strait of Malacca · Strait of Hormuz · Bab-el-Mandeb
+- `ge-34` Which is the oldest mountain range in India? **Aravalli** · Himalayas · Vindhya · Western Ghats
+- `ge-35` Which river is known as the Sorrow of Bihar? **Kosi** · Damodar · Gandak · Son
+- `ge-36` Which of these Indian rivers flows west into the Arabian Sea? **Narmada** · Godavari · Krishna · Mahanadi
+- `ge-37` Chilika Lake, a large coastal lagoon, is in which state? **Odisha** · Andhra Pradesh · Kerala · West Bengal
+- `ge-38` Which is the southernmost point of mainland India? **Kanyakumari** · Rameswaram · Dhanushkodi · Kovalam
+- `ge-39` Which Indian island group lies in the Arabian Sea? **Lakshadweep** · Andaman Islands · Nicobar Islands · Sundarbans
+- `ge-40` The Thar Desert lies mostly in which state? **Rajasthan** · Gujarat · Punjab · Haryana
+
+## Food & drink (40)
+
+- `fd-01` Which spice comes from the dried stigmas of a crocus flower? **Saffron** · Cardamom · Turmeric · Mace
+- `fd-02` Which spice gives most Indian curries their yellow colour? **Turmeric** · Cumin · Coriander · Fenugreek
+- `fd-03` Which spice is the dried flower bud of a tree? **Clove** · Cardamom · Cumin · Star anise
+- `fd-04` Cinnamon comes from which part of its tree? **Bark** · Seed · Root · Leaf
+- `fd-05` Paneer is best described as which of these? **Fresh cheese** · Tofu · Set yoghurt · Butter
+- `fd-06` Ghee is clarified what? **Butter** · Cream · Milk · Curd
+- `fd-07` Besan, used for pakoras, is a flour made from what? **Chickpeas** · Wheat · Rice · Corn
+- `fd-08` Idli batter is made from rice and which lentil? **Urad dal** · Moong dal · Chana dal · Toor dal
+- `fd-09` Sambar is usually made with which lentil? **Toor dal** · Urad dal · Moong dal · Masoor dal
+- `fd-10` Dal makhani is mainly made from which lentil? **Whole urad** · Moong · Masoor · Toor
+- `fd-11` Gulab jamun is traditionally made mainly from what? **Khoya** · Rice flour · Gram flour · Semolina
+- `fd-12` Which sweet is piped in spirals, fried and soaked in syrup? **Jalebi** · Gulab jamun · Rasgulla · Ladoo
+- `fd-13` Modak is traditionally offered to which deity? **Ganesha** · Krishna · Shiva · Hanuman
+- `fd-14` Thandai is a drink especially associated with which festival? **Holi** · Diwali · Eid · Pongal
+- `fd-15` Which yoghurt drink is a Punjabi favourite? **Lassi** · Kanji · Sharbat · Thandai
+- `fd-16` Dhokla is a famous snack from which state? **Gujarat** · Rajasthan · Maharashtra · Madhya Pradesh
+- `fd-17` Vada pav is the iconic street food of which city? **Mumbai** · Delhi · Kolkata · Hyderabad
+- `fd-18` Bisi bele bath is a rice dish from which state? **Karnataka** · Tamil Nadu · Kerala · Andhra Pradesh
+- `fd-19` Litti chokha is a classic dish of which state? **Bihar** · Punjab · Gujarat · Kerala
+- `fd-20` Rogan josh is a signature dish of which region? **Kashmir** · Punjab · Awadh · Hyderabad
+- `fd-21` Chettinad cuisine comes from which state? **Tamil Nadu** · Kerala · Karnataka · Andhra Pradesh
+- `fd-22` Shorshe ilish is a Bengali dish of which fish cooked in mustard? **Hilsa** · Rohu · Pomfret · Bhetki
+- `fd-23` What is the main vegetable in baingan bharta? **Brinjal** · Potato · Pumpkin · Bottle gourd
+- `fd-24` Which Indian bread is traditionally baked in a tandoor? **Naan** · Puri · Bhatura · Thepla
+- `fd-25` Which fruit is called the king of fruits in India? **Mango** · Jackfruit · Litchi · Guava
+- `fd-26` Ragi is the Indian name for which grain? **Finger millet** · Pearl millet · Sorghum · Barley
+- `fd-27` Goa's best-known feni is distilled from which fruit? **Cashew apple** · Mango · Jackfruit · Pineapple
+- `fd-28` Darjeeling is world-famous for which drink? **Tea** · Coffee · Wine · Cocoa
+- `fd-29` Which Indian state grows the most coffee? **Karnataka** · Kerala · Assam · Tamil Nadu
+- `fd-30` What is hummus mainly made from? **Chickpeas** · Lentils · Kidney beans · Green peas
+- `fd-31` Tofu is made from the milk of which bean? **Soybean** · Chickpea · Mung bean · Kidney bean
+- `fd-32` Which grain is used to brew Japanese sake? **Rice** · Barley · Wheat · Millet
+- `fd-33` Tequila is made from which plant? **Blue agave** · Cactus · Sugarcane · Maize
+- `fd-34` Champagne, the sparkling wine, comes from which country? **France** · Italy · Spain · Portugal
+- `fd-35` Gouda cheese originally comes from which country? **Netherlands** · Switzerland · France · Belgium
+- `fd-36` Which cheese tops a classic Margherita pizza? **Mozzarella** · Cheddar · Gouda · Feta
+- `fd-37` Traditional pesto is made with which herb? **Basil** · Mint · Coriander · Dill
+- `fd-38` Marzipan is made mainly from which nut? **Almond** · Cashew · Pistachio · Walnut
+- `fd-39` Kimchi, made of fermented vegetables, comes from which country? **Korea** · Japan · China · Vietnam
+- `fd-40` Paella is a rice dish from which country? **Spain** · Portugal · Mexico · Italy

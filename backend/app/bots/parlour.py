@@ -1,16 +1,19 @@
-"""Housie, Liar's Dice, Bluff and Truth or Dare from the bot's own view only."""
+"""Housie, Liar's Dice, Bluff, Truth or Dare and Quiz night from the bot's own view only."""
 
 from collections import Counter
 from math import comb
 
 from app.bots.context import Context
 from app.core.contracts import Action, LegalAction
+from app.games.quiz_night.questions import BY_ID
 
 # Smaller prizes first: Full house ends the match, so it is always claimed last.
 HOUSIE_CLAIM_ORDER = ["early_five", "top_line", "middle_line", "bottom_line", "full_house"]
 # How sure a bot wants to be of its own opening bid.
 OPENING_CONFIDENCE = 0.62
 KIND_WEIGHTS = {"truth": 0.45, "dare": 0.35, "burning": 0.2}
+# How often a Quiz night bot knows the answer, by level. A wrong bot guesses wrong.
+QUIZ_ACCURACY = {"easy": 0.45, "medium": 0.70, "hard": 0.88}
 
 
 def _housie(ctx: Context) -> Action:
@@ -134,11 +137,31 @@ def _truth_or_dare(ctx: Context) -> Action:
     return ctx.action(ctx.of("done")[0])
 
 
+def _quiz_night(ctx: Context) -> Action:
+    if moves := ctx.of("next"):
+        return ctx.action(moves[0])
+    answers = ctx.of("answer")
+    if not answers:
+        # Answered already; the scheduler only gets here after a long wait for people.
+        return ctx.action(ctx.of("reveal")[0])
+    # The printed question pack is public game content, like a person who knows
+    # trivia. Which option is right in this match comes from the visible options.
+    question = ctx.detail["question"]
+    known = BY_ID.get(str(question["id"]))
+    options = [str(text) for text in question["options"]]
+    right = [o for o in answers if known and options[int(o.action.choice)] == known.answer]
+    knows = ctx.random.random() < QUIZ_ACCURACY.get(ctx.level, QUIZ_ACCURACY["hard"])
+    if right and knows:
+        return ctx.action(right[0])
+    return ctx.action(ctx.pick([o for o in answers if o not in right]))
+
+
 def parlour_action(ctx: Context) -> Action | None:
     policy = {
         "housie": _housie,
         "liars-dice": _liars_dice,
         "bluff": _bluff,
         "truth-or-dare": _truth_or_dare,
+        "quiz-night": _quiz_night,
     }.get(ctx.view.game_id)
     return policy(ctx) if policy else None
