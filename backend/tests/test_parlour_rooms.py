@@ -262,6 +262,11 @@ def test_truth_or_dare_editions_stay_apart_over_http(client):
     adult, people = two_people(client, "truth-or-dare", {"adults_only": True})
     assert adult["game"]["detail"]["edition"] == "naughty"
     assert adult["game"]["detail"]["fates"] == NAUGHTY_FATES
+    # The guest confirms for themselves; test_adult_confirmation_rooms.py covers
+    # what they receive before that.
+    for header in people.values():
+        assert client.post(f"/v1/rooms/{adult['id']}/adult-confirmation",
+                           headers=header).status_code == 200
     first = adult["game"]["current_player"]
     drawn = move(client, adult, people[first], {"type": "pick", "choice": "truth"})
     assert drawn.status_code == 200

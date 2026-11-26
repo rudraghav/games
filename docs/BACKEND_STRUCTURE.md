@@ -197,6 +197,18 @@ accuracy, and the scheduler spreads bot answers over a few seconds per
 question. The manifest allows 20 seats; room capacity limits are unchanged
 here. No schema change.
 
+Adult editions are held back in the room layer, not the engine. The registry in
+`app/rooms/adult_content.py` says which game settings turn an adult edition on
+and how to redact that game's projection. `room_view` sends a human member who
+has no `room_members.adult_confirmed_at` (migration `5b8e2d0c41f7`) a redacted
+game (Truth or Dare: no prompt text, candidates, fates, action labels or engine
+message) and `adult_confirmation_required: true`. Creating or configuring a room
+with the edition stamps the host; `POST /v1/rooms/{id}/adult-confirmation`
+stamps any member (idempotent, no revision change, nothing stored for a room
+that does not ask). `move` refuses an unconfirmed member with 403. Public
+history already uses fixed wording, and the realtime broadcast carries only the
+room id and revision, so neither ever held the adult text.
+
 Secret Santa's `organiser` family is a solo table with no bot and no score. The
 organiser types the people, pairs and groups; the engine decides exactly whether
 a complete draw exists and draws from its own saved random number. Who drew whom

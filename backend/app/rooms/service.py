@@ -46,6 +46,7 @@ from app.games.tarot.reading import (
 )
 from app.games.tarot.style import ReadingStyle, saved_style
 from app.models import Match, Member, Message, Profile, Receipt, Room, RoomInvite, TarotReading
+from app.rooms.adult_content import REFUSED, adult_room, held_back
 from app.rooms.bots import BOT_DELAY_SECONDS, BOT_NAMES, bot_delay, joins_batch, next_bot_view
 from app.rooms.progress import (
     REWARD_BY_ID,
@@ -406,7 +407,10 @@ class RoomService:
             )
             self.repo.add(room)
             self.repo.flush()
-            self.repo.add(Member(room_id=room.id, user_id=actor.id))
+            # Choosing an adult edition is the host's own 18+ confirmation (the
+            # client asks them to confirm everyone in the room is an adult first).
+            confirmed = time.time() if adult_room(data.game_id, values) else None
+            self.repo.add(Member(room_id=room.id, user_id=actor.id, adult_confirmed_at=confirmed))
             self.repo.flush()
             seats = data.bot_seats if data.bot_seats is not None else [BotSeat()] * data.bots
             if seats:
@@ -569,6 +573,19 @@ class RoomService:
             self.repo.flush()
             return room_view(self.repo, room, actor.id, self.cipher)
 
+    def confirm_adult(self, actor: Identity, room_id: str) -> RoomView:
+        """A member confirms they are 18 or older for this room's adult edition. Idempotent."""
+        self._rate(actor, "adult-confirmation", 30)
+        with self.session.begin():
+            room = self._room(room_id, actor, lock=True)
+            member = self._member(room_id, actor.id)
+            # Only a room that asks records an answer; the first one is kept.
+            if adult_room(room.game_id, room.settings) and member.adult_confirmed_at is None:
+                member.adult_confirmed_at = time.time()
+                self.repo.flush()
+            # Only this member's own view changes: no revision or broadcast.
+            return room_view(self.repo, room, actor.id, self.cipher)
+
     def configure(self, actor: Identity, room_id: str, data: RoomSettings) -> RoomView:
         values = self._settings(data.game_id, data.capacity, data.settings)
         with self.session.begin():
@@ -579,6 +596,9 @@ class RoomService:
                 )
             room.game_id, room.capacity, room.settings = data.game_id, data.capacity, values
             room.status, room.match_id = "lobby", None
+            host = self._member(room_id, actor.id)
+            if adult_room(data.game_id, values) and host.adult_confirmed_at is None:
+                host.adult_confirmed_at = time.time()
             members = sorted(self.repo.members(room_id), key=lambda pair: pair[0].is_bot)
             bots_allowed = True
             if any(member.is_bot for member, _ in members):
@@ -638,6 +658,9 @@ class RoomService:
             match = self.repo.match(room.match_id)
             if not match or match.id != str(data.match_id) or actor.id not in match.participants:
                 raise HTTPException(409, "This match is no longer active for your player.")
+            member = self._member(room_id, actor.id)
+            if held_back(room.game_id, room.settings, member.adult_confirmed_at, member.is_bot):
+                raise HTTPException(403, REFUSED)
             receipt = self.repo.receipt(match.id, str(data.action_id))
             if receipt:
                 if receipt.actor_id != actor.id or receipt.fingerprint != fingerprint:

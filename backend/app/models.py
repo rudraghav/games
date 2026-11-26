@@ -58,6 +58,9 @@ class Member(Base):
     bot_level: Mapped[str | None] = mapped_column(String(8), nullable=True)
     joined_at: Mapped[float] = mapped_column(Float, default=time.time)
     seen_at: Mapped[float] = mapped_column(Float, default=time.time)
+    # When this person said they are 18 or older for this room's adult edition.
+    # NULL until then; the room view holds adult text back from them while NULL.
+    adult_confirmed_at: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
 class RoomInvite(Base):

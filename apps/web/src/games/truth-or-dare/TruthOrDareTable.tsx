@@ -297,7 +297,7 @@ function ResultPanel({
           {result.candidates.map((candidate, index) => (
             <li key={index}>
               <span>{candidateName(candidate)}</span>
-              <b>{data.fates[result.fates![index]]}</b>
+              <b>{data.fates?.[result.fates![index]]}</b>
             </li>
           ))}
         </ul>
@@ -337,7 +337,7 @@ function FateAssignment({
           <fieldset className="tod-fate-row" key={row} disabled={blocked}>
             <legend>{name}</legend>
             <div className="tod-fate-options">
-              {data.fates.map((fate, index) => (
+              {(data.fates ?? []).map((fate, index) => (
                 <label key={fate} className="tod-fate">
                   <input
                     type="radio"

@@ -14,14 +14,28 @@ import { fixtures } from '@/stories/generated/rooms';
 import { midgameScenarios } from '@/stories/generated/midgame-scenarios';
 import { TruthOrDareTable } from '@/games/truth-or-dare/TruthOrDareTable';
 import { assignOption, chooseFate, emptyFates } from '@/games/truth-or-dare/fate-assignment';
-import {
-  adultsGate,
-  adultsOnly,
-  adultsOnlyConfirmed,
-  rememberAdultsOnly,
-} from '@/shared/adults-only';
+import { adultsGate, adultsOnly } from '@/shared/adults-only';
 import { RoomScreen } from '@/features/room/Room';
 import { Lobby } from '@/features/room/Lobby';
+import type { AdultsOnlyGate as Gate } from '@/features/room/AdultsOnlyGate';
+
+const mutate = vi.hoisted(() => vi.fn());
+const confirmAdult = vi.hoisted(() => vi.fn());
+// The props the room last gave the 18+ gate, so a test can press its buttons.
+const gate = vi.hoisted(() => ({ props: null as null | Parameters<typeof Gate>[0] }));
+vi.mock('@/features/room/AdultsOnlyGate', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/room/AdultsOnlyGate')>();
+  return {
+    AdultsOnlyGate: (props: Parameters<typeof Gate>[0]) => {
+      gate.props = props;
+      return actual.AdultsOnlyGate(props);
+    },
+  };
+});
+vi.mock('@/lib/session', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/session')>();
+  return { ...actual, api: { ...actual.api, confirmAdult } };
+});
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -31,7 +45,7 @@ vi.mock('@/features/room/useRoom', () => ({
   useRoom: () => ({
     room: { data: currentRoom, error: null, isFetching: false },
     me: { data: { profile: { id: currentSelf } }, isSuccess: true, error: null, isFetching: false },
-    mutation: { isPending: false, isPaused: false, error: null },
+    mutation: { isPending: false, isPaused: false, error: null, mutate },
     live: false,
     connection: 'online',
     move: vi.fn(),
@@ -204,30 +218,49 @@ describe('Truth or Dare table', () => {
     expect(html).toContain('chose three fates (+1)');
     expect(html).toMatch(/button--primary[^>]*>Next turn/);
     const fates = truthOrDareDetails(sample.room.game!.detail).fates;
-    for (const fate of fates) expect(html).toContain(fate);
+    for (const fate of fates!) expect(html).toContain(fate);
     const naughty = structuredClone(minimum.room) as Wire;
     (naughty.game!.detail as Record<string, unknown>).edition = 'naughty';
     expect(table(naughty, minimum.selfId)).toContain('18+');
   });
 });
 
+/** What the server sends a member of a naughty room before they confirm (rooms/adult_content.py). */
+function heldBack(wire: Wire): Wire {
+  const room = structuredClone(wire) as Wire;
+  const detail = room.game!.detail as Record<string, unknown>;
+  detail.edition = 'naughty';
+  detail.fates = null;
+  for (const key of ['prompt', 'last_result']) {
+    const value = detail[key] as Record<string, unknown> | null;
+    if (value) detail[key] = { ...value, text: null, candidates: null };
+  }
+  room.game!.actions = [];
+  room.game!.message =
+    'This room uses the 18+ edition. Confirm you are 18 or older to see the table.';
+  return {
+    ...room,
+    settings: { ...room.settings, adults_only: true },
+    adult_confirmation_required: true,
+  };
+}
+
 describe('The 18+ gate', () => {
-  const storage = new Map<string, string>();
   afterEach(() => {
-    storage.clear();
-    vi.unstubAllGlobals();
+    gate.props = null;
+    mutate.mockReset();
+    confirmAdult.mockReset();
   });
-  const stubWindow = () =>
-    vi.stubGlobal('window', {
-      sessionStorage: {
-        getItem: (key: string) => storage.get(key) ?? null,
-        setItem: (key: string, value: string) => storage.set(key, value),
-        removeItem: (key: string) => storage.delete(key),
-      },
-      dispatchEvent: () => true,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    });
+  const render = () => {
+    const cache = new QueryClient();
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={cache}>
+        <RoomScreen id={currentRoom.id} />
+      </QueryClientProvider>,
+    );
+    cache.clear();
+    return html;
+  };
 
   it('needs the host’s 18+ confirmation before a room with the edition can be created', () => {
     const game = gameById('truth-or-dare');
@@ -248,43 +281,62 @@ describe('The 18+ gate', () => {
     ).toBe(false);
   });
 
-  it('remembers a confirmation per room for this tab only', () => {
-    stubWindow();
-    expect(adultsOnlyConfirmed('room-a')).toBe(false);
-    rememberAdultsOnly('room-a');
-    expect(adultsOnlyConfirmed('room-a')).toBe(true);
-    expect(adultsOnlyConfirmed('room-b')).toBe(false);
-    expect([...storage.values()]).toEqual(['confirmed']);
+  it('reads the server’s flag and the held-back projection', () => {
+    for (const phase of ['prompt', 'assign', 'result']) {
+      const wire = heldBack(scenario(phase).room);
+      const room = mapRoom(wire);
+      expect(room.adultConfirmationRequired).toBe(true);
+      const data = truthOrDareDetails(room.game!.detail);
+      expect(data.heldBack).toBe(true);
+      expect(data.fates).toBeNull();
+      expect(data.prompt?.text ?? null).toBeNull();
+      expect(data.prompt?.candidates ?? null).toBeNull();
+      expect(data.lastResult?.candidates ?? null).toBeNull();
+    }
+    // Absent means the server holds nothing back.
+    const open = mapRoom(scenario('prompt').room);
+    expect(open.adultConfirmationRequired).toBe(false);
+    expect(truthOrDareDetails(open.game!.detail).heldBack).toBe(false);
   });
 
-  it('shows the confirmation instead of the table or lobby until the viewer continues', () => {
+  it('shows the confirmation whenever the server asks, and only then', () => {
     const sample = scenario('prompt');
     const prompt = (sample.room.game!.detail as { prompt: { text: string } }).prompt;
-    const render = () => {
-      const cache = new QueryClient();
-      const html = renderToStaticMarkup(
-        <QueryClientProvider client={cache}>
-          <RoomScreen id={currentRoom.id} />
-        </QueryClientProvider>,
-      );
-      cache.clear();
-      return html;
-    };
     currentSelf = sample.selfId;
-    currentRoom = { ...mapRoom(sample.room), settings: { adults_only: true } };
     currentPath = '/';
+    currentRoom = mapRoom(heldBack(sample.room));
     const gated = render();
     expect(gated).toContain('This room uses the 18+ edition. Continue?');
     expect(gated).toContain('Continue');
     expect(gated).toContain('Leave the room');
     expect(gated).not.toContain(prompt.text);
     expect(gated).not.toContain('truth-or-dare-game');
+    // An 18+ room this viewer already confirmed (the host, or after Continue) opens.
+    currentRoom = { ...mapRoom(sample.room), settings: { adults_only: true } };
+    const confirmed = render();
     expect(adultsOnly(currentRoom.settings)).toBe(true);
+    expect(confirmed).not.toContain('18+ edition. Continue?');
+    expect(confirmed).toContain('truth-or-dare-game');
     // The friendly edition goes straight to the table.
     currentRoom = mapRoom(sample.room);
-    const open = render();
-    expect(open).not.toContain('18+ edition');
-    expect(open).toContain('truth-or-dare-game');
+    expect(render()).toContain('truth-or-dare-game');
+  });
+
+  it('records the confirmation on the server when the viewer continues', async () => {
+    const sample = scenario('prompt');
+    currentSelf = sample.selfId;
+    currentRoom = mapRoom(heldBack(sample.room));
+    render();
+    expect(gate.props).not.toBeNull();
+    expect(mutate).not.toHaveBeenCalled();
+    gate.props!.onContinue();
+    expect(mutate).toHaveBeenCalledTimes(1);
+    // The mutation's snapshot replaces the redacted room in the cache.
+    const confirmedRoom = mapRoom(sample.room);
+    confirmAdult.mockResolvedValue(confirmedRoom);
+    const operation = mutate.mock.calls[0][0] as () => Promise<unknown>;
+    await expect(operation()).resolves.toBe(confirmedRoom);
+    expect(confirmAdult).toHaveBeenCalledWith(currentRoom.id);
   });
 
   it('marks the lobby of an 18+ room', () => {

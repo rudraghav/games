@@ -59,9 +59,8 @@ draws nothing for someone with no finished game.
 page. `adultsGate(mode, gameSettings, settings, confirmed)` says whether Create
 room or Room settings uses the edition and whether the submit stays disabled
 until the host ticks "Everyone in this room is 18 or older" (shown under the
-"Naughty edition (18+)" toggle). `rememberAdultsOnly(roomId)` stores a tab-only
-confirmation in `sessionStorage`; `useAdultsOnlyConsent(roomId)` reads it as
-React state and is never confirmed during server rendering.
+"Naughty edition (18+)" toggle). Whether anyone else still has to confirm is the
+server's `room.adultConfirmationRequired`; nothing is stored in the browser.
 
 `quiz-settings.ts` and `QuizSettingsFields` present Quiz night's room rules in
 `RoomDialog`: one Questions choice (10 / 15 / 20) that writes `questions_15` and

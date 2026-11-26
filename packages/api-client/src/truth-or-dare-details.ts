@@ -21,7 +21,9 @@ const candidates = z.array(candidate).length(3).nullable();
 const truthOrDareSchema = z
   .object({
     edition: z.enum(['friendly', 'naughty']),
-    fates: z.array(z.string().min(1)).length(3),
+    // Null only in the naughty edition before the viewer confirms they are 18 or
+    // older: the server then also sends every prompt `text` and `candidates` as null.
+    fates: z.array(z.string().min(1)).length(3).nullable(),
     burning_building: z.boolean(),
     turns_per_player: z.number().int().min(1).max(10),
     turns_taken: tally,
@@ -60,7 +62,9 @@ export function truthOrDareDetails(detail: components['schemas']['GameView']['de
   const data = truthOrDareSchema.parse(detail);
   return {
     edition: data.edition,
-    fates: data.fates as [string, string, string],
+    fates: data.fates as [string, string, string] | null,
+    // The room's 18+ text is held back for this viewer (see RoomView.adult_confirmation_required).
+    heldBack: data.fates === null,
     burningBuilding: data.burning_building,
     turnsPerPlayer: data.turns_per_player,
     turnsTaken: data.turns_taken,

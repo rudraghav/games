@@ -195,6 +195,11 @@ def ready(room_id: str, data: Ready, actor: Actor, svc: Service) -> RoomView:
     return svc.ready(actor, room_id, data.ready)
 
 
+@router.post("/rooms/{room_id}/adult-confirmation", response_model=RoomView)
+def confirm_adult(room_id: str, actor: Actor, svc: Service) -> RoomView:
+    return svc.confirm_adult(actor, room_id)
+
+
 @router.put("/rooms/{room_id}/settings", response_model=RoomView)
 def configure(room_id: str, data: RoomSettings, actor: Actor, svc: Service) -> RoomView:
     return svc.configure(actor, room_id, data)

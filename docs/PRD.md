@@ -198,6 +198,7 @@ a two-person room and a one-person match against bots.
   The optional **Naughty edition (18+)** is off by default. Creating it requires
   the host to confirm "Everyone in this room is 18 or older", and anyone opening
   such a room confirms "This room uses the 18+ edition. Continue?" once per room
-  in that tab before anything of the room is shown. No 18+ prompt or fate ever
+  before anything of the room is shown. The server stores each member's answer
+  and sends no 18+ text to anyone who has not confirmed. No 18+ prompt or fate ever
   appears outside such a room (catalogue, lessons, stories or history). Truth or
   Dare is in With friends and Two players, never in For teams.

@@ -63,16 +63,20 @@ mutation error. The dashboard browser test checks the return without a reload.
 
 ## The 18+ edition (Truth or Dare)
 
-A room whose settings have `adults_only` on (Truth or Dare's "Naughty edition
-(18+)") shows `AdultsOnlyGate` before anything else of the room: no lobby,
-table, chat or prompt renders until the viewer answers "This room uses the 18+
-edition. Continue?". Continue is remembered for that room id in this tab's
-`sessionStorage` (`shared/adults-only.ts`), so a reload does not ask again but a
-new tab does. Leave the room is an ordinary Leave. The host who ticked
-"Everyone in this room is 18 or older" in Create room (or Room settings) is
-remembered for the new room and goes straight in. The lobby and the table both
-carry an "18+" badge while the setting is on. The gate is presentation only:
-the server already keeps the adult deck and fates out of every friendly room.
+While the server sends `room.adultConfirmationRequired` (a room with Truth or
+Dare's "Naughty edition (18+)" this member has not confirmed), the room shows
+`AdultsOnlyGate` before anything else: no lobby, table, chat or prompt renders
+until the viewer answers "This room uses the 18+ edition. Continue?". The flag
+is the only source of truth; there is no browser cache. Continue calls
+`api.confirmAdult(id)` through the room mutation, and the full room it returns
+replaces the redacted one, so a reload, a new tab or another device does not
+ask again. A failed confirmation shows its message on the gate. Leave the room
+is an ordinary Leave. The host who ticked "Everyone in this room is 18 or older"
+in Create room (or Room settings) is confirmed by the server and goes straight
+in. Until a member confirms, the server's projection carries no prompt text,
+candidates, fates or action labels (`detail.fates` is null), so nothing adult
+reaches the browser even if the gate were skipped. The lobby and the table both
+carry an "18+" badge while the setting is on.
 
 ## Bots
 

@@ -325,6 +325,35 @@ The frontend applies one revision acceptance rule to normal GET, action,
 heartbeat and bot responses. Lower room revisions are rejected even across a
 rematch; equal revisions may refresh presence. No schema or transaction changes.
 
+## Adult editions: each member confirms on the server
+
+`adult_content.py` registers each game with an adult edition (today Truth or
+Dare's `adults_only`): which settings turn it on and how to redact its
+projection. Each human member's answer is `room_members.adult_confirmed_at`
+(nullable, migration `5b8e2d0c41f7`).
+
+- `create` and `configure` with the edition on stamp the host: choosing it is
+  their confirmation (the client requires "Everyone in this room is 18 or
+  older" first). Other members, including earlier ones, start unconfirmed.
+- `POST /v1/rooms/{id}/adult-confirmation` stamps the caller and returns their
+  full `RoomView`. Members only (404 otherwise), 30 a minute, idempotent (the
+  first time is kept), no revision change or broadcast. In a room that does not
+  use an adult edition it stores nothing.
+- `room_view` gives an unconfirmed member of such a room
+  `adult_confirmation_required: true` and the game's redacted projection (see
+  the Truth or Dare README). The field is omitted when false.
+- `move` answers 403 "Confirm you are 18 or older before playing this room's
+  18+ edition." to an unconfirmed member. Join, ready, leave, chat and bot
+  driving still work; their responses are redacted the same way.
+- Public history uses fixed labels for Truth or Dare, the realtime broadcast
+  carries only room id and revision, and nothing logs a projection, so no other
+  path carries the adult text.
+
+Tests: `test_adult_confirmation_rooms.py` (HTTP: host stamped on create and on
+configure, redacted joiner view through a burning-building round, refused move,
+idempotent confirmation, full view after, friendly rooms untouched) and
+`test_migrations.py` (upgrade and downgrade of `5b8e2d0c41f7`).
+
 ## Private saved Tarot archive
 
 Generation uses a180-second saved lease around the bounded provider request.

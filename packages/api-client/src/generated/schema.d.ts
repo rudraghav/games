@@ -397,6 +397,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rooms/{room_id}/adult-confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Adult */
+        post: operations["confirm_adult_v1_rooms__room_id__adult_confirmation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rooms/{room_id}/settings": {
         parameters: {
             query?: never;
@@ -1771,6 +1788,8 @@ export interface components {
             last_action?: components["schemas"]["PublicActionView"] | null;
             /** Activity */
             activity?: components["schemas"]["PublicMoveView"][];
+            /** Adult Confirmation Required */
+            adult_confirmation_required?: boolean;
         };
         /**
          * SantaLink
@@ -2766,6 +2785,39 @@ export interface operations {
                 "application/json": components["schemas"]["Ready"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_adult_v1_rooms__room_id__adult_confirmation_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

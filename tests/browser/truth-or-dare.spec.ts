@@ -242,7 +242,7 @@ test('two friends answer, swap, pass and save three from a burning building', as
   for (const actor of players) await expectFriendly(actor, room.id);
 });
 
-test('the 18+ edition asks the host to confirm and gates a joining friend once', async ({
+test('the 18+ edition asks the host to confirm and gates a joining friend once on the server', async ({
   page,
   browser,
   baseURL,
@@ -269,6 +269,8 @@ test('the 18+ edition asks the host to confirm and gates a joining friend once',
   await expect(friend.locator('.lobby, .table-layout, .room-panel')).toHaveCount(0);
   await expect(friend.getByRole('button', { name: 'I’m ready', exact: true })).toHaveCount(0);
   await friend.screenshot({ path: info.outputPath('gate-join.png') });
+  // The server asks too, and holds the adult text back until the friend answers.
+  expect((await roomAs(friend, room.id)).adult_confirmation_required).toBe(true);
   await friend.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(friend.locator('.lobby .adults-badge')).toHaveText('18+');
   await friend.reload();
@@ -279,14 +281,16 @@ test('the 18+ edition asks the host to confirm and gates a joining friend once',
   await checked(page, `rooms/${room.id}/start`);
   await friend.reload();
   await expect(friend.locator('.truth-or-dare-game .adults-badge')).toHaveText('18+');
-  expect(detail(await roomAs(friend, room.id)).edition).toBe('naughty');
-  // A new tab has not confirmed this room yet and is asked again.
+  const confirmed = await roomAs(friend, room.id);
+  expect(confirmed.adult_confirmation_required).toBeUndefined();
+  expect(detail(confirmed).edition).toBe('naughty');
+  // The confirmation belongs to the friend's membership, so a new tab is not asked again.
   const fresh = await context.newPage();
   await fresh.goto(friend.url());
+  await expect(fresh.locator('.truth-or-dare-game .adults-badge')).toHaveText('18+');
   await expect(
     fresh.getByRole('heading', { name: 'This room uses the 18+ edition. Continue?' }),
-  ).toBeVisible();
-  await expect(fresh.locator('.truth-or-dare-game')).toHaveCount(0);
+  ).toHaveCount(0);
   await fresh.close();
 });
 

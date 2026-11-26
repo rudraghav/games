@@ -35,6 +35,8 @@ Housie, Liar's Dice, Bluff and Truth or Dare (friendly and 18+ editions), 30 →
 ## Known limits
 
 - The 18+ gate is a UI gate. A joiner's room projection carries the current naughty prompt
-  before they tap Continue.
+  before they tap Continue. Closed afterwards (local, not yet released): the server stores
+  each member's confirmation and redacts the edition until then; see the top progress.txt
+  entry "Truth or Dare's 18+ edition held back on the server".
 - The naughty deck is flirty and stays clear of sex acts and nudity, pending the owner's call.
 - Not checked: the phone project of `hosted.spec.ts`, and the craft check at 768 and 1024 widths.
