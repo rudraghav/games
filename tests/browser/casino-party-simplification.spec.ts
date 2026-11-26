@@ -54,13 +54,13 @@ test('a blind or seen Teen Patti player can commit each exact price with one tap
   }
 });
 
-test('the party host can advance next to the result before reading a ten-seat breakdown', async ({
+test('the party host can advance next to the result before reading a crowded breakdown', async ({
   page,
 }, info) => {
   if (info.project.name === 'phone') await page.setViewportSize({ width: 320, height: 640 });
   for (const game of ['spill-or-chill', 'hot-seat', 'most-likely']) {
     const fixture = midgameScenarios.find(
-      (item) => item.game === game && item.seats === 10 && item.room.game!.phase === 'reveal',
+      (item) => item.game === game && item.seats >= 10 && item.room.game!.phase === 'reveal',
     )!;
     await open(page, fixture.id, game);
     const reveal = page.locator('.party-reveal');
@@ -74,7 +74,7 @@ test('the party host can advance next to the result before reading a ten-seat br
       action = await advance.boundingBox();
     expect(action!.y).toBeGreaterThanOrEqual(top!.y + top!.height - 1);
     const ledger = reveal.locator('.party-reveal__row');
-    await expect(ledger).toHaveCount(game === 'spill-or-chill' ? 0 : 10);
+    await expect(ledger).toHaveCount(game === 'spill-or-chill' ? 0 : fixture.seats);
     if (game !== 'spill-or-chill')
       expect((await ledger.first().boundingBox())!.y).toBeGreaterThanOrEqual(
         action!.y + action!.height - 1,

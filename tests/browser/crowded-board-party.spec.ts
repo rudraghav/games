@@ -269,7 +269,7 @@ test('crowded decisions support keyboard selection, clear, blocked states and ex
 
   for (const game of ['spill-or-chill', 'most-likely', 'hot-seat']) {
     const item = midgameScenarios.find(
-      (entry) => entry.game === game && entry.seats === 10 && entry.room.game!.phase !== 'reveal',
+      (entry) => entry.game === game && entry.seats >= 10 && entry.room.game!.phase !== 'reveal',
     )!;
     await show(page, item);
     const choices = page.locator('.party-choice');

@@ -689,6 +689,16 @@ for (const motion of ['no-preference', 'reduce'] as const) {
             return bounds.y + bounds.height;
           })
           .toBeLessThanOrEqual(740);
+        // Start with the surface's foot on the bottom edge, so growing must scroll to follow.
+        await surface.evaluate((node) => {
+          window.scrollBy(0, node.getBoundingClientRect().bottom - window.innerHeight + 2);
+        });
+        await expect
+          .poll(async () => {
+            const bounds = (await surface.boundingBox())!;
+            return Math.abs(bounds.y + bounds.height - 738);
+          })
+          .toBeLessThanOrEqual(2);
         const before = (await surface.boundingBox())!;
         const initialScroll = await page.evaluate(() => scrollY);
         const detail = 'Card 1 wording failed its question format. Retrying without that format.';

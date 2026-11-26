@@ -1,3 +1,11 @@
+## 2026-11-27 — Batch 2 release checks (Quiz night, 20-seat rooms, 18+ hold, big screen, room tools)
+
+- The five entries below are combined in local commits on main (not pushed). Release checks on the combined tree: verify frontend, backend and contracts passed. tooling failed once under load: the interruption test got exit 124 instead of 130. It passed alone, then tooling, multiplayer and migrations passed (verify-2cd8e78ad5e84afcb46b754a29b8fcba). Whole browser suite: desktop 268 passed / 4 failed / 60 skipped; phone 306 passed / 4 failed / 22 skipped. The same 4 tests failed on both projects, all test assumptions, and all were fixed:
+  - two party tests looked for a 10-seat fixture, but party games now generate 16-seat fixtures, so they use the largest fixture and its seat count;
+  - two Tarot "growing progress" cases expected a scroll, but the surface now fits under the shorter phone header. The test first puts the surface's foot on the bottom edge, so following it must scroll again.
+  - The three spec files then passed on both projects. dashboard-live was fixed earlier for Quiz night's one Questions choice.
+- Production needs migration 5b8e2d0c41f7 (room_members.adult_confirmed_at) before the deployment.
+
 ## 2026-11-27 — Room tools on a right-hand toolbar and a pinned viewer dock
 
 - Owner claude-ec625a2d, task batch2-quiz-rooms-screen-20261126. Outcome (owner's ask): group the room's right-hand controls on a toolbar with minimise/maximise, and always show the current player's cards or next moves. Acceptance: at 1100px+ a slim right toolbar (Rules & tutorial, Chat with unread, Activity, Invite, Big screen, Options, connection at its foot) whose tools open one docked panel with Minimise and Maximise/Restore, the table reflowing beside it; narrower, Back + title + one Room tools button opening a bottom sheet with a peek bar; the viewer's hand/piece and legal moves pinned above whatever is open on every table where that makes sense; state kept per tab; labelled toolbar with arrow keys, Escape folds to the tool button; no slide with reduced motion.
