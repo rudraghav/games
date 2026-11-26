@@ -11,6 +11,7 @@ from sqlalchemy import select
 from app.db import sessions
 from app.main import app
 from app.models import Member, Profile, Room, RoomInvite
+from app.rooms.schemas import ROOM_MEMBERS
 from app.rooms.service import RoomService
 
 
@@ -253,7 +254,7 @@ def test_accepting_respects_full_rooms_and_running_matches(client, unlimited):
     extra, extra_name = person(client, "Extra")
     assert invite(client, host, crowded, extra_name).status_code == 200
     with sessions()() as db, db.begin():
-        for _ in range(19):  # with the host, the twenty members a room can hold
+        for _ in range(ROOM_MEMBERS - 1):  # with the host, every member a room can hold
             filler = "bot:" + secrets.token_hex(16)
             db.add(Profile(id=filler, name="Filler", avatar=0))
             db.flush()

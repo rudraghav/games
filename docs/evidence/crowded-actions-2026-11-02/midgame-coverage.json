@@ -1,5 +1,5 @@
 {
-  "games": 34,
+  "games": 35,
   "kind": "Legally reached engine projections, not saved API rooms",
   "limits": [
     "Only generated legal trajectories are claimed; no guarantee that every rare action appears.",
@@ -1547,9 +1547,9 @@
         "reveal"
       ],
       "physicalInventoryChecked": false,
-      "seats": 10,
+      "seats": 16,
       "seed": 31,
-      "steps": 40,
+      "steps": 64,
       "stress": false,
       "supplemental": false
     },
@@ -1611,9 +1611,9 @@
         "vote"
       ],
       "physicalInventoryChecked": false,
-      "seats": 10,
+      "seats": 16,
       "seed": 31,
-      "steps": 220,
+      "steps": 544,
       "stress": false,
       "supplemental": false
     },
@@ -1681,9 +1681,9 @@
         "reveal"
       ],
       "physicalInventoryChecked": false,
-      "seats": 10,
+      "seats": 16,
       "seed": 31,
-      "steps": 220,
+      "steps": 544,
       "stress": false,
       "supplemental": false
     },
@@ -2290,9 +2290,9 @@
         "calling"
       ],
       "physicalInventoryChecked": false,
-      "seats": 10,
+      "seats": 20,
       "seed": 31,
-      "steps": 83,
+      "steps": 89,
       "stress": false,
       "supplemental": false
     },
@@ -2491,13 +2491,14 @@
       "supplemental": false
     },
     {
-      "captured": 6,
+      "captured": 7,
       "capturedActionTypes": [
         "assign",
         "done",
         "next",
         "pick",
-        "skip"
+        "skip",
+        "swap"
       ],
       "capturedPhases": [
         "assign",
@@ -2510,7 +2511,8 @@
         "done",
         "next",
         "pick",
-        "skip"
+        "skip",
+        "swap"
       ],
       "finished": true,
       "game": "truth-or-dare",
@@ -2530,9 +2532,75 @@
         "result"
       ],
       "physicalInventoryChecked": false,
-      "seats": 10,
+      "seats": 16,
       "seed": 31,
-      "steps": 46,
+      "steps": 72,
+      "stress": false,
+      "supplemental": false
+    },
+    {
+      "captured": 3,
+      "capturedActionTypes": [
+        "answer",
+        "next"
+      ],
+      "capturedPhases": [
+        "question",
+        "reveal"
+      ],
+      "chosenActionTypes": [
+        "answer",
+        "next"
+      ],
+      "finished": true,
+      "game": "quiz-night",
+      "offeredActionTypes": [
+        "answer",
+        "next",
+        "reveal"
+      ],
+      "peakPrivateHand": 0,
+      "phases": [
+        "question",
+        "reveal"
+      ],
+      "physicalInventoryChecked": false,
+      "seats": 2,
+      "seed": 17,
+      "steps": 29,
+      "stress": false,
+      "supplemental": false
+    },
+    {
+      "captured": 3,
+      "capturedActionTypes": [
+        "answer",
+        "next"
+      ],
+      "capturedPhases": [
+        "question",
+        "reveal"
+      ],
+      "chosenActionTypes": [
+        "answer",
+        "next"
+      ],
+      "finished": true,
+      "game": "quiz-night",
+      "offeredActionTypes": [
+        "answer",
+        "next",
+        "reveal"
+      ],
+      "peakPrivateHand": 0,
+      "phases": [
+        "question",
+        "reveal"
+      ],
+      "physicalInventoryChecked": false,
+      "seats": 20,
+      "seed": 31,
+      "steps": 209,
       "stress": false,
       "supplemental": false
     },
@@ -3008,5 +3076,5 @@
       "supplemental": true
     }
   ],
-  "scenarios": 350
+  "scenarios": 357
 }

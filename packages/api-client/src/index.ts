@@ -85,6 +85,7 @@ export {
   type TruthOrDareKind,
   type TruthOrDareCandidate,
 } from './truth-or-dare-details';
+export { quizDetails, type QuizCategory, type QuizDetails, type QuizReveal } from './quiz-details';
 export { dealDetails, type DealGroup, type DealDetails } from './deal-details';
 export {
   santaDetails,

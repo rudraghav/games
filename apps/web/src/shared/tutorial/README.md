@@ -43,5 +43,7 @@ then show or hide one name. `focusMove` lands on the matching control.
 The parlour games add three picture pieces: `die(face, counts)` (the Liar's Dice
 SVG die, ringed with "counts" or "wild" as in a reveal), `housieCell(value,
 stamped)` (a ticket square, stamped with a tick) and `housieBall(value)` (the
-number just called), plus a `flame` icon for burning building. No lesson shows
+number just called), plus a `flame` icon for burning building. Quiz night adds
+`quizOption(letter, text, mark)`: a lettered answer, marked "right" or "wrong"
+in words as in a reveal. No lesson shows
 an 18+ prompt or fate; Truth or Dare's lesson speaks of "three different fates".

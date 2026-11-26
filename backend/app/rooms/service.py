@@ -46,7 +46,7 @@ from app.games.tarot.reading import (
 )
 from app.games.tarot.style import ReadingStyle, saved_style
 from app.models import Match, Member, Message, Profile, Receipt, Room, RoomInvite, TarotReading
-from app.rooms.bots import BOT_DELAY_SECONDS, BOT_NAMES, bot_delay, next_bot_view
+from app.rooms.bots import BOT_DELAY_SECONDS, BOT_NAMES, bot_delay, joins_batch, next_bot_view
 from app.rooms.progress import (
     REWARD_BY_ID,
     Cosmetics,
@@ -62,6 +62,7 @@ from app.rooms.public_history import public_move
 from app.rooms.repository import CHANCE_GAME_IDS, Repository
 from app.rooms.santa_links import link_token, opens, read_token
 from app.rooms.schemas import (
+    ROOM_MEMBERS,
     AddBots,
     BotSeat,
     ChatInput,
@@ -265,7 +266,7 @@ class RoomService:
             m.seated for m, _ in members
         ):
             raise HTTPException(422, "Choose a bot for each available multiplayer seat.")
-        if len(members) + count > 20:
+        if len(members) + count > ROOM_MEMBERS:
             raise HTTPException(422, "This room has no room for more players.")
         # Names are compared without case so "ada" and "Ada" never sit together.
         used = {p.name.casefold() for _, p in members}
@@ -499,7 +500,7 @@ class RoomService:
             # A solo table has one seat and nothing public to watch; an invite
             # replaced or shared by mistake must not add a silent spectator.
             raise HTTPException(409, refusal)
-        if len(members) >= 20 and not returning:
+        if len(members) >= ROOM_MEMBERS and not returning:
             raise HTTPException(409, "This room is full.")
         if profile is not None:
             self.repo.save_profile(actor.id, profile.name, profile.avatar)
@@ -711,27 +712,39 @@ class RoomService:
                 for m, _ in self.repo.members(room_id)
                 if m.is_bot and m.seated and m.user_id in match.participants
             ]
-            selected = next_bot_view(ENGINES[match.game_id], match.state, bots)
-            if selected is None:
-                return room_view(self.repo, room, actor.id, self.cipher)
             from app.bots import choose_action
 
-            bot_id, view = selected
-            memory = self._bot_memory(match, bot_id)
-            level = bot_level(next(m.bot_level for m in bots if m.user_id == bot_id))
-            # A hard bot is the plain policy call it has always been.
-            decision = (
-                choose_action(view, bot_id, memory)
-                if level == "hard"
-                else choose_action(view, bot_id, memory, level)
-            )
-            serialized = json.dumps(decision.memory, allow_nan=False)
-            if len(serialized) > 16384:
-                raise HTTPException(503, "This bot could not finish its move. Please try again.")
-            match.bot_memory = {**match.bot_memory, bot_id: decision.memory}
-            action_id = str(uuid5(UUID(match.id), f"bot:{match.version}:{bot_id}"))
-            fingerprint = hashlib.sha256(decision.action.model_dump_json().encode()).hexdigest()
-            self._apply_action(room, match, bot_id, decision.action, action_id, fingerprint)
+            engine = ENGINES[match.game_id]
+            # One bot move per drive, except simultaneous choices that are due
+            # together (votes, predictions, quiz answers): those lock in as
+            # separate saved moves in the same drive. See `joins_batch`.
+            for step in range(len(bots)):
+                if step and (match.state["phase"] == "finished"
+                             or not joins_batch(engine, match.state, bots, BOT_DELAY_SECONDS)):
+                    break
+                selected = next_bot_view(engine, match.state, bots)
+                if selected is None:
+                    break
+                bot_id, view = selected
+                memory = self._bot_memory(match, bot_id)
+                level = bot_level(next(m.bot_level for m in bots if m.user_id == bot_id))
+                # A hard bot is the plain policy call it has always been.
+                decision = (
+                    choose_action(view, bot_id, memory)
+                    if level == "hard"
+                    else choose_action(view, bot_id, memory, level)
+                )
+                serialized = json.dumps(decision.memory, allow_nan=False)
+                if len(serialized) > 16384:
+                    raise HTTPException(
+                        503, "This bot could not finish its move. Please try again."
+                    )
+                match.bot_memory = {**match.bot_memory, bot_id: decision.memory}
+                action_id = str(uuid5(UUID(match.id), f"bot:{match.version}:{bot_id}"))
+                fingerprint = hashlib.sha256(
+                    decision.action.model_dump_json().encode()
+                ).hexdigest()
+                self._apply_action(room, match, bot_id, decision.action, action_id, fingerprint)
             return room_view(self.repo, room, actor.id, self.cipher)
 
     def chat(self, actor: Identity, room_id: str, data: ChatInput) -> RoomView:

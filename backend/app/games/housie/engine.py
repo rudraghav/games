@@ -77,7 +77,7 @@ class HousieEngine(BaseEngine):
                 subtitle="Mark your ticket and claim the prizes",
                 family="housie",
                 min_players=2,
-                max_players=10,
+                max_players=20,
                 minutes="10–25",
                 icon="grid",
                 color="ochre",

@@ -44,6 +44,8 @@
 @import './liars-dice.css';
 @import './bluff.css';
 @import './truth-or-dare.css';
+/* Quiz night. */
+@import './quiz-night.css';
 @theme static {
   --color-canvas: #f6f3ed;
   --color-surface: #fffcf7;

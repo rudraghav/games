@@ -84,6 +84,11 @@ export const rulebookTopics: Record<string, RuleTopic[]> = {
     [2, 'Burning building and swaps'],
     [4, 'Scoring, turns and editions'],
   ],
+  'quiz-night': [
+    [0, 'Answering together'],
+    [2, 'The reveal'],
+    [3, 'Points and length'],
+  ],
   'four-in-a-row': [
     [0, 'Dropping a disc'],
     [1, 'Wins and draws'],

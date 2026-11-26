@@ -63,7 +63,7 @@ def test_manifest_is_the_documented_contract():
     manifest = ENGINE.manifest
     assert (manifest.id, manifest.name, manifest.family) == (
         "truth-or-dare", "Truth or Dare", "truth-dare")
-    assert (manifest.min_players, manifest.max_players) == (2, 10)
+    assert (manifest.min_players, manifest.max_players) == (2, 16)
     assert (manifest.minutes, manifest.icon, manifest.color) == ("10–25", "flame", "coral")
     assert (manifest.score_label, manifest.score_order) == ("Points", "high")
     assert [(s.key, s.label, s.default) for s in manifest.settings] == [
@@ -152,7 +152,7 @@ def test_everyone_gets_the_same_number_of_turns(seats, each):
 
 
 def test_seat_limits_and_a_seeded_start():
-    for count in (1, 11):
+    for count in (1, 17):
         with pytest.raises(RuleError):
             ENGINE.setup([f"p{i}" for i in range(count)], {})
     assert start() == start() and start(seed=5)["stock"] != start()["stock"]

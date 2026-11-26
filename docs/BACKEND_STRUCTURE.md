@@ -93,7 +93,13 @@ bots remain. Retired memberships/profiles and match history are preserved.
 Bots are ready/connected without a presence heartbeat. Human leases still pause
 the whole match. A match persists bot policy memory and its next due timestamp.
 `POST /rooms/{id}/bots/drive` accepts a match ID and expected version, locks the
-room, and applies at most one due legal bot move. Stale/concurrent drives return
+room, and applies one due legal bot move. Simultaneous choices that are due
+together (Most Likely votes, Hot Seat choices and predictions, Quiz night answers
+whose thinking times fall within the base delay; `SIMULTANEOUS` and
+`joins_batch` in `app/rooms/bots.py`) are applied in the same drive as separate
+moves, each with its own receipt and version. Rooms hold at most `ROOM_SEATS`
+(20) seats, `ROOM_BOTS` (19) bots and `ROOM_MEMBERS` (30) members including
+watchers; each game stays within its manifest. Stale/concurrent drives return
 the caller's fresh authorized snapshot without another move. Human and bot moves
 share the same apply/result/receipt transaction; every committed bot move has a
 deterministic receipt and version increment. There is no process-local worker or
@@ -128,10 +134,10 @@ streaks and badges are not stored: they are recomputed from saved match results.
 
 | Wire operation | Authorization and behavior |
 | --- | --- |
-| `POST /v1/rooms`, optional `bots` | Existing creation; atomically fills requested open seats with 0–9 bots |
-| `POST /v1/rooms/{id}/bots`, `{count}` | Human host; adds 1–9 bots to available lobby seats |
+| `POST /v1/rooms`, optional `bots` | Existing creation; atomically fills requested open seats with 0–19 bots (`ROOM_BOTS`) |
+| `POST /v1/rooms/{id}/bots`, `{count}` | Human host; adds 1–19 bots to available lobby seats |
 | `DELETE /v1/rooms/{id}/members/{bot_id}` | Existing human-host removal between matches; preserves the retired profile/history |
-| `POST /v1/rooms/{id}/bots/drive`, `{match_id, expected_version}` | Human member; at most one due bot move; stale/concurrent calls are safe no-ops |
+| `POST /v1/rooms/{id}/bots/drive`, `{match_id, expected_version}` | Human member; one due bot move, or several simultaneous bot choices due together (Most Likely votes, Hot Seat picks, Quiz night answers); stale/concurrent calls are safe no-ops |
 | `POST /v1/rooms` with `bot_seats`; `POST .../bots` with `level`, `name`; `PATCH /v1/rooms/{id}/bots/{bot_id}` | Human host, between matches; each bot's name and easy/medium/hard level |
 | `PUT`/`DELETE /v1/profile/username`, `GET /v1/players/search?q=` | Own username; prefix search returning username, name and avatar only |
 | `POST /v1/rooms/{id}/invites`, `DELETE .../invites/{username}` | Active member invites by username; host or sender cancels |

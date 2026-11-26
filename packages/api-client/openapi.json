@@ -2465,7 +2465,7 @@
         "properties": {
           "count": {
             "type": "integer",
-            "maximum": 9.0,
+            "maximum": 19.0,
             "minimum": 1.0,
             "title": "Count",
             "default": 1
@@ -3494,7 +3494,7 @@
           },
           "capacity": {
             "type": "integer",
-            "maximum": 10.0,
+            "maximum": 20.0,
             "minimum": 1.0,
             "title": "Capacity",
             "default": 4
@@ -3508,7 +3508,7 @@
           },
           "bots": {
             "type": "integer",
-            "maximum": 9.0,
+            "maximum": 19.0,
             "minimum": 0.0,
             "title": "Bots",
             "default": 0
@@ -3520,7 +3520,7 @@
                   "$ref": "#/components/schemas/BotSeat"
                 },
                 "type": "array",
-                "maxItems": 9
+                "maxItems": 19
               },
               {
                 "type": "null"
@@ -4624,7 +4624,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "maximum": 9.0,
+                "maximum": 19.0,
                 "minimum": 0.0
               },
               {
@@ -5085,7 +5085,7 @@
           },
           "capacity": {
             "type": "integer",
-            "maximum": 10.0,
+            "maximum": 20.0,
             "minimum": 1.0,
             "title": "Capacity"
           },

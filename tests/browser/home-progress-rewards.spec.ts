@@ -15,7 +15,7 @@ type Me = components['schemas']['MeView'];
 
 test.use({ trace: 'off', screenshot: 'off' });
 
-const TEAM_PICKS = 13;
+const TEAM_PICKS = 14;
 const PLAYER = { name: 'Maya Rao', avatar: 2 };
 
 const badge = (id: string, name: string, description: string, value: number, goal: number) => ({
@@ -298,7 +298,8 @@ test('a new visitor lands on the games: one heading, one library, every game onc
   expect(firstTile.y).toBeLessThan(viewport.height - 40);
   if (!phone) expect(firstTile.y + firstTile.height).toBeLessThan(viewport.height - 200);
   // The whole page is a fraction of what it was (5,876px on desktop, about 7,300px on a phone).
-  // 34 games since the parlour games: one more row of five, or two more rows of two.
+  // 35 games since Quiz night: the 34 tiles after the featured card still fill
+  // seven rows of five, or seventeen rows of two.
   const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
   expect(pageHeight).toBeLessThan(phone ? 3650 : 2050);
   // Columns: two on a phone, five on a wide screen.
@@ -342,6 +343,7 @@ test('a new visitor lands on the games: one heading, one library, every game onc
     'Open Four in a Row',
     'Open Liar’s Dice',
     'Open Mancala',
+    'Open Quiz night',
     'Open Trio',
     'Open Uno',
   ]);
@@ -673,8 +675,8 @@ test('search finds games by name and by kind, inside the chosen occasion, with a
   await search.press('Escape');
   await expect(search).toHaveValue('');
   await expect(search).toBeFocused();
-  // Five quick games plus Liar's Dice and Bluff, picked for quick turns.
-  await expect(tiles).toHaveCount(7);
+  // Six quick games (Quiz night since batch 2) plus Liar's Dice and Bluff, picked for quick turns.
+  await expect(tiles).toHaveCount(8);
   await expect(chip('Quick with bots')).toHaveAttribute('aria-pressed', 'true');
 
   // Nothing found: one plain message and one button back to everything.

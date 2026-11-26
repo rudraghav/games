@@ -46,7 +46,8 @@ export type PicturePiece =
   | { kind: 'board'; rows: string[]; checkered: boolean }
   | { kind: 'die'; face: number; counts: 'face' | 'wild' | null }
   | { kind: 'housie-cell'; value: number; stamped: boolean }
-  | { kind: 'housie-ball'; value: number };
+  | { kind: 'housie-ball'; value: number }
+  | { kind: 'quiz-option'; letter: string; text: string; mark: 'right' | 'wrong' | null };
 
 export type LessonPicture = { description: string; pieces: PicturePiece[]; column?: boolean };
 export const picture = (description: string, ...pieces: PicturePiece[]): LessonPicture => ({
@@ -142,3 +143,9 @@ export const housieCell = (value: number, stamped = false): PicturePiece => ({
 });
 /** The number just called. */
 export const housieBall = (value: number): PicturePiece => ({ kind: 'housie-ball', value });
+/** One lettered Quiz night answer; a reveal marks it right or wrong in words. */
+export const quizOption = (
+  letter: string,
+  text: string,
+  mark: 'right' | 'wrong' | null = null,
+): PicturePiece => ({ kind: 'quiz-option', letter, text, mark });

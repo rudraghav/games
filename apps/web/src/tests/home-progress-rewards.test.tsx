@@ -599,7 +599,16 @@ describe('occasions and the team picks', () => {
   });
   it('Quick with bots: bots supported and twenty minutes at most, plus the quick-turn picks', () => {
     expect(ids('quick-bots').sort()).toEqual(
-      ['blackjack', 'bluff', 'four-in-a-row', 'liars-dice', 'mancala', 'trio', 'uno'].sort(),
+      [
+        'blackjack',
+        'bluff',
+        'four-in-a-row',
+        'liars-dice',
+        'mancala',
+        'quiz-night',
+        'trio',
+        'uno',
+      ].sort(),
     );
     for (const id of ids('quick-bots')) {
       const game = games.find((item) => item.id === id)!;
@@ -648,6 +657,7 @@ describe('occasions and the team picks', () => {
       'azul',
       'gem-market',
       'housie',
+      'quiz-night',
     ]);
     expect(ids('teams')).toEqual(teamGames);
     expect(findGames(games, '', 0, 'teams').map((game) => game.id)).toEqual(teamGames);
@@ -659,8 +669,9 @@ describe('occasions and the team picks', () => {
       expect(game, id).toBeDefined();
       // No casino tables, and nothing about drinks unless a host turns it on.
       expect(game.family).not.toBe('casino');
+      // Drink prompts, not Quiz night's "Food & drink" trivia category.
       for (const setting of game.settings)
-        if (/sip|drink/i.test(`${setting.key} ${setting.label}`))
+        if (/sip|drinking/i.test(`${setting.key} ${setting.label}`))
           expect(setting.default).toBe(false);
     }
     for (const out of [
@@ -762,7 +773,7 @@ describe('the home library', () => {
       'game-rail-tile',
     ])
       expect(html).not.toContain(gone);
-    expect(html).toContain('>34 games</p>');
+    expect(html).toContain('>35 games</p>');
   });
   it('features Pop Tarot only in the default view, and as an ordinary tile elsewhere', () => {
     const featured = renderToStaticMarkup(<GameLibrary />).match(
@@ -809,6 +820,7 @@ describe('the home library', () => {
       'Four in a Row',
       'Liar’s Dice',
       'Mancala',
+      'Quiz night',
       'Trio',
       'Uno',
     ]);

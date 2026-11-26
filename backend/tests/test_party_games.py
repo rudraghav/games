@@ -153,7 +153,7 @@ def test_all_pass_match_finishes_with_everyone_tied(mode):
 @pytest.mark.parametrize("mode", MODES)
 def test_seat_limits_unique_identity_and_sip_default(mode):
     engine = PartyEngine(mode)
-    for players in [["a", "b"], ["a"] * 3, [str(i) for i in range(11)]]:
+    for players in [["a", "b"], ["a"] * 3, [str(i) for i in range(17)]]:
         with pytest.raises(RuleError):
             engine.setup(players, {})
     assert not engine.project_view(engine.setup(["a", "b", "c"], {}), "a").detail["sip_prompts"]

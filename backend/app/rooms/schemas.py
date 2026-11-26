@@ -12,6 +12,13 @@ class Request(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+# The room-wide ceiling. Each game is still bounded by its own manifest's
+# min_players/max_players; these only cap what any room can ask for.
+ROOM_SEATS = 20
+ROOM_BOTS = ROOM_SEATS - 1
+# Everyone a room holds: its seats plus room for watchers.
+ROOM_MEMBERS = ROOM_SEATS + 10
+
 # "hard" is each game's full policy; "medium" and "easy" make deliberate slips.
 BotLevel = Literal["easy", "medium", "hard"]
 
@@ -65,16 +72,16 @@ class BotSeat(Request):
 class CreateRoom(ProfileInput):
     game_id: str
     room_name: str = Field(default="Game night", min_length=1, max_length=60)
-    capacity: int = Field(default=4, ge=1, le=10)
+    capacity: int = Field(default=4, ge=1, le=ROOM_SEATS)
     settings: dict[str, bool] = Field(default_factory=dict)
-    bots: int = Field(default=0, ge=0, le=9)
+    bots: int = Field(default=0, ge=0, le=ROOM_BOTS)
     # When given, these seats replace the plain `bots` count.
-    bot_seats: list[BotSeat] | None = Field(default=None, max_length=9)
+    bot_seats: list[BotSeat] | None = Field(default=None, max_length=ROOM_BOTS)
 
 
 class QuickPlay(Request):
     request_id: UUID
-    bot_count: int | None = Field(default=None, ge=0, le=9, strict=True)
+    bot_count: int | None = Field(default=None, ge=0, le=ROOM_BOTS, strict=True)
 
 
 class JoinRoom(ProfileInput):
@@ -83,7 +90,7 @@ class JoinRoom(ProfileInput):
 
 class RoomSettings(Request):
     game_id: str
-    capacity: int = Field(ge=1, le=10)
+    capacity: int = Field(ge=1, le=ROOM_SEATS)
     settings: dict[str, bool] = Field(default_factory=dict)
 
 
@@ -92,7 +99,7 @@ class Ready(Request):
 
 
 class AddBots(Request):
-    count: int = Field(default=1, ge=1, le=9)
+    count: int = Field(default=1, ge=1, le=ROOM_BOTS)
     level: BotLevel = "hard"
     # A name of the host's choosing; only for a single bot.
     name: str | None = Field(default=None, min_length=1, max_length=30)

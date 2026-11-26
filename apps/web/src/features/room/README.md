@@ -103,6 +103,14 @@ bot-only match. The switch applies immediately, stays in the book, and preserves
 the current match and turn. Its choice survives reload. Short phone headers
 display Rules. Rooms shared with other humans offer the same illustrated book.
 
+## Large rooms
+
+Rooms seat up to 20. `RoomDialog` offers each game's own seat range and up to 19
+bot rows (`MAX_BOTS`, default names `Bot Ada` … `Bot Suki`). A lobby with more
+than ten seats renders its Ready / Start controls before the seat list and marks
+`.lobby-seats[data-crowded]` for tighter seats. A Quiz night lobby shows
+`quizSummary` instead of one chip per setting.
+
 ## Lobby: bots, invite panel and short links
 
 `Lobby.tsx` composes `BotSeat`, `InvitePanel` and `InviteByUsername`.

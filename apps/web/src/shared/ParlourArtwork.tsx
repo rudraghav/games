@@ -1,6 +1,6 @@
 /**
- * Original, decorative covers for the parlour games: Housie, Liar's Dice, Bluff
- * and Truth or Dare. Drawn with the shared colour tokens, no outside art. A
+ * Original, decorative covers for the parlour games: Housie, Liar's Dice, Bluff,
+ * Truth or Dare and Quiz night. Drawn with the shared colour tokens, no outside art. A
  * cover never shows a prompt, so nothing from the 18+ edition can reach a tile.
  */
 
@@ -320,6 +320,94 @@ function TruthDareCover() {
   );
 }
 
+/** A quiz card with four lettered answers, one ticked, and a speech bubble. */
+function QuizCover() {
+  const answers = ['A', 'B', 'C', 'D'];
+  return (
+    <svg viewBox="0 0 240 180" focusable="false">
+      <ellipse cx="120" cy="158" rx="98" ry="9" fill="var(--color-black)" opacity="0.12" />
+      <g transform="rotate(-3 112 96)">
+        <rect x="30" y="30" width="164" height="122" rx="12" fill="var(--color-white)" />
+        <rect x="46" y="44" width="112" height="9" rx="4.5" fill="var(--color-ink)" opacity="0.8" />
+        <rect x="46" y="58" width="78" height="9" rx="4.5" fill="var(--color-ink)" opacity="0.35" />
+        {answers.map((letter, index) => {
+          const x = 44 + (index % 2) * 72;
+          const y = 80 + Math.floor(index / 2) * 32;
+          const right = index === 2;
+          return (
+            <g key={letter}>
+              <rect
+                x={x}
+                y={y}
+                width="64"
+                height="24"
+                rx="7"
+                fill={right ? 'var(--color-sage)' : 'var(--color-sky-light)'}
+              />
+              <circle
+                cx={x + 13}
+                cy={y + 12}
+                r="8"
+                fill={right ? 'var(--color-white)' : 'var(--color-sky)'}
+              />
+              {right ? (
+                <path
+                  d={`M${x + 9} ${y + 12}l3 3 6-6`}
+                  fill="none"
+                  stroke="var(--color-sage)"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              ) : (
+                <text
+                  x={x + 13}
+                  y={y + 16}
+                  textAnchor="middle"
+                  fontSize="11"
+                  fontWeight="700"
+                  fontFamily="var(--font-body)"
+                  fill="var(--color-white)"
+                >
+                  {letter}
+                </text>
+              )}
+              <rect
+                x={x + 26}
+                y={y + 9}
+                width="30"
+                height="6"
+                rx="3"
+                fill={right ? 'var(--color-white)' : 'var(--color-ink)'}
+                opacity={right ? 0.85 : 0.3}
+              />
+            </g>
+          );
+        })}
+      </g>
+      {/* The question bubble. */}
+      <g>
+        <path
+          d="M176 20h38a12 12 0 0 1 12 12v24a12 12 0 0 1-12 12h-20l-12 12v-12h-6a12 12 0 0 1-12-12v-24a12 12 0 0 1 12-12z"
+          fill="var(--color-card-yellow)"
+          {...line}
+        />
+        <text
+          x="195"
+          y="56"
+          textAnchor="middle"
+          fontSize="30"
+          fontWeight="700"
+          fontFamily="var(--font-heading)"
+          fill="var(--color-ink)"
+        >
+          ?
+        </text>
+      </g>
+    </svg>
+  );
+}
+
 export function ParlourArtwork({ gameId }: { gameId: string }) {
   return (
     <div className={`game-art game-art--parlour game-art--${gameId}`} aria-hidden="true">
@@ -329,6 +417,8 @@ export function ParlourArtwork({ gameId }: { gameId: string }) {
         <DiceCover />
       ) : gameId === 'bluff' ? (
         <BluffCover />
+      ) : gameId === 'quiz-night' ? (
+        <QuizCover />
       ) : (
         <TruthDareCover />
       )}

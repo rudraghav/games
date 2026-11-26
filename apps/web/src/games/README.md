@@ -18,6 +18,7 @@ amount steps/payment eligibility. Shared visual vocabulary lives in `@games/ui`.
 - `housie` (family `housie`): the viewer's ticket, the last called number, a 1–90 board, the caller's call and prize chips that anyone can claim at any time.
 - `liars-dice` (family `dice`): the viewer's dice as original SVG art, everyone's dice left, the bid headline and history, a face-then-quantity bid builder and a reveal that says the outcome.
 - `bluff` (family `bluff`): the shared standard hand with 1–4 card selection, a starter's declared rank, the face-down pile and a reveal of only the called play.
+- `quiz-night` (family `quiz`): one question for everyone, four lettered whole-row answers, "✓ Answered" seat ticks without picks, Reveal now, a reveal in words and a scoreboard for up to 20 seats; see its README.
 - `truth-or-dare` (family `truth-dare`): a shared prompt card, Done / Pass / Swap, and three-fate burning-building rounds; fate labels come from `detail.fates`. The 18+ edition is gated in `features/room` (see its README).
 
 Typed detail parsers in the API client validate new-family metadata. The renderer

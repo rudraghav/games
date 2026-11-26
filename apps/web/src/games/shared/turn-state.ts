@@ -6,6 +6,17 @@ export function pendingPlayerIds(match: Match): string[] | null {
   const pending = match.detail.pending_players;
   if (match.detail.decision_mode === 'simultaneous' && Array.isArray(pending))
     return pending.filter((id): id is string => typeof id === 'string');
+  // Quiz night says who has answered, never what; everyone else is still answering.
+  if (
+    match.id === 'quiz-night' &&
+    match.phase === 'question' &&
+    Array.isArray(match.detail.answered)
+  ) {
+    const answered = match.detail.answered;
+    return match.players
+      .filter((player) => !answered.includes(player.id))
+      .map((player) => player.id);
+  }
   // Existing party editions already expose only submission status, never votes.
   if (['vote', 'predict'].includes(match.phase) && Array.isArray(match.detail.submitted)) {
     const submitted = match.detail.submitted;
@@ -93,10 +104,13 @@ export function turnState(
     const waiting = waitingFor.length
       ? `Waiting for ${nameList(waitingFor)}.`
       : 'Waiting for the table.';
-    if (match.actions.length)
+    const seated = match.players.some((player) => player.id === selfId);
+    // Quiz night's early reveal is a table-wide action left to an answered seat;
+    // it is not that seat's decision, so the notice says who is still answering.
+    const locked = seated && !pending.includes(selfId);
+    if (match.actions.length && !(locked && match.id === 'quiz-night'))
       return { label: 'Your decision', tone: 'active', message: match.message || waiting };
-    if (match.players.some((player) => player.id === selfId) && !pending.includes(selfId))
-      return { label: 'Your choice is locked', tone: 'waiting', message: waiting };
+    if (locked) return { label: 'Your choice is locked', tone: 'waiting', message: waiting };
     return { label: 'Players are choosing', tone: 'waiting', message: waiting };
   }
   // Word Agents guesses belong to a whole team; the first operative is only the

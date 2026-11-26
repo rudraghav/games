@@ -54,7 +54,7 @@ class TruthOrDareEngine(BaseEngine):
                 subtitle="Answer honestly, take the dare, or save one from the fire",
                 family="truth-dare",
                 min_players=2,
-                max_players=10,
+                max_players=16,
                 minutes="10–25",
                 icon="flame",
                 color="coral",

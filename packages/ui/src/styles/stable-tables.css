@@ -128,8 +128,13 @@
     padding-block: 7px;
   }
   .player-strip-content .seat-copy > strong {
+    flex-wrap: wrap;
     align-items: flex-start;
     white-space: normal;
+  }
+  /* A short name keeps its letters together; the Bot tag moves under it instead. */
+  .player-strip-content .seat[data-name-layout='wrap'] .seat-name {
+    overflow-wrap: break-word;
   }
   .player-strip-content .seat-name {
     display: -webkit-box;

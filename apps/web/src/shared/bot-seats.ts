@@ -11,12 +11,34 @@ export function botLevelLabel(level: BotLevel) {
   return botLevelChoices.find((choice) => choice.value === level)!.label;
 }
 
+/** The most seats one room holds (backend `ROOM_SEATS`); each game may allow fewer. */
+export const ROOM_SEATS = 20;
 /** The most bots one room can seat beside its host. */
-export const MAX_BOTS = 9;
+export const MAX_BOTS = ROOM_SEATS - 1;
 
 // The order the server names bots in (backend/app/rooms/bots.py). Used only to
 // show the name a bot will get; the server stays the authority.
-const NAMES = ['Ada', 'Bo', 'Cleo', 'Dax', 'Eli', 'Fern', 'Gus', 'Hana', 'Ivo'] as const;
+const NAMES = [
+  'Ada',
+  'Bo',
+  'Cleo',
+  'Dax',
+  'Eli',
+  'Fern',
+  'Gus',
+  'Hana',
+  'Ivo',
+  'Juno',
+  'Kit',
+  'Lou',
+  'Mika',
+  'Nell',
+  'Otto',
+  'Pia',
+  'Quin',
+  'Rex',
+  'Suki',
+] as const;
 
 /** One editable row of the setup dialog. A `null` name means "not renamed". */
 export type BotRow = { name: string | null; level: BotLevel };

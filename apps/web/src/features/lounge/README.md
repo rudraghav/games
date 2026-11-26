@@ -224,6 +224,12 @@ and that the default library lists every game once) and
 
 ## Parlour games
 
+Quiz night (family `quiz`) is on the party shelf too. Its 10–20 minutes put it
+in Quick with bots by the ordinary rule, and For teams adds it after Housie: a
+reviewed trivia pack with no personal questions, for up to 20. Aliases:
+"trivia", "pub quiz", "general knowledge". Its cover is the quiz card in
+`ParlourArtwork`.
+
 Housie, Liar's Dice, Bluff and Truth or Dare sit on the party shelf, so With
 friends shows all four (each seats four or more); Bluff is also on the cards
 shelf. Their listed lengths run past 20 minutes, so Quick with bots adds Liar's

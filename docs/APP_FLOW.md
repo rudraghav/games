@@ -48,7 +48,7 @@ page, Start reading opens a private solo session. Play with bots on a
 variable-size game opens the bot count picker. Its range reserves one seat for
 the player and starts at the game's minimum, with at least one bot. The
 selected count starts at the lower end. For example, classic Uno offers one
-through nine bots. A two-player game shows the single bot in its launch button
+through nine bots and Quiz night one through nineteen. A two-player game shows the single bot in its launch button
 and starts directly. All quick-play bots use Hard difficulty. The blackjack
 dealer is separate from the player seats. Starting creates the session and
 match together and skips the name form and lobby. Existing profiles are
@@ -360,6 +360,28 @@ room with the setting on (lobby or table, by code, link or invitation) sees only
 room** until they continue; the answer is kept per room in `sessionStorage`, so
 a reload does not ask again and a new tab does. The lobby and the table show an
 "18+" badge. With the setting off nothing changes.
+
+## Quiz night and rooms up to 20 seats (26 November 2026)
+
+Quiz night opens from its game page like any multiplayer game. It is in Quick
+with bots (10–20 minutes), With friends and For teams, and search finds it as
+"trivia" or "pub quiz". Room setup shows its length as one **Questions** choice
+(10 / 15 / 20) and its eight categories as a list that never lets the last one
+be turned off; the lobby sums them up as "15 questions · Science & nature, …".
+
+At the table everyone answers the same question at once by tapping one of four
+lettered answers. A seat that has answered shows a ✓ and "Answered" in the
+player strip; nobody sees a pick before the reveal. Once anyone has answered, **Reveal
+now** is offered to every seat; the last answer reveals at once. The reveal
+marks the right answer and the viewer's own pick in words, counts the picks per
+option and fills the scoreboard with each player's pick ("B, right", "C, wrong",
+"No answer") and points. **Next question** (anyone) moves everyone on; the final
+question says "Final question · double points" and its reveal is the result.
+
+Rooms seat up to 20. A lobby with more than ten seats puts Ready and Start above
+its seat list and tightens the seats; the player strip at a table scrolls inside
+itself with every name visible. Bot setup offers up to 19 bots, each with its
+own default name.
 
 ## Home, progress and rewards (23 November 2026)
 

@@ -1,6 +1,6 @@
 # Housie table
 
-`HousieTable` renders family `housie` (game `housie`, 2–10 players). The rules,
+`HousieTable` renders family `housie` (game `housie`, 2–20 players). The rules,
 actions and the exact `detail` keys are in `backend/app/games/housie/README.md`;
 `housieDetails` in `@games/api-client` validates them strictly (an extra key such
 as a call order or another ticket is refused, not shown).

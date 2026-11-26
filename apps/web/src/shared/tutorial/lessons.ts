@@ -12,6 +12,7 @@ import {
   housieBall,
   housieCell,
   icon,
+  quizOption,
   number,
   paper,
   picture,
@@ -734,6 +735,47 @@ export const tutorialLessons: Record<string, TutorialLesson> = {
       assign:
         'Confirming gives each candidate a different fate. Everyone sees the choice, and it scores 1.',
       next: 'Moving on hands the turn to the next player.',
+    },
+  },
+  'quiz-night': {
+    goal: 'Score the most points by answering each question right, and first if you can.',
+    rules: [
+      rule(
+        'Everyone answers at once',
+        'The same question and four options appear for everybody. Tap one answer; it locks in. You see who has answered, never what they picked.',
+        picture(
+          'Four lettered options; one is chosen and locked in.',
+          quizOption('A', 'Mercury'),
+          quizOption('B', 'Venus'),
+          icon('lock', 'Locked in'),
+        ),
+      ),
+      rule(
+        'The reveal',
+        'When everyone has answered, the right option and every pick are shown. Anyone can reveal early once someone has answered; a seat that has not answered scores nothing.',
+        picture(
+          'The reveal marks Venus right and Mercury wrong.',
+          quizOption('B', 'Venus', 'right'),
+          quizOption('A', 'Mercury', 'wrong'),
+        ),
+      ),
+      rule(
+        'Points and the final question',
+        'A right answer scores 100 and the first right answer 50 more. The final question counts double. Highest total wins; equal totals share it.',
+        picture(
+          'The first right answer earns 150, and 300 on the final question.',
+          icon('check', '+100'),
+          icon('star', '+50 first'),
+          arrow,
+          icon('crown', 'Final ×2'),
+        ),
+      ),
+    ],
+    actions: {
+      answer: 'Answering locks in your pick for this question. Nobody sees it until the reveal.',
+      reveal:
+        'Revealing shows the right answer and every pick now. Anyone still answering scores nothing on this question.',
+      next: 'Moving on brings up the next question for everyone.',
     },
   },
   'four-in-a-row': {

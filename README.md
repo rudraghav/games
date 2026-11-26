@@ -13,8 +13,10 @@ Texas Hold'em, Indian 13-card rummy, Teen Patti, blackjack, Skyjo and solo Pop
 Tarot, Four in a Row, Reversi, Word Agents, Gem Market, Checkers, Mancala,
 Flip 7, Trio, Azul, Spill or Chill, Most Likely, Hot Seat, The Gang, 6 nimmt!,
 Sea Salt & Paper, boop., Shithead, Housie (Tambola), Liar's Dice, Bluff (Cheat),
-Truth or Dare, single-zero Roulette, three-reel Slots and a Secret Santa name
-draw for one organiser: **34 experiences**. Truth or Dare has an optional 18+
+Truth or Dare, Quiz night, single-zero Roulette, three-reel Slots and a Secret
+Santa name draw for one organiser: **35 experiences**. Rooms seat up to 20
+(Quiz night and Housie 20; the party games and Truth or Dare 16; every other
+game its own maximum). Truth or Dare has an optional 18+
 edition that a host must confirm and every joining player must accept. All 78 Tarot cards
 have original pop-art illustrations and an explorable deck. Fresh personal
 Gemini readings give each card a grounded interpretation, a quirky take and

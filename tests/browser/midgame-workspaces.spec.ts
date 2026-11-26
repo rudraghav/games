@@ -188,6 +188,9 @@ test('legal split, insurance, declaration, challenge and round-closing continuat
     ['liars-dice', 'call_liar'],
     ['bluff', 'call_bluff'],
     ['truth-or-dare', 'assign'],
+    // Quiz night: a lettered answer, then moving on from a reveal.
+    ['quiz-night', 'answer'],
+    ['quiz-night', 'next'],
   ];
   for (const [game, action] of required) {
     const item = midgameScenarios.find(
@@ -219,6 +222,9 @@ test('legal split, insurance, declaration, challenge and round-closing continuat
         .getByRole('group', { name: 'Keep one, hand out the rest', exact: true })
         .getByRole('button', { name: new RegExp('^Keep ' + name) })
         .click();
+    } else if (game === 'quiz-night' && action === 'answer') {
+      const letter = 'ABCD'[Number(item!.next.action.choice)];
+      await page.getByRole('button', { name: `${letter}. ${move.label}`, exact: true }).click();
     } else if (game === 'truth-or-dare') {
       const detail = item!.room.game!.detail as {
         fates: string[];

@@ -16,6 +16,8 @@ import { createRoomInput, setupBotCount, startsImmediately } from './room-setup'
 import { BotPlayersFields } from './BotPlayersFields';
 import { RoomCodeField } from './RoomCodeField';
 import { ADULTS_ONLY, adultsGate, rememberAdultsOnly } from './adults-only';
+import { isQuizSettings } from './quiz-settings';
+import { QuizSettingsFields } from './QuizSettingsFields';
 
 interface RoomDialogProps {
   open: boolean;
@@ -332,7 +334,14 @@ export function RoomDialog({
                   />
                 </label>
               ) : null}
-              {game.settings.map((setting) => (
+              {isQuizSettings(game.settings) ? (
+                <QuizSettingsFields
+                  settings={game.settings}
+                  values={settings}
+                  onChange={setSettings}
+                />
+              ) : null}
+              {(isQuizSettings(game.settings) ? [] : game.settings).map((setting) => (
                 <div className="room-setting" key={setting.key}>
                   <label className="toggle-row">
                     <input

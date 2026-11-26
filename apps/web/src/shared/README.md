@@ -62,3 +62,10 @@ until the host ticks "Everyone in this room is 18 or older" (shown under the
 "Naughty edition (18+)" toggle). `rememberAdultsOnly(roomId)` stores a tab-only
 confirmation in `sessionStorage`; `useAdultsOnlyConsent(roomId)` reads it as
 React state and is never confirmed during server rendering.
+
+`quiz-settings.ts` and `QuizSettingsFields` present Quiz night's room rules in
+`RoomDialog`: one Questions choice (10 / 15 / 20) that writes `questions_15` and
+`questions_20` together, and the eight categories as checkboxes where the last
+one on cannot be turned off. `quizSummary` gives the lobby its one line.
+`ParlourArtwork` also draws Quiz night's cover. `bot-seats.ts` holds
+`ROOM_SEATS` (20) and `MAX_BOTS` (19) with 19 default bot names in the server's order.

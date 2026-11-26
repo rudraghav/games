@@ -8,6 +8,7 @@ import { playHousieDecision } from './housie-tutorial-player';
 import { playLiarsDiceDecision } from './liars-dice-tutorial-player';
 import { playBluffDecision } from './bluff-tutorial-player';
 import { playTruthOrDareDecision } from './truth-or-dare-tutorial-player';
+import { playQuizNightDecision } from './quiz-night-tutorial-player';
 
 const cards = [
   'uno',
@@ -41,6 +42,7 @@ drivers.set('housie', playHousieDecision);
 drivers.set('liars-dice', playLiarsDiceDecision);
 drivers.set('bluff', playBluffDecision);
 drivers.set('truth-or-dare', playTruthOrDareDecision);
+drivers.set('quiz-night', playQuizNightDecision);
 
 for (const game of ['roulette', 'slots']) {
   drivers.set(game, async (page) => {

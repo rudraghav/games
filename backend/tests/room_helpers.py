@@ -5,8 +5,8 @@ from fastapi.testclient import TestClient
 
 from app.rooms.schemas import CreateRoom
 
-# The most seats a room accepts today. A game's manifest may allow more (Quiz
-# night: 20); room-level tests seat min(max_players, ROOM_SEATS) until rooms grow.
+# The most seats a room accepts (20). Each game's manifest may allow fewer;
+# room-level tests seat min(max_players, ROOM_SEATS).
 ROOM_SEATS = next(m.le for m in CreateRoom.model_fields["capacity"].metadata if isinstance(m, Le))
 
 

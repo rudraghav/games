@@ -5,7 +5,7 @@ import { midgameScenarios } from './generated/midgame-scenarios';
 import { fixtures } from './generated/rooms';
 
 /**
- * Housie, Liar's Dice, Bluff and Truth or Dare on legally reached tables.
+ * Housie, Liar's Dice, Bluff, Truth or Dare and Quiz night on legally reached tables.
  * Every scenario uses the default settings, so Truth or Dare is always the
  * friendly edition here: no 18+ prompt or fate ever appears in a story.
  */
@@ -45,7 +45,7 @@ type Story = StoryObj<typeof meta>;
 
 export const HousieOpening: Story = { args: { opening: 'Housie · minimum seats' } };
 export const HousieClaim: Story = { args: { scenario: 'housie-2-17-43' } };
-export const HousieTenTickets: Story = { args: { scenario: 'housie-10-31-65' } };
+export const HousieTwentyTickets: Story = { args: { scenario: 'housie-20-31-56' } };
 export const LiarsDiceOpeningBid: Story = { args: { scenario: 'liars-dice-2-17-2' } };
 export const LiarsDiceFacingABid: Story = { args: { scenario: 'liars-dice-6-31-54' } };
 export const LiarsDiceReveal: Story = { args: { scenario: 'liars-dice-6-31-68' } };
@@ -54,7 +54,11 @@ export const BluffFollowing: Story = { args: { scenario: 'bluff-6-31-2' } };
 export const BluffReveal: Story = { args: { scenario: 'bluff-6-31-8' } };
 export const TruthOrDareChoosing: Story = { args: { scenario: 'truth-or-dare-2-17-3' } };
 export const TruthOrDareDare: Story = { args: { scenario: 'truth-or-dare-2-17-2' } };
-export const TruthOrDareBurningBuilding: Story = { args: { scenario: 'truth-or-dare-10-31-8' } };
-export const TruthOrDareResult: Story = { args: { scenario: 'truth-or-dare-10-31-9' } };
+export const TruthOrDareBurningBuilding: Story = { args: { scenario: 'truth-or-dare-16-31-8' } };
+export const TruthOrDareResult: Story = { args: { scenario: 'truth-or-dare-16-31-9' } };
+export const QuizNightQuestion: Story = { args: { scenario: 'quiz-night-2-17-2' } };
+export const QuizNightTwentySeats: Story = { args: { scenario: 'quiz-night-20-31-2' } };
+export const QuizNightReveal: Story = { args: { scenario: 'quiz-night-20-31-21' } };
+export const QuizNightFinalQuestion: Story = { args: { scenario: 'quiz-night-2-17-28' } };
 export const Pending: Story = { args: { scenario: 'liars-dice-6-31-54', pending: true } };
 export const Disconnected: Story = { args: { scenario: 'bluff-6-31-2', disconnected: true } };

@@ -7,6 +7,7 @@ import { GameArt } from '@/shared/GameArt';
 import { BotSeat } from './BotSeat';
 import { InvitePanel } from './InvitePanel';
 import { adultsOnly } from '@/shared/adults-only';
+import { isQuizSettings, quizSummary } from '@/shared/quiz-settings';
 
 interface LobbyProps {
   room: Room;
@@ -83,10 +84,13 @@ export function Lobby({
       ) : null}
     </>
   );
+  // A big table (up to 20 seats) puts Ready and Start above its long seat list.
+  const crowded = room.capacity > 10;
+  const controlsFirst = rematch || crowded;
   return (
     <section className="lobby" data-rematch={rematch || undefined}>
       <div className="lobby-body">
-        {rematch ? startControls : null}
+        {controlsFirst ? startControls : null}
         <div className="section-heading">
           <div className="lobby-summary">
             <div className="lobby-game" data-tone={game.color}>
@@ -122,7 +126,7 @@ export function Lobby({
             </Button>
           ) : null}
         </div>
-        <div className="lobby-seats">
+        <div className="lobby-seats" data-crowded={crowded || undefined}>
           {Array.from({ length: room.capacity }, (_, i) => {
             const member = seated[i];
             if (member?.isBot)
@@ -175,7 +179,10 @@ export function Lobby({
           <InvitePanel room={room} host={host} openSeats={room.capacity - seated.length} />
         ) : null}
         <div className="lobby-rules">
-          {game.settings
+          {isQuizSettings(game.settings) ? (
+            <span className="small muted">{quizSummary(game.settings, room.settings)}</span>
+          ) : null}
+          {(isQuizSettings(game.settings) ? [] : game.settings)
             .filter((setting) => room.settings[setting.key])
             .map((setting) => (
               <span className="small muted" key={setting.key}>
@@ -183,7 +190,7 @@ export function Lobby({
               </span>
             ))}
         </div>
-        {rematch ? null : startControls}
+        {controlsFirst ? null : startControls}
         {room.members.some((member) => !member.seated) ? (
           <p className="small muted">
             Waiting for the next seat:{' '}

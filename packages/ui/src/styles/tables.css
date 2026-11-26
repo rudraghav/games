@@ -247,8 +247,15 @@
     min-width: 0;
   }
   /* After a match, the rematch controls open the lobby, right under the results. */
-  .lobby[data-rematch] .lobby-body > .lobby-start:first-child {
+  .lobby .lobby-body > .lobby-start:first-child {
     margin-top: 0;
+  }
+  /* A big table (more than ten seats): tighter seats so the list stays scannable. */
+  .lobby-seats[data-crowded] {
+    gap: var(--space-2);
+  }
+  .lobby-seats[data-crowded] .seat {
+    padding-block: var(--space-2);
   }
   /* The last saved table stays readable but no longer looks or acts live. */
   .room-table-frame[data-offline='true'] {

@@ -197,6 +197,21 @@ test('personal cloud: all games, private views, revisions and a saved reading', 
           expect(view.json).not.toMatch(/"(bag|seed|tickets|hands|stock|pile)":/);
         }
       }
+      if (manifest.id === 'quiz-night') {
+        // One seat has answered: everyone sees that it did, nobody sees what or the right option.
+        const room = id!;
+        for (const member of (await roomAs(page, room)).members.filter((m) => m.seated)) {
+          const seat = await roomAs(players[identities.indexOf(member.id)], room);
+          const json = JSON.stringify(seat.game);
+          expect(seat.game!.phase).toBe('question');
+          expect(seat.game!.detail.answered).toEqual([started.game.current_player]);
+          expect(seat.game!.detail.reveal).toBeNull();
+          expect(json).not.toMatch(/"(correct|picks|questions|answer)":/);
+          expect(seat.game!.detail.my_answer === null).toBe(
+            member.id !== started.game.current_player,
+          );
+        }
+      }
       if (manifest.id === 'tarot') {
         for (let pick = 0; pick < 2; pick++) {
           const current = await roomAs(actor, id);

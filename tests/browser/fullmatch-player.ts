@@ -121,8 +121,8 @@ function gemChoices(game: Game, options: Option[]): Option[] {
 }
 
 /**
- * Housie, Liar's Dice, Bluff and Truth or Dare: short, terminating choices from
- * the actor's own projection only (their ticket, their dice, their hand).
+ * Housie, Liar's Dice, Bluff, Truth or Dare and Quiz night: short, terminating
+ * choices from the actor's own projection only (their ticket, dice, hand or answer).
  */
 function parlourAction(
   game: Game,
@@ -188,6 +188,14 @@ function parlourAction(
       ...(skip || play || call).action,
       ...(skip ? {} : { cards: hand.slice(0, 1).map((card) => card.id) }),
     };
+  }
+  if (game.game_id === 'quiz-night') {
+    // Answer (any option: the projection never says which is right), then move on.
+    // The early reveal is left alone so every seat answers every question.
+    const answers = ofType('answer');
+    if (answers.length) return { ...pick(answers).action };
+    const [next] = ofType('next');
+    return next ? { ...next.action } : null;
   }
   if (game.game_id === 'truth-or-dare') {
     const [done] = ofType('done', 'next');

@@ -449,3 +449,38 @@
   font-size: clamp(14px, 10cqi, 20px);
   font-variant-numeric: tabular-nums;
 }
+/* A lettered Quiz night answer. A reveal says right or wrong in words beside the tint. */
+.lesson-quiz-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background: var(--color-white);
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.lesson-quiz-option b {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--color-sky-light);
+  font-size: 12px;
+}
+.lesson-quiz-option small {
+  font-size: 12px;
+  font-weight: 500;
+}
+.lesson-quiz-option[data-mark='right'] {
+  border-color: var(--color-sage);
+  background: var(--color-sage-light);
+}
+.lesson-quiz-option[data-mark='wrong'] {
+  border-style: dashed;
+  color: var(--color-ink-muted);
+}

@@ -65,7 +65,7 @@ def winners(state, prize):
 def test_manifest_is_the_documented_contract():
     manifest = ENGINE.manifest
     assert (manifest.id, manifest.name, manifest.family) == ("housie", "Housie", "housie")
-    assert (manifest.min_players, manifest.max_players) == (2, 10)
+    assert (manifest.min_players, manifest.max_players) == (2, 20)
     assert (manifest.minutes, manifest.icon, manifest.color) == ("10–25", "grid", "ochre")
     assert (manifest.play_mode, manifest.score_label, manifest.score_order) == (
         "competitive", "Points", "high")
@@ -103,7 +103,7 @@ def test_setup_deals_a_ticket_each_and_hides_one_shuffled_call_order():
     assert start(("a", "b", "c")) == state
     assert start(("a", "b", "c"), seed=8)["bag"] != state["bag"]
     assert start(auto_mark=False)["auto_mark"] is False
-    for count in (1, 11):
+    for count in (1, 21):
         with pytest.raises(RuleError):
             ENGINE.setup([f"p{i}" for i in range(count)], {})
 

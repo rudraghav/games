@@ -523,7 +523,7 @@
     "subtitle": "Answer a question or pass",
     "family": "party",
     "min_players": 3,
-    "max_players": 10,
+    "max_players": 16,
     "minutes": "10\u201325",
     "icon": "sparkles",
     "color": "coral",
@@ -554,7 +554,7 @@
     "subtitle": "Vote privately, then reveal",
     "family": "party",
     "min_players": 3,
-    "max_players": 10,
+    "max_players": 16,
     "minutes": "10\u201325",
     "icon": "sparkles",
     "color": "ochre",
@@ -585,7 +585,7 @@
     "subtitle": "Predict another player\u2019s choice",
     "family": "party",
     "min_players": 3,
-    "max_players": 10,
+    "max_players": 16,
     "minutes": "10\u201325",
     "icon": "sparkles",
     "color": "sage",
@@ -776,7 +776,7 @@
     "subtitle": "Mark your ticket and claim the prizes",
     "family": "housie",
     "min_players": 2,
-    "max_players": 10,
+    "max_players": 20,
     "minutes": "10\u201325",
     "icon": "grid",
     "color": "ochre",
@@ -867,7 +867,7 @@
     "subtitle": "Answer honestly, take the dare, or save one from the fire",
     "family": "truth-dare",
     "min_players": 2,
-    "max_players": 10,
+    "max_players": 16,
     "minutes": "10\u201325",
     "icon": "flame",
     "color": "coral",
@@ -902,6 +902,83 @@
       "Everyone gets the same number of turns: four with 2 to 4 players, three with 5 to 7, two with 8 to 10. No prompt repeats in a match.",
       "Most points wins. Equal highest scores share the win.",
       "The naughty edition is for adults only and uses a separate deck and blunter fates. Any dare involving another player needs that player's yes."
+    ]
+  },
+  {
+    "id": "quiz-night",
+    "name": "Quiz night",
+    "subtitle": "Everyone answers at once; fastest right answer earns a bonus",
+    "family": "quiz",
+    "min_players": 2,
+    "max_players": 20,
+    "minutes": "10\u201320",
+    "icon": "sparkles",
+    "color": "sky",
+    "bots_supported": true,
+    "play_mode": "competitive",
+    "score_label": "Points",
+    "score_order": "high",
+    "rules_version": "pack-1",
+    "settings": [
+      {
+        "key": "questions_15",
+        "label": "15 questions",
+        "default": false
+      },
+      {
+        "key": "questions_20",
+        "label": "20 questions",
+        "default": false
+      },
+      {
+        "key": "general_knowledge",
+        "label": "General knowledge",
+        "default": true
+      },
+      {
+        "key": "india",
+        "label": "India",
+        "default": true
+      },
+      {
+        "key": "movies_tv",
+        "label": "Movies & TV",
+        "default": true
+      },
+      {
+        "key": "music",
+        "label": "Music",
+        "default": true
+      },
+      {
+        "key": "sports",
+        "label": "Sports",
+        "default": true
+      },
+      {
+        "key": "science_nature",
+        "label": "Science & nature",
+        "default": true
+      },
+      {
+        "key": "geography",
+        "label": "Geography",
+        "default": true
+      },
+      {
+        "key": "food_drink",
+        "label": "Food & drink",
+        "default": true
+      }
+    ],
+    "rules": [
+      "Everyone sees the same question with four options and answers at the same time. You get one answer per question.",
+      "Nobody sees what anyone else picked until the reveal, but everyone sees who has answered.",
+      "The answer is revealed when everyone has answered. Once anyone has answered, any player can reveal it early so nobody waits forever.",
+      "A correct answer scores 100. The first correct answer to a question scores 50 more.",
+      "The final question counts double.",
+      "A match has 10, 15 or 20 questions from the categories the host picks. With no category picked, all are used.",
+      "Highest total wins. Equal highest totals share the win."
     ]
   }
 ]

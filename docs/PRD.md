@@ -4,11 +4,11 @@ Choose a game before choosing how to play. Tarot opens directly into a private
 reading. For bot games, choose how many computer players to seat and start a
 private match. Two-player games show their single bot and start directly.
 Friends use game → setup → invite lobby →
-ready → play → results → rematch/change game. The catalogue now contains 34 entries: 33 games and Secret Santa, a name draw run by one organiser.
+ready → play → results → rematch/change game. The catalogue now contains 35 entries: 34 games and Secret Santa, a name draw run by one organiser.
 
 ## Learn through play
 
-All 34 game pages keep normal play as the default. **Rules & tutorial** opens a
+All 35 game pages keep normal play as the default. **Rules & tutorial** opens a
 public illustrated rulebook with the goal, three worked examples, the rules by
 topic and an optional **Play tutorial** action. Reading it creates no session.
 Players can turn coaching on or off in the same rulebook during a solo or
@@ -184,7 +184,7 @@ catalogue to 34 entries. Each has a pure engine, a bounded bot policy, its own
 table, an illustrated lesson with a tutorial driver and a browser spec covering
 a two-person room and a one-person match against bots.
 
-- **Housie**, 2–10 players: everyone holds a private ticket; seats take turns
+- **Housie**, 2–20 players (2–10 until batch 2): everyone holds a private ticket; seats take turns
   calling; anyone can mark and claim at any time (Early five, three lines, Full
   house). In With friends and For teams.
 - **Liar's Dice**, 2–6: five hidden dice each, a face-then-quantity bid builder
@@ -193,7 +193,7 @@ a two-person room and a one-person match against bots.
 - **Bluff**, 2–6: a standard 52-card hand, one to four cards played face down as
   a declared rank, Pass or Call bluff; a reveal turns over only the called play.
   In Quick with bots, With friends and Two players.
-- **Truth or Dare**, 2–10: a shared prompt card, Done / Pass / one Swap a match,
+- **Truth or Dare**, 2–16 (2–10 until batch 2): a shared prompt card, Done / Pass / one Swap a match,
   and burning-building rounds where three candidates get three different fates.
   The optional **Naughty edition (18+)** is off by default. Creating it requires
   the host to confirm "Everyone in this room is 18 or older", and anyone opening

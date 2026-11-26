@@ -16,7 +16,7 @@ This README is the contract for the web table.
 | minutes, icon, color | `10–20`, `sparkles`, `sky` |
 | score | `score_label="Points"`, `score_order="high"` |
 | rules_version | `pack-1` |
-| seats | 2 to 20 (rooms currently cap lower; see "Seats" below) |
+| seats | 2 to 20 |
 
 `manifest.rules` holds seven plain sentences.
 
@@ -163,9 +163,9 @@ a reveal before `next`. A person can do any of these sooner. Details are in
 
 ## Seats
 
-The manifest allows 20 players. Rooms are capped elsewhere today, so a room for
-this game cannot yet seat more than the room-wide limit (10 at the time of
-writing). Nothing in the engine, bots or history needs changing for 20 seats.
+The manifest allows 20 players and rooms seat up to 20 (since batch 2, 26
+November 2026). `tests/test_parlour_rooms.py` plays one person against 19 bots
+to the end, and nearby bots that are due together answer in the same drive.
 
 ## States worth a tutorial step
 

@@ -5,11 +5,12 @@ const points = z.record(z.string(), z.number().int().nonnegative());
 const partySchema = z.object({
   mode: z.enum(['spill-or-chill', 'most-likely', 'hot-seat']),
   round: z.number().int().positive(),
-  rounds: z.number().int().min(6).max(20),
+  // Two spotlight turns each, for 3 to 16 players.
+  rounds: z.number().int().min(6).max(32),
   spotlight: z.string(),
   prompt: z.string(),
   options: z.array(z.string()).max(2),
-  submitted: z.array(z.string()).max(10),
+  submitted: z.array(z.string()).max(16),
   own_choice: z.string().nullable(),
   sip_prompts: z.boolean(),
   result: z

@@ -26,6 +26,7 @@ import { HousieTable } from './housie/HousieTable';
 import { LiarsDiceTable } from './liars-dice/LiarsDiceTable';
 import { BluffTable } from './bluff/BluffTable';
 import { TruthOrDareTable } from './truth-or-dare/TruthOrDareTable';
+import { QuizTable } from './quiz-night/QuizTable';
 
 // The expanded illustrated reference library is needed only by Tarot players.
 const TarotTable = dynamic(() => import('./tarot/TarotTable').then((module) => module.TarotTable));
@@ -55,6 +56,7 @@ const familyTables: Record<string, ComponentType<TableProps>> = {
   dice: LiarsDiceTable,
   bluff: BluffTable,
   'truth-dare': TruthOrDareTable,
+  quiz: QuizTable,
 };
 export const tableRegistry = Object.fromEntries(
   games.map((game) => {

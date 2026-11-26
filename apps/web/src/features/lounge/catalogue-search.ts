@@ -62,6 +62,7 @@ const families: Record<Category, readonly string[]> = {
     'dice',
     'bluff',
     'truth-dare',
+    'quiz',
   ],
   // For teams is a hand-picked list of games, not a set of families: see `teamGames`.
   teams: [],
@@ -84,7 +85,8 @@ const families: Record<Category, readonly string[]> = {
  *   elimination variants that leave colleagues watching (the No Mercy decks).
  *
  * Secret Santa is included as the organiser's tool for a team gift exchange.
- * Housie is in: numbers and a ticket, the office-party classic. Truth or Dare is
+ * Housie is in: numbers and a ticket, the office-party classic. Quiz night is
+ * in: a reviewed pack of trivia with no personal questions, for up to 20. Truth or Dare is
  * kept out on purpose, even in its friendly edition: its prompts are personal.
  */
 export const teamGames: readonly string[] = [
@@ -101,6 +103,7 @@ export const teamGames: readonly string[] = [
   'azul',
   'gem-market',
   'housie',
+  'quiz-night',
 ];
 /** The honest line shown wherever the team picks are. */
 export const teamsNote =
@@ -160,6 +163,8 @@ const aliases: Record<string, string> = {
   'liars-dice': 'liars dice perudo dudo cup bidding call liar',
   bluff: 'cheat i doubt it bs face down cards call bluff',
   'truth-or-dare': 'truth dare questions dares party burning building spin the bottle',
+  'quiz-night':
+    'quiz trivia pub quiz general knowledge questions answers team quiz office trivia night',
 };
 function searchableText(value: string) {
   return value

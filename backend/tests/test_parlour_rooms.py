@@ -372,12 +372,11 @@ def test_one_person_plays_quiz_night_against_bots_and_settings_reach_the_table(c
 
 
 def test_quiz_night_fills_the_largest_room_with_bots_and_finishes(client, monkeypatch):
-    # The manifest allows 20 seats; rooms take ROOM_SEATS today. When rooms reach
-    # 20, this plays one person against 19 bots with no other change.
+    # The manifest and the room both allow 20 seats: one person against 19 bots.
     unpaced(monkeypatch)
     seats = most_seats(ENGINES["quiz-night"].manifest.max_players)
     room, _ = play_quiz_with_bots(client, seats)
-    assert len(room["game"]["players"]) == seats == min(20, ROOM_SEATS)
+    assert len(room["game"]["players"]) == seats == ROOM_SEATS == 20
 
 
 def test_a_bot_waits_before_revealing_for_a_slow_person(client, monkeypatch):

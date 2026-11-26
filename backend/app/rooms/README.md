@@ -50,8 +50,17 @@ with `count` 1. `PATCH /v1/rooms/{id}/bots/{bot_id}` lets the host rename a bot
 or change its level between matches (409 while playing, 404 for anything that
 is not an active bot of that room, 422 for an empty change).
 
+A room holds at most 20 seats (`ROOM_SEATS`), so at most 19 bots
+(`ROOM_BOTS`: `CreateRoom.bots`, `bot_seats`, `AddBots.count`,
+`QuickPlay.bot_count`) and 30 members including watchers (`ROOM_MEMBERS`).
+Every capacity is also bounded by the game's own `min_players`/`max_players`
+(422 otherwise): Quiz night and Housie 20, the party games and Truth or Dare 16,
+the rest as before. `tests/test_large_rooms.py` covers the limits and full-size
+matches with bots.
+
 A host-chosen name is stored as given and must differ, ignoring case, from every
-current member's name (422). Default names stay `Bot Ada`, `Bot Bo` and so on,
+current member's name (422). Default names stay `Bot Ada`, `Bot Bo` and so on
+through 19 names (`BOT_NAMES`, mirrored in `apps/web/src/shared/bot-seats.ts`),
 skipping names already in use. The level is stored on `room_members.bot_level`;
 rows from before levels existed are NULL and are shown and played as hard.
 `MemberView.bot_level` is the level for a bot and null for a person. Quick play

@@ -205,6 +205,14 @@ function PicturePieceView({ item }: { item: PicturePiece }) {
       );
     case 'housie-ball':
       return <span className="lesson-housie-ball">{item.value}</span>;
+    case 'quiz-option':
+      return (
+        <span className="lesson-quiz-option" data-mark={item.mark || undefined}>
+          <b>{item.letter}</b>
+          {item.text}
+          {item.mark ? <small>{item.mark === 'right' ? 'right' : 'wrong'}</small> : null}
+        </span>
+      );
     case 'full-number-row':
       return (
         <span className="lesson-number-run">

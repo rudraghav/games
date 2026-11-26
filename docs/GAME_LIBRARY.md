@@ -142,10 +142,10 @@ prompt deck written for Games.
 
 | Module | Seats | Included format | Owning rules |
 | --- | --- | --- | --- |
-| Housie | 2–10 | Tambola: one 3×9 ticket each, 90 numbers called in turn, Early five, three lines and Full house; optional self-marking | [Housie](../backend/app/games/housie/README.md) |
+| Housie | 2–20 | Tambola: one 3×9 ticket each, 90 numbers called in turn, Early five, three lines and Full house; optional self-marking | [Housie](../backend/app/games/housie/README.md) |
 | Liar's Dice | 2–6 | Five hidden dice each, rising bids, a call that reveals all; ones wild by default | [Liar's Dice](../backend/app/games/liars_dice/README.md) |
 | Bluff | 2–6 | Cheat with 52 cards: face-down plays of one declared rank, pass, or call the last play | [Bluff](../backend/app/games/bluff/README.md) |
-| Truth or Dare | 2–10 | Shared truths and dares, one swap each, burning-building rounds; a separate adults-only edition, off by default | [Truth or Dare](../backend/app/games/truth_or_dare/README.md) |
+| Truth or Dare | 2–16 | Shared truths and dares, one swap each, burning-building rounds; a separate adults-only edition, off by default | [Truth or Dare](../backend/app/games/truth_or_dare/README.md) |
 
 Housie's call order, the dice of other players and Bluff's face-down piles stay
 in the saved match state. Each game has a bot policy that reads only its own
@@ -167,6 +167,23 @@ Geography, Food & drink), using only stable facts; `PACK.md` lists them all.
 | --- | --- | --- | --- |
 | Quiz night | 2–20 | 10, 15 or 20 questions from the chosen categories; simultaneous answers, reveal, first-correct bonus, double final | [Quiz night](../backend/app/games/quiz_night/README.md) |
 
-Rooms still cap seats below 20; the room-wide limit is being raised
-separately. Backend rule and HTTP tests are local; the web table is not built
-yet.
+Rooms seat up to 20 since batch 2 (26 November 2026). The web table is
+`apps/web/src/games/quiz-night` (see its README); it is on the party shelf, in
+For teams and in Quick with bots.
+
+## Rooms up to 20 seats — 26 November 2026
+
+The room-wide ceiling is 20 seats (19 bots beside the host); each game is still
+bounded by its own manifest. Raised where the engine and its content hold up:
+
+| Game | Seats | Why it holds |
+| --- | --- | --- |
+| Quiz night | 2–20 | Designed for 20; answers are simultaneous and bots answer within the same 3–9 s window |
+| Housie | 2–20 | Each ticket is drawn independently; 90 numbers serve any table; marks and claims are per seat |
+| Most Likely, Hot Seat | 3–16 | 48 prompts cover 32 rounds (two spotlights each); bot votes and predictions lock in together in one drive |
+| Spill or Chill | 3–16 | 48 prompts cover 32 rounds; only the spotlight answers, so a turn is one bot move |
+| Truth or Dare | 2–16 | Two turns each (32), with 74 truths, 74 dares and 48 trios per edition even if every turn swaps once |
+
+Everything else keeps its maximum: card games are bounded by their decks and
+hand sizes, boards by their pieces, and Word Agents, Flip 7, 6 nimmt!, Uno and
+Skyjo by their published player counts.

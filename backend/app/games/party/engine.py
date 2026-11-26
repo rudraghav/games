@@ -48,7 +48,7 @@ class PartyEngine(BaseEngine):
         }
         super().__init__(GameManifest(
             id=mode, name=name, subtitle=subtitle, family="party", min_players=3,
-            max_players=10, minutes="10–25", icon="sparkles", color=color,
+            max_players=16, minutes="10–25", icon="sparkles", color=color,
             rules_version="house-party-1", settings=[Setting(
                 key="sip_prompts", label="Optional sip prompts · any drink", default=False,
             )], rules=[

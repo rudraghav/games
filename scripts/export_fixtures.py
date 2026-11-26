@@ -18,7 +18,8 @@ args = parser.parse_args()
 path = root / "apps/web/src/stories/generated/rooms.ts"
 prefix = 'import type { components } from "@games/api-client/wire";\nexport const fixtures = '
 suffix = ' satisfies { label: string; selfId: string; room: components["schemas"]["RoomView"] }[];\n'
-names = ["Alexandra with a rather long name", "Dev", "Mira", "Sam", "Noor", "Alex", "Jules", "Kai", "Robin", "Ari"]
+names = ["Alexandra with a rather long name", "Dev", "Mira", "Sam", "Noor", "Alex", "Jules", "Kai", "Robin", "Ari",
+         "Priya", "Tomás", "Lena", "Omar", "Yuki", "Bea", "Femi", "Ines", "Ravi", "Zoe"]
 fixtures = []
 for game_id, engine in ENGINES.items():
     if args.game and game_id not in args.game:

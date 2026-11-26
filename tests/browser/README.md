@@ -256,6 +256,17 @@ and wears the Gold frame, and a second guest sees it on the host's lobby seat
 and sees it go when it is taken off. It closes its three rooms from
 `afterEach`.
 
+`quiz-night.spec.ts` covers Quiz night on both projects: two friends in two
+contexts (setup's length choice and category list, a tick without a pick and
+the projection's secrecy before a reveal, the reveal in words, Next question),
+a 20-seat room at 320px (19 bots, lobby and table without sideways scroll,
+12px text and 44px targets, screenshots at 320, 390 and 1440) and one person
+against three bots to the final scores. The quiz is also in
+`midgame-workspaces.spec.ts` (an answer and a Next question), `hosted.spec.ts`
+(one answered seat, no pick or right option in any projection),
+`fullmatch-player.ts` and `tutorial-depth.spec.ts`
+(`quiz-night-tutorial-player.ts`).
+
 `housie.spec.ts`, `liars-dice.spec.ts`, `bluff.spec.ts` and
 `truth-or-dare.spec.ts` cover the parlour games on both device projects. Each
 plays a real two-person room in two browser contexts through a meaningful part
@@ -268,7 +279,7 @@ one-time "This room uses the 18+ edition. Continue?". Every test closes its
 rooms, also from `afterEach`. The catalogue-wide specs know them too: a mobile
 tutorial driver per game (`<game>-tutorial-player.ts`, wired in
 `tutorial-depth.spec.ts`), short terminating policies in `fullmatch-player.ts`,
-30 multiplayer games in `solo-bots.spec.ts`, per-seat secrecy in `hosted.spec.ts`,
+31 multiplayer games in `solo-bots.spec.ts`, per-seat secrecy in `hosted.spec.ts`,
 recorded continuations (a claim, Call liar, Call bluff and three fates) and Bluff
 card selection in `midgame-workspaces.spec.ts`, the 18+ confirmation in
 `dashboard-live.spec.ts` and the absence of 18+ text on the public page in

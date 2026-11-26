@@ -275,7 +275,11 @@ test('every game finishes at both seat limits, renders results, rematches and ke
               snapshot = await roomAs(page, roomId!);
               break;
             }
-            const actor = playerById.get(snapshot.game!.current_player!)!;
+            // Quiz night's reveal belongs to nobody in particular: anyone may move on.
+            const actor = playerById.get(
+              snapshot.game!.current_player ??
+                (game.id === 'quiz-night' ? identities[0] : snapshot.game!.current_player!),
+            )!;
             expect(
               Boolean(actor),
               'Every current actor belongs to this independent test group',

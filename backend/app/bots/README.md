@@ -104,7 +104,13 @@ long enough for people to find it, mark it and claim. Quiz night bots answer
 3 to 9 seconds after a question appears (a time fixed per bot and question,
 from public identifiers), one drive at a time in that order; a bot that has
 answered waits 25 seconds before revealing, and 6 seconds on a reveal before
-`next`. A person who holds that review advances it
+`next`. Simultaneous choices that are due together lock in during one drive
+(`SIMULTANEOUS`, `joins_batch`): every bot vote in Most Likely, every Hot Seat
+choice and prediction, and the Quiz night answers whose thinking times fall
+within `BOT_DELAY_SECONDS` of the one before. Each is still that bot's own
+policy call on its own projection, saved as its own move with its own receipt;
+turn-based moves, reveals and reviews are never batched. A 16-seat Most Likely
+table therefore waits one drive, not fifteen, for its bot votes. A person who holds that review advances it
 whenever they choose. When the due bot could catch a person who has just
 reached one card without calling UNO, it waits `BOT_CATCH_GRACE_SECONDS` (3s)
 so the person has a fair chance to call it; a bot's own announcement keeps the

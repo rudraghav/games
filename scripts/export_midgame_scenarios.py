@@ -16,7 +16,8 @@ from app.rooms.schemas import MemberView, RoomView
 
 TARGET = ROOT / "apps/web/src/stories/generated/midgame-scenarios.ts"
 REPORT = ROOT / "docs/evidence/crowded-actions-2026-11-02/midgame-coverage.json"
-NAMES = ["Alexandra with a rather long name", "Dev", "Mira", "Sam", "Noor", "Alex", "Jules", "Kai", "Robin", "Ari"]
+NAMES = ["Alexandra with a rather long name", "Dev", "Mira", "Sam", "Noor", "Alex", "Jules", "Kai", "Robin", "Ari",
+         "Priya", "Tomás", "Lena", "Omar", "Yuki", "Bea", "Femi", "Ines", "Ravi", "Zoe"]
 INTERESTING = {"pay", "no", "choose", "keep", "give", "settle_debt", "rearrange", "challenge",
                "split", "double", "sideshow", "accept", "declare", "graduate", "promote", "capture",
                "swap", "reveal", "stop", "last_chance", "crab_card", "steal", "place", "freeze", "flip_three"}
@@ -188,6 +189,10 @@ def project(engine, state, viewer, players):
         assert payload.count('"dice"') == (1 if state["reveal"] is None else 2), "Dice leaked"
     if engine.manifest.id == "truth-or-dare":
         assert '"stock"' not in payload, "Undrawn prompts leaked"
+    if engine.manifest.id == "quiz-night" and state["phase"] == "question":
+        # Before a reveal: no correct index, no other seat's pick, no later question.
+        assert '"picks"' not in payload and '"correct"' not in payload, "Quiz answer leaked"
+        assert '"questions"' not in payload, "Quiz questions leaked"
     if engine.manifest.id == "secret-santa":
         # Who drew whom stays in the saved state; one recipient shows only while shown.
         assert '"assignment"' not in payload, "Secret Santa draw leaked"
@@ -282,6 +287,9 @@ def generate():
             if game == "truth-or-dare":
                 prompt = view.detail["prompt"]
                 classification = action.type + (f":{prompt['kind']}" if prompt else "")
+            if game == "quiz-night":
+                question = view.detail["question"]
+                classification = action.type + (":final" if question["double"] else "")
             if game == "teen-patti":
                 classification += ":blind" if view.detail.get("blind") else ":seen"
             if game == "skyjo" and view.detail.get("finisher") and phase != "between_rounds":

@@ -28,7 +28,41 @@ BOT_CATCH_GRACE_SECONDS = 3.0
 # after people have had a fair while to answer.
 QUIZ_ANSWER_SECONDS = (3.0, 9.0)
 QUIZ_REVEAL_SECONDS = 25.0
-BOT_NAMES = ("Ada", "Bo", "Cleo", "Dax", "Eli", "Fern", "Gus", "Hana", "Ivo")
+# One name for each bot a full room can seat (19); the web mirrors this order.
+BOT_NAMES = (
+    "Ada", "Bo", "Cleo", "Dax", "Eli", "Fern", "Gus", "Hana", "Ivo", "Juno",
+    "Kit", "Lou", "Mika", "Nell", "Otto", "Pia", "Quin", "Rex", "Suki",
+)
+
+
+# Simultaneous choices, by game, that several bots may lock in during one drive.
+# Each is still that bot's own policy call on its own projection; batching only
+# spares a round trip per bot, so a 16- or 20-seat table never waits on its bots
+# one by one. Turn-based moves, reveals and reviews are never batched.
+SIMULTANEOUS = {
+    "most-likely": frozenset({"vote"}),
+    "hot-seat": frozenset({"choose", "predict"}),
+    "quiz-night": frozenset({"answer"}),
+}
+
+
+def joins_batch(
+    engine: Engine, state: State, bots: Iterable[Member], base: float = BOT_DELAY_SECONDS
+) -> bool:
+    """Whether the bot due next may act in the same drive as the bot before it.
+
+    Only a simultaneous choice that is due at once qualifies: a Quiz night bot
+    still "thinking" past the base delay waits for its own drive.
+    """
+    bots = list(bots)
+    selected = next_bot_view(engine, state, bots)
+    if selected is None:
+        return False
+    _, view = selected
+    kinds = SIMULTANEOUS.get(view.game_id, frozenset())
+    if not any(_can(view, kind) for kind in kinds):
+        return False
+    return bot_delay(engine, state, bots, base) <= base
 
 
 def next_bot_view(

@@ -69,7 +69,7 @@ export function GameArt({ game }: { game: Game }) {
   if (['flip-7', 'trio', 'azul'].includes(game.id)) return <ModernArtwork gameId={game.id} />;
   if (game.family === 'party') return <PartyArtwork gameId={game.id} />;
   if (game.family === 'organiser') return <SantaArtwork />;
-  if (['housie', 'liars-dice', 'bluff', 'truth-or-dare'].includes(game.id))
+  if (['housie', 'liars-dice', 'bluff', 'truth-or-dare', 'quiz-night'].includes(game.id))
     return <ParlourArtwork gameId={game.id} />;
   if (game.id === 'checkers')
     return (

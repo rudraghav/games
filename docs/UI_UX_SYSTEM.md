@@ -627,6 +627,28 @@ them without competing.
   first screen) and about 3,150px at 390x844 (the featured card and the first
   row on the first screen).
 
+## Quiz night
+
+Styles live in `packages/ui/src/styles/quiz-night.css`; no new tokens. The cover
+(`ParlourArtwork`) is an original quiz card with four lettered answers, one
+ticked, and a question bubble. The question is a Fraunces heading at
+`clamp(22px, 5.6vw, 32px)`. Each answer is a whole-row button (56px, 64px on
+wide screens; one column on a phone, two from 640px) with a lettered disc; none
+is filled, so **Next question** stays the one filled button. A chosen answer
+gets a sage ground and "Your answer"; the reveal adds "Right answer" with a tick
+or "Your pick" with a cross and a dashed coral edge, and "N picks" per option,
+so nothing relies on colour. Seats that have answered carry a ✓ badge and the word "Answered"; the rest keep the pending dot. The
+scoreboard is a plain table (rank, player, this question, points) with the
+viewer's row on a ground change, "Winner" chips at the end, and the final
+question carries an ochre "Final question · double points" chip.
+
+## Large rooms
+
+Rooms hold up to 20 seats. With more than ten, the lobby puts Ready and Start
+first and the seat list uses 8px gaps. In the table's player strip a short name
+keeps its letters together and the Bot tag wraps under it; the strip scrolls
+inside itself with its 44px previous/next controls.
+
 ## Parlour games (Housie, Liar's Dice, Bluff, Truth or Dare)
 
 Styles live in `packages/ui/src/styles/parlour-games.css` (covers) and one file
