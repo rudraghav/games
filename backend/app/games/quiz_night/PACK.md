@@ -31,7 +31,7 @@ a match shows the four options in a shuffled order.
 - `gk-21` Who was the first President of the United States? **George Washington** · Abraham Lincoln · Thomas Jefferson · John Adams
 - `gk-22` Who was the first woman to win a Nobel Prize? **Marie Curie** · Mother Teresa · Rosalind Franklin · Florence Nightingale
 - `gk-23` Who received the first US patent for the telephone, in 1876? **Alexander Graham Bell** · Thomas Edison · Nikola Tesla · Guglielmo Marconi
-- `gk-24` Who is often called the father of the computer? **Charles Babbage** · Alan Turing · John von Neumann · Tim Berners-Lee
+- `gk-24` Who designed the Analytical Engine, an early mechanical computer? **Charles Babbage** · Alan Turing · John von Neumann · Tim Berners-Lee
 - `gk-25` The Statue of Liberty was a gift to the USA from which country? **France** · United Kingdom · Spain · Italy
 - `gk-26` Which ancient civilisation built Machu Picchu? **Inca** · Maya · Aztec · Olmec
 - `gk-27` Which Roman city was buried by the eruption of Mount Vesuvius in 79 AD? **Pompeii** · Carthage · Ostia · Verona
@@ -118,7 +118,7 @@ a match shows the four options in a shuffled order.
 - `mt-22` Who hosted the first season of Kaun Banega Crorepati in 2000? **Amitabh Bachchan** · Shah Rukh Khan · Salman Khan · Anil Kapoor
 - `mt-23` Who produced the 1988 TV series Mahabharat? **B. R. Chopra** · Ramanand Sagar · Yash Chopra · Ekta Kapoor
 - `mt-24` Who directed the 1997 film Titanic? **James Cameron** · Steven Spielberg · Ridley Scott · Christopher Nolan
-- `mt-25` Which film has the line 'Life is like a box of chocolates'? **Forrest Gump** · Cast Away · The Green Mile · Big
+- `mt-25` Which film has the line 'My mama always said life was like a box of chocolates'? **Forrest Gump** · Cast Away · The Green Mile · Big
 - `mt-26` In The Lion King (1994), who is Simba's father? **Mufasa** · Scar · Rafiki · Zazu
 - `mt-27` What is the name of the wizarding school in Harry Potter? **Hogwarts** · Beauxbatons · Durmstrang · Ilvermorny
 - `mt-28` Which actor played Captain Jack Sparrow? **Johnny Depp** · Orlando Bloom · Brad Pitt · Leonardo DiCaprio
@@ -154,7 +154,7 @@ a match shows the four options in a shuffled order.
 - `mu-15` Pandit Hariprasad Chaurasia plays which instrument? **Bansuri** · Santoor · Sitar · Shehnai
 - `mu-16` Garba, danced in circles during Navratri, comes from which state? **Gujarat** · Rajasthan · Maharashtra · Madhya Pradesh
 - `mu-17` Which Beatle wrote and sang the solo song 'Imagine'? **John Lennon** · Paul McCartney · George Harrison · Ringo Starr
-- `mu-18` How many notes are there in the Indian sargam? **7** · 5 · 8 · 12
+- `mu-18` How many notes are there in the Indian sargam? **7** · 5 · 8 · 9
 - `mu-19` How many beats are there in one cycle of Teentaal? **16** · 12 · 10 · 8
 - `mu-20` Which family of ragas is traditionally linked with the monsoon? **Malhar** · Bhairav · Yaman · Darbari
 - `mu-21` Which composer is one of the Trinity of Carnatic music? **Tyagaraja** · Purandara Dasa · Annamacharya · Kshetrayya
@@ -208,7 +208,7 @@ a match shows the four options in a shuffled order.
 - `sp-26` The Thomas Cup is a men's team championship in which sport? **Badminton** · Tennis · Table tennis · Squash
 - `sp-27` In tennis, what is a score of zero called? **Love** · Nil · Duck · Blank
 - `sp-28` Which Grand Slam tennis tournament is played on clay? **French Open** · Wimbledon · US Open · Australian Open
-- `sp-29` How many points win a standard game of badminton? **21** · 15 · 11 · 25
+- `sp-29` Which Indian shuttler won the All England Open men's singles title in 2001? **Pullela Gopichand** · Prakash Padukone · Syed Modi · Saina Nehwal
 - `sp-30` How many points is a basketball shot from beyond the arc worth? **3** · 2 · 4 · 1
 - `sp-31` How many players does each side have on court in volleyball? **6** · 5 · 7 · 9
 - `sp-32` In snooker, which coloured ball is worth the most points? **Black** · Pink · Blue · Brown
