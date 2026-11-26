@@ -272,7 +272,7 @@ export function LiarsDiceTable(props: TableProps) {
         {showReveal ? (
           <RevealPanel data={data} order={order} name={name} winner={winner} />
         ) : seated ? (
-          <section className="liars-dice-own" aria-label="Your dice">
+          <section className="liars-dice-own" aria-label="Your dice" data-viewer-pin="hand">
             <h3>Your dice</h3>
             {out || !data.dice.length ? (
               <p className="small muted">You’re out of dice. Watch the rest of the match.</p>

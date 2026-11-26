@@ -137,7 +137,7 @@ function Bed({ match, room, selfId, pending, onAction }: TableProps) {
   return (
     <>
       {ownPool ? (
-        <div className="boop-pool" aria-label="Your available pieces">
+        <div className="boop-pool" aria-label="Your available pieces" data-viewer-pin="hand">
           {(['kitten', 'cat'] as const).map((type) => (
             <button
               key={type}

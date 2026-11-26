@@ -74,6 +74,16 @@ with its own artwork from `docs/UI_CRAFT_RULES.md` in the private `Shikha-Learni
 - A phone shows the badges two to a row, each with its progress bar.
 - The shared `.button` already had a pressed state (`polish.css`); the earlier note here was out of date.
 
+## Room tools (27 November 2026)
+
+- At a table the viewer's own hand or piece and the legal moves stay on screen: tables mark them
+  (`data-viewer-pin`, `.private-hand`, every `DecisionDock`) and the room pins them; no panel,
+  sheet or peek bar may cover them. The table reflows beside a panel instead of sitting under it.
+- The room's secondary tools are one group (right-hand toolbar from 1100px, one header button and
+  a bottom sheet below), not a row of header buttons and a kebab. Icon tools carry an accessible
+  name and a tooltip; the open one is pressed. Check 2 counts the table's one filled button; the
+  toolbar and its panels add none.
+
 ## Found while reading (not fixed)
 
 - Mancala seed counts are 10px (`library.css:155`). They sit on the pits, which are board art, with no larger

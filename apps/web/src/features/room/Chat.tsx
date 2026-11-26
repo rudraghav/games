@@ -9,8 +9,10 @@ interface ChatProps {
   selfId: string;
   send: (body: string, kind: 'message' | 'reaction') => Promise<void>;
   pending: boolean;
+  /** A panel that already names the chat can drop the chat's own heading. */
+  showHeading?: boolean;
 }
-export function Chat({ room, selfId, send, pending }: ChatProps) {
+export function Chat({ room, selfId, send, pending, showHeading = true }: ChatProps) {
   const [body, setBody] = useState('');
   const [error, setError] = useState('');
   const end = useRef<HTMLDivElement>(null);
@@ -28,10 +30,12 @@ export function Chat({ room, selfId, send, pending }: ChatProps) {
   }
   return (
     <section className="chat" aria-label="Room chat">
-      <div className="chat-heading">
-        <h2 className="heading-sm">The conversation</h2>
-        <span className="small muted">Just this room</span>
-      </div>
+      {showHeading ? (
+        <div className="chat-heading">
+          <h2 className="heading-sm">The conversation</h2>
+          <span className="small muted">Just this room</span>
+        </div>
+      ) : null}
       <div className="chat-messages" role="log" aria-live="polite" aria-relevant="additions">
         {!room.messages.length ? (
           <p className="chat-empty">

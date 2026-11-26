@@ -148,7 +148,7 @@ export async function runTutorial(
           await expect(examples.getByRole('img').nth(index)).toHaveAccessibleName(picture!);
         }
         await examples.screenshot({ path: artifact('worked-examples.png') });
-        await dialog.getByRole('button', { name: 'Close dialog' }).click();
+        await dialog.getByRole('button', { name: 'Minimise panel' }).click();
       }
       if (i === 3) {
         await coach.scrollIntoViewIfNeeded();

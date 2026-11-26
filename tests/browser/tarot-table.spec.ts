@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { tarotReadingExample } from '../../apps/web/src/stories/fixtures/tarot-reading';
 import cardGuide from '../../packages/api-client/src/generated/tarot-card-guide.json' with { type: 'json' };
-import { drawTarotCard, openGameSetup, requestAs, roomAs } from './helpers';
+import { drawTarotCard, openGameSetup, requestAs, roomAs, roomTool } from './helpers';
 
 test.use({ trace: 'off', screenshot: 'off' });
 test.skip(!!process.env.GAMES_TEST_URL, 'Synthetic reading responses use local development only.');
@@ -57,7 +57,7 @@ test('solo setup omits seats and invitations and reading options retain saved re
     async (roomId) => {
       const toolbar = page.locator('.room-toolbar');
       await expect(toolbar.getByRole('button', { name: 'Open chat', exact: true })).toHaveCount(0);
-      await toolbar.getByRole('button', { name: 'Reading options', exact: true }).click();
+      await (await roomTool(page, 'Reading options')).click();
       const options = page.getByRole('dialog', { name: 'Reading options', exact: true });
       await expect(
         options.getByRole('link', { name: 'Saved readings', exact: true }),
@@ -72,7 +72,7 @@ test('solo setup omits seats and invitations and reading options retain saved re
       await expect(
         options.getByRole('button', { name: 'Replace invite link and code', exact: true }),
       ).toHaveCount(0);
-      await options.getByRole('button', { name: 'Close dialog', exact: true }).click();
+      await options.getByRole('button', { name: 'Minimise panel', exact: true }).click();
       // A legacy paused solo room resumes directly without multiplayer lobby controls.
       expect((await requestAs(page, `rooms/${roomId}/abandon`, 'POST')).ok()).toBe(true);
       await page.reload();
@@ -183,7 +183,11 @@ test('each pick is revealed in its slot, named and focused; the deck is one Tab 
     const shownAtStart = Number((await range.textContent())!.match(/–(\d+) of/)![1]);
     // Even the narrowest phone shows fifteen or more backs at once.
     expect(shownAtStart).toBeGreaterThanOrEqual(15);
-    expect(await cards.evaluateAll((backs) => new Set(backs.map((back) => back.getAttribute('data-row'))).size)).toBe(3);
+    expect(
+      await cards.evaluateAll(
+        (backs) => new Set(backs.map((back) => back.getAttribute('data-row'))).size,
+      ),
+    ).toBe(3);
     // Every back keeps a tap strip of at least 44px each way.
     expect(
       await cards.evaluateAll((backs) =>

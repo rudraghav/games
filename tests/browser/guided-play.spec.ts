@@ -6,6 +6,7 @@ import {
   startBotTable,
   requestAs,
   roomAs,
+  roomTool,
   type RoomView,
 } from './helpers';
 
@@ -33,7 +34,11 @@ async function withMatch(
   expect(response.ok()).toBe(true);
   const room = (await response.json()) as RoomView;
   try {
-    await expect(page.getByRole('button', { name: 'Rules & tutorial', exact: true })).toBeVisible();
+    // The room toolbar holds Rules & tutorial (behind "Room tools" on narrow screens).
+    await expect(page.locator('#room-rulebook-button')).toHaveAttribute(
+      'aria-label',
+      'Rules & tutorial',
+    );
     const coach = page.getByRole('region', { name: 'Tutorial coach' });
     if (mode === 'tutorial') {
       await expect(coach).toBeVisible();
@@ -109,7 +114,7 @@ for (const game of ['four-in-a-row', 'tarot']) {
   }) => {
     await withMatch(page, game, 'play', async (room) => {
       const coach = page.getByRole('region', { name: 'Tutorial coach' });
-      const open = page.getByRole('button', { name: 'Rules & tutorial', exact: true });
+      const rulesButton = page.locator('#room-rulebook-button');
       const dialog = page.getByRole('dialog');
       const toggle = dialog.getByRole('switch', { name: 'Step-by-step tutorial', exact: true });
       const ordinaryAction = game === 'tarot' ? /^Face-down card 1 of / : /^Drop in column 4$/;
@@ -117,12 +122,12 @@ for (const game of ['four-in-a-row', 'tarot']) {
       const before = await roomAs(page, room.id);
       let tutorialUrl: string;
       for (const enable of [true, false, true]) {
-        await open.click();
+        await (await roomTool(page, 'Rules & tutorial')).click();
         await expect(dialog.getByRole('heading', { name: 'Rules reference' })).toBeVisible();
         await expect(toggle).toBeChecked({ checked: !enable });
         await toggle.click();
         await expect(toggle).toBeChecked({ checked: enable });
-        await dialog.getByRole('button', { name: 'Close dialog' }).click();
+        await dialog.getByRole('button', { name: 'Minimise panel' }).click();
         await expect(coach).toBeVisible({ visible: enable });
         if (enable) {
           await expect(page).toHaveURL(new RegExp('tutorial=' + room.match_id));
@@ -133,7 +138,7 @@ for (const game of ['four-in-a-row', 'tarot']) {
           // Opening an earlier saved tutorial link respects the player's later Off choice.
           await page.goto(tutorialUrl!);
         }
-        await expect(open).toBeVisible();
+        await expect(rulesButton).toHaveAttribute('aria-label', 'Rules & tutorial');
         await expect(coach).toBeVisible({ visible: enable });
       }
       const after = await roomAs(page, room.id);
@@ -187,7 +192,7 @@ test('play beyond three real moves with a bot, resume the saved guide and contin
         await expect(coach).toContainText('Guided move 2 of 3');
         await coach.getByRole('button', { name: 'Illustrated rules' }).click();
         await expect(page.getByRole('dialog').getByRole('img')).toHaveCount(3);
-        await page.getByRole('button', { name: 'Close dialog' }).click();
+        await page.getByRole('button', { name: 'Minimise panel' }).click();
         await coach.scrollIntoViewIfNeeded();
         await page.screenshot({ path: info.outputPath('saved-bot-lesson.png') });
       }
@@ -232,7 +237,7 @@ test('solo Tarot guides three real picks and leaves the reading and birth detail
     expect(lifted.y).toBeLessThan(covered.y);
     expect(lifted.x).toBeLessThan(covered.x + covered.width);
     await expect(rulebook).toContainText('One tap turns it over');
-    await rulebook.getByRole('button', { name: 'Close dialog' }).click();
+    await rulebook.getByRole('button', { name: 'Minimise panel' }).click();
     await coach.getByRole('link', { name: 'Go to cards' }).click();
     await expect(firstCard).toBeFocused();
     expect((await roomAs(page, room.id)).match_version).toBe(room.match_version);
@@ -272,12 +277,13 @@ test('solo Tarot guides three real picks and leaves the reading and birth detail
         await expect(tip).toHaveCount(0);
         await scrollToTable();
         await expect(tip).toBeInViewport();
+        // The toolbar button may sit in the folded phone sheet; press it directly.
         await page
-          .getByRole('button', { name: 'Rules & tutorial', exact: true })
+          .locator('#room-rulebook-button')
           .evaluate((node) => (node as HTMLButtonElement).click());
         await expect(page.getByRole('dialog')).toBeVisible();
         await expect(page.locator('.turn-coach-float')).toBeHidden();
-        await page.getByRole('button', { name: 'Close dialog' }).click();
+        await page.getByRole('button', { name: 'Minimise panel' }).click();
         await scrollToTable();
         await expect(tip).toBeInViewport();
         await page.screenshot({ path: test.info().outputPath('floating-turn-rule.png') });

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-type Tip = { text: string; x: number; y: number; below: boolean };
+type Tip = { text: string; x: number; y: number; below: boolean; left: boolean };
 const SELECTOR = '[data-tip], button[title], a[title], [role="img"][title], summary[title]';
 const SHOW_DELAY_MS = 350;
 
@@ -47,12 +47,24 @@ export function TooltipLayer() {
       timer.current = window.setTimeout(() => {
         if (!element.isConnected) return hide();
         const box = element.getBoundingClientRect();
+        // Controls on the right edge (the room toolbar) name themselves to their left.
+        if (element.getAttribute('data-tip-side') === 'left') {
+          setTip({
+            text,
+            x: box.left - 8,
+            y: box.top + box.height / 2,
+            below: false,
+            left: true,
+          });
+          return;
+        }
         const below = box.top < 56;
         setTip({
           text,
           x: Math.min(Math.max(box.left + box.width / 2, 12), window.innerWidth - 12),
           y: below ? box.bottom + 8 : box.top - 8,
           below,
+          left: false,
         });
       }, delay);
     };
@@ -94,6 +106,7 @@ export function TooltipLayer() {
     <div
       className="tooltip"
       data-below={tip.below || undefined}
+      data-left={tip.left || undefined}
       style={{ left: tip.x, top: tip.y }}
       aria-hidden="true"
     >

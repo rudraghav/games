@@ -271,7 +271,7 @@ export function DealTable(props: TableProps) {
             ) : null}
           </div>
         </div>
-        <section className="deal-hand-dock" aria-label="Your hand and moves">
+        <section className="deal-hand-dock" aria-label="Your hand and moves" data-viewer-pin="hand">
           <div className="hand-heading">
             <h3>
               Your hand <span className="muted">{match.hand.length}</span>

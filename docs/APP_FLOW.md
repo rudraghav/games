@@ -18,7 +18,7 @@ request and saved public reveals agree across all seats after refresh.
 - `/`: public, server-rendered lounge with 30 multiplayer games, Pop Tarot, Roulette, Slots and Secret Santa; search/category/group-size discovery, create/join and member-only room shortcuts.
 - `/games/[gameId]`: public game introduction, rules and play choices; opening or refreshing it never starts a session.
 - `/games/[gameId]/rooms/[id]`: authenticated membership-only multiplayer lobby, live table, results and room chat.
-- `/games/[gameId]/rooms/[id]/screen`: the room's big screen for a TV or laptop, opened from Room options → **Open big screen** (new tab) by any member. Public table only, live, no game controls.
+- `/games/[gameId]/rooms/[id]/screen`: the room's big screen for a TV or laptop, opened from the room toolbar's **Open big screen** (new tab) by any member. Public table only, live, no game controls.
 - `/games/tarot/play/[id]`: private active Tarot spread, opened directly by Start reading.
 - `/games/secret-santa/play/[id]`: the organiser's private Secret Santa page, opened by Organise a draw.
 - `/santa/[token]`: one person's private Secret Santa link. Any session may open it; it shows only that person's own draw and never links to the organiser's page.
@@ -203,11 +203,15 @@ unavailable analyses are explicit; only a still-current accessible spread offers
 resuming in its room. Guests retain access while they retain their player session;
 linking an account preserves that identity through the existing account flow.
 
-On phones, the room title and compact toolbar share a row above the table, and
-inviting, readying, starting and shared move controls each use a complete row.
-Room options groups secondary host controls behind a vertical kebab; leaving
-and ending a match remain deliberate actions. Escape closes dialogs and returns
-keyboard focus to the opener. Live turn summaries distinguish the normal actor
+The room's tools (rules, chat, activity, invite, big screen, options) sit on a slim
+toolbar on the right edge at 1100px and wider, each opening one docked panel with
+Minimise and Maximise/Restore. Narrower screens keep Back, the title and one Room
+tools button in the header; it opens the same tools as a bottom sheet that folds to
+a peek bar. The viewer's own hand or piece and legal moves stay pinned at the bottom
+of the screen, above the sheet. Inviting, readying, starting and shared move controls
+each use a complete row. Options groups secondary host controls; leaving and ending a
+match remain deliberate actions. Escape folds a panel and returns keyboard focus to
+its toolbar button; other dialogs close and return focus to their opener. Live turn summaries distinguish the normal actor
 from another player who has a legal reaction or simultaneous decision. Results
 show team wins/losses for cooperative games and the correct score ordering/units.
 At match end results and the rematch lobby come before the final table, and
@@ -390,7 +394,7 @@ own default name.
 
 ## Big-screen host mode (26 November 2026)
 
-Anyone in a multiplayer room can choose **Open big screen** in Room options. It
+Anyone in a multiplayer room can choose **Open big screen** in the room toolbar. It
 opens `/games/[gameId]/rooms/[id]/screen` in a new tab, signed in as that
 member, to put on a TV or laptop while everyone plays on their phones. The page
 reads `GET /v1/rooms/{id}/screen`, which never carries that member's own hand,

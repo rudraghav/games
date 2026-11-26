@@ -126,6 +126,7 @@ export function GangTable(props: TableProps) {
         </div>
         <section
           className="gang-private"
+          data-viewer-pin="hand"
           aria-label={
             data.revealed.includes(selfId)
               ? 'Your revealed pocket cards'

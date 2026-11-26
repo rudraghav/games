@@ -156,7 +156,11 @@ export function BluffTable(props: TableProps) {
           </div>
         )}
       </section>
-      <section className="bluff-workspace" aria-label="Your hand and decisions">
+      <section
+        className="bluff-workspace"
+        aria-label="Your hand and decisions"
+        data-viewer-pin="group"
+      >
         <div className="bluff-heading">
           <h2>
             Your hand <span className="bluff-count">· {cards(match.hand.length)}</span>
@@ -178,7 +182,11 @@ export function BluffTable(props: TableProps) {
             </Button>
           ) : null}
         </div>
-        <div className="bluff-hand" data-density={match.hand.length > 8 ? 'fan' : undefined}>
+        <div
+          className="bluff-hand"
+          data-viewer-pin="hand"
+          data-density={match.hand.length > 8 ? 'fan' : undefined}
+        >
           {match.hand.length ? (
             <Hand
               cards={match.hand}

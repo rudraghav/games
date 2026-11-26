@@ -5,7 +5,7 @@ import { PlayingCard, Button } from '@games/ui';
 import type { Room } from '@games/api-client';
 import { gameById } from '@games/api-client/catalog';
 
-export function RoomActivity({ room }: { room: Room }) {
+export function RoomActivity({ room, showHeading = true }: { room: Room; showHeading?: boolean }) {
   const latest = useRef<HTMLLIElement>(null);
   const scroller = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -35,10 +35,12 @@ export function RoomActivity({ room }: { room: Room }) {
   const unread = room.activity.filter((event) => event.version > seenThrough).length;
   return (
     <section ref={scroller} className="room-activity" aria-label="Game activity">
-      <header>
-        <History size={17} />
-        <h2>Game activity</h2>
-      </header>
+      {showHeading ? (
+        <header>
+          <History size={17} />
+          <h2>Game activity</h2>
+        </header>
+      ) : null}
       {room.activity.length === 80 ? <p className="small muted">Latest 80 moves</p> : null}
       {unread ? (
         <Button

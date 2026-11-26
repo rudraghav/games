@@ -10,6 +10,7 @@ import {
   requestAs,
   roomAs,
   type RoomView,
+  roomTool,
 } from './helpers';
 
 // Entry, persistence and authorization use real local services. No reading is generated.
@@ -409,12 +410,12 @@ test('friends create from the chosen game, join an invitation and follow changed
   await expect(page.getByRole('button', { name: 'Drop in column 4', exact: true })).toBeVisible();
   await expect(friend.getByRole('button', { name: 'Drop in column 4', exact: true })).toBeVisible();
   for (const player of [page, friend]) {
-    await player.getByRole('button', { name: 'Game rules', exact: true }).click();
+    await (await roomTool(player, 'Game rules')).click();
     const rules = player.getByRole('dialog');
     await expect(rules.getByRole('img')).toHaveCount(3);
     await expect(rules.getByRole('heading', { name: 'Rules reference' })).toBeVisible();
     await expect(rules.getByRole('switch', { name: 'Step-by-step tutorial' })).toHaveCount(0);
-    await rules.getByRole('button', { name: 'Close dialog' }).click();
+    await rules.getByRole('button', { name: 'Minimise panel' }).click();
   }
   await fits(page);
   await page.screenshot({ path: info.outputPath('friends-game.png') });

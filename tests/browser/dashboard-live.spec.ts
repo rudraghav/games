@@ -298,6 +298,8 @@ test('two guests browse every setup, join a private room and play with the real 
           dialog.getByRole('textbox', { name: 'Room name', exact: true, includeHidden: true }),
         ).toBeHidden();
         for (const rule of game.settings) {
+          // Quiz night shows its length switches as one Questions choice (10 / 15 / 20).
+          if (game.id === 'quiz-night' && rule.key.startsWith('questions_')) continue;
           const toggle = dialog.getByRole('checkbox', {
             name: rule.label,
             exact: true,

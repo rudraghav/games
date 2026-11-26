@@ -1,0 +1,408 @@
+/* The room's tools (rules, chat, activity, invite, big screen, options) and the
+   viewer's pinned dock. Wide screens (1100px and up) keep a slim toolbar on the right
+   edge with one docked panel beside it; narrower screens use a bottom sheet with a
+   peek bar. The table reflows beside the panel and never sits under it. */
+@layer components {
+  :root {
+    --room-rail: 56px;
+    --room-panel: clamp(300px, 26vw, 380px);
+    /* Maximised, the panel stops where the table would drop below 700px. */
+    --room-panel-wide: max(var(--room-panel), min(760px, calc(100vw - var(--room-rail) - 700px)));
+    --room-side: 0px;
+  }
+  :root:has(.room-tools[data-layout='rail']) {
+    --room-side: var(--room-rail);
+  }
+  :root:has(.room-tools[data-layout='rail'][data-open]) {
+    --room-side: calc(var(--room-rail) + var(--room-panel));
+  }
+  :root:has(.room-tools[data-layout='rail'][data-maximised]) {
+    --room-side: calc(var(--room-rail) + var(--room-panel-wide));
+  }
+
+  /* The table takes the space left of the toolbar and its panel. A centred table
+     gives up its side margin before it narrows. */
+  .room-page[data-tools='rail'] {
+    padding-inline-end: var(--room-side);
+  }
+  .room-page[data-tools] .room-main {
+    padding-bottom: calc(var(--space-6) + var(--room-sheet-space, 0px));
+  }
+  .room-page[data-tools='rail'] .turn-coach-float {
+    inset-inline-end: calc(var(--room-side) + 10px);
+  }
+  .table-decision-panel {
+    right: calc(var(--room-side) + 24px);
+  }
+
+  .room-tools {
+    color: var(--color-ink);
+  }
+  .room-tools .room-toolbar {
+    display: flex;
+    gap: var(--space-2);
+  }
+  .room-tool {
+    position: relative;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: var(--space-1);
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--color-ink-muted);
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      background-color 140ms var(--ease-out),
+      color 140ms var(--ease-out);
+  }
+  .room-tool:hover {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+  }
+  .room-tool:active {
+    background: var(--color-surface-muted);
+  }
+  /* The open tool reads as pressed: a tinted well and a sage edge. */
+  .room-tool[aria-expanded='true'] {
+    background: var(--color-sage-light);
+    border-color: color-mix(in srgb, var(--color-sage) 35%, transparent);
+    color: var(--color-sage);
+  }
+  .room-tool-label {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .room-tools-badge {
+    position: absolute;
+    inset-block-start: 2px;
+    inset-inline-end: 2px;
+    display: grid;
+    place-items: center;
+    min-width: 18px;
+    height: 18px;
+    padding-inline: 4px;
+    border-radius: 999px;
+    background: var(--color-coral);
+    color: var(--color-white);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .room-tools-panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: var(--color-surface);
+  }
+  .room-tools-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .room-tools-heading > h2 {
+    min-width: 0;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .room-tools-controls {
+    display: flex;
+    flex: none;
+    gap: var(--space-1);
+  }
+  .room-tools-body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    padding: var(--space-4);
+  }
+  /* Chat and activity scroll their own lists and keep the message box in place. */
+  .room-tools-panel:is([data-panel='chat'], [data-panel='activity']) .room-tools-body {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+  }
+  .room-tools-body > .chat {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+    padding: var(--space-3) var(--space-4) var(--space-4);
+  }
+  /* Reactions keep 44px targets in the narrower panel. */
+  .room-tools-body .chat-reactions button {
+    width: 44px;
+    height: 44px;
+  }
+  .room-tools-body > .room-activity {
+    flex: 1;
+  }
+  .room-tools-body > .menu-actions {
+    margin: 0;
+  }
+  .room-tools-body > .invite-panel {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+  }
+  .room-tools-body .invite-hub-share.ticket {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .room-tools-status {
+    display: flex;
+    justify-content: center;
+  }
+  .room-tools .connection-state {
+    margin: 0;
+  }
+
+  /* ---------- Wide screens: right-hand toolbar and docked panel ---------- */
+  .room-tools[data-layout='rail'] {
+    position: fixed;
+    z-index: 25;
+    inset-block: 0;
+    inset-inline-end: 0;
+    display: grid;
+    grid-template-columns: auto var(--room-rail);
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'panel bar'
+      'panel status';
+    border-inline-start: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+  .room-tools[data-layout='rail'] .room-toolbar {
+    grid-area: bar;
+    flex-direction: column;
+    align-items: center;
+    padding-block: var(--space-3);
+  }
+  .room-tools[data-layout='rail'] .room-tool-label {
+    display: none;
+  }
+  .room-tools[data-layout='rail'] .room-tools-status {
+    grid-area: status;
+    padding-block: var(--space-3);
+  }
+  /* At the foot the status is a dot with its word underneath. */
+  .room-tools[data-layout='rail'] .connection-state {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+    text-align: center;
+  }
+  .room-tools[data-layout='rail'] .room-tools-panel {
+    grid-area: panel;
+    width: var(--room-panel);
+    border-inline-end: 1px solid var(--color-border);
+  }
+  .room-tools[data-layout='rail'][data-maximised] .room-tools-panel {
+    width: var(--room-panel-wide);
+  }
+
+  /* ---------- Narrow screens: one header button and a bottom sheet ---------- */
+  .room-header-tools {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    flex: none;
+  }
+  .room-tools-toggle {
+    position: relative;
+  }
+  .room-header-tools .connection-state:not([data-state='offline'], [data-state='reconnecting']) {
+    display: none;
+  }
+  .room-header-tools .connection-state {
+    display: flex;
+    margin: 0;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: var(--color-coral-light);
+    color: var(--color-ink);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .room-tools[data-layout='sheet'] {
+    position: fixed;
+    z-index: 25;
+    inset-inline: 0;
+    inset-block-end: 0;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--color-border);
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+    background: var(--color-surface);
+    box-shadow: 0 -12px 32px #2638221f;
+  }
+  .room-tools[data-sheet='closed'] {
+    display: none;
+  }
+  /* Full, the sheet and the pinned dock share the screen; the table waits under the
+     peek bar. Holding the page still keeps the dock in its slot above the sheet. */
+  html:has(.room-tools[data-sheet='full']) {
+    overflow: hidden;
+  }
+  /* Full: everything between the header's height and the viewer's pinned dock. */
+  .room-tools[data-sheet='full'] {
+    height: clamp(180px, calc(100dvh - var(--room-pin-height, 0px) - 64px), 78dvh);
+  }
+  .room-tools[data-layout='sheet'] .room-toolbar {
+    flex: none;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-2) var(--space-1);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .room-tools[data-layout='sheet'] .room-toolbar {
+    justify-content: center;
+  }
+  .room-tools[data-layout='sheet'] .room-tool {
+    flex: 1 1 0;
+    min-width: 44px;
+    max-width: 104px;
+    min-height: 52px;
+  }
+  .room-tools[data-layout='sheet'] .room-tools-panel {
+    flex: 1;
+  }
+  .room-tools[data-sheet='peek'] .room-toolbar {
+    display: none;
+  }
+  .room-tools[data-sheet='tools'] .room-toolbar {
+    padding-bottom: var(--space-2);
+    border-bottom: 0;
+  }
+  .room-tools-peek {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
+  }
+  .room-tools-peek-open {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: var(--space-3);
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: start;
+  }
+  .room-tools-peek-open:hover {
+    background: var(--color-canvas);
+  }
+  .room-tools-peek-count {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--color-coral-light);
+    color: var(--color-ink);
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Phones keep the way back as an arrow and drop the wordmark. */
+  @media (max-width: 1099px) {
+    .room-page[data-tools='sheet'] .room-header {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+  }
+  @media (max-width: 600px) {
+    .room-page[data-tools='sheet'] .room-header {
+      height: auto;
+      min-height: 56px;
+      padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
+    }
+    .room-page[data-tools='sheet'] .room-brand {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+      width: 44px;
+      min-height: 44px;
+      border-radius: var(--radius-control);
+    }
+    .room-page[data-tools='sheet'] .room-brand > svg {
+      display: block;
+    }
+    .room-page[data-tools='sheet'] .room-brand .wordmark {
+      display: none;
+    }
+    .room-page[data-tools='sheet'] .room-title {
+      flex: 1;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .room-tools[data-layout='sheet']:not([data-sheet='closed']) {
+      animation: room-sheet-in 200ms var(--ease-out);
+    }
+    .room-tools[data-layout='rail'] .room-tools-panel {
+      animation: room-panel-in 180ms var(--ease-out);
+    }
+  }
+  @keyframes room-sheet-in {
+    from {
+      transform: translateY(24px);
+      opacity: 0.6;
+    }
+  }
+  @keyframes room-panel-in {
+    from {
+      transform: translateX(16px);
+      opacity: 0.6;
+    }
+  }
+}
+
+/* The viewer's own pieces and moves stay on screen (features/room/pinned-dock.ts).
+   Unlayered on purpose: these must win over each table's own sticky or fixed rules. */
+.room-table-frame [data-room-pin] {
+  position: sticky;
+  top: auto;
+  bottom: var(--pin-bottom, 0px);
+  z-index: 14;
+}
+.room-table-frame [data-room-pin][data-room-stuck] {
+  background-color: var(--color-surface);
+  box-shadow: 0 -10px 24px -14px #2030244d;
+}
+/* On the viewer's turn the top of the pinned stack carries a sage edge; the turn
+   notice says it in words. A sticky box positions its own ::before. */
+.room-table-frame[data-your-turn] [data-room-pin-top]::before {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--color-sage);
+  pointer-events: none;
+}

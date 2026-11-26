@@ -151,11 +151,10 @@ metadata to distinguish Your turn, Your decision, locked choice, paused and
 complete states. The shared TurnNotice exposes these as a polite status update;
 the horizontal phone player strip reveals the current actor without moving the
 page vertically. Lobby names wrap instead of concealing their identities.
-Phone room headers keep the title and compact toolbar in one row. Invite, ready/start and
-shared move buttons occupy full rows with at least 44px targets. Secondary host
-controls and leaving live behind the vertical room-options kebab, in the shared
-Radix dialog with grouped rows and a separate destructive confirmation. Controlled
-dialogs restore focus to their opener when closing without replacing the dialog.
+Phone room headers keep Back, the title and one **Room tools** button in one row (see
+"Room tools and the pinned dock" below). Invite, ready/start and shared move buttons
+occupy full rows with at least 44px targets. Secondary host controls and leaving live
+in the Options tool, with grouped rows and a separate destructive confirmation.
 
 The banner is said from the viewer's seat (`games/shared/turn-state.ts`). Engine
 messages are instructions for the seat that can act, so only that seat sees
@@ -258,8 +257,8 @@ announced result count stays visually hidden to give games more first-fold space
 At 320px the secondary header Create action uses its labeled icon, while the
 main home actions retain full phone rows. Exact name/alias matching has a bounded
 Fuse.js typo fallback after category and group-size filtering. Solo + bots shows
-all bot-capable formats and Tarot. Room chat starts collapsed and opens beside
-the table on wide screens or in a shared sheet on phones.
+all bot-capable formats and Tarot. Room chat starts collapsed and opens in the
+room's docked panel on wide screens or its bottom sheet on narrower ones.
 
 The standard PlayingCard variant uses all 54 pinned, licensed vector faces.
 Shedding cards separate their action icon, rank and short name. Deal cards use
@@ -337,7 +336,7 @@ Yellow Uno text uses measured 4.5:1-or-better ink in both card sizes. Complete
 
 Stable gameplay uses shared DecisionDock variants with bounded internal scrolling and a persistent clear/status slot. Deal keeps a fixed command-bar footprint, a stable hand, compact public opponent summaries and content-sized owned bank/collection rows. On phones, owned properties use named 44px deed rows; full faces remain in the hand and Inspect views. Deal cards with a destination or game action open TableDecisionPanel, a modeless Radix dialog with named action CTAs, an explicit peek toggle, Escape/focus restoration and no blocking overlay. Its compact toolkit exposes up to three exact choices, with All N moves/properties and Fewer moves/properties expanding or collapsing the same panel without changing a partial swap. Complete legal choices commit from their labelled row; Forced Deal retains only the take/give decisions. Bank conversion is explained beside its direct CTA, outside the scrolling card-choice area so it cannot cover focused rows. Complete No Mercy Take/Keep/Give choices use direct rows too; payments and counteractions keep their existing review controls. Portalled inspectors use their own viewport rules.
 
-HorizontalRail owns overflow detection, external 44px arrows, native touch scrolling and reduced-motion navigation. On phones Uno and Deal put the arrows above the cards. An overlapped phone hand keeps at least 44px of each card exposed (the Uno fan steps 45px, so a lifted neighbour's subpixel edge never trims the target). A fanned Uno hand reserves the arrows' corner in its heading even before it overflows, so opening a selected card never rewraps the heading or moves the hand. It reveals focused cards horizontally without moving the page vertically. OpponentPanel owns the public summary/Inspect vocabulary; features provide only authorized public children. RoomActivity displays the latest 80 durable, server-redacted moves with optional public card details. The same sidebar tabs serve chat/activity on desktop and phone.
+HorizontalRail owns overflow detection, external 44px arrows, native touch scrolling and reduced-motion navigation. On phones Uno and Deal put the arrows above the cards. An overlapped phone hand keeps at least 44px of each card exposed (the Uno fan steps 45px, so a lifted neighbour's subpixel edge never trims the target). A fanned Uno hand reserves the arrows' corner in its heading even before it overflows, so opening a selected card never rewraps the heading or moves the hand. It reveals focused cards horizontally without moving the page vertically. OpponentPanel owns the public summary/Inspect vocabulary; features provide only authorized public children. RoomActivity displays the latest 80 durable, server-redacted moves with optional public card details. Chat and activity are separate room tools at every width.
 
 Current stable-play evidence lives in `evidence/stable-play-2026-11-02`: 235 legally reached projections across all 27 games, critical interaction/geometry checks, and inspected phone/desktop captures. This fixture review is distinct from real saved-room full matches and hosted release checks in the journal.
 
@@ -703,3 +702,63 @@ filled button) and the folder README describes it in detail.
 - **18+ gate**: a required checkbox under the setting in the room dialog, and a
   full-page confirmation (`features/room/AdultsOnlyGate`) with one filled
   **Continue** and a quiet **Leave the room**.
+
+## Room tools and the pinned dock (27 November 2026)
+
+The room's tools are one group: Rules & tutorial (Game rules in rooms shared with
+people), Chat (unread count), Activity, Invite (while playing; the lobby shows its own
+invite ticket), Big screen (multiplayer, a link to a new tab) and Options (the former
+kebab menu: host controls and Leave room, or a solo table's saved results and way
+back). Code: `features/room/RoomTools.tsx`; styles: `packages/ui/src/styles/room-tools.css`.
+
+- **1100px and wider:** a 56px toolbar on the right edge, the full height of the
+  page, with the connection state (Live, Online, Retrying, Offline; the full sentence
+  in its title) at its foot. Icon buttons are 44px with an accessible name and a
+  tooltip to their left; the open one is pressed (sage well and edge,
+  `aria-expanded="true"`). A tool opens in one panel docked beside the toolbar
+  (`clamp(300px, 26vw, 380px)`). Maximise widens it, up to 760px while the table keeps
+  at least 700px; Restore goes back; Minimise folds it into the toolbar. The page pads
+  its right side by the toolbar and panel (`--room-side`), so a centred table gives up
+  its side margin first, then narrows; nothing sits under the panel. Action toasts,
+  the tutorial tip and the modeless move panel move left by the same amount.
+- **Narrower than 1100px (phones and portrait tablets):** the header keeps Back (an
+  arrow alone at 600px and below), the title and one **Room tools** button carrying the
+  chat unread count. It opens the toolbar as a bottom sheet; choosing a tool opens its
+  panel in the sheet, which takes the space between the header and the viewer's pinned
+  dock (the page holds still meanwhile). Minimise folds it to a peek bar with the
+  panel's name and the unread count, Expand and Close room tools. Connection trouble
+  still shows as a chip in the header.
+- **Keyboard and order:** the toolbar is `role="toolbar"` named Room tools, with one
+  tab stop and arrow keys (Up/Down on the rail, Left/Right in the sheet, Home/End).
+  The panel is a non-modal dialog named by its title. Escape folds the panel and
+  returns focus to its toolbar button (to the peek bar on narrow screens). DOM order
+  is header, table (with its dock), then the toolbar and panel.
+- **Persistence:** which tool is open, folded or widened is kept per room in this tab
+  (`sessionStorage`, read and written inside `try/catch`; no game state).
+- **Motion:** the panel and sheet slide in only with `prefers-reduced-motion:
+  no-preference`.
+
+**Pinned dock.** On every table that has one, the viewer's own pieces and legal moves
+stay on screen whatever else is open (`features/room/pinned-dock.ts`). Tables mark
+what is theirs: every `DecisionDock` carries `data-viewer-pin="actions"`, private hands
+use `.private-hand` or `data-viewer-pin="hand"`, and a region holding both can be
+`data-viewer-pin="group"`. The room frame makes the chosen parts `position: sticky` at
+the bottom of the viewport (above the sheet or its peek bar), stacked in page order
+within each column, without changing the table's markup or reading order. Moves always
+stay; a hand joins them while the stack fits in 55% of the screen; moves taller than
+70% of it stay in place. A part must share a parent with the bottom part, so nothing is
+ever held on top of another. A stuck stack gets the surface colour and a soft upward
+shadow; on the viewer's turn its top edge is sage (the turn notice says it in words).
+
+Pinned: Uno and Uno No Mercy (hand and dock), Monopoly Deal (hand and dock), Rummy
+(the moves; its hand is usually taller than the share), the casino tables (cards and
+decision dock, cards dropped when both do not fit), Skyjo (dock), Word Agents, Gem
+Market (your collection), Flip 7 (your seat and dock), Trio (the dock; the hand is in
+another column), Azul (dock), the party games, Truth or Dare, The Gang (pocket cards
+and dock), 6 nimmt! (your number panel), Sea Salt & Paper (hand and docks), Boop (your
+pieces and dock), Shithead (your cards and decisions), Housie (your ticket), Liar's
+Dice (your dice and the bid builder), Bluff (hand and dock), Quiz night (Reveal now or Next, and
+the answers too when both fit, so they never cover the question), Roulette and Slots (the wager). Left in place on purpose: the board
+games (Four in a Row, Reversi, Checkers, Mancala), where the moves are the board itself
+and pinning it would pin the whole table; Tarot, where the deck and spread are the
+page; and Secret Santa's organiser form, which has no turn or hand.

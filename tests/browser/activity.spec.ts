@@ -1,14 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { openGameSetup, attachPreviewAccess, requestAs, roomAs } from './helpers';
+import { openGameSetup, attachPreviewAccess, requestAs, roomAs, roomTool } from './helpers';
 
 async function openActivity(page: Page) {
-  const direct = page.getByRole('button', { name: 'Open game activity', exact: true });
-  if (await direct.count()) await direct.click();
-  else {
-    await page.getByRole('button', { name: 'Room options', exact: true }).click();
-    await page.getByRole('button', { name: 'Game activity', exact: true }).click();
-  }
+  await (await roomTool(page, 'Open game activity')).click();
   return page.getByRole('region', { name: 'Game activity', exact: true }).filter({ visible: true });
 }
 test('public moves persist once across retries and refresh, with cards visible to both members', async ({

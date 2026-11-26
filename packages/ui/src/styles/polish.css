@@ -142,6 +142,9 @@
   .tooltip[data-below] {
     transform: translate(-50%, 0);
   }
+  .tooltip[data-left] {
+    transform: translate(-100%, -50%);
+  }
   @keyframes tooltip-in {
     from {
       opacity: 0;
@@ -159,8 +162,9 @@
     width: min(320px, calc(100vw - 24px));
     pointer-events: none;
   }
-  .room-content[data-chat-open='true'] > .action-toasts {
-    right: 330px;
+  /* Toasts stay clear of the room's right-hand toolbar and its open panel. */
+  .room-page[data-tools='rail'] .action-toasts {
+    right: calc(var(--room-side) + 20px);
   }
   .action-toast {
     display: grid;

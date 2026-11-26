@@ -248,7 +248,11 @@ function ShitheadDecision(props: TableProps) {
   return (
     <>
       <div className="shithead-own-zone" data-stage={ownStage} data-table-first={tableInWorkspace}>
-        <section className="shithead-workspace" aria-label="Your cards and decisions">
+        <section
+          className="shithead-workspace"
+          aria-label="Your cards and decisions"
+          data-viewer-pin="group"
+        >
           <div className="shithead-table-heading">
             <h2>
               {setup

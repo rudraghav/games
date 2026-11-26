@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 import type { components } from '../../packages/api-client/src/generated/schema';
-import { drawTarotCard, openGameSetup, requestAs, roomAs, openRoomOptions } from './helpers';
+import {
+  drawTarotCard,
+  openGameSetup,
+  requestAs,
+  roomAs,
+  openRoomOptions,
+  roomTool,
+} from './helpers';
 import gameCatalogue from '../../packages/api-client/src/generated/catalog.json' with { type: 'json' };
 
 test('the complete catalogue and every table scenario fit the viewport', async ({ page }) => {
@@ -98,7 +105,7 @@ test('independent guests create, join, chat, play, refresh and switch games', as
       .getByRole('region', { name: 'Room chat', exact: true })
       .filter({ visible: true });
     await expect(visibleChat).toHaveCount(0);
-    const openChat = page.getByRole('button', { name: 'Open chat', exact: true });
+    const openChat = await roomTool(page, 'Open chat');
     await expect(openChat).toHaveAttribute('aria-expanded', 'false');
     await openChat.click();
     await expect(page.locator('.room-chat-button')).toHaveAttribute('aria-expanded', 'true');
@@ -108,15 +115,11 @@ test('independent guests create, join, chat, play, refresh and switch games', as
     await chat.getByRole('textbox', { name: 'Message your room' }).fill('Ready for a good game.');
     await chat.getByRole('button', { name: 'Send message', exact: true }).click();
     await expect(chat.getByText('Ready for a good game.', { exact: true })).toBeVisible();
-    const close = page.getByRole('button', { name: 'Close dialog', exact: true });
-    if (await close.isVisible()) await close.click();
-    else await page.getByRole('button', { name: 'Close chat', exact: true }).click();
+    // Pressing the open tool again folds its panel back into the toolbar.
+    await page.getByRole('button', { name: 'Close chat', exact: true }).click();
     await expect(visibleChat).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Open chat', exact: true })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    await page.getByRole('button', { name: 'Room options', exact: true }).click();
+    await expect(await roomTool(page, 'Open chat')).toHaveAttribute('aria-expanded', 'false');
+    await (await roomTool(page, 'Room options')).click();
     await page.getByRole('button', { name: 'End this match', exact: true }).click();
     await page.getByRole('button', { name: 'Yes, end this match', exact: true }).click();
     await page.getByRole('button', { name: 'Change game and settings', exact: true }).click();

@@ -38,10 +38,13 @@ export function InvitePanel({
   room,
   host,
   openSeats,
+  showHeading = true,
 }: {
   room: Room;
   host: boolean;
   openSeats: number;
+  /** A panel already titled "Invite friends" keeps only the open-seat count. */
+  showHeading?: boolean;
 }) {
   const origin = useOrigin();
   const canShare = useCanShare();
@@ -103,7 +106,7 @@ export function InvitePanel({
         }
       >
         <div className="invite-hub-heading">
-          <h3>Invite friends</h3>
+          {showHeading ? <h3>Invite friends</h3> : null}
           {openSeats > 0 ? (
             <span className="small muted">
               {openSeats} open {openSeats === 1 ? 'seat' : 'seats'}

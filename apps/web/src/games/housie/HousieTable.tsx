@@ -102,7 +102,11 @@ export function HousieTable(props: TableProps) {
           </div>
         </div>
 
-        <section className="housie-ticket-zone" aria-labelledby="housie-ticket-heading">
+        <section
+          className="housie-ticket-zone"
+          aria-labelledby="housie-ticket-heading"
+          data-viewer-pin="hand"
+        >
           <div className="housie-heading">
             <h2 id="housie-ticket-heading">Your ticket</h2>
             {seated ? (

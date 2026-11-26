@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openGameSetup, attachPreviewAccess, requestAs, roomAs } from './helpers';
+import { openGameSetup, attachPreviewAccess, requestAs, roomAs, roomTool } from './helpers';
 
 test.skip(!process.env.GAMES_TEST_URL, 'Requires the exact hosted Games preview.');
 test.use({ trace: 'off', screenshot: 'off' });
@@ -70,7 +70,7 @@ test('cloud Broadcast reaches members and rejects a nonmember', async ({
     await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
     await expect(friend).toHaveURL(page.url(), { timeout: 45000 });
     await expect(friend.getByTitle('Live updates connected')).toBeAttached();
-    await friend.getByRole('button', { name: 'Open chat', exact: true }).click();
+    await (await roomTool(friend, 'Open chat')).click();
     const before = received;
     const response = await requestAs(page, `rooms/${id}/chat`, 'POST', {
       body: 'A live hello from the other browser.',

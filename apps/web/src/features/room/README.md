@@ -14,6 +14,34 @@ Tarot. Multiplayer invite, host and chat controls are omitted. Going back
 does not abandon the spread; home's Your games can resume it. A legacy solo
 lobby still offers Start reading for recovery, without a multiplayer setup form.
 
+## Room tools and the pinned dock
+
+`RoomTools.tsx` groups Rules & tutorial (Game rules with people), Chat (unread
+count), Activity, Invite (only while playing; the lobby shows `InvitePanel`
+itself), **Open big screen** (multiplayer link) and Options (`Room options`,
+`Table options`, `Reading options` or `Event options`; panel title "Your room" in
+multiplayer rooms) as one `role="toolbar"` named Room tools.
+
+- At 1100px and wider (`useMediaQuery`, the old desktop breakpoint) it is a 56px
+  rail on the right edge; a tool opens one docked panel (a non-modal dialog named by
+  its title) with Maximise/Restore and Minimise. The page pads its right side by
+  `--room-side`, so the table reflows and nothing is under the panel.
+- Narrower, the header keeps Back, the title and one **Room tools** button; it opens
+  the toolbar as a bottom sheet (`data-sheet` `tools`), a tool fills it (`full`) and
+  Minimise folds it to a peek bar (`peek`, with Expand and Close room tools).
+- `room-tools-state.ts` holds `{ panel, minimised, maximised }`, saved per room in
+  `sessionStorage` (inside `try/catch`). Pressing the open tool folds it. Escape folds
+  the panel and returns focus to its toolbar button (the peek bar on phones). Arrow
+  keys, Home and End move between tools. Chat unread counts others' messages newer
+  than the last one seen while the chat showed.
+- `pinned-dock.ts` keeps the viewer's area on screen while a match is playing:
+  `[data-viewer-pin]` marks (`actions` on every `DecisionDock`, `hand`, `group`) and
+  `.private-hand` inside `.room-table-frame` become `position: sticky` at the bottom
+  (`data-room-pin`, `--pin-bottom`), stacked per column above the sheet. Moves always
+  stay; hands join while the stack fits 55% of the screen. It sets `--room-pin-height`
+  (the sheet's full height leaves room for it) and `--room-sheet-space` (bottom
+  padding). Which games pin what is listed in `docs/UI_UX_SYSTEM.md`.
+
 ## Order on screen
 
 - Playing: banner, then the table.
@@ -34,8 +62,9 @@ actor. Labels come from `backend/app/rooms/public_history.py`.
 
 `useRoom` reports `connection`: `offline` (the browser has no network),
 `reconnecting` (room reads keep failing), `live` (realtime) or
-`connected` (polling). The header chip shows every state on desktop; on phones it
-appears only for `offline` and `reconnecting`. While offline the table stays
+`connected` (polling). At 1100px and wider the state sits at the foot of the room
+toolbar (Live, Online, Retrying, Offline, with the full sentence as its title);
+narrower, a header chip appears only for `offline` and `reconnecting`. While offline the table stays
 readable but is dimmed and `inert`, so it neither looks nor acts live, a sticky
 banner explains it, and the banner's message says moves pause. A move started just
 before the network dropped stays queued (TanStack pauses it) and is sent once on
@@ -88,9 +117,11 @@ pacing itself.
 
 ## Verification
 
-`apps/web/src/tests/table-shell.test.tsx` covers seat labels, the player strip
+`apps/web/src/tests/room-tools.test.tsx` covers the tools state, pin choice and
+toolbar markup; `apps/web/src/tests/table-shell.test.tsx` covers seat labels, the player strip
 and the move line helpers; `room-presentation.test.tsx` covers banner and
-results wording. Browser coverage: `tests/browser/room-layout.spec.ts`,
+results wording. Browser coverage: `tests/browser/room-toolbar.spec.ts` (toolbar, panel, sheet, persistence
+and the pinned dock at 320/390/768/1280), `tests/browser/room-layout.spec.ts`,
 `hand-navigation.spec.ts`, `table-density.spec.ts`, `stable-game-tables.spec.ts`.
 
 ## Guided play
@@ -99,13 +130,12 @@ The opt-in TurnCoach uses the authorized table and committed public activity.
 Direct teaching buttons submit the exact projected move via the table's normal
 save. Decisions involving cards, targets, bets, optional effects or hidden
 information use the game controls where appropriate. The main teaching card and
-compact, dismissible scroll tip describe the move and applied rule. The modal
-rulebook shares its formatted rules, diagrams and examples with the public entry.
-Ordinary play opens with the tutorial off. The header's Rules & tutorial button
-opens the book with a Step-by-step tutorial switch for the host of a solo or
+compact, dismissible scroll tip describe the move and applied rule. The rules
+panel (a room tool) shares its formatted rules, diagrams and examples with the public entry.
+Ordinary play opens with the tutorial off. The toolbar's Rules & tutorial button
+(`#room-rulebook-button`) opens the book with a Step-by-step tutorial switch for the host of a solo or
 bot-only match. The switch applies immediately, stays in the book, and preserves
-the current match and turn. Its choice survives reload. Short phone headers
-display Rules. Rooms shared with other humans offer the same illustrated book.
+the current match and turn. Its choice survives reload. Rooms shared with other humans offer the same illustrated book.
 
 ## Large rooms
 
@@ -124,7 +154,7 @@ button that opens the level select, Rename and Remove plus **Done changing
 
 ## Big screen (`screen/`)
 
-`/games/[gameId]/rooms/[id]/screen` renders `screen/BigScreen`. Room options
+`/games/[gameId]/rooms/[id]/screen` renders `screen/BigScreen`. The room toolbar
 offers **Open big screen** (a new-tab link, multiplayer rooms only) for every
 member. The page is its own full-viewport shell, not `RoomScreen`.
 

@@ -276,6 +276,7 @@ export function SixNimmtTable(props: TableProps) {
         {simultaneous ? (
           <section
             className="six-hand-panel"
+            data-viewer-pin="group"
             aria-label="Your private number cards"
             data-tray={!data.own_selection || undefined}
           >

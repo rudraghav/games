@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { openGameSetup, requestAs, roomAs, type RoomView } from './helpers';
+import { openGameSetup, requestAs, roomAs, type RoomView, roomTool } from './helpers';
 
 /**
  * Big-screen host mode: a host opens the room's big screen in a second tab
@@ -97,8 +97,8 @@ async function joinFriend(page: Page, run: Owned, name: string) {
 }
 
 async function openBigScreen(page: Page) {
-  await page.getByRole('button', { name: 'Room options', exact: true }).click();
-  const link = page.getByRole('link', { name: 'Open big screen', exact: true });
+  // The big screen is a link in the room's toolbar.
+  const link = await roomTool(page, 'Open big screen', 'link');
   await expect(link).toHaveAttribute('target', '_blank');
   const [screen] = await Promise.all([page.context().waitForEvent('page'), link.click()]);
   await screen.waitForLoadState();

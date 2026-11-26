@@ -198,3 +198,53 @@ export async function openRoomOptions(page: Page | Locator) {
       await options.locator(':scope > summary').click();
   }
 }
+
+/**
+ * A control in the room's toolbar. Wide screens show the toolbar on the right edge;
+ * narrower ones keep it in a bottom sheet behind the header's one "Room tools"
+ * button, which this opens when needed.
+ */
+const quietIndicator = new WeakSet<Page>();
+
+/**
+ * The Next.js development indicator floats over the bottom-left corner, where the
+ * room's phone sheet puts its first tool. Production builds have no indicator.
+ */
+export async function hideDevIndicator(page: Page) {
+  const css = 'nextjs-portal { display: none !important; }';
+  if (!quietIndicator.has(page)) {
+    quietIndicator.add(page);
+    await page.addInitScript((rule) => {
+      const add = () => {
+        const style = document.createElement('style');
+        style.textContent = rule;
+        document.head.append(style);
+      };
+      if (document.head) add();
+      else document.addEventListener('DOMContentLoaded', add);
+    }, css);
+  }
+  await page.addStyleTag({ content: css }).catch(() => undefined);
+}
+
+export async function roomTool(
+  page: Page,
+  name: string | RegExp,
+  role: 'button' | 'link' = 'button',
+) {
+  await hideDevIndicator(page);
+  const tool = page
+    .getByRole('toolbar', { name: 'Room tools', exact: true })
+    .getByRole(role, { name, exact: typeof name === 'string' });
+  const open = page.getByRole('button', { name: 'Room tools', exact: true });
+  // After a resize the room may still be switching between the rail and the sheet.
+  await expect(tool.or(open).first()).toBeVisible();
+  if (!(await tool.isVisible())) {
+    // A folded panel's peek bar is closed first, so the header shows the toolbar.
+    const peek = page.getByRole('button', { name: 'Close room tools', exact: true });
+    if (await peek.isVisible()) await peek.click();
+    await open.click();
+  }
+  await expect(tool).toBeVisible();
+  return tool;
+}

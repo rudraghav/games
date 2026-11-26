@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openGameSetup, requestAs, roomAs, openRoomOptions } from './helpers';
+import { openGameSetup, requestAs, roomAs, openRoomOptions, roomTool } from './helpers';
 import catalogue from '../../packages/api-client/src/generated/catalog.json' with { type: 'json' };
 
 test.use({ trace: 'off', screenshot: 'off' });
@@ -155,10 +155,7 @@ test('private room shortcuts and pasted invite links stay membership-scoped', as
     ).toBeVisible();
     await expect(outsider.locator('.room-shortcut:visible')).toHaveCount(0);
     await friend.getByRole('link', { name: 'Open Dashboard table, Uno', exact: true }).click();
-    await friend
-      .locator('.room-toolbar')
-      .getByRole('button', { name: 'Room options', exact: true })
-      .click();
+    await (await roomTool(friend, 'Room options')).click();
     const departed = friend.waitForResponse(
       (response) =>
         response.request().method() === 'POST' && response.url().endsWith(`/rooms/${id}/leave`),

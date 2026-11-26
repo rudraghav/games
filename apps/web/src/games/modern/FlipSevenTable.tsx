@@ -282,6 +282,7 @@ export function FlipSevenTable(props: TableProps) {
           <article
             className="flip-player"
             data-own="true"
+            data-viewer-pin="hand"
             data-current={current === own.id}
             data-status={data.status[own.id]}
             data-target={targets.has(own.id) || undefined}

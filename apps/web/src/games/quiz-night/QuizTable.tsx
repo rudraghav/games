@@ -66,7 +66,9 @@ export function QuizTable(props: TableProps) {
           {question.text}
         </h2>
 
-        <ol className="quiz-options" aria-labelledby="quiz-question">
+        {/* The room pins the answers with Reveal/Next when both fit; on a short phone only
+            the actions stay pinned, so the answers never cover the question. */}
+        <ol className="quiz-options" aria-labelledby="quiz-question" data-viewer-pin="hand">
           {question.options.map((text, index) => {
             const option = answers.get(index);
             const correct = reveal ? reveal.correct === index : false;
@@ -137,7 +139,7 @@ export function QuizTable(props: TableProps) {
           })}
         </ol>
 
-        <div className="quiz-actions" aria-live="polite">
+        <div className="quiz-actions" aria-live="polite" data-viewer-pin="actions">
           {reveal ? (
             <p className="quiz-actions__line">
               {reveal.firstCorrect

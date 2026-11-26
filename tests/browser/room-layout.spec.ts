@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { openGameSetup, requestAs, roomAs, openRoomOptions } from './helpers';
+import { openGameSetup, requestAs, roomAs, openRoomOptions, roomTool } from './helpers';
 
 type OwnedRoom = { id?: string; actors: Page[]; contexts: BrowserContext[] };
 const cleanup = new WeakMap<Page, OwnedRoom>();
@@ -111,16 +111,18 @@ test('room controls, turn notices and a natural result stay clear on narrow layo
     fullPage: true,
     mask: [page.locator('.invite-panel')],
   });
-  const options = page.getByRole('button', { name: 'Room options', exact: true });
+  const options = await roomTool(page, 'Room options');
   await options.click();
   const menu = page.getByRole('dialog', { name: 'Your room', exact: true });
   await expect(menu.getByRole('region', { name: 'Host controls' })).toBeVisible();
   await expect(menu.getByRole('button', { name: 'Replace invite link and code' })).toBeVisible();
   await wholeRows('.room-options-group > .button');
   await menu.screenshot({ path: test.info().outputPath('room-options.png') });
+  // Escape folds the panel: back to its toolbar button, or to the phone's peek bar.
   await page.keyboard.press('Escape');
   await expect(menu).not.toBeVisible();
-  await expect(options).toBeFocused();
+  if (phone) await expect(page.getByRole('button', { name: /^Expand Your room/ })).toBeFocused();
+  else await expect(options).toBeFocused();
   for (const actor of [page, friend])
     await actor.getByRole('button', { name: 'I’m ready', exact: true }).click();
   await page.getByRole('button', { name: 'Start game', exact: true }).click();

@@ -74,7 +74,8 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-panel);
     background: var(--color-surface);
-    overflow: hidden;
+    /* Clips to the rounded panel without trapping the sticky dock in a scroll box. */
+    overflow: clip;
   }
   .shithead-own-zone > .shithead-workspace,
   .shithead-own-zone > .shithead-player-table {

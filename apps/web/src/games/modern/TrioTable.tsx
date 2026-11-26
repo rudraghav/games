@@ -71,7 +71,11 @@ export function TrioTable(props: TableProps) {
         </div>
         <div className="trio-layout">
           <div className="trio-board">
-            <section className="trio-own-hand" aria-label="Your private sorted hand">
+            <section
+              className="trio-own-hand"
+              aria-label="Your private sorted hand"
+              data-viewer-pin="hand"
+            >
               <p className="eyebrow">Your hand · private · low to high</p>
               <div className="flip-card-row">
                 {match.hand.map((card) => (

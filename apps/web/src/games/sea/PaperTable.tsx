@@ -544,7 +544,7 @@ export function PaperTable(props: TableProps) {
             ) : null}
           </section>
         )}
-        <section className="paper-hand" aria-label="Your private hand">
+        <section className="paper-hand" aria-label="Your private hand" data-viewer-pin="hand">
           <div className="paper-heading">
             <h3>Your hand</h3>
             <span className="small muted">

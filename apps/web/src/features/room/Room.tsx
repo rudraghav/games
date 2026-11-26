@@ -1,14 +1,10 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  BookOpen,
-  MessageCircle,
-  MoreVertical,
   ArrowLeft,
-  Wifi,
   WifiOff,
   RefreshCw,
   Settings2,
@@ -16,10 +12,9 @@ import {
   Flag,
   LogOut,
   History,
-  Tv,
   X,
 } from 'lucide-react';
-import { Button, Modal, Wordmark, TurnNotice, ChoiceGroup } from '@games/ui';
+import { Button, Wordmark, TurnNotice } from '@games/ui';
 import { gameById } from '@games/api-client/catalog';
 import { cardBackIds } from '@games/api-client';
 import { api } from '@/lib/session';
@@ -42,6 +37,23 @@ import { useMediaQuery } from '@/shared/use-media-query';
 import { forgetRoomMembership } from '@/shared/player-query';
 import { gamePath, roomPath, screenPath } from '@/shared/game-paths';
 import { AdultsOnlyGate } from './AdultsOnlyGate';
+import { InvitePanel } from './InvitePanel';
+import {
+  ConnectionChip,
+  RoomTools,
+  RoomToolsButton,
+  type ConnectionStatus,
+  type RoomTool,
+} from './RoomTools';
+import {
+  closedTools,
+  isShowing,
+  readTools,
+  writeTools,
+  type RoomToolId,
+  type RoomToolsState,
+} from './room-tools-state';
+import { usePinnedDock } from './pinned-dock';
 import './room-rules.css';
 
 /** The shortest time a failed-move note stays up once the table has moved on. */
@@ -50,17 +62,60 @@ const ERROR_READ_MS = 6000;
 export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchId?: string }) {
   const cache = useQueryClient();
   const { room: query, me, live, connection, mutation, move, botError, retryBots } = useRoom(id);
+  // Wide screens keep the room's tools on a right-hand toolbar; narrower ones use a sheet.
   const desktop = useMediaQuery('(min-width: 1100px)');
-  const [panel, setPanel] = useState<'chat' | 'activity' | 'rules' | 'menu' | 'configure' | null>(
-    null,
-  );
+  const [tools, setTools] = useState<RoomToolsState>(closedTools);
+  const [configuring, setConfiguring] = useState(false);
+  // On phones the header button can show the toolbar alone, before a tool is chosen.
+  const [sheetTools, setSheetTools] = useState(false);
   const [confirmAbandon, setConfirmAbandon] = useState(false);
+  // Elements in state, so pinning starts whenever the table frame mounts.
+  const [pageElement, setPageElement] = useState<HTMLDivElement | null>(null);
+  const [frameElement, setFrameElement] = useState<HTMLDivElement | null>(null);
+  // The phone sheet (or its peek bar) keeps this much of the bottom edge.
+  const sheetSpace = useCallback(() => {
+    const sheet = document.querySelector('.room-tools[data-layout="sheet"]');
+    const box = sheet?.getBoundingClientRect();
+    return box && box.height ? Math.max(0, window.innerHeight - box.top) : 0;
+  }, []);
+  usePinnedDock(
+    frameElement,
+    pageElement,
+    query.data?.status === 'playing' && Boolean(query.data?.game),
+    sheetSpace,
+  );
   const router = useRouter();
   const pathname = usePathname();
   const room = query.data;
   const selfId = me.data?.profile?.id || '';
   const guidePreference = useGuideEnabled(room?.matchId, selfId);
-  const openedRulesFromCoach = useRef(false);
+  // Others' messages since the chat last showed; nothing counts as unread on arrival.
+  const latestMessage = room?.messages.at(-1)?.createdAt ?? 0;
+  const [chatSeenAt, setChatSeenAt] = useState<number | null>(null);
+  const chatShowing = isShowing(tools, 'chat');
+  // Adjusted while rendering (no effect): the first read and an open chat mark all seen.
+  if (room && (chatSeenAt === null || (chatShowing && chatSeenAt !== latestMessage)))
+    setChatSeenAt(latestMessage);
+  const unreadChat =
+    room && chatSeenAt !== null && !chatShowing
+      ? room.messages.filter(
+          (message) => message.userId !== selfId && message.createdAt > chatSeenAt,
+        ).length
+      : 0;
+  // Each tab remembers which tool was open, folded or widened for this room.
+  const restoredFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (restoredFor.current === id) return;
+    restoredFor.current = id;
+    setTools(readTools(id, ['rules', 'chat', 'activity', 'invite', 'options']));
+  }, [id]);
+  const updateTools = useCallback(
+    (next: RoomToolsState) => {
+      setTools(next);
+      writeTools(id, next);
+    },
+    [id],
+  );
   // Which of the 18+ gate's two buttons is waiting on the server.
   const [gateAction, setGateAction] = useState<'confirm' | 'leave' | null>(null);
   useEffect(() => {
@@ -207,10 +262,7 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
     else url.searchParams.delete('tutorial');
     window.history.replaceState(null, '', url);
   };
-  const openRules = (fromCoach: boolean) => {
-    openedRulesFromCoach.current = fromCoach;
-    setPanel('rules');
-  };
+  const openTool = (tool: RoomToolId) => updateTools({ ...tools, panel: tool, minimised: false });
   const self = room.members.find((member) => member.id === selfId);
   // The viewer's own card back. It restyles face-down cards on this screen only;
   // an id this build cannot draw leaves the standard back in place.
@@ -235,6 +287,7 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
       room={room}
       selfId={selfId}
       pending={mutation.isPending}
+      showHeading={false}
       send={async (body, kind) => {
         await mutation.mutateAsync(() => api.chat(id, body, kind));
       }}
@@ -267,31 +320,221 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
       selfId={selfId}
       ready={() => operate(() => api.ready(id, !self?.ready))}
       start={() => operate(() => api.start(id))}
-      configure={() => setPanel('configure')}
+      configure={() => setConfiguring(true)}
       pending={mutation.isPending}
       addBots={(count) => operate(() => api.addBots(id, count))}
       removeBot={(botId) => operate(() => api.kick(id, botId))}
       updateBot={(botId, change) => operate(() => api.updateBot(id, botId, change))}
     />
   );
-  const tablePanel = (
-    <div className="room-panel">
-      <div className="room-panel-switch">
-        <ChoiceGroup
-          label="Table panel"
-          value={panel === 'activity' ? 'activity' : 'chat'}
-          options={[
-            { value: 'chat', label: 'Chat' },
-            { value: 'activity', label: 'Activity' },
-          ]}
-          onChange={setPanel}
-        />
-      </div>
-      {panel === 'activity' ? <RoomActivity key={room.matchId} room={room} /> : chat}
+  const status: ConnectionStatus = {
+    state:
+      connection === 'offline' || connection === 'reconnecting'
+        ? connection
+        : live
+          ? 'live'
+          : 'connected',
+    title:
+      connection === 'offline'
+        ? 'No network connection'
+        : connection === 'reconnecting'
+          ? 'Trying to reach the table'
+          : live
+            ? 'Live updates connected'
+            : 'Checking the table regularly',
+    short:
+      connection === 'offline'
+        ? 'Offline'
+        : connection === 'reconnecting'
+          ? 'Retrying'
+          : live
+            ? 'Live'
+            : 'Online',
+    label:
+      connection === 'offline'
+        ? 'Offline'
+        : connection === 'reconnecting'
+          ? 'Reconnecting'
+          : live
+            ? 'Live'
+            : 'Connected',
+  };
+  // The lobby already shows the invite ticket; the toolbar offers it once play starts.
+  const inviteInLobby = room.status !== 'playing';
+  const options = (
+    <div className="menu-actions">
+      {solo ? (
+        <Link href="/profile" className="button button--secondary button--md">
+          <History size={17} />
+          {reading ? 'Saved readings' : 'Past games'}
+        </Link>
+      ) : null}
+      {!solo && host ? (
+        <section className="room-options-group" aria-label="Host controls">
+          <Button
+            variant="secondary"
+            disabled={room.status === 'playing' || mutation.isPending}
+            onClick={() => setConfiguring(true)}
+          >
+            <Settings2 size={17} aria-hidden="true" />
+            Change game
+          </Button>
+          {!solo ? (
+            <Button
+              variant="secondary"
+              pending={mutation.isPending}
+              onClick={() => operate(() => api.rotateInvite(id))}
+            >
+              <Link2 size={17} aria-hidden="true" />
+              Replace invite link and code
+            </Button>
+          ) : null}
+          {room.status === 'playing' ? (
+            <>
+              <Button
+                variant="danger"
+                pending={mutation.isPending}
+                aria-describedby={confirmAbandon ? 'end-match-confirmation' : undefined}
+                onClick={() => {
+                  if (confirmAbandon) {
+                    operate(() => api.abandon(id));
+                    updateTools({ ...tools, minimised: true });
+                    setConfirmAbandon(false);
+                  } else setConfirmAbandon(true);
+                }}
+              >
+                <Flag size={17} aria-hidden="true" />
+                {confirmAbandon ? 'Yes, end this match' : 'End this match'}
+              </Button>
+              {confirmAbandon ? (
+                <p className="small muted" id="end-match-confirmation">
+                  This returns everyone to the lobby. The current match won’t be scored.
+                </p>
+              ) : null}
+            </>
+          ) : null}
+        </section>
+      ) : !solo ? (
+        <Button
+          variant="secondary"
+          pending={mutation.isPending}
+          onClick={() => operate(() => api.claim(id))}
+        >
+          Claim hosting if the host is away
+        </Button>
+      ) : null}
+      {solo ? (
+        <Link href={gamePath(room.gameId)} className="button button--ghost button--md">
+          <ArrowLeft size={17} aria-hidden="true" />
+          Back to {game.name === 'Pop Tarot' ? 'Tarot' : game.name}
+        </Link>
+      ) : (
+        <Button
+          variant="ghost"
+          pending={mutation.isPending}
+          onClick={() => {
+            mutation.mutate(() => api.leave(id), {
+              onSuccess: async () => {
+                await forgetRoomMembership(cache, id);
+                router.push('/');
+              },
+            });
+          }}
+        >
+          <LogOut size={17} aria-hidden="true" />
+          Leave room
+        </Button>
+      )}
     </div>
   );
+  const roomTools: RoomTool[] = [
+    {
+      id: 'rules',
+      label: rulesLabel,
+      short: 'Rules',
+      title: `How to play ${game.name}`,
+      buttonId: 'room-rulebook-button',
+      className: 'room-rulebook-button',
+      content: (
+        <GameRulebook
+          game={game}
+          tutorialControl={
+            tutorialControlAvailable && (
+              <Button
+                variant="secondary"
+                role="switch"
+                aria-label="Step-by-step tutorial"
+                aria-checked={guided}
+                className="room-tutorial-switch"
+                onClick={() => enableGuide(!guided)}
+              >
+                Step-by-step tutorial
+                <span aria-hidden="true">{guided ? 'On' : 'Off'}</span>
+              </Button>
+            )
+          }
+        />
+      ),
+    },
+    ...(!solo
+      ? ([
+          {
+            id: 'chat',
+            label: 'Open chat',
+            openLabel: 'Close chat',
+            short: 'Chat',
+            title: 'Chat',
+            className: 'room-chat-button',
+            unread: unreadChat,
+            content: chat,
+          },
+          {
+            id: 'activity',
+            label: 'Open game activity',
+            openLabel: 'Close game activity',
+            short: 'Activity',
+            title: 'Game activity',
+            content: <RoomActivity key={room.matchId} room={room} showHeading={false} />,
+          },
+          ...(!inviteInLobby
+            ? ([
+                {
+                  id: 'invite',
+                  label: 'Invite friends',
+                  short: 'Invite',
+                  title: 'Invite friends',
+                  content: (
+                    <InvitePanel
+                      room={room}
+                      host={host}
+                      openSeats={
+                        room.capacity - room.members.filter((member) => member.seated).length
+                      }
+                      showHeading={false}
+                    />
+                  ),
+                },
+              ] as RoomTool[])
+            : []),
+        ] as RoomTool[])
+      : []),
+    {
+      id: 'options',
+      label: optionsLabel,
+      short: 'Options',
+      title: solo ? optionsLabel : 'Your room',
+      content: options,
+    },
+  ];
+  const sheetOpen =
+    !desktop && isShowing(tools) && roomTools.some((tool) => tool.id === tools.panel);
   return (
-    <div className="room-page" data-card-back={cardBack ?? undefined}>
+    <div
+      ref={setPageElement}
+      className="room-page"
+      data-card-back={cardBack ?? undefined}
+      data-tools={desktop ? 'rail' : 'sheet'}
+    >
       <header className="room-header">
         <Link
           href={gamePath(room.gameId)}
@@ -313,87 +556,35 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
                   : game.name}
           </span>
         </div>
-        <div className="room-toolbar">
-          <span
-            className="connection-state"
-            data-state={connection}
-            title={
-              connection === 'offline'
-                ? 'No network connection'
-                : connection === 'reconnecting'
-                  ? 'Trying to reach the table'
-                  : live
-                    ? 'Live updates connected'
-                    : 'Checking the table regularly'
-            }
-          >
-            {connection === 'offline' ? <WifiOff size={14} /> : <Wifi size={14} />}
-            {connection === 'offline'
-              ? 'Offline'
-              : connection === 'reconnecting'
-                ? 'Reconnecting'
-                : live
-                  ? 'Live'
-                  : 'Connected'}
-          </span>
-          <Button
-            id="room-rulebook-button"
-            className="room-rulebook-button"
-            size="sm"
-            variant="ghost"
-            aria-label={rulesLabel}
-            title={rulesLabel}
-            aria-haspopup="dialog"
-            onClick={() => openRules(false)}
-          >
-            <BookOpen size={17} aria-hidden="true" />
-            <span>
-              Rules
-              {tutorialControlAvailable && (
-                <span className="room-rulebook-long-label"> &amp; tutorial</span>
-              )}
-            </span>
-          </Button>
-          {!solo ? (
-            <Button
-              size="icon"
-              variant="ghost"
-              className="room-chat-button"
-              aria-label={panel === 'chat' ? 'Close chat' : 'Open chat'}
-              title={panel === 'chat' ? 'Close chat' : 'Open chat'}
-              aria-expanded={panel === 'chat'}
-              onClick={() => setPanel(panel === 'chat' ? null : 'chat')}
-            >
-              <MessageCircle size={19} />
-            </Button>
-          ) : null}
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label={optionsLabel}
-            title={optionsLabel}
-            onClick={() => setPanel('menu')}
-          >
-            <MoreVertical size={21} />
-          </Button>
-          {desktop && !solo ? (
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label={panel === 'activity' ? 'Close game activity' : 'Open game activity'}
-              title={panel === 'activity' ? 'Close game activity' : 'Open game activity'}
-              aria-expanded={panel === 'activity'}
-              onClick={() => setPanel(panel === 'activity' ? null : 'activity')}
-            >
-              <History size={19} />
-            </Button>
-          ) : null}
-        </div>
+        {!desktop ? (
+          <div className="room-header-tools">
+            {/* A healthy link stays quiet on phones; trouble always shows. */}
+            <ConnectionChip status={status} />
+            <RoomToolsButton
+              open={sheetOpen || sheetTools}
+              unread={unreadChat}
+              onClick={() => {
+                const remembered = roomTools.some((tool) => tool.id === tools.panel);
+                if (sheetOpen) {
+                  // Full: fold the panel to its peek bar.
+                  updateTools({ ...tools, minimised: true });
+                } else if (remembered && tools.minimised) {
+                  updateTools({ ...tools, minimised: false });
+                } else {
+                  setSheetTools(!sheetTools);
+                  if (!sheetTools)
+                    requestAnimationFrame(() =>
+                      document
+                        .querySelector<HTMLElement>('#room-tools [data-tool][tabindex="0"]')
+                        ?.focus({ preventScroll: true }),
+                    );
+                }
+              }}
+            />
+          </div>
+        ) : null}
       </header>
-      <main
-        className="room-content"
-        data-chat-open={!solo && desktop && (panel === 'chat' || panel === 'activity')}
-      >
+      <main className="room-content">
         <div className="room-main">
           {mutation.error ? (
             <div className="error-note room-error" role="alert">
@@ -475,7 +666,7 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
                   botFailed={Boolean(botError)}
                   onAction={move}
                   describeMove={describeMove}
-                  onRules={() => openRules(true)}
+                  onRules={() => openTool('rules')}
                   onExit={() => {
                     enableGuide(false);
                     document.getElementById('room-rulebook-button')?.focus();
@@ -491,10 +682,12 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
                 </>
               ) : null}
               <div
+                ref={setFrameElement}
                 className="room-table-frame"
                 id={guided ? 'tutorial-game-table' : undefined}
                 tabIndex={guided ? -1 : undefined}
                 data-offline={offline}
+                data-your-turn={(turn?.tone === 'active' && !offline) || undefined}
                 inert={offline}
               >
                 <Table
@@ -523,180 +716,30 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
             </div>
           ) : null}
         </div>
-        {!solo && desktop && (panel === 'chat' || panel === 'activity') ? (
-          <aside className="desktop-chat">{tablePanel}</aside>
-        ) : null}
         {/* A solo table has no one else's moves to report. */}
         {room.game && room.status === 'playing' && !solo ? (
           <ActionToasts room={room} selfId={selfId} />
         ) : null}
       </main>
-      <Modal
-        open={!solo && !desktop && (panel === 'chat' || panel === 'activity')}
-        onOpenChange={(open) => {
-          if (!open) setPanel(null);
+      <RoomTools
+        layout={desktop ? 'rail' : 'sheet'}
+        tools={roomTools}
+        state={tools}
+        onChange={(next) => {
+          if (next.panel !== 'options') setConfirmAbandon(false);
+          // A tool chosen, folded or closed replaces the toolbar-only sheet.
+          setSheetTools(false);
+          updateTools(next);
         }}
-        title="At the table"
-      >
-        {tablePanel}
-      </Modal>
-      <Modal
-        open={panel === 'rules'}
-        onOpenChange={(open) => {
-          if (!open) setPanel(null);
+        toolsOpen={sheetTools}
+        onCloseTools={() => {
+          setSheetTools(false);
+          document.getElementById('room-tools-toggle')?.focus();
         }}
-        title={`How to play ${game.name}`}
-        wide
-        stickyHeader
-        onCloseAutoFocus={(event) => {
-          if (openedRulesFromCoach.current && !guided) {
-            event.preventDefault();
-            document.getElementById('room-rulebook-button')?.focus({ preventScroll: true });
-          }
-        }}
-      >
-        <GameRulebook
-          game={game}
-          tutorialControl={
-            tutorialControlAvailable && (
-              <Button
-                variant="secondary"
-                role="switch"
-                aria-label="Step-by-step tutorial"
-                aria-checked={guided}
-                className="room-tutorial-switch"
-                onClick={() => enableGuide(!guided)}
-              >
-                Step-by-step tutorial
-                <span aria-hidden="true">{guided ? 'On' : 'Off'}</span>
-              </Button>
-            )
-          }
-        />
-      </Modal>
-      <Modal
-        open={panel === 'menu'}
-        onOpenChange={(open) => {
-          if (!open) {
-            setPanel(null);
-            setConfirmAbandon(false);
-          }
-        }}
-        title={solo ? optionsLabel : 'Your room'}
-        description={
-          solo
-            ? reading
-              ? 'Completed readings stay in your profile.'
-              : organising
-                ? 'This event stays under Your games on the home page.'
-                : 'Your profile keeps the results of each finished session.'
-            : 'Manage this room or leave the table.'
-        }
-      >
-        <div className="menu-actions">
-          {solo ? (
-            <Link href="/profile" className="button button--secondary button--md">
-              <History size={17} />
-              {reading ? 'Saved readings' : 'Past games'}
-            </Link>
-          ) : (
-            <>
-              <Button variant="secondary" onClick={() => setPanel('activity')}>
-                <History size={17} />
-                Game activity
-              </Button>
-              {/* For a TV or laptop everyone can see; it shows only the public table. */}
-              <a
-                href={screenPath(room)}
-                target="_blank"
-                rel="noopener"
-                className="button button--secondary button--md"
-                onClick={() => setPanel(null)}
-              >
-                <Tv size={17} aria-hidden="true" />
-                Open big screen
-              </a>
-            </>
-          )}
-          {!solo && host ? (
-            <section className="room-options-group" aria-label="Host controls">
-              <Button
-                variant="secondary"
-                disabled={room.status === 'playing' || mutation.isPending}
-                onClick={() => setPanel('configure')}
-              >
-                <Settings2 size={17} aria-hidden="true" />
-                Change game
-              </Button>
-              {!solo ? (
-                <Button
-                  variant="secondary"
-                  pending={mutation.isPending}
-                  onClick={() => operate(() => api.rotateInvite(id))}
-                >
-                  <Link2 size={17} aria-hidden="true" />
-                  Replace invite link and code
-                </Button>
-              ) : null}
-              {room.status === 'playing' ? (
-                <>
-                  <Button
-                    variant="danger"
-                    pending={mutation.isPending}
-                    aria-describedby={confirmAbandon ? 'end-match-confirmation' : undefined}
-                    onClick={() => {
-                      if (confirmAbandon) {
-                        operate(() => api.abandon(id));
-                        setPanel(null);
-                        setConfirmAbandon(false);
-                      } else setConfirmAbandon(true);
-                    }}
-                  >
-                    <Flag size={17} aria-hidden="true" />
-                    {confirmAbandon ? 'Yes, end this match' : 'End this match'}
-                  </Button>
-                  {confirmAbandon ? (
-                    <p className="small muted" id="end-match-confirmation">
-                      This returns everyone to the lobby. The current match won’t be scored.
-                    </p>
-                  ) : null}
-                </>
-              ) : null}
-            </section>
-          ) : !solo ? (
-            <Button
-              variant="secondary"
-              pending={mutation.isPending}
-              onClick={() => operate(() => api.claim(id))}
-            >
-              Claim hosting if the host is away
-            </Button>
-          ) : null}
-          {solo ? (
-            <Link href={gamePath(room.gameId)} className="button button--ghost button--md">
-              <ArrowLeft size={17} aria-hidden="true" />
-              Back to {game.name === 'Pop Tarot' ? 'Tarot' : game.name}
-            </Link>
-          ) : (
-            <Button
-              variant="ghost"
-              pending={mutation.isPending}
-              onClick={() => {
-                mutation.mutate(() => api.leave(id), {
-                  onSuccess: async () => {
-                    await forgetRoomMembership(cache, id);
-                    router.push('/');
-                  },
-                });
-              }}
-            >
-              <LogOut size={17} aria-hidden="true" />
-              Leave room
-            </Button>
-          )}
-        </div>
-      </Modal>
-      {panel === 'configure' ? (
+        bigScreen={solo ? undefined : screenPath(room)}
+        status={desktop ? status : undefined}
+      />
+      {configuring ? (
         <RoomDialog
           key={room.gameId}
           open
@@ -704,7 +747,7 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
           roomId={id}
           gameId={room.gameId}
           onOpenChange={(open) => {
-            if (!open) setPanel(null);
+            if (!open) setConfiguring(false);
           }}
         />
       ) : null}
