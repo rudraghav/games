@@ -1,6 +1,17 @@
 import os
 
+from annotated_types import Le
 from fastapi.testclient import TestClient
+
+from app.rooms.schemas import CreateRoom
+
+# The most seats a room accepts today. A game's manifest may allow more (Quiz
+# night: 20); room-level tests seat min(max_players, ROOM_SEATS) until rooms grow.
+ROOM_SEATS = next(m.le for m in CreateRoom.model_fields["capacity"].metadata if isinstance(m, Le))
+
+
+def most_seats(max_players: int) -> int:
+    return min(max_players, ROOM_SEATS)
 
 
 def require_isolated():

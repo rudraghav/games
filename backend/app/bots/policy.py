@@ -49,6 +49,9 @@ STEADY_ACTIONS = frozenset(
 # A slip never lands on these either. They leave the hand or deal, stake a whole
 # stack, or are free moves that would only stall or undo the table's progress.
 SLIP_AVOIDS = STEADY_ACTIONS | {"fold", "all_in", "rearrange", "return_chip"}
+# These policies apply the level themselves (Quiz night: how often a bot knows the
+# answer), so the generic slip is not added on top.
+OWN_LEVEL_GAMES = frozenset({"quiz-night"})
 
 BOT_GAMES = frozenset(
     {
@@ -82,6 +85,7 @@ BOT_GAMES = frozenset(
         "liars-dice",
         "bluff",
         "truth-or-dare",
+        "quiz-night",
     }
 )
 
@@ -147,7 +151,7 @@ def choose_action(
         raise RuleError("This experience does not use bot players.")
     if not view.actions:
         raise RuleError("This bot has no legal decision.")
-    ctx = Context(view, player_id, memory)
+    ctx = Context(view, player_id, memory, level)
     observe_modern(ctx)
     action = (
         board_action(ctx)
@@ -160,7 +164,7 @@ def choose_action(
     )
     if action is None:
         raise RuleError("This bot's game policy is unavailable.")
-    if level != "hard":
+    if level != "hard" and view.game_id not in OWN_LEVEL_GAMES:
         action = _slip(ctx, action, level)
     if len(json.dumps(ctx.memory)) > 16384:
         raise RuleError("Bot observation memory exceeded its bound.")

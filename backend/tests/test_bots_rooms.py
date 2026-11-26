@@ -7,7 +7,7 @@ from uuid import uuid4
 import jwt
 import pytest
 from fastapi.testclient import TestClient
-from room_helpers import player, require_isolated
+from room_helpers import most_seats, player, require_isolated
 from sqlalchemy import select
 
 from app.db import sessions
@@ -65,6 +65,8 @@ def unpaced(monkeypatch):
     monkeypatch.setattr("app.rooms.service.BOT_DELAY_SECONDS", 0)
     monkeypatch.setattr("app.rooms.bots.BOT_REVIEW_DELAY_SECONDS", {})
     monkeypatch.setattr("app.rooms.bots.BOT_CATCH_GRACE_SECONDS", 0)
+    monkeypatch.setattr("app.rooms.bots.QUIZ_ANSWER_SECONDS", (0.0, 0.0))
+    monkeypatch.setattr("app.rooms.bots.QUIZ_REVEAL_SECONDS", 0)
 
 
 def move(client, room, header, action):
@@ -345,7 +347,7 @@ def test_bot_policy_receives_only_its_projection_and_its_choice_stays_private(cl
 
 @pytest.mark.parametrize("game_id", MULTIPLAYER)
 def test_one_human_with_bots_starts_every_game_at_its_maximum_capacity(client, game_id):
-    seats = ENGINES[game_id].manifest.max_players
+    seats = most_seats(ENGINES[game_id].manifest.max_players)
     room, host = create_bots(client, game=game_id, seats=seats, count=seats - 1)
     started = begin(client, room, host)
     assert len(started["game"]["players"]) == seats

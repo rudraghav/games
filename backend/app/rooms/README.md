@@ -65,10 +65,14 @@ bot move waits 0.8s. A bot that can only close a review waits longer
 `next_selection` 4s, `next_prompt` 6s, `next` 6s (Truth or Dare's
 burning-building result), `next_round` 8s (round summaries, Liar's Dice's
 reveal) and `next_heist` 8s. A Housie bot whose only move is `call_number`
-waits 3s before each call.
+waits 3s before each call. Quiz night has its own timing
+(`QUIZ_ANSWER_SECONDS`, `QUIZ_REVEAL_SECONDS`): each bot answers 3 to 9s after
+a question appears (fixed per bot and question), a bot that has answered waits
+25s before revealing for the table, and a reveal gets the 6s `next` pause.
 
 Which bot goes first: a bot's own UNO announcement, then a Housie bot that can
-mark or claim (before a bot caller draws again), then the bot whose turn it
+mark or claim (before a bot caller draws again), then a Quiz night bot that can
+still answer (shortest thinking time first), then the bot whose turn it
 is, then any other bot with a legal move. These choose among each bot's own
 legal actions and never change a rule.
 

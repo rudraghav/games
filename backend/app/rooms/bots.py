@@ -1,6 +1,7 @@
 """Bot scheduling uses authorized projections, never privileged strategy input."""
 
 from collections.abc import Iterable
+from hashlib import sha256
 
 from app.core.contracts import Engine, GameView, State
 from app.models import Member
@@ -15,13 +16,18 @@ BOT_REVIEW_DELAY_SECONDS = {
     "next_prompt": 6.0,  # Party games: the prompt's reveal and points
     "next_round": 8.0,  # Round summaries: Skyjo, Flip 7, Azul, Sea Salt & Paper, 6 nimmt!
     "next_heist": 8.0,  # The Gang: revealed hands and the heist result
-    "next": 6.0,  # Truth or Dare: the three burning-building fates
+    "next": 6.0,  # Truth or Dare: the three burning-building fates; Quiz night: a reveal
     # Housie: a bot caller leaves each number up long enough to find, mark and claim.
     "call_number": 3.0,
 }
 # A person who has just reached one card gets a fair chance to call UNO before
 # any bot may catch them. Catching stays an ordinary, legal engine action.
 BOT_CATCH_GRACE_SECONDS = 3.0
+# Quiz night: each bot "thinks" for its own few seconds per question, measured from
+# when the question appeared; a bot that has answered reveals for the table only
+# after people have had a fair while to answer.
+QUIZ_ANSWER_SECONDS = (3.0, 9.0)
+QUIZ_REVEAL_SECONDS = 25.0
 BOT_NAMES = ("Ada", "Bo", "Cleo", "Dax", "Eli", "Fern", "Gus", "Hana", "Ivo")
 
 
@@ -53,10 +59,44 @@ def next_bot_view(
             option.action.type != "call_number" for option in view.actions
         ):
             return bot_id, view
+    # Quiz night: the bots still to answer go in the order of their thinking times.
+    answering = [(bot_id, view) for bot_id, view in eligible
+                 if view.game_id == "quiz-night" and _can(view, "answer")]
+    if answering:
+        return min(answering, key=lambda item: quiz_answer_after(item[0], item[1]))
     for bot_id, view in eligible:
         if view.current_player == bot_id:
             return bot_id, view
     return eligible[0] if eligible else None
+
+
+def _can(view: GameView, kind: str) -> bool:
+    return any(option.action.type == kind for option in view.actions)
+
+
+def quiz_answer_after(bot_id: str, view: GameView) -> float:
+    """Seconds after a Quiz night question appears that this bot answers it.
+
+    Varied per bot and question, and fixed for both, from public identifiers only.
+    """
+    question = view.detail.get("question")
+    key = question.get("id") if isinstance(question, dict) else None
+    digest = sha256(f"{bot_id}:{key}".encode()).digest()
+    low, high = QUIZ_ANSWER_SECONDS
+    return low + (high - low) * int.from_bytes(digest[:4], "big") / 2**32
+
+
+def _quiz_delay(bot_id: str, view: GameView, bot_ids: set[str], base: float) -> float:
+    if _can(view, "answer"):
+        # Bots answer one drive at a time, so wait only for the gap since the last
+        # bot answer on this question; together they answer within a few seconds.
+        answered = view.detail.get("answered")
+        done = [quiz_answer_after(other, view) for other in answered or []
+                if other in bot_ids] if isinstance(answered, list) else []
+        return max(base, quiz_answer_after(bot_id, view) - max(done, default=0.0))
+    if _can(view, "reveal"):
+        return max(base, QUIZ_REVEAL_SECONDS)
+    return max(base, BOT_REVIEW_DELAY_SECONDS.get("next", base))
 
 
 def bot_delay(
@@ -72,7 +112,9 @@ def bot_delay(
     selected = next_bot_view(engine, state, bots)
     if selected is None:
         return base
-    _, view = selected
+    bot_id, view = selected
+    if view.game_id == "quiz-night":
+        return _quiz_delay(bot_id, view, {member.user_id for member in bots}, base)
     delay = base
     kinds = {option.action.type for option in view.actions}
     if kinds and kinds <= BOT_REVIEW_DELAY_SECONDS.keys():

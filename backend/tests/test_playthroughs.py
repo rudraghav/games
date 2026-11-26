@@ -70,6 +70,9 @@ def test_complete_match_at_each_player_limit(game_id, maximum):
         if state["phase"] == "finished":
             break
         turn = engine.project_view(state, players[0]).current_player
+        if turn is None or not engine.legal_actions(state, turn):
+            # Anyone may act (Quiz night's reveal review): the first seat that can.
+            turn = next(p for p in players if engine.legal_actions(state, p))
         view = engine.project_view(state, turn)
         assert view.actions, (game_id, view.phase)
         state = engine.apply_action(state, turn, choose(view, randomizer))

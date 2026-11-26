@@ -8,7 +8,7 @@ from uuid import uuid4
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from room_helpers import create, player, require_isolated, seated_room
+from room_helpers import create, most_seats, player, require_isolated, seated_room
 from sqlalchemy import select
 from test_tarot import example_reading
 
@@ -31,7 +31,7 @@ def client():
 @pytest.mark.parametrize("maximum", [False, True])
 def test_every_game_starts_and_roundtrips_persisted_match_at_both_seat_limits(client, game_id, maximum):
     engine = ENGINES[game_id]
-    count = engine.manifest.max_players if maximum else engine.manifest.min_players
+    count = most_seats(engine.manifest.max_players) if maximum else engine.manifest.min_players
     room, headers = seated_room(client, game_id, count)
     assert room["status"] == "playing" and room["match_version"] == 1
     assert room["game"]["game_id"] == game_id

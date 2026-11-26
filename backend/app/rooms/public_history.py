@@ -105,6 +105,10 @@ LABELS: dict[str, dict[str, str]] = {
     "truth-or-dare": {"pick": "Chose a prompt", "done": "Marked it done", "skip": "Passed",
                       "swap": "Swapped the prompt", "assign": "Chose three fates",
                       "next": "Moved to the next turn"},
+    # Fixed wording only: an answer never names the option picked, before or after
+    # the reveal; the table shows every pick once the answer is revealed.
+    "quiz-night": {"answer": "Answered", "reveal": "Revealed the answer",
+                   "next": "Moved to the next question"},
 }
 # Allowlisted words for the labels above; nothing else from an action is copied.
 HOUSIE_PRIZES = {"early_five": "Early five", "top_line": "Top line", "middle_line": "Middle line",
@@ -115,7 +119,7 @@ BLUFF_RANKS = {"A": "Aces", "2": "Twos", "3": "Threes", "4": "Fours", "5": "Five
                "Q": "Queens", "K": "Kings"}
 PROMPT_KINDS = {"truth": "Chose truth", "dare": "Chose dare", "burning": "Chose burning building"}
 # Games with no card faces at all: nothing is ever gathered into a move's cards.
-FACELESS_GAMES = {"party", "tarot", "housie", "liars-dice", "truth-or-dare"}
+FACELESS_GAMES = {"party", "tarot", "housie", "liars-dice", "truth-or-dare", "quiz-night"}
 
 PRIVATE_CARD_MOVES = {
     ("deal", "settle_debt"), ("tarot", "pick"), ("six-nimmt", "select_number"),
