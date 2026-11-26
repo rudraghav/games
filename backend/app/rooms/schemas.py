@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -317,6 +317,11 @@ class PublicMoveView(BaseModel):
     count: int | None = Field(default=None, ge=0)
 
 
+def _no_default(schema: dict[str, Any]) -> None:
+    """A field omitted from responses when false has no default for clients to assume."""
+    schema.pop("default", None)
+
+
 class RoomView(BaseModel):
     id: str
     name: str
@@ -340,6 +345,14 @@ class RoomView(BaseModel):
     bot_due_at: float | None = None
     last_action: PublicActionView | None = None
     activity: list[PublicMoveView] = Field(default_factory=list, max_length=80)
+    # True while the room uses an adult (18+) edition this viewer has not confirmed:
+    # `game` then carries no adult text. Omitted when false, so the schema lists
+    # no default and generated clients type it as optional.
+    adult_confirmation_required: bool = Field(
+        default=False,
+        exclude_if=lambda value: not value,
+        json_schema_extra=_no_default,
+    )
 
 
 class RoomSummary(BaseModel):

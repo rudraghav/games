@@ -361,6 +361,12 @@ export function createApi(accessToken?: () => Promise<string | null>) {
         ),
       );
     },
+    /** The viewer confirms they are 18 or older for this room's adult edition. Idempotent. */
+    async confirmAdult(id: string) {
+      return mapRoom(
+        unwrap(await client.POST('/v1/rooms/{room_id}/adult-confirmation', { params: params(id) })),
+      );
+    },
     async configure(
       id: string,
       gameId: string,

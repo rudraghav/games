@@ -40,7 +40,6 @@ import { describeMove, latestMove } from './move-description';
 import { useMediaQuery } from '@/shared/use-media-query';
 import { forgetRoomMembership } from '@/shared/player-query';
 import { gamePath, roomPath } from '@/shared/game-paths';
-import { adultsOnly, useAdultsOnlyConsent } from '@/shared/adults-only';
 import { AdultsOnlyGate } from './AdultsOnlyGate';
 import './room-rules.css';
 
@@ -61,8 +60,8 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
   const selfId = me.data?.profile?.id || '';
   const guidePreference = useGuideEnabled(room?.matchId, selfId);
   const openedRulesFromCoach = useRef(false);
-  // A room with the 18+ edition asks this tab once before showing anything of it.
-  const [adultsConfirmed, confirmAdults] = useAdultsOnlyConsent(id);
+  // Which of the 18+ gate's two buttons is waiting on the server.
+  const [gateAction, setGateAction] = useState<'confirm' | 'leave' | null>(null);
   useEffect(() => {
     // A slug is navigation context, never permission or authority over the game.
     // Resolve legacy and stale links only from a successful member-only read.
@@ -151,20 +150,28 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
       </main>
     );
   const game = gameById(room.gameId);
-  if (adultsOnly(room.settings) && !adultsConfirmed)
+  // The server holds an 18+ edition back until this viewer confirms; its flag
+  // decides, and the confirmed snapshot it returns replaces the redacted room.
+  if (room.adultConfirmationRequired)
     return (
       <AdultsOnlyGate
         gameName={game.name}
-        onContinue={confirmAdults}
-        leaving={mutation.isPending}
-        onLeave={() =>
+        confirming={mutation.isPending && gateAction === 'confirm'}
+        leaving={mutation.isPending && gateAction === 'leave'}
+        error={gateAction && mutation.error ? mutation.error.message : null}
+        onContinue={() => {
+          setGateAction('confirm');
+          mutation.mutate(() => api.confirmAdult(id));
+        }}
+        onLeave={() => {
+          setGateAction('leave');
           mutation.mutate(() => api.leave(id), {
             onSuccess: async () => {
               await forgetRoomMembership(cache, id);
               router.push('/');
             },
-          })
-        }
+          });
+        }}
       />
     );
   const solo = game.maxPlayers === 1;

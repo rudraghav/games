@@ -15,7 +15,7 @@ import { botNameProblem, emptyBotRows, type BotRow } from './bot-seats';
 import { createRoomInput, setupBotCount, startsImmediately } from './room-setup';
 import { BotPlayersFields } from './BotPlayersFields';
 import { RoomCodeField } from './RoomCodeField';
-import { ADULTS_ONLY, adultsGate, rememberAdultsOnly } from './adults-only';
+import { ADULTS_ONLY, adultsGate } from './adults-only';
 
 interface RoomDialogProps {
   open: boolean;
@@ -112,8 +112,8 @@ export function RoomDialog({
           room = await api.room(room.id).catch(() => room);
         }
       }
-      // The host already confirmed the 18+ edition here; the room won't ask them again.
-      if (wantsAdults) rememberAdultsOnly(room.id);
+      // Choosing the 18+ edition here records the host's own confirmation on the
+      // server, so the room never asks them again.
       rememberPlayer(displayName.trim(), chosenAvatar);
       cache.setQueryData(keys.room(room.id), room);
       // Room entry already committed. A failed identity read must lead to the

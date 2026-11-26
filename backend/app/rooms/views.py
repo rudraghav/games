@@ -5,6 +5,7 @@ from pydantic import ValidationError
 
 from app.games.registry import ENGINES
 from app.models import Room
+from app.rooms.adult_content import held_back, redact
 from app.rooms.bots import next_bot_view
 from app.rooms.progress import worn_frame
 from app.rooms.public_actions import PUBLIC_ACTIONS
@@ -44,6 +45,16 @@ def room_view(repo: Repository, room: Room, user_id: str, cipher: Fernet) -> Roo
         if match and participant
         else None
     )
+    # An adult edition stays out of this response until the viewer has confirmed.
+    # Read the membership directly: a member who just left is no longer active,
+    # but the response to their leave must stay redacted too.
+    viewer = repo.member(room.id, user_id)
+    adult_required = held_back(
+        room.game_id, room.settings,
+        viewer.adult_confirmed_at if viewer else None, viewer.is_bot if viewer else False,
+    )
+    if game and adult_required:
+        game = redact(game)
     bots = [
         m for m, _ in members if m.is_bot and m.seated and match and m.user_id in match.participants
     ]
@@ -117,4 +128,5 @@ def room_view(repo: Repository, room: Room, user_id: str, cipher: Fernet) -> Roo
         bot_due_at=match.bot_due_at if match and pending_bot else None,
         last_action=PublicActionView.model_validate(cue) if cue else None,
         activity=activity,
+        adult_confirmation_required=adult_required,
     )

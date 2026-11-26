@@ -353,13 +353,17 @@ four are in Two players; Housie is also in For teams. Search also finds them as
 
 **18+ gate.** In Create room (and the lobby's Change game and settings), turning
 on "Naughty edition (18+)" shows a required "Everyone in this room is 18 or
-older" checkbox; Create room stays disabled until it is ticked. The host's
-confirmation is remembered for that room in the tab. Anyone else who opens a
-room with the setting on (lobby or table, by code, link or invitation) sees only
-"This room uses the 18+ edition. Continue?" with **Continue** and **Leave the
-room** until they continue; the answer is kept per room in `sessionStorage`, so
-a reload does not ask again and a new tab does. The lobby and the table show an
-"18+" badge. With the setting off nothing changes.
+older" checkbox; Create room stays disabled until it is ticked. Choosing the
+edition records the host's own confirmation on their membership. Anyone else who
+opens a room with the setting on (lobby or table, by code, link or invitation)
+sees only "This room uses the 18+ edition. Continue?" with **Continue** and
+**Leave the room**. The server decides: until that member's confirmation is
+stored, their room view says `adult_confirmation_required` and carries no prompt
+text, candidates, fates or action labels, and a move from them is refused (403).
+**Continue** stores it (`POST /v1/rooms/{id}/adult-confirmation`) and the full
+room returns, so a reload, a new tab or another device does not ask again.
+Joining, readiness and leaving work before confirming. The lobby and the table
+show an "18+" badge. With the setting off nothing changes.
 
 ## Home, progress and rewards (23 November 2026)
 

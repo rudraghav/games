@@ -130,6 +130,24 @@ behind.` (with ` You can swap once in the match.` added while the swap is
 unused), `Everyone can see the choices. Move on when you are ready.`, and at
 the end `Everyone has had their turns. Most points wins.`
 
+### Before a member confirms the adult edition
+
+The engine projects the table above to everyone. The room layer
+(`app/rooms/adult_content.py`) then holds the naughty edition back from any
+human member who has not confirmed they are 18 or older for this room. Their
+`RoomView` has `adult_confirmation_required: true` and this `game`:
+
+| Field | Held back as |
+| --- | --- |
+| `detail.fates` | `null` |
+| `detail.prompt` | the same object with `text: null` and `candidates: null` (`player`, `kind`, `swapped` stay) |
+| `detail.last_result` | the same object with `text: null` and `candidates: null` (`outcome`, `points`, fate indexes stay) |
+| `actions` | `[]`; their moves answer 403 until they confirm |
+| `message` | `This room uses the 18+ edition. Confirm you are 18 or older to see the table.` |
+
+Every other key (edition, scores, turns, swaps) is unchanged. A friendly room
+is never redacted, and bots read engine projections directly.
+
 ## What the server keeps to itself
 
 There is no private information between players. The only hidden things are
