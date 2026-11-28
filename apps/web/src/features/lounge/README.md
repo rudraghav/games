@@ -238,3 +238,12 @@ quick and they play well against bots. Two players includes all four. For
 teams adds Housie at the end of its allowlist; Truth or Dare stays out of it on
 purpose, because its prompts are personal and it has an 18+ edition. Aliases:
 "tambola", "bingo", "perudo", "cheat", "I doubt it", "spin the bottle".
+
+## Lounge preview (prototype)
+
+`world/` is a prototype of the social lounge, served at `/lounge-preview` only in development
+or in a build made with `NEXT_PUBLIC_LOUNGE_PREVIEW=1`, and linked from nowhere. It is lazy and
+client-only, so it adds nothing to the home page. The Quick join dialog reuses `GameLibrary`.
+The pure parts (layout, navigation, simulated guests, presence throttle and interpolation,
+declutter, resolution steps) live in `world/sim/` with `lounge-world.test.tsx`. Decisions,
+measurements and the plan are in `docs/LOUNGE.md`.

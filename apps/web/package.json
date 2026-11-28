@@ -14,6 +14,7 @@
   "dependencies": {
     "@games/api-client": "workspace:*",
     "@games/ui": "workspace:*",
+    "@react-three/fiber": "catalog:",
     "@supabase/ssr": "catalog:",
     "@supabase/supabase-js": "catalog:",
     "@tanstack/react-query": "catalog:",
@@ -23,6 +24,7 @@
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "three": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -31,6 +33,7 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@types/three": "catalog:",
     "eslint": "catalog:",
     "eslint-config-next": "catalog:",
     "storybook": "catalog:",

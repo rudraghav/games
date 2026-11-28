@@ -1,0 +1,404 @@
+/*
+ * Lounge preview chrome. Loaded with the preview's own chunk, never on other pages.
+ * The map is game art (the salon); everything drawn over it here is interface and follows
+ * docs/UI_CRAFT.md: theme tokens, 44px targets, 13px and up, one filled button (Join).
+ */
+@layer components {
+  .lounge-world {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    overflow: hidden;
+  }
+
+  /* ---------- Bar ---------- */
+  .lounge-bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 64px;
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .lounge-back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 var(--space-2);
+    margin-left: calc(-1 * var(--space-2));
+    border-radius: var(--radius-control);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .lounge-back:hover {
+    background: var(--color-surface-muted);
+  }
+  .lounge-title {
+    min-width: 0;
+  }
+  .lounge-title h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+  .lounge-title p {
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: var(--color-ink-muted);
+  }
+  .lounge-count {
+    font-variant-numeric: tabular-nums;
+  }
+  .lounge-bar-actions {
+    display: flex;
+    gap: var(--space-2);
+    margin-left: auto;
+  }
+
+  /* ---------- Map ---------- */
+  .lounge-map {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    background: #241913;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .lounge-map:focus-visible {
+    outline-offset: -3px;
+  }
+  .lounge-loading {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    color: var(--color-surface);
+    font-size: 15px;
+  }
+  .lounge-overlay {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .lounge-tag,
+  .lounge-table-label,
+  .lounge-bubble {
+    position: absolute;
+    left: 0;
+    top: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 160ms var(--ease-out, ease-out),
+      visibility 0s linear 160ms;
+    will-change: transform, opacity;
+  }
+  .lounge-tag[data-shown='true'],
+  .lounge-table-label[data-shown='true'],
+  .lounge-bubble[data-shown='true'] {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 160ms var(--ease-out, ease-out);
+  }
+  .lounge-tag {
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: #fffcf7e6;
+    color: var(--color-ink);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    white-space: nowrap;
+  }
+  .lounge-tag[data-selected='true'] {
+    background: var(--color-ink);
+    color: var(--color-surface);
+  }
+  .lounge-tag[data-self='true'] {
+    background: var(--color-sage);
+    color: var(--color-surface);
+  }
+  .lounge-table-label {
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: #272a25e0;
+    color: var(--color-surface);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 18px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .lounge-bubble {
+    max-width: 200px;
+    width: max-content;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-card);
+    font-size: 14px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .lounge-zoom {
+    position: absolute;
+    top: var(--space-4);
+    right: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .lounge-zoom .icon-button {
+    background: var(--color-surface);
+  }
+
+  /* ---------- Dock: nearby table, panels and chat ---------- */
+  .lounge-dock {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+    width: min(560px, 100%);
+    margin: 0 auto;
+    padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+  }
+  .lounge-world[data-view='map'] .lounge-dock {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+  .lounge-world[data-view='map'] .lounge-dock > * {
+    pointer-events: auto;
+  }
+  .lounge-world[data-view='list'] .lounge-dock {
+    flex: none;
+    border-top: 1px solid var(--color-border);
+    width: 100%;
+    max-width: none;
+    padding-inline: max(var(--space-4), calc((100% - 560px) / 2));
+  }
+  .lounge-nearby {
+    align-self: center;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 44px;
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  .lounge-nearby strong {
+    color: var(--color-sage);
+    font-weight: 600;
+  }
+  .lounge-nearby:hover {
+    background: var(--color-surface-muted);
+  }
+  .lounge-panel {
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-soft);
+  }
+  .lounge-panel-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .lounge-panel-heading h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 1.2;
+  }
+  .lounge-person {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+  .lounge-panel-meta {
+    margin: var(--space-1) 0 0;
+    font-size: 14px;
+    color: var(--color-ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .lounge-panel-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+  }
+  .lounge-panel-note {
+    margin: var(--space-3) 0 0;
+    font-size: 13px;
+    color: var(--color-ink-muted);
+  }
+  .lounge-chat {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+  }
+  .lounge-chat input {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 16px;
+  }
+  .lounge-chat input:focus-visible {
+    outline: none;
+  }
+  .lounge-chat:focus-within {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .lounge-chat .icon-button {
+    border: 0;
+    color: var(--color-sage);
+  }
+
+  /* Quick join shows the home page's own library: give it the room its grid expects. */
+  .modal--wide:has(#game-catalogue) {
+    width: min(1040px, calc(100% - 28px));
+  }
+
+  /* ---------- List view ---------- */
+  .lounge-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    width: 100%;
+    padding: var(--space-5) max(var(--space-4), calc((100% - 720px) / 2)) var(--space-6);
+  }
+  .lounge-list section + section {
+    margin-top: var(--space-6);
+  }
+  .lounge-list h2 {
+    margin: 0 0 var(--space-2);
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 500;
+  }
+  .lounge-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    margin: 0 0 var(--space-5);
+    font-size: 14px;
+    color: var(--color-ink-muted);
+  }
+  .lounge-text-button {
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-sage);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .lounge-rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .lounge-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .lounge-row-text {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+  .lounge-row-text strong {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .lounge-row-text span {
+    font-size: 13px;
+    color: var(--color-ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .lounge-row-actions {
+    display: flex;
+    gap: var(--space-2);
+    margin-left: auto;
+  }
+  .lounge-report p {
+    margin: 0 0 var(--space-4);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  @media (max-width: 599px) {
+    .lounge-back-text {
+      display: none;
+    }
+    .lounge-title h1 {
+      font-size: 18px;
+    }
+    .lounge-bar-actions .button {
+      padding-inline: var(--space-3);
+    }
+    .lounge-toggle-text {
+      display: none;
+    }
+    .lounge-zoom {
+      top: var(--space-3);
+      right: var(--space-3);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lounge-tag,
+    .lounge-table-label,
+    .lounge-bubble,
+    .lounge-tag[data-shown='true'],
+    .lounge-table-label[data-shown='true'],
+    .lounge-bubble[data-shown='true'] {
+      transition: none;
+    }
+  }
+}
