@@ -21,6 +21,7 @@ from app.games.registry import ENGINES
 from app.games.truth_or_dare.prompts import NAUGHTY_DARES, NAUGHTY_FATES, NAUGHTY_TRUTHS
 from app.main import app
 from app.models import Match, Receipt
+from app.rooms.service import RoomService
 
 GAMES = ["housie", "liars-dice", "bluff", "truth-or-dare"]
 
@@ -435,6 +436,9 @@ TWENTY_NINE_LABELS = ("Bid ", "Passed", "Chose a trump", "Played", "Asked for th
 
 def test_one_person_plays_29_with_three_bots_and_never_sees_another_hand(client, monkeypatch):
     unpaced(monkeypatch)
+    # A whole ±6 match is hundreds of moves; the per-minute request limit has its
+    # own coverage (as in test_bots_rooms), so it is lifted for this one match.
+    monkeypatch.setattr(RoomService, "_rate", lambda *args, **kwargs: None)
     room, host = open_room(client, "twenty-nine", 4, bots=3)
     room = begin(client, room, host)
     human = room["owner_id"]
@@ -443,8 +447,15 @@ def test_one_person_plays_29_with_three_bots_and_never_sees_another_hand(client,
     for _ in range(4000):
         if room["status"] == "finished":
             break
-        state, text = saved_state(room), json.dumps(room)
-        assert '"deck"' not in text and '"seed"' not in text and '"concealed"' not in text
+        state = saved_state(room)
+        assert all(word not in json.dumps(room) for word in ('"deck"', '"seed"', '"concealed"'))
+        # The activity feed keeps public plays from earlier deals, and the deck is
+        # reshuffled each deal, so its card ids recur in new hands. Only a played
+        # card or the trump asked for may appear there; everything else is checked
+        # against today's hands.
+        assert all(not entry["cards"] or entry["type"] in ("play", "ask_trump")
+                   for entry in room["activity"])
+        text = json.dumps({**room, "activity": []})
         others = [card for player, cards in state["hands"].items() if player != human for card in cards]
         public_trump = state["revealed"] or state["phase"] in ("scored", "finished")
         visible = {state["trump_card"]} if public_trump else set()

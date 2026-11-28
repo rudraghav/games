@@ -176,6 +176,10 @@ def project(engine, state, viewer, players):
             # A failed hidden flip is shown to the table before it is taken
             # into the player's hand. Its announced identity remains public.
             allowed.update(visible_cards(data["detail"].get("last_play")))
+        if engine.manifest.id == "twenty-nine" and state.get("revealed") and state.get("trump_card"):
+            # 29's set-aside trump is turned face up at the reveal and goes back into
+            # the bidder's hand: everyone knows that one card is there. Nothing else is.
+            allowed.add(state["trump_card"])
         if private and all(isinstance(card, str) for card in private):
             assert not (set(private) - allowed).intersection(shown), f"Other hand leaked: {engine.manifest.id}"
     payload = json.dumps(data)

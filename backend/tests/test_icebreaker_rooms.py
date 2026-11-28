@@ -212,4 +212,8 @@ def test_two_people_play_two_truths_and_nothing_leaks_before_its_round(client, m
     assert set(labels) <= TWO_TRUTHS_LABELS and "Revealed the lie" in labels
     encoded = json.dumps(history(after))
     assert all(line not in encoded for lines in texts.values() for line in lines)
-    assert all(line not in json.dumps(after) for line in texts[guest_id])
+    # The guest's own view carries their own draft (`own`), by design. Until round 2
+    # nobody else's does: neither the host's view nor the big screen holds a guest line.
+    assert after["game"]["detail"]["own"]["statements"] == texts[guest_id]
+    for other in (client.get(path, headers=host).json(), screen(client, room, host)):
+        assert all(line not in json.dumps(other) for line in texts[guest_id])
