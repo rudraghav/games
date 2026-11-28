@@ -30,6 +30,7 @@ from app.games.the_gang.engine import GangEngine
 from app.games.trio.engine import TrioEngine
 from app.games.truth_or_dare.engine import TruthOrDareEngine
 from app.games.twenty_nine.engine import TwentyNineEngine
+from app.games.two_truths.engine import TwoTruthsEngine
 from app.games.uno.engine import UnoEngine
 from app.games.word_agents.engine import WordAgentsEngine
 
@@ -58,6 +59,7 @@ ALL_ENGINES: list[Engine] = [
     PartyEngine('spill-or-chill'),
     PartyEngine('most-likely'),
     PartyEngine('hot-seat'),
+    PartyEngine('would-you-rather'),
     GangEngine(),
     SixNimmtEngine(),
     PaperEngine(),
@@ -70,6 +72,7 @@ ALL_ENGINES: list[Engine] = [
     TruthOrDareEngine(),
     QuizNightEngine(),
     TwentyNineEngine(),
+    TwoTruthsEngine(),
 ]
 ENGINES: dict[str, Engine] = {engine.manifest.id: engine for engine in ALL_ENGINES}
 for _engine in ALL_ENGINES:

@@ -351,11 +351,22 @@ def _paper(ctx: Context) -> Action:
     return ctx.action(ctx.options[0])
 
 
+# How often a Would you rather bot guesses that the room picks its own side.
+WOULD_RATHER_AGREE = 0.7
+
+
 def _party(ctx: Context) -> Action:
     # Synthetic preferences are deliberate game actions, never a claim that a
     # bot drank, disclosed a real experience, or answered aloud.
     if options := ctx.of("respond"):
         return ctx.action(next(o for o in options if o.action.choice == "chill"))
+    if picks := [o for o in ctx.of("pick") if o.action.choice != "pass"]:
+        # Would you rather: a coin-flip side, and usually the guess that most of
+        # the room agrees with it, as people tend to.
+        side = ctx.random.choice(["a", "b"])
+        other = "b" if side == "a" else "a"
+        guess = side if ctx.random.random() < WOULD_RATHER_AGREE else other
+        return ctx.action(next(o for o in picks if o.action.choice == f"{side}:{guess}"))
     options = [o for o in ctx.options if o.action.choice != "pass"]
     return ctx.action(ctx.pick(options or ctx.options))
 
@@ -371,5 +382,6 @@ def modern_action(ctx: Context) -> Action | None:
         "spill-or-chill": _party,
         "most-likely": _party,
         "hot-seat": _party,
+        "would-you-rather": _party,
     }.get(ctx.view.game_id)
     return policy(ctx) if policy else None

@@ -1,4 +1,4 @@
-"""Three original social games with private, lock-on-submit party decisions."""
+"""Four original social games with private, lock-on-submit party decisions."""
 
 from typing import Literal
 
@@ -15,14 +15,22 @@ from app.core.contracts import (
     legal,
     validate_action,
 )
-from app.games.party.prompts import HOT_SEAT, LIKELY, SPILL
+from app.games.party.prompts import HOT_SEAT, LIKELY, SPILL, WOULD_RATHER
 
-Mode = Literal["spill-or-chill", "most-likely", "hot-seat"]
+Mode = Literal["spill-or-chill", "most-likely", "hot-seat", "would-you-rather"]
 META: dict[Mode, tuple[str, str, str]] = {
     "spill-or-chill": ("Spill or Chill", "Answer a question or pass", "coral"),
     "most-likely": ("Most Likely", "Vote privately, then reveal", "ochre"),
     "hot-seat": ("Hot Seat", "Predict another player’s choice", "sage"),
+    "would-you-rather": ("Would you rather", "Pick a side, then guess the room", "plum"),
 }
+PACKS: dict[Mode, list] = {
+    "spill-or-chill": SPILL, "most-likely": LIKELY, "hot-seat": HOT_SEAT,
+    "would-you-rather": WOULD_RATHER,
+}
+# Would you rather: one locked decision is "<pick>:<prediction of the majority>".
+PICKS = {"a": "A", "b": "B"}
+WOULD_RATHER_CHOICES = [f"{pick}:{guess}" for pick in PICKS for guess in PICKS]
 
 
 class PartyEngine(BaseEngine):
@@ -45,6 +53,11 @@ class PartyEngine(BaseEngine):
                 "Everyone may pass. Decisions lock and reveal only after everyone submits.",
                 "Correct predictions earn one point; a spotlight pass awards none. Most points wins.",
             ],
+            "would-you-rather": [
+                "Everyone secretly picks A or B and guesses which side most of the room picks, or passes.",
+                "Decisions lock and reveal together, with every name. A correct guess of the majority earns one point.",
+                "An even split, or a round where everyone passes, has no majority and awards no points. Most points wins.",
+            ],
         }
         super().__init__(GameManifest(
             id=mode, name=name, subtitle=subtitle, family="party", min_players=3,
@@ -52,7 +65,7 @@ class PartyEngine(BaseEngine):
             rules_version="house-party-1", settings=[Setting(
                 key="sip_prompts", label="Optional sip prompts · any drink", default=False,
             )], rules=[
-                "Games original house rules: 48 original prompts, two spotlight turns per person.",
+                f"Games original house rules: {len(PACKS[mode])} original prompts, two spotlight turns per person.",
                 *mode_rules[mode],
                 "The spotlight player advances each reveal. Equal highest scores share the win.",
                 "Sip prompts are optional, use any drink and never affect scoring. Passing is always available.",
@@ -61,8 +74,7 @@ class PartyEngine(BaseEngine):
 
     def setup(self, players: list[str], settings: dict[str, bool], seed: int | None = None) -> State:
         self.require_players(players)
-        count = len(SPILL if self.mode == "spill-or-chill" else LIKELY if self.mode == "most-likely" else HOT_SEAT)
-        deck = list(range(count))
+        deck = list(range(len(PACKS[self.mode])))
         rng(seed).shuffle(deck)
         return {
             "order": players.copy(), "turn": 0, "phase": self._collect_phase(), "round": 0,
@@ -73,13 +85,15 @@ class PartyEngine(BaseEngine):
         }
 
     def _collect_phase(self) -> str:
-        return {"spill-or-chill": "answer", "most-likely": "vote", "hot-seat": "predict"}[self.mode]
+        return {"spill-or-chill": "answer", "most-likely": "vote", "hot-seat": "predict",
+                "would-you-rather": "pick"}[self.mode]
 
     def _start_message(self) -> str:
         return {
             "spill-or-chill": "Answer aloud and Spill, or keep it to yourself and Chill (+1 either way). Pass scores nothing.",
             "most-likely": "Vote in secret for one friend, or pass. Votes reveal together.",
             "hot-seat": "Lock in your secret pick. Everything reveals together.",
+            "would-you-rather": "Pick A or B in secret, and guess which side most of the room picks.",
         }[self.mode]
 
     def _spotlight(self, s: State) -> str:
@@ -104,12 +118,18 @@ class PartyEngine(BaseEngine):
         if self.mode == "most-likely":
             return [legal(f"Vote for seat {i + 1}", "vote", target=p)
                     for i, p in enumerate(s["order"]) if p != player] + [legal("Pass", "vote", choice="pass")]
+        if self.mode == "would-you-rather":
+            return [legal(f"{PICKS[choice[0]]} · I think most pick {PICKS[choice[2]]}", "pick", choice=choice)
+                    for choice in WOULD_RATHER_CHOICES] + [legal("Pass", "pick", choice="pass")]
         kind = "choose" if player == self._spotlight(s) else "predict"
         return [legal("Choose A" if kind == "choose" else "Predict A", kind, choice="a"),
                 legal("Choose B" if kind == "choose" else "Predict B", kind, choice="b"),
                 legal("Pass", kind, choice="pass")]
 
     def _reveal(self, s: State) -> None:
+        if self.mode == "would-you-rather":
+            self._reveal_would_rather(s)
+            return
         decisions = s["decisions"]
         points = dict.fromkeys(s["order"], 0)
         tallies = dict.fromkeys(s["order"], 0)
@@ -127,9 +147,21 @@ class PartyEngine(BaseEngine):
         elif answer != "pass":
             for p, choice in decisions.items():
                 points[p] = int(p != self._spotlight(s) and choice == answer)
-        for p, count in points.items():
+        self._settle(s, {"choices": decisions.copy(), "tallies": tallies, "answer": answer, "points": points})
+
+    def _reveal_would_rather(self, s: State) -> None:
+        picks = {p: s["decisions"][p].split(":")[0] for p in s["order"]}
+        guesses = {p: s["decisions"][p].split(":")[1] if picks[p] != "pass" else None for p in s["order"]}
+        tallies = {side: sum(pick == side for pick in picks.values()) for side in ("a", "b", "pass")}
+        # An even split (including everyone passing) has no majority, so nobody scores.
+        majority = "a" if tallies["a"] > tallies["b"] else "b" if tallies["b"] > tallies["a"] else None
+        points = {p: int(majority is not None and guesses[p] == majority) for p in s["order"]}
+        self._settle(s, {"choices": picks, "predictions": guesses, "tallies": tallies,
+                         "answer": majority, "points": points})
+
+    def _settle(self, s: State, result: dict) -> None:
+        for p, count in result["points"].items():
             s["scores"][p] += count
-        result = {"choices": decisions.copy(), "tallies": tallies, "answer": answer, "points": points}
         s["result"] = result
         s["history"].append({"prompt_id": s["deck"][s["round"]], **result})
         s.update(phase="reveal", turn=s["order"].index(self._spotlight(s)),
@@ -164,6 +196,8 @@ class PartyEngine(BaseEngine):
         if self.mode == "hot-seat":
             prompt, a, b = HOT_SEAT[index]
             options = [a, b]
+        elif self.mode == "would-you-rather":
+            prompt, options = "Would you rather…", list(WOULD_RATHER[index])
         else:
             prompt = SPILL[index] if self.mode == "spill-or-chill" else f"Who is most likely to {LIKELY[index]}?"
             options = []

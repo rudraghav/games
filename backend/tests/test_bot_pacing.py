@@ -118,3 +118,72 @@ def test_the_base_delay_is_respected_and_waiting_bots_are_unpaced():
     assert bot_delay(engine, state, bots, base=12.0) == 12.0
     state["turn"] = players.index(HUMAN)
     assert bot_delay(engine, state, bots, base=0.0) == 0.0
+
+
+def _bot_move(engine, state, bots):
+    from app.bots import choose_action
+
+    bot_id, view = next_bot_view(engine, state, bots)
+    return bot_id, engine.apply_action(state, bot_id, choose_action(view, bot_id, {"seed": bot_id}).action)
+
+
+def test_two_truths_bots_start_writing_at_their_own_varied_times_then_finish_together():
+    from app.rooms.bots import TWO_TRUTHS_WRITE_SECONDS, joins_batch, two_truths_after
+
+    engine, state, players, bots = started("two-truths", 6)
+    low, high = TWO_TRUTHS_WRITE_SECONDS
+    times = {b.user_id: two_truths_after(b.user_id, engine.project_view(state, b.user_id)) for b in bots}
+    assert all(low <= t <= high for t in times.values()) and len(set(times.values())) == len(bots)
+    assert low >= 3 * BOT_DELAY_SECONDS
+    # The earliest writer goes first, after its own few seconds.
+    first, view = next_bot_view(engine, state, bots)
+    assert first == min(times, key=times.get) and view.phase == "writing"
+    assert bot_delay(engine, state, bots) == pytest.approx(times[first])
+    # Once it has started, its other statements, mark and lock follow in the same drive.
+    for _ in range(4):
+        bot_id, state = _bot_move(engine, state, bots)
+        assert bot_id == first and joins_batch(engine, state, bots)
+    bot_id, state = _bot_move(engine, state, bots)
+    assert state["locked"] == [first]
+    # The next writer waits only the gap since the first one locked in.
+    second = sorted(times, key=times.get)[1]
+    assert next_bot_view(engine, state, bots)[0] == second
+    assert bot_delay(engine, state, bots) == pytest.approx(
+        max(BOT_DELAY_SECONDS, times[second] - times[first]))
+
+
+def test_two_truths_bots_vote_after_a_few_seconds_and_wait_long_before_revealing():
+    from app.core.contracts import Action
+    from app.rooms.bots import QUIZ_REVEAL_SECONDS, TWO_TRUTHS_VOTE_SECONDS, two_truths_after
+
+    engine, state, players, bots = started("two-truths", 3)
+    for player in players:
+        for slot in range(3):
+            state = engine.apply_action(state, player, Action(type="write", slot=slot, choice=f"{player} says {slot}"))
+        state = engine.apply_action(state, player, Action(type="mark_lie", slot=0))
+        state = engine.apply_action(state, player, Action(type="lock"))
+    assert state["phase"] == "voting"  # the person is in the spotlight
+    low, high = TWO_TRUTHS_VOTE_SECONDS
+    times = {b.user_id: two_truths_after(b.user_id, engine.project_view(state, b.user_id)) for b in bots}
+    assert all(low <= t <= high for t in times.values())
+    assert bot_delay(engine, state, bots) == pytest.approx(max(BOT_DELAY_SECONDS, min(times.values())))
+    _, state = _bot_move(engine, state, bots)
+    _, state = _bot_move(engine, state, bots)
+    assert state["phase"] == "reveal"
+    assert bot_delay(engine, state, bots) == BOT_REVIEW_DELAY_SECONDS["next"]
+    # In a bot's round, a bot that has voted waits the quiz's reveal patience for the person.
+    state = engine.apply_action(state, HUMAN, Action(type="next"))
+    voter = next(b for b in bots if b.user_id != state["order"][1])
+    state = engine.apply_action(state, voter.user_id, Action(type="vote", choice="1"))
+    bot_id, view = next_bot_view(engine, state, bots)
+    assert {o.action.type for o in view.actions} == {"reveal"}
+    assert bot_delay(engine, state, bots) == QUIZ_REVEAL_SECONDS
+
+
+def test_would_you_rather_bot_picks_lock_in_together():
+    from app.rooms.bots import joins_batch
+
+    engine, state, players, bots = started("would-you-rather", 5)
+    assert bot_delay(engine, state, bots) == BOT_DELAY_SECONDS
+    _, state = _bot_move(engine, state, bots)
+    assert joins_batch(engine, state, bots)

@@ -1,18 +1,21 @@
 # Games party originals — house rules v1
 
-These three Games-owned modes use original prompts and artwork. They are not
+These four Games-owned modes use original prompts and artwork. They are not
 adaptations of commercial prompt decks. Research on 1 November 2026 included
 [Relatable's current Buzzed family](https://relatable.com/collections/buzzed),
 its [publisher-described best-selling party format](https://relatable.com/products/buzzed-battle),
 and [RallyDeck's online party formats](https://rallydeck.net/); no prompts were
 copied. Drinking-card formats informed optional social pacing, not scoring.
 Our Hot Seat uses original A/B preferences, not the commercial write-an-answer
-deck or its scoring system. All three catalogue entries say Games house rules.
+deck or its scoring system. Would you rather (29 November 2026) uses 60
+original two-option prompts written for Games. All four catalogue entries say
+Games house rules.
 
 ## Shared contract
 
-3–10 human players; two complete rotations of the seats (6–20 rounds). Each
-mode has 48 original prompts. A seeded shuffle selects a nonrepeating sequence;
+3–16 players (the manifest limit since batch 2); two complete rotations of the
+seats (6–32 rounds). Spill or Chill, Most Likely and Hot Seat have 48 original
+prompts each and Would you rather has 60. A seeded shuffle selects a nonrepeating sequence;
 only the current prompt is projected. Everyone has exactly two spotlight turns.
 No timer. `sip_prompts` is off by default and only adds an optional suggestion
 using any drink. Passing is always available and does not require drinking,
@@ -49,6 +52,72 @@ are projected before every player has submitted. After reveal, each matching
 prediction scores one; the spotlight player does not score. If the spotlight
 passes, nobody scores. The spotlight advances the reveal. The most correct
 predictions wins; two equal rotations give every seat equal opportunities.
+
+## Would you rather
+
+`id="would-you-rather"`, subtitle `Pick a side, then guess the room`, color
+`plum`, phase `pick` while collecting. Every seat, the spotlight included,
+makes **one** secret decision per round: a side (A or B) and a guess of which
+side most of the room picks, or a pass. Decisions lock on submission and
+nothing about them is projected until every seat has decided; then the split
+is revealed with every name.
+
+**Scoring.** Each player whose guess matches the majority side scores one
+point, whichever side they picked themselves. The majority counts only A and B
+picks (passes are left out). An even split, including a round where everyone
+passes, has no majority and nobody scores. A pass scores nothing. Most points
+wins; equal highest share. Why this rule: a pure poll has no game in it, and
+"score for being in the majority" rewards herding rather than an honest pick.
+Guessing the room keeps the pick sincere, gives everyone the same chance each
+round, and needs only one more tap.
+
+**Action** (`pick`, no input kind; send it as offered):
+
+| `choice` | Label |
+| --- | --- |
+| `a:a` | `A · I think most pick A` |
+| `a:b` | `A · I think most pick B` |
+| `b:a` | `B · I think most pick A` |
+| `b:b` | `B · I think most pick B` |
+| `pass` | `Pass` |
+
+The first letter is the viewer's side, the second their guess. The web may
+present this as two taps (side, then guess) and send the matching option, as
+Truth or Dare does with its fates. A second `pick`, any other `choice`, an
+unseated player and `next_prompt` from anyone but the spotlight are rejected.
+
+**View.** `detail` has the shared party keys: `mode`, `round`, `rounds`,
+`spotlight`, `prompt` (always `Would you rather…`), `options` (`[A text, B
+text]`), `submitted` (who has decided, never what), `own_choice` (the
+viewer's own `choice` string, else `null`), `result` and `sip_prompts`. While
+collecting, `result` is `null`. At reveal it is `{choices, predictions,
+tallies, answer, points}`: `choices` maps every seat to `a`, `b` or `pass`;
+`predictions` to `a`, `b` or `null` (for a pass); `tallies` is `{a, b, pass}`
+counts; `answer` is the majority side or `null` for an even split; `points` is
+this round's points. The spotlight advances with `next_prompt`, exactly as in
+the other modes; the final `next_prompt` finishes the match. The big screen
+(the seatless viewer) sees the prompt, `submitted` and, after the reveal, the
+same `result`. Public history reads `Locked a choice` and `Started the next
+prompt`, never a side.
+
+**Prompts.** `WOULD_RATHER` in `prompts.py`: 60 pairs, each option under 60
+characters, light and office-safe, written for mostly Indian adult groups (chai,
+trains, festivals, cricket, monsoon). No real people, and nothing about money,
+religion, politics, looks or romance. `WOULD_YOU_RATHER.md` lists them;
+a test keeps it in step.
+
+**Bots.** A bot picks A or B at random and guesses the room agrees with it 70%
+of the time (people tend to), from its own view only; it never passes. Bot
+picks are simultaneous choices, so a full table of bots locks in during one
+drive. Lower levels may slip onto another of the four decisions.
+
+**Tests.** `tests/test_would_you_rather.py` (pack shape and listing, manifest
+parity with the other modes, one locked decision, hidden picks for every
+viewer and the big screen, majority/even-split/pass scoring, full 3- and
+16-seat rotations with fixed history, bot plausibility from its own view);
+the shared mode tests in `tests/test_party_games.py`; one person against bots
+over HTTP in `tests/test_icebreaker_rooms.py` and a 16-seat bot table in
+`tests/test_large_rooms.py`.
 
 ## Edge cases and acceptance
 

@@ -72,7 +72,7 @@ def test_spin_summary_uses_only_the_stake_and_the_settled_balance(game, landed):
     assert "SECRET" not in event.model_dump_json()
 
 
-@pytest.mark.parametrize("game", ["hot-seat", "most-likely", "spill-or-chill", "six-nimmt", "tarot"])
+@pytest.mark.parametrize("game", ["hot-seat", "most-likely", "spill-or-chill", "would-you-rather", "two-truths", "six-nimmt", "tarot"])
 def test_private_locked_choices_do_not_copy_submitted_ids_text_targets_or_own_projection(game):
     secret = CardView(id="PRIVATE_CARD_CANARY", label="PRIVATE_FACE_CANARY", value="secret")
     v = view(game, hand=[secret], detail={"own_choice": "PRIVATE_TEXT_CANARY", "question": "PRIVATE_QUESTION_CANARY"})

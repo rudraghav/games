@@ -41,7 +41,7 @@ https://www.spacecowboys-games.com/game/splendor/.
 | Poker cards and numbered signal chips | The Gang | A chip expresses relative hand strength. Taking an occupied chip displaces a teammate. Taking the final free chip can reveal the next street. |
 | Market cards and spendable tokens | Gem Market | The purchase quote includes discounts, matching chips, wild gold and the balance after purchase. |
 | Wooden pieces, discs, tiles or seeds | Four in a Row, Checkers, Reversi, boop., Azul, Mancala | Show legal destinations and visible consequences such as flipping, sowing, pushing or overflow. |
-| Words, prompts and private selections | Word Agents, Spill or Chill, Most Likely, Hot Seat | Identify who can see the answer and when the group will see the reveal. |
+| Words, prompts and private selections | Word Agents, Spill or Chill, Most Likely, Hot Seat, Would you rather, Two truths and a lie | Identify who can see the answer and when the group will see the reveal. Two truths and a lie also collects three typed statements per player that stay private until that player's round. |
 | Oracle cards | Pop Tarot | Draw once, then revisit the saved spread in either reading style. |
 | A list of names and who must not draw whom | Secret Santa | Build the list, see why a draw is not yet possible, draw once, then hand each person only their own name. |
 

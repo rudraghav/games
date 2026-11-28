@@ -8,7 +8,7 @@ from app.core.contracts import Action, RuleError
 from app.games.party.engine import PartyEngine
 from app.games.party.prompts import HOT_SEAT, LIKELY, SPILL
 
-MODES = ("spill-or-chill", "most-likely", "hot-seat")
+MODES = ("spill-or-chill", "most-likely", "hot-seat", "would-you-rather")
 
 
 @pytest.mark.parametrize("prompts", [SPILL, LIKELY, HOT_SEAT])
@@ -34,7 +34,7 @@ def test_full_match_balanced_spotlight_prompt_uniqueness_results_and_purity(mode
         view = engine.project_view(state, players[0])
         if view.detail["round"] not in rounds:
             rounds.add(view.detail["round"])
-            seen.append(view.detail["prompt"])
+            seen.append((view.detail["prompt"], *view.detail["options"]))
             spotlight.append(view.detail["spotlight"])
         assert view.detail["sip_prompts"] == sips
         if state["phase"] == "finished":
@@ -159,7 +159,7 @@ def test_seat_limits_unique_identity_and_sip_default(mode):
     assert not engine.project_view(engine.setup(["a", "b", "c"], {}), "a").detail["sip_prompts"]
 
 
-@pytest.mark.parametrize("mode", ["most-likely", "hot-seat"])
+@pytest.mark.parametrize("mode", ["most-likely", "hot-seat", "would-you-rather"])
 def test_undecided_players_keep_their_instruction_after_others_lock_in(mode):
     engine = PartyEngine(mode)
     players = ["a", "b", "c"]

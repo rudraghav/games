@@ -32,6 +32,12 @@ QUIZ_REVEAL_SECONDS = 25.0
 # trick is taken). A bot plays at a table's pace and leaves each finished trick
 # up long enough for people to see who took it. A base of 0 stays 0.
 TRICK_PACE = {"twenty-nine": (1.75, 3.0)}
+# Two truths and a lie: each bot starts writing a few seconds after the match
+# starts (its three statements, mark and lock then land together), and votes a
+# few seconds after a round starts; both times are fixed per bot. A bot that has
+# voted, or is in the spotlight, reveals for the table only after the quiz wait.
+TWO_TRUTHS_WRITE_SECONDS = (4.0, 10.0)
+TWO_TRUTHS_VOTE_SECONDS = (2.0, 7.0)
 # One name for each bot a full room can seat (19); the web mirrors this order.
 BOT_NAMES = (
     "Ada", "Bo", "Cleo", "Dax", "Eli", "Fern", "Gus", "Hana", "Ivo", "Juno",
@@ -47,6 +53,8 @@ SIMULTANEOUS = {
     "most-likely": frozenset({"vote"}),
     "hot-seat": frozenset({"choose", "predict"}),
     "quiz-night": frozenset({"answer"}),
+    "would-you-rather": frozenset({"pick"}),
+    "two-truths": frozenset({"write", "mark_lie", "lock", "vote"}),
 }
 
 
@@ -102,6 +110,14 @@ def next_bot_view(
                  if view.game_id == "quiz-night" and _can(view, "answer")]
     if answering:
         return min(answering, key=lambda item: quiz_answer_after(item[0], item[1]))
+    # Two truths and a lie: a bot that has started writing finishes first; then
+    # writers and voters go in the order of their own times, before any reveal.
+    working = [(bot_id, view) for bot_id, view in eligible
+               if view.game_id == "two-truths"
+               and any(_can(view, kind) for kind in ("write", "lock", "vote"))]
+    if working:
+        return min(working, key=lambda item: (not _started(item[1]),
+                                               two_truths_after(item[0], item[1])))
     for bot_id, view in eligible:
         if view.current_player == bot_id:
             return bot_id, view
@@ -122,6 +138,40 @@ def quiz_answer_after(bot_id: str, view: GameView) -> float:
     digest = sha256(f"{bot_id}:{key}".encode()).digest()
     low, high = QUIZ_ANSWER_SECONDS
     return low + (high - low) * int.from_bytes(digest[:4], "big") / 2**32
+
+
+def _started(view: GameView) -> bool:
+    own = view.detail.get("own")
+    typed = own.get("statements") if isinstance(own, dict) else None
+    return isinstance(typed, list) and any(typed)
+
+
+def two_truths_after(bot_id: str, view: GameView) -> float:
+    """Seconds after writing (or a round) starts that this bot writes (or votes).
+
+    Varied per bot and round, fixed for both, from public identifiers only.
+    """
+    voting = view.phase == "voting"
+    round_ = view.detail.get("round")
+    key = round_.get("number") if voting and isinstance(round_, dict) else "writing"
+    digest = sha256(f"{bot_id}:two-truths:{key}".encode()).digest()
+    low, high = TWO_TRUTHS_VOTE_SECONDS if voting else TWO_TRUTHS_WRITE_SECONDS
+    return low + (high - low) * int.from_bytes(digest[:4], "big") / 2**32
+
+
+def _two_truths_delay(bot_id: str, view: GameView, bot_ids: set[str], base: float) -> float:
+    if _can(view, "next"):
+        return max(base, BOT_REVIEW_DELAY_SECONDS.get("next", base))
+    if _can(view, "write") and _started(view) or _can(view, "lock"):
+        return base
+    if _can(view, "write") or _can(view, "vote"):
+        # As for quiz answers: wait only for the gap since the last bot that finished.
+        done_key = "ready" if view.phase == "writing" else "voted"
+        done = view.detail.get(done_key)
+        times = [two_truths_after(other, view) for other in done or []
+                 if other in bot_ids] if isinstance(done, list) else []
+        return max(base, two_truths_after(bot_id, view) - max(times, default=0.0))
+    return max(base, QUIZ_REVEAL_SECONDS)
 
 
 def _quiz_delay(bot_id: str, view: GameView, bot_ids: set[str], base: float) -> float:
@@ -153,6 +203,8 @@ def bot_delay(
     bot_id, view = selected
     if view.game_id == "quiz-night":
         return _quiz_delay(bot_id, view, {member.user_id for member in bots}, base)
+    if view.game_id == "two-truths":
+        return _two_truths_delay(bot_id, view, {member.user_id for member in bots}, base)
     delay = base
     kinds = {option.action.type for option in view.actions}
     if kinds and kinds <= BOT_REVIEW_DELAY_SECONDS.keys():

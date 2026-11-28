@@ -23,7 +23,7 @@ from app.rooms.service import RoomService
 
 # The games this change opened past ten seats, and how far.
 RAISED = {"housie": 20, "quiz-night": 20, "most-likely": 16, "hot-seat": 16,
-          "spill-or-chill": 16, "truth-or-dare": 16}
+          "spill-or-chill": 16, "truth-or-dare": 16, "would-you-rather": 16, "two-truths": 12}
 
 
 @pytest.fixture
@@ -186,7 +186,7 @@ def _answer(engine, state, player):
 
 
 @pytest.mark.parametrize("game", ["most-likely", "hot-seat", "spill-or-chill", "truth-or-dare",
-                                  "housie"])
+                                  "housie", "would-you-rather", "two-truths"])
 def test_one_person_and_bots_finish_each_raised_game_at_its_new_size(client, monkeypatch, game):
     from app.bots import choose_action, observe_view
 
@@ -218,6 +218,6 @@ def test_one_person_and_bots_finish_each_raised_game_at_its_new_size(client, mon
         saved = db.get(Match, room["match_id"])
         moves = db.query(Receipt).filter(Receipt.match_id == room["match_id"]).count()
     assert saved.result["winners"] and moves >= drives
-    if game in {"most-likely", "hot-seat"}:
+    if game in {"most-likely", "hot-seat", "would-you-rather", "two-truths"}:
         # Votes and predictions were batched: far fewer drives than bot moves.
         assert drives * 3 < moves
