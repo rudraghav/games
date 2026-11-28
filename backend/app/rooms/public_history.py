@@ -65,7 +65,8 @@ LABELS: dict[str, dict[str, str]] = {
     "azul": {"draft_tiles": "Drafted tiles", "place_tiles": "Placed tiles",
              "next_round": "Started the next round"},
     "party": {"respond": "Locked a response", "vote": "Locked a choice", "choose": "Locked a choice",
-              "predict": "Locked a prediction", "next_prompt": "Started the next prompt"},
+              "predict": "Locked a prediction", "pick": "Locked a choice",
+              "next_prompt": "Started the next prompt"},
     "the-gang": {"claim_chip": "Claimed a ranking chip", "return_chip": "Returned their chip to the center",
                  "reveal_hand": "Revealed their pocket cards", "next_heist": "Started the next heist"},
     "six-nimmt": {"select_number": "Locked a secret number", "take_row": "Took a row of penalty cards",
@@ -109,6 +110,11 @@ LABELS: dict[str, dict[str, str]] = {
     # the reveal; the table shows every pick once the answer is revealed.
     "quiz-night": {"answer": "Answered", "reveal": "Revealed the answer",
                    "next": "Moved to the next question"},
+    # Fixed wording only: no statement, slot, lie or vote is ever named, before or
+    # after the reveal; the table shows the statements and votes once revealed.
+    "two-truths": {"write": "Worked on their statements", "mark_lie": "Worked on their statements",
+                   "lock": "Is ready", "vote": "Voted", "reveal": "Revealed the lie",
+                   "next": "Moved to the next player"},
 }
 # Allowlisted words for the labels above; nothing else from an action is copied.
 HOUSIE_PRIZES = {"early_five": "Early five", "top_line": "Top line", "middle_line": "Middle line",
@@ -119,7 +125,8 @@ BLUFF_RANKS = {"A": "Aces", "2": "Twos", "3": "Threes", "4": "Fours", "5": "Five
                "Q": "Queens", "K": "Kings"}
 PROMPT_KINDS = {"truth": "Chose truth", "dare": "Chose dare", "burning": "Chose burning building"}
 # Games with no card faces at all: nothing is ever gathered into a move's cards.
-FACELESS_GAMES = {"party", "tarot", "housie", "liars-dice", "truth-or-dare", "quiz-night"}
+FACELESS_GAMES = {"party", "tarot", "housie", "liars-dice", "truth-or-dare", "quiz-night",
+                  "two-truths"}
 
 PRIVATE_CARD_MOVES = {
     ("deal", "settle_debt"), ("tarot", "pick"), ("six-nimmt", "select_number"),
@@ -139,7 +146,7 @@ def family(game: str) -> str:
         return "uno"
     if game in {"deal", "deal-no-mercy"}:
         return "deal"
-    return "party" if game in {"hot-seat", "most-likely", "spill-or-chill"} else game
+    return "party" if game in {"hot-seat", "most-likely", "spill-or-chill", "would-you-rather"} else game
 
 
 def _detail_cards(view: GameView) -> list[CardView]:
@@ -255,7 +262,7 @@ def public_move(
             targets = [other] if isinstance(other, str) and other in before_views else []
     if group == "teen-patti" and kind == "sideshow" and isinstance(after.current_player, str) and after.current_player in after_views:
         targets = [after.current_player]
-    if group == "secret-santa":
+    if group in {"secret-santa", "two-truths"}:
         # The label alone: no person id, typed text, date or count is copied.
         return PublicMoveView(version=version, actor_id=actor, type=kind, label=label)
     cue = public_action(before, actor, action, version)

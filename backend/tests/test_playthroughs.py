@@ -41,6 +41,15 @@ def choose(view, randomizer):
         # allows one; every other step stays a random legal edit.
         draws = [o for o in options if o.action.type == "draw"]
         option = randomizer.choice(draws or options)
+    elif view.game_id == "two-truths" and view.phase == "writing":
+        # Three different statements, a random lie, then lock in. Voting stays random.
+        own = view.detail["own"]
+        blank = [o for o in options if o.action.type == "write" and not own["statements"][o.action.slot]]
+        if blank:
+            words = ("one", "two", "three")
+            return blank[0].action.model_copy(update={"choice": f"Galactic fact {words[blank[0].action.slot]}"})
+        locks = [o for o in options if o.action.type == "lock"]
+        option = locks[0] if locks else randomizer.choice([o for o in options if o.action.type == "mark_lie"])
     else:
         option = randomizer.choice(options)
     action = option.action

@@ -78,6 +78,8 @@ bound.
 | Bluff | Honest play of every card of the declared rank; an occasional one-card bluff; calls a claim that cannot be true, a play that empties a hand, or on a weighted doubt |
 | Truth or Dare | Weighted pick of truth, dare or burning building; mostly `done`; random fates. A table move, not a claim that a bot answered |
 | Quiz night | Looks the visible question up in the public printed pack and answers it right with its level's chance, otherwise a random wrong option |
+| Would you rather | A coin-flip side and, 70% of the time, the guess that the room picks the same side; never passes |
+| Two truths and a lie | Writes a fictional prewritten set (distinct per seat) with a privately chosen lie; votes for the "tallest tale" with its level's chance, otherwise at random |
 
 The Gang scheduler must stop scheduling a chip-holding bot while a human is
 still choosing: the published basic game permits steals/returns, but an
@@ -245,3 +247,45 @@ with the shortest thinking time and waits only the gap since the last bot
 answer on that question, so a table of bots answers within about 9 seconds of
 the question rather than 9 seconds each. The first question of a match starts
 on the service's ordinary 0.8-second start delay.
+
+## Would you rather
+
+`app/bots/modern.py` (`_party`). Each round the bot picks A or B with a coin
+flip from its private decision cursor, and guesses the majority is its own
+side with chance 0.7, the other side otherwise, a plausible "most people agree
+with me" bias. It never passes. Its view shows no other seat's decision, so
+nothing hidden can influence it. A slip (medium, easy) lands on another of the
+four decisions. Picks are simultaneous (`SIMULTANEOUS`), so a table of bots
+locks in during one drive; the spotlight bot waits the party `next_prompt`
+6 seconds.
+
+## Two truths and a lie
+
+`app/bots/parlour.py`. **Writing.** The bot submits one set from
+`app/games/two_truths/bot_sets.py`: 44 original sets of three plainly
+fictional lines a cartoon bot might say (no real people). The set index comes
+from a hash of the public seat list plus the bot's seat times a step coprime
+with the pack size, so no two bots at one table share a set. Every line is
+fiction, so which one is the "lie" is the bot's choice: it is drawn from the
+bot's private seed, and reading the printed pack never reveals it. The bot
+writes any slot that differs from its set, then marks its lie, then locks in.
+
+**Voting.** From its own view only (the shown statements): with chance 0.3
+(easy), 0.6 (medium) or 0.85 (hard) it follows a "tall tale" hunch and votes
+for the statement with the most absolute or boastful words (never, always,
+once, first, record, million, …) or digits, the longer one on a tie; otherwise
+it votes at random. Because the level is the hunch rate, the generic slip is
+not added (`OWN_LEVEL_GAMES`). A bot whose only move is `reveal` (it voted or
+is in the spotlight) reveals; in a reveal it presses `next`.
+
+**Pacing** (`app/rooms/bots.py`). A bot starts writing 4 to 10 seconds after
+writing opens (fixed per bot from its id); once it has started, its other two
+statements, its mark and its lock follow in the same drive, so a person sees
+each bot become ready a few seconds apart. Bots vote 2 to 7 seconds after a
+round starts (fixed per bot and round), in the order of those times, each
+waiting only the gap since the last bot vote, as Quiz night answers do. The
+scheduler serves a bot that can still write or vote before one that can only
+reveal. A bot that can only reveal waits the Quiz night patience (25 s); a bot
+on a reveal waits 6 s before `next`. Writing, marking, locking and votes are
+in `SIMULTANEOUS`, so those due together share a drive. No bot ever stalls
+writing: each locks in on its own.

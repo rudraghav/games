@@ -1,11 +1,16 @@
-"""Housie, Liar's Dice, Bluff, Truth or Dare and Quiz night from the bot's own view only."""
+"""Housie, Liar's Dice, Bluff, Truth or Dare, Quiz night and Two truths and a lie, each from
+the bot's own view only."""
 
+import re
 from collections import Counter
-from math import comb
+from hashlib import sha256
+from itertools import count
+from math import comb, gcd
 
 from app.bots.context import Context
 from app.core.contracts import Action, LegalAction
 from app.games.quiz_night.questions import BY_ID
+from app.games.two_truths.bot_sets import BOT_SETS
 
 # Smaller prizes first: Full house ends the match, so it is always claimed last.
 HOUSIE_CLAIM_ORDER = ["early_five", "top_line", "middle_line", "bottom_line", "full_house"]
@@ -14,6 +19,15 @@ OPENING_CONFIDENCE = 0.62
 KIND_WEIGHTS = {"truth": 0.45, "dare": 0.35, "burning": 0.2}
 # How often a Quiz night bot knows the answer, by level. A wrong bot guesses wrong.
 QUIZ_ACCURACY = {"easy": 0.45, "medium": 0.70, "hard": 0.88}
+# Two truths and a lie: how often a bot follows its "sounds made up" hunch rather
+# than guessing at random, by level.
+TWO_TRUTHS_HUNCH = {"easy": 0.3, "medium": 0.6, "hard": 0.85}
+# Words that make a statement sound like a tall tale, for that hunch.
+TALL_TALE = re.compile(
+    r"\b(never|always|every|only|once|first|best|world|record|champion|million|thousand|"
+    r"hundred|famous|secretly|entire|whole|all)\b|\d",
+    re.IGNORECASE,
+)
 
 
 def _housie(ctx: Context) -> Action:
@@ -156,6 +170,54 @@ def _quiz_night(ctx: Context) -> Action:
     return ctx.action(ctx.pick([o for o in answers if o not in right]))
 
 
+def _digest(*parts: object) -> int:
+    return int.from_bytes(sha256(":".join(map(str, parts)).encode()).digest()[:8], "big")
+
+
+def bot_set(ctx: Context) -> tuple[list[str], int]:
+    """The bot's three statements and which one it calls its lie.
+
+    The set comes from the public seat list, stepping through the pack so no two
+    bots at one table share a set; the lie comes from the bot's private seed, so
+    knowing the printed pack never reveals which line a bot made up.
+    """
+    table = _digest(*(p.id for p in ctx.view.players))
+    step = next(n for n in count(5) if gcd(n, len(BOT_SETS)) == 1)
+    chosen = BOT_SETS[(table + ctx.seat * step) % len(BOT_SETS)]
+    return list(chosen), _digest(ctx.memory.get("seed", ctx.player), "two-truths-lie") % 3
+
+
+def _two_truths(ctx: Context) -> Action:
+    if moves := ctx.of("next"):
+        return ctx.action(moves[0])
+    if ctx.view.phase == "writing":
+        statements, lie = bot_set(ctx)
+        own = ctx.detail["own"]
+        for option in ctx.of("write"):
+            slot = option.action.slot
+            if own["statements"][slot] != statements[slot]:
+                action = option.action.model_copy(deep=True)
+                action.choice = statements[slot]
+                return action
+        marks = [o for o in ctx.of("mark_lie") if o.action.slot == lie]
+        if marks:
+            return ctx.action(marks[0])
+        return ctx.action(ctx.of("lock")[0])
+    votes = ctx.of("vote")
+    if not votes:
+        # Voted already (or in the spotlight); only reached after a long wait for people.
+        return ctx.action(ctx.of("reveal")[0])
+    shown = [str(text) for text in ctx.detail["round"]["statements"]]
+    if ctx.random.random() < TWO_TRUTHS_HUNCH.get(ctx.level, TWO_TRUTHS_HUNCH["hard"]):
+        # The statement that sounds most like a tall tale; the longer one on a tie.
+        def tall(option: LegalAction) -> float:
+            text = shown[int(option.action.choice)]
+            return len(TALL_TALE.findall(text)) + len(text) / 1000
+
+        return ctx.action(ctx.best(votes, tall))
+    return ctx.action(ctx.pick(votes))
+
+
 def parlour_action(ctx: Context) -> Action | None:
     policy = {
         "housie": _housie,
@@ -163,5 +225,6 @@ def parlour_action(ctx: Context) -> Action | None:
         "bluff": _bluff,
         "truth-or-dare": _truth_or_dare,
         "quiz-night": _quiz_night,
+        "two-truths": _two_truths,
     }.get(ctx.view.game_id)
     return policy(ctx) if policy else None

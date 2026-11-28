@@ -67,6 +67,8 @@ def unpaced(monkeypatch):
     monkeypatch.setattr("app.rooms.bots.BOT_CATCH_GRACE_SECONDS", 0)
     monkeypatch.setattr("app.rooms.bots.QUIZ_ANSWER_SECONDS", (0.0, 0.0))
     monkeypatch.setattr("app.rooms.bots.QUIZ_REVEAL_SECONDS", 0)
+    monkeypatch.setattr("app.rooms.bots.TWO_TRUTHS_WRITE_SECONDS", (0.0, 0.0))
+    monkeypatch.setattr("app.rooms.bots.TWO_TRUTHS_VOTE_SECONDS", (0.0, 0.0))
 
 
 def move(client, room, header, action):

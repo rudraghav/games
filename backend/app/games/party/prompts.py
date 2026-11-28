@@ -152,3 +152,90 @@ HOT_SEAT = [
     ("A memory deserves to be saved as:", "A beautiful photograph", "A hilarious voice note"),
     ("Tomorrow is completely free. Choose:", "Return to a favourite place", "Try something you have never done"),
 ]
+
+# Would you rather: two options each, read after "Would you rather…". Original
+# Games lines; light, office-safe, and written for mostly Indian adult groups.
+WOULD_RATHER = [
+    ("Have filter coffee on tap at your desk", "Have fresh jalebis delivered every Friday"),
+    ("Always get the window seat on trains", "Never wait for a lift again"),
+    ("Plan every family trip", "Cook for every family function"),
+    ("Take every meeting as a walk", "Take every meeting from a hammock"),
+    ("Speak every Indian language fluently", "Play any instrument after one listen"),
+    ("Have monsoon weather all year", "Have crisp winter mornings all year"),
+    ("Live next to the best chaat stall in town", "Live next to a huge, quiet library"),
+    ("Find parking right outside, every time", "Get a free auto whenever it rains"),
+    ("Have a phone that never drops below half charge", "Have Wi-Fi that never buffers anywhere"),
+    ("Win every antakshari round", "Win every carrom match"),
+    ("Be the office's official cake cutter", "Be the office's official playlist DJ"),
+    ("Always know the perfect gift", "Always know the perfect thing to say"),
+    ("Take unlimited train journeys across India", "Take one fancy trip abroad every year"),
+    ("Get the last laddoo at every party", "Get the first slice of every cake"),
+    ("Work from a houseboat in Kerala", "Work from a hill café in the Himalayas"),
+    ("Never iron clothes again", "Never wash dishes again"),
+    ("Remember every name you hear", "Remember every birthday without reminders"),
+    ("Read minds for five minutes a day", "Pause time for five minutes a day"),
+    ("Swap lives with a celebrity chef for a day", "Swap lives with a cricket commentator for a day"),
+    ("Eat home-style food at every hotel", "Eat street food that never upsets your stomach"),
+    ("Always arrive exactly on time", "Have everyone happily wait for you"),
+    ("Give a big talk on stage", "Perform a five-minute stand-up set"),
+    ("Be brilliant at mehendi designs", "Be brilliant at rangoli designs"),
+    ("Own a kitchen that cleans itself", "Own a wardrobe that folds everything"),
+    ("Eat only idli and chutney for a week", "Eat only parathas for a week"),
+    ("Get every festival as a holiday", "Get your whole birthday week off"),
+    ("Have a personal chai-maker at home", "Have a personal driver for life"),
+    ("Know how every film ends before watching", "Forget every film the day after watching"),
+    ("Dance in a surprise flash mob at the airport", "Sing a solo at a friend's sangeet"),
+    ("Be the best cook in your building", "Be the best singer in your building"),
+    ("Live in Mumbai with a sea view", "Live in Bengaluru with a big garden"),
+    ("Travel only by train for a year", "Travel only by scooter for a year"),
+    ("Have a robot that files your taxes", "Have a robot that does your laundry"),
+    ("Be famous for your biryani", "Be famous for your handwriting"),
+    ("Have every traffic signal turn green for you", "Have zero traffic on every commute"),
+    ("Spend a day as a museum guide", "Spend a day as a lighthouse keeper"),
+    ("Write a bestselling cookbook", "Write a hit film song"),
+    ("Never feel jet lag", "Never feel sleepy after lunch"),
+    ("Get a surprise parcel every month", "Get a surprise day off every month"),
+    ("Have a garden full of mango trees", "Have a garden full of jasmine"),
+    ("Answer only in rhymes for a day", "Answer only in questions for a day"),
+    ("Watch a cricket final from the stands", "Watch a big concert from backstage"),
+    ("Learn a classical dance form", "Learn a martial art"),
+    ("Have a narrator describe your day aloud", "Have theme music play wherever you walk"),
+    ("Fix any gadget with one tap", "Grow any plant with one watering"),
+    ("Visit every state in India", "Visit every continent once"),
+    ("Eat dessert before every meal", "Get a second dessert after every meal"),
+    ("Host the office quiz", "Plan the office offsite"),
+    ("Always find the TV remote instantly", "Always find a charger nearby"),
+    ("Own a perfectly restored vintage scooter", "Own a bicycle that never gets a puncture"),
+    ("Be fluent in sign language", "Be fluent in Morse code"),
+    ("Live in a treehouse", "Live in a cliffside cottage"),
+    ("Never get a spam call again", "Never see a pop-up ad again"),
+    ("Win a lifetime supply of mangoes", "Win a lifetime supply of chocolate"),
+    ("Fall asleep anywhere in a minute", "Wake up fresh after four hours of sleep"),
+    ("Have a group chat that stays quiet at night", "Have an inbox that sorts itself"),
+    ("Be a contestant on a cooking show", "Be a contestant on a quiz show"),
+    ("Take a pottery class in Jaipur", "Take a cooking class in Hyderabad"),
+    ("Wear only white for a year", "Wear only bright colours for a year"),
+    ("Always be the one with snacks", "Always be the one with an umbrella"),
+]
+
+
+def render_would_rather() -> str:
+    """The Would you rather pack as Markdown, for `WOULD_YOU_RATHER.md`."""
+    lines = [
+        "# Would you rather prompt pack",
+        "",
+        "Generated from `prompts.py` by",
+        "`python -m app.games.party.prompts > app/games/party/WOULD_YOU_RATHER.md`",
+        "(run in `backend/`). Do not edit by hand. Each line is read after",
+        "\"Would you rather…\"; the number is the prompt's stable id, its index in",
+        "`WOULD_RATHER`.",
+        "",
+        f"{len(WOULD_RATHER)} prompts.",
+        "",
+    ]
+    lines += [f"{i}. **A** {a} · **B** {b}" for i, (a, b) in enumerate(WOULD_RATHER)]
+    return "\n".join(lines) + "\n"
+
+
+if __name__ == "__main__":
+    print(render_would_rather(), end="")

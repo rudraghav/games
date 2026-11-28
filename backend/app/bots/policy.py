@@ -51,7 +51,7 @@ STEADY_ACTIONS = frozenset(
 SLIP_AVOIDS = STEADY_ACTIONS | {"fold", "all_in", "rearrange", "return_chip"}
 # These policies apply the level themselves (Quiz night: how often a bot knows the
 # answer), so the generic slip is not added on top.
-OWN_LEVEL_GAMES = frozenset({"quiz-night"})
+OWN_LEVEL_GAMES = frozenset({"quiz-night", "two-truths"})
 
 BOT_GAMES = frozenset(
     {
@@ -76,6 +76,7 @@ BOT_GAMES = frozenset(
         "spill-or-chill",
         "most-likely",
         "hot-seat",
+        "would-you-rather",
         "the-gang",
         "six-nimmt",
         "sea-salt-paper",
@@ -86,6 +87,7 @@ BOT_GAMES = frozenset(
         "bluff",
         "truth-or-dare",
         "quiz-night",
+        "two-truths",
     }
 )
 

@@ -146,7 +146,7 @@ streaks and badges are not stored: they are recomputed from saved match results.
 | `POST /v1/rooms`, optional `bots` | Existing creation; atomically fills requested open seats with 0–19 bots (`ROOM_BOTS`) |
 | `POST /v1/rooms/{id}/bots`, `{count}` | Human host; adds 1–19 bots to available lobby seats |
 | `DELETE /v1/rooms/{id}/members/{bot_id}` | Existing human-host removal between matches; preserves the retired profile/history |
-| `POST /v1/rooms/{id}/bots/drive`, `{match_id, expected_version}` | Human member; one due bot move, or several simultaneous bot choices due together (Most Likely votes, Hot Seat picks, Quiz night answers); stale/concurrent calls are safe no-ops |
+| `POST /v1/rooms/{id}/bots/drive`, `{match_id, expected_version}` | Human member; one due bot move, or several simultaneous bot choices due together (Most Likely votes, Hot Seat picks, Would you rather picks, Quiz night answers, Two truths and a lie writing and votes); stale/concurrent calls are safe no-ops |
 | `POST /v1/rooms` with `bot_seats`; `POST .../bots` with `level`, `name`; `PATCH /v1/rooms/{id}/bots/{bot_id}` | Human host, between matches; each bot's name and easy/medium/hard level |
 | `PUT`/`DELETE /v1/profile/username`, `GET /v1/players/search?q=` | Own username; prefix search returning username, name and avatar only |
 | `POST /v1/rooms/{id}/invites`, `DELETE .../invites/{username}` | Active member invites by username; host or sender cancels |
@@ -205,6 +205,19 @@ pack (public content) for the question in its own view, at a per-level
 accuracy, and the scheduler spreads bot answers over a few seconds per
 question. The manifest allows 20 seats; room capacity limits are unchanged
 here. No schema change.
+
+Would you rather (29 November 2026) is a fourth mode of the party engine: one
+locked `pick` per seat per round (a side plus a guess of the majority side),
+hidden until every seat has decided. Two truths and a lie (`two_truths`,
+family `party`) is its own engine: a simultaneous writing phase whose typed
+statements, lie marks and per-player seeded display orders stay in the saved
+state, then one spotlight round per seat in seat order with Quiz night's
+vote/`reveal`/`next` pattern. Before a player's round, no other projection,
+action label, message, history entry or bot input carries their text; the lie
+position appears only in that round's reveal. Typed text is validated in the
+engine (length, control/bidi characters, links, repeats) and lives only in
+match state. Both have bots that read only their own projection; no schema
+change.
 
 Adult editions are held back in the room layer, not the engine. The registry in
 `app/rooms/adult_content.py` says which game settings turn an adult edition on
