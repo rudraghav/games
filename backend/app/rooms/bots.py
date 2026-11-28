@@ -28,6 +28,10 @@ BOT_CATCH_GRACE_SECONDS = 3.0
 # after people have had a fair while to answer.
 QUIZ_ANSWER_SECONDS = (3.0, 9.0)
 QUIZ_REVEAL_SECONDS = 25.0
+# Trick games, as multiples of the base delay: (any bid or card, the lead after a
+# trick is taken). A bot plays at a table's pace and leaves each finished trick
+# up long enough for people to see who took it. A base of 0 stays 0.
+TRICK_PACE = {"twenty-nine": (1.75, 3.0)}
 # One name for each bot a full room can seat (19); the web mirrors this order.
 BOT_NAMES = (
     "Ada", "Bo", "Cleo", "Dax", "Eli", "Fern", "Gus", "Hana", "Ivo", "Juno",
@@ -159,4 +163,8 @@ def bot_delay(
         for option in view.actions
     ):
         delay = max(delay, BOT_CATCH_GRACE_SECONDS)
+    if view.game_id in TRICK_PACE and view.phase in ("bidding", "trump", "playing"):
+        each, after_trick = TRICK_PACE[view.game_id]
+        fresh = view.phase == "playing" and not view.detail.get("trick") and view.detail.get("tricks")
+        delay = max(delay, base * (after_trick if fresh else each))
     return delay

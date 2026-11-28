@@ -187,3 +187,18 @@ bounded by its own manifest. Raised where the engine and its content hold up:
 Everything else keeps its maximum: card games are bounded by their decks and
 hand sizes, boards by their pieces, and Word Agents, Flip 7, 6 nimmt!, Uno and
 Skyjo by their published player counts.
+
+## 29 — 29 November 2026 (server side)
+
+The Indian partnership trick-taking game, as an original implementation of a
+traditional, public-domain game: our own wording, no third-party art. A new
+`trick` family, because no existing family deals tricks.
+
+| Module | Seats | Included format | Owning rules |
+| --- | --- | --- | --- |
+| 29 | exactly 4 | 32 cards, J-9-A-10 high, 28 points; partners opposite; bids 16–28 with final passes and an all-pass redeal; a face-down trump card from the bidder's hand, revealed on request; the pair (±4 within 16–28); ±1 game point, match at ±6 or a short match at ±3 | [29](../backend/app/games/twenty_nine/README.md) |
+
+Double/redouble, the last-trick point, single hand and the seventh-card trump
+are documented later options. Backend rule, bot and HTTP tests are local; the
+web table, catalogue entry and browser evidence come later.
+

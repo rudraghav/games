@@ -10,6 +10,7 @@ from app.bots.context import BotDecision, Context
 from app.bots.modern import forget_plan, modern_action, observe_modern
 from app.bots.palace import palace_action
 from app.bots.parlour import parlour_action
+from app.bots.tricks import trick_action
 from app.bots.words import word_action
 from app.core.contracts import Action, GameView, LegalAction, RuleError
 
@@ -51,7 +52,7 @@ STEADY_ACTIONS = frozenset(
 SLIP_AVOIDS = STEADY_ACTIONS | {"fold", "all_in", "rearrange", "return_chip"}
 # These policies apply the level themselves (Quiz night: how often a bot knows the
 # answer), so the generic slip is not added on top.
-OWN_LEVEL_GAMES = frozenset({"quiz-night"})
+OWN_LEVEL_GAMES = frozenset({"quiz-night", "twenty-nine"})
 
 BOT_GAMES = frozenset(
     {
@@ -86,6 +87,7 @@ BOT_GAMES = frozenset(
         "bluff",
         "truth-or-dare",
         "quiz-night",
+        "twenty-nine",
     }
 )
 
@@ -161,6 +163,7 @@ def choose_action(
         or palace_action(ctx)
         or parlour_action(ctx)
         or word_action(ctx)
+        or trick_action(ctx)
     )
     if action is None:
         raise RuleError("This bot's game policy is unavailable.")
