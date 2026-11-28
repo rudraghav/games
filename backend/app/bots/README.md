@@ -39,7 +39,11 @@ option's minimum, as `Context.action` already does. When a Trio slip turns a
 different card, the bot's memory records the card it actually turned.
 
 Quiz night is the exception (`OWN_LEVEL_GAMES`): its policy applies the level
-itself, as how often the bot knows the answer, and no slip is added on top. The
+itself, as how often the bot knows the answer, and no slip is added on top.
+29 applies its own level too: easy and medium play a random legal card with
+the same chances (0.5, 0.18), but never slip a bid, the trump choice, an ask or
+the pair, so a lower level is weaker card play rather than reckless contracts
+(see below). The
 level reaches the policy as `Context.level`; every other policy ignores it.
 
 `test_bot_levels.py` checks that hard equals the level-free call for every game,
@@ -78,6 +82,7 @@ bound.
 | Bluff | Honest play of every card of the declared rank; an occasional one-card bluff; calls a claim that cannot be true, a play that empties a hand, or on a weighted doubt |
 | Truth or Dare | Weighted pick of truth, dare or burning building; mostly `done`; random fates. A table move, not a claim that a bot answered |
 | Quiz night | Looks the visible question up in the public printed pack and answers it right with its level's chance, otherwise a random wrong option |
+| 29 | Bids from its four cards' points, best suit and top trumps (a partner's bid only with a clearly better hand); hides that suit's lowest card as trump; counts every card played this deal from the public tricks to find top cards; follows cheaply, feeds a partner who is sure to win, asks for the trump when a valuable trick is going to the other side, draws trumps as a bidder, always declares the pair |
 
 The Gang scheduler must stop scheduling a chip-holding bot while a human is
 still choosing: the published basic game permits steals/returns, but an
@@ -245,3 +250,41 @@ with the shortest thinking time and waits only the gap since the last bot
 answer on that question, so a table of bots answers within about 9 seconds of
 the question rather than 9 seconds each. The first question of a match starts
 on the service's ordinary 0.8-second start delay.
+
+## 29
+
+`app/bots/tricks.py`. Everything comes from the bot's own `GameView`: its hand,
+the auction, the partner seating in `detail.teams`, every card played this
+deal (`detail.tricks`, `detail.trick`) and, for the bidder alone, its own
+face-down trump in `detail.concealed_trump`. No other hand, the deck or another
+bidder's hidden card is ever available; no memory is kept beyond the decision
+cursor.
+
+**Bidding.** From its four cards it picks its best suit (most cards, then
+strongest) and values the hand at 6 + its card points + 1.5 per card of that
+suit + 2 for its Jack + 1 for its Nine. It bids the minimum legal amount while
+that is within the value, and passes otherwise. Facing its own partner's high
+bid it needs 3 more. Measured over 60 all-bot matches, a bid of 16 is made
+about two times in three; about four deals in ten are passed out and redealt,
+which costs four moves.
+
+**Trump.** The best suit, hiding its lowest card (the hidden card cannot be
+played until the reveal).
+
+**Play.** It counts the cards it has not seen to know which of its cards are
+the top of their suit. Leading: as a bidder after the reveal it draws trumps
+with the top trump while any are out; otherwise it leads its top card of a side
+suit with the most points, else its cheapest side card. Following: with its
+partner winning it gives the most points (keeping trumps) when it plays last or
+the partner's card is safe after the reveal, else its cheapest card; with the
+other side winning it plays last the cheapest card that wins, earlier a top
+card that wins, or the cheapest winner when the trick holds two points or more,
+and otherwise its cheapest card. Void before the reveal, it asks (or, as
+bidder, reveals) when the other side is winning a trick worth a point (two for
+the defenders) or late in the deal. It always declares the pair when offered,
+and deals the next hand at the summary.
+
+**Pacing.** A bot bid or card waits 1.75 × `BOT_DELAY_SECONDS` (1.4 s), a lead
+after a finished trick 3 × (2.4 s) so people can see who took it, and the deal
+summary's `next_round` the standard 8 s (`TRICK_PACE` in `app/rooms/bots.py`).
+A base of 0 stays 0, so unpaced room tests are unaffected.

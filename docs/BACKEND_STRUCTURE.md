@@ -206,6 +206,14 @@ accuracy, and the scheduler spreads bot answers over a few seconds per
 question. The manifest allows 20 seats; room capacity limits are unchanged
 here. No schema change.
 
+29 (`trick`, 29 November 2026) is a four-seat partnership game. The saved
+state holds every hand, the undealt cards during the auction and the bidder's
+face-down trump card; a projection carries the viewer's own hand, the public
+tricks and, for the bidder alone, that hidden card until the reveal, when it
+returns to the bidder's hand and becomes public. Its bot reads its own view
+(counting cards from the public tricks), and `TRICK_PACE` in
+`app/rooms/bots.py` slows bot cards to a table pace. No schema change.
+
 Adult editions are held back in the room layer, not the engine. The registry in
 `app/rooms/adult_content.py` says which game settings turn an adult edition on
 and how to redact that game's projection. `room_view` sends a human member who

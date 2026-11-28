@@ -109,6 +109,11 @@ LABELS: dict[str, dict[str, str]] = {
     # the reveal; the table shows every pick once the answer is revealed.
     "quiz-night": {"answer": "Answered", "reveal": "Revealed the answer",
                    "next": "Moved to the next question"},
+    # Bids and the trick cards are public. The card set aside as trump, and every
+    # hand, never enter history: the trump is named only once it is revealed.
+    "twenty-nine": {"bid": "Bid", "skip": "Passed", "choose_trump": "Chose a trump",
+                    "play": "Played", "ask_trump": "Asked for the trump",
+                    "declare_pair": "Declared the pair", "next_round": "Dealt the next hand"},
 }
 # Allowlisted words for the labels above; nothing else from an action is copied.
 HOUSIE_PRIZES = {"early_five": "Early five", "top_line": "Top line", "middle_line": "Middle line",
@@ -118,12 +123,13 @@ BLUFF_RANKS = {"A": "Aces", "2": "Twos", "3": "Threes", "4": "Fours", "5": "Five
                "7": "Sevens", "8": "Eights", "9": "Nines", "10": "Tens", "J": "Jacks",
                "Q": "Queens", "K": "Kings"}
 PROMPT_KINDS = {"truth": "Chose truth", "dare": "Chose dare", "burning": "Chose burning building"}
+TRUMP_SUITS = {"♠": "Spades", "♥": "Hearts", "♦": "Diamonds", "♣": "Clubs"}
 # Games with no card faces at all: nothing is ever gathered into a move's cards.
 FACELESS_GAMES = {"party", "tarot", "housie", "liars-dice", "truth-or-dare", "quiz-night"}
 
 PRIVATE_CARD_MOVES = {
     ("deal", "settle_debt"), ("tarot", "pick"), ("six-nimmt", "select_number"),
-    ("gem-market", "reserve_blind"), ("sea-salt-paper", "steal"),
+    ("gem-market", "reserve_blind"), ("sea-salt-paper", "steal"), ("twenty-nine", "choose_trump"),
 }
 TARGET_MOVES = {
     "deal": {"play", "give", "settle_debt"}, "uno": {"play", "choose", "catch_uno"},
@@ -164,6 +170,14 @@ def _detail_cards(view: GameView) -> list[CardView]:
             cards = last_play.get("cards")
             if isinstance(cards, list):
                 raw.extend(cards)
+    if view.game_id == "twenty-nine":
+        # The trick just taken (its last card leaves the table at once) and the
+        # trump card once it is shown to everyone.
+        last_trick = view.detail.get("last_trick")
+        entries = last_trick.get("cards") if isinstance(last_trick, dict) else None
+        if isinstance(entries, list):
+            raw.extend(entry.get("card") for entry in entries if isinstance(entry, dict))
+        raw.append(view.detail.get("trump_card"))
     result = []
     for value in raw:
         try:
@@ -402,6 +416,30 @@ def public_move(
         elif kind == "call_bluff" and isinstance(reveal, dict) and all(
                 view.detail.get("reveal") == reveal for view in after_views.values()):
             label = "Called bluff and was wrong" if reveal.get("truthful") is True else "Called bluff and was right"
+    if group == "twenty-nine":
+        def agreed(key: str) -> Any:
+            value = after.detail.get(key)
+            return value if all(v.detail.get(key) == value for v in after_views.values()) else None
+        high, symbol, last = agreed("high_bid"), agreed("trump_suit"), agreed("last_trick")
+        if kind == "bid" and isinstance(high, dict) and high.get("player") == actor:
+            bid = high.get("amount")
+            if isinstance(bid, int) and not isinstance(bid, bool) and 16 <= bid <= 28:
+                label = f"Bid {bid}"
+        elif kind == "skip" and after.detail.get("deal") != before.detail.get("deal"):
+            label = "Passed, and the cards were dealt again"
+        elif kind == "ask_trump" and isinstance(symbol, str) and symbol in TRUMP_SUITS:
+            asked = "Revealed the trump" if before.detail.get("bidder") == actor else "Asked for the trump"
+            label = f"{asked}: {TRUMP_SUITS[symbol]}"
+        elif kind == "play":
+            # Only the card played: a deal that ends here may also turn the trump up.
+            cards = [card for card in cards if card.id == action.card]
+            count = len(cards) or None
+            if isinstance(last, dict) and last != before.detail.get("last_trick"):
+                winner = last.get("winner")
+                if winner == actor:
+                    label = "Played and won the trick"
+                elif isinstance(winner, str) and winner in before_views:
+                    label, targets = "Played; the trick went to", [winner]
     if group == "truth-or-dare" and kind == "pick" and action.choice in PROMPT_KINDS:
         label = PROMPT_KINDS[action.choice]
     if group == "word-agents" and kind == "clue":

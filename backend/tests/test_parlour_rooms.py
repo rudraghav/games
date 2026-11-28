@@ -427,3 +427,49 @@ def test_a_housie_bot_claims_before_the_next_number_is_called(client, monkeypatc
     assert all(prize["winners"][0] == bot for prize in state["prizes"].values())
     assert all(prize["winners"] == [bot] for key, prize in state["prizes"].items()
                if key != "full_house")
+
+
+TWENTY_NINE_LABELS = ("Bid ", "Passed", "Chose a trump", "Played", "Asked for the trump: ",
+                      "Revealed the trump: ", "Declared the pair", "Dealt the next hand")
+
+
+def test_one_person_plays_29_with_three_bots_and_never_sees_another_hand(client, monkeypatch):
+    unpaced(monkeypatch)
+    room, host = open_room(client, "twenty-nine", 4, bots=3)
+    room = begin(client, room, host)
+    human = room["owner_id"]
+    memory = {"seed": 1}
+    human_moves = bot_moves = hidden_seen = 0
+    for _ in range(4000):
+        if room["status"] == "finished":
+            break
+        state, text = saved_state(room), json.dumps(room)
+        assert '"deck"' not in text and '"seed"' not in text and '"concealed"' not in text
+        others = [card for player, cards in state["hands"].items() if player != human for card in cards]
+        public_trump = state["revealed"] or state["phase"] in ("scored", "finished")
+        visible = {state["trump_card"]} if public_trump else set()
+        assert not [card for card in others if card not in visible and json.dumps(card) in text]
+        if state["concealed"] and not public_trump and state["bidder"] != human:
+            hidden_seen += 1
+            assert json.dumps(state["concealed"]) not in text
+        if room["bot_pending"]:
+            response = drive(client, room, host)
+            bot_moves += 1
+        else:
+            decision = choose_action(GameView.model_validate(room["game"]), human, memory)
+            memory = decision.memory
+            response = move(client, room, host, decision.action.model_dump())
+            human_moves += 1
+        assert response.status_code == 200, response.text
+        room = response.json()
+    state = saved_state(room)
+    assert room["status"] == "finished" and room["game"]["phase"] == "finished"
+    assert human_moves and bot_moves and hidden_seen
+    assert abs(max(state["game_points"], key=abs)) == 6
+    assert sorted(room["game"]["winners"]) == sorted(state["winners"]) and len(state["winners"]) == 2
+    told = labels(room)
+    assert told and all(label.startswith(TWENTY_NINE_LABELS) for label in told)
+    assert any(label.startswith("Bid ") for label in told) and "Chose a trump" in told
+    with sessions()() as db:
+        bots = db.get(Match, room["match_id"]).bot_memory
+    assert len(bots) == 3 and all(len(json.dumps(value)) <= 16384 for value in bots.values())
