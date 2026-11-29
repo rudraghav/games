@@ -53,9 +53,9 @@ Code: `apps/web/src/features/lounge/world/` (see its README section). Route `app
 
 | | |
 | --- | --- |
-| Camera | perspective, tilted 55°, 32° field of view; zoom in pixels per unit from 8 (the whole salon fits across a 390px phone; narrower phones follow you) to 110 |
+| Camera | perspective, 32° field of view, tilted 55° in the room and easing to 70° at the far level; on portrait phones the view turns a quarter (east up), so the salon's long side runs up the screen, and the minimap turns with it. Zooming out stops where the whole salon fits the safe area (at most 26 pixels per unit, at least 8); zooming in stops at 110. At every level the camera keeps your circle inside the safe area |
 | Default zoom | 60 on screens from 900px; width / 8 (42–54) on phones: a medallion is 49px on a 390px phone, 60px on a desktop |
-| Zoom levels | far below 28 (dots, crowd counts from 4 people within 26px, "3 of 6" table blocks, no minimap), room 28–80, close from 80 (larger medallions, every name, Seated badges, host and game) |
+| Zoom levels | far below 28 (dots, crowd counts from 4 people within 34px, "3 of 6" table blocks, no minimap), room 28–80, close from 80 (larger medallions, every name, Seated badges, host and game) |
 | People | medallions 1 unit across, leaning back 33° on a 0.08-unit base, contact shadow |
 | Walking | 3.2 units a second; acceleration 11, deceleration 16; turn damping 10; lean up to 6°, a 0.06-unit bob; personal space 1.1 units |
 | Seats (magnet) | capture within 1.2 units below 1.1 units a second; pull closes the gap at rate 7; release after 150 ms of input over 0.35 pushing away; release radius 1.7, and the anchor just left can't recapture until you are past it |
@@ -65,7 +65,7 @@ Code: `apps/web/src/features/lounge/world/` (see its README section). Route `app
 | Joystick | appears under the thumb on press-and-drag; 104px base, 48px knob, 12% dead zone |
 | Look-ahead | up to 1.4 units in the walking direction, eased back when you stop; none under reduced motion |
 | Haptics | 12 ms on a snap, 8 ms on release, 10-60-10 when the Join chip appears; the same event for the same anchor at most once in 600 ms; on by default on touch devices only, never under reduced motion unless chosen; a click sound, off by default |
-| Labels | at most 6 bubbles; tags 6px apart; you, then the selected or speaking person, then people within 4 units, then tables; busy tables (3 or more seated) get one group label |
+| Labels | at most 6 bubbles; tags 6px apart; people's circles are obstacles no label may cover (a person's own tag excepted); you, then the selected or speaking person, then people within 4 units, then crowd counts, then tables; a table label tries below its table, then above, then its sides, before it is dropped; busy tables (3 or more seated) get one group label; the toast and the off-screen chip share one lane (the chip waits while a toast shows) |
 | Frame governor | starts at the pixel ratio (at most 2); a 2-second window with a 95th-percentile frame over 20 ms steps down by 0.5, never up; at 1×, 5 seconds under 20 fps falls back to the list |
 
 ### Measured (29 November 2026)

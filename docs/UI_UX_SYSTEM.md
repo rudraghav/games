@@ -813,8 +813,9 @@ Code: `apps/web/src/features/lounge/world/`; design and measurements: `docs/LOUN
 - **The map's chrome.** A slim bar (back, the zone's name and how many are here, Quick join,
   Map/List, Settings); below 600px the back, Quick join and view toggle are icons with names.
   On the map, screen-edge UI keeps 16px from the edges and 8px between groups, inside
-  `env(safe-area-inset-*)`. Zoom is a vertical pair on the right edge with **Fit** between
-  (44px each). The minimap sits top-left, open on wide screens and a 44px button on phones,
+  `env(safe-area-inset-*)`. Zoom is a vertical group on the right edge with **Fit** between
+  (44px each); on portrait phones it is a row along the top, and the view turns a quarter so
+  the salon's long side runs up the screen. The minimap sits top-left, open on wide screens and a 44px button on phones,
   and is hidden at the far zoom level. The camera keeps your circle in the area above the
   dock and clear of the controls.
 - **Contextual chips.** One row above the chat box, the likeliest action filled: seated at
@@ -827,8 +828,10 @@ Code: `apps/web/src/features/lounge/world/`; design and measurements: `docs/LOUN
   and a busy dot), Room (the default: medallions, tags for you, the selected person, whoever
   is speaking and people within 4 units, table labels, chips) and Close (larger medallions,
   every name, a Seated badge, table details). The level is said in words (a polite live
-  region and a short toast). Tags never overlap: you first, then the nearest people, then
-  tables, 6px apart; the rest are dropped. Busy tables carry one label ("Kofi, Nia and 3
+  region and a short toast, which shares one lane with the off-screen chip). Labels never
+  overlap each other or anyone's circle: you first, then the nearest people, then crowd
+  counts, then tables, 6px apart; a table label moves above or beside its table before it
+  is dropped. Busy tables carry one label ("Kofi, Nia and 3
   more") instead of a tag per sitter.
 - **Words, not colour alone.** A busy table says its seats in words beside the dot; muted,
   blocked and seated states are written; the self tag reads "You".

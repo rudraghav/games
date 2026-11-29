@@ -77,8 +77,57 @@ export interface Framing {
 }
 
 /**
+ * How the camera looks at the floor: `tilt` from the horizontal and `yaw` around the vertical.
+ * Yaw 0 puts north (−z) up the screen; on a portrait phone the lounge turns the view a quarter
+ * (`PORTRAIT_YAW`) so the salon's long side (x) runs up the screen, with east up.
+ */
+export interface View {
+  tilt: number;
+  yaw: number;
+}
+
+export const PORTRAIT_YAW = -Math.PI / 2;
+export const flatView: View = { tilt: CAMERA_TILT, yaw: 0 };
+
+/** Turn the view a quarter on a portrait screen narrower than a tablet. */
+export function yawFor(width: number, height: number) {
+  return width < 700 && height > width ? PORTRAIT_YAW : 0;
+}
+
+/**
+ * The camera tilts a little further down as you zoom out, so the far level reads as a map
+ * (and the whole salon fills more of a tall phone): 55° in the room, 70° at the far level.
+ */
+export function tiltFor(ppu: number, reducedMotion = false) {
+  const far = reducedMotion ? (levelOf(ppu) === 'far' ? 1 : 0) : 1 - levelBlend(ppu).room;
+  return CAMERA_TILT + far * (FAR_TILT - CAMERA_TILT);
+}
+
+/** The world directions of screen right and screen down for a view. */
+export function screenAxes(yaw: number) {
+  return {
+    right: { x: Math.cos(yaw), z: -Math.sin(yaw) },
+    down: { x: Math.sin(yaw), z: Math.cos(yaw) },
+  };
+}
+
+/** A screen-space direction (right, down) as a world direction for this yaw. */
+export function screenToWorld(vector: { x: number; z: number }, yaw: number): Point {
+  const { right, down } = screenAxes(yaw);
+  return { x: right.x * vector.x + down.x * vector.z, z: right.z * vector.x + down.z * vector.z };
+}
+
+/** A world rectangle's size on screen in world units (across, and down before foreshortening). */
+function screenExtent(focus: Rect, yaw: number) {
+  const width = Math.max(0.5, focus.maxX - focus.minX);
+  const depth = Math.max(0.5, focus.maxZ - focus.minZ);
+  const turned = Math.abs(Math.sin(yaw)) > 0.5;
+  return turned ? { across: depth, down: width } : { across: width, down: depth };
+}
+
+/**
  * Frame `focus` (a world rectangle) inside the safe area left by `insets`: the zoom that fits
- * it (never below `minimum`, never above the default), and a target shifted so the focus's
+ * it (never below `minimum`, never above `maximum`), and a target shifted so the focus's
  * centre sits at the safe area's centre rather than the screen's. Depth on screen is
  * foreshortened by the tilt; `margin` leaves room for perspective.
  */
@@ -86,16 +135,17 @@ export function fitToInsets(
   viewport: { width: number; height: number },
   insets: Insets,
   focus: Rect,
-  options: { minimum: number; maximum: number; margin?: number },
+  options: { minimum: number; maximum: number; margin?: number; view?: View },
 ): Framing {
+  const view = options.view ?? flatView;
   const margin = options.margin ?? 0.9;
   const safeWidth = Math.max(1, viewport.width - insets.left - insets.right);
   const safeHeight = Math.max(1, viewport.height - insets.top - insets.bottom);
-  const width = Math.max(0.5, focus.maxX - focus.minX);
-  const depth = Math.max(0.5, focus.maxZ - focus.minZ) * Math.sin(CAMERA_TILT);
-  const fits = Math.min((safeWidth * margin) / width, (safeHeight * margin) / depth);
+  const extent = screenExtent(focus, view.yaw);
+  const fits = Math.min((safeWidth * margin) / extent.across, (safeHeight * margin) / (extent.down * Math.sin(view.tilt)));
   const ppu = clampZoom(Math.max(options.minimum, Math.min(options.maximum, fits)));
-  return { ppu, target: safeCentreTarget(viewport, insets, { x: (focus.minX + focus.maxX) / 2, z: (focus.minZ + focus.maxZ) / 2 }, ppu) };
+  const centre = { x: (focus.minX + focus.maxX) / 2, z: (focus.minZ + focus.maxZ) / 2 };
+  return { ppu, target: safeCentreTarget(viewport, insets, centre, ppu, view) };
 }
 
 /** The camera target that puts world point `at` at the centre of the safe area. */
@@ -104,25 +154,72 @@ export function safeCentreTarget(
   insets: Insets,
   at: Point,
   ppu: number,
+  view: View = flatView,
 ): Point {
   const dx = (insets.left - insets.right) / 2;
   const dy = (insets.top - insets.bottom) / 2;
-  // A point `dx` right of the screen centre is `dx / ppu` world units east of the target.
-  return { x: at.x - dx / ppu, z: at.z - dy / (ppu * Math.sin(CAMERA_TILT)) };
+  const shift = fromScreen({ x: dx, y: dy }, ppu, view);
+  return { x: at.x - shift.x, z: at.z - shift.z };
+}
+
+/** A screen offset in pixels (right, down) as a world offset at the camera's target. */
+export function fromScreen(offset: { x: number; y: number }, ppu: number, view: View = flatView): Point {
+  return screenToWorld({ x: offset.x / ppu, z: offset.y / (ppu * Math.sin(view.tilt)) }, view.yaw);
 }
 
 /**
  * Zoom around a screen point: the world point under the cursor or pinch stays put. `offset`
  * is that point's distance from the screen centre in pixels; returns the camera target's shift.
  */
-export function zoomAround(offset: { x: number; y: number }, from: number, to: number): Point {
-  const k = 1 / from - 1 / to;
-  return { x: offset.x * k, z: (offset.y * k) / Math.sin(CAMERA_TILT) };
+export function zoomAround(offset: { x: number; y: number }, from: number, to: number, view: View = flatView): Point {
+  const before = fromScreen(offset, from, view);
+  const after = fromScreen(offset, to, view);
+  return { x: before.x - after.x, z: before.z - after.z };
 }
 
 /** Where a world point lands on screen in the flat approximation, relative to the centre. */
-export function toScreenOffset(point: Point, target: Point, ppu: number) {
-  return { x: (point.x - target.x) * ppu, y: (point.z - target.z) * ppu * Math.sin(CAMERA_TILT) };
+export function toScreenOffset(point: Point, target: Point, ppu: number, view: View = flatView) {
+  const { right, down } = screenAxes(view.yaw);
+  const dx = point.x - target.x;
+  const dz = point.z - target.z;
+  return { x: (dx * right.x + dz * right.z) * ppu, y: (dx * down.x + dz * down.z) * ppu * Math.sin(view.tilt) };
+}
+
+/** The far level's camera tilt (see `tiltFor`). */
+export const FAR_TILT = (70 * Math.PI) / 180;
+
+/**
+ * How far out zooming goes: where the whole zone just fits the safe area (so on a portrait
+ * phone, turned a quarter, it fills most of the height), never below `ZOOM_MIN` and always
+ * inside the far level.
+ */
+export function farFloor(viewport: { width: number; height: number }, insets: Insets, zone: Rect, yaw: number) {
+  const fit = fitToInsets(viewport, insets, zone, { minimum: ZOOM_MIN, maximum: ZOOM_MAX, margin: 0.96, view: { tilt: FAR_TILT, yaw } });
+  return Math.max(ZOOM_MIN, Math.min(FAR_BELOW - 2, fit.ppu));
+}
+
+/**
+ * Keep a world point (your circle) inside the safe area: the smallest shift of the camera
+ * target that brings it inside, `radius` pixels clear of every edge.
+ */
+export function keepInSafeArea(
+  viewport: { width: number; height: number },
+  insets: Insets,
+  point: Point,
+  target: Point,
+  ppu: number,
+  radius: number,
+  view: View = flatView,
+): Point {
+  const at = toScreenOffset(point, target, ppu, view);
+  const left = insets.left - viewport.width / 2 + radius;
+  const right = viewport.width / 2 - insets.right - radius;
+  const top = insets.top - viewport.height / 2 + radius;
+  const bottom = viewport.height / 2 - insets.bottom - radius;
+  const clamp = (value: number, low: number, high: number) => (low > high ? (low + high) / 2 : Math.min(high, Math.max(low, value)));
+  const wanted = { x: clamp(at.x, left, right), y: clamp(at.y, top, bottom) };
+  const shift = fromScreen({ x: at.x - wanted.x, y: at.y - wanted.y }, ppu, view);
+  return { x: target.x + shift.x, z: target.z + shift.z };
 }
 
 /**

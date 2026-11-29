@@ -22,20 +22,12 @@ const baselineFile = path.join(root, 'scripts/lounge-budget-baseline.json');
 const LOUNGE_LIMIT = 260 * 1024;
 const TEXTURE_LIMIT = 1024 * 1024;
 /**
- * Growth allowed over the baseline, in gzip bytes. Pages that render the room carry the
- * host's new tools (listing, People, Banned) and the toolbar's lounge link; the home page
- * carries its menu entry. Every other page gets 1 KB for Turbopack re-splitting shared
- * chunks when routes change (measured: up to 0.9 KB), and none may load lounge code.
+ * Growth allowed over the baseline (main at ee28ca4), in gzip bytes: 2 KB for any route. That
+ * covers Turbopack re-splitting shared chunks when routes change (measured up to 0.9 KB) and
+ * the small entry points (the home menu's Lounge item, the room toolbar's link and listing
+ * switch; the host's people tools load on demand). Anything more is real growth and fails.
  */
-const ROOM = 3072;
-const ALLOWANCE = {
-  '/': 2048,
-  '/games/[gameId]/rooms/[id]': ROOM,
-  '/games/[gameId]/play/[id]': ROOM,
-  '/games/tarot/play/[id]': ROOM,
-  '/rooms/[id]': ROOM,
-  default: 1024,
-};
+const ALLOWANCE = { default: 2048 };
 // Text only lounge-specific code contains: the scene, the lounge UI, three.js's renderer.
 const MARKERS = ['lounge-canvas', 'Setting out the cushions', 'WebGLRenderer', 'Persian salon as a list'];
 

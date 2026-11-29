@@ -202,10 +202,12 @@ test('two people see each other move; bubbles reach only those near; a block hid
   } else {
     await walk(ben, 'ArrowLeft', 900);
   }
+  // (On a portrait phone the view is turned a quarter, so screen-left is not west: measure
+  // how far Ben went, not which way.)
   await expect
     .poll(async () => {
       const now = await world<Point>(ada, `lounge.world.peers.get(${JSON.stringify(ben.id)}).track.latest`);
-      return before.x - now.x;
+      return Math.hypot(before.x - now.x, before.z - now.z);
     }, { timeout: 15000 })
     .toBeGreaterThan(0.8);
   // Near: Ben's bubble reaches Ada (it went through the server's say, relayed locally).
@@ -385,6 +387,11 @@ test('zoom levels: buttons and keys change the level and its words; far shows co
   await enter(ada, `${MAP}&demo=40`);
   const level = ada.page.locator('#lounge-zoom-level');
   await expect(level).toHaveText('Room view');
+  // Gather five of the measuring crowd in the middle of the runner: a crowd to count.
+  await ada.page.evaluate(() => {
+    const demo = (window as unknown as { __lounge: { world: { demo: { walkers: { x: number; z: number; state: string; path: unknown[]; timer: number }[] } } } }).__lounge.world.demo;
+    for (const walker of demo.walkers.slice(0, 5)) Object.assign(walker, { x: -2 + Math.random() * 0.4, z: 0.5, state: 'idle', path: [], timer: 600 });
+  });
   for (let press = 0; press < 10; press += 1) await ada.page.getByRole('button', { name: 'Zoom out' }).click();
   await expect(level).toHaveText('Zoomed out: whole salon');
   // Far: no names, crowds as counts, no minimap.
@@ -480,4 +487,153 @@ test('the default view keeps you clear of every control, at every size, with med
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), label).toBe(true);
     await context.close();
   }
+});
+
+type Box = { left: number; top: number; right: number; bottom: number };
+const overlap = (a: Box, b: Box, slack = 1) =>
+  a.left < b.right - slack && b.left < a.right - slack && a.top < b.bottom - slack && b.top < a.bottom - slack;
+
+/** Everything the layout checks need from one frame: labels, circles, insets and controls. */
+async function layout(page: Page) {
+  return page.evaluate(() => {
+    const lounge = (window as unknown as { __lounge: { circles: (Box & { id: string })[]; insets: { top: number; right: number; bottom: number; left: number }; world: { selfId: string } } }).__lounge;
+    const map = document.querySelector('.lounge-map')!.getBoundingClientRect();
+    const rect = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      return { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+    };
+    const shown = (selector: string) =>
+      [...document.querySelectorAll(selector)]
+        .filter((element) => (element as HTMLElement).dataset.shown === 'true' && getComputedStyle(element).visibility !== 'hidden')
+        .map((element) => ({ kind: selector, person: (element as HTMLElement).dataset.person ?? null, ...rect(element) }));
+    const controls = ['.lounge-dock', '.lounge-zoom', '.lounge-minimap', '.lounge-minimap-toggle']
+      .flatMap((selector) => [...document.querySelectorAll(selector)].map(rect));
+    return {
+      map: { left: map.left, top: map.top, right: map.right, bottom: map.bottom },
+      insets: lounge.insets,
+      selfId: lounge.world.selfId,
+      circles: lounge.circles.map((circle) => ({ id: circle.id, left: circle.left + map.left, right: circle.right + map.left, top: circle.top + map.top, bottom: circle.bottom + map.top })),
+      labels: [...shown('.lounge-tag'), ...shown('.lounge-table-label'), ...shown('.lounge-cluster')],
+      controls,
+    };
+  });
+}
+
+async function level(page: Page) {
+  return page.locator('#lounge-zoom-level').textContent();
+}
+
+/** Zoom out to the floor (the whole salon), or in to the close level. */
+async function zoomTo(page: Page, where: 'far' | 'close') {
+  const name = where === 'far' ? 'Zoom out' : 'Zoom in';
+  const words = where === 'far' ? 'Zoomed out: whole salon' : 'Zoomed in: close up';
+  for (let press = 0; press < 12 && (await level(page)) !== words; press += 1) await page.getByRole('button', { name }).click();
+  if (where === 'far') for (let press = 0; press < 4; press += 1) await page.getByRole('button', { name }).click();
+  await expect(page.locator('#lounge-zoom-level')).toHaveText(words);
+  await page.waitForTimeout(1300);
+}
+
+test('your circle stays inside the safe area at every level, after zooming and Fit', async ({ browser }) => {
+  const ada = await person(browser, 'Ada');
+  await enter(ada, `${MAP}&demo=20`);
+  const check = async (label: string) => {
+    const frame = await layout(ada.page);
+    const self = frame.circles.find((circle) => circle.id === frame.selfId)!;
+    expect(self, label).toBeTruthy();
+    expect(self.left, label).toBeGreaterThanOrEqual(frame.map.left + frame.insets.left - 1);
+    expect(self.right, label).toBeLessThanOrEqual(frame.map.right - frame.insets.right + 1);
+    expect(self.top, label).toBeGreaterThanOrEqual(frame.map.top + frame.insets.top - 1);
+    expect(self.bottom, label).toBeLessThanOrEqual(frame.map.bottom - frame.insets.bottom + 1);
+    for (const control of frame.controls) expect(overlap(self, control), `${label}: under a control`).toBe(false);
+  };
+  await ada.page.waitForTimeout(1200);
+  await check('room, after entering');
+  await zoomTo(ada.page, 'far');
+  await check('far');
+  await ada.page.getByRole('button', { name: 'Fit: back to the default view' }).click();
+  await ada.page.waitForTimeout(1300);
+  await check('room, after Fit');
+  await zoomTo(ada.page, 'close');
+  await check('close');
+  await close(ada);
+});
+
+test('toasts and the edge chip never overlap', async ({ browser }) => {
+  const ada = await person(browser, 'Ada');
+  await enter(ada, `${MAP}&demo=40`);
+  for (let press = 0; press < 5; press += 1) {
+    await ada.page.getByRole('button', { name: 'Zoom in' }).click();
+    const both = await ada.page.evaluate(() => {
+      const toast = document.querySelector('.lounge-toast');
+      const edge = document.querySelector('.lounge-edge');
+      const visible = (element: Element | null) => Boolean(element && getComputedStyle(element).visibility !== 'hidden' && (element as HTMLElement).dataset.shown !== 'false');
+      const box = (element: Element) => element.getBoundingClientRect().toJSON();
+      return visible(toast) && visible(edge) ? [box(toast!), box(edge!)] : null;
+    });
+    if (both) expect(overlap(both[0], both[1], 0)).toBe(false);
+  }
+  await close(ada);
+});
+
+test('labels and crowd counts never cover a person or each other, in the room and far out', async ({ browser }) => {
+  const host = await person(browser, 'Hana', { linked: true });
+  const listed = await listRoom(host);
+  const ada = await person(browser, 'Ada');
+  await enter(ada, `${MAP}&demo=40`);
+  const check = async (label: string) => {
+    for (let sample = 0; sample < 3; sample += 1) {
+      await ada.page.waitForTimeout(400);
+      const frame = await layout(ada.page);
+      for (const [index, one] of frame.labels.entries()) {
+        for (const other of frame.labels.slice(index + 1)) expect(overlap(one, other), `${label}: two labels overlap`).toBe(false);
+        for (const circle of frame.circles) {
+          if (one.person && one.person === circle.id) continue;
+          expect(overlap(one, circle), `${label}: ${one.kind} covers ${circle.id}`).toBe(false);
+        }
+      }
+    }
+  };
+  await expect.poll(() => world<number>(ada, 'lounge.world.rooms.length'), { timeout: 20000 }).toBeGreaterThan(0);
+  await ada.page.waitForTimeout(1000);
+  await check('room');
+  await zoomTo(ada.page, 'far');
+  await check('far');
+  await api(host.page, `rooms/${listed.id}/listing`, 'POST', { listed: false });
+  await close(ada, host);
+});
+
+test('zoomed out on a portrait phone, the salon fills most of the safe area’s height', async ({ browser }) => {
+  test.skip(test.info().project.name !== 'desktop', 'The size is set explicitly; one project covers it.');
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  const page = await context.newPage();
+  await page.request.post('/api/dev-session');
+  await page.request.fetch('/api/backend/v1/profile', { method: 'PUT', data: { name: 'Tall', avatar: 1 } });
+  const who = { context, page, id: '', name: 'Tall' } as Person;
+  await enter(who);
+  await zoomTo(page, 'far');
+  const span = await page.evaluate(() => {
+    const lounge = (window as unknown as { __lounge: { project: (x: number, y: number, z: number) => { x: number; y: number }; insets: { top: number; bottom: number; left: number; right: number }; world: { zone: { bounds: { minX: number; maxX: number; minZ: number; maxZ: number } } } } }).__lounge;
+    const { bounds } = lounge.world.zone;
+    const corners = [
+      [bounds.minX, bounds.minZ],
+      [bounds.minX, bounds.maxZ],
+      [bounds.maxX, bounds.minZ],
+      [bounds.maxX, bounds.maxZ],
+    ].map(([x, z]) => lounge.project(x, 0, z));
+    const map = document.querySelector('.lounge-map')!.getBoundingClientRect();
+    const ys = corners.map((corner) => corner.y);
+    const xs = corners.map((corner) => corner.x);
+    return {
+      height: Math.max(...ys) - Math.min(...ys),
+      width: Math.max(...xs) - Math.min(...xs),
+      left: Math.min(...xs),
+      right: Math.max(...xs),
+      safeHeight: map.height - lounge.insets.top - lounge.insets.bottom,
+      mapWidth: map.width,
+    };
+  });
+  expect(span.height / span.safeHeight).toBeGreaterThanOrEqual(0.7);
+  expect(span.left).toBeGreaterThanOrEqual(0);
+  expect(span.right).toBeLessThanOrEqual(span.mapWidth);
+  await context.close();
 });

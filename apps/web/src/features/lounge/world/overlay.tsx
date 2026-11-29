@@ -55,6 +55,7 @@ export const WorldOverlay = memo(function WorldOverlay({
           key={person.id}
           ref={register(registry.tags, person.id)}
           className="lounge-tag"
+          data-person={person.id}
           data-self={person.self || undefined}
           data-shown="false"
         >

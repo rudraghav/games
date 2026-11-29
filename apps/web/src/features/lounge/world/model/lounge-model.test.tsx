@@ -14,8 +14,16 @@ import {
   safeCentreTarget,
   toScreenOffset,
   zoomAround,
+  FAR_TILT,
+  PORTRAIT_YAW,
+  farFloor,
+  fromScreen,
+  keepInSafeArea,
+  screenToWorld,
+  tiltFor,
+  yawFor,
 } from './camera';
-import { TAG_GAP, declutter } from './declutter';
+import { TAG_GAP, declutter, place } from './declutter';
 import { FrameGovernor, percentile, startingRatio } from './frame-governor';
 import { HapticTrigger, PATTERNS, defaultSettings } from './haptics';
 import { PERSON_DIAMETER, SEAT_DISTANCE, anchorAt, salon, spotAt } from './layout';
@@ -502,5 +510,73 @@ describe('the frame governor', () => {
     expect(run(10, 400)).toEqual([]);
     expect(governor.ratio).toBe(1);
     expect(run(60, 120)).toContain('slow');
+  });
+});
+
+describe('layout faults: views, labels and the far level', () => {
+  it('turns the view a quarter on portrait phones only, with east up and screen input following', () => {
+    expect(yawFor(390, 844)).toBe(PORTRAIT_YAW);
+    expect(yawFor(320, 568)).toBe(PORTRAIT_YAW);
+    expect(yawFor(844, 390)).toBe(0);
+    expect(yawFor(768, 1024)).toBe(0);
+    const up = screenToWorld({ x: 0, z: -1 }, PORTRAIT_YAW);
+    expect(up.x).toBeCloseTo(1);
+    expect(up.z).toBeCloseTo(0);
+    expect(screenToWorld({ x: 1, z: 0 }, PORTRAIT_YAW).z).toBeCloseTo(1);
+    const view = { tilt: 1, yaw: PORTRAIT_YAW };
+    const back = fromScreen(toScreenOffset({ x: 3, z: 2 }, { x: 0, z: 0 }, 40, view), 40, view);
+    expect(back.x).toBeCloseTo(3);
+    expect(back.z).toBeCloseTo(2);
+    expect(tiltFor(60)).toBeCloseTo(CAMERA_TILT);
+    expect(tiltFor(9)).toBeCloseTo(FAR_TILT);
+    expect(tiltFor(9, true)).toBeCloseTo(FAR_TILT);
+  });
+
+  it('keeps your circle inside the safe area at any zoom, whatever the framing offset', () => {
+    const viewport = { width: 390, height: 780 };
+    const insets = { top: 68, right: 16, bottom: 160, left: 16 };
+    const self = { x: 10, z: 0 };
+    const radius = 30;
+    for (const ppu of [10, 49, 100])
+      for (const yaw of [0, PORTRAIT_YAW]) {
+        const view = { tilt: CAMERA_TILT, yaw };
+        const target = keepInSafeArea(viewport, insets, self, { x: -20, z: 30 }, ppu, radius, view);
+        const at = toScreenOffset(self, target, ppu, view);
+        expect(at.x + 195 - radius).toBeGreaterThanOrEqual(insets.left - 1e-6);
+        expect(at.x + 195 + radius).toBeLessThanOrEqual(390 - insets.right + 1e-6);
+        expect(at.y + 390 - radius).toBeGreaterThanOrEqual(insets.top - 1e-6);
+        expect(at.y + 390 + radius).toBeLessThanOrEqual(780 - insets.bottom + 1e-6);
+      }
+  });
+
+  it('zooms out only as far as the whole zone fits, filling a portrait phone’s height', () => {
+    const viewport = { width: 390, height: 784 };
+    const insets = { top: 68, right: 16, bottom: 84, left: 16 };
+    const ppu = farFloor(viewport, insets, salon.bounds, PORTRAIT_YAW);
+    expect(levelOf(ppu)).toBe('far');
+    const tall = (salon.bounds.maxX - salon.bounds.minX) * Math.sin(FAR_TILT) * ppu;
+    expect(tall / (784 - 68 - 84)).toBeGreaterThanOrEqual(0.7);
+    expect((salon.bounds.maxZ - salon.bounds.minZ) * ppu).toBeLessThanOrEqual(390 - 32);
+    expect(levelOf(farFloor({ width: 1440, height: 840 }, { top: 16, right: 68, bottom: 84, left: 16 }, salon.bounds, 0))).toBe('far');
+  });
+
+  it('moves a table label before it covers a person, and keeps clusters and labels apart', () => {
+    const circle = { id: 'circle:ada', x: 100, y: 200, width: 50, height: 56, priority: -100, fixed: true };
+    const label = { id: 'table:t3', x: 100, y: 200, width: 120, height: 30, priority: 30, alternatives: [{ x: 100, y: 120 }] };
+    const chosen = place(
+      [
+        circle,
+        label,
+        { id: 'ada', x: 100, y: 245, width: 60, height: 26, priority: 10, ignore: 'circle:ada' },
+        { id: 'cluster:x', x: 100, y: 122, width: 48, height: 48, priority: 20 },
+      ],
+      10,
+    );
+    expect(chosen.get('ada')).toEqual({ x: 100, y: 245 }); // Its own circle doesn't block it.
+    expect(chosen.has('cluster:x')).toBe(true);
+    expect(chosen.has('table:t3')).toBe(false); // Both of its places are taken: dropped, never overlapping.
+    const free = place([circle, label], 10);
+    expect(free.get('table:t3')).toEqual({ x: 100, y: 120 });
+    expect(free.has('circle:ada')).toBe(false); // Obstacles are not labels.
   });
 });

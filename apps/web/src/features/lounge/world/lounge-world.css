@@ -690,6 +690,26 @@
       padding-inline: var(--space-3);
     }
   }
+  /* Toasts and the edge chip share the top lane: while a toast shows, the chip waits. */
+  .lounge-map[data-toast='true'] .lounge-edge[data-shown='true'] {
+    opacity: 0;
+    visibility: hidden;
+  }
+  .lounge-minimap[data-rotated] {
+    width: 148px;
+  }
+  /* Portrait phones: the view turns a quarter (the salon's long side runs up the screen) and
+     the zoom controls become a row along the top, so the map has the full width. */
+  @media (max-width: 699px) and (orientation: portrait) {
+    .lounge-zoom {
+      top: var(--space-4);
+      flex-direction: row;
+      transform: none;
+    }
+    .lounge-toast {
+      top: calc(var(--space-4) + 44px + var(--space-2));
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     .lounge-tag,
     .lounge-table-label,

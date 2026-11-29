@@ -12,21 +12,46 @@ export interface TagBox {
 /** Tags and labels keep at least this many pixels between each other. */
 export const TAG_GAP = 6;
 
+export interface Placement extends TagBox {
+  /** Other centres to try, in order, when the first would overlap (a table label above its
+   * table, or on its far side). */
+  alternatives?: { x: number; y: number }[];
+  /** Always there and never moved: a person's circle, which labels must keep clear of. */
+  fixed?: boolean;
+  /** A fixed box this label may touch (a person's own circle, for their own tag). */
+  ignore?: string;
+}
+
+function overlaps(a: TagBox, b: TagBox, gap: number) {
+  return Math.abs(a.x - b.x) * 2 < a.width + b.width + gap * 2 && Math.abs(a.y - b.y) * 2 < a.height + b.height + gap * 2;
+}
+
+/**
+ * Where each label goes: fixed boxes (people's circles) first, then labels by priority, each at
+ * the first of its positions that keeps `gap` pixels from everything already placed; a label
+ * with no free position is dropped, as are any past `max`. Returns the chosen centres by id.
+ */
+export function place(boxes: readonly Placement[], max: number, gap = TAG_GAP) {
+  const placed: Placement[] = boxes.filter((box) => box.fixed);
+  const chosen = new Map<string, { x: number; y: number }>();
+  const ordered = boxes.filter((box) => !box.fixed).sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id));
+  for (const box of ordered) {
+    if (chosen.size >= max) break;
+    for (const at of [{ x: box.x, y: box.y }, ...(box.alternatives ?? [])]) {
+      const candidate = { ...box, ...at };
+      if (placed.some((other) => other.id !== box.ignore && overlaps(candidate, other, gap))) continue;
+      placed.push(candidate);
+      chosen.set(box.id, at);
+      break;
+    }
+  }
+  return chosen;
+}
+
 /**
  * Which tags to show: the most important first, skipping any that would come within `gap` of
  * a tag already shown, and never more than `max`. The rest are dropped until there is room.
  */
 export function declutter(boxes: readonly TagBox[], max: number, gap = TAG_GAP): Set<string> {
-  const shown: TagBox[] = [];
-  const ordered = [...boxes].sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id));
-  for (const box of ordered) {
-    if (shown.length >= max) break;
-    const overlaps = shown.some(
-      (other) =>
-        Math.abs(box.x - other.x) * 2 < box.width + other.width + gap * 2 &&
-        Math.abs(box.y - other.y) * 2 < box.height + other.height + gap * 2,
-    );
-    if (!overlaps) shown.push(box);
-  }
-  return new Set(shown.map((box) => box.id));
+  return new Set(place(boxes, max, gap).keys());
 }

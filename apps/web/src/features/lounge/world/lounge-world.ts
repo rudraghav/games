@@ -10,6 +10,7 @@ import {
   type PresenceState,
 } from './model/presence';
 import { lookAhead, repulsion, step, still, type Motion } from './model/motion';
+import { screenToWorld } from './model/camera';
 import { claims, freeMagnet, magnetStep, passPull, type Claim, type MagnetState } from './model/magnet';
 import type { ListedRoom } from './model/scene-spec';
 import { createSimulation, SIM_STEP, stepSimulation, type Simulation } from './model/walkers';
@@ -72,6 +73,7 @@ export class LoungeWorld {
   readonly heard: ChatEvent[] = [];
   rooms: ListedRoom[] = [];
   look: Point = { x: 0, z: 0 };
+  yaw = 0;
   demo: Simulation | null = null;
   /** Bumped whenever something the list view or panels show has changed. */
   version = 0;
@@ -95,6 +97,11 @@ export class LoungeWorld {
 
   private emit(event: WorldEvent, key: string) {
     for (const listener of this.listeners) listener(event, key);
+  }
+
+  /** The view's turn around the vertical (a quarter on portrait phones), for screen input. */
+  setYaw(yaw: number) {
+    this.yaw = yaw;
   }
 
   press(direction: Direction, down: boolean) {
@@ -216,7 +223,8 @@ export class LoungeWorld {
     if (length > 0.05) {
       this.path = [];
       this.pathGoal = null;
-      return { x, z };
+      // Keys and the joystick are screen directions; the view may be turned a quarter.
+      return screenToWorld({ x, z }, this.yaw);
     }
     const next = this.path[0];
     if (!next) return { x: 0, z: 0 };

@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -56,7 +57,8 @@ import {
   type RoomToolsState,
 } from './room-tools-state';
 import { usePinnedDock } from './pinned-dock';
-import { RoomPeople } from './RoomPeople';
+// The host's people tools load with the Options panel, not with the table.
+const RoomPeople = dynamic(() => import('./RoomPeople').then((module) => module.RoomPeople));
 import { LOUNGE_PATH, listingControl, loungeAccess, useLoungeOpen } from '@/shared/lounge-access';
 import './room-rules.css';
 

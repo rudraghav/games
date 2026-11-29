@@ -99,7 +99,7 @@ export interface SpecInput {
 /** People nearer than this to you get a name tag at the room level. */
 export const NEARBY = 4;
 /** Clusters form within this many screen pixels at the far level, from 4 people up. */
-export const CLUSTER_PIXELS = 26;
+export const CLUSTER_PIXELS = 34;
 export const CLUSTER_MIN = 4;
 
 /** Back to front: farther (smaller z, up the screen) first; ties by id so order is stable. */

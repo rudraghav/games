@@ -14,7 +14,6 @@ import { keys } from '@/shared/query-keys';
 import { useMediaQuery } from '@/shared/use-media-query';
 import { GameLibrary } from '../GameLibrary';
 import {
-  CAMERA_TILT,
   EDGE_GAP,
   GROUP_GAP,
   clampZoom,
@@ -22,6 +21,10 @@ import {
   fitToInsets,
   levelOf,
   levelWords,
+  farFloor,
+  tiltFor,
+  ZOOM_MIN,
+  yawFor,
   type Insets,
   type ZoomLevel,
 } from './model/camera';
@@ -122,7 +125,11 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   const cache = useQueryClient();
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const [world] = useState(() => new LoungeWorld(undefined, { demo }));
+  const [world] = useState(() => {
+    const created = new LoungeWorld(undefined, { demo });
+    created.setYaw(yawFor(window.innerWidth, window.innerHeight));
+    return created;
+  });
   const [registry] = useState(createOverlayRegistry);
   const [canMap] = useState(() => params.get('webgl') !== '0' && webglAvailable());
   const [view, setView] = useState<'map' | 'list'>(canMap && params.get('view') !== 'list' ? 'map' : 'list');
@@ -160,7 +167,11 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   const zoom = useRef(defaultZoom(window.innerWidth));
   const pan = useRef<Point>({ x: 0, z: 0 });
   const insets = useRef<Insets>({ top: EDGE_GAP, right: EDGE_GAP, bottom: EDGE_GAP, left: EDGE_GAP });
-  const controls = useMemo(() => ({ zoom, pan, insets }), []);
+  const yaw = useRef(yawFor(window.innerWidth, window.innerHeight));
+  const [turned, setTurned] = useState(() => yawFor(window.innerWidth, window.innerHeight) !== 0);
+  const floor = useRef(ZOOM_MIN);
+  const controls = useMemo(() => ({ zoom, pan, insets, yaw, floor }), []);
+  const zoomRef = useRef<HTMLDivElement>(null);
   const scene = useRef<SceneHandle | null>(null);
   const mapRef = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
@@ -274,16 +285,33 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
       const map = mapRef.current?.getBoundingClientRect();
       const dock = dockRef.current?.getBoundingClientRect();
       const minimap = minimapRef.current?.getBoundingClientRect();
+      const controlsBox = zoomRef.current?.getBoundingClientRect();
       if (!map) return;
+      // Portrait phones turn the view a quarter, so the salon's long side runs up the screen.
+      const nextYaw = yawFor(window.innerWidth, window.innerHeight);
+      if (nextYaw !== yaw.current) {
+        yaw.current = nextYaw;
+        world.setYaw(nextYaw);
+        setTurned(nextYaw !== 0);
+      }
       const bottom = dock ? Math.max(EDGE_GAP, map.bottom - dock.top + GROUP_GAP) : EDGE_GAP;
-      const top = minimap && minimap.height > 50 && minimap.width < map.width * 0.6 ? minimap.bottom - map.top + GROUP_GAP : EDGE_GAP;
-      insets.current = { top, right: 44 + EDGE_GAP + GROUP_GAP, bottom, left: EDGE_GAP };
+      let top = EDGE_GAP;
+      let right = EDGE_GAP;
+      // The zoom controls are a row along the top on portrait phones, a column on the right
+      // elsewhere; the minimap (when open) takes the top-left corner.
+      if (controlsBox && controlsBox.width > controlsBox.height) top = Math.max(top, controlsBox.bottom - map.top + GROUP_GAP);
+      else if (controlsBox) right = Math.max(right, map.right - controlsBox.left + GROUP_GAP);
+      if (minimap && minimap.height > 50 && minimap.width < map.width * 0.6) top = Math.max(top, minimap.bottom - map.top + GROUP_GAP);
+      insets.current = { top, right, bottom, left: EDGE_GAP };
+      // Zoomed out the minimap is hidden, so the whole zone may use the top too.
+      const farTop = controlsBox && controlsBox.width > controlsBox.height ? controlsBox.bottom - map.top + GROUP_GAP : EDGE_GAP;
+      floor.current = farFloor({ width: map.width, height: map.height }, { top: farTop, right, bottom, left: EDGE_GAP }, world.zone.bounds, nextYaw);
     };
     measure();
     const observer = new ResizeObserver(measure);
-    for (const element of [mapRef.current, dockRef.current, minimapRef.current]) if (element) observer.observe(element);
+    for (const element of [mapRef.current, dockRef.current, minimapRef.current, zoomRef.current]) if (element) observer.observe(element);
     return () => observer.disconnect();
-  }, [view, minimapOpen, selection, state.nearSpot, state.nearPerson, state.seated]);
+  }, [view, world, level, minimapOpen, selection, state.nearSpot, state.nearPerson, state.seated]);
 
   /** The default view: you and the nearest table, inside the safe area. */
   const fit = useCallback(() => {
@@ -304,15 +332,17 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
         }
       : { minX: self.x - 1, maxX: self.x + 1, minZ: self.z - 1, maxZ: self.z + 1 };
     const safe = insets.current;
-    const fitsWidth = (viewport.width - safe.left - safe.right) * 0.95 >= (focus.maxX - focus.minX) * ppu;
-    const fitsDepth = (viewport.height - safe.top - safe.bottom) * 0.95 >= (focus.maxZ - focus.minZ) * ppu * Math.sin(CAMERA_TILT);
-    const framing = fitToInsets(viewport, safe, fitsWidth && fitsDepth ? focus : { minX: self.x - 1, maxX: self.x + 1, minZ: self.z - 1, maxZ: self.z + 1 }, {
+    const view = { tilt: tiltFor(ppu), yaw: yaw.current };
+    // You and the nearest table when they fit at the default zoom; otherwise you alone.
+    const fits = fitToInsets(viewport, safe, focus, { minimum: 0, maximum: ppu, margin: 0.95, view }).ppu >= ppu;
+    const framing = fitToInsets(viewport, safe, fits ? focus : { minX: self.x - 1, maxX: self.x + 1, minZ: self.z - 1, maxZ: self.z + 1 }, {
       minimum: ppu,
       maximum: ppu,
       margin: 0.95,
+      view,
     });
     // The camera follows you; the framing becomes its offset from that.
-    const follow = fitToInsets(viewport, safe, { minX: self.x, maxX: self.x, minZ: self.z, maxZ: self.z }, { minimum: ppu, maximum: ppu });
+    const follow = fitToInsets(viewport, safe, { minX: self.x, maxX: self.x, minZ: self.z, maxZ: self.z }, { minimum: ppu, maximum: ppu, view });
     pan.current = { x: framing.target.x - follow.target.x, z: framing.target.z - follow.target.z };
     zoom.current = framing.ppu;
     world.resetLook();
@@ -336,7 +366,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   const changeZoom = useCallback(
     (factor: number) => {
       if (scene.current) scene.current.zoomAt(factor);
-      else zoom.current = clampZoom(zoom.current * factor);
+      else zoom.current = Math.max(floor.current, clampZoom(zoom.current * factor));
       announceZoom();
     },
     [announceZoom],
@@ -671,6 +701,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
         <div
           ref={mapRef}
           className="lounge-map"
+          data-toast={toast ? 'true' : undefined}
           tabIndex={0}
           role="application"
           aria-roledescription="map"
@@ -702,6 +733,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
           {level !== 'far' ? (
             <div ref={minimapRef} className="lounge-minimap-slot">
               <Minimap
+                rotated={turned}
                 zone={world.zone}
                 self={state.self}
                 tables={tables}
@@ -712,7 +744,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
               />
             </div>
           ) : null}
-          <div className="lounge-zoom" role="group" aria-label="Zoom">
+          <div ref={zoomRef} className="lounge-zoom" role="group" aria-label="Zoom">
             <button type="button" className="icon-button" aria-label="Zoom in" onClick={() => changeZoom(1.25)}>
               <Plus size={18} aria-hidden="true" />
             </button>

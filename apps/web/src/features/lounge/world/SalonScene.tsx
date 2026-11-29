@@ -37,18 +37,21 @@ import {
   type Material,
 } from 'three';
 import { ATLAS_CELL, ATLAS_CELLS, ATLAS_COLUMNS, AvatarAtlas, DIAMETER, palette } from './avatar-atlas';
-import { declutter, type TagBox } from './model/declutter';
+import { declutter, place, type Placement, type TagBox } from './model/declutter';
 import { FrameGovernor } from './model/frame-governor';
 import {
   CAMERA_TILT,
   FIELD_OF_VIEW,
   clampZoom,
   distanceFor,
+  keepInSafeArea,
   levelBlend,
   levelOf,
   safeCentreTarget,
+  tiltFor,
   zoomAround,
   type Insets,
+  type View,
 } from './model/camera';
 import {
   PERSON_DIAMETER,
@@ -75,7 +78,6 @@ const STAND = 0.08;
 const TABLE_HEIGHT = 0.36;
 const DIWAN_HEIGHT = 0.42;
 const WALL_HEIGHT = 2.2;
-const viewDirection = new Vector3(0, Math.sin(CAMERA_TILT), Math.cos(CAMERA_TILT));
 
 export type ScenePick =
   | { kind: 'person'; id: string }
@@ -91,6 +93,10 @@ export interface SceneControls {
   pan: { current: Point };
   /** Screen-edge UI the camera keeps your circle clear of. */
   insets: { current: Insets };
+  /** The view's turn around the vertical: a quarter turn on portrait phones. */
+  yaw: { current: number };
+  /** How far out zooming goes: the whole zone, fitted to the safe area. */
+  floor: { current: number };
 }
 
 export interface SalonSceneProps {
@@ -312,21 +318,34 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
   walls.push([centreX, 0.15, zone.bounds.maxZ + t / 2, width + t * 2, 0.3]);
   const doorTop = portal.z - portal.width / 2;
   const doorBottom = portal.z + portal.width / 2;
-  const wallMeshes: Mesh[] = [];
-  const addWall = (x: number, y: number, z: number, sx: number, sy: number, sz: number) => {
+  const sides: Record<'north' | 'west' | 'south' | 'east', Mesh[]> = { north: [], west: [], south: [], east: [] };
+  const addWall = (side: keyof typeof sides, x: number, z: number, sx: number, sz: number, lintel = false) => {
     const mesh = new Mesh(box, wallMaterial);
-    mesh.position.set(x, y, z);
-    mesh.scale.set(sx, sy, sz);
-    wallMeshes.push(mesh);
+    mesh.position.set(x, 0, z);
+    mesh.scale.set(sx, 1, sz);
+    mesh.userData.lintel = lintel;
+    sides[side].push(mesh);
     room.add(mesh);
   };
-  addWall(walls[0][0], walls[0][1], walls[0][2], walls[0][3], walls[0][4], t);
-  addWall(walls[1][0], walls[1][1], walls[1][2], t, walls[1][4], depth + t * 2);
-  addWall(walls[2][0], walls[2][1], walls[2][2], walls[2][3], walls[2][4], t);
+  addWall('north', walls[0][0], walls[0][2], walls[0][3], t);
+  addWall('west', walls[1][0], walls[1][2], t, depth + t * 2);
+  addWall('south', walls[2][0], walls[2][2], walls[2][3], t);
   const eastX = zone.bounds.maxX + t / 2;
-  addWall(eastX, WALL_HEIGHT / 2, (zone.bounds.minZ - t + doorTop) / 2, t, WALL_HEIGHT, doorTop - zone.bounds.minZ + t);
-  addWall(eastX, WALL_HEIGHT / 2, (doorBottom + zone.bounds.maxZ + t) / 2, t, WALL_HEIGHT, zone.bounds.maxZ + t - doorBottom);
-  addWall(eastX, WALL_HEIGHT - 0.2, portal.z, t, 0.4, portal.width);
+  addWall('east', eastX, (zone.bounds.minZ - t + doorTop) / 2, t, doorTop - zone.bounds.minZ + t);
+  addWall('east', eastX, (doorBottom + zone.bounds.maxZ + t) / 2, t, zone.bounds.maxZ + t - doorBottom);
+  addWall('east', eastX, portal.z, t, portal.width, true);
+  /** The wall nearest the camera is a low rim, so it never hides the room. */
+  const setNearSide = (near: keyof typeof sides) => {
+    for (const [side, meshes] of Object.entries(sides))
+      for (const mesh of meshes) {
+        const low = side === near;
+        const height = low ? 0.3 : mesh.userData.lintel ? 0.4 : WALL_HEIGHT;
+        mesh.visible = !(low && mesh.userData.lintel);
+        mesh.scale.y = height;
+        mesh.position.y = mesh.userData.lintel && !low ? WALL_HEIGHT - 0.2 : height / 2;
+      }
+  };
+  setNearSide('south');
   // The passage beyond the doorway, lit.
   const glow = keep(gradient(128, [[0, 'rgba(255,214,140,0.9)'], [1, 'rgba(255,214,140,0)']]));
   const passage = new Mesh(plane, keep(new MeshBasicMaterial({ color: new Color('#e9b871') })));
@@ -358,6 +377,7 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
   if (puffs.instanceColor) puffs.instanceColor.needsUpdate = true;
   return {
     room,
+    setNearSide,
     textureBytes: 0,
     dispose() {
       for (const item of disposables) item.dispose();
@@ -408,6 +428,9 @@ class SalonRenderer {
   private resizeObserver: ResizeObserver;
   private size = { width: 1, height: 1 };
   private glowUntil = 0;
+  private nearSide = 'south';
+  /** People's circles on screen this frame, for labels to keep clear of (and for checks). */
+  circles: { id: string; left: number; top: number; right: number; bottom: number }[] = [];
 
   /** The scene's latest props, without rebuilding the renderer. */
   get props() {
@@ -485,26 +508,48 @@ class SalonRenderer {
   }
 
   /** The camera target that keeps you in the safe area above the chips, plus pan and look-ahead. */
+  /** How the camera looks now: tilting down as you zoom out, turned a quarter on portrait phones. */
+  view(): View {
+    return { tilt: tiltFor(this.ppu, this.props.reducedMotion), yaw: this.props.controls.yaw.current };
+  }
+
   private follow(): Vector3 {
     const { world, controls } = this.props;
+    const view = this.view();
     const at = { x: world.position.x + world.look.x, z: world.position.z + world.look.z };
-    const centre = safeCentreTarget(this.size, controls.insets.current, at, this.ppu);
+    const centre = safeCentreTarget(this.size, controls.insets.current, at, this.ppu, view);
     const pan = controls.pan.current;
     const { bounds } = world.zone;
-    const near = {
-      x: Math.max(bounds.minX - 2, Math.min(bounds.maxX + 2, centre.x + pan.x)),
-      z: Math.max(bounds.minZ - 2, Math.min(bounds.maxZ + 2, centre.z + pan.z)),
-    };
+    // At every level your own circle (and its tag) stays inside the safe area, whatever the
+    // framing's offset: after a zoom or Fit it is never under the header, the dock, the
+    // controls or the minimap.
+    // The medallion stands above your feet: keep its centre (about 0.9 units up) inside.
+    const lift = 0.9 / Math.tan(view.tilt);
+    const standing = { x: world.position.x - Math.sin(view.yaw) * lift, z: world.position.z - Math.cos(view.yaw) * lift };
+    const near = keepInSafeArea(
+      this.size,
+      controls.insets.current,
+      standing,
+      {
+        x: Math.max(bounds.minX - 2, Math.min(bounds.maxX + 2, centre.x + pan.x)),
+        z: Math.max(bounds.minZ - 2, Math.min(bounds.maxZ + 2, centre.z + pan.z)),
+      },
+      this.ppu,
+      this.ppu * 0.75 + 16,
+      view,
+    );
     // Zoomed out the view is the map: the whole zone, centred in the safe area.
     const whole = safeCentreTarget(
       this.size,
       controls.insets.current,
       { x: (bounds.minX + bounds.maxX) / 2, z: (bounds.minZ + bounds.maxZ) / 2 },
       this.ppu,
+      view,
     );
     // Only when the whole zone fits; otherwise you stay in view, as at the other levels.
     const inset = controls.insets.current;
-    const fits = (bounds.maxX - bounds.minX) * this.ppu <= this.size.width - inset.left - inset.right;
+    const across = Math.abs(Math.sin(view.yaw)) > 0.5 ? bounds.maxZ - bounds.minZ : bounds.maxX - bounds.minX;
+    const fits = across * this.ppu <= this.size.width - inset.left - inset.right;
     const k = !fits ? 1 : this.props.reducedMotion ? (levelOf(this.ppu) === 'far' ? 0 : 1) : levelBlend(this.ppu).room;
     return new Vector3(whole.x + (near.x - whole.x) * k, 0, whole.z + (near.z - whole.z) * k);
   }
@@ -517,7 +562,15 @@ class SalonRenderer {
 
   private placeCamera() {
     const distance = distanceFor(this.ppu, this.size.height);
-    this.camera.position.copy(this.target).addScaledVector(viewDirection, distance);
+    const { tilt, yaw } = this.view();
+    // The camera sits on the near side: screen down points toward it.
+    const direction = new Vector3(Math.sin(yaw) * Math.cos(tilt), Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt));
+    this.camera.position.copy(this.target).addScaledVector(direction, distance);
+    const near = Math.abs(yaw) > 0.5 ? (Math.sin(yaw) < 0 ? 'west' : 'east') : 'south';
+    if (this.room && this.nearSide !== near) {
+      this.room.setNearSide(near);
+      this.nearSide = near;
+    }
     this.camera.lookAt(this.target);
     this.camera.updateMatrixWorld();
   }
@@ -543,6 +596,8 @@ class SalonRenderer {
       stats.ppu = this.ppu;
       // For measurements and browser checks: the latest descriptor and screen projection.
       stats.spec = this.lastSpec;
+      stats.circles = this.circles;
+      stats.insets = this.props.controls.insets.current;
       stats.project ??= (x: number, y: number, z: number) => this.project(x, y, z);
     }
   }
@@ -607,7 +662,8 @@ class SalonRenderer {
       const settle = person.self && now < this.glowUntil ? 1 - (this.glowUntil - now) / 400 : 1;
       const lift = STAND + person.bob + (MEDALLION_PLANE * closeScale) / 2 * Math.cos(MEDALLION_LEAN) - (settle < 1 ? (1 - settle) * 0.08 : 0);
       helper.position.set(person.x, lift, person.z);
-      helper.rotation.set(-MEDALLION_LEAN, 0, person.lean, 'XYZ');
+      // Lean back toward the camera, turned with the view, then lean into turns.
+      helper.rotation.set(-MEDALLION_LEAN, this.props.controls.yaw.current, person.lean, 'YXZ');
       helper.scale.setScalar(MEDALLION_PLANE * closeScale);
       helper.updateMatrix();
       this.people.setMatrixAt(count, helper.matrix);
@@ -709,14 +765,25 @@ class SalonRenderer {
       this.tagState.set(key, { transform: shown ? transform : (previous?.transform ?? ''), shown, z });
     };
     const closeScale = spec.level === 'close' ? 1.18 : 1;
-    const boxes: TagBox[] = [];
+    const boxes: Placement[] = [];
     const places = new Map<string, { x: number; y: number; top: number; z: number }>();
     const rank = new Map(spec.people.map((person, index) => [person.id, index + 10]));
+    const far = spec.level === 'far';
+    this.circles = [];
     for (const person of spec.people) {
       const foot = this.project(person.x, 0, person.z + 0.32);
       const head = this.project(person.x, STAND + MEDALLION_PLANE * closeScale * 0.95, person.z);
       if (!foot.visible) continue;
       places.set(person.id, { x: foot.x, y: foot.y + 4, top: head.y, z: rank.get(person.id) ?? 10 });
+      if (person.clustered) continue;
+      // The circle (or, far out, the dot) as an obstacle no label may cover.
+      const base = this.project(person.x, 0, person.z);
+      const size = far ? Math.max(6, this.ppu * 0.84) : Math.max(8, base.y - head.y);
+      const centre = { x: base.x, y: far ? base.y : (base.y + head.y) / 2 };
+      const width = far ? size : size * 0.9;
+      const circle = { id: person.id, left: centre.x - width / 2, top: centre.y - size / 2, right: centre.x + width / 2, bottom: centre.y + size / 2 };
+      this.circles.push(circle);
+      boxes.push({ id: `circle:${person.id}`, x: centre.x, y: centre.y, width, height: size, priority: -100, fixed: true });
     }
     for (const tag of spec.tags) {
       if (tag.kind === 'person') {
@@ -725,21 +792,40 @@ class SalonRenderer {
         if (!place || !element) continue;
         // Nothing but your own tag sits under the chips, the chat or the zoom controls.
         if (tag.priority !== 0 && !this.clear(place.x, place.y + 12, 26)) continue;
-        boxes.push({ id: tag.id, x: place.x, y: place.y + 12, width: element.offsetWidth || 72, height: 26, priority: tag.priority });
+        boxes.push({ id: tag.id, x: place.x, y: place.y + 12, width: element.offsetWidth || 72, height: 26, priority: tag.priority, ignore: `circle:${tag.id}` });
       } else if (tag.kind === 'table') {
         const spotId = tag.id.slice(6);
         const table = spec.tables.find((entry) => entry.spot.id === spotId);
         const element = overlay.tables.get(spotId);
         if (!table || !element) continue;
-        const at = this.project(table.spot.x, TABLE_HEIGHT, table.spot.z + world.zone.rugSize / 2 - 0.2);
-        if (!at.visible) continue;
         const text = table.group ? `${table.label ?? ''}${table.label ? ' · ' : ''}${table.group}` : (table.label ?? '');
         if (element.textContent !== text) element.textContent = text;
         if ((element.dataset.busy === 'true') !== table.busy) element.dataset.busy = table.busy ? 'true' : 'false';
         element.dataset.level = spec.level;
-        if (!this.clear(at.x, at.y, 30)) continue;
-        boxes.push({ id: tag.id, x: at.x, y: at.y, width: element.offsetWidth || 120, height: 30, priority: tag.priority });
-        places.set(tag.id, { x: at.x, y: at.y - 15, top: at.y, z: 5 });
+        // Under the rug first (its near side on screen), then above it, then beside it: a
+        // label moves before it hides a person.
+        const half = world.zone.rugSize / 2 - 0.2;
+        const edges = [
+          { x: table.spot.x, z: table.spot.z + half },
+          { x: table.spot.x, z: table.spot.z - half },
+          { x: table.spot.x + half, z: table.spot.z },
+          { x: table.spot.x - half, z: table.spot.z },
+        ]
+          .map((edge) => this.project(edge.x, TABLE_HEIGHT, edge.z))
+          .filter((at) => at.visible && this.clear(at.x, at.y, 30) && at.y > 20);
+        const bySide = [...edges].sort((a, b) => b.y - a.y);
+        const order = [bySide[0], bySide[bySide.length - 1], ...bySide.slice(1, -1)].filter(Boolean);
+        if (!order.length) continue;
+        const width = element.offsetWidth || 120;
+        boxes.push({
+          id: tag.id,
+          x: order[0].x,
+          y: order[0].y,
+          width,
+          height: 30,
+          priority: tag.priority,
+          alternatives: order.slice(1).map((at) => ({ x: at.x, y: at.y })),
+        });
       }
     }
     const clusterAt = new Map<string, { x: number; y: number }>();
@@ -747,7 +833,7 @@ class SalonRenderer {
       const at = this.project(entry.x, 0, entry.z);
       if (!at.visible) return;
       clusterAt.set(entry.id, at);
-      boxes.push({ id: entry.id, x: at.x, y: at.y, width: 48, height: 48, priority: 20 });
+      boxes.push({ id: entry.id, x: at.x, y: at.y, width: 48, height: 48, priority: 20, ignore: 'none' });
     });
     // Bubbles first (at most six); everything else keeps clear of them.
     const bubbleBoxes: TagBox[] = [];
@@ -759,7 +845,9 @@ class SalonRenderer {
     }
     const shownBubbles = declutter(bubbleBoxes, 6);
     const maxTags = spec.level === 'close' ? 60 : Math.min(24, Math.max(10, Math.floor((this.size.width * this.size.height) / 45000)));
-    const shown = declutter([...bubbleBoxes.filter((box) => shownBubbles.has(box.id)).map((box) => ({ ...box, priority: -5 })), ...boxes], maxTags + shownBubbles.size);
+    const chosen = place([...bubbleBoxes.filter((box) => shownBubbles.has(box.id)).map((box) => ({ ...box, priority: -5 })), ...boxes], maxTags + shownBubbles.size);
+    const shown = new Set(chosen.keys());
+    for (const [id, at] of chosen) if (id.startsWith('table:')) places.set(id, { x: at.x, y: at.y - 15, top: at.y, z: 5 });
     for (const [id, element] of overlay.tags) {
       const place = places.get(id);
       const person = spec.people.find((entry) => entry.id === id);
@@ -866,10 +954,10 @@ class SalonRenderer {
   zoomAt(factor: number, clientX?: number, clientY?: number) {
     const { controls } = this.props;
     const from = controls.zoom.current;
-    const to = clampZoom(from * factor);
+    const to = Math.max(controls.floor.current, clampZoom(from * factor));
     if (clientX !== undefined && clientY !== undefined) {
       const rect = this.renderer.domElement.getBoundingClientRect();
-      const shift = zoomAround({ x: clientX - rect.left - rect.width / 2, y: clientY - rect.top - rect.height / 2 }, from, to);
+      const shift = zoomAround({ x: clientX - rect.left - rect.width / 2, y: clientY - rect.top - rect.height / 2 }, from, to, this.view());
       controls.pan.current = { x: controls.pan.current.x + shift.x, z: controls.pan.current.z + shift.z };
     }
     controls.zoom.current = to;
