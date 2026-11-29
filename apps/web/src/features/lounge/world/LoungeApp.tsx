@@ -30,7 +30,7 @@ import {
 } from './model/camera';
 import { HapticTrigger, canVibrate, click, defaultSettings, readSettings, saveSettings, type HapticSettings } from './model/haptics';
 import { nearestSpot, PERSON_DIAMETER, type Point } from './model/layout';
-import { banMinutes, reportRequest } from './model/moderation';
+import { banEnds, banMinutes, reportRequest } from './model/moderation';
 import { pose } from './model/motion';
 import { buildSceneSpec, type ListedRoom } from './model/scene-spec';
 import { visiblePeople } from './model/session-rules';
@@ -38,7 +38,7 @@ import { LoungeSession, type SessionStatus } from './lounge-session';
 import { LoungeWorld, type Direction, type Person } from './lounge-world';
 import { Minimap } from './Minimap';
 import { createOverlayRegistry, WorldOverlay } from './overlay';
-import { BanDialog, PersonPanel, ReportDialog, SettingsDialog, TablePanel, type PanelPerson } from './panels';
+import { BanDialog, BlockedPeople, ModerationSection, PersonPanel, ReportDialog, SettingsDialog, TablePanel, type PanelPerson } from './panels';
 import type { SceneHandle, ScenePick } from './SalonScene';
 import './lounge-world.css';
 
@@ -147,6 +147,17 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   const [quickJoin, setQuickJoin] = useState(false);
   const [joinCode, setJoinCode] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Loaded when the settings dialog opens: your blocks, and for a moderator the salon's
+  // bans and the newest reports.
+  type Lists = {
+    blocked: Awaited<ReturnType<typeof loungeApi.blocks>> | null;
+    bans: Awaited<ReturnType<typeof loungeApi.zoneBans>> | null;
+    reports: Awaited<ReturnType<typeof loungeApi.reports>> | null;
+    blockedError: string | null;
+    moderationError: string | null;
+    pending: string | null;
+  };
+  const [lists, setLists] = useState<Lists>({ blocked: null, bans: null, reports: null, blockedError: null, moderationError: null, pending: null });
   // Vibration starts on for touch devices only, and off under reduced motion.
   const [settings, setSettings] = useState<HapticSettings>(() =>
     defaultSettings(
@@ -554,6 +565,49 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     }
   }
 
+  const failed = (error: unknown) => (error instanceof Error ? error.message : 'That didn’t load. Try again.');
+
+  async function loadLists(moderator: boolean) {
+    setLists((current) => ({ ...current, blockedError: null, moderationError: null }));
+    try {
+      const blocked = await loungeApi.blocks();
+      setLists((current) => ({ ...current, blocked }));
+    } catch (error) {
+      setLists((current) => ({ ...current, blockedError: failed(error) }));
+    }
+    if (!moderator) return;
+    try {
+      const [bans, reports] = await Promise.all([loungeApi.zoneBans(ZONE), loungeApi.reports()]);
+      setLists((current) => ({ ...current, bans, reports }));
+    } catch (error) {
+      setLists((current) => ({ ...current, moderationError: failed(error) }));
+    }
+  }
+
+  async function unblock(id: string) {
+    setLists((current) => ({ ...current, pending: id }));
+    try {
+      const blocked = await loungeApi.unblock(id);
+      world.setBlocked(blocked.map((block) => block.userId));
+      setState(snapshot(world));
+      void session.current?.refreshPeople(true);
+      setLists((current) => ({ ...current, blocked, pending: null }));
+    } catch (error) {
+      setLists((current) => ({ ...current, blockedError: failed(error), pending: null }));
+    }
+  }
+
+  async function liftBan(id: string) {
+    setLists((current) => ({ ...current, pending: id }));
+    try {
+      await loungeApi.liftZoneBan(ZONE, id);
+      const bans = await loungeApi.zoneBans(ZONE);
+      setLists((current) => ({ ...current, bans, pending: null }));
+    } catch (error) {
+      setLists((current) => ({ ...current, moderationError: failed(error), pending: null }));
+    }
+  }
+
   function changeSettings(next: HapticSettings) {
     setSettings(next);
     saveSettings(next);
@@ -683,7 +737,16 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
               <span className="lounge-toggle-text">{view === 'list' ? 'Map' : 'List'}</span>
             </Button>
           ) : null}
-          <button type="button" className="icon-button" aria-label="Lounge settings" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Lounge settings"
+            aria-haspopup="dialog"
+            onClick={() => {
+              setSettingsOpen(true);
+              void loadLists(world.moderator);
+            }}
+          >
             <Settings size={18} aria-hidden="true" />
           </button>
         </div>
@@ -987,7 +1050,19 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
         canVibrate={canVibrate()}
         onClose={() => setSettingsOpen(false)}
         onChange={(next) => changeSettings(next)}
-      />
+      >
+        <BlockedPeople people={lists.blocked} error={lists.blockedError} pending={lists.pending} onUnblock={(id) => void unblock(id)} />
+        {world.moderator ? (
+          <ModerationSection
+            bans={lists.bans}
+            reports={lists.reports}
+            error={lists.moderationError}
+            pending={lists.pending}
+            banEnds={(until) => banEnds(until)}
+            onLift={(id) => void liftBan(id)}
+          />
+        ) : null}
+      </SettingsDialog>
       {joinCode ? (
         <RoomDialog
           open

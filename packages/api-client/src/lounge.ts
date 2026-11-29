@@ -35,6 +35,8 @@ const zone = z.object({
   capacity: z.number().int().positive(),
   people: z.number().int().nonnegative(),
   may_enter: z.boolean(),
+  banned: z.boolean().optional(),
+  banned_until: z.number().nullable().optional(),
 });
 
 export function mapZones(wire: Wire['ZoneList']) {
@@ -47,6 +49,9 @@ export function mapZones(wire: Wire['ZoneList']) {
       capacity: entry.capacity,
       people: entry.people,
       mayEnter: entry.may_enter,
+      // The caller's own ban, if one holds; `bannedUntil` null means until lifted.
+      banned: entry.banned ?? false,
+      bannedUntil: entry.banned_until ?? null,
     }));
 }
 export type LoungeZone = ReturnType<typeof mapZones>[number];

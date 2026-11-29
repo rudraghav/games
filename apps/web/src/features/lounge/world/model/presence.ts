@@ -2,7 +2,8 @@ import type { Point, Rect } from './layout';
 
 /**
  * Presence in a zone instance: who is here and where they stand. Positions are ephemeral:
- * they travel between browsers at most 10 times a second and are never stored. A transport
+ * they travel between browsers at most `MAX_RATE_HZ` times a second, only while someone
+ * moves, and are never stored. A transport
  * implements `PresenceChannel`: Supabase Realtime on hosted builds, BroadcastChannel locally.
  *
  * Identity never comes from a payload. Each transport reports the sender as the key its own
@@ -42,10 +43,17 @@ export interface PresenceChannel {
   leave(): Promise<void>;
 }
 
-export const MAX_RATE_HZ = 10;
+/**
+ * Position sends a second while walking. Every send is counted once more for each receiver
+ * on Supabase's plans, so this stays low; receivers smooth between samples (`RemoteTrack`).
+ */
+export const MAX_RATE_HZ = 5;
 /** How far a chat bubble carries, in world units. */
 export const EARSHOT = 7;
-/** A peer not heard from for this long has gone (closed tab, lost network). */
+/**
+ * A peer not heard from for this long, and no longer present on the channel, has gone. While
+ * their presence key stays, a still person is kept however long they are quiet.
+ */
 export const PEER_TIMEOUT_MS = 6000;
 /** The fastest anyone walks, with slack for jitter and catch-up after a dropped packet. */
 export const MAX_SPEED = 3.4;
@@ -57,28 +65,38 @@ export function roundPosition(value: number) {
 }
 
 /**
- * Decides when your state goes out: never more often than `intervalMs`, only when it moved
- * or your seat changed, plus a heartbeat while still so others know you are here.
+ * Decides when your state goes out: never more often than `intervalMs`, and only when it
+ * moved, your seat changed, or `force()` asked (someone new joined and needs to see you).
+ * `heartbeatMs` also resends while still; the hosted transport passes null (presence says
+ * who is here), the local one keeps a heartbeat because it costs nothing.
  */
 export class PresenceThrottle {
   private last: PresenceState | null = null;
   private lastAt = -Infinity;
+  private forced = false;
 
   constructor(
     private readonly intervalMs = 1000 / MAX_RATE_HZ,
-    private readonly heartbeatMs = 2000,
+    private readonly heartbeatMs: number | null = null,
     private readonly epsilon = 0.01,
   ) {}
+
+  /** Send the current state at the next chance, moved or not. */
+  force() {
+    this.forced = true;
+  }
 
   offer(state: PresenceState, now: number): PresenceState | null {
     const elapsed = now - this.lastAt;
     if (elapsed < this.intervalMs) return null;
     const changed =
+      this.forced ||
       !this.last ||
       Math.abs(state.x - this.last.x) > this.epsilon ||
       Math.abs(state.z - this.last.z) > this.epsilon ||
       state.seat?.anchor !== this.last.seat?.anchor;
-    if (!changed && elapsed < this.heartbeatMs) return null;
+    if (!changed && (this.heartbeatMs === null || elapsed < this.heartbeatMs)) return null;
+    this.forced = false;
     this.last = {
       x: roundPosition(state.x),
       z: roundPosition(state.z),
@@ -119,7 +137,8 @@ export function admitPosition(
 export class RemoteTrack {
   private samples: { t: number; x: number; z: number }[] = [];
 
-  constructor(private readonly delayMs = 150) {}
+  // Drawn a little behind the newest sample, so 5 Hz samples still move smoothly.
+  constructor(private readonly delayMs = 260) {}
 
   push(at: Point, receivedAt: number) {
     const last = this.samples[this.samples.length - 1];

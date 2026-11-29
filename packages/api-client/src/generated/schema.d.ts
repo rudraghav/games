@@ -849,7 +849,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Zone Bans */
+        get: operations["zone_bans_v1_lounge_zones__zone__bans_get"];
         put?: never;
         /** Ban */
         post: operations["ban_v1_lounge_zones__zone__bans_post"];
@@ -2098,6 +2099,10 @@ export interface components {
             reporter_id: string;
             /** Target Id */
             target_id: string;
+            /** Reporter Name */
+            reporter_name?: string | null;
+            /** Target Name */
+            target_name?: string | null;
             /** Zone */
             zone: string | null;
             /** Room Id */
@@ -2515,6 +2520,21 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** ZoneBanEntry */
+        ZoneBanEntry: {
+            /** User Id */
+            user_id: string;
+            /** Name */
+            name: string;
+            /** Avatar */
+            avatar: number;
+            /** Reason */
+            reason: string | null;
+            /** Created At */
+            created_at: number;
+            /** Expires At */
+            expires_at: number | null;
+        };
         /** ZoneBanInput */
         ZoneBanInput: {
             /** User Id */
@@ -2523,6 +2543,16 @@ export interface components {
             reason?: string | null;
             /** Minutes */
             minutes?: number | null;
+        };
+        /**
+         * ZoneBanList
+         * @description Bans in force for a zone, newest first (moderators only).
+         */
+        ZoneBanList: {
+            /** Zone */
+            zone: string;
+            /** Bans */
+            bans: components["schemas"]["ZoneBanEntry"][];
         };
         /** ZoneBanView */
         ZoneBanView: {
@@ -2566,6 +2596,13 @@ export interface components {
             people: number;
             /** May Enter */
             may_enter: boolean;
+            /**
+             * Banned
+             * @default false
+             */
+            banned: boolean;
+            /** Banned Until */
+            banned_until?: number | null;
         };
     };
     responses: never;
@@ -4316,6 +4353,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ZoneKickView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    zone_bans_v1_lounge_zones__zone__bans_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                zone: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneBanList"];
                 };
             };
             /** @description Validation Error */

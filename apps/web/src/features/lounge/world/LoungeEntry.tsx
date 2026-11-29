@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Wordmark } from '@games/ui';
 import { loungeAccess } from '@/shared/lounge-access';
 import { keys } from '@/shared/query-keys';
+import { banNotice } from './model/moderation';
 
 /**
  * The `/lounge` route's client entry. The server's feature flag decides
@@ -49,7 +50,21 @@ export function LoungeEntry() {
         </Button>
       </main>
     );
-  if (!zones.data.some((zone) => zone.id === 'salon' && zone.mayEnter))
+  const salon = zones.data.find((zone) => zone.id === 'salon');
+  if (salon?.banned)
+    return (
+      <main className="center-state lounge-closed">
+        <Link href="/" aria-label="Games home" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>
+          <Wordmark />
+        </Link>
+        <h1 className="heading-md">You can’t enter the salon right now</h1>
+        <p className="muted">{banNotice(salon.bannedUntil)} Your games and rooms are not affected.</p>
+        <Link href="/" className="button button--secondary button--md">
+          Back to games
+        </Link>
+      </main>
+    );
+  if (!salon?.mayEnter)
     return (
       <main className="center-state lounge-closed">
         <Link href="/" aria-label="Games home" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>

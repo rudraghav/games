@@ -17,24 +17,31 @@ Code: `apps/web/src/features/lounge/world/` (see its README section). Route `app
 ### How it works
 
 - **Entry.** `/lounge` asks `GET /v1/lounge/zones` first. While the flag says no, a calm "The
-  lounge isn’t open yet" page, and no lounge link anywhere; otherwise the lounge loads
-  lazily, client-only. Entry points appear only once the flag admits the player: **Lounge**
+  lounge isn’t open yet" page, and no lounge link anywhere. Someone banned from the salon
+  reads "You can’t enter the salon right now" with when the ban ends (`banned`,
+  `banned_until`: their own ban only). Otherwise the lounge loads lazily, client-only. Entry points appear only once the flag admits the player: **Lounge**
   in the home page's More menu and **Open the lounge** in the room toolbar.
 - **Staying in a zone** (`lounge-session.ts`): enter for a ticket, join its channels, renew
   every `renew_after` (120 s, never later than 60 s before expiry), refresh the people list
   on unknown presence keys (debounced 1.5 s) and every 30 s, the listed tables every 15 s,
   reconnect with backoff (1, 2, 4 … 30 s, 20% jitter) and re-enter after the network comes
-  back. A refused renewal ends the visit with the server's words (ban, closed lounge); a
-  lapsed pass re-enters; `member_removed` for yourself is confirmed by a renewal and ends
-  with "A moderator removed you from the salon".
+  back. A refused renewal ends the visit with the server's words (closed lounge); a lapsed
+  pass re-enters; `member_removed` for yourself is confirmed by a renewal and ends with "A
+  moderator removed you from the salon", or, when the zone list says a ban holds, "A
+  moderator banned you from the salon until …".
 - **Presence seam.** `PresenceChannel` (`model/presence.ts`) with two transports
   (`transport.ts`): Supabase Realtime on hosted builds (`client.realtime.setAuth`, the
-  private zone channel keyed by the server-confirmed user id, `pos` broadcasts at most 10 Hz
-  with a 2 s heartbeat, plus the person's own inbox for bubbles), and BroadcastChannel for
-  local runs and tests. `NEXT_PUBLIC_LOUNGE_TRANSPORT` overrides the choice. Receivers draw
-  someone only when the server's people list holds their id (names and avatars from the
-  server, never a payload), interpolate 150 ms in the past, clamp to the zone and ignore
-  jumps faster than 3.4 units a second plus 1.5 units of slack.
+  private zone channel keyed by the server-confirmed user id, plus the person's own inbox for
+  bubbles), and BroadcastChannel for local runs and tests. `NEXT_PUBLIC_LOUNGE_TRANSPORT`
+  overrides the choice. `pos` broadcasts go out at most 5 a second and only while you move or
+  your seat changes. Realtime sends no heartbeat: a still person stays drawn while their
+  presence key is on the channel, and when someone joins, everyone sends their position once.
+  Supabase counts every send once more for each receiver, so a still salon costs nothing. The
+  local transport keeps a 2 s heartbeat (free there). Receivers draw someone only when the
+  server's people list holds their id (names and avatars from the server, never a payload),
+  interpolate 260 ms in the past, clamp to the zone and ignore jumps faster than 3.4 units a
+  second plus 1.5 units of slack. A quiet person is dropped after 6 s only once their presence
+  key has gone.
 - **Chat.** Bubbles go through `POST …/say` (plain text, 140 characters, Two truths' rules),
   so the server verifies the sender and leaves out anyone who shares a block with them.
   Receivers show a bubble only within earshot (7 units) and never from someone muted or
@@ -43,9 +50,12 @@ Code: `apps/web/src/features/lounge/world/` (see its README section). Route `app
   `SceneSpec` (people back to front, tables with real rooms, open seats, clusters, tag
   priorities); `SalonScene.tsx` renders only that, with plain three.js (no fiber).
 - **Moderation.** Mute is local; block is stored on the server and hides both people from
-  each other; report (Google-linked only, with reasons and an optional note) sends the
-  server's copy of the last bubbles; the owner can remove someone from the salon or ban them
-  (1 hour, 1 day, 1 week, 30 days or until lifted). In rooms the host lists the room, removes
+  each other, and **Lounge settings → Blocked people** lists them with Unblock (the only way
+  back, since blocked people are hidden everywhere else). Report (Google-linked only, with
+  reasons and an optional note) sends the server's copy of the last bubbles. The owner can
+  remove someone from the salon or ban them (1 hour, 1 day, 1 week, 30 days or until lifted);
+  for the owner, Lounge settings also shows **Moderation**: the salon's bans with Lift, and
+  the newest reports with their messages. In rooms the host lists the room, removes
   (optionally banning) members at any time, and lifts bans.
 - **Media.** `media-transport.ts` is a stub; nothing captures or plays media.
 
@@ -61,7 +71,7 @@ Code: `apps/web/src/features/lounge/world/` (see its README section). Route `app
 | Seats (magnet) | capture within 1.2 units below 1.1 units a second; pull closes the gap at rate 7; release after 150 ms of input over 0.35 pushing away; release radius 1.7, and the anchor just left can't recapture until you are past it |
 | Pass-by pull | toward an open seat at a listed table within 1.9 units, while walking 0.3–2.2 units a second, at most 0.28 of full input |
 | Anchors | every cushion (31 at six tables), three spots on each straight diwan and two on each corner one, four standing spots |
-| Claims | the earlier `since` (Unix ms) keeps a seat, ties by id; the loser slides to the nearest free seat at the same table |
+| Claims | the earlier `since` (Unix ms) keeps a seat, ties by id; the loser slides to the nearest free seat at the same table. Walking to a cushion that someone else takes (on the way, or within 1.5 s of arriving) leads to the nearest free cushion at that table instead |
 | Joystick | appears under the thumb on press-and-drag; 104px base, 48px knob, 12% dead zone |
 | Look-ahead | up to 1.4 units in the walking direction, eased back when you stop; none under reduced motion |
 | Haptics | 12 ms on a snap, 8 ms on release, 10-60-10 when the Join chip appears; the same event for the same anchor at most once in 600 ms; on by default on touch devices only, never under reduced motion unless chosen; a click sound, off by default |

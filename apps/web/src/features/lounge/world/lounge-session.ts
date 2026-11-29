@@ -3,6 +3,8 @@ import { ApiError } from '@games/api-client';
 import type { LoungePeople, LoungeTable, LoungeTicket } from '@games/api-client/lounge';
 import { loungeApi } from './lounge-api';
 import { supabase } from '@/lib/session';
+import { loungeAccess } from '@/shared/lounge-access';
+import { banNotice } from './model/moderation';
 import type { PresenceChannel, PresenceEvent, PresenceState } from './model/presence';
 import {
   PEOPLE_DEBOUNCE_MS,
@@ -14,6 +16,9 @@ import {
   renewDelay,
 } from './model/session-rules';
 import { createPresence } from './transport';
+
+/** The API's words when a zone refuses someone (a ban, most often). */
+const ZONE_REFUSED = "You can't enter this zone.";
 
 export type SessionStatus = 'entering' | 'live' | 'reconnecting' | 'ended';
 
@@ -215,12 +220,15 @@ export class LoungeSession {
       this.clearTimers();
       void this.closeChannel();
       this.handlers.status('ended');
+      if (error instanceof ApiError && status === 403 && error.message === ZONE_REFUSED) {
+        // Most often a ban: ask the server, so the person reads the ban and when it ends.
+        void this.refusalMessage('You can’t be in this part of the lounge right now.').then((message) =>
+          this.handlers.ended(message),
+        );
+        return;
+      }
       this.handlers.ended(
-        error instanceof ApiError && status === 403
-          ? error.message === 'You can\'t enter this zone.'
-            ? 'You can’t be in this part of the lounge right now.'
-            : error.message
-          : 'The lounge isn’t available right now.',
+        error instanceof ApiError && status === 403 ? error.message : 'The lounge isn’t available right now.',
       );
       return;
     }
@@ -229,7 +237,10 @@ export class LoungeSession {
       this.clearTimers();
       void this.closeChannel();
       this.handlers.status('ended');
-      this.handlers.ended('A moderator removed you from the salon. You can come back later.');
+      // Removed, perhaps banned too: the zone list says which (only to this person).
+      void this.refusalMessage('A moderator removed you from the salon. You can come back later.').then(
+        (message) => this.handlers.ended(message),
+      );
       return;
     }
     if (kind === 'reenter' && !entering) {
@@ -245,6 +256,17 @@ export class LoungeSession {
       return;
     }
     this.scheduleRetry();
+  }
+
+  /** The ban and when it ends, if one holds for this zone; otherwise `fallback`. */
+  private async refusalMessage(fallback: string) {
+    try {
+      const zone = (await (await loungeAccess()).loungeZones()).find((entry) => entry.id === this.zone);
+      if (zone?.banned) return banNotice(zone.bannedUntil);
+    } catch {
+      // Unreachable for now: say what is known.
+    }
+    return fallback;
   }
 
   private scheduleRetry() {

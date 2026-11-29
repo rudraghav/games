@@ -27,6 +27,7 @@ from app.astrology.models import (
 )
 from app.auth import Identity
 from app.core.contracts import Action, GameView, RuleError
+from app.core.event_log import event_logger
 from app.games.registry import ENGINES
 from app.games.secret_santa.engine import SecretSantaEngine
 from app.games.tarot.engine import drawn_orientations
@@ -1257,7 +1258,7 @@ class RoomService:
             room.revision += 1
             self.repo.flush()
             view = room_view(self.repo, room, actor.id, self.cipher)
-        logging.getLogger("uvicorn.error").info(
+        event_logger().info(
             "games.room.removed during_match=%s seat=%s banned=%s", seat != "none", seat, ban
         )
         return view
@@ -1285,7 +1286,7 @@ class RoomService:
             lifted = self.repo.lift_ban("room", room_id, target)
             view = self._bans(room_id)
         if lifted:
-            logging.getLogger("uvicorn.error").info("games.room.unbanned")
+            event_logger().info("games.room.unbanned")
         return view
 
     def _release_seat(self, room: Room, match: Match, removed: str) -> str:

@@ -7,7 +7,6 @@ door: the code, the invite link, /r/<code> (lookup then join) and an invitation.
 """
 
 import json
-import logging
 import secrets
 from uuid import uuid4
 
@@ -106,8 +105,8 @@ def test_lobby_removal_without_a_ban_lets_them_back(client):
     assert refused.status_code == 409 and "Leave the room" in refused.json()["detail"]
 
 
-def test_a_banned_person_is_refused_by_every_door(client, caplog):
-    caplog.set_level(logging.INFO, logger="uvicorn.error")
+def test_a_banned_person_is_refused_by_every_door(client, event_caplog):
+    caplog = event_caplog
     host = player(client)
     room = client.post("/v1/rooms", headers=host, json={"name": "Host", "game_id": "uno", "capacity": 4}).json()
     token = room["invite_token"]
@@ -154,8 +153,8 @@ def test_a_banned_person_is_refused_by_every_door(client, caplog):
     assert not any("Rude" in line or rude_id in line for line in lines)
 
 
-def test_host_lists_and_lifts_room_bans(client, caplog):
-    caplog.set_level(logging.INFO, logger="uvicorn.error")
+def test_host_lists_and_lifts_room_bans(client, event_caplog):
+    caplog = event_caplog
     room, host, (rude, other) = table(client, "uno", 3, guests=2)
     client.put("/v1/profile", headers=rude, json={"name": "Rude", "avatar": 2})
     rude_id = user_of(rude)
@@ -285,8 +284,8 @@ def test_twenty_nine_bot_takes_a_hidden_hand(client):
         raise AssertionError("the bot in the removed seat never moved")
 
 
-def test_two_truths_ends_as_abandoned(client, caplog):
-    caplog.set_level(logging.INFO, logger="uvicorn.error")
+def test_two_truths_ends_as_abandoned(client, event_caplog):
+    caplog = event_caplog
     room, host, (guest,) = table(client, "two-truths", 3, bots=1)
     match_id = room["match_id"]
     removed = remove(client, host, room, user_of(guest))

@@ -31,7 +31,10 @@ the mode. Turning the flag off refuses every renewal, which deletes the ticket.
 
 `GET /v1/lounge/zones` (any session; no limit) returns `{zones: [ZoneView]}`:
 `id`, `name`, `capacity` (50, people per instance), `people` (live tickets across
-the zone's instances) and `may_enter` (the flag admits you and no zone ban holds).
+the zone's instances), `may_enter` (the flag admits you and no zone ban holds), and
+`banned` / `banned_until`: your own ban, if one holds (null `banned_until`: until
+lifted). Only someone the flag admits learns of their ban, and nobody learns of
+another person's.
 Today there is one zone, `salon`, for card games (`zones.py`); a game belongs to
 at most one zone.
 
@@ -178,7 +181,8 @@ person or zone 404.
   messages (no reactions), so it cannot be invented. The reporter must be an
   active member (404) and the target must have been a member (404).
 
-`GET /v1/lounge/reports` (the moderator only, 403 otherwise) lists the newest 100.
+`GET /v1/lounge/reports` (the moderator only, 403 otherwise) lists the newest 100, each
+with `reporter_name` and `target_name` as the profiles are named now (null if gone).
 Reports are readable by the owner only; the table has RLS and no grant.
 
 ## Zone moderation
@@ -192,6 +196,9 @@ All moderator-only (403 "Only a lounge moderator can do that."), 60 a minute:
   lifted, or for `minutes`, 1 to 90 days' worth) and kicks them: `{zone, user_id,
   expires_at, removed}`. Banning again replaces the earlier ban. Banning yourself
   422; an unknown person 404.
+- `GET /v1/lounge/zones/{zone}/bans` lists the bans in force, newest first: `{zone,
+  bans: [{user_id, name, avatar, reason, created_at, expires_at}]}` (`expires_at` null:
+  until lifted).
 - `DELETE /v1/lounge/zones/{zone}/bans/{user_id}` lifts a ban: 204.
 
 ## Stored data
@@ -208,8 +215,9 @@ sends `member_removed` and is a no-op without Realtime, like `games.notify_room`
 
 ## Observability
 
-Info lines on the `uvicorn.error` logger, with counts and reasons only (no
-message text, names or ids): `games.lounge.enter zone=…`,
+Info lines on the `games.events` logger (`app/core/event_log.py`: INFO to stdout and
+warnings to stderr, so they reach Vercel's logs, where uvicorn's own loggers are not
+set up), with counts and reasons only (no message text, names or ids): `games.lounge.enter zone=…`,
 `games.lounge.refused zone=… reason=closed|banned|no-profile`,
 `games.lounge.kick zone=… removed=…`, `games.lounge.ban zone=… timed=…`,
 `games.lounge.unban zone=…`, `games.lounge.report place=zone|room reason=…`, and

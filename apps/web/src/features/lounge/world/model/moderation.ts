@@ -64,3 +64,23 @@ export type BanChoice = (typeof banChoices)[number]['id'];
 export function banMinutes(choice: BanChoice) {
   return banChoices.find((entry) => entry.id === choice)?.minutes ?? null;
 }
+
+/**
+ * When a ban ends, in words: a time today, or a day and time later on. `null` means it
+ * lasts until a moderator lifts it.
+ */
+export function banEnds(until: number | null, now = Date.now(), locale?: string) {
+  if (until === null) return 'until a moderator lifts it';
+  const end = new Date(until * 1000);
+  const today = new Date(now);
+  const sameDay = end.toDateString() === today.toDateString();
+  const time = end.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
+  if (sameDay) return `until ${time} today`;
+  const day = end.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+  return `until ${day}, ${time}`;
+}
+
+/** What a banned person reads: the ban and when it ends, never "not open yet". */
+export function banNotice(until: number | null, now = Date.now(), locale?: string) {
+  return `A moderator banned you from the salon ${banEnds(until, now, locale)}.`;
+}

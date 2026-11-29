@@ -34,13 +34,14 @@ import {
   beats,
   claims,
   freeMagnet,
+  giveWay,
   magnetStep,
   nearestFree,
   passPull,
   type Claim,
   type MagnetState,
 } from './magnet';
-import { banMinutes, reportAccess, reportRequest } from './moderation';
+import { banEnds, banMinutes, banNotice, reportAccess, reportRequest } from './moderation';
 import {
   JOYSTICK_RADIUS,
   PERSONAL_SPACE,
@@ -191,6 +192,18 @@ describe('magnetic seats', () => {
     const won = run({ ...mine, since: 1 }, { position: seat, taken });
     expect(won.state.anchor).toBe(seat.id);
     expect(nearestFree(salon.anchors, seat, taken, { spot: 't1' })?.spot).toBe('t1');
+  });
+
+  it('walking to a cushion someone else just took leads to the next free one at that table', () => {
+    const taken = claims([{ id: 'other', anchor: seat.id, since: 1 }]);
+    const next = giveWay(seat.id, salon.anchors, taken);
+    expect(next?.spot).toBe(seat.spot);
+    expect(next?.id).not.toBe(seat.id);
+    // Nobody holds it: keep walking to it.
+    expect(giveWay(seat.id, salon.anchors, new Map())).toBeNull();
+    // Every cushion at the table is taken: nothing to walk to.
+    const full = claims(salon.anchors.filter((anchor) => anchor.spot === seat.spot).map((anchor, index) => ({ id: `p${index}`, anchor: anchor.id, since: 1 })));
+    expect(giveWay(seat.id, salon.anchors, full)).toBeNull();
   });
 
   it('bends a slow walk toward an open seat, and does nothing at speed', () => {
@@ -388,15 +401,25 @@ describe('labels and the scene descriptor', () => {
 });
 
 describe('presence', () => {
-  it('throttles to 10 Hz, sends the last step and a heartbeat when still', () => {
+  it('sends at most 5 a second while moving, nothing while still, and once more on request', () => {
     const throttle = new PresenceThrottle();
     const state = (x: number) => ({ x, z: 0, seat: null });
     expect(throttle.offer(state(1), 0)).not.toBeNull();
-    expect(throttle.offer(state(2), 50)).toBeNull();
-    expect(throttle.offer(state(2), 100)).not.toBeNull();
+    expect(throttle.offer(state(2), 100)).toBeNull();
+    expect(throttle.offer(state(2), 200)).not.toBeNull();
+    // Standing still: silent, however long (presence says who is here).
     expect(throttle.offer(state(2), 500)).toBeNull();
-    expect(throttle.offer(state(2), 2200)).not.toBeNull();
-    expect(throttle.offer({ x: 2, z: 0, seat: { anchor: 'seat:t1:0', since: 1 } }, 2300)?.seat?.anchor).toBe('seat:t1:0');
+    expect(throttle.offer(state(2), 60_000)).toBeNull();
+    // Someone new arrived: one send of where you stand.
+    throttle.force();
+    expect(throttle.offer(state(2), 60_100)?.x).toBe(2);
+    expect(throttle.offer(state(2), 61_000)).toBeNull();
+    expect(throttle.offer({ x: 2, z: 0, seat: { anchor: 'seat:t1:0', since: 1 } }, 61_300)?.seat?.anchor).toBe('seat:t1:0');
+    // The local transport keeps a heartbeat (it costs nothing there).
+    const local = new PresenceThrottle(undefined, 2000);
+    expect(local.offer(state(1), 0)).not.toBeNull();
+    expect(local.offer(state(1), 1000)).toBeNull();
+    expect(local.offer(state(1), 2100)).not.toBeNull();
   });
 
   it('interpolates between samples drawn in the past', () => {
@@ -469,6 +492,15 @@ describe('moderation dialogs and listing', () => {
     expect(banMinutes('hour')).toBe(60);
     expect(banMinutes('month')).toBe(43200);
     expect(banMinutes('lifted')).toBeNull();
+  });
+
+  it('tells a banned person about the ban and when it ends', () => {
+    const now = new Date(2026, 10, 29, 18, 0).getTime();
+    const later = new Date(2026, 10, 29, 19, 15).getTime() / 1000;
+    const tomorrow = new Date(2026, 10, 30, 9, 5).getTime() / 1000;
+    expect(banNotice(later, now, 'en-GB')).toBe('A moderator banned you from the salon until 19:15 today.');
+    expect(banEnds(tomorrow, now, 'en-GB')).toBe('until Monday 30 November, 9:05');
+    expect(banNotice(null, now)).toBe('A moderator banned you from the salon until a moderator lifts it.');
   });
 
   it('says what removal does mid-match', () => {

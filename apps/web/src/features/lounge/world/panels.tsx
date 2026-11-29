@@ -345,6 +345,7 @@ export function SettingsDialog({
   canVibrate,
   onClose,
   onChange,
+  children,
 }: {
   open: boolean;
   vibration: boolean;
@@ -352,6 +353,8 @@ export function SettingsDialog({
   canVibrate: boolean;
   onClose: () => void;
   onChange: (next: { vibration: boolean; sound: boolean }) => void;
+  /** Sections below the switches: the people you blocked, and moderation for moderators. */
+  children?: ReactNode;
 }) {
   return (
     <Modal
@@ -360,7 +363,7 @@ export function SettingsDialog({
         if (!next) onClose();
       }}
       title="Lounge settings"
-      description="Saved on this device."
+      description="Vibration and sound are saved on this device."
     >
       <div className="lounge-dialog-body">
         <label className="lounge-switch">
@@ -383,10 +386,177 @@ export function SettingsDialog({
             <small>A soft click when you sit or get up.</small>
           </span>
         </label>
+        {children}
         <Button variant="secondary" onClick={onClose}>
           Done
         </Button>
       </div>
     </Modal>
+  );
+}
+
+type ListedPerson = { userId: string; name: string; avatar: number };
+
+/** The people you blocked: hidden everywhere else, so this is the way back. */
+export function BlockedPeople({
+  people,
+  error,
+  pending,
+  onUnblock,
+}: {
+  people: ListedPerson[] | null;
+  error: string | null;
+  pending: string | null;
+  onUnblock: (id: string) => void;
+}) {
+  return (
+    <section className="lounge-settings-section" aria-labelledby="lounge-blocked-title">
+      <h3 id="lounge-blocked-title" className="lounge-settings-heading">
+        Blocked people
+      </h3>
+      {error ? (
+        <p className="lounge-panel-note" role="alert">
+          {error}
+        </p>
+      ) : people === null ? (
+        <p className="lounge-panel-note">Loading…</p>
+      ) : people.length === 0 ? (
+        <p className="lounge-panel-note">You haven’t blocked anyone. Blocked people and you no longer see each other.</p>
+      ) : (
+        <ul className="lounge-settings-list">
+          {people.map((person) => (
+            <li key={person.userId}>
+              <Avatar name={person.name} seed={person.avatar} />
+              <span className="lounge-settings-name">{person.name}</span>
+              <Button
+                variant="secondary"
+                pending={pending === person.userId}
+                disabled={pending !== null}
+                aria-label={`Unblock ${person.name}`}
+                onClick={() => onUnblock(person.userId)}
+              >
+                Unblock
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+type ListedBan = ListedPerson & { reason: string | null; expiresAt: number | null };
+type ListedReport = {
+  id: string;
+  reporterId: string;
+  targetId: string;
+  reporterName: string | null;
+  targetName: string | null;
+  place: 'zone' | 'room';
+  reason: ReportReason;
+  note: string;
+  context: { userId: string; body: string }[];
+  createdAt: number;
+};
+
+/** Moderators only: bans in force for the salon (with Lift) and the newest reports. */
+export function ModerationSection({
+  bans,
+  reports,
+  error,
+  pending,
+  banEnds,
+  onLift,
+}: {
+  bans: ListedBan[] | null;
+  reports: ListedReport[] | null;
+  error: string | null;
+  pending: string | null;
+  banEnds: (until: number | null) => string;
+  onLift: (id: string) => void;
+}) {
+  const when = (seconds: number) =>
+    new Date(seconds * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  return (
+    <section className="lounge-settings-section" aria-labelledby="lounge-moderation-title">
+      <h3 id="lounge-moderation-title" className="lounge-settings-heading">
+        Moderation
+      </h3>
+      {error ? (
+        <p className="lounge-panel-note" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <h4 className="lounge-settings-subheading">Banned from the salon</h4>
+      {bans === null ? (
+        <p className="lounge-panel-note">Loading…</p>
+      ) : bans.length === 0 ? (
+        <p className="lounge-panel-note">No one is banned.</p>
+      ) : (
+        <ul className="lounge-settings-list">
+          {bans.map((ban) => (
+            <li key={ban.userId}>
+              <Avatar name={ban.name} seed={ban.avatar} />
+              <span className="lounge-settings-name">
+                {ban.name}
+                <small>
+                  {banEnds(ban.expiresAt)}
+                  {ban.reason ? ` · ${ban.reason}` : ''}
+                </small>
+              </span>
+              <Button
+                variant="secondary"
+                pending={pending === ban.userId}
+                disabled={pending !== null}
+                aria-label={`Lift ${ban.name}’s ban`}
+                onClick={() => onLift(ban.userId)}
+              >
+                Lift
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <h4 className="lounge-settings-subheading">Reports</h4>
+      {reports === null ? (
+        <p className="lounge-panel-note">Loading…</p>
+      ) : reports.length === 0 ? (
+        <p className="lounge-panel-note">No reports.</p>
+      ) : (
+        <ul className="lounge-reports">
+          {reports.map((report) => (
+            <li key={report.id}>
+              <p>
+                <strong>{report.targetName ?? 'Someone'}</strong>, reported by {report.reporterName ?? 'someone'}
+              </p>
+              <p className="lounge-panel-note">
+                {reasonLabels[report.reason]} · {report.place === 'zone' ? 'in the salon' : 'in a room'} · {when(report.createdAt)}
+              </p>
+              {report.note ? <p>“{report.note}”</p> : null}
+              {report.context.length ? (
+                <details>
+                  <summary>Messages before the report ({report.context.length})</summary>
+                  <ol>
+                    {report.context.map((message, index) => (
+                      <li key={index}>
+                        <strong>
+                          {message.userId === report.targetId
+                            ? (report.targetName ?? 'Them')
+                            : message.userId === report.reporterId
+                              ? (report.reporterName ?? 'Reporter')
+                              : 'Someone else'}
+                          :
+                        </strong>{' '}
+                        {message.body}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

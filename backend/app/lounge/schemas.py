@@ -35,6 +35,11 @@ class ZoneView(BaseModel):
     people: int
     # Whether the caller may enter now (the lounge is open to them and no ban holds).
     may_enter: bool
+    # The caller's own ban from this zone, if one holds: shown to them alone, so they
+    # are told about the ban instead of "not open yet". `banned_until` is null for a
+    # ban that lasts until a moderator lifts it.
+    banned: bool = False
+    banned_until: float | None = None
 
 
 class ZoneList(BaseModel):
@@ -143,6 +148,9 @@ class ReportView(BaseModel):
     id: str
     reporter_id: str
     target_id: str
+    # Display names as they are now (null when a profile no longer exists).
+    reporter_name: str | None = None
+    target_name: str | None = None
     zone: str | None
     room_id: str | None
     reason: ReportReason
@@ -228,6 +236,24 @@ class ZoneBanView(BaseModel):
     expires_at: float | None
     # Tickets removed by this kick or ban (0 when the person was not in the zone).
     removed: int
+
+
+class ZoneBanEntry(BaseModel):
+    user_id: str
+    name: str
+    avatar: int
+    # The moderator's own note, if they wrote one.
+    reason: str | None
+    created_at: float
+    # Null: until a moderator lifts it.
+    expires_at: float | None
+
+
+class ZoneBanList(BaseModel):
+    """Bans in force for a zone, newest first (moderators only)."""
+
+    zone: str
+    bans: list[ZoneBanEntry]
 
 
 class ZoneKickView(BaseModel):

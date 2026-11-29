@@ -56,10 +56,13 @@ const routes: [RegExp, readonly string[]][] = [
   // The live lounge (docs/LOUNGE.md). Zone ids are short lowercase words.
   [/^v1\/lounge\/zones$/, ['GET']],
   [/^v1\/lounge\/zones\/[a-z]{1,32}\/(?:enter|renew|leave|say|kick|bans)$/, ['POST']],
-  [/^v1\/lounge\/zones\/[a-z]{1,32}\/(?:people|tables)$/, ['GET']],
+  [/^v1\/lounge\/zones\/[a-z]{1,32}\/(?:people|tables|bans)$/, ['GET']],
+  // Moderators lift a zone ban and read reports here too: on a hosted site this proxy is
+  // the only way to the API, and the API itself refuses everyone but a moderator (403).
+  [/^v1\/lounge\/zones\/[a-z]{1,32}\/bans\/[\da-f-]{36}$/, ['DELETE']],
   [/^v1\/lounge\/blocks$/, ['GET', 'POST']],
   [/^v1\/lounge\/blocks\/[\da-f-]{36}$/, ['DELETE']],
-  [/^v1\/lounge\/reports$/, ['POST']],
+  [/^v1\/lounge\/reports$/, ['GET', 'POST']],
 ];
 export function isBackendRoute(path: string, method: string) {
   return routes.some(([pattern, methods]) => pattern.test(path) && methods.includes(method));

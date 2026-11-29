@@ -141,15 +141,31 @@ class LoungeRepository(Repository):
         ).all()))
 
     # Bans (`active_ban` and `ban` are shared with rooms)
-    def banned_from(self, scope: str, user_id: str, now: float) -> set[str]:
-        return set(
-            self.session.scalars(
-                select(LoungeBan.scope_id).where(
+    def banned_from(self, scope: str, user_id: str, now: float) -> dict[str, float | None]:
+        """Where a ban holds for this person, with when it ends (None: until lifted)."""
+        return dict(
+            self.session.execute(
+                select(LoungeBan.scope_id, LoungeBan.expires_at).where(
                     LoungeBan.scope == scope, LoungeBan.user_id == user_id,
                     or_(LoungeBan.expires_at.is_(None), LoungeBan.expires_at > now),
                 )
             ).all()
         )
+
+    def zone_bans(self, zone: str, now: float) -> list[tuple[LoungeBan, Profile]]:
+        """Bans in force for a zone, newest first, with the banned person's profile."""
+        return [
+            (ban, profile)
+            for ban, profile in self.session.execute(
+                select(LoungeBan, Profile)
+                .join(Profile, Profile.id == LoungeBan.user_id)
+                .where(
+                    LoungeBan.scope == "zone", LoungeBan.scope_id == zone,
+                    or_(LoungeBan.expires_at.is_(None), LoungeBan.expires_at > now),
+                )
+                .order_by(LoungeBan.created_at.desc(), LoungeBan.user_id)
+            )
+        ]
 
     def delete_ban(self, ban: LoungeBan) -> None:
         self.session.delete(ban)
@@ -192,10 +208,19 @@ class LoungeRepository(Repository):
         )
 
     # Reports
-    def reports(self, limit: int = 100) -> list[LoungeReport]:
-        return list(self.session.scalars(
-            select(LoungeReport).order_by(LoungeReport.created_at.desc()).limit(limit)
-        ).all())
+    def reports(self, limit: int = 100) -> list[tuple[LoungeReport, str | None, str | None]]:
+        """The newest reports, each with the reporter's and the target's current names."""
+        reporter, target = aliased(Profile), aliased(Profile)
+        return [
+            (report, reporter_name, target_name)
+            for report, reporter_name, target_name in self.session.execute(
+                select(LoungeReport, reporter.name, target.name)
+                .outerjoin(reporter, reporter.id == LoungeReport.reporter_id)
+                .outerjoin(target, target.id == LoungeReport.target_id)
+                .order_by(LoungeReport.created_at.desc())
+                .limit(limit)
+            )
+        ]
 
     def room_texts(self, room_id: str, limit: int) -> list[Message]:
         """The room's last text messages (not reactions), oldest first."""

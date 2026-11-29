@@ -1,7 +1,6 @@
 """The lounge over HTTP: the flag, tickets and instances, the table directory,
 who is here, chat bubbles, blocks, reports and zone moderation."""
 
-import logging
 import time
 
 import pytest
@@ -12,7 +11,7 @@ from sqlalchemy import delete, select, update
 from app.db import sessions
 from app.lounge.service import LoungeService
 from app.main import app
-from app.models import LoungeBan, LoungeMessage, LoungeReport, LoungeTicket, Room
+from app.models import LoungeBan, LoungeMessage, LoungeReport, LoungeTicket, Profile, Room
 from app.rooms.service import RoomService
 from app.settings import settings
 
@@ -154,12 +153,12 @@ def test_renew_leave_and_expiry(client, flag):
     assert ticket(me) is None
 
 
-def test_zone_moderation_kick_and_ban(client, flag, caplog):
+def test_zone_moderation_kick_and_ban(client, flag, event_caplog):
     owner = visitor(client, "Owner", True)
     flag("everyone", user_of(owner))
     rude = visitor(client, "Rude Name")
     rude_id = user_of(rude)
-    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    caplog = event_caplog
     assert client.post(SALON + "/enter", headers=rude).status_code == 200
     body = {"user_id": rude_id}
     assert client.post(SALON + "/kick", headers=rude, json={"user_id": user_of(owner)}).status_code == 403
@@ -176,8 +175,17 @@ def test_zone_moderation_kick_and_ban(client, flag, caplog):
     assert ticket(rude_id) is None
     refused = client.post(SALON + "/enter", headers=rude)
     assert refused.status_code == 403 and refused.json()["detail"] == "You can't enter this zone."
-    assert salon(client, rude)["may_enter"] is False
+    zone = salon(client, rude)
+    assert zone["may_enter"] is False and zone["banned"] is True
+    assert abs(zone["banned_until"] - banned.json()["expires_at"]) < 1
+    # Only the banned person learns of their ban; nobody else sees it on their zone.
+    assert salon(client, owner)["banned"] is False and salon(client, owner)["banned_until"] is None
     assert client.get(SALON + "/tables", headers=rude).status_code == 403
+    # The moderator's list of bans in force, with the note; nobody else may read it.
+    assert client.get(SALON + "/bans", headers=rude).status_code == 403
+    listed = client.get(SALON + "/bans", headers=owner).json()
+    assert listed["zone"] == "salon" and [(b["user_id"], b["name"], b["reason"]) for b in listed["bans"]] == [
+        (rude_id, "Rude Name", "abuse")]
     # A timed ban lifts by itself.
     with sessions()() as db, db.begin():
         db.execute(update(LoungeBan).where(LoungeBan.user_id == rude_id).values(expires_at=time.time() - 1))
@@ -185,8 +193,11 @@ def test_zone_moderation_kick_and_ban(client, flag, caplog):
     # An open-ended ban lasts until lifted.
     assert client.post(SALON + "/bans", headers=owner, json=body).json()["expires_at"] is None
     assert client.post(SALON + "/enter", headers=rude).status_code == 403
+    assert salon(client, rude)["banned"] is True and salon(client, rude)["banned_until"] is None
     assert client.delete(f"{SALON}/bans/{rude_id}", headers=rude).status_code == 403
     assert client.delete(f"{SALON}/bans/{rude_id}", headers=owner).status_code == 204
+    assert client.get(SALON + "/bans", headers=owner).json()["bans"] == []
+    assert salon(client, rude)["banned"] is False
     assert client.post(SALON + "/enter", headers=rude).status_code == 200
     assert client.post(SALON + "/bans", headers=owner, json={"user_id": user_of(owner)}).status_code == 422
     assert client.post(SALON + "/bans", headers=rude, json={"user_id": user_of(owner)}).status_code == 403
@@ -297,12 +308,12 @@ def report(client, headers, **body):
     return client.post("/v1/lounge/reports", headers=headers, json={"reason": "harassment", **body})
 
 
-def test_reports(client, flag, unlimited, caplog):
+def test_reports(client, flag, unlimited, event_caplog):
     owner = visitor(client, "Owner", True)
     flag("everyone", user_of(owner))
     reporter, target = visitor(client, "Reporter", True), visitor(client, "Target")
     target_id = user_of(target)
-    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    caplog = event_caplog
     guest = visitor(client, "Guest")
     refused = report(client, guest, user_id=target_id, zone="salon")
     assert refused.status_code == 403 and "Google" in refused.json()["detail"]
@@ -337,12 +348,20 @@ def test_reports(client, flag, unlimited, caplog):
     assert client.get("/v1/lounge/reports", headers=reporter).status_code == 403
     listed = client.get("/v1/lounge/reports", headers=owner).json()["reports"]
     assert [r["id"] for r in listed[:2]] == [in_room.json()["id"], sent.json()["id"]]
+    # Names are the profiles' current ones (creating the room renamed the target).
+    with sessions()() as db:
+        now_named = db.get(Profile, target_id).name
+    assert {(r["reporter_name"], r["target_name"]) for r in listed[:2]} == {("Reporter", now_named)}
     lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("games.lounge.report")]
     assert lines and set(lines) <= {"games.lounge.report place=zone reason=harassment",
                                      "games.lounge.report place=room reason=spam"}
 
 
-def test_lounge_writes_are_rate_limited(client, flag):
+def test_lounge_writes_are_rate_limited(client, flag, monkeypatch):
+    # The limiter counts in fixed one-minute windows; freeze the clock so a burst
+    # never straddles two windows (which let a 31st request through).
+    frozen = time.time()
+    monkeypatch.setattr(time, "time", lambda: frozen)
     person = visitor(client, "Busy")
     codes = [client.post(SALON + "/enter", headers=person).status_code for _ in range(31)]
     assert codes[:30] == [200] * 30 and codes[30] == 429

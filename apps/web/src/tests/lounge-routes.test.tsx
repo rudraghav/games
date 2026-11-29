@@ -16,10 +16,13 @@ describe('the web proxy forwards the lounge routes and nothing more', () => {
       ['v1/lounge/zones/salon/tables', 'GET'],
       ['v1/lounge/zones/salon/kick', 'POST'],
       ['v1/lounge/zones/salon/bans', 'POST'],
+      ['v1/lounge/zones/salon/bans', 'GET'],
+      [`v1/lounge/zones/salon/bans/${person}`, 'DELETE'],
       ['v1/lounge/blocks', 'GET'],
       ['v1/lounge/blocks', 'POST'],
       [`v1/lounge/blocks/${person}`, 'DELETE'],
       ['v1/lounge/reports', 'POST'],
+      ['v1/lounge/reports', 'GET'],
       [`v1/rooms/${room}/listing`, 'POST'],
       [`v1/rooms/${room}/bans`, 'GET'],
       [`v1/rooms/${room}/bans/${person}`, 'DELETE'],
@@ -28,14 +31,15 @@ describe('the web proxy forwards the lounge routes and nothing more', () => {
       expect(isBackendRoute(path, method), `${method} ${path}`).toBe(true);
   });
 
-  it('refuses other methods, odd zone names and the moderator-only report list', () => {
+  it('refuses other methods, odd zone names and malformed ids', () => {
     for (const [path, method] of [
       ['v1/lounge/zones', 'POST'],
       ['v1/lounge/zones/salon/say', 'GET'],
       ['v1/lounge/zones/../enter', 'POST'],
       ['v1/lounge/zones/Salon1/enter', 'POST'],
-      ['v1/lounge/reports', 'GET'],
-      [`v1/lounge/zones/salon/bans/${person}`, 'DELETE'],
+      ['v1/lounge/reports', 'DELETE'],
+      ['v1/lounge/zones/salon/bans/someone', 'DELETE'],
+      [`v1/lounge/zones/salon/bans/${person}`, 'GET'],
       [`v1/rooms/${room}/bans`, 'POST'],
       [`v1/rooms/${room}/listing`, 'GET'],
     ] as const)

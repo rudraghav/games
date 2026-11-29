@@ -19,6 +19,7 @@ from app.lounge.schemas import (
     TableList,
     TicketView,
     ZoneBanInput,
+    ZoneBanList,
     ZoneBanView,
     ZoneKickView,
     ZoneList,
@@ -82,6 +83,11 @@ def kick(zone: str, data: ZoneMemberInput, actor: Actor, svc: Service) -> ZoneKi
 @router.post("/lounge/zones/{zone}/bans", response_model=ZoneBanView)
 def ban(zone: str, data: ZoneBanInput, actor: Actor, svc: Service) -> ZoneBanView:
     return svc.ban(actor, zone, data)
+
+
+@router.get("/lounge/zones/{zone}/bans", response_model=ZoneBanList)
+def zone_bans(zone: str, actor: Actor, svc: Service) -> ZoneBanList:
+    return svc.zone_bans(actor, zone)
 
 
 @router.delete("/lounge/zones/{zone}/bans/{user_id}", status_code=204)

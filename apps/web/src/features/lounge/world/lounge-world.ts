@@ -11,7 +11,7 @@ import {
 } from './model/presence';
 import { lookAhead, repulsion, step, still, type Motion } from './model/motion';
 import { screenToWorld } from './model/camera';
-import { claims, freeMagnet, magnetStep, passPull, type Claim, type MagnetState } from './model/magnet';
+import { claims, freeMagnet, giveWay, magnetStep, passPull, type Claim, type MagnetState } from './model/magnet';
 import type { ListedRoom } from './model/scene-spec';
 import { createSimulation, SIM_STEP, stepSimulation, type Simulation } from './model/walkers';
 
@@ -48,6 +48,9 @@ export type WorldEvent = 'snap' | 'release' | 'chip';
  * puts them, chat bubbles within earshot, mute and block, and the listed rooms. The scene
  * descriptor, the list view and the session all read it.
  */
+/** How long a cushion you just walked to is watched for someone else's late claim. */
+const ARRIVAL_WATCH_MS = 1500;
+
 export class LoungeWorld {
   readonly zone: Zone;
   readonly grid: NavGrid;
@@ -59,6 +62,10 @@ export class LoungeWorld {
   path: Point[] = [];
   /** Where a tap-to-walk is heading, for the dotted preview. */
   pathGoal: Point | null = null;
+  /** The cushion a walk is heading for, if any: if someone else takes it, walk to the next. */
+  pathAnchor: string | null = null;
+  /** When the walk to `pathAnchor` ended: its claim is watched a moment longer (arrival races). */
+  private pathDoneAt: number | null = null;
   readonly keys = new Set<Direction>();
   joystick: Point = { x: 0, z: 0 };
   readonly peers = new Map<string, Peer>();
@@ -223,6 +230,7 @@ export class LoungeWorld {
     if (length > 0.05) {
       this.path = [];
       this.pathGoal = null;
+      this.pathAnchor = null;
       // Keys and the joystick are screen directions; the view may be turned a quarter.
       return screenToWorld({ x, z }, this.yaw);
     }
@@ -253,9 +261,20 @@ export class LoungeWorld {
         stepSimulation(this.demo);
       }
     }
+    const taken = this.othersClaims();
+    // Someone took the cushion you are walking to (or just reached): go to the nearest free
+    // one at that table. Watched for a moment after arriving, since claims arrive late.
+    if (this.pathAnchor && !this.path.length) {
+      this.pathDoneAt ??= wallClock;
+      if (wallClock - this.pathDoneAt > ARRIVAL_WATCH_MS) this.pathAnchor = null;
+    }
+    if (this.pathAnchor && this.magnet.mode === 'free') {
+      const other = giveWay(this.pathAnchor, this.zone.anchors, taken);
+      if (other) this.walkTo({ x: other.x, z: other.z }, false);
+      else if (taken.has(this.pathAnchor)) this.pathAnchor = null;
+    }
     const wanted = this.input();
     const others = this.people(now).filter((person) => person.kind !== 'self');
-    const taken = this.othersClaims();
     const speed = Math.hypot(this.motion.velocity.x, this.motion.velocity.z);
     const seats = this.zone.anchors.filter((anchor) => anchor.kind === 'seat' && this.listedSpot(anchor.spot));
     const bias = this.magnet.mode === 'free' && !this.path.length ? passPull(this.position, speed, seats, taken, this.magnet.cooldown) : { x: 0, z: 0 };
@@ -282,6 +301,8 @@ export class LoungeWorld {
     });
     this.magnet = magnet.state;
     this.position = magnet.position;
+    // Settling on any cushion ends the watch.
+    if (this.magnet.mode !== 'free') this.pathAnchor = null;
     if (magnet.facing !== null) {
       this.motion = { ...this.motion, velocity: { x: 0, z: 0 }, heading: magnet.facing, lean: 0, phase: 0 };
     }
@@ -298,7 +319,8 @@ export class LoungeWorld {
     }
     this.look = lookAhead(this.look, this.motion.velocity, step_, reducedMotion);
     for (const [id, peer] of this.peers) {
-      if (now - peer.lastSeen > PEER_TIMEOUT_MS) {
+      // Quiet is not gone: a still person sends nothing, but stays while present.
+      if (now - peer.lastSeen > PEER_TIMEOUT_MS && !this.presenceKeys.has(id)) {
         this.peers.delete(id);
         this.version += 1;
       }
@@ -357,10 +379,13 @@ export class LoungeWorld {
       this.position = anchor ? { x: anchor.x, z: anchor.z } : resolveMove(this.zone, end);
       this.path = [];
       this.pathGoal = null;
+      this.pathAnchor = null;
       this.motion = { ...this.motion, velocity: { x: 0, z: 0 } };
     } else {
       this.path = path;
       this.pathGoal = goal;
+      this.pathAnchor = anchor?.id ?? null;
+      this.pathDoneAt = null;
     }
     this.version += 1;
     return true;

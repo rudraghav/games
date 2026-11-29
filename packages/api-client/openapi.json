@@ -3078,6 +3078,59 @@
             }
           }
         }
+      },
+      "get": {
+        "summary": "Zone Bans",
+        "operationId": "zone_bans_v1_lounge_zones__zone__bans_get",
+        "parameters": [
+          {
+            "name": "zone",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Zone"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZoneBanList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/lounge/zones/{zone}/bans/{user_id}": {
@@ -6483,6 +6536,28 @@
             "type": "string",
             "title": "Target Id"
           },
+          "reporter_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reporter Name"
+          },
+          "target_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Name"
+          },
           "zone": {
             "anyOf": [
               {
@@ -7632,6 +7707,58 @@
         ],
         "title": "ValidationError"
       },
+      "ZoneBanEntry": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "avatar": {
+            "type": "integer",
+            "title": "Avatar"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "created_at": {
+            "type": "number",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name",
+          "avatar",
+          "reason",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "ZoneBanEntry"
+      },
       "ZoneBanInput": {
         "properties": {
           "user_id": {
@@ -7672,6 +7799,28 @@
           "user_id"
         ],
         "title": "ZoneBanInput"
+      },
+      "ZoneBanList": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "bans": {
+            "items": {
+              "$ref": "#/components/schemas/ZoneBanEntry"
+            },
+            "type": "array",
+            "title": "Bans"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zone",
+          "bans"
+        ],
+        "title": "ZoneBanList",
+        "description": "Bans in force for a zone, newest first (moderators only)."
       },
       "ZoneBanView": {
         "properties": {
@@ -7784,6 +7933,22 @@
           "may_enter": {
             "type": "boolean",
             "title": "May Enter"
+          },
+          "banned": {
+            "type": "boolean",
+            "title": "Banned",
+            "default": false
+          },
+          "banned_until": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Banned Until"
           }
         },
         "type": "object",

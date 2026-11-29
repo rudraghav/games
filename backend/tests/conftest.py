@@ -3,6 +3,7 @@
 import pytest
 
 from app.ai_logging import get_ai_logger
+from app.core.event_log import event_logger
 from app.settings import settings
 
 
@@ -19,6 +20,17 @@ def isolated_reading_credentials(monkeypatch):
 @pytest.fixture
 def ai_caplog(caplog):
     logger = get_ai_logger()
+    logger.addHandler(caplog.handler)
+    try:
+        yield caplog
+    finally:
+        logger.removeHandler(caplog.handler)
+
+
+@pytest.fixture
+def event_caplog(caplog):
+    """Capture the count-only product events (`games.lounge.*`, `games.room.*`)."""
+    logger = event_logger()
     logger.addHandler(caplog.handler)
     try:
         yield caplog

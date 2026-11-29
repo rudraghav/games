@@ -2,7 +2,7 @@ import { z } from 'zod';
 import createClient from 'openapi-fetch';
 import type { components, paths } from './generated/schema';
 import { unwrap } from './index';
-import { inbox, mapPerson, person, topic, userId, zoneId, type ReportInput } from './lounge';
+import { inbox, mapPerson, person, reportReasons, topic, userId, zoneId, type ReportInput } from './lounge';
 
 type Wire = components['schemas'];
 
@@ -131,8 +131,72 @@ export function mapBlocks(wire: Wire['BlockList']) {
       ),
     })
     .parse(wire)
-    .blocks.map((block) => ({ userId: block.user_id, name: block.name }));
+    .blocks.map((block) => ({ userId: block.user_id, name: block.name, avatar: block.avatar }));
 }
+
+/** Moderators only: the bans in force for a zone, newest first. */
+export function mapZoneBans(wire: Wire['ZoneBanList']) {
+  return z
+    .object({
+      zone: zoneId,
+      bans: z.array(
+        z.object({
+          user_id: userId,
+          name: z.string(),
+          avatar: z.number().int().min(0),
+          reason: z.string().nullable(),
+          created_at: z.number(),
+          expires_at: z.number().nullable(),
+        }),
+      ),
+    })
+    .parse(wire)
+    .bans.map((ban) => ({
+      userId: ban.user_id,
+      name: ban.name,
+      avatar: ban.avatar,
+      reason: ban.reason,
+      createdAt: ban.created_at,
+      expiresAt: ban.expires_at,
+    }));
+}
+export type ZoneBan = ReturnType<typeof mapZoneBans>[number];
+
+/** Moderators only: the newest reports, with the names as they are now. */
+export function mapReports(wire: Wire['ReportList']) {
+  return z
+    .object({
+      reports: z.array(
+        z.object({
+          id: z.string(),
+          reporter_id: userId,
+          target_id: userId,
+          reporter_name: z.string().nullable().optional(),
+          target_name: z.string().nullable().optional(),
+          zone: zoneId.nullable(),
+          room_id: z.string().nullable(),
+          reason: z.enum(reportReasons),
+          note: z.string(),
+          context: z.array(z.object({ user_id: z.string(), body: z.string(), sent_at: z.number() })),
+          created_at: z.number(),
+        }),
+      ),
+    })
+    .parse(wire)
+    .reports.map((report) => ({
+      id: report.id,
+      reporterId: report.reporter_id,
+      targetId: report.target_id,
+      reporterName: report.reporter_name ?? null,
+      targetName: report.target_name ?? null,
+      place: report.zone ? ('zone' as const) : ('room' as const),
+      reason: report.reason,
+      note: report.note,
+      context: report.context.map((message) => ({ userId: message.user_id, body: message.body, sentAt: message.sent_at })),
+      createdAt: report.created_at,
+    }));
+}
+export type LoungeReport = ReturnType<typeof mapReports>[number];
 
 
 export {
@@ -210,6 +274,22 @@ export function createLoungeApi(accessToken?: () => Promise<string | null>) {
       return unwrap(
         await client.POST('/v1/lounge/zones/{zone}/kick', { ...zone(name), body: { user_id: user } }),
       );
+    },
+    /** Moderators only: the bans in force for the zone. */
+    async zoneBans(name: string) {
+      return mapZoneBans(unwrap(await client.GET('/v1/lounge/zones/{zone}/bans', zone(name))));
+    },
+    /** Moderators only: lift someone's ban from the zone. */
+    async liftZoneBan(name: string, user: string) {
+      const { error, response } = await client.DELETE('/v1/lounge/zones/{zone}/bans/{user_id}', {
+        params: { path: { zone: name, user_id: user } },
+      });
+      // 204 has no body: `data: null` lets success through and still raises the API's message.
+      unwrap({ data: null, error, response });
+    },
+    /** Moderators only: the newest reports. */
+    async reports() {
+      return mapReports(unwrap(await client.GET('/v1/lounge/reports')));
     },
     /** Moderators only: ban someone from the zone, for `minutes` or until lifted. */
     async banFromZone(name: string, user: string, minutes: number | null, reason?: string) {

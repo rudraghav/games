@@ -105,6 +105,16 @@ export function nearestFree(
   return best;
 }
 
+/**
+ * You were walking to a cushion and someone else now holds it: the nearest free cushion at
+ * the same table to walk to instead (the same give-way as two claims at once), or null.
+ */
+export function giveWay(target: string, anchors: readonly Anchor[], taken: ReadonlyMap<string, Claim>) {
+  const anchor = anchors.find((entry) => entry.id === target);
+  if (!anchor || !taken.has(anchor.id)) return null;
+  return nearestFree(anchors, anchor, taken, { exclude: anchor.id, spot: anchor.spot, reach: 4 });
+}
+
 function towards(position: Point, input: Point, target: Point) {
   const dx = target.x - position.x;
   const dz = target.z - position.z;

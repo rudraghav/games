@@ -30,7 +30,9 @@ a table in the lounge is an ordinary room.
    within minutes and are renewed while the person stays, so a ban takes effect even for a
    client that ignores it.
 4. **Positions are client-reported, ephemeral and bounded.** A Realtime broadcast carries
-   positions at most 10 times a second per person, and receivers interpolate between them.
+   positions at most 5 times a second per person, only while they move, and receivers
+   interpolate between them (changed from 10 a second with a 2 s heartbeat after the hosted
+   checks: Supabase counts each send once per receiver).
    Positions are never stored. Receivers clamp positions to the zone and ignore impossible
    jumps. A spoofed position can't win anything, because nothing in the game depends on it.
    Identity comes from the authenticated channel, never from the payload.
@@ -156,7 +158,7 @@ has proven patterns. Adopt these:
   - Chat bubbles, and anything a block or report relies on, go through the server
     (`POST /v1/lounge/zones/{zone}/say`). The server checks the ticket and block lists,
     rate-limits, and broadcasts with the verified sender id.
-  - Positions stay client-sent at 10 Hz: they are low-harm, clamped and rate-limited.
+  - Positions stay client-sent (at most 5 Hz, only when moving): they are low-harm, clamped and rate-limited.
     Receivers bind them to presence entries the server confirms through the zone's
     people list.
   - Voice and video identity comes from LiveKit tokens minted by the server.
@@ -199,9 +201,9 @@ both Google-linked, on two devices or browser profiles) and `LOUNGE_OWNER_ID` se
    yet" at `/lounge`, and no Lounge item in the home page's More menu or the room toolbar.
 10. Presence: A and B open `/lounge` (the Realtime transport is chosen automatically where
     Supabase is configured). Each sees the other within two seconds; walking on one shows
-    smooth movement on the other (10 Hz with interpolation); the browser's network panel
-    shows `pos` broadcasts at most ten a second while walking and one every two seconds
-    while still. Closing B's tab removes B from A's view within six seconds.
+    smooth movement on the other (5 Hz with interpolation); the browser's network panel
+    shows `pos` broadcasts at most five a second while walking and none while still (one
+    more when someone joins). Closing B's tab removes B from A's view within six seconds.
 11. Seats: B taps a cushion; A sees B seated (the presence flag) facing the table. Both tap
     the same free cushion at once: one keeps it, the other slides to the next cushion.
 12. Chat: B says something near A; A sees the bubble with B's name. B walks more than seven

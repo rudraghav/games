@@ -234,8 +234,16 @@ test('two people see each other move; bubbles reach only those near; a block hid
   await ben.page.getByRole('button', { name: 'Say it' }).click();
   await ada.page.waitForTimeout(800);
   expect(await world<string | null>(ada, `lounge.world.bubbles.get(${JSON.stringify(ben.id)})?.text ?? null`)).toBeNull();
-  // Unblock, so these sessions leave nothing behind.
-  await api(ada.page, `lounge/blocks/${ben.id}`, 'DELETE');
+  // The way back: Lounge settings lists the people you blocked, with Unblock.
+  await ada.page.getByRole('button', { name: 'Lounge settings' }).click();
+  const settings = ada.page.getByRole('dialog', { name: 'Lounge settings' });
+  await expect(settings.getByRole('heading', { name: 'Blocked people' })).toBeVisible();
+  await settings.getByRole('button', { name: 'Unblock Ben' }).click();
+  await expect(settings.getByText('You haven’t blocked anyone.', { exact: false })).toBeVisible();
+  await settings.getByRole('button', { name: 'Done' }).click();
+  // Both see each other again, without a reload.
+  await expect.poll(() => world<boolean>(ada, `lounge.world.blocked.has(${JSON.stringify(ben.id)})`)).toBe(false);
+  await expect.poll(() => world<boolean>(ben, `lounge.world.server.has(${JSON.stringify(ada.id)})`), { timeout: 40000 }).toBe(true);
   await close(ada, ben);
 });
 

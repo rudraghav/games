@@ -46,7 +46,8 @@ export class BroadcastPresence implements PresenceChannel {
   private channel: BroadcastChannel | null = null;
   private self = '';
   private state: PresenceState = { x: 0, z: 0, seat: null };
-  private readonly throttle = new PresenceThrottle();
+  // Local delivery is free: keep a heartbeat so a crashed tab still times out.
+  private readonly throttle = new PresenceThrottle(undefined, 2000);
   private readonly listeners = new Listeners();
   private readonly keys = new Set<string>();
 
@@ -139,6 +140,11 @@ export class RealtimePresence implements PresenceChannel {
     });
     zone.on('presence', { event: 'sync' }, () => {
       this.listeners.emit({ kind: 'keys', userIds: Object.keys(zone.presenceState()) });
+    });
+    // No heartbeat on this transport (every send costs a message per receiver): when someone
+    // arrives, send where you are once, so they see you standing still.
+    zone.on('presence', { event: 'join' }, ({ key }) => {
+      if (key !== self) this.throttle.force();
     });
     zone.on('broadcast', { event: 'pos' }, ({ payload }) => {
       const from = payload && typeof payload.from === 'string' ? payload.from : null;

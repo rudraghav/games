@@ -5,7 +5,6 @@ Logs carry counts and reasons only: never message text, names or user ids.
 
 from __future__ import annotations
 
-import logging
 import time
 from uuid import uuid4
 
@@ -13,6 +12,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.auth import Identity
+from app.core.event_log import event_logger
 from app.core.plain_text import same
 from app.games.registry import ENGINES
 from app.lounge.access import is_lounge_moderator, lounge_open_to
@@ -35,7 +35,9 @@ from app.lounge.schemas import (
     TableList,
     TableView,
     TicketView,
+    ZoneBanEntry,
     ZoneBanInput,
+    ZoneBanList,
     ZoneBanView,
     ZoneKickView,
     ZoneList,
@@ -77,7 +79,7 @@ LINK_GOOGLE = "Link a Google account to do that."
 NOT_MODERATOR = "Only a lounge moderator can do that."
 REMOVED_EVENT = "member_removed"
 
-log = logging.getLogger("uvicorn.error")
+log = event_logger()
 
 
 class LoungeService:
@@ -136,6 +138,9 @@ class LoungeService:
             ZoneView(
                 id=zone.id, name=zone.name, capacity=ZONE_CAPACITY,
                 people=people.get(zone.id, 0), may_enter=open_ and zone.id not in banned,
+                # Only someone the lounge is open to learns of their own ban.
+                banned=open_ and zone.id in banned,
+                banned_until=banned.get(zone.id) if open_ else None,
             )
             for zone in ZONES.values()
         ])
@@ -449,13 +454,14 @@ class LoungeService:
             return ReportList(reports=[
                 ReportView(
                     id=report.id, reporter_id=report.reporter_id, target_id=report.target_id,
+                    reporter_name=reporter_name, target_name=target_name,
                     zone=report.zone, room_id=report.room_id,
                     reason=report.reason,  # type: ignore[arg-type]  # Checked by the table.
                     note=report.note,
                     context=[ReportMessage.model_validate(m) for m in report.context],
                     created_at=report.created_at,
                 )
-                for report in self.repo.reports()
+                for report, reporter_name, target_name in self.repo.reports()
             ])
 
     # Zone moderation
@@ -491,6 +497,19 @@ class LoungeService:
             removed = self._remove_from_zone(data.user_id, zone.id)
         log.info("games.lounge.ban zone=%s timed=%s", zone.id, expires_at is not None)
         return ZoneBanView(zone=zone.id, user_id=data.user_id, expires_at=expires_at, removed=removed)
+
+    def zone_bans(self, actor: Identity, zone_id: str) -> ZoneBanList:
+        self._moderator(actor)
+        zone = self._zone(zone_id)
+        now = time.time()
+        with self.session.begin():
+            return ZoneBanList(zone=zone.id, bans=[
+                ZoneBanEntry(
+                    user_id=ban.user_id, name=profile.name, avatar=profile.avatar,
+                    reason=ban.reason, created_at=ban.created_at, expires_at=ban.expires_at,
+                )
+                for ban, profile in self.repo.zone_bans(zone.id, now)
+            ])
 
     def unban(self, actor: Identity, zone_id: str, user_id: str) -> None:
         self._moderator(actor)
