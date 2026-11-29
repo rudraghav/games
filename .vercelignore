@@ -15,3 +15,5 @@ playwright-report
 output
 backend/tests
 docs/evidence
+.claude
+generated_images
