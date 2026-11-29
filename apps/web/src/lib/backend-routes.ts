@@ -9,6 +9,8 @@ export function utcOffset(values: readonly string[]) {
   return minutes >= -720 && minutes <= 840 ? String(minutes) : null;
 }
 export const playerSearchRoute = /^v1\/players\/search$/;
+/** The host removes a member (a person or a bot); `?ban=true` is the only query passed on. */
+export const roomMemberRoute = /^v1\/rooms\/[\da-f-]{36}\/members\/(?:[\da-f-]{36}|bot:[a-f0-9]{32})$/;
 /** One person's Secret Santa draw. The token is the whole secret: a single URL-safe segment. */
 export const santaRevealRoute = /^v1\/secret-santa\/[A-Za-z0-9_-]{20,120}$/;
 const routes: [RegExp, readonly string[]][] = [
@@ -46,7 +48,18 @@ const routes: [RegExp, readonly string[]][] = [
   [/^v1\/rooms\/[\da-f-]{36}\/bots\/bot:[a-f0-9]{32}$/, ['PATCH']],
   [/^v1\/rooms\/[\da-f-]{36}\/invites$/, ['POST']],
   [/^v1\/rooms\/[\da-f-]{36}\/invites\/[a-z0-9_]{3,20}$/, ['DELETE']],
-  [/^v1\/rooms\/[\da-f-]{36}\/members\/(?:[\da-f-]{36}|bot:[a-f0-9]{32})$/, ['DELETE']],
+  [roomMemberRoute, ['DELETE']],
+  // The host's room ban list, and lifting one ban.
+  [/^v1\/rooms\/[\da-f-]{36}\/bans$/, ['GET']],
+  [/^v1\/rooms\/[\da-f-]{36}\/bans\/[\da-f-]{36}$/, ['DELETE']],
+  [/^v1\/rooms\/[\da-f-]{36}\/listing$/, ['POST']],
+  // The live lounge (docs/LOUNGE.md). Zone ids are short lowercase words.
+  [/^v1\/lounge\/zones$/, ['GET']],
+  [/^v1\/lounge\/zones\/[a-z]{1,32}\/(?:enter|renew|leave|say|kick|bans)$/, ['POST']],
+  [/^v1\/lounge\/zones\/[a-z]{1,32}\/(?:people|tables)$/, ['GET']],
+  [/^v1\/lounge\/blocks$/, ['GET', 'POST']],
+  [/^v1\/lounge\/blocks\/[\da-f-]{36}$/, ['DELETE']],
+  [/^v1\/lounge\/reports$/, ['POST']],
 ];
 export function isBackendRoute(path: string, method: string) {
   return routes.some(([pattern, methods]) => pattern.test(path) && methods.includes(method));

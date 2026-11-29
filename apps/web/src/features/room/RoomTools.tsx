@@ -1,6 +1,8 @@
 'use client';
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import Link from 'next/link';
 import {
+  Sofa,
   BookOpen,
   History,
   Maximize2,
@@ -116,7 +118,10 @@ export function RoomTools({
   status,
   toolsOpen = false,
   onCloseTools,
+  lounge,
 }: {
+  /** The lounge's path, when it is open to this player. */
+  lounge?: string;
   layout: 'rail' | 'sheet';
   tools: RoomTool[];
   state: RoomToolsState;
@@ -255,6 +260,23 @@ export function RoomTools({
             </button>
           );
         })}
+        {lounge ? (
+          // The live lounge, shown only while the server's flag admits this player.
+          <Link
+            href={lounge}
+            data-tool="lounge"
+            className="room-tool"
+            aria-label="Open the lounge"
+            data-tip={layout === 'rail' ? 'Open the lounge' : undefined}
+            data-tip-side={layout === 'rail' ? 'left' : undefined}
+            tabIndex={-1}
+          >
+            <Sofa size={19} aria-hidden="true" />
+            <span className="room-tool-label" aria-hidden="true">
+              Lounge
+            </span>
+          </Link>
+        ) : null}
         {bigScreen ? (
           // For a TV or laptop everyone can see; it shows only the public table.
           <a

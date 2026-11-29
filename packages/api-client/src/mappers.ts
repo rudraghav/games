@@ -139,6 +139,8 @@ export function mapRoom(wire: Wire['RoomView']) {
     paused: wire.paused,
     // The server holds the room's 18+ text back until this viewer confirms.
     adultConfirmationRequired: wire.adult_confirmation_required ?? false,
+    // The host listed this room in the lounge's table directory (private otherwise).
+    listed: wire.listed === true,
     botPending: wire.bot_pending ?? false,
     botDueAt: wire.bot_due_at ?? null,
     missingPlayers: wire.missing_players,

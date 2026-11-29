@@ -12,6 +12,7 @@ import {
   Flag,
   LogOut,
   History,
+  Sofa,
   X,
 } from 'lucide-react';
 import { Button, StandardDeckProvider, Wordmark, TurnNotice } from '@games/ui';
@@ -55,6 +56,8 @@ import {
   type RoomToolsState,
 } from './room-tools-state';
 import { usePinnedDock } from './pinned-dock';
+import { RoomPeople } from './RoomPeople';
+import { LOUNGE_PATH, listingControl, useLoungeOpen } from '@/shared/lounge-access';
 import './room-rules.css';
 
 /** The shortest time a failed-move note stays up once the table has moved on. */
@@ -89,6 +92,8 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
   const pathname = usePathname();
   const room = query.data;
   const selfId = me.data?.profile?.id || '';
+  // The lounge's entry point and listing appear only once the server's flag admits you.
+  const loungeOpen = useLoungeOpen(Boolean(selfId));
   const guidePreference = useGuideEnabled(room?.matchId, selfId);
   // Others' messages since the chat last showed; nothing counts as unread on arrival.
   const latestMessage = room?.messages.at(-1)?.createdAt ?? 0;
@@ -365,6 +370,14 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
   };
   // The lobby already shows the invite ticket; the toolbar offers it once play starts.
   const inviteInLobby = room.status !== 'playing';
+  const listing = listingControl({
+    host,
+    anonymous: me.data?.anonymous ?? true,
+    loungeOpen,
+    solo,
+    closed: room.status === 'closed',
+    listed: room.listed,
+  });
   const options = (
     <div className="menu-actions">
       {solo ? (
@@ -417,6 +430,45 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
               ) : null}
             </>
           ) : null}
+          {listing.shown ? (
+            <>
+              <Button
+                variant="secondary"
+                role="switch"
+                aria-checked={room.listed}
+                aria-describedby={listing.reason ? 'room-listing-reason' : 'room-listing-note'}
+                disabled={!listing.enabled || mutation.isPending}
+                className="room-listing-switch"
+                onClick={() =>
+                  operate(async () => {
+                    await api.setListing(id, !room.listed);
+                    return api.room(id);
+                  })
+                }
+              >
+                <Sofa size={17} aria-hidden="true" />
+                List this room in the lounge
+                <span aria-hidden="true">{room.listed ? 'On' : 'Off'}</span>
+              </Button>
+              {listing.reason ? (
+                <p className="small muted" id="room-listing-reason">
+                  {listing.reason}
+                </p>
+              ) : (
+                <p className="small muted" id="room-listing-note">
+                  {room.listed
+                    ? 'People in the lounge see this table, its game and seats, and can join with its code.'
+                    : 'Private: only people with the code or a link can find it.'}
+                </p>
+              )}
+            </>
+          ) : null}
+          <RoomPeople
+            room={room}
+            selfId={selfId}
+            pending={mutation.isPending}
+            onRemove={(userId, ban) => mutation.mutateAsync(() => api.kick(id, userId, ban))}
+          />
         </section>
       ) : !solo ? (
         <Button
@@ -558,6 +610,7 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
                 : solo
                   ? 'Your private table'
                   : game.name}
+            {room.listed ? <span className="room-listed-mark"> · Listed in lounge</span> : null}
           </span>
         </div>
         {!desktop ? (
@@ -745,6 +798,7 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
           document.getElementById('room-tools-toggle')?.focus();
         }}
         bigScreen={solo ? undefined : screenPath(room)}
+        lounge={loungeOpen && !solo ? LOUNGE_PATH : undefined}
         status={desktop ? status : undefined}
       />
       {configuring ? (

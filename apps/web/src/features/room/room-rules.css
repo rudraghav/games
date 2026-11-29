@@ -17,3 +17,93 @@
   background: var(--color-sage);
   border-color: var(--color-sage);
 }
+
+/* Listing in the lounge: the same On/Off switch as the tutorial. */
+.room-listing-switch {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.room-listing-switch > span {
+  margin-left: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  min-width: 3em;
+  padding: 2px 8px;
+  text-align: center;
+  color: var(--color-ink-muted);
+}
+.room-listing-switch[aria-checked='true'] > span {
+  color: var(--color-white);
+  background: var(--color-sage);
+  border-color: var(--color-sage);
+}
+.room-listed-mark {
+  white-space: nowrap;
+}
+
+/* The host's people tools: remove (and ban), and the ban list. */
+.room-people {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.room-people-heading {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.room-people-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.room-people-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.room-people-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+}
+.room-people-list .button--sm {
+  min-height: 44px;
+}
+.room-people-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.room-people-ban {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.room-people-ban input {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  accent-color: var(--color-sage);
+}
+.room-people-ban span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.room-people-ban small {
+  font-size: 13px;
+  color: var(--color-ink-muted);
+}
+.room-people-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

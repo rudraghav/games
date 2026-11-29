@@ -2,13 +2,14 @@
 import { useEffect, useState, type ComponentProps } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { Award, LayoutGrid, MoreHorizontal, Plus } from 'lucide-react';
+import { Award, LayoutGrid, MoreHorizontal, Plus, Sofa } from 'lucide-react';
 import { Button, Menu, Wordmark, SegmentedTabs } from '@games/ui';
 import { passiveApi } from '@/lib/session';
 import { RoomDialog } from '@/shared/RoomDialog';
 import { SiteHeader } from '@/shared/SiteHeader';
 import { keys } from '@/shared/query-keys';
 import { useHasPlayed } from '@/shared/player-preferences';
+import { LOUNGE_PATH, useLoungeOpen } from '@/shared/lounge-access';
 import { GameLibrary } from './GameLibrary';
 import { RoomShortcut } from './RoomShortcut';
 import { Invitations } from './Invitations';
@@ -96,6 +97,8 @@ export function Lounge() {
     refetchInterval: INVITATION_REFRESH_MS,
     refetchOnWindowFocus: 'always',
   });
+  // The live lounge appears only once the server's flag admits this player.
+  const loungeOpen = useLoungeOpen(played);
   useEffect(() => {
     if (!roomsRequest) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -128,6 +131,9 @@ export function Lounge() {
           icon={<MoreHorizontal size={20} aria-hidden="true" />}
           linkAs={Link}
           items={[
+            ...(loungeOpen
+              ? [{ label: 'Lounge', icon: <Sofa size={17} aria-hidden="true" />, href: LOUNGE_PATH }]
+              : []),
             {
               label: 'Create room',
               icon: <Plus size={17} aria-hidden="true" />,

@@ -5,6 +5,7 @@ import {
   isBackendRoute,
   playerSearchRoute,
   progressRoute,
+  roomMemberRoute,
   savedReadingRoute,
   utcOffset,
 } from '@/lib/backend-routes';
@@ -47,6 +48,11 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     if (terms.length !== 1 || terms[0].length > 32)
       return Response.json({ detail: 'Type at least 2 letters to search.' }, { status: 422 });
     target.searchParams.set('q', terms[0]);
+  }
+  if (roomMemberRoute.test(path)) {
+    // Remove, or remove and ban: nothing else travels on.
+    const ban = request.nextUrl.searchParams.getAll('ban');
+    if (ban.length === 1 && ban[0] === 'true') target.searchParams.set('ban', 'true');
   }
   if (progressRoute.test(path)) {
     // A day boundary only; a missing or odd value falls back to the server's UTC day.
