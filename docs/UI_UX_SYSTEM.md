@@ -803,3 +803,46 @@ the answers too when both fit, so they never cover the question), Roulette and S
 games (Four in a Row, Reversi, Checkers, Mancala), where the moves are the board itself
 and pinning it would pin the whole table; Tarot, where the deck and spread are the
 page; and Secret Santa's organiser form, which has no turn or hand.
+
+## The live lounge (29 November 2026)
+
+`/lounge` is the one place where the interface sits over a 3D map. The salon is game art;
+everything drawn over it is interface and follows the usual rules (`docs/UI_CRAFT.md`).
+Code: `apps/web/src/features/lounge/world/`; design and measurements: `docs/LOUNGE.md`.
+
+- **The map's chrome.** A slim bar (back, the zone's name and how many are here, Quick join,
+  Map/List, Settings); below 600px the back, Quick join and view toggle are icons with names.
+  On the map, screen-edge UI keeps 16px from the edges and 8px between groups, inside
+  `env(safe-area-inset-*)`. Zoom is a vertical pair on the right edge with **Fit** between
+  (44px each). The minimap sits top-left, open on wide screens and a 44px button on phones,
+  and is hidden at the far zoom level. The camera keeps your circle in the area above the
+  dock and clear of the controls.
+- **Contextual chips.** One row above the chat box, the likeliest action filled: seated at
+  a listed table, "Join this table · 2 of 6" and Stand up; near a listed table, Join and Sit;
+  near a person, Say hi, View, Mute and Block. Joining is always an explicit tap.
+- **Panels.** A person's or table's panel is a bottom sheet on phones and a side panel
+  (360px, top right) from 900px. Report and ban are dialogs (the shared `Modal`); a report
+  needs a Google-linked account and says why otherwise.
+- **Zoom levels.** Far (the zone as a map: dots, crowd counts, table blocks with "3 of 6"
+  and a busy dot), Room (the default: medallions, tags for you, the selected person, whoever
+  is speaking and people within 4 units, table labels, chips) and Close (larger medallions,
+  every name, a Seated badge, table details). The level is said in words (a polite live
+  region and a short toast). Tags never overlap: you first, then the nearest people, then
+  tables, 6px apart; the rest are dropped. Busy tables carry one label ("Kofi, Nia and 3
+  more") instead of a tag per sitter.
+- **Words, not colour alone.** A busy table says its seats in words beside the dot; muted,
+  blocked and seated states are written; the self tag reads "You".
+- **Motion.** Camera easing, look-ahead, lean, bob, tag fades and the marching path dots all
+  stop under reduced motion; tap-to-walk then arrives at once.
+- **Feedback.** Settling on a seat glows the cushion ring and settles the circle; with
+  Vibration on (Settings; on by default on touch devices only) it also pulses. A click sound
+  is optional and off by default.
+- **The list view** is a peer of the map with the same actions (Join, Sit, Play now, a
+  person's Options with Mute, Block, Report and moderation, Quick join, chat), and where the
+  page goes without WebGL or when the map is too slow.
+
+Room host tools (the room's Options panel): **List this room in the lounge** is the same
+On/Off switch as the tutorial; a listed room shows "· Listed in lounge" after the game's
+name in the header. **People** lists the room's people with Remove (a confirm dialog with
+an optional "Ban from this room" and what happens mid-match), and **Banned** lists bans
+with Unban.

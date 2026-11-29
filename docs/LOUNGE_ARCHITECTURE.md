@@ -1,8 +1,10 @@
 # Lounge architecture (MVP)
 
-Status: accepted for the MVP on 29 November 2026. The prototype, its measurements and the
-product vision are in `docs/LOUNGE.md` on branch `worktree-agent-a6224878331387ef2`. That
-document joins main when the web MVP lands.
+Status: accepted for the MVP on 29 November 2026. Phase 1 (server foundations) is on main.
+Phase 2 (the web MVP at `/lounge`) is built and checked locally on branch
+`worktree-agent-a05d1899b149d0870`; the flag stays `off` until the hosted checks below pass
+on preview. The prototype, the MVP's parameters, measurements and the voice design note are
+in `docs/LOUNGE.md`.
 
 ## Outcome
 
@@ -183,3 +185,43 @@ policy test. Before the lounge is opened on preview, then production:
    refresh) and A's next join is refused. Repeat for a ban.
 5. A room channel (`room:{id}`) still works for a member and refuses an outsider.
 6. Logs show `games.lounge.*` counts with no names, ids or text.
+
+Phase 2 adds migration `d7a41c9e5b20` (the chat buffer and each holder's inbox topic) and
+the web flow. On preview, with `LOUNGE_ACCESS=allow-list` naming two test accounts (A and B,
+both Google-linked, on two devices or browser profiles) and `LOUNGE_OWNER_ID` set to A:
+
+7. Migration: `scripts/cloud_preview.py migrate` reaches `d7a41c9e5b20`; `lounge_messages`
+   has RLS and no grants; `pg_get_functiondef('games.lounge_ticket_holder(text)')` contains
+   `':to:'`; the two lounge policies are unchanged.
+8. Inbox: A's join to `lounge:salon:{n}:to:{A}` succeeds; A's join to `…:to:{B}` and an
+   outsider's join to A's inbox are refused.
+9. The not-open page: a third account outside the allow-list sees "The lounge isn’t open
+   yet" at `/lounge`, and no Lounge item in the home page's More menu or the room toolbar.
+10. Presence: A and B open `/lounge` (the Realtime transport is chosen automatically where
+    Supabase is configured). Each sees the other within two seconds; walking on one shows
+    smooth movement on the other (10 Hz with interpolation); the browser's network panel
+    shows `pos` broadcasts at most ten a second while walking and one every two seconds
+    while still. Closing B's tab removes B from A's view within six seconds.
+11. Seats: B taps a cushion; A sees B seated (the presence flag) facing the table. Both tap
+    the same free cushion at once: one keeps it, the other slides to the next cushion.
+12. Chat: B says something near A; A sees the bubble with B's name. B walks more than seven
+    units away and says something; A shows nothing. A blocks B: B disappears from A's view
+    and A from B's within one people refresh (30 seconds at most, at once for A), and B's
+    next bubble is not delivered to A (A's inbox receives nothing; check the network panel).
+    A unblocks B afterwards.
+13. Listing and joining: A lists a room from its Options; on B the table by the doorway
+    shows "Uno · 1 of 4" within 15 seconds; B sits (no join happens), then taps "Join this
+    table" and joins through the normal dialog; A's seat count shows 2 within 15 seconds.
+14. Reports: B reports A from the person panel; `GET /v1/lounge/reports` as the owner
+    shows it with the last bubbles from B's instance as context.
+15. Moderation: A (the owner) removes B from the salon: B sees "A moderator removed you from
+    the salon" (via `member_removed` then a refused renewal). A bans B for an hour: B is
+    refused on reload with the ban message. A lifts the ban (`DELETE …/bans/{B}`) and B can
+    enter. Record how long B's open socket kept receiving after the kick (until its next
+    join or token refresh).
+16. Renew and reconnect: leave A's tab open ten minutes (renewals every 120 s keep it);
+    turn the network off for 30 seconds and back on: A shows "Reconnecting…" and returns
+    to the same copy without a reload.
+17. Logs: `games.lounge.*` counts and reasons only, no names, ids or bubble text; no 5xx.
+18. Connection budget: read the Supabase plan's concurrent-connection and message limits
+    and note them in `progress.txt` before each rollout step (owner, allow-list, everyone).
