@@ -1,0 +1,228 @@
+import type { Anchor, Point, TableSpot, Zone } from './layout';
+import { levelBlend, levelOf, type ZoomLevel } from './camera';
+import type { Claim } from './magnet';
+
+/**
+ * The scene descriptor. A pure function turns what the lounge knows (the zone, the people
+ * the server confirmed, listed rooms, claims on anchors, bubbles, the zoom) into a `SceneSpec`,
+ * and the renderer reads only that. Unit-tested without WebGL.
+ */
+
+export interface SpecPerson {
+  id: string;
+  name: string;
+  avatar: number;
+  frame: string | null;
+  x: number;
+  z: number;
+  /** Seated or standing on an anchor. */
+  seated: boolean;
+  self: boolean;
+  lean: number;
+  bob: number;
+  speaking: boolean;
+  /** At far zoom: hidden inside a cluster bubble. */
+  clustered: boolean;
+}
+
+export interface ListedRoom {
+  code: string;
+  name: string;
+  gameId: string;
+  gameName: string;
+  seatsTaken: number;
+  seatsTotal: number;
+  status: 'open' | 'playing';
+  hostName: string;
+}
+
+export interface SpecTable {
+  spot: TableSpot;
+  room: ListedRoom | null;
+  /** People on this table's cushions right now (from presence). */
+  seatedNames: string[];
+  /** "Uno · 2 of 6", or at far zoom just "2 of 6". Null for an unused spot. */
+  label: string | null;
+  /** "Kofi, Nia and 3 more": one label for a busy table instead of a tag each. */
+  group: string | null;
+  busy: boolean;
+}
+
+export interface SpecAnchor {
+  anchor: Anchor;
+  taken: boolean;
+  mine: boolean;
+  /** A free seat at a listed table, which the magnet's pass-by pull aims for. */
+  open: boolean;
+}
+
+export interface SpecCluster {
+  id: string;
+  x: number;
+  z: number;
+  count: number;
+}
+
+export interface SpecTag {
+  id: string;
+  kind: 'person' | 'table' | 'cluster';
+  /** Lower comes first when tags compete for room. */
+  priority: number;
+  /** Shown regardless of distance (you, the selection, someone speaking, close zoom). */
+  always: boolean;
+}
+
+export interface SceneSpec {
+  level: ZoomLevel;
+  blend: { room: number; close: number };
+  /** Back to front: drawn and layered in this order so nearer people cover farther ones. */
+  people: SpecPerson[];
+  tables: SpecTable[];
+  anchors: SpecAnchor[];
+  clusters: SpecCluster[];
+  tags: SpecTag[];
+  path: Point[];
+}
+
+export interface SpecInput {
+  zone: Zone;
+  selfId: string;
+  people: Omit<SpecPerson, 'clustered'>[];
+  rooms: readonly ListedRoom[];
+  claims: ReadonlyMap<string, Claim>;
+  ppu: number;
+  selectedId: string | null;
+  hoverId: string | null;
+  path: readonly Point[];
+}
+
+/** People nearer than this to you get a name tag at the room level. */
+export const NEARBY = 4;
+/** Clusters form within this many screen pixels at the far level, from 4 people up. */
+export const CLUSTER_PIXELS = 26;
+export const CLUSTER_MIN = 4;
+
+/** Back to front: farther (smaller z, up the screen) first; ties by id so order is stable. */
+export function depthOrder<T extends { z: number; id: string }>(items: readonly T[]) {
+  return [...items].sort((a, b) => a.z - b.z || a.id.localeCompare(b.id));
+}
+
+/**
+ * Greedy clusters of nearby points: each point joins the first cluster whose seed is within
+ * `radius`; clusters with fewer than `minimum` members are dissolved.
+ */
+export function cluster(points: readonly { id: string; x: number; z: number }[], radius: number, minimum = CLUSTER_MIN) {
+  const groups: { seed: Point; members: { id: string; x: number; z: number }[] }[] = [];
+  for (const point of [...points].sort((a, b) => a.id.localeCompare(b.id))) {
+    const group = groups.find((entry) => Math.hypot(entry.seed.x - point.x, entry.seed.z - point.z) <= radius);
+    if (group) group.members.push(point);
+    else groups.push({ seed: { x: point.x, z: point.z }, members: [point] });
+  }
+  return groups
+    .filter((group) => group.members.length >= minimum)
+    .map((group) => ({
+      id: `cluster:${group.members[0].id}`,
+      x: group.members.reduce((sum, member) => sum + member.x, 0) / group.members.length,
+      z: group.members.reduce((sum, member) => sum + member.z, 0) / group.members.length,
+      count: group.members.length,
+      members: group.members.map((member) => member.id),
+    }));
+}
+
+export function groupLabel(names: readonly string[]) {
+  if (names.length <= 1) return names[0] ?? null;
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names[0]}, ${names[1]} and ${names.length - 2} more`;
+}
+
+export function tableLabel(room: ListedRoom | null, level: ZoomLevel) {
+  if (!room) return null;
+  const seats = `${room.seatsTaken} of ${room.seatsTotal}`;
+  if (level === 'far') return seats;
+  if (level === 'close') return `${room.gameName} · ${seats} · ${room.hostName}’s table`;
+  return `${room.gameName} · ${seats}`;
+}
+
+/** Listed rooms take the table spots in the order the server lists them (newest first). */
+export function assignRooms<T>(spots: readonly TableSpot[], rooms: readonly T[]) {
+  return spots.map((spot, index) => ({ spot, room: rooms[index] ?? null }));
+}
+
+export function buildSceneSpec(input: SpecInput): SceneSpec {
+  const level = levelOf(input.ppu);
+  const self = input.people.find((person) => person.id === input.selfId);
+  const anchorOf = new Map(input.zone.anchors.map((anchor) => [anchor.id, anchor]));
+  const seatedAt = new Map<string, string[]>();
+  for (const person of input.people) {
+    if (!person.seated) continue;
+    const claim = [...input.claims.values()].find((entry) => entry.id === person.id);
+    const spot = claim ? anchorOf.get(claim.anchor)?.spot : null;
+    if (!spot) continue;
+    seatedAt.set(spot, [...(seatedAt.get(spot) ?? []), person.self ? 'You' : person.name]);
+  }
+  const tables: SpecTable[] = assignRooms(input.zone.spots, input.rooms).map(({ spot, room }) => {
+    const names = seatedAt.get(spot.id) ?? [];
+    return {
+      spot,
+      room,
+      seatedNames: names,
+      label: tableLabel(room, level),
+      group: level === 'room' && names.length >= 3 ? groupLabel(names) : null,
+      busy: Boolean(room && (room.status === 'playing' || room.seatsTaken > 0)),
+    };
+  });
+  const listedSpots = new Set(tables.filter((table) => table.room).map((table) => table.spot.id));
+  const anchors: SpecAnchor[] = input.zone.anchors.map((anchor) => {
+    const claim = input.claims.get(anchor.id);
+    return {
+      anchor,
+      taken: Boolean(claim),
+      mine: claim?.id === input.selfId,
+      open: !claim && anchor.kind === 'seat' && listedSpots.has(anchor.spot ?? ''),
+    };
+  });
+  const radius = CLUSTER_PIXELS / Math.max(1, input.ppu);
+  const clusters = level === 'far' ? cluster(input.people.filter((person) => !person.self), radius) : [];
+  const clustered = new Set(clusters.flatMap((entry) => entry.members));
+  const people = depthOrder(input.people.map((person) => ({ ...person, clustered: clustered.has(person.id) })));
+  // Busy tables carry one group label; their sitters' own tags give way to it.
+  const grouped = new Set(
+    tables.filter((table) => table.group).flatMap((table) => {
+      const spot = table.spot.id;
+      return [...input.claims.values()]
+        .filter((claim) => anchorOf.get(claim.anchor)?.spot === spot && claim.id !== input.selfId)
+        .map((claim) => claim.id);
+    }),
+  );
+  const tags: SpecTag[] = [];
+  if (level !== 'far') {
+    for (const person of people) {
+      const distance = self ? Math.hypot(person.x - self.x, person.z - self.z) : 99;
+      const picked = person.id === input.selectedId || person.id === input.hoverId;
+      const always = person.self || picked || person.speaking || level === 'close';
+      if (!always && (grouped.has(person.id) || distance > NEARBY)) continue;
+      tags.push({
+        id: person.id,
+        kind: 'person',
+        priority: person.self ? 0 : picked ? 1 : person.speaking ? 2 : 10 + distance,
+        always,
+      });
+    }
+  }
+  for (const table of tables) {
+    if (!table.label && !table.group) continue;
+    const distance = self ? Math.hypot(table.spot.x - self.x, table.spot.z - self.z) : 0;
+    tags.push({ id: `table:${table.spot.id}`, kind: 'table', priority: 30 + distance, always: true });
+  }
+  for (const entry of clusters) tags.push({ id: entry.id, kind: 'cluster', priority: 20, always: true });
+  return {
+    level,
+    blend: levelBlend(input.ppu),
+    people,
+    tables,
+    anchors,
+    clusters: clusters.map(({ id, x, z, count }) => ({ id, x, z, count })),
+    tags,
+    path: [...input.path],
+  };
+}

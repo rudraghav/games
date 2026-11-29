@@ -1,0 +1,505 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CAMERA_TILT,
+  CLOSE_AT,
+  FAR_BELOW,
+  ZOOM_MAX,
+  ZOOM_MIN,
+  circlePixels,
+  clampZoom,
+  defaultZoom,
+  fitToInsets,
+  levelOf,
+  levelWords,
+  safeCentreTarget,
+  toScreenOffset,
+  zoomAround,
+} from './camera';
+import { TAG_GAP, declutter } from './declutter';
+import { FrameGovernor, percentile, startingRatio } from './frame-governor';
+import { HapticTrigger, PATTERNS, defaultSettings } from './haptics';
+import { PERSON_DIAMETER, SEAT_DISTANCE, anchorAt, salon, spotAt } from './layout';
+import {
+  CAPTURE_RADIUS,
+  RELEASE_MS,
+  RELEASE_RADIUS,
+  beats,
+  claims,
+  freeMagnet,
+  magnetStep,
+  nearestFree,
+  passPull,
+  type Claim,
+  type MagnetState,
+} from './magnet';
+import { banMinutes, reportAccess, reportRequest } from './moderation';
+import {
+  JOYSTICK_RADIUS,
+  PERSONAL_SPACE,
+  WALK_SPEED,
+  joystickInput,
+  joystickKnob,
+  lookAhead,
+  pose,
+  repulsion,
+  step,
+  still,
+} from './motion';
+import { BODY_RADIUS, buildGrid, findPath, isFree, resolveMove } from './navigation';
+import { PresenceThrottle, RemoteTrack, admitPosition, parseState, withinEarshot } from './presence';
+import { buildSceneSpec, cluster, depthOrder, groupLabel, tableLabel, type ListedRoom } from './scene-spec';
+import { backoff, classifyRefusal, needsPeopleRefresh, renewDelay, visiblePeople } from './session-rules';
+import { listingControl, removalEffect } from '@/shared/lounge-access';
+
+const grid = buildGrid(salon);
+const uno: ListedRoom = {
+  code: '123456',
+  name: 'Friday table',
+  gameId: 'uno',
+  gameName: 'Uno',
+  seatsTaken: 2,
+  seatsTotal: 6,
+  status: 'open',
+  hostName: 'Ada',
+};
+
+describe('the salon and its anchors', () => {
+  it('puts every anchor on free floor, a cushion per seat, and seats far enough apart for medallions', () => {
+    for (const anchor of salon.anchors) expect(isFree(salon, anchor), anchor.id).toBe(true);
+    const seats = salon.anchors.filter((anchor) => anchor.kind === 'seat');
+    expect(seats).toHaveLength(salon.spots.reduce((sum, spot) => sum + spot.seats.length, 0));
+    expect(salon.anchors.some((anchor) => anchor.kind === 'diwan')).toBe(true);
+    expect(salon.anchors.some((anchor) => anchor.kind === 'stand')).toBe(true);
+    // Neighbouring cushions are further apart than a medallion plus personal space.
+    for (const spot of salon.spots) {
+      const gap = 2 * SEAT_DISTANCE * Math.sin(Math.PI / spot.seats.length);
+      expect(gap).toBeGreaterThan(PERSON_DIAMETER + 0.4);
+    }
+    const seat = seats[0];
+    const spot = salon.spots.find((entry) => entry.id === seat.spot)!;
+    // Facing the table's centre.
+    expect(Math.cos(seat.facing) * (spot.x - seat.x) + Math.sin(seat.facing) * (spot.z - seat.z)).toBeGreaterThan(2);
+    expect(anchorAt(salon, { x: seat.x + 0.2, z: seat.z })?.id).toBe(seat.id);
+    expect(spotAt(salon, { x: -12, z: -5 })?.id).toBe('t1');
+  });
+
+  it('keeps a body outside tables, slides along edges, and paths around furniture', () => {
+    const spot = salon.spots[0];
+    const pushed = resolveMove(salon, { x: spot.x + 0.2, z: spot.z });
+    expect(Math.hypot(pushed.x - spot.x, pushed.z - spot.z)).toBeGreaterThanOrEqual(1.15 + BODY_RADIUS - 1e-9);
+    // Pressing diagonally into the table's edge still moves along it (a slide, not a stop).
+    const edge = { x: spot.x + 1.5 + BODY_RADIUS, z: spot.z };
+    const slid = resolveMove(salon, { x: edge.x - 0.2, z: edge.z + 0.3 });
+    expect(Math.abs(slid.z - edge.z)).toBeGreaterThan(0.1);
+    const path = findPath(grid, { x: -16.5, z: -9 }, { x: 16, z: 9.5 });
+    expect(path.length).toBeGreaterThan(0);
+    let from = { x: -16.5, z: -9 };
+    for (const point of path) {
+      for (let k = 0; k <= 20; k += 1) {
+        const at = { x: from.x + ((point.x - from.x) * k) / 20, z: from.z + ((point.z - from.z) * k) / 20 };
+        expect(isFree(salon, at, BODY_RADIUS * 0.9)).toBe(true);
+      }
+      from = point;
+    }
+  });
+});
+
+function run(state: MagnetState, options: { position: { x: number; z: number }; speed?: number; input?: { x: number; z: number }; taken?: Map<string, Claim>; ms?: number; now?: number }) {
+  return magnetStep(state, {
+    position: options.position,
+    speed: options.speed ?? 0,
+    input: options.input ?? { x: 0, z: 0 },
+    anchors: salon.anchors,
+    taken: options.taken ?? new Map(),
+    self: 'me',
+    dt: (options.ms ?? 16) / 1000,
+    now: options.now ?? 1000,
+  });
+}
+
+describe('magnetic seats', () => {
+  const seat = salon.anchors.find((anchor) => anchor.id === 'seat:t1:0')!;
+
+  it('captures within the radius when slow, eases you on, and snaps once', () => {
+    // North of the northmost cushion, so no neighbouring seat is in reach.
+    const near = { x: seat.x, z: seat.z - CAPTURE_RADIUS * 0.8 };
+    expect(run(freeMagnet, { position: { x: seat.x, z: seat.z - CAPTURE_RADIUS - 0.2 } }).state.mode).toBe('free');
+    expect(run(freeMagnet, { position: near, speed: 2.5 }).state.mode).toBe('free'); // Walking past fast.
+    let state = run(freeMagnet, { position: near }).state;
+    expect(state.mode).toBe('pulling');
+    let position = near;
+    const snaps: string[] = [];
+    for (let frame = 0; frame < 120; frame += 1) {
+      const next = run(state, { position });
+      state = next.state;
+      position = next.position;
+      snaps.push(...next.events);
+    }
+    expect(state.mode).toBe('seated');
+    expect(position).toEqual({ x: seat.x, z: seat.z });
+    expect(snaps).toEqual(['snap']);
+    expect(run(state, { position }).facing).toBe(seat.facing);
+  });
+
+  it('releases only after pushing away for about 150 ms, then will not recapture until clear', () => {
+    let state: MagnetState = { mode: 'seated', anchor: seat.id, since: 1, pushMs: 0, cooldown: null };
+    const away = { x: 0, z: -1 };
+    const short = run(state, { position: seat, input: away, ms: RELEASE_MS - 40 });
+    expect(short.state.mode).toBe('seated');
+    expect(short.events).toEqual([]);
+    // A brief nudge resets.
+    expect(run(short.state, { position: seat }).state.pushMs).toBe(0);
+    const held = run(short.state, { position: seat, input: away, ms: 50 });
+    expect(held.state.mode).toBe('free');
+    expect(held.events).toEqual(['release']);
+    state = held.state;
+    // Hovering at the capture edge never catches you again (hysteresis).
+    for (const distance of [0.3, CAPTURE_RADIUS * 0.9, 0.5, CAPTURE_RADIUS, RELEASE_RADIUS * 0.95]) {
+      const next = run(state, { position: { x: seat.x, z: seat.z - distance } });
+      expect(next.state.mode).toBe('free');
+      state = next.state;
+    }
+    state = run(state, { position: { x: seat.x, z: seat.z - RELEASE_RADIUS - 0.2 } }).state;
+    expect(state.cooldown).toBeNull();
+    expect(run(state, { position: { x: seat.x, z: seat.z - 0.5 } }).state.mode).toBe('pulling');
+  });
+
+  it('never seats you on an anchor someone else holds, and the earlier claim wins a race', () => {
+    const taken = new Map([[seat.id, { id: 'other', anchor: seat.id, since: 5 }]]);
+    const next = run(freeMagnet, { position: { x: seat.x + 0.1, z: seat.z }, taken });
+    expect(next.state.anchor).not.toBe(seat.id);
+    expect(beats({ id: 'a', anchor: 'x', since: 1 }, { id: 'b', anchor: 'x', since: 2 })).toBe(true);
+    expect(beats({ id: 'a', anchor: 'x', since: 2 }, { id: 'b', anchor: 'x', since: 2 })).toBe(true);
+    expect(beats({ id: 'b', anchor: 'x', since: 2 }, { id: 'a', anchor: 'x', since: 2 })).toBe(false);
+    expect(claims([{ id: 'b', anchor: 'x', since: 9 }, { id: 'a', anchor: 'x', since: 3 }]).get('x')?.id).toBe('a');
+    // You took it later than someone else: you give way and slide to the nearest free seat.
+    const mine: MagnetState = { mode: 'seated', anchor: seat.id, since: 10, pushMs: 0, cooldown: null };
+    const lost = run(mine, { position: seat, taken });
+    expect(lost.state.mode).toBe('pulling');
+    expect(lost.state.anchor).toMatch(/^seat:t1:/);
+    expect(lost.state.anchor).not.toBe(seat.id);
+    // You took it first: you keep it.
+    const won = run({ ...mine, since: 1 }, { position: seat, taken });
+    expect(won.state.anchor).toBe(seat.id);
+    expect(nearestFree(salon.anchors, seat, taken, { spot: 't1' })?.spot).toBe('t1');
+  });
+
+  it('bends a slow walk toward an open seat, and does nothing at speed', () => {
+    const seats = salon.anchors.filter((anchor) => anchor.spot === 't1');
+    const beside = { x: seat.x + 1.2, z: seat.z - 0.6 };
+    const pull = passPull(beside, 1.2, seats, new Map(), null);
+    expect(pull.x).toBeLessThan(0);
+    expect(passPull(beside, 3.2, seats, new Map(), null)).toEqual({ x: 0, z: 0 });
+    expect(passPull(beside, 0.1, seats, new Map(), null)).toEqual({ x: 0, z: 0 });
+  });
+});
+
+describe('movement feel', () => {
+  it('accelerates to a capped speed, stops faster, turns with damping, and only bobs while walking', () => {
+    let motion = still(0);
+    const speeds: number[] = [];
+    for (let frame = 0; frame < 60; frame += 1) {
+      motion = step(motion, { x: 0, z: 1 }, 1 / 60);
+      speeds.push(Math.hypot(motion.velocity.x, motion.velocity.z));
+    }
+    expect(speeds[0]).toBeLessThan(0.3);
+    expect(Math.max(...speeds)).toBeLessThanOrEqual(WALK_SPEED + 1e-9);
+    expect(speeds.at(-1)).toBeCloseTo(WALK_SPEED, 5);
+    expect(motion.heading).toBeGreaterThan(1.2);
+    expect(motion.heading).toBeLessThanOrEqual(Math.PI / 2 + 1e-6);
+    expect(pose(motion, false).bob).toBeGreaterThanOrEqual(0);
+    expect(pose(motion, true)).toEqual({ lean: 0, bob: 0 });
+    let stopping = motion;
+    let frames = 0;
+    while (Math.hypot(stopping.velocity.x, stopping.velocity.z) > 0 && frames < 120) {
+      stopping = step(stopping, { x: 0, z: 0 }, 1 / 60);
+      frames += 1;
+    }
+    expect(frames).toBeLessThan(20);
+    expect(pose(stopping, false).bob).toBe(0);
+  });
+
+  it('pushes you softly away from people inside your personal space', () => {
+    expect(repulsion({ x: 0, z: 0 }, [{ x: PERSONAL_SPACE + 0.1, z: 0 }])).toEqual({ x: 0, z: 0 });
+    const push = repulsion({ x: 0, z: 0 }, [{ x: 0.5, z: 0 }]);
+    expect(push.x).toBeLessThan(0);
+    const closer = repulsion({ x: 0, z: 0 }, [{ x: 0.2, z: 0 }]);
+    expect(Math.abs(closer.x)).toBeGreaterThan(Math.abs(push.x));
+  });
+
+  it('maps the joystick: a dead zone, full speed at the rim, the knob kept inside', () => {
+    expect(joystickInput(3, 2)).toEqual({ x: 0, z: 0 });
+    const full = joystickInput(0, -JOYSTICK_RADIUS * 2);
+    expect(full.z).toBeCloseTo(-1);
+    expect(full.x).toBeCloseTo(0);
+    const half = joystickInput(JOYSTICK_RADIUS / 2, 0);
+    expect(half.x).toBeGreaterThan(0.3);
+    expect(half.x).toBeLessThan(0.6);
+    const knob = joystickKnob(JOYSTICK_RADIUS * 3, 0);
+    expect(knob.x).toBeCloseTo(JOYSTICK_RADIUS);
+  });
+
+  it('looks ahead while walking, eases back when you stop, and never under reduced motion', () => {
+    let look = { x: 0, z: 0 };
+    for (let frame = 0; frame < 120; frame += 1) look = lookAhead(look, { x: 3.2, z: 0 }, 1 / 60, false);
+    expect(look.x).toBeGreaterThan(1);
+    for (let frame = 0; frame < 240; frame += 1) look = lookAhead(look, { x: 0, z: 0 }, 1 / 60, false);
+    expect(Math.abs(look.x)).toBeLessThan(0.05);
+    expect(lookAhead({ x: 1, z: 1 }, { x: 3, z: 0 }, 1 / 60, true)).toEqual({ x: 0, z: 0 });
+  });
+});
+
+describe('haptics', () => {
+  it('pulses once per snap, a lighter release, a double pulse for the Join chip, never repeating at an edge', () => {
+    const trigger = new HapticTrigger();
+    expect(trigger.fire('snap', 'seat:t1:0', 0, true)).toBe(PATTERNS.snap);
+    expect(trigger.fire('snap', 'seat:t1:0', 100, true)).toBeNull();
+    expect(trigger.fire('release', 'seat:t1:0', 120, true)).toBe(8);
+    expect(trigger.fire('chip', 't1', 130, true)).toEqual([10, 60, 10]);
+    expect(trigger.fire('snap', 'seat:t1:1', 140, true)).toBe(12);
+    expect(trigger.fire('snap', 'seat:t1:0', 1000, true)).toBe(12);
+    expect(trigger.fire('snap', 'seat:t2:0', 1000, false)).toBeNull();
+  });
+
+  it('is on by default for touch devices only, off under reduced motion unless chosen', () => {
+    expect(defaultSettings(true, false, null)).toEqual({ vibration: true, sound: false });
+    expect(defaultSettings(false, false, null).vibration).toBe(false);
+    expect(defaultSettings(true, true, null).vibration).toBe(false);
+    expect(defaultSettings(true, true, { vibration: true }).vibration).toBe(true);
+    expect(defaultSettings(true, false, { sound: true }).sound).toBe(true);
+  });
+});
+
+describe('the camera and zoom levels', () => {
+  it('names three levels by zoom, with limits', () => {
+    expect(levelOf(ZOOM_MIN)).toBe('far');
+    expect(levelOf(FAR_BELOW - 0.1)).toBe('far');
+    expect(levelOf(FAR_BELOW)).toBe('room');
+    expect(levelOf(CLOSE_AT - 0.1)).toBe('room');
+    expect(levelOf(CLOSE_AT)).toBe('close');
+    expect(clampZoom(1)).toBe(ZOOM_MIN);
+    expect(clampZoom(999)).toBe(ZOOM_MAX);
+    expect(levelWords.far).toBe('Zoomed out: whole salon');
+  });
+
+  it('defaults to medallions of at least 48px on a 390px phone and about 60px on a desktop', () => {
+    expect(circlePixels(defaultZoom(390))).toBeGreaterThanOrEqual(48);
+    expect(circlePixels(defaultZoom(1440))).toBeGreaterThanOrEqual(56);
+    expect(circlePixels(defaultZoom(1440))).toBeLessThanOrEqual(64);
+    expect(levelOf(defaultZoom(320))).toBe('room');
+  });
+
+  it('fits a focus into the safe area and centres it there, not under the chips', () => {
+    const viewport = { width: 390, height: 780 };
+    const insets = { top: 16, right: 68, bottom: 200, left: 16 };
+    const focus = { minX: 9, maxX: 15, minZ: -7, maxZ: 1 };
+    const framing = fitToInsets(viewport, insets, focus, { minimum: 10, maximum: 200, margin: 1 });
+    const safeWidth = 390 - 16 - 68;
+    expect((focus.maxX - focus.minX) * framing.ppu).toBeLessThanOrEqual(safeWidth + 1e-6);
+    const centre = toScreenOffset({ x: 12, z: -3 }, framing.target, framing.ppu);
+    expect(centre.x).toBeCloseTo((16 - 68) / 2);
+    expect(centre.y).toBeCloseTo((16 - 200) / 2);
+    // Every corner of the focus lands inside the safe area (flat approximation).
+    for (const corner of [{ x: 9, z: -7 }, { x: 15, z: 1 }]) {
+      const at = toScreenOffset(corner, framing.target, framing.ppu);
+      expect(at.x + 195).toBeGreaterThanOrEqual(16 - 1e-6);
+      expect(at.x + 195).toBeLessThanOrEqual(390 - 68 + 1e-6);
+      expect(at.y + 390).toBeGreaterThanOrEqual(16 - 1e-6);
+      expect(at.y + 390).toBeLessThanOrEqual(780 - 200 + 1e-6);
+    }
+    expect(safeCentreTarget(viewport, { top: 0, right: 0, bottom: 0, left: 0 }, { x: 3, z: 4 }, 50)).toEqual({ x: 3, z: 4 });
+  });
+
+  it('zooms around the cursor so the point under it stays put', () => {
+    const target = { x: 0, z: 0 };
+    const cursor = { x: 100, y: -60 };
+    const before = { x: target.x + cursor.x / 40, z: target.z + cursor.y / (40 * Math.sin(CAMERA_TILT)) };
+    const shift = zoomAround(cursor, 40, 80);
+    const after = { x: target.x + shift.x + cursor.x / 80, z: target.z + shift.z + cursor.y / (80 * Math.sin(CAMERA_TILT)) };
+    expect(after.x).toBeCloseTo(before.x);
+    expect(after.z).toBeCloseTo(before.z);
+  });
+});
+
+describe('labels and the scene descriptor', () => {
+  it('keeps labels apart by priority, with a 6px gap', () => {
+    const shown = declutter(
+      [
+        { id: 'you', x: 100, y: 100, width: 60, height: 20, priority: 0 },
+        { id: 'near', x: 100 + 60 + TAG_GAP - 1, y: 100, width: 60, height: 20, priority: 10 },
+        { id: 'apart', x: 100 + 60 + TAG_GAP, y: 100, width: 60, height: 20, priority: 11 },
+        { id: 'table', x: 100, y: 100 + 20 + TAG_GAP + 1, width: 80, height: 20, priority: 30 },
+      ],
+      10,
+    );
+    expect([...shown].sort()).toEqual(['apart', 'table', 'you']);
+    expect(declutter([{ id: 'a', x: 0, y: 0, width: 1, height: 1, priority: 0 }, { id: 'b', x: 99, y: 0, width: 1, height: 1, priority: 1 }], 1).size).toBe(1);
+  });
+
+  it('clusters four or more people at the far level and leaves smaller groups as dots', () => {
+    const group = [0, 1, 2, 3].map((index) => ({ id: `p${index}`, x: index * 0.3, z: 0 }));
+    const lone = [{ id: 'q', x: 10, z: 10 }, { id: 'r', x: 10.2, z: 10 }];
+    const found = cluster([...group, ...lone], 1.5);
+    expect(found).toHaveLength(1);
+    expect(found[0].count).toBe(4);
+    expect(found[0].members.sort()).toEqual(['p0', 'p1', 'p2', 'p3']);
+  });
+
+  it('draws people back to front, labels busy tables once, and shows names by level', () => {
+    expect(depthOrder([{ id: 'b', z: 1 }, { id: 'a', z: 1 }, { id: 'c', z: -2 }]).map((p) => p.id)).toEqual(['c', 'a', 'b']);
+    expect(groupLabel(['Kofi', 'Nia', 'Ada', 'Ben', 'Cy'])).toBe('Kofi, Nia and 3 more');
+    expect(tableLabel(uno, 'far')).toBe('2 of 6');
+    expect(tableLabel(uno, 'room')).toBe('Uno · 2 of 6');
+    expect(tableLabel(uno, 'close')).toContain('Ada’s table');
+    const seats = salon.anchors.filter((anchor) => anchor.spot === 't1');
+    const people = [
+      { id: 'me', name: 'Me', x: 14, z: 0, self: true },
+      ...['Kofi', 'Nia', 'Ada'].map((name, index) => ({ id: name, name, x: seats[index].x, z: seats[index].z, self: false })),
+      { id: 'far-away', name: 'Faraway', x: -16, z: 10, self: false },
+    ].map((person) => ({ ...person, avatar: 0, frame: null, seated: !person.self && person.id !== 'far-away', lean: 0, bob: 0, speaking: false }));
+    const taken = new Map(['Kofi', 'Nia', 'Ada'].map((id, index) => [seats[index].id, { id, anchor: seats[index].id, since: index }]));
+    const input = { zone: salon, selfId: 'me', people, rooms: [uno], claims: taken, selectedId: null, hoverId: null, path: [] };
+    const room = buildSceneSpec({ ...input, ppu: 50 });
+    expect(room.level).toBe('room');
+    expect(room.people.map((person) => person.id)).toEqual(depthOrder(people).map((person) => person.id));
+    const t1 = room.tables.find((table) => table.spot.id === 't1')!;
+    expect(t1.label).toBe('Uno · 2 of 6');
+    expect(t1.group).toBe('Kofi, Nia and 1 more');
+    // Sitters at a busy table give their tags to its one label; far people get none.
+    const tagged = room.tags.filter((tag) => tag.kind === 'person').map((tag) => tag.id);
+    expect(tagged).toEqual(['me']);
+    expect(room.anchors.find((entry) => entry.anchor.id === seats[3].id)?.open).toBe(true);
+    expect(room.anchors.find((entry) => entry.anchor.id === seats[0].id)?.taken).toBe(true);
+    const close = buildSceneSpec({ ...input, ppu: 95 });
+    expect(close.tags.filter((tag) => tag.kind === 'person')).toHaveLength(people.length);
+    const far = buildSceneSpec({ ...input, ppu: 12 });
+    expect(far.tags.filter((tag) => tag.kind === 'person')).toHaveLength(0);
+    expect(far.tables.find((table) => table.spot.id === 't1')?.label).toBe('2 of 6');
+  });
+});
+
+describe('presence', () => {
+  it('throttles to 10 Hz, sends the last step and a heartbeat when still', () => {
+    const throttle = new PresenceThrottle();
+    const state = (x: number) => ({ x, z: 0, seat: null });
+    expect(throttle.offer(state(1), 0)).not.toBeNull();
+    expect(throttle.offer(state(2), 50)).toBeNull();
+    expect(throttle.offer(state(2), 100)).not.toBeNull();
+    expect(throttle.offer(state(2), 500)).toBeNull();
+    expect(throttle.offer(state(2), 2200)).not.toBeNull();
+    expect(throttle.offer({ x: 2, z: 0, seat: { anchor: 'seat:t1:0', since: 1 } }, 2300)?.seat?.anchor).toBe('seat:t1:0');
+  });
+
+  it('interpolates between samples drawn in the past', () => {
+    const track = new RemoteTrack(100);
+    track.push({ x: 0, z: 0 }, 1000);
+    track.push({ x: 1, z: 0 }, 1100);
+    expect(track.sample(1150)?.x).toBeCloseTo(0.5);
+    expect(track.sample(5000)?.x).toBe(1);
+    expect(track.velocity(1150).x).toBeGreaterThan(0);
+  });
+
+  it('clamps positions into the zone and ignores impossible jumps', () => {
+    const bounds = salon.bounds;
+    expect(admitPosition(bounds, null, { x: 99, z: -99 }, 0)).toEqual({ x: bounds.maxX, z: bounds.minZ });
+    const previous = { x: 0, z: 0, at: 1000 };
+    expect(admitPosition(bounds, previous, { x: 0.3, z: 0 }, 1100)).toEqual({ x: 0.3, z: 0 });
+    expect(admitPosition(bounds, previous, { x: 12, z: 0 }, 1100)).toBeNull();
+    expect(admitPosition(bounds, previous, { x: 12, z: 0 }, 9000)).toEqual({ x: 12, z: 0 });
+    expect(admitPosition(bounds, previous, { x: Number.NaN, z: 0 }, 1100)).toBeNull();
+    expect(parseState({ x: 1, z: 2, seat: { anchor: 'seat:t1:0', since: 5 } })?.seat?.anchor).toBe('seat:t1:0');
+    expect(parseState({ x: 1, z: 2, seat: { anchor: '<b>', since: 5 } })?.seat).toBeNull();
+    expect(parseState({ x: '1', z: 2 })).toBeNull();
+    expect(withinEarshot({ x: 0, z: 0 }, { x: 7, z: 0 })).toBe(true);
+    expect(withinEarshot({ x: 0, z: 0 }, { x: 7.1, z: 0 })).toBe(false);
+  });
+
+  it('shows only presence keys the server confirms, never blocked people or yourself', () => {
+    const server = [
+      { id: 'a', name: 'Ada', avatar: 0, frame: null },
+      { id: 'b', name: 'Ben', avatar: 1, frame: null },
+      { id: 'me', name: 'Me', avatar: 2, frame: null },
+    ];
+    expect(visiblePeople(['a', 'b', 'me', 'spoof'], server, new Set(['b']), 'me').map((p) => p.name)).toEqual(['Ada']);
+    expect(needsPeopleRefresh(['a', 'new'], server, 'me')).toBe(true);
+    expect(needsPeopleRefresh(['a', 'me'], server, 'me')).toBe(false);
+  });
+});
+
+describe('staying in a zone', () => {
+  it('renews on the server’s schedule, well before the pass expires', () => {
+    expect(renewDelay(120, 1300, 1000)).toBe(120000);
+    expect(renewDelay(120, 1100, 1000)).toBe(40000);
+    expect(renewDelay(120, 1000, 1000)).toBe(5000);
+  });
+
+  it('re-enters after a lapse, leaves on a ban or closed lounge, retries a hiccup with backoff', () => {
+    expect(classifyRefusal(409)).toBe('reenter');
+    expect(classifyRefusal(403)).toBe('leave');
+    expect(classifyRefusal(404)).toBe('leave');
+    expect(classifyRefusal(503)).toBe('retry');
+    expect(classifyRefusal(null)).toBe('retry');
+    const none = () => 0;
+    expect([0, 1, 2, 3, 4, 5, 9].map((attempt) => backoff(attempt, none))).toEqual([1000, 2000, 4000, 8000, 16000, 30000, 30000]);
+    expect(backoff(0, () => 1)).toBe(1200);
+  });
+});
+
+describe('moderation dialogs and listing', () => {
+  it('maps a report to its request, and explains why guests cannot report', () => {
+    expect(reportRequest({ reason: null, note: '' }, 'u', { zone: 'salon' })).toEqual({ error: 'Choose what happened.' });
+    expect(reportRequest({ reason: 'spam', note: 'x'.repeat(501) }, 'u', { zone: 'salon' })).toHaveProperty('error');
+    const messages = Array.from({ length: 25 }, (_, index) => ({ userId: 'u', body: `m${index}`, sentAt: index }));
+    const sent = reportRequest({ reason: 'hate', note: '  rude  ' }, 'u', { zone: 'salon' }, messages);
+    expect('request' in sent && sent.request).toMatchObject({ userId: 'u', reason: 'hate', note: 'rude', zone: 'salon' });
+    expect('request' in sent && 'messages' in sent.request! ? sent.request.messages.length : 0).toBe(20);
+    expect(reportRequest({ reason: 'other', note: '' }, 'u', { roomId: 'r' })).toEqual({ request: { userId: 'u', reason: 'other', note: '', roomId: 'r' } });
+    expect(reportAccess(true).allowed).toBe(false);
+    expect(reportAccess(true).why).toContain('Google');
+    expect(reportAccess(false).allowed).toBe(true);
+    expect(banMinutes('hour')).toBe(60);
+    expect(banMinutes('month')).toBe(43200);
+    expect(banMinutes('lifted')).toBeNull();
+  });
+
+  it('says what removal does mid-match', () => {
+    expect(removalEffect({ id: 'uno', botsSupported: true }, true, true)).toContain('bot takes their seat');
+    expect(removalEffect({ id: 'two-truths', botsSupported: true }, true, true)).toContain('match ends');
+    expect(removalEffect({ id: 'x', botsSupported: false }, true, true)).toContain('match ends');
+    expect(removalEffect({ id: 'uno', botsSupported: true }, false, true)).toContain('Nothing else changes');
+  });
+
+  it('shows the listing toggle to a host while the lounge is open, enabled for Google-linked hosts', () => {
+    const base = { host: true, anonymous: false, loungeOpen: true, solo: false, closed: false, listed: false };
+    expect(listingControl(base)).toEqual({ shown: true, enabled: true, reason: null });
+    expect(listingControl({ ...base, host: false }).shown).toBe(false);
+    expect(listingControl({ ...base, solo: true }).shown).toBe(false);
+    expect(listingControl({ ...base, loungeOpen: false }).shown).toBe(false);
+    expect(listingControl({ ...base, anonymous: true })).toMatchObject({ enabled: false, reason: 'Link a Google account to list a room in the lounge.' });
+    // A listed room can always be unlisted, even after the flag closes.
+    expect(listingControl({ ...base, anonymous: true, listed: true, loungeOpen: false })).toMatchObject({ shown: true, enabled: true });
+  });
+});
+
+describe('the frame governor', () => {
+  it('steps down by 0.5 when a window’s 95th percentile is over 20 ms, never back up', () => {
+    expect(startingRatio(3)).toBe(2);
+    expect(startingRatio(0)).toBe(1);
+    expect(percentile([1, 2, 3, 4, 100], 95)).toBe(100);
+    const governor = new FrameGovernor(2);
+    let now = 0;
+    const run = (ms: number, frames: number) => {
+      const results = [];
+      for (let index = 0; index < frames; index += 1) {
+        now += ms;
+        results.push(governor.frame(now, ms));
+      }
+      return results.filter((result) => result !== null);
+    };
+    expect(run(16, 200)).toEqual([]);
+    expect(run(30, 160)).toEqual([1.5, 1]);
+    expect(run(10, 400)).toEqual([]);
+    expect(governor.ratio).toBe(1);
+    expect(run(60, 120)).toContain('slow');
+  });
+});
