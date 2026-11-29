@@ -1,0 +1,473 @@
+import type { LoungePerson } from '@games/api-client';
+import { anchorAt, PERSON_DIAMETER, salon, type Point, type Zone } from './model/layout';
+import { buildGrid, findPath, resolveMove, type NavGrid } from './model/navigation';
+import {
+  admitPosition,
+  PEER_TIMEOUT_MS,
+  RemoteTrack,
+  withinEarshot,
+  type ChatEvent,
+  type PresenceState,
+} from './model/presence';
+import { lookAhead, repulsion, step, still, type Motion } from './model/motion';
+import { claims, freeMagnet, magnetStep, passPull, type Claim, type MagnetState } from './model/magnet';
+import type { ListedRoom } from './model/scene-spec';
+import { createSimulation, SIM_STEP, stepSimulation, type Simulation } from './model/walkers';
+
+export const BUBBLE_MS = 6000;
+const HEARD = 20;
+
+export type Direction = 'up' | 'down' | 'left' | 'right';
+
+export interface Person {
+  id: string;
+  name: string;
+  avatar: number;
+  picture: number | null;
+  frame: string | null;
+  x: number;
+  z: number;
+  velocity: Point;
+  seated: boolean;
+  kind: 'self' | 'remote' | 'demo';
+}
+
+interface Peer {
+  track: RemoteTrack;
+  seat: PresenceState['seat'];
+  lastSeen: number;
+  accepted: { x: number; z: number; at: number } | null;
+}
+
+export type WorldEvent = 'snap' | 'release' | 'chip';
+
+/**
+ * Everything the lounge knows, outside React and outside three.js: the zone, you (position,
+ * walking feel, the seat magnet), the people the server confirmed and where their presence
+ * puts them, chat bubbles within earshot, mute and block, and the listed rooms. The scene
+ * descriptor, the list view and the session all read it.
+ */
+export class LoungeWorld {
+  readonly zone: Zone;
+  readonly grid: NavGrid;
+  selfId = '';
+  profile: LoungePerson = { id: '', name: 'You', avatar: 0, frame: null };
+  position: Point;
+  motion: Motion = still();
+  magnet: MagnetState = freeMagnet;
+  path: Point[] = [];
+  /** Where a tap-to-walk is heading, for the dotted preview. */
+  pathGoal: Point | null = null;
+  readonly keys = new Set<Direction>();
+  joystick: Point = { x: 0, z: 0 };
+  readonly peers = new Map<string, Peer>();
+  /** The server's people list: who may be drawn, with their verified names. */
+  server = new Map<string, LoungePerson>();
+  presenceKeys = new Set<string>();
+  moderator = false;
+  readonly blocked = new Set<string>();
+  readonly muted = new Set<string>();
+  readonly bubbles = new Map<string, { text: string; until: number }>();
+  /** The last bubbles you heard, oldest first: the report dialog's fallback context. */
+  readonly heard: ChatEvent[] = [];
+  rooms: ListedRoom[] = [];
+  look: Point = { x: 0, z: 0 };
+  demo: Simulation | null = null;
+  /** Bumped whenever something the list view or panels show has changed. */
+  version = 0;
+  private carry = 0;
+  private chipSpot: string | null = null;
+  private readonly listeners = new Set<(event: WorldEvent, key: string) => void>();
+
+  constructor(zone: Zone = salon, options: { demo?: number } = {}) {
+    this.zone = zone;
+    this.grid = buildGrid(zone);
+    this.position = { ...zone.spawn };
+    if (options.demo) this.demo = createSimulation(zone, 1129, options.demo, this.grid);
+  }
+
+  on(listener: (event: WorldEvent, key: string) => void) {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private emit(event: WorldEvent, key: string) {
+    for (const listener of this.listeners) listener(event, key);
+  }
+
+  press(direction: Direction, down: boolean) {
+    if (down) this.keys.add(direction);
+    else this.keys.delete(direction);
+  }
+
+  releaseKeys() {
+    this.keys.clear();
+  }
+
+  setRooms(rooms: ListedRoom[]) {
+    this.rooms = rooms;
+    this.version += 1;
+  }
+
+  setBlocked(ids: Iterable<string>) {
+    this.blocked.clear();
+    for (const id of ids) {
+      this.blocked.add(id);
+      this.bubbles.delete(id);
+    }
+    this.version += 1;
+  }
+
+  /** Back to the default framing: no look-ahead. */
+  resetLook() {
+    this.look = { x: 0, z: 0 };
+  }
+
+  setProfile(profile: LoungePerson) {
+    this.selfId = profile.id;
+    this.profile = profile;
+    this.version += 1;
+  }
+
+  /** The server's list replaces who may be drawn. */
+  setPeople(people: readonly LoungePerson[], moderator: boolean) {
+    this.server = new Map(people.filter((person) => person.id !== this.selfId).map((person) => [person.id, person]));
+    this.moderator = moderator;
+    for (const id of [...this.peers.keys()]) if (!this.server.has(id) && !this.presenceKeys.has(id)) this.peers.delete(id);
+    this.version += 1;
+  }
+
+  setPresenceKeys(ids: readonly string[]) {
+    this.presenceKeys = new Set(ids);
+    for (const id of [...this.peers.keys()]) if (!this.presenceKeys.has(id)) this.peers.delete(id);
+    this.version += 1;
+  }
+
+  /** A position update from someone's presence, accepted only if believable. */
+  receive(userId: string, state: PresenceState, now: number) {
+    if (userId === this.selfId) return;
+    let peer = this.peers.get(userId);
+    if (!peer) {
+      peer = { track: new RemoteTrack(), seat: null, lastSeen: now, accepted: null };
+      this.peers.set(userId, peer);
+      this.presenceKeys.add(userId);
+      this.version += 1;
+    }
+    peer.lastSeen = now;
+    const at = admitPosition(this.zone.bounds, peer.accepted, state, now);
+    if (!at) return;
+    peer.accepted = { ...at, at: now };
+    peer.track.push(at, now);
+    if (peer.seat?.anchor !== state.seat?.anchor) this.version += 1;
+    peer.seat = state.seat;
+  }
+
+  /** A moderator removed someone (confirmed by the server's list or a refused renewal). */
+  forget(userId: string) {
+    this.peers.delete(userId);
+    this.server.delete(userId);
+    this.bubbles.delete(userId);
+    this.version += 1;
+  }
+
+  /** Is this person shown at all: confirmed by the server, present, not blocked. */
+  shown(id: string) {
+    return this.server.has(id) && this.peers.has(id) && !this.blocked.has(id);
+  }
+
+  presenceState(): PresenceState {
+    const anchor = this.magnet.mode === 'seated' ? this.magnet.anchor : null;
+    return {
+      x: this.position.x,
+      z: this.position.z,
+      seat: anchor ? { anchor, since: this.magnet.since } : null,
+    };
+  }
+
+  /** Claims on anchors: other people's (shown ones only) and yours, the race decided. */
+  claims(): Map<string, Claim> {
+    const list: Claim[] = [];
+    for (const [id, peer] of this.peers) if (peer.seat && this.shown(id)) list.push({ id, ...peer.seat });
+    if (this.magnet.mode === 'seated' && this.magnet.anchor)
+      list.push({ id: this.selfId, anchor: this.magnet.anchor, since: this.magnet.since });
+    return claims(list);
+  }
+
+  private othersClaims() {
+    const all = this.claims();
+    for (const [anchor, claim] of all) if (claim.id === this.selfId) all.delete(anchor);
+    return all;
+  }
+
+  private input(): Point {
+    let x = this.joystick.x;
+    let z = this.joystick.z;
+    if (this.keys.has('left')) x -= 1;
+    if (this.keys.has('right')) x += 1;
+    if (this.keys.has('up')) z -= 1;
+    if (this.keys.has('down')) z += 1;
+    const length = Math.hypot(x, z);
+    if (length > 1) {
+      x /= length;
+      z /= length;
+    }
+    if (length > 0.05) {
+      this.path = [];
+      this.pathGoal = null;
+      return { x, z };
+    }
+    const next = this.path[0];
+    if (!next) return { x: 0, z: 0 };
+    const dx = next.x - this.position.x;
+    const dz = next.z - this.position.z;
+    const gap = Math.hypot(dx, dz);
+    if (gap < 0.12) {
+      this.path.shift();
+      if (!this.path.length) this.pathGoal = null;
+      return this.input();
+    }
+    // Ease into the last waypoint instead of overshooting it.
+    const strength = this.path.length === 1 ? Math.min(1, gap / 1.2) : 1;
+    return { x: (dx / gap) * strength, z: (dz / gap) * strength };
+  }
+
+  /** Advance to `now` (ms); `dt` is the real time since the last tick, in seconds. */
+  tick(now: number, dt: number, reducedMotion: boolean, wallClock = Date.now()) {
+    const step_ = Math.min(dt, 0.1);
+    if (this.demo) {
+      this.carry += step_;
+      let steps = 0;
+      while (this.carry >= SIM_STEP && steps < 6) {
+        this.carry -= SIM_STEP;
+        steps += 1;
+        stepSimulation(this.demo);
+      }
+    }
+    const wanted = this.input();
+    const others = this.people(now).filter((person) => person.kind !== 'self');
+    const taken = this.othersClaims();
+    const speed = Math.hypot(this.motion.velocity.x, this.motion.velocity.z);
+    const seats = this.zone.anchors.filter((anchor) => anchor.kind === 'seat' && this.listedSpot(anchor.spot));
+    const bias = this.magnet.mode === 'free' && !this.path.length ? passPull(this.position, speed, seats, taken, this.magnet.cooldown) : { x: 0, z: 0 };
+    const push = this.magnet.mode === 'free' ? repulsion(this.position, others) : { x: 0, z: 0 };
+    const steer = { x: wanted.x + bias.x + push.x * 0.5, z: wanted.z + bias.z + push.z * 0.5 };
+    this.motion = step(this.motion, steer, step_);
+    if (this.magnet.mode !== 'seated') {
+      const next = resolveMove(this.zone, {
+        x: this.position.x + this.motion.velocity.x * step_,
+        z: this.position.z + this.motion.velocity.z * step_,
+      });
+      this.position = next;
+    }
+    const magnet = magnetStep(this.magnet, {
+      position: this.position,
+      speed: Math.hypot(this.motion.velocity.x, this.motion.velocity.z),
+      input: wanted,
+      anchors: this.zone.anchors,
+      taken,
+      self: this.selfId,
+      // Under reduced motion the pull lands at once.
+      dt: reducedMotion && this.magnet.mode !== 'seated' ? 5 : step_,
+      now: wallClock,
+    });
+    this.magnet = magnet.state;
+    this.position = magnet.position;
+    if (magnet.facing !== null) {
+      this.motion = { ...this.motion, velocity: { x: 0, z: 0 }, heading: magnet.facing, lean: 0, phase: 0 };
+    }
+    for (const event of magnet.events) {
+      this.emit(event, this.magnet.anchor ?? this.magnet.cooldown ?? '');
+      this.version += 1;
+    }
+    // "Join this table" appears when you settle at a listed table's seat.
+    const spot = this.seatedSpot();
+    if (spot !== this.chipSpot) {
+      this.chipSpot = spot;
+      if (spot) this.emit('chip', spot);
+      this.version += 1;
+    }
+    this.look = lookAhead(this.look, this.motion.velocity, step_, reducedMotion);
+    for (const [id, peer] of this.peers) {
+      if (now - peer.lastSeen > PEER_TIMEOUT_MS) {
+        this.peers.delete(id);
+        this.version += 1;
+      }
+    }
+    for (const [id, bubble] of this.bubbles) if (bubble.until < now) this.bubbles.delete(id);
+  }
+
+  private listedSpot(spot: string | null) {
+    if (!spot) return false;
+    const index = this.zone.spots.findIndex((entry) => entry.id === spot);
+    return index >= 0 && index < this.rooms.length;
+  }
+
+  /** The listed room at a table spot, if one is there. */
+  roomAt(spot: string | null) {
+    if (!spot) return null;
+    const index = this.zone.spots.findIndex((entry) => entry.id === spot);
+    return index >= 0 ? (this.rooms[index] ?? null) : null;
+  }
+
+  /** The table spot you are seated at, when a listed room is there. */
+  seatedSpot() {
+    if (this.magnet.mode !== 'seated') return null;
+    const anchor = this.zone.anchors.find((entry) => entry.id === this.magnet.anchor);
+    return anchor?.spot && this.listedSpot(anchor.spot) ? anchor.spot : null;
+  }
+
+  /** Stand up: leave the anchor as if you had pushed away. */
+  standUp() {
+    if (this.magnet.mode === 'free') return;
+    const left = this.magnet.anchor;
+    if (this.magnet.mode === 'seated') this.emit('release', left ?? '');
+    this.magnet = { ...freeMagnet, cooldown: left };
+    const anchor = this.zone.anchors.find((entry) => entry.id === left);
+    if (anchor) {
+      // Step back from the table so the magnet does not take you straight back.
+      const back = resolveMove(this.zone, {
+        x: anchor.x - Math.cos(anchor.facing) * 1.0,
+        z: anchor.z - Math.sin(anchor.facing) * 1.0,
+      });
+      this.walkTo(back, false);
+    }
+    this.version += 1;
+  }
+
+  /** Walk to a point around the furniture. Under reduced motion the walk is instant. */
+  walkTo(point: Point, instant: boolean) {
+    if (this.magnet.mode !== 'free') this.magnet = { ...freeMagnet, cooldown: this.magnet.anchor };
+    const anchor = anchorAt(this.zone, point, 0.75);
+    const goal = anchor ?? point;
+    const path = findPath(this.grid, this.position, goal);
+    if (!path.length) return false;
+    if (anchor) path[path.length - 1] = { x: anchor.x, z: anchor.z };
+    if (instant) {
+      const end = path[path.length - 1];
+      this.position = anchor ? { x: anchor.x, z: anchor.z } : resolveMove(this.zone, end);
+      this.path = [];
+      this.pathGoal = null;
+      this.motion = { ...this.motion, velocity: { x: 0, z: 0 } };
+    } else {
+      this.path = path;
+      this.pathGoal = goal;
+    }
+    this.version += 1;
+    return true;
+  }
+
+  /** Walk up to a table spot: its nearest free cushion, or the rug's edge. */
+  approach(spot: string, instant: boolean) {
+    const table = this.zone.spots.find((entry) => entry.id === spot);
+    if (!table) return false;
+    const taken = this.othersClaims();
+    const free = this.zone.anchors
+      .filter((anchor) => anchor.spot === spot && !taken.has(anchor.id))
+      .sort((a, b) => Math.hypot(a.x - this.position.x, a.z - this.position.z) - Math.hypot(b.x - this.position.x, b.z - this.position.z))[0];
+    if (free) return this.walkTo(free, instant);
+    const angle = Math.atan2(this.position.z - table.z, this.position.x - table.x);
+    return this.walkTo({ x: table.x + Math.cos(angle) * 3.3, z: table.z + Math.sin(angle) * 3.3 }, instant);
+  }
+
+  /** You said something; it shows over your circle at once. */
+  said(text: string, now: number) {
+    this.bubbles.set(this.selfId, { text, until: now + BUBBLE_MS });
+    this.version += 1;
+  }
+
+  /** A bubble arrived: shown only within earshot, never from someone muted or blocked. */
+  hear(message: ChatEvent, now: number) {
+    if (message.userId === this.selfId || this.muted.has(message.userId) || this.blocked.has(message.userId)) return false;
+    if (!this.server.has(message.userId)) return false;
+    const speaker = this.peers.get(message.userId)?.track.sample(now);
+    if (!speaker || !withinEarshot(this.position, speaker)) return false;
+    this.bubbles.set(message.userId, { text: message.body, until: now + BUBBLE_MS });
+    this.heard.push(message);
+    if (this.heard.length > HEARD) this.heard.shift();
+    this.version += 1;
+    return true;
+  }
+
+  mute(id: string, on: boolean) {
+    if (on) {
+      this.muted.add(id);
+      this.bubbles.delete(id);
+    } else this.muted.delete(id);
+    this.version += 1;
+  }
+
+  block(id: string, on: boolean) {
+    if (on) {
+      this.blocked.add(id);
+      this.bubbles.delete(id);
+    } else this.blocked.delete(id);
+    this.version += 1;
+  }
+
+  /** Everyone drawn this frame, you first. Remote people at their interpolated position. */
+  people(now: number): Person[] {
+    const list: Person[] = [
+      {
+        id: this.selfId || 'self',
+        name: this.profile.name,
+        avatar: this.profile.avatar,
+        picture: null,
+        frame: this.profile.frame,
+        x: this.position.x,
+        z: this.position.z,
+        velocity: this.motion.velocity,
+        seated: this.magnet.mode === 'seated',
+        kind: 'self',
+      },
+    ];
+    for (const [id, peer] of this.peers) {
+      const known = this.server.get(id);
+      if (!known || this.blocked.has(id)) continue;
+      const at = peer.track.sample(now) ?? peer.track.latest;
+      if (!at) continue;
+      list.push({
+        ...known,
+        picture: null,
+        x: at.x,
+        z: at.z,
+        velocity: peer.track.velocity(now),
+        seated: Boolean(peer.seat),
+        kind: 'remote',
+      });
+    }
+    if (this.demo) {
+      for (const walker of this.demo.walkers) {
+        list.push({
+          id: walker.id,
+          name: walker.name,
+          avatar: walker.avatar,
+          picture: walker.picture,
+          frame: walker.frame,
+          x: walker.x,
+          z: walker.z,
+          velocity: { x: 0, z: 0 },
+          seated: walker.state === 'sitting',
+          kind: 'demo',
+        });
+      }
+    }
+    return list;
+  }
+
+  /** The person nearest to you within `reach`, for the contextual chips. */
+  nearestPerson(now: number, reach = PERSON_DIAMETER * 2.2) {
+    let best: Person | null = null;
+    let bestDistance = reach;
+    for (const person of this.people(now)) {
+      if (person.kind === 'self') continue;
+      const distance = Math.hypot(person.x - this.position.x, person.z - this.position.z);
+      if (distance < bestDistance) {
+        best = person;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  }
+}

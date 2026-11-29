@@ -34,6 +34,8 @@ catalog:
   zod: 4.6.7
   storybook: 10.6.5
   '@storybook/nextjs-vite': 10.6.5
+  three: 0.187.0
+  '@types/three': 0.187.0
 minimumReleaseAgeExclude:
   - eslint@10.14.0
   - framer-motion@14.9.0

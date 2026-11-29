@@ -1,0 +1,1013 @@
+'use client';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import Link from 'next/link';
+import { useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, DoorOpen, LayoutList, Map as MapIcon, Maximize, Minus, Plus, Send, Settings, Zap } from 'lucide-react';
+import type { LoungeTable } from '@games/api-client';
+import { gameById } from '@games/api-client/catalog';
+import { Avatar, Button, Modal } from '@games/ui';
+import { api } from '@/lib/session';
+import { RoomDialog } from '@/shared/RoomDialog';
+import { gamePath } from '@/shared/game-paths';
+import { keys } from '@/shared/query-keys';
+import { useMediaQuery } from '@/shared/use-media-query';
+import { GameLibrary } from '../GameLibrary';
+import {
+  CAMERA_TILT,
+  EDGE_GAP,
+  GROUP_GAP,
+  clampZoom,
+  defaultZoom,
+  fitToInsets,
+  levelOf,
+  levelWords,
+  type Insets,
+  type ZoomLevel,
+} from './model/camera';
+import { HapticTrigger, canVibrate, click, defaultSettings, readSettings, saveSettings, type HapticSettings } from './model/haptics';
+import { nearestSpot, PERSON_DIAMETER, type Point } from './model/layout';
+import { banMinutes, reportRequest } from './model/moderation';
+import { pose } from './model/motion';
+import { buildSceneSpec, type ListedRoom } from './model/scene-spec';
+import { visiblePeople } from './model/session-rules';
+import { LoungeSession, type SessionStatus } from './lounge-session';
+import { LoungeWorld, type Direction, type Person } from './lounge-world';
+import { Minimap } from './Minimap';
+import { createOverlayRegistry, WorldOverlay } from './overlay';
+import { BanDialog, PersonPanel, ReportDialog, SettingsDialog, TablePanel, type PanelPerson } from './panels';
+import type { SceneHandle, ScenePick } from './SalonScene';
+import './lounge-world.css';
+
+const SalonScene = lazy(() => import('./SalonScene'));
+const ZONE = 'salon';
+const CHAT_LIMIT = 140;
+
+type Selection = { kind: 'table'; spot: string } | { kind: 'person'; id: string } | { kind: 'portal' } | null;
+
+const keyDirections: Record<string, Direction> = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  w: 'up',
+  s: 'down',
+  a: 'left',
+  d: 'right',
+  W: 'up',
+  S: 'down',
+  A: 'left',
+  D: 'right',
+};
+
+function webglAvailable() {
+  try {
+    const canvas = document.createElement('canvas');
+    return Boolean(canvas.getContext('webgl2') || canvas.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
+function typingInto(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(target.tagName) ||
+      Boolean(target.closest('[role="dialog"]')))
+  );
+}
+
+function listedRoom(table: LoungeTable): ListedRoom {
+  return {
+    code: table.code,
+    name: table.name,
+    gameId: table.gameId,
+    gameName: gameById(table.gameId).name,
+    seatsTaken: table.seatsTaken,
+    seatsTotal: table.seatsTotal,
+    status: table.status,
+    hostName: table.hostName,
+  };
+}
+
+interface Snapshot {
+  people: Person[];
+  nearSpot: string | null;
+  nearPerson: string | null;
+  seatedSpot: string | null;
+  seated: boolean;
+  self: Point;
+}
+
+function snapshot(world: LoungeWorld): Snapshot {
+  const now = performance.now();
+  return {
+    people: world.people(now),
+    nearSpot: nearestSpot(world.zone, world.position, 4.2)?.id ?? null,
+    nearPerson: world.nearestPerson(now)?.id ?? null,
+    seatedSpot: world.seatedSpot(),
+    seated: world.magnet.mode === 'seated',
+    self: { ...world.position },
+  };
+}
+
+/**
+ * The live lounge: the Persian salon as a tilted 3D map with real people (presence on the
+ * hosted Realtime channel, or BroadcastChannel locally), listed tables with live seat counts,
+ * magnetic seats, chat bubbles within earshot, mute, block, report and moderation, and a list
+ * view with the same actions. See docs/LOUNGE.md.
+ */
+export default function LoungeApp({ demo = 0 }: { demo?: number }) {
+  const cache = useQueryClient();
+  const params = useMemo(() => new URLSearchParams(window.location.search), []);
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const [world] = useState(() => new LoungeWorld(undefined, { demo }));
+  const [registry] = useState(createOverlayRegistry);
+  const [canMap] = useState(() => params.get('webgl') !== '0' && webglAvailable());
+  const [view, setView] = useState<'map' | 'list'>(canMap && params.get('view') !== 'list' ? 'map' : 'list');
+  const [notice, setNotice] = useState<string | null>(canMap ? null : 'This device can’t draw the map, so the salon is shown as a list.');
+  const [state, setState] = useState(() => snapshot(world));
+  const [version, setVersion] = useState(0);
+  const [status, setStatus] = useState<SessionStatus>('entering');
+  const [ended, setEnded] = useState<string | null>(null);
+  const [needsName, setNeedsName] = useState(false);
+  const [selection, setSelection] = useState<Selection>(null);
+  const [reportFor, setReportFor] = useState<string | null>(null);
+  const [reportState, setReportState] = useState<{ pending: boolean; error: string | null; sent: boolean }>({ pending: false, error: null, sent: false });
+  const [banFor, setBanFor] = useState<string | null>(null);
+  const [banState, setBanState] = useState<{ pending: boolean; error: string | null }>({ pending: false, error: null });
+  const [quickJoin, setQuickJoin] = useState(false);
+  const [joinCode, setJoinCode] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  // Vibration starts on for touch devices only, and off under reduced motion.
+  const [settings, setSettings] = useState<HapticSettings>(() =>
+    defaultSettings(
+      window.matchMedia('(pointer: coarse)').matches,
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      readSettings(),
+    ),
+  );
+  // Open on wide screens; a phone keeps the corner for the map itself until asked.
+  const [minimapOpen, setMinimapOpen] = useState(() => window.innerWidth >= 900);
+  const [draft, setDraft] = useState('');
+  const [chatError, setChatError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [level, setLevel] = useState<ZoomLevel>('room');
+  const [toast, setToast] = useState<string | null>(null);
+  const [joystick, setJoystick] = useState<{ x: number; y: number; knob: { x: number; z: number } } | null>(null);
+  const [anonymous, setAnonymous] = useState(true);
+  const zoom = useRef(defaultZoom(window.innerWidth));
+  const pan = useRef<Point>({ x: 0, z: 0 });
+  const insets = useRef<Insets>({ top: EDGE_GAP, right: EDGE_GAP, bottom: EDGE_GAP, left: EDGE_GAP });
+  const controls = useMemo(() => ({ zoom, pan, insets }), []);
+  const scene = useRef<SceneHandle | null>(null);
+  const mapRef = useRef<HTMLDivElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const minimapRef = useRef<HTMLDivElement>(null);
+  const chatRef = useRef<HTMLInputElement>(null);
+  const session = useRef<LoungeSession | null>(null);
+  const haptics = useRef(new HapticTrigger());
+  const settingsRef = useRef(settings);
+  const selectionRef = useRef<{ id: string | null; hover: string | null }>({ id: null, hover: null });
+  useEffect(() => {
+    settingsRef.current = settings;
+    selectionRef.current.id = selection?.kind === 'person' ? selection.id : null;
+  }, [settings, selection]);
+
+  // Joining the zone: a ticket, the channels, renewals, people and tables.
+  useEffect(() => {
+    const current = new LoungeSession(ZONE, {
+      ticket: (ticket) => world.setProfile(ticket.profile),
+      people: (people) => world.setPeople(people.people, people.moderator),
+      tables: (tables) => world.setRooms(tables.map(listedRoom)),
+      presence: (event) => {
+        const now = performance.now();
+        if (event.kind === 'state') world.receive(event.userId, event.state, now);
+        else if (event.kind === 'keys') world.setPresenceKeys(event.userIds);
+        else if (event.kind === 'chat') world.hear(event.message, now);
+        else if (event.kind === 'removed') {
+          void current.confirmRemoval(event.userId, world.selfId).then(() => {
+            if (event.userId !== world.selfId && !world.server.has(event.userId)) world.forget(event.userId);
+          });
+        }
+      },
+      status: setStatus,
+      // Entering needs a display name, as at any table: ask for one instead of ending.
+      ended: (message) => (message.includes('display name') ? setNeedsName(true) : setEnded(message)),
+      state: () => world.presenceState(),
+    });
+    session.current = current;
+    void current.start();
+    const leave = () => current.leaveQuietly();
+    window.addEventListener('pagehide', leave);
+    (window as unknown as { __lounge?: unknown }).__lounge = { world, fps: [], drawCalls: 0 };
+    void api.me().then((me) => setAnonymous(me.anonymous)).catch(() => undefined);
+    void api
+      .blocks()
+      .then((blocks) => world.setBlocked(blocks.map((block) => block.userId)))
+      .catch(() => undefined);
+    return () => {
+      window.removeEventListener('pagehide', leave);
+      void current.stop();
+      session.current = null;
+    };
+  }, [world]);
+
+  // Your presence goes out from the frame loop's world; this sends it on the channel.
+  useEffect(() => {
+    const timer = window.setInterval(() => session.current?.presence?.move(world.presenceState(), performance.now()), 50);
+    return () => window.clearInterval(timer);
+  }, [world]);
+
+  // Haptics and the settle cue for snapping, getting up and the Join chip.
+  useEffect(
+    () =>
+      world.on((event, key) => {
+        if (event === 'snap') scene.current?.glow();
+        const allowed = settingsRef.current.vibration && canVibrate();
+        const pattern = haptics.current.fire(event, key, performance.now(), allowed);
+        if (pattern !== null) navigator.vibrate(pattern);
+        if (settingsRef.current.sound && event !== 'chip') click();
+      }),
+    [world],
+  );
+
+  // In the list view nothing draws, so the world ticks here instead (and in hidden tabs).
+  useEffect(() => {
+    if (view === 'map') return;
+    let last = performance.now();
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      world.tick(now, (now - last) / 1000, reducedMotion);
+      last = now;
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [view, world, reducedMotion]);
+
+  // React re-reads the world twice a second: who is here, seats, what is near.
+  useEffect(() => {
+    let seen = -1;
+    const timer = window.setInterval(() => {
+      const next = snapshot(world);
+      setState((previous) =>
+        world.version === seen &&
+        previous.nearSpot === next.nearSpot &&
+        previous.nearPerson === next.nearPerson &&
+        previous.seated === next.seated &&
+        Math.hypot(previous.self.x - next.self.x, previous.self.z - next.self.z) < 0.5
+          ? previous
+          : next,
+      );
+      if (world.version !== seen) {
+        seen = world.version;
+        setVersion(seen);
+      }
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [world]);
+
+  // Screen-edge UI the camera keeps your circle and the default framing clear of.
+  useEffect(() => {
+    if (view !== 'map') return;
+    const measure = () => {
+      const map = mapRef.current?.getBoundingClientRect();
+      const dock = dockRef.current?.getBoundingClientRect();
+      const minimap = minimapRef.current?.getBoundingClientRect();
+      if (!map) return;
+      const bottom = dock ? Math.max(EDGE_GAP, map.bottom - dock.top + GROUP_GAP) : EDGE_GAP;
+      const top = minimap && minimap.height > 50 && minimap.width < map.width * 0.6 ? minimap.bottom - map.top + GROUP_GAP : EDGE_GAP;
+      insets.current = { top, right: 44 + EDGE_GAP + GROUP_GAP, bottom, left: EDGE_GAP };
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    for (const element of [mapRef.current, dockRef.current, minimapRef.current]) if (element) observer.observe(element);
+    return () => observer.disconnect();
+  }, [view, minimapOpen, selection, state.nearSpot, state.nearPerson, state.seated]);
+
+  /** The default view: you and the nearest table, inside the safe area. */
+  const fit = useCallback(() => {
+    const map = mapRef.current?.getBoundingClientRect();
+    if (!map) return;
+    const viewport = { width: map.width, height: map.height };
+    const ppu = defaultZoom(window.innerWidth);
+    const self = world.position;
+    const near = nearestSpot(world.zone, self, 40);
+    const r = PERSON_DIAMETER / 2;
+    const reach = 2.75;
+    const focus = near
+      ? {
+          minX: Math.min(self.x - r, near.x - reach),
+          maxX: Math.max(self.x + r, near.x + reach),
+          minZ: Math.min(self.z - r, near.z - reach),
+          maxZ: Math.max(self.z + r, near.z + reach),
+        }
+      : { minX: self.x - 1, maxX: self.x + 1, minZ: self.z - 1, maxZ: self.z + 1 };
+    const safe = insets.current;
+    const fitsWidth = (viewport.width - safe.left - safe.right) * 0.95 >= (focus.maxX - focus.minX) * ppu;
+    const fitsDepth = (viewport.height - safe.top - safe.bottom) * 0.95 >= (focus.maxZ - focus.minZ) * ppu * Math.sin(CAMERA_TILT);
+    const framing = fitToInsets(viewport, safe, fitsWidth && fitsDepth ? focus : { minX: self.x - 1, maxX: self.x + 1, minZ: self.z - 1, maxZ: self.z + 1 }, {
+      minimum: ppu,
+      maximum: ppu,
+      margin: 0.95,
+    });
+    // The camera follows you; the framing becomes its offset from that.
+    const follow = fitToInsets(viewport, safe, { minX: self.x, maxX: self.x, minZ: self.z, maxZ: self.z }, { minimum: ppu, maximum: ppu });
+    pan.current = { x: framing.target.x - follow.target.x, z: framing.target.z - follow.target.z };
+    zoom.current = framing.ppu;
+    world.resetLook();
+    scene.current?.frameCamera();
+    setLevel(levelOf(framing.ppu));
+  }, [world]);
+
+  const announceZoom = useCallback(() => {
+    const next = levelOf(zoom.current);
+    setLevel((previous) => {
+      if (previous !== next) setToast(levelWords[next]);
+      return next;
+    });
+  }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 1500);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const changeZoom = useCallback(
+    (factor: number) => {
+      if (scene.current) scene.current.zoomAt(factor);
+      else zoom.current = clampZoom(zoom.current * factor);
+      announceZoom();
+    },
+    [announceZoom],
+  );
+
+  // Frame the default view once the map and its insets exist.
+  useEffect(() => {
+    if (view !== 'map' || status !== 'live') return;
+    const timer = window.setTimeout(fit, 120);
+    return () => window.clearTimeout(timer);
+  }, [view, status, fit]);
+
+  // Walking with the keyboard, and + / − / 0 for zoom, anywhere outside a field or dialog.
+  useEffect(() => {
+    if (view !== 'map') return;
+    const down = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const typing = typingInto(event.target);
+      const onMap = event.target === mapRef.current;
+      if (typing && !onMap) return;
+      const direction = keyDirections[event.key];
+      if (direction) {
+        event.preventDefault();
+        world.press(direction, true);
+        return;
+      }
+      if (event.key === '+' || event.key === '=') {
+        event.preventDefault();
+        changeZoom(1.25);
+      } else if (event.key === '-' || event.key === '_') {
+        event.preventDefault();
+        changeZoom(0.8);
+      } else if (event.key === '0') {
+        event.preventDefault();
+        fit();
+        announceZoom();
+      }
+    };
+    const up = (event: KeyboardEvent) => {
+      const direction = keyDirections[event.key];
+      if (direction) world.press(direction, false);
+    };
+    const blur = () => world.releaseKeys();
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', blur);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', blur);
+      world.releaseKeys();
+    };
+  }, [view, world, changeZoom, fit, announceZoom]);
+
+  const spec = useCallback(() => {
+    const now = performance.now();
+    const claims = world.claims();
+    return buildSceneSpec({
+      zone: world.zone,
+      selfId: world.selfId || 'self',
+      people: world.people(now).map((person) => {
+        const body = person.kind === 'self' ? pose(world.motion, reducedMotion) : { lean: 0, bob: 0 };
+        return {
+          id: person.id,
+          name: person.name,
+          avatar: person.avatar,
+          frame: person.frame,
+          x: person.x,
+          z: person.z,
+          seated: person.seated,
+          self: person.kind === 'self',
+          lean: body.lean,
+          bob: body.bob,
+          speaking: world.bubbles.has(person.id),
+        };
+      }),
+      rooms: world.rooms,
+      claims,
+      ppu: zoom.current,
+      selectedId: selectionRef.current.id,
+      hoverId: selectionRef.current.hover,
+      path: world.path,
+    });
+  }, [world, reducedMotion]);
+
+  const onPick = useCallback(
+    (pick: ScenePick) => {
+      if (pick.kind === 'floor') {
+        setSelection(null);
+        world.walkTo(pick.point, reducedMotion);
+        return;
+      }
+      if (pick.kind === 'anchor') {
+        const anchor = world.zone.anchors.find((entry) => entry.id === pick.anchor);
+        if (anchor) world.walkTo(anchor, reducedMotion);
+        setSelection(null);
+        return;
+      }
+      if (pick.kind === 'table') {
+        world.approach(pick.spot, reducedMotion);
+        setSelection(world.roomAt(pick.spot) ? { kind: 'table', spot: pick.spot } : null);
+        return;
+      }
+      setSelection(pick.kind === 'portal' ? { kind: 'portal' } : { kind: 'person', id: pick.id });
+    },
+    [world, reducedMotion],
+  );
+  const onSlow = useCallback(() => {
+    if (params.get('fallback') === 'off') return;
+    setNotice('The map was running slowly on this device, so the salon is shown as a list.');
+    setView('list');
+  }, [params]);
+  const onJoystick = useCallback((next: typeof joystick) => setJoystick(next), []);
+  const onReady = useCallback((handle: SceneHandle | null) => {
+    scene.current = handle;
+  }, []);
+
+  async function submitChat(event: FormEvent) {
+    event.preventDefault();
+    const body = draft.trim();
+    if (!body || !session.current) return;
+    setChatError(null);
+    try {
+      const message = await session.current.say(body);
+      world.said(message.body, performance.now());
+      setDraft('');
+    } catch (error) {
+      setChatError(error instanceof Error ? error.message : 'That didn’t send. Try again.');
+    }
+  }
+
+  async function toggleBlock(id: string) {
+    const on = !world.blocked.has(id);
+    world.block(id, on);
+    if (on && selection?.kind === 'person' && selection.id === id) setSelection(null);
+    setState(snapshot(world));
+    setPending(true);
+    try {
+      const blocks = on ? await api.block(id) : await api.unblock(id);
+      world.setBlocked(blocks.map((block) => block.userId));
+      void session.current?.refreshPeople(true);
+    } catch {
+      world.block(id, !on);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function sendReport(id: string, reason: Parameters<typeof api.report>[0]['reason'], note: string) {
+    const built = reportRequest({ reason, note }, id, { zone: ZONE }, world.heard);
+    if ('error' in built) {
+      setReportState({ pending: false, error: built.error ?? null, sent: false });
+      return;
+    }
+    setReportState({ pending: true, error: null, sent: false });
+    try {
+      await api.report(built.request);
+      setReportState({ pending: false, error: null, sent: true });
+    } catch (error) {
+      setReportState({ pending: false, error: error instanceof Error ? error.message : 'That didn’t send. Try again.', sent: false });
+    }
+  }
+
+  async function removeFromZone(id: string) {
+    setPending(true);
+    try {
+      await api.kickFromZone(ZONE, id);
+      world.forget(id);
+      setSelection(null);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function ban(id: string, choice: Parameters<typeof banMinutes>[0], reason: string) {
+    setBanState({ pending: true, error: null });
+    try {
+      await api.banFromZone(ZONE, id, banMinutes(choice), reason || undefined);
+      world.forget(id);
+      setBanFor(null);
+      setSelection(null);
+      setBanState({ pending: false, error: null });
+    } catch (error) {
+      setBanState({ pending: false, error: error instanceof Error ? error.message : 'That didn’t work. Try again.' });
+    }
+  }
+
+  function changeSettings(next: HapticSettings) {
+    setSettings(next);
+    saveSettings(next);
+  }
+
+  function sayHi() {
+    setSelection(null);
+    setDraft((current) => current || 'Hi!');
+    requestAnimationFrame(() => chatRef.current?.focus());
+  }
+
+  const visible = useMemo(
+    () => visiblePeople(world.peers.keys(), [...world.server.values()], world.blocked, world.selfId),
+    // `version` is how the world says its people changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [version, world],
+  );
+  const tables = useMemo(
+    () => world.zone.spots.map((spot, index) => ({ spot: spot.id, x: spot.x, z: spot.z, room: world.rooms[index] ?? null })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [version, world],
+  );
+  const placeOf = (id: string) => {
+    const peer = world.peers.get(id);
+    const anchor = peer?.seat ? world.zone.anchors.find((entry) => entry.id === peer.seat!.anchor) : null;
+    const room = anchor?.spot ? world.roomAt(anchor.spot) : null;
+    if (anchor && room) return `Sitting at ${room.gameName}`;
+    if (anchor?.kind === 'diwan') return 'On a diwan';
+    if (anchor) return 'Sitting';
+    const at = peer?.track.latest;
+    const near = at ? nearestSpot(world.zone, at, 3.6) : null;
+    const nearRoom = near ? world.roomAt(near.id) : null;
+    return nearRoom ? `Near ${nearRoom.gameName}` : 'Walking around';
+  };
+  const panelPerson = (id: string): PanelPerson | null => {
+    const person = world.server.get(id) ?? (world.demo ? state.people.find((entry) => entry.id === id) : null);
+    if (!person) return null;
+    return { id, name: person.name, avatar: person.avatar, frame: person.frame, place: placeOf(id) };
+  };
+  const selectedPerson = selection?.kind === 'person' ? panelPerson(selection.id) : null;
+  const selectedTable = selection?.kind === 'table' ? world.roomAt(selection.spot) : null;
+  const reported = reportFor ? panelPerson(reportFor) : null;
+  const banned = banFor ? panelPerson(banFor) : null;
+  const overlayPeople = useMemo(
+    () => state.people.map((person) => ({ id: person.id, name: person.name, self: person.kind === 'self' })),
+    [state.people],
+  );
+  const overlayTables = useMemo(() => world.zone.spots.map((spot) => ({ id: spot.id })), [world]);
+
+  // The contextual chips: one row, the likeliest action filled.
+  const seatedRoom = state.seatedSpot ? world.roomAt(state.seatedSpot) : null;
+  const nearRoom = state.nearSpot ? world.roomAt(state.nearSpot) : null;
+  const nearPerson = state.nearPerson ? panelPerson(state.nearPerson) : null;
+  const join = (room: ListedRoom | null) => {
+    if (room) setJoinCode(room.code);
+  };
+  type ChipAction = 'join-seated' | 'join-near' | 'stand' | 'sit' | 'say-hi' | 'view' | 'mute' | 'block';
+  type Chip = { label: string; action: ChipAction; primary?: boolean; pressed?: boolean };
+  const chips: Chip[] = [];
+  if (!selection) {
+    if (state.seated) {
+      if (seatedRoom)
+        chips.push({ label: `Join this table · ${seatedRoom.seatsTaken} of ${seatedRoom.seatsTotal}`, action: 'join-seated', primary: true });
+      chips.push({ label: 'Stand up', action: 'stand', primary: !seatedRoom });
+    } else if (nearRoom && state.nearSpot) {
+      chips.push({ label: `Join this table · ${nearRoom.seatsTaken} of ${nearRoom.seatsTotal}`, action: 'join-near', primary: true });
+      chips.push({ label: 'Sit', action: 'sit' });
+      if (nearPerson) chips.push({ label: `Say hi to ${nearPerson.name}`, action: 'say-hi' });
+    } else if (nearPerson) {
+      const muted = world.muted.has(nearPerson.id);
+      chips.push({ label: 'Say hi', action: 'say-hi', primary: true });
+      chips.push({ label: 'View', action: 'view' });
+      chips.push({ label: muted ? 'Unmute' : 'Mute', action: 'mute', pressed: muted });
+      chips.push({ label: 'Block', action: 'block' });
+    } else if (state.nearSpot) {
+      chips.push({ label: 'Sit', action: 'sit' });
+    }
+  }
+  function runChip(action: ChipAction) {
+    if (action === 'join-seated') join(seatedRoom);
+    else if (action === 'join-near') join(nearRoom);
+    else if (action === 'stand') world.standUp();
+    else if (action === 'sit' && state.nearSpot) world.approach(state.nearSpot, reducedMotion);
+    else if (action === 'say-hi') sayHi();
+    else if (action === 'view' && nearPerson) setSelection({ kind: 'person', id: nearPerson.id });
+    else if (action === 'mute' && nearPerson) {
+      world.mute(nearPerson.id, !world.muted.has(nearPerson.id));
+      setState(snapshot(world));
+    } else if (action === 'block' && nearPerson) void toggleBlock(nearPerson.id);
+  }
+
+  const here = visible.length + 1;
+
+  if (needsName)
+    return <NamePrompt onDone={() => window.location.reload()} />;
+
+  return (
+    <div className="lounge-world" data-view={view} data-level={level} data-reduced={reducedMotion || undefined}>
+      <header className="lounge-bar">
+        <Link href="/" className="lounge-back" aria-label="Back to games">
+          <ArrowLeft size={18} aria-hidden="true" />
+          <span className="lounge-back-text">Games</span>
+        </Link>
+        <div className="lounge-title">
+          <h1>Persian salon</h1>
+          <p>
+            <span className="lounge-count">{here}</span> here
+            {status === 'reconnecting' ? ' · Reconnecting…' : status === 'entering' ? ' · Joining…' : ''}
+          </p>
+        </div>
+        <div className="lounge-bar-actions">
+          <Button variant="secondary" onClick={() => setQuickJoin(true)} aria-haspopup="dialog" aria-label="Quick join">
+            <Zap size={18} aria-hidden="true" />
+            <span className="lounge-quick-text">Quick join</span>
+          </Button>
+          {canMap ? (
+            <Button
+              variant="secondary"
+              aria-label={view === 'list' ? 'Map view' : 'List view'}
+              onClick={() => {
+                setSelection(null);
+                setNotice(null);
+                setView(view === 'list' ? 'map' : 'list');
+              }}
+            >
+              {view === 'list' ? <MapIcon size={18} aria-hidden="true" /> : <LayoutList size={18} aria-hidden="true" />}
+              <span className="lounge-toggle-text">{view === 'list' ? 'Map' : 'List'}</span>
+            </Button>
+          ) : null}
+          <button type="button" className="icon-button" aria-label="Lounge settings" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}>
+            <Settings size={18} aria-hidden="true" />
+          </button>
+        </div>
+      </header>
+
+      {ended ? (
+        <main className="lounge-ended">
+          <h2>You’ve left the salon</h2>
+          <p role="alert">{ended}</p>
+          <Link className="button button--primary button--md" href="/">
+            Back to games
+          </Link>
+        </main>
+      ) : view === 'map' ? (
+        <div
+          ref={mapRef}
+          className="lounge-map"
+          tabIndex={0}
+          role="application"
+          aria-roledescription="map"
+          aria-label="Salon map. Arrow keys or W A S D walk; Enter opens the table you are next to; plus and minus zoom, 0 fits the view."
+          aria-describedby="lounge-zoom-level"
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && state.nearSpot && world.roomAt(state.nearSpot)) setSelection({ kind: 'table', spot: state.nearSpot });
+            if (event.key === 'Escape') setSelection(null);
+          }}
+        >
+          <Suspense fallback={<p className="lounge-loading">Setting out the cushions…</p>}>
+            <SalonScene
+              world={world}
+              overlay={registry}
+              controls={controls}
+              spec={spec}
+              reducedMotion={reducedMotion}
+              onPick={onPick}
+              onSlow={onSlow}
+              onZoom={announceZoom}
+              onJoystick={onJoystick}
+              maxDpr={Math.min(window.devicePixelRatio || 1, Number(params.get('dpr')) || 2)}
+              adaptive={params.get('adapt') !== 'off'}
+              onReady={onReady}
+            />
+          </Suspense>
+          <WorldOverlay registry={registry} people={overlayPeople} tables={overlayTables} />
+          <div className="lounge-vignette" aria-hidden="true" />
+          {level !== 'far' ? (
+            <div ref={minimapRef} className="lounge-minimap-slot">
+              <Minimap
+                zone={world.zone}
+                self={state.self}
+                tables={tables}
+                open={minimapOpen}
+                onToggle={() => setMinimapOpen(!minimapOpen)}
+                onWalk={(point) => world.walkTo(point, reducedMotion)}
+                onTable={(spot) => world.approach(spot, reducedMotion)}
+              />
+            </div>
+          ) : null}
+          <div className="lounge-zoom" role="group" aria-label="Zoom">
+            <button type="button" className="icon-button" aria-label="Zoom in" onClick={() => changeZoom(1.25)}>
+              <Plus size={18} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Fit: back to the default view"
+              onClick={() => {
+                fit();
+                announceZoom();
+              }}
+            >
+              <Maximize size={17} aria-hidden="true" />
+            </button>
+            <button type="button" className="icon-button" aria-label="Zoom out" onClick={() => changeZoom(0.8)}>
+              <Minus size={18} aria-hidden="true" />
+            </button>
+          </div>
+          <p id="lounge-zoom-level" className="sr-only" role="status" aria-live="polite">
+            {levelWords[level]}
+          </p>
+          {toast ? (
+            <p className="lounge-toast" aria-hidden="true">
+              {toast}
+            </p>
+          ) : null}
+          {joystick ? (
+            <div className="lounge-joystick" aria-hidden="true" style={{ left: joystick.x, top: joystick.y }}>
+              <span style={{ transform: `translate(${joystick.knob.x}px, ${joystick.knob.z}px)` }} />
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        <main className="lounge-list" aria-label="Persian salon as a list">
+          {notice ? (
+            <p className="lounge-notice" role="status">
+              {notice}
+              {canMap ? (
+                <button
+                  type="button"
+                  className="lounge-text-button"
+                  onClick={() => {
+                    setNotice(null);
+                    setView('map');
+                  }}
+                >
+                  Show the map
+                </button>
+              ) : null}
+            </p>
+          ) : null}
+          <section aria-labelledby="lounge-tables">
+            <h2 id="lounge-tables">Tables</h2>
+            {world.rooms.length ? (
+              <ul className="lounge-rows">
+                {world.rooms.map((room, index) => (
+                  <li key={room.code} className="lounge-row">
+                    <div className="lounge-row-text">
+                      <strong>{room.name}</strong>
+                      <span>
+                        {room.gameName} · {room.seatsTaken} of {room.seatsTotal} seats taken · {room.status === 'playing' ? 'Playing now' : 'Waiting'}
+                      </span>
+                    </div>
+                    <div className="lounge-row-actions">
+                      <Button variant="secondary" aria-label={`Join ${room.name}`} onClick={() => setJoinCode(room.code)}>
+                        Join
+                      </Button>
+                      {world.zone.spots[index] ? (
+                        <Button
+                          variant="ghost"
+                          aria-label={`Sit at ${room.name}`}
+                          onClick={() => world.approach(world.zone.spots[index].id, true)}
+                        >
+                          Sit
+                        </Button>
+                      ) : null}
+                      <Link className="button button--ghost button--md" href={`${gamePath(room.gameId)}?mode=bots`} aria-label={`Play ${room.gameName} now with bots`}>
+                        Play now
+                      </Link>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="lounge-empty">No tables are listed yet. A host can list their room from its Options. Quick join finds you a game now.</p>
+            )}
+          </section>
+          <section aria-labelledby="lounge-people">
+            <h2 id="lounge-people">People here ({here})</h2>
+            <ul className="lounge-rows">
+              <li className="lounge-row">
+                <Avatar name={world.profile.name} seed={world.profile.avatar} frame={world.profile.frame} size="sm" />
+                <div className="lounge-row-text">
+                  <strong>{world.profile.name} (you)</strong>
+                  <span>{state.seatedSpot && seatedRoom ? `Sitting at ${seatedRoom.gameName}` : state.seated ? 'Sitting' : 'Walking around'}</span>
+                </div>
+                {state.seated ? (
+                  <div className="lounge-row-actions">
+                    <Button variant="ghost" onClick={() => world.standUp()}>
+                      Stand up
+                    </Button>
+                  </div>
+                ) : null}
+              </li>
+              {visible.map((person) => (
+                <li key={person.id} className="lounge-row">
+                  <Avatar name={person.name} seed={person.avatar} frame={person.frame} size="sm" />
+                  <div className="lounge-row-text">
+                    <strong>{person.name}</strong>
+                    <span>{placeOf(person.id)}</span>
+                  </div>
+                  <div className="lounge-row-actions">
+                    <Button variant="ghost" aria-haspopup="dialog" onClick={() => setSelection({ kind: 'person', id: person.id })}>
+                      <span>
+                        Options<span className="sr-only"> for {person.name}</span>
+                      </span>
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </main>
+      )}
+
+      {ended ? null : (
+        <div className="lounge-dock" ref={dockRef}>
+          {selectedTable && selection?.kind === 'table' ? (
+            <TablePanel
+              room={selectedTable}
+              seated={state.seatedSpot === selection.spot}
+              onClose={() => setSelection(null)}
+              onJoin={() => setJoinCode(selectedTable.code)}
+              onSit={() => world.approach(selection.spot, reducedMotion)}
+            />
+          ) : null}
+          {selectedPerson ? (
+            <PersonPanel
+              person={selectedPerson}
+              muted={world.muted.has(selectedPerson.id)}
+              blocked={world.blocked.has(selectedPerson.id)}
+              moderator={world.moderator}
+              pending={pending}
+              onClose={() => setSelection(null)}
+              onMute={() => {
+                world.mute(selectedPerson.id, !world.muted.has(selectedPerson.id));
+                setState(snapshot(world));
+              }}
+              onBlock={() => void toggleBlock(selectedPerson.id)}
+              onReport={() => {
+                setReportState({ pending: false, error: null, sent: false });
+                setReportFor(selectedPerson.id);
+              }}
+              onRemove={() => void removeFromZone(selectedPerson.id)}
+              onBan={() => {
+                setBanState({ pending: false, error: null });
+                setBanFor(selectedPerson.id);
+              }}
+              onSayHi={sayHi}
+            />
+          ) : null}
+          {selection?.kind === 'portal' ? (
+            <section className="lounge-panel" role="dialog" aria-modal="false" aria-labelledby="lounge-portal-title">
+              <div className="lounge-panel-heading">
+                <h2 id="lounge-portal-title">
+                  <DoorOpen size={18} aria-hidden="true" /> Doorway
+                </h2>
+                <Button variant="ghost" onClick={() => setSelection(null)}>
+                  Close
+                </Button>
+              </div>
+              <p className="lounge-panel-meta">{world.zone.portal.label}.</p>
+            </section>
+          ) : null}
+          {chips.length && view === 'map' ? (
+            <div className="lounge-chips" role="group" aria-label="Nearby actions">
+              {chips.map((chip) => (
+                <Button key={chip.label} variant={chip.primary ? 'primary' : 'secondary'} aria-pressed={chip.pressed} onClick={() => runChip(chip.action)}>
+                  {chip.label}
+                </Button>
+              ))}
+            </div>
+          ) : null}
+          <form className="lounge-chat" onSubmit={submitChat}>
+            <label className="sr-only" htmlFor="lounge-chat-input">
+              Say something to people near you
+            </label>
+            <input
+              id="lounge-chat-input"
+              ref={chatRef}
+              value={draft}
+              maxLength={CHAT_LIMIT}
+              autoComplete="off"
+              enterKeyHint="send"
+              placeholder="Say something nearby"
+              aria-describedby={chatError ? 'lounge-chat-error' : undefined}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+            <button type="submit" className="icon-button" aria-label="Say it" disabled={!draft.trim()}>
+              <Send size={18} aria-hidden="true" />
+            </button>
+          </form>
+          {chatError ? (
+            <p id="lounge-chat-error" className="lounge-chat-error" role="alert">
+              {chatError}
+            </p>
+          ) : null}
+        </div>
+      )}
+
+      <Modal open={quickJoin} onOpenChange={setQuickJoin} title="Quick join" wide>
+        <GameLibrary />
+      </Modal>
+      {reported ? (
+        <ReportDialog
+          open
+          name={reported.name}
+          anonymous={anonymous}
+          pending={reportState.pending}
+          error={reportState.error}
+          sent={reportState.sent}
+          onClose={() => setReportFor(null)}
+          onSend={(reason, note) => void sendReport(reported.id, reason, note)}
+        />
+      ) : null}
+      {banned ? (
+        <BanDialog
+          open
+          name={banned.name}
+          pending={banState.pending}
+          error={banState.error}
+          onClose={() => setBanFor(null)}
+          onBan={(choice, reason) => void ban(banned.id, choice, reason)}
+        />
+      ) : null}
+      <SettingsDialog
+        open={settingsOpen}
+        vibration={settings.vibration}
+        sound={settings.sound}
+        canVibrate={canVibrate()}
+        onClose={() => setSettingsOpen(false)}
+        onChange={(next) => changeSettings(next)}
+      />
+      {joinCode ? (
+        <RoomDialog
+          open
+          mode="join"
+          invite={joinCode}
+          onOpenChange={(open) => {
+            if (!open) {
+              setJoinCode(null);
+              void cache.invalidateQueries({ queryKey: keys.me });
+            }
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** Entering needs a display name (as at any table); guests choose one here. */
+function NamePrompt({ onDone }: { onDone: () => void }) {
+  const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  return (
+    <main className="lounge-ended">
+      <h1>Choose a name for the salon</h1>
+      <p>People near you see it above your circle.</p>
+      <form
+        className="lounge-name-form"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          setPending(true);
+          try {
+            await api.profile(name.trim(), 0);
+            onDone();
+          } catch (caught) {
+            setError(caught instanceof Error ? caught.message : 'That name didn’t save.');
+            setPending(false);
+          }
+        }}
+      >
+        <label htmlFor="lounge-name" className="lounge-field-label">
+          Your name
+        </label>
+        <input id="lounge-name" className="lounge-input" value={name} maxLength={24} autoComplete="nickname" onChange={(event) => setName(event.target.value)} />
+        {error ? (
+          <p className="error-note" role="alert">
+            {error}
+          </p>
+        ) : null}
+        <Button type="submit" pending={pending} disabled={!name.trim()}>
+          Enter the salon
+        </Button>
+      </form>
+    </main>
+  );
+}

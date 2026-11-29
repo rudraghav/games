@@ -1,0 +1,68 @@
+'use client';
+import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
+import { Button, Wordmark } from '@games/ui';
+import { api } from '@/lib/session';
+import { keys } from '@/shared/query-keys';
+
+/**
+ * The `/lounge` route's client entry. The server's feature flag decides
+ * (`GET /v1/lounge/zones`): while the lounge is not open to you, a calm page says so and
+ * nothing of the lounge loads. When it is, the lounge loads lazily, client-only, so its
+ * three.js scene and UI are in this route's own chunks and in no other page's bundle.
+ */
+const LoungeApp = dynamic(() => import('./LoungeApp'), {
+  ssr: false,
+  loading: () => (
+    <p className="page-width lounge-opening" role="status">
+      Opening the salon…
+    </p>
+  ),
+});
+
+/** Development builds (and measuring builds) may add simulated people: `?demo=49`. */
+function demoCount() {
+  if (process.env.NODE_ENV === 'production' && process.env.NEXT_PUBLIC_LOUNGE_DEMO !== '1') return 0;
+  const value = Number(new URLSearchParams(window.location.search).get('demo') ?? 0);
+  return Number.isFinite(value) ? Math.max(0, Math.min(63, Math.floor(value))) : 0;
+}
+
+export function LoungeEntry() {
+  const zones = useQuery({ queryKey: keys.loungeZones, queryFn: () => api.loungeZones(), retry: 1, staleTime: 0 });
+  if (zones.isPending)
+    return (
+      <p className="page-width lounge-opening" role="status">
+        Checking the salon…
+      </p>
+    );
+  if (zones.isError)
+    return (
+      <main className="center-state">
+        <Link href="/">
+          <Wordmark />
+        </Link>
+        <h1 className="heading-md">We couldn’t reach the lounge</h1>
+        <p className="muted">Check your connection and try again.</p>
+        <Button variant="secondary" onClick={() => void zones.refetch()}>
+          Try again
+        </Button>
+      </main>
+    );
+  if (!zones.data.some((zone) => zone.id === 'salon' && zone.mayEnter))
+    return (
+      <main className="center-state lounge-closed">
+        <Link href="/">
+          <Wordmark />
+        </Link>
+        <h1 className="heading-md">The lounge isn’t open yet</h1>
+        <p className="muted">
+          It’s a shared room where you can walk up to a table and join a game. We’re trying it with a few people first.
+        </p>
+        <Link href="/" className="button button--secondary button--md">
+          Back to games
+        </Link>
+      </main>
+    );
+  return <LoungeApp demo={demoCount()} />;
+}

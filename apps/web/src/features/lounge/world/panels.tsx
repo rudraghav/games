@@ -1,0 +1,392 @@
+'use client';
+import { useId, useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { X } from 'lucide-react';
+import { Avatar, Button, Modal } from '@games/ui';
+import { reportReasons, type ReportReason } from '@games/api-client';
+import { gamePath } from '@/shared/game-paths';
+import { banChoices, NOTE_LIMIT, reasonLabels, reportAccess, type BanChoice } from './model/moderation';
+import type { ListedRoom } from './model/scene-spec';
+
+/**
+ * Presentation-only parts of the lounge: values and callbacks in, no network inside. Panels
+ * are bottom sheets on phones and a side panel on wide screens (CSS); dialogs use the shared
+ * `Modal`.
+ */
+
+export function Panel({
+  title,
+  titleId,
+  onClose,
+  closeLabel = 'Close',
+  lead,
+  children,
+}: {
+  title: ReactNode;
+  titleId: string;
+  onClose: () => void;
+  closeLabel?: string;
+  lead?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      className="lounge-panel"
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby={titleId}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+          onClose();
+        }
+      }}
+    >
+      <div className="lounge-panel-heading">
+        <div className="lounge-person">
+          {lead}
+          <h2 id={titleId}>{title}</h2>
+        </div>
+        <button type="button" className="icon-button" aria-label={closeLabel} onClick={onClose}>
+          <X size={18} aria-hidden="true" />
+        </button>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export interface PanelPerson {
+  id: string;
+  name: string;
+  avatar: number;
+  frame: string | null;
+  place: string;
+}
+
+export function PersonPanel({
+  person,
+  muted,
+  blocked,
+  moderator,
+  pending,
+  onClose,
+  onMute,
+  onBlock,
+  onReport,
+  onRemove,
+  onBan,
+  onSayHi,
+}: {
+  person: PanelPerson;
+  muted: boolean;
+  blocked: boolean;
+  moderator: boolean;
+  pending: boolean;
+  onClose: () => void;
+  onMute: () => void;
+  onBlock: () => void;
+  onReport: () => void;
+  onRemove: () => void;
+  onBan: () => void;
+  onSayHi?: () => void;
+}) {
+  const id = useId();
+  return (
+    <Panel
+      title={person.name}
+      titleId={id}
+      onClose={onClose}
+      lead={<Avatar name={person.name} seed={person.avatar} frame={person.frame} />}
+    >
+      <p className="lounge-panel-meta">{person.place}</p>
+      <div className="lounge-panel-actions">
+        {onSayHi ? (
+          <Button variant="primary" onClick={onSayHi}>
+            Say hi
+          </Button>
+        ) : null}
+        <Button variant="secondary" aria-pressed={muted} onClick={onMute}>
+          {muted ? 'Unmute' : 'Mute'}
+        </Button>
+        <Button variant="secondary" aria-pressed={blocked} pending={pending} onClick={onBlock}>
+          {blocked ? 'Unblock' : 'Block'}
+        </Button>
+        <Button variant="ghost" aria-haspopup="dialog" onClick={onReport}>
+          Report
+        </Button>
+      </div>
+      {blocked ? (
+        <p className="lounge-panel-note">You no longer see {person.name} or their messages, and they no longer see you.</p>
+      ) : muted ? (
+        <p className="lounge-panel-note">You no longer see {person.name}’s messages. Only you know.</p>
+      ) : null}
+      {moderator ? (
+        <div className="lounge-panel-actions" role="group" aria-label="Moderator">
+          <Button variant="secondary" pending={pending} onClick={onRemove}>
+            Remove from salon
+          </Button>
+          <Button variant="danger" aria-haspopup="dialog" onClick={onBan}>
+            Ban…
+          </Button>
+        </div>
+      ) : null}
+    </Panel>
+  );
+}
+
+export function TablePanel({
+  room,
+  seated,
+  onClose,
+  onJoin,
+  onSit,
+}: {
+  room: ListedRoom;
+  seated: boolean;
+  onClose: () => void;
+  onJoin: () => void;
+  onSit?: () => void;
+}) {
+  const id = useId();
+  return (
+    <Panel title={room.name} titleId={id} onClose={onClose} closeLabel="Close table">
+      <p className="lounge-panel-meta">
+        {room.gameName} · {room.seatsTaken} of {room.seatsTotal} seats taken · {room.status === 'playing' ? 'Playing now' : 'Waiting to start'} · {room.hostName}’s table
+      </p>
+      <div className="lounge-panel-actions">
+        <Button variant="primary" onClick={onJoin}>
+          Join this table
+        </Button>
+        {onSit && !seated ? (
+          <Button variant="secondary" onClick={onSit}>
+            Sit
+          </Button>
+        ) : null}
+        <Link className="button button--ghost button--md" href={`${gamePath(room.gameId)}?mode=bots`}>
+          Play {room.gameName} now with bots
+        </Link>
+      </div>
+      <p className="lounge-panel-note">Sitting down never joins the room. Join uses the table’s code, like any room.</p>
+    </Panel>
+  );
+}
+
+export function ReportDialog({
+  open,
+  name,
+  anonymous,
+  pending,
+  error,
+  sent,
+  onClose,
+  onSend,
+}: {
+  open: boolean;
+  name: string;
+  anonymous: boolean;
+  pending: boolean;
+  error: string | null;
+  sent: boolean;
+  onClose: () => void;
+  onSend: (reason: ReportReason, note: string) => void;
+}) {
+  const [reason, setReason] = useState<ReportReason | null>(null);
+  const [note, setNote] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const access = reportAccess(anonymous);
+  const noteId = useId();
+  return (
+    <Modal
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+      title={`Report ${name}`}
+      description={
+        access.allowed
+          ? 'The lounge’s moderator reads reports. Yours includes the last messages said near you, and nothing else.'
+          : undefined
+      }
+    >
+      {sent ? (
+        <div className="lounge-dialog-body">
+          <p role="status">Thanks. Your report about {name} was sent. You can also mute or block them now.</p>
+          <Button variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+      ) : !access.allowed ? (
+        <div className="lounge-dialog-body">
+          <p>{access.why}</p>
+          <div className="lounge-panel-actions">
+            <Link className="button button--secondary button--md" href="/profile">
+              Link a Google account
+            </Link>
+            <Button variant="ghost" onClick={onClose}>
+              Close
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <form
+          className="lounge-dialog-body"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!reason) {
+              setProblem('Choose what happened.');
+              return;
+            }
+            setProblem(null);
+            onSend(reason, note);
+          }}
+        >
+          <fieldset className="lounge-choices">
+            <legend>What happened?</legend>
+            {reportReasons.map((value) => (
+              <label key={value} className="lounge-choice">
+                <input type="radio" name="reason" value={value} checked={reason === value} onChange={() => setReason(value)} />
+                <span>{reasonLabels[value]}</span>
+              </label>
+            ))}
+          </fieldset>
+          <label htmlFor={noteId} className="lounge-field-label">
+            Anything else? (optional)
+          </label>
+          <textarea id={noteId} className="lounge-textarea" maxLength={NOTE_LIMIT} rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
+          {problem || error ? (
+            <p className="error-note" role="alert">
+              {problem || error}
+            </p>
+          ) : null}
+          <div className="lounge-panel-actions">
+            <Button type="submit" variant="primary" pending={pending}>
+              Send report
+            </Button>
+            <Button type="button" variant="ghost" onClick={onClose}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}
+
+export function BanDialog({
+  open,
+  name,
+  pending,
+  error,
+  onClose,
+  onBan,
+}: {
+  open: boolean;
+  name: string;
+  pending: boolean;
+  error: string | null;
+  onClose: () => void;
+  onBan: (choice: BanChoice, reason: string) => void;
+}) {
+  const [choice, setChoice] = useState<BanChoice>('day');
+  const [reason, setReason] = useState('');
+  const reasonId = useId();
+  return (
+    <Modal
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+      title={`Ban ${name} from the salon`}
+      description="They leave the salon now and can’t come back until the ban ends. Their rooms stay as they are."
+    >
+      <form
+        className="lounge-dialog-body"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onBan(choice, reason.trim());
+        }}
+      >
+        <fieldset className="lounge-choices">
+          <legend>For how long?</legend>
+          {banChoices.map((entry) => (
+            <label key={entry.id} className="lounge-choice">
+              <input type="radio" name="ban" value={entry.id} checked={choice === entry.id} onChange={() => setChoice(entry.id)} />
+              <span>{entry.label}</span>
+            </label>
+          ))}
+        </fieldset>
+        <label htmlFor={reasonId} className="lounge-field-label">
+          Note for yourself (optional)
+        </label>
+        <input id={reasonId} className="lounge-input" maxLength={200} value={reason} onChange={(event) => setReason(event.target.value)} />
+        {error ? (
+          <p className="error-note" role="alert">
+            {error}
+          </p>
+        ) : null}
+        <div className="lounge-panel-actions">
+          <Button type="submit" variant="danger" pending={pending}>
+            Ban {name}
+          </Button>
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+export function SettingsDialog({
+  open,
+  vibration,
+  sound,
+  canVibrate,
+  onClose,
+  onChange,
+}: {
+  open: boolean;
+  vibration: boolean;
+  sound: boolean;
+  canVibrate: boolean;
+  onClose: () => void;
+  onChange: (next: { vibration: boolean; sound: boolean }) => void;
+}) {
+  return (
+    <Modal
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+      title="Lounge settings"
+      description="Saved on this device."
+    >
+      <div className="lounge-dialog-body">
+        <label className="lounge-switch">
+          <input
+            type="checkbox"
+            role="switch"
+            checked={vibration}
+            disabled={!canVibrate}
+            onChange={(event) => onChange({ vibration: event.target.checked, sound })}
+          />
+          <span>
+            <strong>Vibration</strong>
+            <small>{canVibrate ? 'A short pulse when you sit, get up, or can join a table.' : 'This device or browser can’t vibrate.'}</small>
+          </span>
+        </label>
+        <label className="lounge-switch">
+          <input type="checkbox" role="switch" checked={sound} onChange={(event) => onChange({ vibration, sound: event.target.checked })} />
+          <span>
+            <strong>Click sound</strong>
+            <small>A soft click when you sit or get up.</small>
+          </span>
+        </label>
+        <Button variant="secondary" onClick={onClose}>
+          Done
+        </Button>
+      </div>
+    </Modal>
+  );
+}
