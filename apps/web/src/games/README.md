@@ -24,6 +24,9 @@ amount steps/payment eligibility. Shared visual vocabulary lives in `@games/ui`.
 - `twenty-nine` (family `trick`): 29 on the salon carpet: four cushion seats (you at the bottom, your partner opposite, sides named in words), the bid, target, trump and scores on the carpet's head, the trick as four slots by seat, a bid stepper, a confirmed trump choice, one-tap legal play with dimmed cards saying why, and a deal summary; see its README.
 - `truth-or-dare` (family `truth-dare`): a shared prompt card, Done / Pass / Swap, and three-fate burning-building rounds; fate labels come from `detail.fates`. The 18+ edition is gated in `features/room` (see its README).
 
+Adding a game touches server, contracts, web, browser tests and docs in a fixed
+order; follow [the add-a-game checklist](../../../../docs/process/add-a-game.md).
+
 Typed detail parsers in the API client validate new-family metadata. The renderer
 registry fails on an unknown family. PlayerStrip accepts a caption variant for
 discs, team roles and prestige; existing compositions retain their defaults.

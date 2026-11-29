@@ -1,3 +1,32 @@
+## 2026-11-29 — Code instructions: add-a-game checklist, release runbook and helper, onboarding README
+
+- Owner claude-ec625a2d, task docs-onboarding-20261129 (main checkout, docs and tooling only).
+- New `docs/process/add-a-game.md`: one ordered checklist (server, contracts, web, browser tests, docs and counts, checks), each step marked mechanical or judgement, derived from ae69f6e, 3e5019c, 282f820, e5d580a, 70f566b, 6482c20, d60ba3e and a307200. Linked from AGENTS.md, `docs/process/feature-kickoff.md` and `apps/web/src/games/README.md`.
+- New `scripts/release/release.py` (`start`, `runtime`, `owner`, `inspect`, `logs`, `qa`, all `--prefix NAME`; `--phase before|after` for runtime and owner): the per-release `.vercel/batch3-*.py` checks made one parameterised set. Records go to ignored `.vercel/<prefix>-*` at mode 600; errors are summarised; the owner email comes from `GAMES_RELEASE_OWNER_EMAIL` or the ignored `.env.release.local`; runtime before refuses while `apps/web/next-env.d.ts` differs from HEAD; the file set matched the old script's selection exactly (6490 files on this tree). Offline tests `scripts/tests/test_release.py` (13) added to the tooling group in `scripts/verification.json`.
+- `docs/DEPLOYMENT.md`: a 13-step release runbook and helper reference; the earlier sections kept verbatim under History. Root `README.md` rewritten as onboarding (product, repo map, Run locally with Docker/`games-postgres`, venv API, Node 26 pnpm note, Verify, add-a-game, release, where the truth lives); its release-history paragraphs moved verbatim to the new `docs/HISTORY.md`. `docs/WORKFLOW_VERIFICATION.md` notes the new tooling tests.
+- Found: eight backend test files are in no verify group, so verify never runs them (test_bot_pacing, test_adult_confirmation_rooms, test_azul_messages, test_rummy_table_messages, test_skyjo_flip_trio_messages, test_tarot_card_guide, test_tarot_reversals, test_word_agents_turns); not changed here. The old README's `uv run` commands assumed uv, which this machine does not have.
+- Checks: `verify.py tooling` passed (boundaries, 44 workflow tests, 13 release tests); relative links in every edited doc resolve; the release helper's offline failure paths ran; `playwright --list` shows 348 tests per project. Not run: the release helper's network steps (no release today), `pnpm lint` (no linted file changed).
+- Cleanup: the link-check script and doc copies in the session scratchpad deleted; the self-test runtime records in `.vercel/` deleted.
+- State: local only; not committed.
+
+## 2026-11-29 — Lounge MVP kickoff (live world, movement, presence; voice next)
+
+- Owner claude-ec625a2d, task lounge-mvp-20261129. Owner's ask: start the live lounge (world, movement, audio) with best engineering practice. Design recorded first in `docs/LOUNGE_ARCHITECTURE.md`:
+  - tilted top-down salon art with avatar circles;
+  - rooms listed in the lounge only by their host's choice;
+  - server-issued zone tickets checked by a Realtime private-channel policy;
+  - ephemeral, bounded positions;
+  - durable server-side blocks, reports, removals and bans;
+  - voice and video behind a MediaTransport seam after the relay choice;
+  - a feature flag, performance budgets and list-view parity.
+- Phases:
+  1. server foundations (a helper in its own worktree);
+  2. the web MVP on the presence seam, once the face-and-voice prototype (lounge prototype branch) finishes;
+  3. voice, then face video;
+  4. more zones.
+- Also started: code-instruction docs (task docs-onboarding-20261129), covering an add-a-game checklist, a reproducible release runbook with repo release helpers, current local setup and an onboarding README.
+- State: kickoff only; nothing built or committed for the lounge MVP on main.
+
 ## 2026-11-29 — Batch 3 released (29, Two truths and a lie, Would you rather, salon tables, phone dock)
 
 - Owner approved shipping. Pushed `18aa89b8e472d0033cc09830bebe4fa94eefd51b` to main (adds `.claude` and `generated_images` to `.vercelignore`, so 2.3 GB of local worktrees stay out of the upload). No migration (production stays at 5b8e2d0c41f7). One deployment, dpl_CyWbcAZMyKfvSMaRbzVWCfe9XPHz (READY, bom1, both source metadata fields match).

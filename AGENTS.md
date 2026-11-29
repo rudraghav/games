@@ -16,7 +16,7 @@ existing journal; follow `~/.codex/policies/task-cleanup.md` for safeguards.
 Read the latest `progress.txt` entry, `docs/PRD.md`, `docs/APP_FLOW.md`, and the
 relevant architecture/UI/rules document before meaningful changes.
 
-- Follow `docs/process/feature-kickoff.md`. Record outcome and observable acceptance criteria first.
+- Follow `docs/process/feature-kickoff.md`. Record outcome and observable acceptance criteria first. A new game follows `docs/process/add-a-game.md`.
 - Keep FastAPI Router → Service → Repository. Services own authorization and transactions; repositories own SQL. Engines are pure game logic and never perform I/O.
 - Share UI through `@games/ui`, use semantic tokens and typed variants, and keep routes thin. Check existing primitives before adding one.
 - Visual UI changes also follow the craft rules and check in `docs/UI_CRAFT.md`.

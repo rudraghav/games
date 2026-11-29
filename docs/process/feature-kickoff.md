@@ -7,6 +7,7 @@
 5. Run affected verification groups and exercise the actual workflow in a browser.
 6. Update owning README, source-of-truth docs and root progress with evidence and gaps.
 
-New games enter through registry metadata plus an independent engine and renderer.
+New games enter through registry metadata plus an independent engine and renderer;
+follow the [add-a-game checklist](add-a-game.md).
 All launch games must satisfy the same release gate; a catalogue tile is not a
 completed game. No source, schema, deployment or credential is shared with Shikha.

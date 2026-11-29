@@ -50,7 +50,8 @@ verification remain separate claims.
 
 The existing frontend/backend/contracts/migrations/multiplayer/browser/load
 groups remain defined in `scripts/verify.py`. `tooling` runs the existing import
-boundary check and portable ownership/report tests. The default now selects
+boundary check, portable ownership/report tests and the offline release-helper
+tests (`scripts/tests/test_release.py`). The default now selects
 tooling; use explicit groups or `--all` for the full product suite. Each command
 has a bounded timeout (default 1800 seconds, configurable from 1 to 3600 with
 `--timeout`). Reporting uses repository-local helpers and needs no global install.

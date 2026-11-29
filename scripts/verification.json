@@ -20,7 +20,8 @@
     "progress.txt",
     "scripts/workflow_verify.py",
     "scripts/verification_report.py",
-    "scripts/check_boundaries.py"
+    "scripts/check_boundaries.py",
+    "scripts/release/release.py"
   ],
   "groups": {
     "tooling": [
@@ -38,6 +39,36 @@
           "test_workflow*.py"
         ],
         "timeout": 900
+      },
+      {
+        "cwd": ".",
+        "argv": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "scripts/tests",
+          "-p",
+          "test_release*.py"
+        ],
+        "timeout": 300
+      },
+      {
+        "cwd": ".",
+        "argv": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "scripts/tests",
+          "-p",
+          "test_verify_groups.py"
+        ],
+        "timeout": 60
       }
     ]
   }

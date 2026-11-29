@@ -1,6 +1,144 @@
 # Personal Games deployment
 
-## Owner-requested production target — 1 November 2026
+Production is **https://games-seven-black.vercel.app**: the personal Vercel `games`
+project (scope `rudraghavs-projects`, functions in Mumbai `bom1`) running Next and
+FastAPI together, with the dedicated personal Supabase project `games-preview`.
+`games-rudraghavs-projects.vercel.app` is a protected team alias; share the public
+address. Local development uses its own database and never touches either.
+
+## Release runbook
+
+Rules:
+
+- **Ask the owner before each production release**, every time.
+- **One deployment per release.** There is no Git integration; the CLI deploy below
+  is the only path. A failed or blocked deployment stays as an audit record; fix
+  the cause before the single retry.
+- **Few live specs.** Anonymous guest sign-ups are rate-limited, so run only
+  `hosted.spec.ts` and the new features' specs against production.
+- Release records live in the ignored `.vercel/` folder as `.vercel/<name>-*`,
+  owner-only (mode 600). Pick one lowercase `<name>` per release (e.g. `batch4`).
+
+One-time setup, all ignored by Git:
+
+- `.vercel/personal-auth/`: the personal Vercel CLI login (`--global-config`).
+- `.env.cloud.local`: the cloud setup file (see [credential handoff](#credential-handoff)).
+- `.env.release.local`, mode 600, one line `GAMES_RELEASE_OWNER_EMAIL=<the owner's
+  Vercel-verified email>`. The release helper reads it (or the same environment
+  variable) and never prints it.
+- `pnpm` on `PATH` (the helper's `logs` step calls it; see the README's Node 26 note).
+
+Steps, from the repository root, with `NAME=<name>`:
+
+1. **Verify locally.** With the API on 8217 and the web on 3217:
+   `python3 -B scripts/verify.py frontend backend contracts tooling multiplayer migrations`,
+   then both browser projects: `pnpm exec playwright test --project=desktop` and
+   `pnpm exec playwright test --project=phone`. Record the verify report id.
+2. **Commit as the owner identity.** `git log -1 --format=%ae` must be the
+   owner's Vercel-verified email; Vercel's production author gate blocks other
+   authors (including GitHub noreply addresses). Fast-forward `main`; never rewrite history.
+3. **Check the upload boundary.** `grep -xE '\.claude|generated_images|output' .vercelignore`
+   must print all three; local worktrees and generated images stay out of the upload.
+4. **Restore `next-env.d.ts`.** The dev server rewrites it:
+   `git restore apps/web/next-env.d.ts`, then `git status --short` shows no tracked changes.
+5. **Before snapshots.**
+   `python3 -B scripts/release/release.py runtime --prefix $NAME --phase before` (refuses
+   while `next-env.d.ts` differs from HEAD) and
+   `backend/.venv/bin/python scripts/release/release.py owner --prefix $NAME --phase before`.
+   The owner record includes production's Alembic head.
+6. **Production migration first, when there is one** (`cd backend &&
+   .venv/bin/python -m alembic heads` is newer than that head):
+   `backend/.venv/bin/python scripts/cloud_preview.py migrate --environment production`.
+7. **Push.** `git push origin main`.
+8. **Deploy once.** `python3 -B scripts/release/release.py start --prefix $NAME` records
+   the commit and the start time; it refuses unless HEAD is `origin/main`, tracked
+   files match HEAD and the commit's author is the owner. Then:
+
+   ```sh
+   SHA=$(cat .vercel/$NAME-application-sha)
+   (umask 077; pnpm dlx vercel@65.8.0 deploy --yes --archive=tgz --environment production \
+     --scope rudraghavs-projects --global-config .vercel/personal-auth \
+     --meta releaseSourceSha=$SHA --meta githubCommitSha=$SHA --meta releaseBranch=main \
+     --json > .vercel/$NAME-deploy.log 2> .vercel/$NAME-deploy.err)
+   ```
+9. **Inspect.** `backend/.venv/bin/python scripts/release/release.py inspect --prefix $NAME`:
+   the alias serves a READY production deployment in `bom1` whose two source fields
+   equal the release commit.
+10. **HTTP checks.** `GAMES_TEST_URL=https://games-seven-black.vercel.app node scripts/check_hosted_http.mjs`.
+11. **Live specs.** With the same `GAMES_TEST_URL`:
+    `pnpm exec playwright test tests/browser/hosted.spec.ts --project=desktop --output output/playwright/$NAME`,
+    then the new features' own specs the same way. Record a transient failure and
+    its rerun; do not hide it.
+12. **Logs, QA readback, after snapshots.**
+    `python3 -B scripts/release/release.py logs --prefix $NAME` (0 errors/warnings, 0 5xx),
+    `backend/.venv/bin/python scripts/release/release.py qa --prefix $NAME` (test rooms
+    closed, 0 active memberships), then `runtime --phase after` and `owner --phase after`
+    (both must match before; `runtime` names any changed file).
+13. **Evidence.** Write `docs/evidence/<name>-<date>/README.md` (like
+    [batch 3](evidence/batch3-release-2026-11-29/README.md)): commit, migration,
+    deployment id, each check's result and the known limits. Add a top entry to
+    `progress.txt` that says pushed, deployed and live-verified. Never copy
+    `.vercel` records, tokens or private rows into either.
+
+### Release helper
+
+`scripts/release/release.py <step> --prefix NAME` (tests: `scripts/tests/test_release.py`,
+in the `tooling` verify group). Errors print a summary only.
+
+| Step | Python | Writes in `.vercel/` |
+| --- | --- | --- |
+| `start` | `python3` | `NAME-application-sha`, `NAME-release-start` |
+| `runtime --phase before\|after` | `python3` | `NAME-runtime-<phase>.json` |
+| `owner --phase before\|after` | `backend/.venv/bin/python` | `NAME-owner-<phase>.json` |
+| `inspect` | `backend/.venv/bin/python` | `NAME-rollout.json`, `NAME-deployment-current-private.json` |
+| `logs` | `python3` | `NAME-log-summary.json` (and `NAME-<kind>-records-private.json` when not empty) |
+| `qa` | `backend/.venv/bin/python` | `NAME-qa-readback.json` |
+
+A before snapshot is never overwritten without `--replace`. The runtime fingerprint
+covers the tracked and untracked, non-ignored files under `apps/web/`,
+`backend/app/`, `packages/ui/` and `packages/api-client/`, plus `backend/main.py`,
+`vercel.json` and the root and backend manifests and lockfiles; Markdown, stories,
+tests and Alembic revisions are left out.
+
+## Credential handoff
+
+The ignored, owner-readable `.env.cloud.local` names the exact Games project and
+its previously inspected Mumbai pooler. Fill only its saved database password
+and publishable key. Do not source the file in a shell: the setup reader treats
+the password as a literal value, including `#`, `$`, spaces and punctuation.
+Never use a service-role/secret key for frontend configuration. Enable anonymous
+sign-ins on the dedicated project for immediate guest play.
+
+The available Supabase connector currently cannot access this personal project.
+No other organization's project/credential is an acceptable substitute. An
+owner-only, separate preview encryption secret is generated once under `.vercel`
+and retained across deployments so saved invitations remain decryptable.
+
+## Scoped setup
+
+```sh
+backend/.venv/bin/python scripts/cloud_preview.py check
+backend/.venv/bin/python scripts/cloud_preview.py migrate --environment production
+backend/.venv/bin/python scripts/cloud_preview.py configure --environment production
+```
+
+Each operation checks the configured project identity and selected personal
+Vercel account/project. Checks verify the publishable key, anonymous sign-in
+configuration, asymmetric signing keys and session database connection. Migrate
+uses reviewed Alembic history on the session pooler (5432), then checks schema
+drift and private-table RLS/grants. Configure uses transaction pooling (6543)
+with no prepared statements, TLS and entries scoped to the explicit environment. Secrets
+are supplied to the CLI through stdin and never echoed. A mismatched project,
+shared environment entry, missing setting or failed check stops the operation.
+
+The local `.env`, local database and local development identity stay separate.
+No cloud migration command resets a database. These helpers do not deploy.
+
+## History
+
+Earlier release notes, kept as written.
+
+### Owner-requested production target — 1 November 2026
 
 The owner explicitly requested main and production instead of further previews.
 The public production address is **https://games-seven-black.vercel.app**.
@@ -40,41 +178,7 @@ cross-room denial and Google signup retaining the original player and room.
 The subsequent URL/documentation/tooling correction does not change deployed
 runtime inputs and does not trigger a second application deployment.
 
-## Credential handoff
-
-The ignored, owner-readable `.env.cloud.local` names the exact Games project and
-its previously inspected Mumbai pooler. Fill only its saved database password
-and publishable key. Do not source the file in a shell: the setup reader treats
-the password as a literal value, including `#`, `$`, spaces and punctuation.
-Never use a service-role/secret key for frontend configuration. Enable anonymous
-sign-ins on the dedicated project for immediate guest play.
-
-The available Supabase connector currently cannot access this personal project.
-No other organization's project/credential is an acceptable substitute. An
-owner-only, separate preview encryption secret is generated once under `.vercel`
-and retained across deployments so saved invitations remain decryptable.
-
-## Scoped setup
-
-```sh
-backend/.venv/bin/python scripts/cloud_preview.py check
-backend/.venv/bin/python scripts/cloud_preview.py migrate --environment production
-backend/.venv/bin/python scripts/cloud_preview.py configure --environment production
-```
-
-Each operation checks the configured project identity and selected personal
-Vercel account/project. Checks verify the publishable key, anonymous sign-in
-configuration, asymmetric signing keys and session database connection. Migrate
-uses reviewed Alembic history on the session pooler (5432), then checks schema
-drift and private-table RLS/grants. Configure uses transaction pooling (6543)
-with no prepared statements, TLS and entries scoped to the explicit environment. Secrets
-are supplied to the CLI through stdin and never echoed. A mismatched project,
-shared environment entry, missing setting or failed check stops the operation.
-
-The local `.env`, local database and local development identity stay separate.
-No cloud migration command resets a database. These helpers do not deploy.
-
-## Historical preview deployment and online verification
+### Historical preview deployment and online verification
 
 Run affected verification groups locally, then deploy once through the personal
 Vercel CLI configuration and **explicit `--environment preview`** (the CLI can
@@ -107,7 +211,7 @@ uses the public production address above. Application membership/invite checks
 remain required independently of Vercel's deployment gate.
 
 
-## Framework baseline — 17 November 2026
+### Framework baseline — 17 November 2026
 
 The workspace pins Next and eslint-config-next16.4.5 with React19.3.1. The
 production-only dependency audit is part of this release evidence; development
