@@ -1,3 +1,11 @@
+## 2026-11-29 — Batch 3 released (29, Two truths and a lie, Would you rather, salon tables, phone dock)
+
+- Owner approved shipping. Pushed `18aa89b8e472d0033cc09830bebe4fa94eefd51b` to main (adds `.claude` and `generated_images` to `.vercelignore`, so 2.3 GB of local worktrees stay out of the upload). No migration (production stays at 5b8e2d0c41f7). One deployment, dpl_CyWbcAZMyKfvSMaRbzVWCfe9XPHz (READY, bom1, both source metadata fields match).
+- Live: `check_hosted_http.mjs` exit 0 (38 games, 34 with bots). `hosted.spec.ts` desktop: run 1 stopped after 12 games on one sideways-scroll check on Four in a Row; a production probe found no overflowing element there, on Reversi or on Uno; run 2 passed all 38 games (3.5 min) including 29's hidden trump and Two truths' secrecy checks. The run-1 failure is recorded as transient, not reproduced. New games' specs on production 5/5 passed (29 vs bots and two friends' secrecy; Two truths with three friends and vs bots; Would you rather vs bots). Logs 10:59–11:21 UTC: 0 errors/warnings, 0 5xx. QA readback: 8 test rooms closed, 0 active memberships. Owner fingerprints unchanged.
+- Runtime fingerprint: the before snapshot caught `apps/web/next-env.d.ts` rewritten by the dev server; the committed version was restored before deploying, so after differed only there; every tracked file matched the released commit at deploy time.
+- Cleanup: this release's scratch logs and Playwright output (about 220 MB) and the temporary overflow probe spec were deleted; test-results/ removed. Kept: the private release records in ignored `.vercel/batch3-*`, the pnpm shim, the running API and web logs, and the lounge prototype's media folder (its helper is still working).
+- Evidence: `docs/evidence/batch3-release-2026-11-29/README.md`. State: pushed, deployed and live-verified.
+
 ## 2026-11-29 — Batch 3 release checks (29, Two truths and a lie, Would you rather, salon tables, phone dock)
 
 - Combined tree committed locally as d60ba3e (web) on top of the server commits e5d580a, 70f566b and 6482c20; not pushed or deployed. No migration: production stays at 5b8e2d0c41f7.
