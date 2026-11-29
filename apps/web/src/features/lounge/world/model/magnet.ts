@@ -66,6 +66,12 @@ export interface MagnetStep {
   /** The direction to face while seated, else null. */
   facing: number | null;
   events: ('snap' | 'release')[];
+  /**
+   * You gave way: the free cushion at the same table to walk to (the world walks there and
+   * the magnet settles you on arrival). A pull alone would be released at once, since the
+   * next cushion is further than `RELEASE_RADIUS`.
+   */
+  moveTo?: string;
 }
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -141,10 +147,7 @@ export function magnetStep(state: MagnetState, input: MagnetInput): MagnetStep {
     const holder = taken.get(current.id);
     if (holder && holder.id !== input.self && beats(holder, { id: input.self, anchor: current.id, since: next.since || now })) {
       const other = nearestFree(anchors, current, taken, { exclude: current.id, spot: current.spot, reach: 4 });
-      next = other
-        ? { mode: 'pulling', anchor: other.id, since: now, pushMs: 0, cooldown: null }
-        : { ...freeMagnet, cooldown: current.id };
-      return { state: next, position, facing: null, events };
+      return { state: { ...freeMagnet, cooldown: current.id }, position, facing: null, events, ...(other ? { moveTo: other.id } : {}) };
     }
   }
 

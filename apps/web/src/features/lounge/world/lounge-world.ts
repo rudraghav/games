@@ -303,6 +303,11 @@ export class LoungeWorld {
     this.position = magnet.position;
     // Settling on any cushion ends the watch.
     if (this.magnet.mode !== 'free') this.pathAnchor = null;
+    // You gave way to an earlier claim: walk to the free cushion it found.
+    if (magnet.moveTo) {
+      const other = this.zone.anchors.find((anchor) => anchor.id === magnet.moveTo);
+      if (other) this.walkTo({ x: other.x, z: other.z }, false);
+    }
     if (magnet.facing !== null) {
       this.motion = { ...this.motion, velocity: { x: 0, z: 0 }, heading: magnet.facing, lean: 0, phase: 0 };
     }

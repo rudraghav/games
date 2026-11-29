@@ -185,9 +185,13 @@ describe('magnetic seats', () => {
     // You took it later than someone else: you give way and slide to the nearest free seat.
     const mine: MagnetState = { mode: 'seated', anchor: seat.id, since: 10, pushMs: 0, cooldown: null };
     const lost = run(mine, { position: seat, taken });
-    expect(lost.state.mode).toBe('pulling');
-    expect(lost.state.anchor).toMatch(/^seat:t1:/);
-    expect(lost.state.anchor).not.toBe(seat.id);
+    // You let go of it, and are sent walking to the nearest free cushion at that table (a
+    // pull would be released at once: the next cushion is beyond the release radius).
+    expect(lost.state).toMatchObject({ mode: 'free', anchor: null, cooldown: seat.id });
+    expect(lost.moveTo).toMatch(/^seat:t1:/);
+    expect(lost.moveTo).not.toBe(seat.id);
+    const slide = salon.anchors.find((anchor) => anchor.id === lost.moveTo)!;
+    expect(Math.hypot(slide.x - seat.x, slide.z - seat.z)).toBeGreaterThan(RELEASE_RADIUS);
     // You took it first: you keep it.
     const won = run({ ...mine, since: 1 }, { position: seat, taken });
     expect(won.state.anchor).toBe(seat.id);

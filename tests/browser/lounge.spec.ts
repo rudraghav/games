@@ -313,6 +313,38 @@ test('a listed room appears with its seat count; sitting is magnetic and never j
   await close(host, visitor);
 });
 
+test('two people race to one cushion: one keeps it, the other walks to the next free one at that table', async ({ browser }) => {
+  const ada = await person(browser, 'Ada');
+  const ben = await person(browser, 'Ben');
+  await bridge([ada, ben]);
+  await enter(ada);
+  await enter(ben);
+  await expect.poll(() => world<boolean>(ada, `lounge.world.shown(${JSON.stringify(ben.id)})`), { timeout: 20000 }).toBe(true);
+  await expect.poll(() => world<boolean>(ben, `lounge.world.shown(${JSON.stringify(ada.id)})`), { timeout: 20000 }).toBe(true);
+  // Both start the same distance from a free cushion, on its open side (setup only).
+  const target = 'seat:t6:0';
+  const spot = await world<{ x: number; z: number; tx: number; tz: number }>(ada, `(() => { const a = lounge.world.zone.anchors.find((a) => a.id === ${JSON.stringify(target)}); const t = lounge.world.zone.spots.find((s) => s.id === a.spot); return { x: a.x, z: a.z, tx: t.x, tz: t.z } })()`);
+  const length = Math.hypot(spot.x - spot.tx, spot.z - spot.tz) || 1;
+  const [ux, uz] = [(spot.x - spot.tx) / length, (spot.z - spot.tz) / length];
+  const start = (side: number) => ({ x: spot.x + ux * 2.2 - side * uz * 1.6, z: spot.z + uz * 2.2 + side * ux * 1.6 });
+  for (const [who, side] of [[ada, 1], [ben, -1]] as const)
+    await who.page.evaluate((point) => (window as unknown as { __lounge: { world: { walkTo: (p: Point, i: boolean) => void } } }).__lounge.world.walkTo(point, true), start(side));
+  await ada.page.waitForTimeout(1500);
+  // Both click it at once.
+  const point = { x: spot.x, z: spot.z };
+  await Promise.all([tapWorld(ada, point), tapWorld(ben, point)]);
+  const seat = (who: Person) => world<{ mode: string; anchor: string | null }>(who, '({ mode: lounge.world.magnet.mode, anchor: lounge.world.magnet.anchor ?? null })');
+  await expect.poll(async () => [(await seat(ada)).mode, (await seat(ben)).mode].join(), { timeout: 20000 }).toBe('seated,seated');
+  const [a, b] = [await seat(ada), await seat(ben)];
+  expect([a.anchor, b.anchor]).toContain(target);
+  expect(a.anchor).not.toBe(b.anchor);
+  expect(a.anchor!.split(':')[1]).toBe(b.anchor!.split(':')[1]);
+  // Each sees the other where they really sit.
+  await expect.poll(() => world<string | null>(ada, `lounge.world.peers.get(${JSON.stringify(ben.id)})?.seat?.anchor ?? null`), { timeout: 15000 }).toBe(b.anchor);
+  await expect.poll(() => world<string | null>(ben, `lounge.world.peers.get(${JSON.stringify(ada.id)})?.seat?.anchor ?? null`), { timeout: 15000 }).toBe(a.anchor);
+  await close(ada, ben);
+});
+
 test('the host removes and bans a member mid-match; they are refused until unbanned', async ({ browser }) => {
   const host = await person(browser, 'Hana');
   const member = await person(browser, 'Mo');
