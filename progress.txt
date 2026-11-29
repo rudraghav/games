@@ -1,3 +1,83 @@
+## 2026-11-29 — Lounge migrations on the shared Supabase database; hosted checks on a protected preview
+
+- Owner claude-ec625a2d, task lounge-mvp-20261129. The owner approved this in chat ("Yes, migrate and test") after being told that preview and production share one database.
+- **Migration**:
+  - `cloud_preview.py migrate --environment production` passed its upgrade, drift and RLS/grant checks. The shared database (`pdkkpjpholsgmllehzax`) went from `5b8e2d0c41f7` to `d7a41c9e5b20`.
+  - Owner snapshot before and after (`.vercel/loungepreview-owner-*.json`):
+    - counts unchanged (1 profile, 14 rooms, 14 memberships, 1 identity);
+    - the rooms fingerprint differs only because `select *` now includes the new, empty `listed_at` column. Recomputed without that column, it matches the before value exactly, and `listed_at` is null on all 14 rooms.
+  - `.env.release.local` (ignored, mode 600) was created from the batch 3 owner record, so `release.py owner` works.
+- **Production unchanged**: `games-seven-black.vercel.app` still serves `dpl_CyWbcAZMyKfvSMaRbzVWCfe9XPHz` (batch 3). Production has no `LOUNGE_*` setting, so the lounge stays off there.
+- **Preview**:
+  - Preview-only settings: `LOUNGE_ACCESS=allow-list`, `LOUNGE_OWNER_ID` = test guest A, `LOUNGE_ALLOW_LIST` = test guests A and B.
+  - One protected preview of main `aae9c80`: `dpl_DgUmiYCxDhN5RNqr2btC9KcmrqLB`, https://games-ohaio4jon-rudraghavs-projects.vercel.app (Vercel Authentication on).
+- **Players**: three anonymous guests made through the project's own anonymous sign-in:
+  - A `a1499a34…`: host, and moderator on preview;
+  - B `862929c6…`: guest;
+  - C `f52bd86f…`: outsider, not on the allow-list.
+
+  A and B played in the two QA Chrome profiles, and C in a separate context. A scratch driver added Vercel's OIDC header only to requests for the preview's address. All lounge traffic went straight from the pages to Supabase Realtime.
+- **Results** (step numbers from `docs/LOUNGE_ARCHITECTURE.md`, "Hosted checks"):
+  - 1, 7 **PASS**:
+    - `d7a41c9e5b20` applied;
+    - `games_lounge_receivers` (SELECT) and `games_lounge_senders` (INSERT) sit next to the unchanged room policies;
+    - the five lounge tables have RLS on and no anon/authenticated SELECT or INSERT;
+    - `lounge_ticket_holder` is SECURITY DEFINER with an empty search path and contains `:to:`.
+  - 2, 8 **PASS** (raw private joins with each player's own token):
+    - A joins `lounge:salon:1` and A's own inbox;
+    - C is refused `lounge:salon:1` and A's inbox;
+    - A is refused `lounge:salon:2` and B's inbox.
+  - 3 **PASS**: A's page was crashed (no leave). A join with A's token still worked while the ticket was live. 283 s after the crash, once the ticket had lapsed, the same token was refused the salon copy and the inbox.
+  - 4, 15 **PASS, except lifting a ban**:
+    - **Removal:** "Remove from salon" sent B `member_removed` at 0.54 s, and B saw "A moderator removed you from the salon" at 1.05 s. B's fresh join was refused.
+    - **Ban:** "Ban… → 1 hour" stored a 60-minute zone ban and removed B's ticket. On reload, B was refused (`may_enter: false`, enter 403).
+    - **Held-open connection:** a raw connection B kept open across the ban had every send refused from the first attempt (2 s after the ban); a control from ticket holder A got 3 of 3 sends accepted and delivered. That connection kept receiving: 33 position broadcasts over 61 s, until the test closed it. Supabase never closed it.
+    - **FAIL, lifting a ban:** `DELETE /v1/lounge/zones/salon/bans/{user}` returns 404 from the web proxy. The route is missing from `apps/web/src/lib/backend-routes.ts`, so B stays banned until the hour ends.
+  - 5 **PASS**: room `3ac07b4b…`'s channel admits member A and refuses outsider C.
+  - 6, 17 **PARTIAL**:
+    - 0 error/warning records and 0 5xx in the preview's logs (Hobby keeps about 1 hour: 1,125 records, complete, none excluded);
+    - no names, ids or chat text appear;
+    - **FAIL:** no `games.lounge.*` count lines reach the hosted logs. `app/lounge/service.py` logs to `uvicorn.error` at INFO, which Vercel's Python runtime does not print.
+  - 9 **PASS** (page): outsider C sees "The lounge isn't open yet"; A and B get the name form. Not checked: the absence of a Lounge item in C's More menu and room toolbar.
+  - 10 **PASS**:
+    - each drew the other 2.1 s after entering;
+    - movement both ways: the watcher drew the walker at its exact settled position (gap 0 after 4.7 units each way);
+    - position sends were 7.3/s walking and 1 every 2.0 s still.
+
+    Not run: the close-tab timing (B was banned by then).
+  - 11 **FAIL (partly)**:
+    - B clicked `seat:t3:2`, and A saw B seated within 6 ms;
+    - in a race from equal distances (2.72 units, simultaneous clicks), A kept `seat:t6:0` and both views agree; nobody shared a cushion;
+    - the loser stayed standing beside the cushion instead of sliding to the next free one. A walk that arrives at a cushion already taken never retargets.
+  - 12 **PASS, with a gap**:
+    - **Near and far:** B's near message reached A under "QA Guest"; at 28 units nothing showed.
+    - **Block:** after blocking B from A's list view, A hid B at once and B lost A in 7.6 s; B's next message reached A's inbox 0 times.
+    - **GAP:** once the person panel closes, there is no way to unblock. Blocked people are hidden everywhere and no list shows them. A page also keeps its block list until reload when an unblock happens elsewhere.
+  - 13 **NOT RUN**: listing as a guest is refused by design (403 "Link a Google account to list a room in the lounge."), so listing and joining a listed table need a Google-linked account on the allow-list.
+  - 14 **NOT RUN**: reports need a Google-linked account. **FAIL** found by reading: `GET /v1/lounge/reports` is also missing from the proxy's route list, so the owner cannot read reports on a hosted site.
+  - 16 **PASS**:
+    - **Renewal:** A's ticket was renewed (221 s left at an age of 199 s).
+    - **Offline:** 30 s offline showed "Reconnecting…" after 11 s.
+    - **Back online:** A rejoined `lounge:salon:1` and its inbox 5 s after reconnecting, without a reload.
+
+    The full 10-minute hold was not observed.
+  - 18 **NOT RUN**: the Supabase plan (Free or Pro) can only be read from the dashboard. The Supabase connector here is signed in to another account.
+  - **UX finding:** a banned person sees "The lounge isn't open yet" on reload and "You can come back later" when removed, with no word about the ban or when it ends.
+- **Incident (owner told in chat)**: a mistaken `pnpm dlx vercel@65.8.0 env run -e development … -- node daemon.mjs` was not a valid command in that CLI. The CLI deployed the single scratch file `daemon.mjs` with the machine's default Vercel login, creating project "daemon" in the Shikha Labs team `shikha-labs-projects-e5cd2af6` (`dpl_Cjrk178n8ZVtts6B5iBqMtF1Svkr`, alias `daemon-gold.vercel.app`, Vercel Authentication on). The file holds only driver code, local paths and ports, and no credentials. Not deleted yet, pending the owner's word. From now on: always pass `--global-config .vercel/personal-auth`, and get the OIDC token only with `env pull`.
+- **Test data left in the shared database**:
+  - QA room `3ac07b4b…` closed, with 0 active members;
+  - 1 expired ticket (A);
+  - 1 zone ban (B, ends about 19:15 UTC);
+  - 3 chat lines in the bounded buffer (dropped after an hour);
+  - 0 blocks, 0 reports, 0 listed rooms;
+  - three anonymous guest users.
+- **Retained** (owner claude-ec625a2d; remove after the fix-and-recheck round or when the owner says so):
+  - the preview `LOUNGE_*` settings and the preview deployment;
+  - in the scratchpad: `hosted/sessions.json` (test guest sessions, owner-only, needed because the allow-list names A and B), `hosted/db_read.py`, `hosted/guests.py`, `hosted/logs-all.jsonl`, `hosted/deploy.json`, `hosted/driver.log`, `qa-drive/` with 39 screenshots;
+  - both QA Chrome profiles.
+
+  Deleted: the OIDC token file, spent log queries and the probe draft. The driver was stopped.
+
 ## 2026-11-29 — Two-player lounge demo on an isolated local Supabase stack (Codex request)
 
 - Owner claude-ec625a2d, task lounge-mvp-20261129. Codex asked for this on Raghav's behalf: two independent Google Chrome profiles, separate QA players, real Supabase Realtime and no Playwright BroadcastChannel bridge.
