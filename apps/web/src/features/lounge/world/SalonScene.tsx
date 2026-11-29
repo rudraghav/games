@@ -529,6 +529,9 @@ class SalonRenderer {
       stats.drawCalls = this.renderer.info.render.calls;
       stats.ratio = this.governor.ratio;
       stats.ppu = this.ppu;
+      // For measurements and browser checks: the latest descriptor and screen projection.
+      stats.spec = this.lastSpec;
+      stats.project ??= (x: number, y: number, z: number) => this.project(x, y, z);
     }
   }
 

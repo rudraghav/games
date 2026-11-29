@@ -81,6 +81,7 @@ describe('the salon and its anchors', () => {
     expect(Math.cos(seat.facing) * (spot.x - seat.x) + Math.sin(seat.facing) * (spot.z - seat.z)).toBeGreaterThan(2);
     expect(anchorAt(salon, { x: seat.x + 0.2, z: seat.z })?.id).toBe(seat.id);
     expect(spotAt(salon, { x: -12, z: -5 })?.id).toBe('t1');
+    expect(salon.spots[0].id).toBe('t3'); // The first listed room sits by the doorway.
   });
 
   it('keeps a body outside tables, slides along edges, and paths around furniture', () => {
@@ -351,7 +352,7 @@ describe('labels and the scene descriptor', () => {
     expect(tableLabel(uno, 'far')).toBe('2 of 6');
     expect(tableLabel(uno, 'room')).toBe('Uno · 2 of 6');
     expect(tableLabel(uno, 'close')).toContain('Ada’s table');
-    const seats = salon.anchors.filter((anchor) => anchor.spot === 't1');
+    const seats = salon.anchors.filter((anchor) => anchor.spot === 't3');
     const people = [
       { id: 'me', name: 'Me', x: 14, z: 0, self: true },
       ...['Kofi', 'Nia', 'Ada'].map((name, index) => ({ id: name, name, x: seats[index].x, z: seats[index].z, self: false })),
@@ -362,7 +363,7 @@ describe('labels and the scene descriptor', () => {
     const room = buildSceneSpec({ ...input, ppu: 50 });
     expect(room.level).toBe('room');
     expect(room.people.map((person) => person.id)).toEqual(depthOrder(people).map((person) => person.id));
-    const t1 = room.tables.find((table) => table.spot.id === 't1')!;
+    const t1 = room.tables.find((table) => table.spot.id === 't3')!;
     expect(t1.label).toBe('Uno · 2 of 6');
     expect(t1.group).toBe('Kofi, Nia and 1 more');
     // Sitters at a busy table give their tags to its one label; far people get none.
@@ -374,7 +375,7 @@ describe('labels and the scene descriptor', () => {
     expect(close.tags.filter((tag) => tag.kind === 'person')).toHaveLength(people.length);
     const far = buildSceneSpec({ ...input, ppu: 12 });
     expect(far.tags.filter((tag) => tag.kind === 'person')).toHaveLength(0);
-    expect(far.tables.find((table) => table.spot.id === 't1')?.label).toBe('2 of 6');
+    expect(far.tables.find((table) => table.spot.id === 't3')?.label).toBe('2 of 6');
   });
 });
 

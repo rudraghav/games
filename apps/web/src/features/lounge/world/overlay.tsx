@@ -48,7 +48,7 @@ export const WorldOverlay = memo(function WorldOverlay({
   return (
     <div className="lounge-overlay" aria-hidden="true">
       {tables.map((table) => (
-        <span key={table.id} ref={register(registry.tables, table.id)} className="lounge-table-label" data-shown="false" />
+        <span key={table.id} ref={register(registry.tables, table.id)} className="lounge-table-label" data-spot={table.id} data-shown="false" />
       ))}
       {people.map((person) => (
         <span

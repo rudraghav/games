@@ -177,13 +177,15 @@ function diwanAnchors(diwan: Diwan, index: number): Anchor[] {
 }
 
 function buildSalon(): Zone {
+  // In the order listed rooms take them: nearest the doorway first, so newcomers find the
+  // newest tables by the door.
   const spots = [
-    spot('t1', -12, -5, 6),
-    spot('t2', 0, -5, 6),
     spot('t3', 12, -5, 6),
-    spot('t4', -12, 6, 4),
-    spot('t5', 0, 6, 5),
     spot('t6', 12, 6, 4),
+    spot('t2', 0, -5, 6),
+    spot('t5', 0, 6, 5),
+    spot('t1', -12, -5, 6),
+    spot('t4', -12, 6, 4),
   ];
   const straightDepth = 6 * (320 / 1024);
   const cornerDepth = 6 * (608 / 1024);

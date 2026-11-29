@@ -1,0 +1,477 @@
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+
+/**
+ * The live lounge, locally: two or more signed-in people in separate browser contexts, the
+ * local BroadcastChannel transport (bridged between contexts by this spec, since contexts
+ * share no storage), and the worktree's API with LOUNGE_ACCESS=everyone. Run against a dev or
+ * production web build on GAMES_TEST_URL. The flag-off page is checked with the zones answer
+ * replaced in the browser; the server's flag modes are covered by backend tests.
+ */
+
+// Draw with the machine's GPU where there is one; software WebGL is too slow to walk with.
+test.use({ launchOptions: { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } });
+test.setTimeout(150000);
+
+type Point = { x: number; z: number };
+type Projected = { x: number; y: number; visible: boolean };
+const MAP = '/lounge?fallback=off&dpr=1';
+
+async function api(page: Page, path: string, method = 'GET', data?: unknown) {
+  const response = await page.request.fetch(`/api/backend/v1/${path}`, { method, data });
+  const body = response.status() === 204 ? null : await response.json().catch(() => null);
+  return { status: response.status(), body };
+}
+
+/** A fresh signed-in person with a name, in their own browser context. */
+async function person(browser: Browser, name: string, options: { linked?: boolean; reduced?: boolean; settings?: object } = {}) {
+  const project = test.info().project.use;
+  const context = await browser.newContext({
+    ...project,
+    reducedMotion: options.reduced ? 'reduce' : 'no-preference',
+  });
+  await context.addInitScript(() => {
+    // Bridge BroadcastChannel between contexts: what one page posts, the spec delivers to
+    // the others; nothing changes for the app.
+    const Original = window.BroadcastChannel;
+    const open = new Map<string, Set<BroadcastChannel>>();
+    class Bridged extends Original {
+      constructor(name: string) {
+        super(name);
+        if (!open.has(name)) open.set(name, new Set());
+        open.get(name)!.add(this);
+      }
+      postMessage(data: unknown) {
+        super.postMessage(data);
+        (window as unknown as { __bridgeOut?: (name: string, data: unknown) => void }).__bridgeOut?.(this.name, data);
+      }
+      close() {
+        open.get(this.name)?.delete(this);
+        super.close();
+      }
+    }
+    window.BroadcastChannel = Bridged as typeof BroadcastChannel;
+    (window as unknown as { __bridgeIn: (name: string, data: unknown) => void }).__bridgeIn = (name, data) => {
+      for (const channel of open.get(name) ?? []) channel.dispatchEvent(new MessageEvent('message', { data }));
+    };
+    const counter = window as unknown as { __vibrations: unknown[] };
+    counter.__vibrations = [];
+    // Count vibrations (and give browsers without the API one), so pulses can be checked.
+    Object.defineProperty(navigator, 'vibrate', {
+        configurable: true,
+        value: (pattern: unknown) => {
+          counter.__vibrations.push(pattern);
+          return true;
+        },
+      });
+  });
+  if (options.settings)
+    await context.addInitScript((value) => window.localStorage.setItem('games.lounge.settings', JSON.stringify(value)), options.settings);
+  const page = await context.newPage();
+  await page.request.post(`/api/dev-session${options.linked ? '?linked=1' : ''}`);
+  const named = await api(page, 'profile', 'PUT', { name, avatar: name.length % 4 });
+  expect(named.status).toBe(200);
+  const id = (await api(page, 'me')).body.profile.id as string;
+  return { context, page, id, name };
+}
+
+type Person = Awaited<ReturnType<typeof person>>;
+
+/** Deliver each page's local broadcasts to the others. */
+async function bridge(people: Person[]) {
+  for (const from of people) {
+    await from.page.exposeFunction('__bridgeOut', async (name: string, data: unknown) => {
+      for (const to of people) {
+        if (to === from || to.page.isClosed()) continue;
+        await to.page.evaluate(([n, d]) => (window as unknown as { __bridgeIn: (n: string, d: unknown) => void }).__bridgeIn(n, d), [name, data] as const).catch(() => undefined);
+      }
+    });
+  }
+}
+
+async function enter(who: Person, path = MAP) {
+  await who.page.goto(path);
+  await expect(who.page.getByRole('heading', { name: 'Persian salon', level: 1 })).toBeVisible();
+  await expect.poll(() => who.page.evaluate(() => Boolean((window as unknown as { __lounge?: { world?: { selfId?: string } } }).__lounge?.world?.selfId))).toBe(true);
+}
+
+/** Read from the page's lounge world (a test-only window handle the app sets). */
+function world<T>(who: Person, read: string): Promise<T> {
+  return who.page.evaluate((code) => new Function('lounge', `return (${code})`)((window as unknown as { __lounge: unknown }).__lounge), read) as Promise<T>;
+}
+
+async function selfAt(who: Person) {
+  return world<Point>(who, '({ x: lounge.world.position.x, z: lounge.world.position.z })');
+}
+
+async function project(who: Person, point: Point, y = 0) {
+  return who.page.evaluate(([x, height, z]) => (window as unknown as { __lounge: { project: (x: number, y: number, z: number) => Projected } }).__lounge.project(x, height, z), [point.x, y, point.z] as const);
+}
+
+/** Tap a world point on the map (a cushion, the floor). */
+async function tapWorld(who: Person, point: Point) {
+  const map = await who.page.locator('.lounge-map').boundingBox();
+  const at = await project(who, point, 0.15);
+  const x = map!.x + at.x;
+  const y = map!.y + at.y;
+  if (test.info().project.use.hasTouch) await who.page.touchscreen.tap(x, y);
+  else await who.page.mouse.click(x, y);
+}
+
+async function walk(who: Person, key: string, ms: number) {
+  await who.page.locator('.lounge-map').focus();
+  await who.page.keyboard.down(key);
+  await who.page.waitForTimeout(ms);
+  await who.page.keyboard.up(key);
+}
+
+async function listRoom(host: Person, game = 'uno', capacity = 4) {
+  const created = await api(host.page, 'rooms', 'POST', { name: host.name, game_id: game, capacity, room_name: `${host.name}’s table` });
+  expect(created.status).toBe(201);
+  const listed = await api(host.page, `rooms/${created.body.id}/listing`, 'POST', { listed: true });
+  expect(listed.status, JSON.stringify(listed.body)).toBe(200);
+  return created.body as { id: string; code: string };
+}
+
+/** Open the room's Options from its toolbar (on a phone, the Room tools sheet first). */
+async function roomOptions(page: Page) {
+  const tools = page.getByRole('toolbar', { name: 'Room tools' });
+  const toggle = page.getByRole('button', { name: 'Room tools', exact: true });
+  await expect(tools.or(toggle).first()).toBeVisible({ timeout: 20000 });
+  if (!(await tools.isVisible())) await toggle.click();
+  await tools.getByRole('button', { name: 'Room options' }).click();
+  return tools;
+}
+
+async function close(...people: Person[]) {
+  for (const who of people) await who.context.close().catch(() => undefined);
+}
+
+test('with the flag off, /lounge says it is not open yet and the lounge is not offered', async ({ browser }) => {
+  const ada = await person(browser, 'Ada');
+  await ada.page.route('**/api/backend/v1/lounge/zones', (route) =>
+    route.fulfill({ json: { zones: [{ id: 'salon', name: 'Salon', capacity: 50, people: 0, may_enter: false }] } }),
+  );
+  await ada.page.goto('/lounge');
+  await expect(ada.page.getByRole('heading', { name: 'The lounge isn’t open yet' })).toBeVisible();
+  await expect(ada.page.locator('canvas')).toHaveCount(0);
+  await expect(ada.page.getByRole('link', { name: 'Back to games' })).toBeVisible();
+  expect(await ada.page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  // A known player's home page offers no Lounge either.
+  await ada.page.evaluate(() => localStorage.setItem('games:player:v1', JSON.stringify({ name: 'Ada', avatar: 1 })));
+  await ada.page.goto('/');
+  await ada.page.getByRole('button', { name: 'More' }).click();
+  await expect(ada.page.getByRole('menuitem', { name: 'Create room' })).toBeVisible();
+  await expect(ada.page.getByRole('menuitem', { name: 'Lounge' })).toHaveCount(0);
+  await ada.page.unroute('**/api/backend/v1/lounge/zones');
+  await ada.page.keyboard.press('Escape');
+  await ada.page.reload();
+  await ada.page.getByRole('button', { name: 'More' }).click();
+  await expect(ada.page.getByRole('menuitem', { name: 'Lounge' })).toBeVisible();
+  await close(ada);
+});
+
+test('two people see each other move; bubbles reach only those near; a block hides them both ways', async ({ browser }) => {
+  const ada = await person(browser, 'Ada');
+  const ben = await person(browser, 'Ben');
+  await bridge([ada, ben]);
+  await enter(ada);
+  await enter(ben);
+  // Each draws the other, with the server's name.
+  await expect.poll(() => world<boolean>(ada, `lounge.world.shown(${JSON.stringify(ben.id)})`), { timeout: 20000 }).toBe(true);
+  await expect.poll(() => world<boolean>(ben, `lounge.world.shown(${JSON.stringify(ada.id)})`), { timeout: 20000 }).toBe(true);
+  const before = await world<Point>(ada, `lounge.world.peers.get(${JSON.stringify(ben.id)}).track.latest`);
+  if (test.info().project.use.hasTouch) {
+    const map = (await ben.page.locator('.lounge-map').boundingBox())!;
+    const start = { x: map.x + map.width * 0.3, y: map.y + map.height * 0.25 };
+    await ben.page.mouse.move(start.x, start.y);
+    // A touch drag: the joystick appears under the thumb and walks.
+    const client = await ben.context.newCDPSession(ben.page);
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: start.x, y: start.y }] });
+    for (let step = 1; step <= 8; step += 1)
+      await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: start.x - step * 8, y: start.y }] });
+    await expect(ben.page.locator('.lounge-joystick')).toBeVisible();
+    await ben.page.waitForTimeout(900);
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(ben.page.locator('.lounge-joystick')).toHaveCount(0);
+  } else {
+    await walk(ben, 'ArrowLeft', 900);
+  }
+  await expect
+    .poll(async () => {
+      const now = await world<Point>(ada, `lounge.world.peers.get(${JSON.stringify(ben.id)}).track.latest`);
+      return before.x - now.x;
+    }, { timeout: 15000 })
+    .toBeGreaterThan(0.8);
+  // Near: Ben's bubble reaches Ada (it went through the server's say, relayed locally).
+  await ben.page.getByLabel('Say something to people near you').fill('Anyone for Uno?');
+  await ben.page.getByRole('button', { name: 'Say it' }).click();
+  await expect.poll(() => world<string | null>(ada, `lounge.world.bubbles.get(${JSON.stringify(ben.id)})?.text ?? null`)).toBe('Anyone for Uno?');
+  // Far: Ben walks across the room and says something else; Ada never shows it.
+  await ben.page.evaluate(() => (window as unknown as { __lounge: { world: { walkTo: (p: Point, i: boolean) => void } } }).__lounge.world.walkTo({ x: -15.5, z: 9 }, true));
+  await expect.poll(async () => (await world<Point>(ada, `lounge.world.peers.get(${JSON.stringify(ben.id)}).track.latest`)).x, { timeout: 15000 }).toBeLessThan(-10);
+  await ben.page.getByLabel('Say something to people near you').fill('Too far to hear');
+  await ben.page.getByRole('button', { name: 'Say it' }).click();
+  await expect(ben.page.getByLabel('Say something to people near you')).toHaveValue('');
+  await ada.page.waitForTimeout(800);
+  expect(await world<string | null>(ada, `lounge.world.bubbles.get(${JSON.stringify(ben.id)})?.text ?? null`)).not.toBe('Too far to hear');
+  // Block, from the list view: Ben is gone from Ada's salon, and Ada from Ben's.
+  await ada.page.getByRole('button', { name: 'List view' }).click();
+  await ada.page.getByRole('button', { name: 'Options for Ben' }).click();
+  await ada.page.getByRole('button', { name: 'Block' }).click();
+  await expect(ada.page.getByRole('button', { name: 'Options for Ben' })).toHaveCount(0);
+  await expect.poll(() => world<boolean>(ben, `lounge.world.server.has(${JSON.stringify(ada.id)})`), { timeout: 40000 }).toBe(false);
+  // And Ben's words never reach Ada again, near or far.
+  await ben.page.evaluate(() => (window as unknown as { __lounge: { world: { walkTo: (p: Point, i: boolean) => void } } }).__lounge.world.walkTo({ x: 14, z: 0.5 }, true));
+  await ben.page.getByLabel('Say something to people near you').fill('Can you hear me?');
+  await ben.page.getByRole('button', { name: 'Say it' }).click();
+  await ada.page.waitForTimeout(800);
+  expect(await world<string | null>(ada, `lounge.world.bubbles.get(${JSON.stringify(ben.id)})?.text ?? null`)).toBeNull();
+  // Unblock, so these sessions leave nothing behind.
+  await api(ada.page, `lounge/blocks/${ben.id}`, 'DELETE');
+  await close(ada, ben);
+});
+
+test('a listed room appears with its seat count; sitting is magnetic and never joins; Join is explicit', async ({ browser }) => {
+  const host = await person(browser, 'Hana', { linked: true });
+  const visitor = await person(browser, 'Vik', { settings: { vibration: true, sound: false } });
+  await bridge([host, visitor]);
+  // The host lists the room from its Options, like a person would.
+  const created = await api(host.page, 'rooms', 'POST', { name: 'Hana', game_id: 'uno', capacity: 4, room_name: 'Hana’s table' });
+  await host.page.goto(`/games/uno/rooms/${created.body.id}`);
+  const tools = await roomOptions(host.page);
+  await host.page.getByRole('switch', { name: /List this room in the lounge/ }).click();
+  await expect(host.page.getByRole('switch', { name: /List this room in the lounge/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(host.page.getByText('· Listed in lounge')).toBeVisible();
+  await expect(tools.getByRole('link', { name: 'Open the lounge' })).toBeVisible();
+  await host.page.getByRole('link', { name: 'Open the lounge' }).click();
+  await expect(host.page.getByRole('heading', { name: 'Persian salon', level: 1 })).toBeVisible();
+  await enter(visitor);
+  // The room takes the table by the doorway, with its real seats.
+  // Newest listing first, so this room takes the table by the doorway.
+  await expect.poll(() => world<string | null>(visitor, 'lounge.world.rooms[0]?.code ?? null'), { timeout: 20000 }).toBe(created.body.code);
+  const label = visitor.page.locator('.lounge-table-label[data-spot="t3"]');
+  await expect(label).toHaveAttribute('data-shown', 'true');
+  await expect(label).toHaveText('Uno · 1 of 4');
+  // Tap a cushion at that table: walk there along the path, settle, face the table.
+  const seat = await world<{ id: string; x: number; z: number }>(visitor, "lounge.world.zone.anchors.find((a) => a.id === 'seat:t3:2')");
+  await tapWorld(visitor, seat);
+  await expect.poll(() => world<string>(visitor, 'lounge.world.magnet.mode'), { timeout: 20000 }).toBe('seated');
+  expect(await world<string>(visitor, 'lounge.world.magnet.anchor')).toBe('seat:t3:2');
+  // Others see the seat through presence.
+  await expect.poll(() => world<string | null>(host, `lounge.world.peers.get(${JSON.stringify(visitor.id)})?.seat?.anchor ?? null`), { timeout: 15000 }).toBe('seat:t3:2');
+  // One pulse for the snap, then a double for the Join chip, never repeated while still.
+  await visitor.page.waitForTimeout(700);
+  const pulses = await visitor.page.evaluate(() => (window as unknown as { __vibrations: unknown[] }).__vibrations);
+  expect(pulses).toEqual([12, [10, 60, 10]]);
+  // Seated at a listed table: the Join chip, and sitting has not joined anything.
+  const join = visitor.page.getByRole('button', { name: 'Join this table · 1 of 4' });
+  await expect(join).toBeVisible();
+  await expect(visitor.page).toHaveURL(/\/lounge/);
+  expect((await api(host.page, `rooms/${created.body.id}`)).body.members).toHaveLength(1);
+  // Pushing away lets go (a lighter pulse): still near the table, Sit comes back beside Join.
+  if (test.info().project.use.hasTouch) await visitor.page.getByRole('button', { name: 'Stand up' }).click();
+  else await walk(visitor, 'ArrowDown', 450);
+  await expect.poll(() => world<string>(visitor, 'lounge.world.magnet.mode')).not.toBe('seated');
+  await expect(visitor.page.getByRole('button', { name: 'Stand up' })).toHaveCount(0);
+  await expect(visitor.page.getByRole('button', { name: 'Sit', exact: true })).toBeVisible();
+  await expect.poll(() => visitor.page.evaluate(() => (window as unknown as { __vibrations: unknown[] }).__vibrations.at(-1))).toBe(8);
+  // A spot on a diwan (never a table) seats you with no Join chip.
+  const plain = await world<Point>(visitor, "lounge.world.zone.anchors.find((a) => a.id === 'diwan:1:1')");
+  await visitor.page.evaluate((p) => (window as unknown as { __lounge: { world: { walkTo: (p: Point, i: boolean) => void } } }).__lounge.world.walkTo(p, true), plain);
+  await expect.poll(() => world<string>(visitor, 'lounge.world.magnet.mode')).toBe('seated');
+  await expect(visitor.page.getByRole('button', { name: 'Stand up' })).toBeVisible();
+  await expect(visitor.page.getByRole('button', { name: /Join this table/ })).toHaveCount(0);
+  // Join from the table: the normal join flow with the room's code.
+  await visitor.page.getByRole('button', { name: 'List view' }).click();
+  // Newest listing first: this test's room.
+  await visitor.page.getByRole('button', { name: 'Join Hana’s table' }).first().click();
+  const dialog = visitor.page.getByRole('dialog', { name: 'Join room' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('Your name')).toHaveValue('Vik');
+  const joined = visitor.page.waitForResponse((response) => response.url().endsWith('/v1/rooms/join'));
+  await dialog.getByRole('button', { name: 'Join the room' }).click();
+  expect((await joined).status()).toBe(200);
+  await expect(visitor.page).toHaveURL(new RegExp(`/rooms/${created.body.id}`), { timeout: 20000 });
+  await expect.poll(async () => (await api(host.page, `rooms/${created.body.id}`)).body.members.length).toBe(2);
+  await api(host.page, `rooms/${created.body.id}/listing`, 'POST', { listed: false });
+  await close(host, visitor);
+});
+
+test('the host removes and bans a member mid-match; they are refused until unbanned', async ({ browser }) => {
+  const host = await person(browser, 'Hana');
+  const member = await person(browser, 'Mo');
+  const created = await api(host.page, 'rooms', 'POST', { name: 'Hana', game_id: 'uno', capacity: 3, bots: 1, room_name: 'Bot table' });
+  const room = created.body as { id: string; code: string };
+  expect((await api(member.page, 'rooms/join', 'POST', { invite: room.code, name: 'Mo' })).status).toBe(200);
+  for (const who of [host, member]) expect((await api(who.page, `rooms/${room.id}/ready`, 'PUT', { ready: true })).status).toBe(200);
+  expect((await api(host.page, `rooms/${room.id}/start`, 'POST')).status).toBe(200);
+  await host.page.goto(`/games/uno/rooms/${room.id}`);
+  const tools = await roomOptions(host.page);
+  await host.page.getByRole('button', { name: 'Remove Mo' }).click();
+  const confirm = host.page.getByRole('dialog', { name: 'Remove Mo?' });
+  await expect(confirm).toContainText('A bot takes their seat');
+  await confirm.getByLabel(/Ban from this room/).check();
+  await confirm.getByRole('button', { name: 'Remove and ban Mo' }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(host.page.getByRole('button', { name: 'Unban Mo' })).toBeVisible();
+  // The match carries on with a bot in Mo's seat; Mo is out and refused by the code.
+  const after = (await api(host.page, `rooms/${room.id}`)).body;
+  expect(after.status).toBe('playing');
+  expect(after.members.some((m: { id: string }) => m.id === member.id)).toBe(false);
+  expect((await api(member.page, `rooms/${room.id}`)).status).toBe(404);
+  const refused = await api(member.page, 'rooms/join', 'POST', { invite: room.code, name: 'Mo' });
+  expect(refused.status).toBe(403);
+  expect(refused.body.detail).toContain('join this room');
+  // Unban lets them back in with the code.
+  await host.page.getByRole('button', { name: 'Unban Mo' }).click();
+  await expect(host.page.getByRole('button', { name: 'Unban Mo' })).toHaveCount(0);
+  expect((await api(member.page, 'rooms/join', 'POST', { invite: room.code, name: 'Mo' })).status).toBe(200);
+  await close(host, member);
+});
+
+test('the list view does everything the map does', async ({ browser }) => {
+  const ada = await person(browser, 'Ada', { linked: true });
+  const ben = await person(browser, 'Ben');
+  await bridge([ada, ben]);
+  const listed = await listRoom(ada);
+  await enter(ada, '/lounge?view=list');
+  await enter(ben);
+  const list = ada.page.getByRole('main', { name: 'Persian salon as a list' });
+  const row = list.getByRole('listitem').filter({ has: ada.page.getByRole('button', { name: 'Join Ada’s table' }) }).first();
+  await expect(row).toContainText('Uno · 1 of 4 seats taken · Waiting');
+  await expect(row.getByRole('link', { name: 'Play Uno now with bots' })).toHaveAttribute('href', '/games/uno?mode=bots');
+  // Sit and stand, from the list.
+  await row.getByRole('button', { name: 'Sit at Ada’s table' }).click();
+  await expect(list.getByRole('button', { name: 'Stand up' })).toBeVisible({ timeout: 10000 });
+  await list.getByRole('button', { name: 'Stand up' }).click();
+  // A person's options: mute, block, report (Google-linked).
+  await expect(list.getByRole('button', { name: 'Options for Ben' })).toBeVisible({ timeout: 20000 });
+  await list.getByRole('button', { name: 'Options for Ben' }).click();
+  const panel = ada.page.getByRole('dialog', { name: 'Ben' });
+  await panel.getByRole('button', { name: 'Mute' }).click();
+  await expect(panel.getByRole('button', { name: 'Unmute' })).toHaveAttribute('aria-pressed', 'true');
+  await panel.getByRole('button', { name: 'Report' }).click();
+  const report = ada.page.getByRole('dialog', { name: 'Report Ben' });
+  await report.getByRole('button', { name: 'Send report' }).click();
+  await expect(report.getByRole('alert')).toHaveText('Choose what happened.');
+  await report.getByLabel('Spam or scams').check();
+  await report.getByLabel('Anything else? (optional)').fill('Testing the report path');
+  await report.getByRole('button', { name: 'Send report' }).click();
+  await expect(report.getByRole('status')).toContainText('Your report about Ben was sent');
+  await report.getByRole('button', { name: 'Close', exact: true }).last().click();
+  // Quick join and chat are here too.
+  await ada.page.getByRole('button', { name: 'Quick join' }).click();
+  await expect(ada.page.getByRole('dialog', { name: 'Quick join' })).toBeVisible();
+  await ada.page.keyboard.press('Escape');
+  await expect(ada.page.getByLabel('Say something to people near you')).toBeVisible();
+  // A guest can't report, and is told why.
+  await ben.page.getByRole('button', { name: 'List view' }).click();
+  await ben.page.getByRole('button', { name: 'Options for Ada' }).click();
+  await ben.page.getByRole('button', { name: 'Report' }).click();
+  await expect(ben.page.getByRole('dialog', { name: 'Report Ada' })).toContainText('Google-linked account');
+  expect(await ada.page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await api(ada.page, `rooms/${listed.id}/listing`, 'POST', { listed: false });
+  await close(ada, ben);
+});
+
+test('zoom levels: buttons and keys change the level and its words; far shows counts, close shows names', async ({ browser }) => {
+  const ada = await person(browser, 'Ada');
+  await enter(ada, `${MAP}&demo=40`);
+  const level = ada.page.locator('#lounge-zoom-level');
+  await expect(level).toHaveText('Room view');
+  for (let press = 0; press < 10; press += 1) await ada.page.getByRole('button', { name: 'Zoom out' }).click();
+  await expect(level).toHaveText('Zoomed out: whole salon');
+  // Far: no names, crowds as counts, no minimap.
+  await ada.page.waitForTimeout(600);
+  await expect(ada.page.locator('.lounge-tag[data-shown="true"]')).toHaveCount(0);
+  await expect(ada.page.locator('.lounge-minimap, .lounge-minimap-toggle')).toHaveCount(0);
+  const counts = await ada.page.locator('.lounge-cluster[data-shown="true"]').allTextContents();
+  expect(counts.length).toBeGreaterThan(0);
+  for (const count of counts) expect(Number(count)).toBeGreaterThanOrEqual(4);
+  // Fit (and the 0 key) come back to the default.
+  await ada.page.getByRole('button', { name: 'Fit: back to the default view' }).click();
+  await expect(level).toHaveText('Room view');
+  await ada.page.locator('.lounge-map').focus();
+  for (let press = 0; press < 4; press += 1) await ada.page.keyboard.press('+');
+  await expect(level).toHaveText('Zoomed in: close up');
+  await ada.page.waitForTimeout(600);
+  // Close: names for everyone in view, never overlapping.
+  const boxes = await ada.page.locator('.lounge-tag[data-shown="true"], .lounge-table-label[data-shown="true"]').evaluateAll((elements) =>
+    elements.map((element) => element.getBoundingClientRect()).map((box) => ({ left: box.left, right: box.right, top: box.top, bottom: box.bottom })),
+  );
+  expect(boxes.length).toBeGreaterThan(1);
+  for (let a = 0; a < boxes.length; a += 1)
+    for (let b = a + 1; b < boxes.length; b += 1) {
+      const overlap = boxes[a].left < boxes[b].right && boxes[b].left < boxes[a].right && boxes[a].top < boxes[b].bottom && boxes[b].top < boxes[a].bottom;
+      expect(overlap, JSON.stringify([boxes[a], boxes[b]])).toBe(false);
+    }
+  await ada.page.keyboard.press('0');
+  await expect(level).toHaveText('Room view');
+  await ada.page.keyboard.press('-');
+  await ada.page.keyboard.press('-');
+  await ada.page.keyboard.press('-');
+  await ada.page.keyboard.press('-');
+  await expect(level).not.toHaveText('Zoomed in: close up');
+  await close(ada);
+});
+
+test('reduced motion: no bob, no look-ahead, and tap-to-walk arrives without an animated path', async ({ browser }) => {
+  const ada = await person(browser, 'Ada', { reduced: true });
+  await enter(ada);
+  const start = await selfAt(ada);
+  await tapWorld(ada, { x: start.x - 3, z: start.z - 1.5 });
+  await expect.poll(async () => (await selfAt(ada)).x).toBeLessThan(start.x - 2);
+  expect(await world<number>(ada, 'lounge.world.path.length')).toBe(0);
+  await ada.page.locator('.lounge-map').focus();
+  await ada.page.keyboard.down('ArrowLeft');
+  await ada.page.waitForTimeout(500);
+  const moving = await world<{ look: Point; bob: number; lean: number }>(ada, '({ look: lounge.world.look, bob: lounge.spec.people.find((p) => p.self).bob, lean: lounge.spec.people.find((p) => p.self).lean })');
+  await ada.page.keyboard.up('ArrowLeft');
+  expect(moving).toEqual({ look: { x: 0, z: 0 }, bob: 0, lean: 0 });
+  await close(ada);
+});
+
+const sizes = [
+  { width: 320, height: 568, phone: true },
+  { width: 390, height: 844, phone: true },
+  { width: 844, height: 390, phone: true },
+  { width: 768, height: 1024, phone: false },
+  { width: 1280, height: 800, phone: false },
+  { width: 1440, height: 900, phone: false },
+];
+
+test('the default view keeps you clear of every control, at every size, with medallions big enough', async ({ browser }) => {
+  test.skip(test.info().project.name !== 'desktop', 'Sizes are set explicitly; one project covers them.');
+  for (const size of sizes) {
+    const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, hasTouch: size.phone, isMobile: size.phone, deviceScaleFactor: 1 });
+    const page = await context.newPage();
+    await page.request.post('/api/dev-session');
+    await page.request.fetch('/api/backend/v1/profile', { method: 'PUT', data: { name: 'Sizer', avatar: 1 } });
+    const who = { context, page, id: '', name: 'Sizer' } as Person;
+    await enter(who);
+    await page.waitForTimeout(1500);
+    const self = await selfAt(who);
+    const ppu = await world<number>(who, 'lounge.ppu');
+    const centre = await project(who, self, 0.55);
+    const map = (await page.locator('.lounge-map').boundingBox())!;
+    const circle = { left: map.x + centre.x - ppu / 2, right: map.x + centre.x + ppu / 2, top: map.y + centre.y - ppu / 2, bottom: map.y + centre.y + ppu / 2 };
+    const label = `${size.width}×${size.height}`;
+    if (size.width === 390) expect(ppu, label).toBeGreaterThanOrEqual(48);
+    if (size.width === 1440) expect(ppu, label).toBeGreaterThanOrEqual(56);
+    expect(circle.left, label).toBeGreaterThanOrEqual(map.x);
+    expect(circle.right, label).toBeLessThanOrEqual(map.x + map.width);
+    expect(circle.top, label).toBeGreaterThanOrEqual(map.y);
+    for (const selector of ['.lounge-dock', '.lounge-zoom', '.lounge-minimap', '.lounge-minimap-toggle']) {
+      for (const box of await page.locator(selector).evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().toJSON()))) {
+        const overlap = circle.left < box.right && box.left < circle.right && circle.top < box.bottom && box.top < circle.bottom;
+        expect(overlap, `${label} ${selector}`).toBe(false);
+      }
+    }
+    // The zoom controls are 44px and keep 16px from the edge.
+    const zoom = (await page.getByRole('button', { name: 'Zoom in' }).boundingBox())!;
+    expect(zoom.width, label).toBeGreaterThanOrEqual(44);
+    expect(size.width - (zoom.x + zoom.width), label).toBeGreaterThanOrEqual(16);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), label).toBe(true);
+    await context.close();
+  }
+});

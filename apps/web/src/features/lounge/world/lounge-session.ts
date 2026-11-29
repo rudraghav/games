@@ -149,9 +149,11 @@ export class LoungeSession {
     try {
       ticket = await api.enterZone(this.zone);
     } catch (error) {
-      this.handleRefusal(error, true);
+      if (!this.stopped) this.handleRefusal(error, true);
       return;
     }
+    // Left while the request was in flight (the page closed, or React remounted it).
+    if (this.stopped) return;
     const changed = ticket.topic !== this.ticket?.topic || !this.presence;
     this.ticket = ticket;
     this.handlers.ticket(ticket);
