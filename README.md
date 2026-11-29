@@ -18,7 +18,7 @@ access at <https://games-seven-black.vercel.app>.
 | `apps/web` | The Next.js app: routes in `src/app`, screens in `src/features`, game tables in `src/games` ([README](apps/web/src/games/README.md)), shared parts in `src/shared`, unit tests in `src/tests`, Storybook in `src/stories`. |
 | `packages/ui` | `@games/ui`: components, variants, tokens and table styles ([README](packages/ui/README.md)). |
 | `packages/api-client` | Generated OpenAPI wire types and catalogue, plus the zod parsers for each game's details. Never hand-write wire types. |
-| `backend` | FastAPI. `app/games` holds one pure engine per game, each with its rules README; `app/bots` the bot policies; `app/rooms` rooms, history and the big screen; `alembic` the migrations; `tests` the pytest suites. |
+| `backend` | FastAPI. `app/games` holds one pure engine per game, each with its rules README; `app/bots` the bot policies; `app/rooms` rooms, history and the big screen; `app/lounge` the live lounge's zones, tickets, chat and moderation ([README](backend/app/lounge/README.md)); `alembic` the migrations; `tests` the pytest suites. |
 | `tests/browser` | Playwright specs for desktop and phone ([README](tests/browser/README.md)). |
 | `scripts` | `verify.py` (checks), `task.py` (task ownership), the contract and fixture exporters, `release/` (release checks), `cloud_preview.py` (cloud setup and migrations). |
 | `docs` | Product, flow, architecture, UI and rules docs; `process/` for how to work; `evidence/` for verified results. |
@@ -106,7 +106,8 @@ before each production release; one deployment per release.
 - Product and design: [PRD](docs/PRD.md), [application flow](docs/APP_FLOW.md),
   [game library](docs/GAME_LIBRARY.md), [backend architecture](docs/BACKEND_STRUCTURE.md),
   [design system](docs/UI_UX_SYSTEM.md), [UI craft](docs/UI_CRAFT.md),
-  [design research](docs/DESIGN_REFERENCES.md), [rules audit](docs/RULE_AUDIT.md).
+  [design research](docs/DESIGN_REFERENCES.md), [rules audit](docs/RULE_AUDIT.md),
+  the live lounge ([design](docs/LOUNGE_ARCHITECTURE.md), [MVP and measurements](docs/LOUNGE.md)).
 - Each engine's rules README in `backend/app/games/<game>/`; each table's README in
   `apps/web/src/games/<game>/`.
 
