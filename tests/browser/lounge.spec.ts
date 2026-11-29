@@ -110,7 +110,13 @@ async function project(who: Person, point: Point, y = 0) {
 /** Tap a world point on the map (a cushion, the floor). */
 async function tapWorld(who: Person, point: Point) {
   const map = await who.page.locator('.lounge-map').boundingBox();
-  const at = await project(who, point, 0.15);
+  let at = await project(who, point, 0.15);
+  // Zoom out a step or two if the spot is off screen or near an edge's controls.
+  for (let step = 0; step < 2 && !(at.visible && at.y > 90 && at.y < map!.height - 200 && at.x > 70 && at.x < map!.width - 80); step += 1) {
+    await who.page.getByRole('button', { name: 'Zoom out' }).click();
+    await who.page.waitForTimeout(600);
+    at = await project(who, point, 0.15);
+  }
   const x = map!.x + at.x;
   const y = map!.y + at.y;
   if (test.info().project.use.hasTouch) await who.page.touchscreen.tap(x, y);

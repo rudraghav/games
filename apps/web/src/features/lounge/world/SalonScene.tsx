@@ -502,7 +502,10 @@ class SalonRenderer {
       { x: (bounds.minX + bounds.maxX) / 2, z: (bounds.minZ + bounds.maxZ) / 2 },
       this.ppu,
     );
-    const k = this.props.reducedMotion ? (levelOf(this.ppu) === 'far' ? 0 : 1) : levelBlend(this.ppu).room;
+    // Only when the whole zone fits; otherwise you stay in view, as at the other levels.
+    const inset = controls.insets.current;
+    const fits = (bounds.maxX - bounds.minX) * this.ppu <= this.size.width - inset.left - inset.right;
+    const k = !fits ? 1 : this.props.reducedMotion ? (levelOf(this.ppu) === 'far' ? 0 : 1) : levelBlend(this.ppu).room;
     return new Vector3(whole.x + (near.x - whole.x) * k, 0, whole.z + (near.z - whole.z) * k);
   }
 

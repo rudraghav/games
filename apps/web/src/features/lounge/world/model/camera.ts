@@ -10,7 +10,7 @@ import { PERSON_DIAMETER, type Point, type Rect } from './layout';
 export const CAMERA_TILT = (55 * Math.PI) / 180;
 export const FIELD_OF_VIEW = 32;
 /** Zoom limits: the whole zone on a phone, up to close faces. */
-export const ZOOM_MIN = 9;
+export const ZOOM_MIN = 8;
 export const ZOOM_MAX = 110;
 /** Below this the view is "far" (the zone as a map); above `CLOSE_AT`, "close". */
 export const FAR_BELOW = 28;
