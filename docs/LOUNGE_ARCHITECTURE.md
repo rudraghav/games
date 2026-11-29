@@ -78,6 +78,49 @@ a table in the lounge is an ordinary room.
   logs with no message text. A Supabase concurrent-connection budget is checked before
   each rollout step.
 
+## Borrowed from teaching-simulator (read 29 November 2026)
+
+The owner's private `raghav-shikha/teaching-simulator` (a 3D classroom with LiveKit audio)
+has proven patterns. Adopt these:
+
+- **Audio through media elements.** Remote voices play through `<audio>` elements, and
+  distance sets `element.volume`. Chrome's echo cancellation removes media-element output
+  from the user's microphone but not Web Audio output, so Web Audio only analyses streams
+  (speaking rings, meters) and never plays them. Stereo panning would need Web Audio, so it
+  stays off unless a "headphones on" setting is turned on.
+- **A scene descriptor.** A pure function turns the zone's public state (people, listed
+  tables, layout) into a `SceneSpec`, and the renderer reads only that spec. The descriptor
+  is unit-tested without WebGL.
+- **Presentation-only HUD parts.** Values and callbacks in, no network or media inside:
+  - a name tag as pill, stem and bubble, with actions;
+  - a mic control with its state in words and a "connect audio" step;
+  - a voice row with name, state and level meter;
+  - an edge chip for someone nearby who is off screen, on the side they are on;
+  - tools that fade while you move and wake on any pointer or key.
+- **Frame governor.** Sharpness starts at the screen's pixel ratio (at most 2). It steps
+  down by 0.5 when a 2-second window's 95th-percentile frame time exceeds 20 ms, and never
+  steps back up within a session, so the view can't oscillate.
+- **Walking.** A coarse grid with furniture blocked out, and A* paths simplified to a few
+  waypoints for tap-to-walk. Exponential damping for the camera and turns. Pure geometry,
+  unit-tested.
+- **Assets** are fetched once into an in-memory map shared by prefetch and loader, which
+  avoids duplicate-request cache failures.
+- **A painted fallback** when 3D fails, besides the list view.
+- **LiveKit, phase 3:**
+  - The server mints each token with identity taken from the authenticated user, one
+    LiveKit room per zone instance, and a short TTL renewed with the zone ticket.
+  - The publish grant goes only to Google-linked, 18+-confirmed, unbanned people.
+  - Kicks and bans also remove the participant through LiveKit's server API.
+  - The client uses `new Room({ adaptiveStream: true, dynacast: true })` and
+    `RoomEvent.ActiveSpeakersChanged`.
+  - A refused autoplay shows an explicit "Allow audio" step.
+  - A short microphone test runs before joining voice.
+- **Minors.** India's DPDP Act 2023 requires verifiable parental consent for under-18s'
+  personal data, so camera and voice are for 18+-confirmed adults only.
+- **Later option, not in the MVP:** that project's GLB avatars with face blend shapes and
+  visemes give lip-synced 3D faces. Moving from circles to such figures would reuse the
+  same descriptor and HUD.
+
 ## Phases
 
 1. **Server foundations:** zones, instances, tickets, the listing flag, a directory of
