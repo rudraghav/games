@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from starlette.responses import Response
 
 from app.auth import development_session
+from app.billing.router import router as billing_router
 from app.core.contracts import GameManifest
 from app.games.registry import ENGINES
 from app.rooms.router import router
@@ -22,6 +23,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Games API", version="0.1.0", lifespan=lifespan)
 app.include_router(router)
+app.include_router(billing_router)
 
 SANTA_LINK_PATH = re.compile(r"(/v1/secret-santa/)[^/?\s]+")
 

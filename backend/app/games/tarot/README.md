@@ -1,5 +1,28 @@
 # Pop Tarot
 
+## Fast readings (test mode) — 29 November 2026
+
+People who bought the lifetime pass (`app/billing`) get up to 10 **fast readings** in
+any rolling 7 days. The room service reserves a slot in the transaction that starts a
+reading and passes `fast=True` to `generate_reading`; nothing from the client chooses it.
+
+- **Routes.** A fast reading tries `gemini_paid` (`TAROT_PAID_MODEL`, default
+  `gemini-4-hydrogen`) then `gemini_paid_fallback` (`TAROT_PAID_FALLBACK_MODEL`, default
+  `gemini-3.5-flash-lite`), both on `GEMINI_PAID_API_KEY`, then the standard providers
+  in their usual order. Same wire, prompt (`pop-tarot-16`), validator and deadline. The
+  attempt ceiling grows by the two paid routes; only the next two queued routes keep
+  time back, so a paid attempt is not starved.
+- **Budget.** Paid attempts call `before_attempt(paid=True)`; when the paid daily budget
+  is spent, the paid routes are skipped without a transmission.
+- **Stamp.** A reading written on a paid route carries `reader: "fast"` (server-stamped,
+  not in any provider schema). Standard readings omit the field, so their stored JSON is
+  unchanged. `ReadingView.api_tier` is `paid` for a fast reading.
+- **Slot.** A fast result marks the slot used with its model; a failure, or a standard
+  result after the paid routes failed, releases it.
+- **Logs.** The Gemini usage receipt adds `tier` (`paid` or the standard tier).
+- **Not yet measured.** Hydrogen's speed and quality in this app have no evidence yet. A
+  bounded test (at most 30 synthetic requests) is planned once the paid key exists.
+
 ## Reading a spread together
 
 The server shuffles the 78 distinct cards once per match with fresh randomness. The player chooses positions in that saved deck; previewing a back is local. Prompt `pop-tarot-12` asks the introduction to connect two named cards through their positions. When the draw actually contains a repeated suit, rank across suits, or several Major Arcana, the request includes those observable links. These are optional interpretive cues.

@@ -133,3 +133,58 @@ class TarotReading(Base):
     lease_until: Mapped[float] = mapped_column(Float)
     payload: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     prompt_version: Mapped[str] = mapped_column(String(32))
+
+
+class Payment(Base):
+    """One checkout for a product. Card, UPI and bank details never reach this table."""
+
+    __tablename__ = "payments"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    profile_id: Mapped[str] = mapped_column(ForeignKey("games.profiles.id"), index=True)
+    product: Mapped[str] = mapped_column(String(32))
+    provider: Mapped[str] = mapped_column(String(16))
+    # "test" until live payments are reviewed and approved.
+    mode: Mapped[str] = mapped_column(String(8))
+    order_id: Mapped[str] = mapped_column(String(64), unique=True)
+    provider_payment_id: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+    amount_paise: Mapped[int] = mapped_column(Integer)
+    currency: Mapped[str] = mapped_column(String(3))
+    # created → paid → refunded; created → failed, and a failed order can still be paid later.
+    status: Mapped[str] = mapped_column(String(16), default="created")
+    created_at: Mapped[float] = mapped_column(Float, default=time.time)
+    paid_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+    refunded_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class PaymentEvent(Base):
+    """Each provider webhook event applied once: delivery is at-least-once."""
+
+    __tablename__ = "payment_events"
+    event_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    type: Mapped[str] = mapped_column(String(48))
+    body_sha256: Mapped[str] = mapped_column(String(64))
+    received_at: Mapped[float] = mapped_column(Float, default=time.time)
+
+
+class Entitlement(Base):
+    """What a profile bought. Written only by the billing service."""
+
+    __tablename__ = "entitlements"
+    profile_id: Mapped[str] = mapped_column(ForeignKey("games.profiles.id"), primary_key=True)
+    product: Mapped[str] = mapped_column(String(32), primary_key=True)
+    status: Mapped[str] = mapped_column(String(16))
+    payment_id: Mapped[str] = mapped_column(ForeignKey("games.payments.id"))
+    granted_at: Mapped[float] = mapped_column(Float, default=time.time)
+    revoked_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class FastReading(Base):
+    """One fast-reading slot per Tarot spread: reserved while it is written, then used or released."""
+
+    __tablename__ = "tarot_fast_readings"
+    match_id: Mapped[str] = mapped_column(ForeignKey("games.matches.id"), primary_key=True)
+    profile_id: Mapped[str] = mapped_column(ForeignKey("games.profiles.id"), index=True)
+    status: Mapped[str] = mapped_column(String(16))
+    reserved_at: Mapped[float] = mapped_column(Float)
+    used_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+    model: Mapped[str | None] = mapped_column(String(48), nullable=True)

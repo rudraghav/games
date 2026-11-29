@@ -18,6 +18,7 @@ import { keys } from '@/shared/query-keys';
 import type { TableProps } from '../types';
 import { useTableDraft } from '../shared/table-draft';
 import { readingPath } from '@/shared/game-paths';
+import { fastReadingLikely, fastReadingNote } from '@/shared/fast-readings/fast-reading-text';
 import { ReadingSkeleton, TarotReading } from './TarotReading';
 import { TarotCardDetail, type DetailCard } from './TarotCardDetail';
 import { TarotCardPreview } from './TarotCardPreview';
@@ -108,6 +109,7 @@ export function TarotTable({ match, room, selfId, onAction, pending, imageLoader
       setChart(null);
       cache.setQueryData(queryKey, result);
       void cache.invalidateQueries({ queryKey: keys.room(room.id) });
+      void cache.invalidateQueries({ queryKey: keys.fastReadings });
     },
     onError: async (error) => {
       setRecovering(true);
@@ -120,6 +122,13 @@ export function TarotTable({ match, room, selfId, onAction, pending, imageLoader
       }
     },
   });
+  // A pass holder's slots in the rolling 7 days; the server still decides each reading.
+  const fast = useQuery({
+    queryKey: keys.fastReadings,
+    queryFn: () => api.fastReadings(),
+    enabled: match.community.length === 3,
+  });
+  const fastNote = fastReadingNote(fast.data);
   const saved = useQuery<ReadingView>({
     queryKey,
     queryFn: () => api.reading(room.id),
@@ -581,13 +590,20 @@ export function TarotTable({ match, room, selfId, onAction, pending, imageLoader
               setAstrologyChoice('auto');
             }}
           />
+          {fastNote ? (
+            <p className="small tabular-nums" id="tarot-fast-reading">
+              {fastNote}
+            </p>
+          ) : null}
           {providers.length ? (
             <p className="small muted" id="tarot-data-use">
               Your question, chosen cards and any included calculated chart may be sent to{' '}
               {providerLabel} to write this reading.
               {saved.data?.api_tier === 'free'
                 ? providers.includes('Google Gemini')
-                  ? ' Google’s free tier may use questions and readings to improve its products. Keep your question non-sensitive.'
+                  ? fastReadingLikely(fast.data)
+                    ? ' The fast reader uses Google’s paid tier. If it can’t answer, the standard reader writes this reading, and Google’s free tier may use questions and readings to improve its products. Keep your question non-sensitive.'
+                    : ' Google’s free tier may use questions and readings to improve its products. Keep your question non-sensitive.'
                   : ' Keep your question non-sensitive.'
                 : null}
             </p>

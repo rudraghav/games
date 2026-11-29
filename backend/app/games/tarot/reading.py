@@ -13,6 +13,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    PrivateAttr,
     StringConstraints,
     ValidationError,
     model_validator,
@@ -61,6 +62,12 @@ from app.games.tarot.style import (
 from app.settings import settings
 
 PROMPT_VERSION = "pop-tarot-16"
+# Fast readings: the paid project's primary model, then its fallback, ahead of the
+# standard providers. Each entry reads the configured model at call time.
+PAID_ROUTES: dict[str, Callable[[], str]] = {
+    "gemini_paid": lambda: settings().tarot_paid_model,
+    "gemini_paid_fallback": lambda: settings().tarot_paid_fallback_model,
+}
 MAX_ATTEMPTS = 2
 # The provider's cap includes reasoning and visible JSON, not just the reading.
 MAX_OUTPUT_TOKENS = 8192
@@ -178,6 +185,12 @@ class ReadingText(BaseModel):
 class Reading(ReadingText):
     cards: list[Section] = Field(min_length=3, max_length=3)
     astrology: AstrologyReading | None = Field(default=None, exclude_if=lambda value: value is None)
+    # Which reader wrote it, stamped by the server (never in a provider schema). A fast
+    # reading used the paid Gemini project. Standard readings omit the field, so their
+    # stored JSON is unchanged and older readings load as standard.
+    reader: Literal["fast"] | None = Field(default=None, exclude_if=lambda value: value is None)
+    # The model that wrote a fast reading, for its slot record. Never serialized.
+    _served_model: str | None = PrivateAttr(default=None)
 
 
 def alternate_view(reading: Reading, style: ReadingStyle, card_ids: list[str], question: str) -> Reading:
@@ -797,14 +810,22 @@ def _alternative_reading(
 
 
 def generate_reading(
-    card_ids: list[str], question: str, *, before_attempt: Callable[[], None] | None = None,
+    card_ids: list[str], question: str, *, before_attempt: Callable[..., None] | None = None,
     astrology_chart: AstrologyChart | None = None,
     on_progress: Callable[[ProgressEvent], None] | None = None,
     reading_style: ReadingStyle = "classic", orientations: Mapping[str, str] | None = None,
+    fast: bool = False,
 ) -> Reading:
+    """Write one reading. ``fast`` is decided by the server (a reserved fast-reading slot)
+    and puts the paid Gemini routes first; if they cannot answer, the standard providers do.
+
+    ``before_attempt`` reserves budget before every transmission. Paid attempts call it
+    with ``paid=True`` and a refused paid budget only skips the paid routes.
+    """
     config = settings()
     providers = configured_providers(astrology_chart)
-    maximum = 3 if len(providers) > 1 else MAX_ATTEMPTS
+    paid_routes = paid_reading_routes() if fast else []
+    maximum = (3 if len(providers) > 1 else MAX_ATTEMPTS) + len(paid_routes)
 
     def progress(
         stage: ProgressStage, provider: str | None = None, attempt: int = 0,
@@ -818,13 +839,14 @@ def generate_reading(
                                     reading_style=reading_style, orientations=orientations)
     context = json.loads(request["input"])
     candidates = [card["reference_characters"] for card in context["cards"]]
-    if not providers:
+    if not providers and not paid_routes:
         raise ReadingGenerationError(ReadingFailure(
             code="unavailable", message="Readings are unavailable.", retryable=False, retry_at=time.time() + 300,
         ))
     logger = get_ai_logger()
     deadline = time.monotonic() + REQUEST_DEADLINE_SECONDS
-    queue = providers.copy()
+    # A route is a provider name, or a paid Gemini route that uses the "gemini" wire.
+    queue = [*paid_routes, *providers]
     counts: dict[str, int] = {}
     failures: list[Exception] = []
     minimum = {"gemini": 15, "groq": 15, "cloudflare": 30}
@@ -836,21 +858,25 @@ def generate_reading(
         for attempt in range(1, maximum + 1):
             if not queue:
                 break
-            provider = queue.pop(0)
+            route = queue.pop(0)
+            paid = route in PAID_ROUTES
+            provider = "gemini" if paid else route
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 break
             if attempt > 1 and remaining < minimum[provider]:
                 # A later, faster provider can still fit even when this one cannot.
                 continue
-            model = config.tarot_model
+            model = PAID_ROUTES[route]() if paid else config.tarot_model
             effective_request = request
             if provider == "gemini":
                 endpoint = "https://generativelanguage.googleapis.com/v1beta/interactions"
-                headers = {"x-goog-api-key": config.gemini_api_key}
+                headers = {"x-goog-api-key": config.gemini_paid_api_key if paid else config.gemini_api_key}
                 wire = request if reading_style == "classic" else {
                     **request, "input": json.dumps(fun_model_context(json.loads(request["input"])), ensure_ascii=False, separators=(",", ":")),
                 }
+                if paid:
+                    wire = {**wire, "model": model}
                 cap = float(ATTEMPT_TIMEOUT_SECONDS)
             else:
                 from app.games.tarot.grounded import (
@@ -888,8 +914,17 @@ def generate_reading(
                     wire["messages"][0]["content"] += RETRY_INSTRUCTION + ALTERNATIVE_RETRY_MAPPING
             # Every fallback and correction consumes its own global application reservation.
             if before_attempt:
-                before_attempt()
-            counts[provider] = counts.get(provider, 0) + 1
+                if paid:
+                    try:
+                        before_attempt(paid=True)
+                    except ReadingLimitError:
+                        # The paid budget is spent: this reading continues on the standard path.
+                        logger.info("games.ai.paid_budget_exhausted attempt=%s", attempt)
+                        queue = [item for item in queue if item not in PAID_ROUTES]
+                        continue
+                else:
+                    before_attempt()
+            counts[route] = counts.get(route, 0) + 1
             progress("writing", provider, attempt)
             # Persistence may take time: calculate the actual network slot only
             # after budget reservation and the writing milestone have completed.
@@ -900,8 +935,10 @@ def generate_reading(
                 continue
             cap = min(cap, remaining)
             if queue:
-                reserve = sum(reserved[next_provider] + fallback_overhead
-                              for next_provider in queue[:maximum - attempt])
+                # At most the next two routes keep time back, so a paid attempt is not
+                # starved by every standard provider queued behind it.
+                reserve = sum(reserved[route_provider(next_route)] + fallback_overhead
+                              for next_route in queue[:min(maximum - attempt, 2)])
                 # Recompute after persistence every time. A stale pre-persistence
                 # cap must never consume a later provider's useful time slot.
                 cap = min(cap, max(minimum[provider], remaining - reserve))
@@ -923,10 +960,10 @@ def generate_reading(
                     raise ReadingOutputError("invalid_envelope") from None
                 progress("checking", provider, attempt)
                 if provider == "gemini":
-                    _log_usage(body, model, attempt)
-                    return with_orientations(
+                    _log_usage(body, model, attempt, paid=paid)
+                    return with_reader(with_orientations(
                         _parse_output(body, card_ids, astrology_chart, candidates=candidates,
-                                      reading_style=reading_style), orientations)
+                                      reading_style=reading_style), orientations), model if paid else None)
                 logger.info(json.dumps({"provider": provider, "model": model,
                                         "profile": profile, "attempt": attempt,
                                         "output_cap": output_cap,
@@ -954,10 +991,10 @@ def generate_reading(
                     request = retry_request(request, issue)
                     retry_detail = issue.message(retrying=True)
                 if queue and attempt < maximum:
-                    logger.info("games.ai.fallback provider=%s next_provider=%s", provider, queue[0])
-                    progress("retrying", queue[0], attempt + 1, retry_detail)
+                    logger.info("games.ai.fallback provider=%s next_provider=%s", provider, route_provider(queue[0]))
+                    progress("retrying", route_provider(queue[0]), attempt + 1, retry_detail)
                     continue
-                if attempt >= maximum or counts[provider] >= 2:
+                if attempt >= maximum or counts[route] >= 2:
                     raise
                 if isinstance(error, httpx.HTTPStatusError) and error.response.status_code == 503:
                     try:
@@ -968,11 +1005,11 @@ def generate_reading(
                     if delay <= 10 and remaining - delay >= minimum[provider]:
                         progress("retrying", provider, attempt + 1)
                         time.sleep(delay)
-                        queue.append(provider)
+                        queue.append(route)
                         continue
                 if (isinstance(error, ReadingOutputError) and error.retryable
                         and deadline - time.monotonic() >= minimum[provider]):
-                    queue.append(provider)
+                    queue.append(route)
                     progress("retrying", provider, attempt + 1, retry_detail)
                     continue
                 raise
@@ -981,7 +1018,25 @@ def generate_reading(
     raise ReadingOutputError("deadline_exhausted")
 
 
-def _log_usage(body: object, model: str, attempt: int) -> None:
+def paid_reading_routes() -> list[str]:
+    """The paid Gemini routes, in order, when a paid key is configured."""
+    return list(PAID_ROUTES) if settings().gemini_paid_api_key else []
+
+
+def route_provider(route: str) -> str:
+    return "gemini" if route in PAID_ROUTES else route
+
+
+def with_reader(reading: Reading, paid_model: str | None) -> Reading:
+    """Stamp who wrote the reading: a paid model makes it a fast reading."""
+    if paid_model is None:
+        return reading
+    stamped = reading.model_copy(update={"reader": "fast"})
+    stamped._served_model = paid_model
+    return stamped
+
+
+def _log_usage(body: object, model: str, attempt: int, *, paid: bool = False) -> None:
     if not isinstance(body, dict):
         return
     usage = body.get("usage", {})
@@ -999,6 +1054,7 @@ def _log_usage(body: object, model: str, attempt: int) -> None:
                 "model": model,
                 "effort": THINKING_LEVEL,
                 "provider": "gemini",
+                "tier": "paid" if paid else settings().tarot_api_tier,
                 "mode": "interactions.structured",
                 "input_tokens": tokens,
                 "cached_tokens": cached,
@@ -1040,3 +1096,10 @@ class ReadingView(BaseModel):
     failure: ReadingFailure | None = Field(default=None, exclude_if=lambda value: value is None)
     progress: ReadingProgress | None = Field(default=None, exclude_if=lambda value: value is None)
     astrology_chart: AstrologyChart | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    @model_validator(mode="after")
+    def fast_readings_are_paid_tier(self) -> "ReadingView":
+        # A fast reading was written on the paid Gemini project, whatever the standard tier is.
+        if self.reading is not None and self.reading.reader == "fast":
+            self.api_tier = "paid"
+        return self

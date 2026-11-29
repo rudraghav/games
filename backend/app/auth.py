@@ -14,6 +14,13 @@ from app.settings import settings
 class Identity:
     id: str
     anonymous: bool
+    # Sign-in methods linked to this account, from Supabase's server-owned
+    # app_metadata (a user cannot edit it, unlike user_metadata).
+    providers: tuple[str, ...] = ()
+
+    @property
+    def google_linked(self) -> bool:
+        return not self.anonymous and "google" in self.providers
 
 
 @lru_cache
@@ -51,7 +58,10 @@ def identity(authorization: str | None = Header(default=None)) -> Identity:
                 issuer=config.supabase_url.rstrip("/") + "/auth/v1",
             )
         user_id = str(UUID(claims["sub"]))
-        return Identity(user_id, bool(claims.get("is_anonymous", False)))
+        metadata = claims.get("app_metadata")
+        linked = metadata.get("providers") if isinstance(metadata, dict) else None
+        providers = tuple(item for item in linked if isinstance(item, str)) if isinstance(linked, list) else ()
+        return Identity(user_id, bool(claims.get("is_anonymous", False)), providers)
     except (jwt.PyJWTError, ValueError, KeyError) as error:
         raise HTTPException(401, "Your session expired. Please reconnect.") from error
 

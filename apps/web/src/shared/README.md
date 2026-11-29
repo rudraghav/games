@@ -68,3 +68,12 @@ server's `room.adultConfirmationRequired`; nothing is stored in the browser.
 one on cannot be turned off. `quizSummary` gives the lobby its one line.
 `ParlourArtwork` also draws Quiz night's cover. `bot-seats.ts` holds
 `ROOM_SEATS` (20) and `MAX_BOTS` (19) with 19 default bot names in the server's order.
+
+`fast-readings/` serves the profile page and the Tarot table (features may not import
+each other). `FastReadingsPanel` is the profile's buy-or-status section, hidden until
+the pass is on sale or held; its Buy button is secondary, since Save profile is the
+page's one primary action. `razorpay-checkout.ts` loads Razorpay's script only when
+someone buys and returns Checkout's result for the server to verify; nothing in the
+browser grants access. `fast-reading-text.ts` holds the wording, including the Tarot
+form's one line for pass holders. Razorpay's webhook enters through
+`app/api/razorpay-webhook`, outside the player-session proxy.

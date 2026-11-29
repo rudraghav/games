@@ -19,6 +19,7 @@ import {
 import type { AstrologyInput } from './astrology';
 import { mapSantaLinks, mapSantaReveal } from './secret-santa-details';
 import { mapProgress } from './progress';
+import { mapCheckout, mapFastReadings, type PaymentResult } from './billing';
 export type {
   Room,
   Match,
@@ -38,6 +39,7 @@ export type {
   SavedReading,
 } from './mappers';
 export { botLevels } from './mappers';
+export { type FastReadings, type Checkout, type PaymentResult } from './billing';
 export {
   mapProgress,
   frameIds,
@@ -177,6 +179,18 @@ export function createApi(accessToken?: () => Promise<string | null>) {
     },
     async clearUsername() {
       return mapProfile(unwrap(await client.DELETE('/v1/profile/username')));
+    },
+    /** Whether this person has fast Tarot readings, and how many are left in 7 days. */
+    async fastReadings() {
+      return mapFastReadings(unwrap(await client.GET('/v1/billing/tarot-fast')));
+    },
+    /** A Razorpay order for the lifetime pass. The server sets the price. */
+    async fastCheckout() {
+      return mapCheckout(unwrap(await client.POST('/v1/billing/tarot-fast/checkout')));
+    },
+    /** Hand Checkout's result to the server, which confirms it with Razorpay. */
+    async fastVerify(body: PaymentResult) {
+      return mapFastReadings(unwrap(await client.POST('/v1/billing/tarot-fast/verify', { body })));
     },
     /** The player's own level, streak, badges and rewards, computed by the server. */
     async progress() {

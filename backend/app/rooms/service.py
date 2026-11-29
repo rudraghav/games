@@ -26,6 +26,7 @@ from app.astrology.models import (
     AstrologyPreviewInput,
 )
 from app.auth import Identity
+from app.billing.service import FastReadingSlots
 from app.core.contracts import Action, GameView, RuleError
 from app.games.registry import ENGINES
 from app.games.secret_santa.engine import SecretSantaEngine
@@ -963,6 +964,7 @@ class RoomService:
         # before locking again; another request may have rematched or retried.
         self.session.expire_all()
         rate_failure = None
+        fast = False
         with self.session.begin():
             room = self._room(room_id, actor, lock=True)
             if room.match_id != match_id:
@@ -1004,15 +1006,20 @@ class RoomService:
                 )
                 saved.status = "failed"
                 saved.payload = {**(saved.payload or {}), "failure": rate_failure.model_dump(mode="json")}
+            else:
+                # The server alone decides a fast reading: a bought pass with a free slot
+                # in the rolling 7 days. Otherwise this is a standard reading.
+                fast = FastReadingSlots(self.session).reserve(actor.id, match_id)
 
         if rate_failure:
             raise HTTPException(429, rate_failure.message)
 
         # The provider call deliberately runs without a database transaction or row lock.
-        def reserve_attempt() -> None:
+        def reserve_attempt(paid: bool = False) -> None:
+            config = settings()
             with self.session.begin():
-                count = self.repo.rate("tarot-provider-daily-budget", 86400)
-            if count > settings().tarot_daily_limit:
+                count = self.repo.rate("tarot-provider-daily-budget" + (":paid" if paid else ""), 86400)
+            if count > (config.tarot_paid_daily_limit if paid else config.tarot_daily_limit):
                 raise ReadingLimitError("The daily reading budget is exhausted.")
 
         last_progress = ProgressEvent("preparing")
@@ -1026,7 +1033,7 @@ class RoomService:
             result = generate_reading(
                 cards, question, before_attempt=reserve_attempt, astrology_chart=astrology_chart,
                 on_progress=report_progress, reading_style=reading_style,
-                orientations=orientations,
+                orientations=orientations, fast=fast,
             )
             report_progress(ProgressEvent(
                 "saving", last_progress.provider, last_progress.attempt, last_progress.max_attempts,
@@ -1050,6 +1057,9 @@ class RoomService:
                 if saved and saved.attempt_id == attempt:
                     saved.status = "failed"
                     saved.payload = {**(saved.payload or {}), "failure": failure.model_dump(mode="json")}
+                if fast:
+                    # A failed reading never spends a fast-reading slot.
+                    FastReadingSlots(self.session).release(match_id)
             status = (429 if failure.code in {"rate_limited", "daily_limit"}
                       else 503 if failure.code == "unavailable" else 502)
             raise HTTPException(status, failure.message) from None
@@ -1065,6 +1075,13 @@ class RoomService:
                 or saved.attempt_id != attempt
             ):
                 raise HTTPException(409, "This spread has changed. Open your current spread.")
+            if fast:
+                slots = FastReadingSlots(self.session)
+                if result.reader == "fast":
+                    slots.finish(match_id, result._served_model)
+                else:
+                    # The paid routes could not answer and a standard provider did.
+                    slots.release(match_id)
             saved.status, saved.payload = "complete", result.model_dump(mode="json")
             match.state = {**match.state, "phase": "finished", "message": "Your reading is ready."}
             match.version += 1

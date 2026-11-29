@@ -20,6 +20,9 @@ const routes: [RegExp, readonly string[]][] = [
   [/^v1\/progress$/, ['GET']],
   [/^v1\/rewards\/[a-z0-9-]{1,32}\/redeem$/, ['POST']],
   [/^v1\/profile\/cosmetics$/, ['PUT']],
+  // Fast Tarot readings. Razorpay's webhook has its own route (/api/razorpay-webhook).
+  [/^v1\/billing\/tarot-fast$/, ['GET']],
+  [/^v1\/billing\/tarot-fast\/(checkout|verify)$/, ['POST']],
   [playerSearchRoute, ['GET']],
   [/^v1\/invitations\/[\da-f-]{36}\/accept$/, ['POST']],
   [/^v1\/invitations\/[\da-f-]{36}$/, ['DELETE']],

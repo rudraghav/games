@@ -278,3 +278,15 @@ Proxy failure diagnostics include only normalized route, method, HTTP status,
 duration and allowlisted failure class; request bodies, identifiers, URLs and
 credentials are excluded. HTTP failures are measured separately from transport
 retries and no game mutation gains an automatic retry.
+
+## Billing and fast Tarot readings (test mode, 29 November 2026)
+
+`app.billing` follows Router → Service → Repository: `router.py` (status, checkout,
+verify, Razorpay webhook), `service.py` (`BillingService`, `FastReadingSlots`),
+`repository.py` (SQL) and a pure `razorpay.py` adapter. Migration `9d3f61b2c8a4` adds
+the private `payments`, `payment_events`, `entitlements` and `tarot_fast_readings`
+tables (RLS on, no grants; 13 Games tables in total). The room service reserves a
+fast-reading slot inside the reading's start transaction, and passes only `fast=True`
+to the Tarot engine's reading writer. Entitlements come only from Razorpay payments
+the server confirmed; checkout opens only on `rzp_test_` keys in this build. Details:
+`backend/app/billing/README.md` and `docs/TAROT_PAID_TIER_PLAN.md`.

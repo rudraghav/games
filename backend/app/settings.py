@@ -8,7 +8,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=("../.env", ".env", "../.env.ai.local", ".env.ai.local"), extra="ignore"
+        env_file=(
+            "../.env", ".env", "../.env.ai.local", ".env.ai.local",
+            "../.env.payments.local", ".env.payments.local",
+        ),
+        extra="ignore",
     )
     app_env: str = "development"
     database_url: str = ""
@@ -35,6 +39,22 @@ class Settings(BaseSettings):
     tarot_cloudflare_modes: list[Literal["ordinary", "western", "vedic", "both"]] = Field(
         default=["ordinary", "western", "vedic", "both"],
     )
+    # Fast readings: a separate, billed Gemini project used only for people who bought
+    # the lifetime pass and still have a slot in their rolling 7 days. See
+    # docs/TAROT_PAID_TIER_PLAN.md. Without a paid key every reading uses the standard path.
+    gemini_paid_api_key: str = ""
+    tarot_paid_model: str = "gemini-4-hydrogen"
+    tarot_paid_fallback_model: str = "gemini-3.5-flash-lite"
+    tarot_paid_weekly_limit: int = Field(default=10, ge=1, le=100)
+    # Paid provider attempts per UTC day for the whole app, so a fault cannot drain the credit.
+    tarot_paid_daily_limit: int = Field(default=300, ge=0)
+    # Payments stay off unless explicitly enabled, and this build accepts only Razorpay
+    # TEST keys (billing.razorpay.is_test_key). Live payments need a reviewed change.
+    payments_enabled: bool = False
+    razorpay_key_id: str = ""
+    razorpay_key_secret: str = ""
+    razorpay_webhook_secret: str = ""
+    tarot_fast_price_paise: int = Field(default=500000, ge=100)
 
     def check(self) -> None:
         if not self.database_url or len(self.app_secret) < 32:

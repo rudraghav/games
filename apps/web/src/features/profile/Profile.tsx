@@ -11,6 +11,7 @@ import { SiteHeader } from '@/shared/SiteHeader';
 import { keys } from '@/shared/query-keys';
 import { rememberPlayer } from '@/shared/player-preferences';
 import { UsernameField } from '@/shared/UsernameField';
+import { FastReadingsPanel } from '@/shared/fast-readings/FastReadingsPanel';
 import { AccountSection } from './AccountSection';
 import { historyResult } from './history-result';
 import { gamePath, readingPath, roomPath } from '@/shared/game-paths';
@@ -109,6 +110,7 @@ export function ProfileScreen({ confirmation }: { confirmation?: AccountNotice }
                 preserveGuest={Boolean(me.data?.profile)}
                 confirmation={confirmation}
               />
+              <FastReadingsPanel />
               {notice ? (
                 <p className="small profile-notice" role="status">
                   {notice}

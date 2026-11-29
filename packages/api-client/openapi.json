@@ -2442,6 +2442,209 @@
         }
       }
     },
+    "/v1/billing/tarot-fast": {
+      "get": {
+        "summary": "Fast Readings",
+        "operationId": "fast_readings_v1_billing_tarot_fast_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FastReadingsView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/billing/tarot-fast/checkout": {
+      "post": {
+        "summary": "Checkout",
+        "operationId": "checkout_v1_billing_tarot_fast_checkout_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/billing/tarot-fast/verify": {
+      "post": {
+        "summary": "Verify",
+        "operationId": "verify_v1_billing_tarot_fast_verify_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyPayment"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FastReadingsView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/billing/razorpay/webhook": {
+      "post": {
+        "summary": "Razorpay Webhook",
+        "operationId": "razorpay_webhook_v1_billing_razorpay_webhook_post",
+        "parameters": [
+          {
+            "name": "x-razorpay-signature",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Razorpay-Signature"
+            }
+          },
+          {
+            "name": "x-razorpay-event-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Razorpay-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -3545,6 +3748,46 @@
         ],
         "title": "ChatInput"
       },
+      "CheckoutView": {
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "title": "Order Id"
+          },
+          "key_id": {
+            "type": "string",
+            "title": "Key Id"
+          },
+          "amount_paise": {
+            "type": "integer",
+            "title": "Amount Paise"
+          },
+          "currency": {
+            "type": "string",
+            "const": "INR",
+            "title": "Currency",
+            "default": "INR"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order_id",
+          "key_id",
+          "amount_paise",
+          "name",
+          "description"
+        ],
+        "title": "CheckoutView",
+        "description": "What Razorpay Checkout needs in the browser. key_id is the public key id."
+      },
       "CosmeticsInput": {
         "properties": {
           "frame": {
@@ -3668,6 +3911,85 @@
           "expected_version"
         ],
         "title": "DriveBots"
+      },
+      "FastReadingsView": {
+        "properties": {
+          "on_sale": {
+            "type": "boolean",
+            "title": "On Sale"
+          },
+          "fast_reader": {
+            "type": "boolean",
+            "title": "Fast Reader"
+          },
+          "google_linked": {
+            "type": "boolean",
+            "title": "Google Linked"
+          },
+          "entitled": {
+            "type": "boolean",
+            "title": "Entitled"
+          },
+          "price_paise": {
+            "type": "integer",
+            "title": "Price Paise"
+          },
+          "currency": {
+            "type": "string",
+            "const": "INR",
+            "title": "Currency",
+            "default": "INR"
+          },
+          "used": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Used"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Limit"
+          },
+          "window_days": {
+            "type": "integer",
+            "title": "Window Days",
+            "default": 7
+          },
+          "next_slot_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Slot At"
+          },
+          "granted_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Granted At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "on_sale",
+          "fast_reader",
+          "google_linked",
+          "entitled",
+          "price_paise",
+          "used",
+          "limit"
+        ],
+        "title": "FastReadingsView",
+        "description": "What one person can see about their fast readings. Derived on the server only."
       },
       "GameManifest": {
         "properties": {
@@ -4790,6 +5112,18 @@
                 "type": "null"
               }
             ]
+          },
+          "reader": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "fast"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reader"
           }
         },
         "additionalProperties": false,
@@ -5969,6 +6303,33 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VerifyPayment": {
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "pattern": "^order_[A-Za-z0-9]{6,40}$",
+            "title": "Order Id"
+          },
+          "payment_id": {
+            "type": "string",
+            "pattern": "^pay_[A-Za-z0-9]{6,40}$",
+            "title": "Payment Id"
+          },
+          "signature": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Signature"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "order_id",
+          "payment_id",
+          "signature"
+        ],
+        "title": "VerifyPayment"
       }
     }
   }

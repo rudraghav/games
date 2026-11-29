@@ -16,7 +16,7 @@ def test_all_private_tables_have_rls_and_no_public_grants():
             FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
             WHERE n.nspname='games' AND c.relkind='r'""")
         ).all()
-        assert len(tables) == 9
+        assert len(tables) == 13
         assert all(rls for _, rls in tables)
         assert not session.execute(
             text("""SELECT 1 FROM information_schema.table_privileges
@@ -59,3 +59,23 @@ def test_member_adult_confirmation_downgrades_and_upgrades():
             AND table_name='room_members' AND column_name='adult_confirmed_at'""")
         ).scalar_one()
     assert nullable == "YES"
+
+
+def test_payment_tables_refuse_a_downgrade_once_they_hold_records():
+    """9d3f61b2c8a4 drops its tables only while empty; payment records are never discarded."""
+    require_isolated()
+    backend = Path(__file__).resolve().parents[1]
+    with sessions()() as session, session.begin():
+        session.execute(text(
+            "INSERT INTO games.payment_events (event_id, type, body_sha256, received_at) "
+            "VALUES ('evt_MigrationCheck', 'order.paid', :digest, 0)"
+        ), {"digest": "0" * 64})
+    try:
+        refused = subprocess.run([sys.executable, "-m", "alembic", "downgrade", "5b8e2d0c41f7"],
+                                 cwd=backend, capture_output=True, text=True)
+        assert refused.returncode != 0 and "refusing to drop payment data" in refused.stderr
+        with sessions()() as session:
+            assert session.execute(text("SELECT count(*) FROM games.payment_events")).scalar_one() == 1
+    finally:
+        with sessions()() as session, session.begin():
+            session.execute(text("DELETE FROM games.payment_events WHERE event_id = 'evt_MigrationCheck'"))

@@ -4659,3 +4659,33 @@
   under .vercel. This closure changes documentation only; all445runtime files
   match bec06e6070b22a0d825e06a9a1949d5cfe345c84285bf32743f91d3418abc3a9,
   so no duplicate deployment is needed.
+
+2026-11-29 — Paid Tarot tier: plan, then test-mode build (branch tarot-paid-tier)
+
+- Outcome: a ₹5,000 lifetime pass gives up to 10 fast readings on a separate, billed
+  Gemini project in any rolling 7 days. Plan, prices and the owner's console steps:
+  docs/TAROT_PAID_TIER_PLAN.md. Owner decisions: rolling 7 days, Hydrogen Standard
+  (paid Flash-Lite fallback, then the standard reader), Google accounts only, a new
+  paid Google Cloud project. Terms, refunds, GST and "lifetime" wording stay open.
+- Built in worktree .claude/worktrees/tarot-paid-tier (local, uncommitted): app/billing
+  (Razorpay test-key gate, checkout signature + payment fetch, signed idempotent
+  webhook, full-refund revoke), migration 9d3f61b2c8a4 (4 private RLS tables, refuses
+  to drop records), paid routes in generate_reading, slot reservation in the room
+  service, Identity.google_linked, profile panel, Tarot form line, /api/razorpay-webhook.
+- Checks: verify backend (8,915 passed), multiplayer (incl. 19 billing DB tests),
+  migrations, frontend (652 web tests, build) and tooling pass. contracts fails only
+  on catalog.json, which batch 3 has regenerated but not committed on main. A
+  throwaway preview (own DB, synthetic test keys, ports 8317/3317) showed the guest,
+  buyer and holder panels and the form line at desktop and 375px; no overflow.
+- Not done: no real Gemini or Razorpay call was made. The model test needs the
+  owner's paid key; a real test-mode checkout needs Razorpay test keys and a
+  reachable webhook URL. Nothing committed, pushed or deployed.
+- Cleanup: preview database dropped; preview scripts, token and 473 MB .next output
+  removed. Kept for this worktree while it is active: node_modules, the backend/.venv
+  link and the .env/.env.ai.local links (owner: this session; remove with the worktree).
+- Parked by the owner the same day: the paid tier stays off live. Created in the
+  console with the owner's go-ahead: Cloud project games-paid-readings (imported into
+  AI Studio) and its API key; no billing linked, so it cannot spend. If this branch is
+  merged and deployed as is, the feature stays dark: PAYMENTS_ENABLED defaults to
+  false (profile section hidden, checkout returns 503) and without GEMINI_PAID_API_KEY
+  every reading takes the standard path.
