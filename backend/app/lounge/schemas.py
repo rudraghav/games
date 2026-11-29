@@ -5,10 +5,13 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.core.plain_text import collapse, has_hidden_characters, has_link
 from app.rooms.schemas import ProfileView
 
 ReportReason = Literal["harassment", "hate", "sexual", "spam", "cheating", "other"]
 REPORT_MESSAGES = 20
+# The longest chat bubble, in characters after spaces are collapsed.
+SAY_LENGTH = 140
 
 
 class Request(BaseModel):
@@ -45,6 +48,9 @@ class TicketView(BaseModel):
     instance: int
     # The private channel to join: `lounge:{zone}:{instance}`.
     topic: str
+    # The caller's own private channel on this instance, where chat bubbles arrive:
+    # `{topic}:to:{user id}`. Only they may join it, while the ticket lives.
+    inbox: str
     # Unix seconds. The Realtime policy refuses this channel after it.
     expires_at: float
     # Renew this often (seconds) while staying; well before `expires_at`.
@@ -147,6 +153,57 @@ class ReportView(BaseModel):
 
 class ReportList(BaseModel):
     reports: list[ReportView]
+
+
+class PeopleList(BaseModel):
+    """Who holds a live ticket for the caller's zone instance, as the server knows them.
+
+    Receivers show a presence entry only when its key is here, with these names and
+    avatars, never the ones a client claims. People who share a block with the
+    caller (either way) are left out.
+    """
+
+    zone: str
+    instance: int
+    # Whether the caller moderates the lounge (may remove from the zone and ban).
+    moderator: bool
+    people: list[ProfileView]
+
+
+class SayInput(Request):
+    body: str = Field(min_length=1, max_length=400)
+
+    @field_validator("body")
+    @classmethod
+    def plain(cls, value: str) -> str:
+        if has_hidden_characters(value):
+            raise ValueError("A message can't contain line breaks or control characters.")
+        value = collapse(value)
+        if not value:
+            raise ValueError("Write something to say.")
+        if len(value) > SAY_LENGTH:
+            raise ValueError(f"Say it in {SAY_LENGTH} characters or fewer.")
+        if has_link(value):
+            raise ValueError("A message can't contain a link.")
+        return value
+
+
+class LoungeMessageView(BaseModel):
+    """A chat bubble, with the sender the server verified."""
+
+    id: str
+    zone: str
+    instance: int
+    user_id: str
+    body: str
+    sent_at: float
+
+
+class SayView(BaseModel):
+    message: LoungeMessageView
+    # Only without Realtime (local development): who may receive it, so the local
+    # transport can relay it. Always null where Realtime delivers it.
+    relay_to: list[str] | None = None
 
 
 class ZoneMemberInput(Request):

@@ -8,6 +8,10 @@ to at most one zone; a listed room appears in the directory of its game's zone.
 from dataclasses import dataclass
 
 ZONE_CAPACITY = 50
+# New arrivals fill the fullest copy below this, so a zone feels lively; a new copy
+# opens only when every copy has reached it. The rest, up to the hard cap, is room
+# for people who already hold a ticket there.
+SOFT_CAPACITY = 40
 
 
 @dataclass(frozen=True)
@@ -42,3 +46,23 @@ def zone_of(game_id: str) -> Zone | None:
 def topic(zone: str, instance: int) -> str:
     """The private Realtime channel of one zone instance."""
     return f"lounge:{zone}:{instance}"
+
+
+def inbox(zone_topic: str, user_id: str) -> str:
+    """One ticket holder's private channel on a zone instance (chat bubbles)."""
+    return f"{zone_topic}:to:{user_id}"
+
+
+def choose_instance(counts: dict[int, int]) -> int:
+    """The copy a newcomer joins, from live people per copy (not counting them).
+
+    The fullest copy below the soft cap, lowest number on a tie; when every copy
+    is at the soft cap, the lowest number not in use.
+    """
+    open_ = [(-people, number) for number, people in counts.items() if people < SOFT_CAPACITY]
+    if open_:
+        return min(open_)[1]
+    number = 1
+    while number in counts:
+        number += 1
+    return number

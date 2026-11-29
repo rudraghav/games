@@ -73,8 +73,16 @@ def test_ticket_holder_answers_only_for_the_caller_and_the_exact_topic():
         assert not holds(live, "room:" + str(uuid4()))
         assert not holds(lapsed, TOPIC)  # Expired: the channel closes without a delete.
         assert not holds(outsider, TOPIC)
+        # Each ticket holder's own inbox (chat bubbles), and nobody else's.
+        assert holds(live, f"{TOPIC}:to:{live}")
+        assert not holds(live, f"{TOPIC}:to:{outsider}")
+        assert not holds(outsider, f"{TOPIC}:to:{live}")
+        assert not holds(outsider, f"{TOPIC}:to:{outsider}")
+        assert not holds(lapsed, f"{TOPIC}:to:{lapsed}")
+        assert not holds(live, f"lounge:salon:2:to:{live}")
         connection.execute(text("DELETE FROM games.lounge_tickets WHERE user_id = :id"), {"id": live})
         assert not holds(live, TOPIC)  # A kick or ban deletes the ticket.
+        assert not holds(live, f"{TOPIC}:to:{live}")
 
 
 def test_realtime_policy_admits_only_live_ticket_holders():
@@ -117,3 +125,4 @@ def test_realtime_policy_admits_only_live_ticket_holders():
         assert not sends(live, "lounge:salon:2") and not receives(live, "lounge:salon:2")
         assert not sends(lapsed, TOPIC) and not receives(lapsed, TOPIC)
         assert not sends(outsider, TOPIC) and not receives(outsider, TOPIC)
+        assert receives(live, f"{TOPIC}:to:{live}") and not receives(outsider, f"{TOPIC}:to:{live}")

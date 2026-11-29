@@ -324,6 +324,19 @@ class PublicMoveView(BaseModel):
     count: int | None = Field(default=None, ge=0)
 
 
+class RoomBanView(BaseModel):
+    """Someone the host banned from this room. Shown to the host only."""
+
+    user_id: str
+    name: str
+    avatar: int
+    created_at: float
+
+
+class RoomBanList(BaseModel):
+    bans: list[RoomBanView]
+
+
 def _no_default(schema: dict[str, Any]) -> None:
     """A field omitted from responses when false has no default for clients to assume."""
     schema.pop("default", None)

@@ -8,8 +8,6 @@ lie's position enters a projection only in that round's reveal. Votes stay in
 player's projection or action label, and it never enters a message, history or log.
 """
 
-import re
-import unicodedata
 from typing import Any
 
 from app.core.cards import rng
@@ -25,22 +23,14 @@ from app.core.contracts import (
     legal,
     validate_action,
 )
+from app.core.plain_text import collapse, has_hidden_characters, has_link, same
 
 GAME_ID = "two-truths"
 STATEMENTS = 3
 MIN_LENGTH = 3
 MAX_LENGTH = 100
-# Bidirectional overrides and isolates can make text read differently from what was
-# typed, and invisible spaces can disguise a repeated statement. The joiners U+200C
-# and U+200D stay allowed: Indic scripts and emoji sequences need them.
-INVISIBLE = {chr(code) for code in [*range(0x202A, 0x202F), *range(0x2066, 0x206A),
-                                     0x200B, 0x2060, 0xFEFF]}
-# A link of any kind: a scheme, "www." or a host name ending in a common domain.
-LINK = re.compile(
-    r"[a-z][a-z0-9+.-]*://|\bwww\.|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\."
-    r"(?:com|in|net|org|io|co|me|ly|app|dev|xyz|info|biz|link|gg|tv|site|online|shop)\b",
-    re.IGNORECASE,
-)
+# The control-character, invisible-character and link rules are shared with lounge
+# chat bubbles (`app.core.plain_text`).
 
 WRITING = "Write two true things about yourself and one lie, mark the lie, then lock in."
 LOCKED = "You are ready. Waiting for everyone to lock in."
@@ -55,20 +45,14 @@ FINISHED = "Everyone has had a turn. Highest total wins."
 
 def clean(text: str) -> str:
     """A statement as it will be shown: trimmed, spaces collapsed, validated."""
-    if any(
-        unicodedata.category(ch) in {"Cc", "Zl", "Zp"} or ch in INVISIBLE for ch in text
-    ):
+    if has_hidden_characters(text):
         raise RuleError("A statement can't contain line breaks or control characters.")
-    value = " ".join(text.split())
+    value = collapse(text)
     if not MIN_LENGTH <= len(value) <= MAX_LENGTH:
         raise RuleError(f"Each statement needs {MIN_LENGTH} to {MAX_LENGTH} characters.")
-    if LINK.search(value):
+    if has_link(value):
         raise RuleError("A statement can't contain a link.")
     return value
-
-
-def same(one: str, two: str) -> bool:
-    return " ".join(one.split()).casefold() == " ".join(two.split()).casefold()
 
 
 class TwoTruthsEngine(BaseEngine):

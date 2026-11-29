@@ -159,6 +159,26 @@ class LoungeTicket(Base):
     created_at: Mapped[float] = mapped_column(Float, default=time.time)
 
 
+class LoungeMessage(Base):
+    """One recent chat bubble in a zone instance, kept only as report context.
+
+    Bounded: the newest 20 per instance (`topic`), and nothing older than an hour.
+    Bubbles are delivered over Realtime; this copy is never read back to people.
+    """
+
+    __tablename__ = "lounge_messages"
+    __table_args__ = (
+        Index("ix_games_lounge_messages_topic_sent", "topic", "sent_at"),
+        CheckConstraint("char_length(body) <= 140", name="lounge_messages_body"),
+        {"schema": "games"},
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    topic: Mapped[str] = mapped_column(String(64))
+    user_id: Mapped[str] = mapped_column(ForeignKey("games.profiles.id"), index=True)
+    body: Mapped[str] = mapped_column(String(140))
+    sent_at: Mapped[float] = mapped_column(Float, index=True)
+
+
 class LoungeBan(Base):
     """A person kept out of one lounge zone or one room, until `expires_at` (NULL: until lifted)."""
 

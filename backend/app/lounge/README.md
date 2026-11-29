@@ -38,16 +38,19 @@ at most one zone.
 ## Tickets and the Realtime channel
 
 - `POST /v1/lounge/zones/{zone}/enter` returns a `TicketView`:
-  `zone`, `instance`, `topic` (`lounge:{zone}:{instance}`), `expires_at` (Unix
-  seconds, now + 300), `renew_after` (120 seconds) and `profile` (`id`, `name`,
-  `avatar`, `frame`: what others in the zone see for you). Checks in order:
-  rate limit (30 a minute, 429), zone (404), flag (403 "The lounge isn't open to
-  you yet."), a display name (409 "Choose a display name before entering the
-  lounge."; guests may enter once they have one), a zone ban (403 "You can't
-  enter this zone."). The server takes the least-full instance below 50, lowest
-  number first, or opens the lowest unused number. Someone already holding a live
-  ticket for the zone keeps their instance. One ticket per person: entering
-  another zone replaces it.
+  `zone`, `instance`, `topic` (`lounge:{zone}:{instance}`), `inbox`
+  (`{topic}:to:{your user id}`, your own channel for chat bubbles), `expires_at`
+  (Unix seconds, now + 300), `renew_after` (120 seconds) and `profile` (`id`,
+  `name`, `avatar`, `frame`: what others in the zone see for you). Checks in
+  order: rate limit (30 a minute, 429), zone (404), flag (403 "The lounge isn't
+  open to you yet."), a display name (409 "Choose a display name before entering
+  the lounge."; guests may enter once they have one), a zone ban (403 "You can't
+  enter this zone."). Copies fill livelier (`zones.choose_instance`): a newcomer
+  joins the fullest copy below the soft cap of 40 (lowest number on a tie), and a
+  new copy (the lowest unused number) opens only when every copy has reached 40.
+  The hard cap per copy stays 50; the room above 40 is for people who already hold
+  a ticket there. Someone already holding a live ticket for the zone keeps their
+  instance. One ticket per person: entering another zone replaces it.
 - `POST .../renew` extends the ticket by 300 seconds and returns the same shape.
   409 "Your lounge pass has expired. Enter the zone again." when there is no live
   ticket for that zone (kicked, banned, expired or never entered); then call
@@ -58,7 +61,8 @@ at most one zone.
 How the client uses a ticket with Supabase Realtime:
 
 1. `enter`, then `supabase.channel(ticket.topic, { config: { private: true } })`
-   and subscribe. The user's own Supabase session authenticates the socket.
+   and subscribe, and the same for `ticket.inbox`. The user's own Supabase session
+   authenticates the socket.
 2. Call `renew` every `renew_after` seconds while on the page (it is well inside
    the 300-second life, so one missed call is survivable). On 409, `enter` again
    and switch channel if the topic changed. On 403, leave the channel and show
@@ -68,7 +72,9 @@ How the client uses a ticket with Supabase Realtime:
 The policy (`games_lounge_receivers` for receiving, `games_lounge_senders` for
 sending broadcast or presence) admits an authenticated user to `lounge:%` topics
 only while `games.lounge_ticket_holder(topic)` is true: an unexpired ticket of
-theirs for exactly that topic. A kick or ban deletes the ticket; an expiry needs
+theirs for exactly that topic, or for the topic whose inbox this is when it ends
+in `:to:` and their own id (migration `d7a41c9e5b20`; nobody may join another
+person's inbox). A kick or ban deletes the ticket; an expiry needs
 no delete. Supabase Realtime evaluates these policies when a client joins a
 channel and again when the client sends a refreshed access token, not on every
 message, so a removed client that ignores the refusal is cut off at its next
@@ -77,10 +83,49 @@ removed person at once: kicks and bans broadcast `member_removed` with
 `{userId}` on each topic the deleted tickets opened, so every receiver stops
 showing and hearing that id. The room channel policies are unchanged.
 
-Identity: a receiver should treat a sender as the presence key the sender's own
-client joined with (its user id). Realtime does not stamp a verified sender id on
-broadcast payloads, so the web MVP must not trust a payload's claimed id for
-anything that matters; see the open questions in `docs/LOUNGE_ARCHITECTURE.md`.
+Identity: Realtime does not stamp a verified sender id on broadcast payloads, and
+presence keys are chosen by clients. So the web client binds presence entries to
+`GET .../people` (below), shows the server's names and avatars, never a payload's,
+and takes chat only from `say`, which the server sends with the verified sender.
+
+## Who is here
+
+`GET /v1/lounge/zones/{zone}/people` (flag 403; a live ticket for that zone, 409
+otherwise; 60 a minute) returns `{zone, instance, moderator, people: [ProfileView]}`:
+everyone holding a live ticket for the caller's own instance, the caller included,
+in arrival order, with the server's names, avatars and worn frames. Anyone who
+shares a block with the caller, whoever blocked whom, is left out, so two people
+with a block between them never see each other's circle. `moderator` says whether
+the caller may remove people from the zone and ban them. Clients refetch it when a
+presence key appears that the list does not hold, and every 30 seconds.
+
+## Chat bubbles
+
+`POST /v1/lounge/zones/{zone}/say {body}` returns `{message: {id, zone, instance,
+user_id, body, sent_at}, relay_to}`. Rules, in order: 8 in 20 seconds (429; a
+refused attempt counts), zone (404), flag (403), a live ticket (409, as renew),
+no zone ban (403). `body` is plain text: the control-character, invisible-character
+and link rules of Two truths' statements (`app.core.plain_text`), spaces collapsed,
+1 to 140 characters (422 with the reason), and not the same words as your own
+previous bubble within a minute (409 "You just said that.").
+
+Delivery: to everyone in the speaker's instance except the speaker and anyone who
+shares a block with them (either way), each on their own `inbox` topic, as a
+private `say` broadcast `{id, userId, body, sentAt}` with the verified sender id,
+sent with `realtime.send` like `notify_lounge`. A shared zone channel can't leave
+anyone out, hence the inbox. Receivers show a bubble only within earshot of the
+speaker's circle (7 units), and never one from someone they blocked or muted.
+Plain Postgres has no Realtime, so locally nothing is sent and `relay_to` lists who
+may receive it, for the local BroadcastChannel transport; it is always null where
+Realtime exists (it would tell a speaker who blocked them).
+
+Kept: the newest 20 bubbles per instance, and none older than an hour, in
+`lounge_messages`, as report context only; nothing reads them back to people. A
+zone report from someone holding a live ticket stores this copy of their
+instance's last 20 bubbles instead of what the client sends, so it can't be
+invented (it keeps the target's bubbles even after the reporter blocked them; the
+owner alone reads reports). Without a live ticket the client's copy is stored as
+before.
 
 ## The table directory and listing
 
@@ -152,8 +197,9 @@ All moderator-only (403 "Only a lounge moderator can do that."), 60 a minute:
 ## Stored data
 
 `lounge_tickets` (one row per person, minutes long), `lounge_bans` (scope `zone`
-or `room`, shared with room bans), `lounge_blocks`, `lounge_reports` and
-`rooms.listed_at`. Every table has RLS, no policy and no grant to `anon` or
+or `room`, shared with room bans), `lounge_blocks`, `lounge_reports`,
+`lounge_messages` (at most 20 bubbles per instance, at most an hour old; report
+context only) and `rooms.listed_at`. Every table has RLS, no policy and no grant to `anon` or
 `authenticated`; `scripts/cloud_preview.py migrate` enforces that. The channel
 policy reads tickets only through `games.lounge_ticket_holder(text)`, a
 SECURITY DEFINER function with an empty search path that answers true or false
@@ -167,21 +213,29 @@ message text, names or ids): `games.lounge.enter zone=…`,
 `games.lounge.refused zone=… reason=closed|banned|no-profile`,
 `games.lounge.kick zone=… removed=…`, `games.lounge.ban zone=… timed=…`,
 `games.lounge.unban zone=…`, `games.lounge.report place=zone|room reason=…`, and
-from rooms `games.room.removed during_match=… seat=none|bot|end banned=…`.
+from rooms `games.room.removed during_match=… seat=none|bot|end banned=…` and
+`games.room.unbanned`. Chat bubbles are not logged at all.
 
-## Web follow-up (phase 2)
+## The web client
 
-The web proxy forwards only allowlisted routes
-(`apps/web/src/app/api/backend/[...path]/route.ts`, `isBackendRoute`); add these
-routes there, and strict parsers at the client boundary, when the lounge page
-lands. The generated wire types already include them.
+`/lounge` (`apps/web/src/features/lounge/world/`, `docs/LOUNGE.md`) uses every
+route above through the web proxy's allowlist
+(`apps/web/src/lib/backend-routes.ts`) and strict zod parsers in
+`packages/api-client/src/lounge.ts`.
+
+Local development only: `POST /v1/dev/session?linked=true` (404 outside local
+development, like the plain dev session) mints a non-guest session, so local
+browser checks can list a room and send a report.
 
 ## Tests
 
-`tests/test_lounge_rules.py` (backend group: registry, flag modes, input
-bounds), `tests/test_lounge_rooms.py` (multiplayer group: flag modes over HTTP,
-instances and capacity, expiry, renew and leave, kicks and bans, listing and the
-directory, blocks, reports, rate limits, log lines),
+`tests/test_lounge_rules.py` (backend group: registry, copy filling, flag modes,
+input bounds, chat text rules), `tests/test_lounge_rooms.py` (multiplayer group:
+flag modes over HTTP, filling copies and capacity, expiry, renew and leave, kicks
+and bans, listing and the directory, who is here, chat delivery around blocks,
+chat rules and limits, the inbox broadcast, the bounded buffer and zone report
+context, blocks, reports, rate limits, log lines),
 `tests/test_lounge_realtime_policy.py` and `tests/test_migrations.py`
-(migrations group: the ticket check with a stand-in `auth.uid()`, the Realtime
-policy where Realtime exists, privacy, downgrade and upgrade).
+(migrations group: the ticket and inbox check with a stand-in `auth.uid()`, the
+Realtime policy where Realtime exists, privacy, both migrations' downgrade and
+upgrade).

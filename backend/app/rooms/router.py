@@ -30,6 +30,7 @@ from app.rooms.schemas import (
     ProgressView,
     QuickPlay,
     Ready,
+    RoomBanList,
     RoomInviteInput,
     RoomLookup,
     RoomSettings,
@@ -281,3 +282,13 @@ def kick(
     ban: bool = False,
 ) -> RoomView:
     return svc.remove_member(actor, room_id, user_id, ban)
+
+
+@router.get("/rooms/{room_id}/bans", response_model=RoomBanList)
+def bans(room_id: str, actor: Actor, svc: Service) -> RoomBanList:
+    return svc.bans(actor, room_id)
+
+
+@router.delete("/rooms/{room_id}/bans/{user_id}", response_model=RoomBanList)
+def unban(room_id: str, user_id: str, actor: Actor, svc: Service) -> RoomBanList:
+    return svc.unban(actor, room_id, user_id)

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 
 from sqlalchemy import delete, func, or_, select, text
 from sqlalchemy.orm import aliased
@@ -8,6 +9,7 @@ from sqlalchemy.orm import aliased
 from app.models import (
     LoungeBan,
     LoungeBlock,
+    LoungeMessage,
     LoungeReport,
     LoungeTicket,
     Member,
@@ -75,6 +77,69 @@ class LoungeRepository(Repository):
             {"channel": channel, "kind": kind, "member": user_id},
         )
 
+    def instance_people(self, channel: str, now: float) -> list[Profile]:
+        """Everyone holding a live ticket for exactly this zone instance."""
+        return list(self.session.scalars(
+            select(Profile)
+            .join(LoungeTicket, LoungeTicket.user_id == Profile.id)
+            .where(LoungeTicket.topic == channel, LoungeTicket.expires_at > now)
+            .order_by(LoungeTicket.created_at, Profile.id)
+        ).all())
+
+    def realtime(self) -> bool:
+        """Whether this database can broadcast (Supabase); plain Postgres cannot."""
+        return bool(self.session.scalar(
+            text("SELECT to_regprocedure('realtime.send(jsonb,text,text,boolean)') IS NOT NULL")
+        ))
+
+    def broadcast(self, topics: list[str], event: str, payload: dict) -> None:
+        """Send one private broadcast to each topic, in one statement. Needs Realtime."""
+        if not topics:
+            return
+        self.session.execute(
+            text(
+                "SELECT realtime.send(CAST(:payload AS jsonb), :event, channel, true) "
+                "FROM unnest(CAST(:topics AS text[])) AS channel"
+            ),
+            {"payload": json.dumps(payload), "event": event, "topics": topics},
+        )
+
+    # Chat bubbles kept for report context
+    def save_message(self, message: LoungeMessage, keep: int, oldest: float) -> None:
+        """Store a bubble, then drop all but the newest `keep` on its topic and any older
+        than `oldest` anywhere."""
+        self.session.add(message)
+        self.session.flush()
+        newest = (
+            select(LoungeMessage.id)
+            .where(LoungeMessage.topic == message.topic)
+            .order_by(LoungeMessage.sent_at.desc(), LoungeMessage.id.desc())
+            .limit(keep)
+        )
+        self.session.execute(
+            delete(LoungeMessage).where(
+                LoungeMessage.topic == message.topic, LoungeMessage.id.not_in(newest)
+            )
+        )
+        self.session.execute(delete(LoungeMessage).where(LoungeMessage.sent_at < oldest))
+
+    def last_message(self, topic: str, user_id: str) -> LoungeMessage | None:
+        return self.session.scalar(
+            select(LoungeMessage)
+            .where(LoungeMessage.topic == topic, LoungeMessage.user_id == user_id)
+            .order_by(LoungeMessage.sent_at.desc())
+            .limit(1)
+        )
+
+    def recent_messages(self, topic: str, since: float, limit: int) -> list[LoungeMessage]:
+        """The newest bubbles on a topic since `since`, oldest first."""
+        return list(reversed(self.session.scalars(
+            select(LoungeMessage)
+            .where(LoungeMessage.topic == topic, LoungeMessage.sent_at >= since)
+            .order_by(LoungeMessage.sent_at.desc(), LoungeMessage.id.desc())
+            .limit(limit)
+        ).all()))
+
     # Bans (`active_ban` and `ban` are shared with rooms)
     def banned_from(self, scope: str, user_id: str, now: float) -> set[str]:
         return set(
@@ -109,6 +174,15 @@ class LoungeRepository(Repository):
         return int(self.session.scalar(
             select(func.count()).where(LoungeBlock.blocker_id == blocker)
         ) or 0)
+
+    def block_partners(self, user_id: str) -> set[str]:
+        """Everyone this person blocked or was blocked by."""
+        rows = self.session.execute(
+            select(LoungeBlock.blocker_id, LoungeBlock.blocked_id).where(
+                or_(LoungeBlock.blocker_id == user_id, LoungeBlock.blocked_id == user_id)
+            )
+        )
+        return {blocked if blocker == user_id else blocker for blocker, blocked in rows}
 
     def delete_block(self, blocker: str, blocked: str) -> None:
         self.session.execute(

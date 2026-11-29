@@ -6,8 +6,16 @@ from pydantic import ValidationError
 from app.auth import Identity
 from app.games.registry import ENGINES
 from app.lounge.access import is_lounge_moderator, lounge_open_to
-from app.lounge.schemas import ReportInput, ZoneBanInput
-from app.lounge.zones import ZONE_CAPACITY, ZONES, topic, zone_of
+from app.lounge.schemas import ReportInput, SayInput, ZoneBanInput
+from app.lounge.zones import (
+    SOFT_CAPACITY,
+    ZONE_CAPACITY,
+    ZONES,
+    choose_instance,
+    inbox,
+    topic,
+    zone_of,
+)
 from app.settings import settings
 
 OWNER = "0b1f5a8e-3c2d-4e6f-8a9b-0c1d2e3f4a5b"
@@ -85,3 +93,29 @@ def test_report_and_ban_inputs_are_bounded():
     assert ReportInput.model_validate({**base, "user_id": FRIEND.upper()}).user_id == FRIEND
     with pytest.raises(ValidationError):
         ZoneBanInput.model_validate({"user_id": FRIEND, "minutes": 0})
+
+
+def test_newcomers_fill_the_fullest_copy_below_the_soft_cap():
+    assert SOFT_CAPACITY == 40 < ZONE_CAPACITY
+    assert choose_instance({}) == 1
+    assert choose_instance({1: 5, 2: 30}) == 2  # Livelier, not least full.
+    assert choose_instance({1: 30, 2: 30}) == 1  # A tie goes to the lowest number.
+    assert choose_instance({1: 40, 2: 39}) == 2
+    # Every copy at the soft cap (some above it, by people who already held tickets).
+    assert choose_instance({1: 40, 2: 48, 4: 40}) == 3
+    assert inbox("lounge:salon:2", OWNER) == f"lounge:salon:2:to:{OWNER}"
+
+
+def test_chat_bubbles_are_short_plain_text():
+    assert SayInput.model_validate({"body": "  Anyone   for Uno? "}).body == "Anyone for Uno?"
+    assert SayInput.model_validate({"body": "नमस्ते 👋🏽"}).body == "नमस्ते 👋🏽"
+    # Zero-width joiners stay: Indic scripts and emoji sequences need them.
+    joined = "क्‍ष 👩‍💻"
+    assert SayInput.model_validate({"body": joined}).body == joined
+    assert len(SayInput.model_validate({"body": "x" * 140}).body) == 140
+    for bad in ("x" * 141, "", "   ", "one\ntwo", "tab\there", "bell\x07", "hidden​space",
+                "flip‮it", "see https://x.y", "www.example", "visit games.com"):
+        with pytest.raises(ValidationError):
+            SayInput.model_validate({"body": bad})
+    with pytest.raises(ValidationError):
+        SayInput.model_validate({"body": "hi", "user_id": OWNER})

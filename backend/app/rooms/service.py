@@ -92,6 +92,8 @@ from app.rooms.schemas import (
     ProfileInput,
     ProgressView,
     QuickPlay,
+    RoomBanList,
+    RoomBanView,
     RoomLookup,
     RoomSettings,
     RoomSummary,
@@ -1258,6 +1260,32 @@ class RoomService:
         logging.getLogger("uvicorn.error").info(
             "games.room.removed during_match=%s seat=%s banned=%s", seat != "none", seat, ban
         )
+        return view
+
+    def _bans(self, room_id: str) -> RoomBanList:
+        return RoomBanList(bans=[
+            RoomBanView(
+                user_id=profile.id, name=profile.name, avatar=profile.avatar,
+                created_at=ban.created_at,
+            )
+            for ban, profile in self.repo.room_bans(room_id)
+        ])
+
+    def bans(self, actor: Identity, room_id: str) -> RoomBanList:
+        """The host's list of people banned from this room (bans end when it closes)."""
+        with self.session.begin():
+            self._room(room_id, actor, host=True)
+            return self._bans(room_id)
+
+    def unban(self, actor: Identity, room_id: str, target: str) -> RoomBanList:
+        """Lift a room ban. They may join again with the code; nothing else changes."""
+        self._rate(actor, "manage", 30)
+        with self.session.begin():
+            self._room(room_id, actor, lock=True, host=True)
+            lifted = self.repo.lift_ban("room", room_id, target)
+            view = self._bans(room_id)
+        if lifted:
+            logging.getLogger("uvicorn.error").info("games.room.unbanned")
         return view
 
     def _release_seat(self, room: Room, match: Match, removed: str) -> str:

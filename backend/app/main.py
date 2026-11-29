@@ -70,5 +70,6 @@ def catalogue() -> list[GameManifest]:
 
 
 @app.post("/v1/dev/session", response_model=SessionToken)
-def dev_session() -> SessionToken:
-    return SessionToken(token=development_session())
+def dev_session(linked: bool = False) -> SessionToken:
+    # Development only (404 elsewhere); `linked` mints a non-guest session.
+    return SessionToken(token=development_session(linked))

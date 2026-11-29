@@ -154,6 +154,32 @@ def test_a_banned_person_is_refused_by_every_door(client, caplog):
     assert not any("Rude" in line or rude_id in line for line in lines)
 
 
+def test_host_lists_and_lifts_room_bans(client, caplog):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    room, host, (rude, other) = table(client, "uno", 3, guests=2)
+    client.put("/v1/profile", headers=rude, json={"name": "Rude", "avatar": 2})
+    rude_id = user_of(rude)
+    bans = f"/v1/rooms/{room['id']}/bans"
+    assert client.get(bans, headers=host).json() == {"bans": []}
+    # Mid-match: a bot takes the seat and the ban keeps them out.
+    assert remove(client, host, room, rude_id, ban=True).status_code == 200
+    listed = client.get(bans, headers=host)
+    assert listed.status_code == 200
+    ((ban,),) = [listed.json()["bans"]]
+    assert (ban["user_id"], ban["name"], ban["avatar"]) == (rude_id, "Rude", 2)
+    assert join(client, rude, room["code"]).status_code == 403
+    # Host only: a member is refused, and a non-member cannot even see the room.
+    assert client.get(bans, headers=other).status_code == 403
+    assert client.delete(f"{bans}/{rude_id}", headers=other).status_code == 403
+    assert client.get(bans, headers=rude).status_code == 404
+    lifted = client.delete(f"{bans}/{rude_id}", headers=host)
+    assert lifted.status_code == 200 and lifted.json() == {"bans": []}
+    # Lifting again changes nothing; they may join with the code again.
+    assert client.delete(f"{bans}/{rude_id}", headers=host).json() == {"bans": []}
+    assert join(client, rude, room["code"]).status_code == 200
+    assert "games.room.unbanned" in [r.getMessage() for r in caplog.records]
+
+
 def finish(client, room, host):
     """Play the host's moves with the bot policy and drive bots until the match ends."""
     memory = None

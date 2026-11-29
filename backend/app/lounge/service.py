@@ -7,13 +7,13 @@ from __future__ import annotations
 
 import logging
 import time
-from itertools import count
 from uuid import uuid4
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.auth import Identity
+from app.core.plain_text import same
 from app.games.registry import ENGINES
 from app.lounge.access import is_lounge_moderator, lounge_open_to
 from app.lounge.repository import LoungeRepository
@@ -23,11 +23,15 @@ from app.lounge.schemas import (
     BlockInput,
     BlockList,
     ListingView,
+    LoungeMessageView,
+    PeopleList,
     ReportInput,
     ReportList,
     ReportMessage,
     ReportReceipt,
     ReportView,
+    SayInput,
+    SayView,
     TableList,
     TableView,
     TicketView,
@@ -38,8 +42,16 @@ from app.lounge.schemas import (
     ZoneMemberInput,
     ZoneView,
 )
-from app.lounge.zones import ZONE_CAPACITY, ZONES, Zone, topic, zone_of
-from app.models import LoungeBan, LoungeBlock, LoungeReport, LoungeTicket, Profile, Room
+from app.lounge.zones import ZONE_CAPACITY, ZONES, Zone, choose_instance, inbox, topic, zone_of
+from app.models import (
+    LoungeBan,
+    LoungeBlock,
+    LoungeMessage,
+    LoungeReport,
+    LoungeTicket,
+    Profile,
+    Room,
+)
 from app.rooms.progress import worn_frame
 from app.rooms.schemas import ProfileView
 from app.rooms.service import spend_rate
@@ -49,6 +61,12 @@ from app.rooms.service import spend_rate
 TICKET_SECONDS = 300
 RENEW_AFTER_SECONDS = 120
 MAX_BLOCKS = 500
+# Chat bubbles: at most 8 in 20 seconds, the same words not twice within a minute,
+# and the newest 20 per instance kept for an hour as report context.
+SAY_LIMIT, SAY_WINDOW = 8, 20
+REPEAT_SECONDS = 60
+BUFFER_SECONDS = 3600
+SAY_EVENT = "say"
 
 CLOSED = "The lounge isn't open to you yet."
 BANNED = "You can't enter this zone."
@@ -92,6 +110,7 @@ class LoungeService:
     def _ticket_view(ticket: LoungeTicket, profile: Profile) -> TicketView:
         return TicketView(
             zone=ticket.zone, instance=ticket.instance, topic=ticket.topic,
+            inbox=inbox(ticket.topic, ticket.user_id),
             expires_at=ticket.expires_at, renew_after=RENEW_AFTER_SECONDS,
             profile=ProfileView(
                 id=profile.id, name=profile.name, avatar=profile.avatar,
@@ -122,7 +141,7 @@ class LoungeService:
         ])
 
     def enter(self, actor: Identity, zone_id: str) -> TicketView:
-        """A ticket for the least-full instance below capacity, or a new instance.
+        """A ticket for the fullest instance below the soft cap, or a new instance.
 
         Someone who already holds a live ticket for this zone keeps their instance.
         """
@@ -144,9 +163,7 @@ class LoungeService:
             if current and current.zone == zone.id and current.expires_at > now:
                 instance = current.instance
             else:
-                counts = self.repo.instance_counts(zone.id, now, actor.id)
-                room = sorted((n, i) for i, n in counts.items() if n < ZONE_CAPACITY)
-                instance = room[0][1] if room else next(i for i in count(1) if i not in counts)
+                instance = choose_instance(self.repo.instance_counts(zone.id, now, actor.id))
             ticket = LoungeTicket(
                 user_id=actor.id, zone=zone.id, instance=instance,
                 topic=topic(zone.id, instance), expires_at=now + TICKET_SECONDS, created_at=now,
@@ -188,6 +205,86 @@ class LoungeService:
         zone = self._zone(zone_id)
         with self.session.begin():
             self.repo.delete_tickets(actor.id, zone.id)
+
+    def _live_ticket(self, actor: Identity, zone: Zone, now: float) -> LoungeTicket:
+        """The caller's unexpired ticket for this zone; inside a transaction."""
+        ticket = self.repo.ticket(actor.id)
+        if ticket is None or ticket.zone != zone.id or ticket.expires_at <= now:
+            raise HTTPException(409, EXPIRED)
+        return ticket
+
+    # Who is here, and chat
+    def people(self, actor: Identity, zone_id: str) -> PeopleList:
+        """The people in the caller's instance, as the server knows them.
+
+        Presence keys on the channel are chosen by clients, so receivers bind them to
+        this list. Anyone who shares a block with the caller is left out both ways.
+        """
+        self._rate(actor, "lounge-people", 60)
+        zone = self._zone(zone_id)
+        if not lounge_open_to(actor):
+            raise HTTPException(403, CLOSED)
+        now = time.time()
+        with self.session.begin():
+            ticket = self._live_ticket(actor, zone, now)
+            hidden = self.repo.block_partners(actor.id)
+            people = [
+                ProfileView(
+                    id=profile.id, name=profile.name, avatar=profile.avatar,
+                    frame=worn_frame(profile.cosmetics),
+                )
+                for profile in self.repo.instance_people(ticket.topic, now)
+                if profile.id not in hidden
+            ]
+            return PeopleList(
+                zone=zone.id, instance=ticket.instance,
+                moderator=is_lounge_moderator(actor), people=people,
+            )
+
+    def say(self, actor: Identity, zone_id: str, data: SayInput) -> SayView:
+        """A chat bubble for everyone in the caller's instance who shares no block with them.
+
+        Each recipient gets it on their own inbox channel with the verified sender id;
+        the text is never broadcast where someone who blocked the speaker (or whom the
+        speaker blocked) could receive it. Receivers show it only within earshot.
+        """
+        self._rate(actor, "lounge-say", SAY_LIMIT, SAY_WINDOW)
+        zone = self._zone(zone_id)
+        if not lounge_open_to(actor):
+            raise self._refused(zone.id, "closed", CLOSED)
+        now = time.time()
+        with self.session.begin():
+            ticket = self._live_ticket(actor, zone, now)
+            if self.repo.active_ban("zone", zone.id, actor.id, now):
+                raise self._refused(zone.id, "banned", BANNED)
+            last = self.repo.last_message(ticket.topic, actor.id)
+            if last and now - last.sent_at < REPEAT_SECONDS and same(last.body, data.body):
+                raise HTTPException(409, "You just said that.")
+            message = LoungeMessage(
+                id=str(uuid4()), topic=ticket.topic, user_id=actor.id, body=data.body,
+                sent_at=now,
+            )
+            self.repo.save_message(message, REPORT_MESSAGES, now - BUFFER_SECONDS)
+            hidden = self.repo.block_partners(actor.id)
+            recipients = [
+                profile.id for profile in self.repo.instance_people(ticket.topic, now)
+                if profile.id != actor.id and profile.id not in hidden
+            ]
+            view = LoungeMessageView(
+                id=message.id, zone=zone.id, instance=ticket.instance, user_id=actor.id,
+                body=message.body, sent_at=now,
+            )
+            relay: list[str] | None = None
+            if self.repo.realtime():
+                self.repo.broadcast(
+                    [inbox(ticket.topic, person) for person in recipients], SAY_EVENT,
+                    {"id": view.id, "userId": view.user_id, "body": view.body,
+                     "sentAt": view.sent_at},
+                )
+            else:
+                # Plain Postgres has no Realtime: the local transport relays it.
+                relay = recipients
+        return SayView(message=view, relay_to=relay)
 
     # The table directory
     def tables(self, actor: Identity, zone_id: str) -> TableList:
@@ -299,8 +396,7 @@ class LoungeService:
             if self.repo.profile(data.user_id) is None:
                 raise HTTPException(404, "No player found.")
             if data.zone is not None:
-                self._zone(data.zone)
-                context = [message.model_dump() for message in data.messages]
+                context = self._zone_context(actor, self._zone(data.zone), data)
             else:
                 assert data.room_id is not None
                 context = self._room_context(actor, data.room_id, data.user_id)
@@ -317,6 +413,22 @@ class LoungeService:
             "zone" if data.zone is not None else "room", data.reason,
         )
         return receipt
+
+    def _zone_context(self, actor: Identity, zone: Zone, data: ReportInput) -> list[dict]:
+        """The server's own recent bubbles in the reporter's instance, so a report made
+        from the lounge cannot be invented. It goes to the owner only, so it keeps the
+        target's earlier bubbles even after the reporter blocked them. Without a live
+        ticket (they already left) the reporter's own copy is kept, as before."""
+        now = time.time()
+        ticket = self.repo.ticket(actor.id)
+        if ticket is None or ticket.zone != zone.id or ticket.expires_at <= now:
+            return [message.model_dump() for message in data.messages]
+        return [
+            {"user_id": message.user_id, "body": message.body, "sent_at": message.sent_at}
+            for message in self.repo.recent_messages(
+                ticket.topic, now - BUFFER_SECONDS, REPORT_MESSAGES
+            )
+        ]
 
     def _room_context(self, actor: Identity, room_id: str, target: str) -> list[dict]:
         """The room's own last text messages, so a room report cannot be invented."""

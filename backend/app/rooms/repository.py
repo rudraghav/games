@@ -328,6 +328,27 @@ class Repository:
             )
         )
 
+    def room_bans(self, room_id: str) -> list[tuple[LoungeBan, Profile]]:
+        """Everyone banned from this room, oldest ban first, with their profile."""
+        return [
+            (ban, profile)
+            for ban, profile in self.session.execute(
+                select(LoungeBan, Profile)
+                .join(Profile, Profile.id == LoungeBan.user_id)
+                .where(LoungeBan.scope == "room", LoungeBan.scope_id == room_id)
+                .order_by(LoungeBan.created_at, LoungeBan.user_id)
+            )
+        ]
+
+    def lift_ban(self, scope: str, scope_id: str, user_id: str) -> bool:
+        removed = self.session.execute(
+            delete(LoungeBan)
+            .where(LoungeBan.scope == scope, LoungeBan.scope_id == scope_id,
+                   LoungeBan.user_id == user_id)
+            .returning(LoungeBan.id)
+        ).first()
+        return removed is not None
+
     def rate(self, key: str, seconds: int) -> int:
         window = int(time.time()) // seconds
         key = hashlib.sha256(key.encode()).hexdigest()

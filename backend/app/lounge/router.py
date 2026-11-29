@@ -10,9 +10,12 @@ from app.lounge.schemas import (
     BlockList,
     ListingInput,
     ListingView,
+    PeopleList,
     ReportInput,
     ReportList,
     ReportReceipt,
+    SayInput,
+    SayView,
     TableList,
     TicketView,
     ZoneBanInput,
@@ -54,6 +57,16 @@ def renew(zone: str, actor: Actor, svc: Service) -> TicketView:
 def leave(zone: str, actor: Actor, svc: Service) -> Response:
     svc.leave(actor, zone)
     return Response(status_code=204)
+
+
+@router.get("/lounge/zones/{zone}/people", response_model=PeopleList)
+def people(zone: str, actor: Actor, svc: Service) -> PeopleList:
+    return svc.people(actor, zone)
+
+
+@router.post("/lounge/zones/{zone}/say", response_model=SayView)
+def say(zone: str, data: SayInput, actor: Actor, svc: Service) -> SayView:
+    return svc.say(actor, zone, data)
 
 
 @router.get("/lounge/zones/{zone}/tables", response_model=TableList)

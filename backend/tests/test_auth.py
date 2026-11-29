@@ -32,6 +32,7 @@ def test_local_identity_is_rejected_outside_explicit_local_development(
 ):
     token = auth.development_session()
     assert auth.identity(f"Bearer {token}").anonymous
+    assert not auth.identity(f"Bearer {auth.development_session(linked=True)}").anonymous
     if condition == "hosted":
         monkeypatch.setenv("VERCEL", "1")
     elif condition == "preview":
@@ -44,9 +45,10 @@ def test_local_identity_is_rejected_outside_explicit_local_development(
             raise jwt.InvalidAlgorithmError("A hosted identity requires an asymmetric key.")
 
     monkeypatch.setattr(auth, "jwks_client", lambda: RejectLocalKey())
-    with pytest.raises(HTTPException) as mint:
-        auth.development_session()
-    assert mint.value.status_code == 404
+    for linked in (False, True):
+        with pytest.raises(HTTPException) as mint:
+            auth.development_session(linked)
+        assert mint.value.status_code == 404
     with pytest.raises(HTTPException) as verify:
         auth.identity(f"Bearer {token}")
     assert verify.value.status_code == 401

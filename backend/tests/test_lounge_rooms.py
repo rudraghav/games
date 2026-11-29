@@ -1,5 +1,5 @@
 """The lounge over HTTP: the flag, tickets and instances, the table directory,
-blocks, reports and zone moderation."""
+who is here, chat bubbles, blocks, reports and zone moderation."""
 
 import logging
 import time
@@ -12,7 +12,7 @@ from sqlalchemy import delete, select, update
 from app.db import sessions
 from app.lounge.service import LoungeService
 from app.main import app
-from app.models import LoungeBan, LoungeReport, LoungeTicket, Room
+from app.models import LoungeBan, LoungeMessage, LoungeReport, LoungeTicket, Room
 from app.rooms.service import RoomService
 from app.settings import settings
 
@@ -25,7 +25,7 @@ def client():
     require_isolated()
     # Each test starts with an empty lounge in this disposable database.
     with sessions()() as db, db.begin():
-        for model in (LoungeTicket, LoungeBan, LoungeReport):
+        for model in (LoungeTicket, LoungeBan, LoungeReport, LoungeMessage):
             db.execute(delete(model))
         db.execute(update(Room).values(listed_at=None))
     with TestClient(app) as client:
@@ -98,30 +98,34 @@ def test_flag_modes_gate_entry(client, flag):
     assert client.post(ZONES + "/attic/enter", headers=stranger).status_code == 404
 
 
-def test_enter_assigns_the_least_full_instance_below_capacity(client, flag, unlimited, monkeypatch):
-    monkeypatch.setattr("app.lounge.service.ZONE_CAPACITY", 2)
+def test_enter_fills_the_fullest_copy_below_the_soft_cap(client, flag, unlimited, monkeypatch):
+    monkeypatch.setattr("app.lounge.zones.SOFT_CAPACITY", 2)
     people = [visitor(client, f"P{i}") for i in range(5)]
     first = client.post(SALON + "/enter", headers=people[0]).json()
     assert first["topic"] == "lounge:salon:1" and first["instance"] == 1
+    assert first["inbox"] == f"lounge:salon:1:to:{user_of(people[0])}"
     assert 290 < first["expires_at"] - time.time() <= 300 and first["renew_after"] == 120
     assert first["profile"] == {"id": user_of(people[0]), "name": "P0", "avatar": 3, "frame": None}
     instances = [first["instance"]] + [
         client.post(SALON + "/enter", headers=h).json()["instance"] for h in people[1:4]
     ]
+    # The first copy fills to the soft cap before the second opens.
     assert instances == [1, 1, 2, 2]
     # Entering again keeps your instance; it never counts you twice.
     assert client.post(SALON + "/enter", headers=people[2]).json()["instance"] == 2
     assert salon(client, people[0])["people"] == 4
     assert client.post(SALON + "/leave", headers=people[0]).status_code == 204
     assert client.post(SALON + "/enter", headers=people[4]).json()["instance"] == 1
-    # The whole zone full: a new instance opens.
+    # Every copy at the soft cap: a new copy opens.
     late = visitor(client, "Late")
     assert client.post(SALON + "/enter", headers=late).json()["instance"] == 3
+    # Copies 1 and 2 hold two each, copy 3 one: with a higher soft cap the fullest
+    # open copy (the lowest number on a tie) wins over the emptier one.
+    monkeypatch.setattr("app.lounge.zones.SOFT_CAPACITY", 3)
+    assert client.post(SALON + "/enter", headers=visitor(client, "Fourth")).json()["instance"] == 1
     # An expired ticket frees its place.
     expire(user_of(people[1]))
-    assert salon(client, late)["people"] == 4
-    newcomer = visitor(client, "New")
-    assert client.post(SALON + "/enter", headers=newcomer).json()["instance"] == 1
+    assert salon(client, late)["people"] == 5
 
 
 def test_renew_leave_and_expiry(client, flag):
@@ -353,3 +357,134 @@ def test_lounge_writes_are_rate_limited(client, flag):
     assert sent == [201] * 9 + [429]
     with sessions()() as db:
         assert len(db.scalars(select(LoungeReport).where(LoungeReport.reporter_id == user_of(reporter))).all()) == 9
+
+
+def entered(client, headers):
+    response = client.post(SALON + "/enter", headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def say(client, headers, body):
+    return client.post(SALON + "/say", headers=headers, json={"body": body})
+
+
+def names(client, headers):
+    response = client.get(SALON + "/people", headers=headers)
+    assert response.status_code == 200, response.text
+    return [person["name"] for person in response.json()["people"]]
+
+
+def test_people_lists_the_instance_without_blocked_people(client, flag, unlimited, monkeypatch):
+    owner = visitor(client, "Owner", True)
+    flag("everyone", user_of(owner))
+    monkeypatch.setattr("app.lounge.zones.SOFT_CAPACITY", 3)
+    ada, ben, cy = visitor(client, "Ada"), visitor(client, "Ben", avatar=1), visitor(client, "Cy")
+    assert client.get(SALON + "/people", headers=ada).status_code == 409
+    for headers in (ada, ben, cy):
+        entered(client, headers)
+    assert entered(client, visitor(client, "Elsewhere"))["instance"] == 2
+    listed = client.get(SALON + "/people", headers=ada).json()
+    assert (listed["zone"], listed["instance"], listed["moderator"]) == ("salon", 1, False)
+    assert [p["name"] for p in listed["people"]] == ["Ada", "Ben", "Cy"]
+    assert listed["people"][1] == {"id": user_of(ben), "name": "Ben", "avatar": 1, "frame": None}
+    # A block hides both people from each other, whoever blocked.
+    assert client.post("/v1/lounge/blocks", headers=ada, json={"user_id": user_of(ben)}).status_code == 200
+    assert names(client, ada) == ["Ada", "Cy"]
+    assert names(client, ben) == ["Ben", "Cy"]
+    assert names(client, cy) == ["Ada", "Ben", "Cy"]
+    assert entered(client, owner)["instance"] == 2
+    assert client.get(SALON + "/people", headers=owner).json()["moderator"] is True
+    flag("off")
+    assert client.get(SALON + "/people", headers=ada).status_code == 403
+
+
+def test_say_reaches_only_people_without_a_block(client, flag, unlimited, monkeypatch):
+    monkeypatch.setattr("app.lounge.zones.SOFT_CAPACITY", 4)
+    ada, ben, cy, dee = (visitor(client, name) for name in ("Ada", "Ben", "Cy", "Dee"))
+    assert say(client, ada, "hello").status_code == 409  # No ticket yet.
+    for headers in (ada, ben, cy, dee):
+        entered(client, headers)
+    assert entered(client, visitor(client, "Far"))["instance"] == 2
+    client.post("/v1/lounge/blocks", headers=cy, json={"user_id": user_of(ada)})
+    client.post("/v1/lounge/blocks", headers=ada, json={"user_id": user_of(dee)})
+    sent = say(client, ada, "  Anyone   for Uno? ")
+    assert sent.status_code == 200, sent.text
+    message = sent.json()["message"]
+    assert (message["zone"], message["instance"], message["user_id"], message["body"]) == (
+        "salon", 1, user_of(ada), "Anyone for Uno?")
+    # Locally there is no Realtime, so the response names who may receive it: never the
+    # speaker, Cy (who blocked Ada), Dee (whom Ada blocked) or anyone in another copy.
+    assert sent.json()["relay_to"] == [user_of(ben)]
+    from_cy = say(client, cy, "hi").json()
+    assert sorted(from_cy["relay_to"]) == sorted([user_of(ben), user_of(dee)])
+
+
+def test_say_rules(client, flag):
+    ada = visitor(client, "Ada")
+    entered(client, ada)
+    for body, detail in [
+        ("x" * 141, "140 characters"),
+        ("line\nbreak", "control characters"),
+        ("see example.com", "a link"),
+        ("   ", "Write something"),
+    ]:
+        refused = say(client, ada, body)
+        assert refused.status_code == 422 and detail in refused.text, (body, refused.text)
+    assert say(client, ada, "x" * 140).status_code == 200
+    assert say(client, ada, "Good game").status_code == 200
+    repeat = say(client, ada, "good   GAME")
+    assert repeat.status_code == 409 and repeat.json()["detail"] == "You just said that."
+    with sessions()() as db, db.begin():
+        db.execute(update(LoungeMessage).values(sent_at=LoungeMessage.sent_at - 61))
+    assert say(client, ada, "Good game").status_code == 200
+    # Eight bubbles in 20 seconds (a refused repeat counts too); the next waits.
+    codes = [say(client, ada, f"line {i}").status_code for i in range(10)]
+    assert codes[:4] == [200] * 4 and 429 in codes
+    flag("off")
+    assert say(client, visitor(client, "Late"), "hi").status_code == 403
+
+
+def test_say_broadcasts_to_each_inbox_where_realtime_exists(client, flag, unlimited, monkeypatch):
+    sent: list[tuple[list[str], str, dict]] = []
+    monkeypatch.setattr("app.lounge.repository.LoungeRepository.realtime", lambda self: True)
+    monkeypatch.setattr(
+        "app.lounge.repository.LoungeRepository.broadcast",
+        lambda self, topics, event, payload: sent.append((topics, event, payload)),
+    )
+    ada, ben = visitor(client, "Ada"), visitor(client, "Ben")
+    ticket_ada, ticket_ben = entered(client, ada), entered(client, ben)
+    response = say(client, ada, "Hi Ben").json()
+    assert response["relay_to"] is None
+    ((topics, event, payload),) = sent
+    assert topics == [ticket_ben["inbox"]] and event == "say"
+    assert ticket_ada["inbox"] not in topics
+    assert payload == {"id": response["message"]["id"], "userId": user_of(ada), "body": "Hi Ben",
+                       "sentAt": response["message"]["sent_at"]}
+
+
+def test_chat_buffer_is_bounded_and_feeds_zone_reports(client, flag, unlimited):
+    reporter, target = visitor(client, "Reporter", True), visitor(client, "Target")
+    entered(client, reporter)
+    entered(client, target)
+    for i in range(25):
+        assert say(client, target, f"rude {i}").status_code == 200
+    with sessions()() as db:
+        kept = db.scalars(select(LoungeMessage.body).order_by(LoungeMessage.sent_at)).all()
+    assert kept == [f"rude {i}" for i in range(5, 25)]
+    # A report from inside the zone keeps the server's copy, not what the client sends,
+    # even after the reporter blocked the target.
+    client.post("/v1/lounge/blocks", headers=reporter, json={"user_id": user_of(target)})
+    sent = report(client, reporter, user_id=user_of(target), zone="salon",
+                  messages=[{"user_id": user_of(target), "body": "invented", "sent_at": 1.0}])
+    assert sent.status_code == 201
+    with sessions()() as db:
+        saved = db.get(LoungeReport, sent.json()["id"])
+        assert [m["body"] for m in saved.context] == [f"rude {i}" for i in range(5, 25)]
+        assert {m["user_id"] for m in saved.context} == {user_of(target)}
+    # Nothing older than an hour is kept anywhere.
+    with sessions()() as db, db.begin():
+        db.execute(update(LoungeMessage).values(sent_at=time.time() - 3700))
+    assert say(client, target, "fresh").status_code == 200
+    with sessions()() as db:
+        assert db.scalars(select(LoungeMessage.body)).all() == ["fresh"]

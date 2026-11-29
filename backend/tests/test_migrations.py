@@ -16,7 +16,7 @@ def test_all_private_tables_have_rls_and_no_public_grants():
             FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
             WHERE n.nspname='games' AND c.relkind='r'""")
         ).all()
-        assert len(tables) == 13
+        assert len(tables) == 14
         assert all(rls for _, rls in tables)
         assert not session.execute(
             text("""SELECT 1 FROM information_schema.table_privileges
@@ -61,7 +61,7 @@ def test_member_adult_confirmation_downgrades_and_upgrades():
     assert nullable == "YES"
 
 
-LOUNGE_TABLES = {"lounge_tickets", "lounge_bans", "lounge_blocks", "lounge_reports"}
+LOUNGE_TABLES = {"lounge_tickets", "lounge_bans", "lounge_blocks", "lounge_reports", "lounge_messages"}
 
 
 def _games_tables() -> set[str]:
@@ -134,3 +134,34 @@ def test_lounge_migration_downgrades_and_upgrades():
         alembic("upgrade", "head")
     assert LOUNGE_TABLES <= _games_tables() and "listed_at" in _room_columns()
     assert {"lounge_ticket_holder", "notify_lounge"} <= _functions()
+
+
+def _ticket_holder() -> str:
+    with sessions()() as session:
+        return session.execute(
+            text("SELECT pg_get_functiondef('games.lounge_ticket_holder(text)'::regprocedure)")
+        ).scalar_one()
+
+
+def test_lounge_chat_migration_downgrades_and_upgrades():
+    """d7a41c9e5b20 adds the bounded chat buffer and admits each ticket holder's own
+    inbox topic; its downgrade removes the table and restores the exact-topic check."""
+    require_isolated()
+    backend = Path(__file__).resolve().parents[1]
+
+    def alembic(*args: str) -> None:
+        subprocess.run([sys.executable, "-m", "alembic", *args], cwd=backend, check=True)
+
+    assert "':to:'" in _ticket_holder() and "lounge_messages" in _games_tables()
+    alembic("downgrade", "c2055535c88c")
+    try:
+        assert "lounge_messages" not in _games_tables()
+        assert LOUNGE_TABLES - {"lounge_messages"} <= _games_tables()
+        holder = _ticket_holder()
+        assert "':to:'" not in holder and "t.topic = channel" in holder
+    finally:
+        alembic("upgrade", "head")
+    assert "lounge_messages" in _games_tables() and "':to:'" in _ticket_holder()
+    with sessions()() as session:
+        assert session.scalar(text("""SELECT has_function_privilege('public',
+            'games.lounge_ticket_holder(text)', 'EXECUTE')""")) is False

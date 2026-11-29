@@ -56,7 +56,9 @@ def identity(authorization: str | None = Header(default=None)) -> Identity:
         raise HTTPException(401, "Your session expired. Please reconnect.") from error
 
 
-def development_session() -> str:
+def development_session(linked: bool = False) -> str:
+    """A local session token. `linked` stands in for a Google-linked account, so local
+    checks can cover what guests may not do (listing a room, reporting)."""
     config = settings()
     if not config.dev_auth_enabled or config.app_env != "development" or os.environ.get("VERCEL"):
         raise HTTPException(404, "Not found.")
@@ -66,7 +68,7 @@ def development_session() -> str:
             "aud": "games-dev",
             "iss": "games-local",
             "exp": int(time.time()) + 86400 * 7,
-            "is_anonymous": True,
+            "is_anonymous": not linked,
         },
         config.app_secret,
         algorithm="HS256",

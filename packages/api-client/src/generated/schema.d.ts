@@ -672,6 +672,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rooms/{room_id}/bans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bans */
+        get: operations["bans_v1_rooms__room_id__bans_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rooms/{room_id}/bans/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unban */
+        delete: operations["unban_v1_rooms__room_id__bans__user_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/lounge/zones": {
         parameters: {
             query?: never;
@@ -734,6 +768,40 @@ export interface paths {
         put?: never;
         /** Leave */
         post: operations["leave_v1_lounge_zones__zone__leave_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lounge/zones/{zone}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** People */
+        get: operations["people_v1_lounge_zones__zone__people_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lounge/zones/{zone}/say": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Say */
+        post: operations["say_v1_lounge_zones__zone__say_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1566,6 +1634,24 @@ export interface components {
             /** Zone */
             zone: string | null;
         };
+        /**
+         * LoungeMessageView
+         * @description A chat bubble, with the sender the server verified.
+         */
+        LoungeMessageView: {
+            /** Id */
+            id: string;
+            /** Zone */
+            zone: string;
+            /** Instance */
+            instance: number;
+            /** User Id */
+            user_id: string;
+            /** Body */
+            body: string;
+            /** Sent At */
+            sent_at: number;
+        };
         /** MatchSummary */
         MatchSummary: {
             /** Id */
@@ -1677,6 +1763,24 @@ export interface components {
             name: string;
             /** Avatar */
             avatar: number;
+        };
+        /**
+         * PeopleList
+         * @description Who holds a live ticket for the caller's zone instance, as the server knows them.
+         *
+         *     Receivers show a presence entry only when its key is here, with these names and
+         *     avatars, never the ones a client claims. People who share a block with the
+         *     caller (either way) are left out.
+         */
+        PeopleList: {
+            /** Zone */
+            zone: string;
+            /** Instance */
+            instance: number;
+            /** Moderator */
+            moderator: boolean;
+            /** People */
+            people: components["schemas"]["ProfileView"][];
         };
         /**
          * PlayerHit
@@ -2039,6 +2143,25 @@ export interface components {
             /** Goal */
             goal: number;
         };
+        /** RoomBanList */
+        RoomBanList: {
+            /** Bans */
+            bans: components["schemas"]["RoomBanView"][];
+        };
+        /**
+         * RoomBanView
+         * @description Someone the host banned from this room. Shown to the host only.
+         */
+        RoomBanView: {
+            /** User Id */
+            user_id: string;
+            /** Name */
+            name: string;
+            /** Avatar */
+            avatar: number;
+            /** Created At */
+            created_at: number;
+        };
         /** RoomInviteInput */
         RoomInviteInput: {
             /** Username */
@@ -2206,6 +2329,17 @@ export interface components {
             /** Can Resume */
             can_resume: boolean;
         };
+        /** SayInput */
+        SayInput: {
+            /** Body */
+            body: string;
+        };
+        /** SayView */
+        SayView: {
+            message: components["schemas"]["LoungeMessageView"];
+            /** Relay To */
+            relay_to?: string[] | null;
+        };
         /**
          * ScreenView
          * @description A room for a shared screen (a TV or laptop everyone can see).
@@ -2348,6 +2482,8 @@ export interface components {
             instance: number;
             /** Topic */
             topic: string;
+            /** Inbox */
+            inbox: string;
             /** Expires At */
             expires_at: number;
             /** Renew After */
@@ -3858,6 +3994,73 @@ export interface operations {
             };
         };
     };
+    bans_v1_rooms__room_id__bans_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomBanList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unban_v1_rooms__room_id__bans__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                room_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomBanList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     zones_v1_lounge_zones_get: {
         parameters: {
             query?: never;
@@ -3974,6 +4177,76 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    people_v1_lounge_zones__zone__people_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                zone: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeopleList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    say_v1_lounge_zones__zone__say_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                zone: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SayInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SayView"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -4369,7 +4642,9 @@ export interface operations {
     };
     dev_session_v1_dev_session_post: {
         parameters: {
-            query?: never;
+            query?: {
+                linked?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4383,6 +4658,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionToken"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

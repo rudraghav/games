@@ -177,7 +177,14 @@ and could rejoin with the same code. Rules (`RoomService.remove_member`,
   "You can't join this room." from `POST /v1/rooms/join` with the six-digit code,
   an older code or the invite token, so also from `/r/<code>` (whose lookup
   already answers only members) and from `POST /v1/invitations/{id}/accept`.
-  Inviting them is 409 "That player can't join this room." There is no unban yet.
+  Inviting them is 409 "That player can't join this room."
+- `GET /v1/rooms/{id}/bans` (host only: 403 for other members, 404 for anyone
+  else) returns `{bans: [{user_id, name, avatar, created_at}]}`, oldest first.
+  `DELETE /v1/rooms/{id}/bans/{user_id}` lifts one (host only, the `manage` limit)
+  and returns the same list; lifting a ban that isn't there changes nothing. A
+  lifted person may join again with the code; they are not put back in a seat.
+  Logged as `games.room.unbanned`. The web host tools (the room's Options panel,
+  `features/room/RoomPeople.tsx`) show both.
 - Logged as `games.room.removed during_match=… seat=none|bot|end banned=…`, with
   no names or ids.
 

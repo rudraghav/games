@@ -2452,6 +2452,125 @@
         }
       }
     },
+    "/v1/rooms/{room_id}/bans": {
+      "get": {
+        "summary": "Bans",
+        "operationId": "bans_v1_rooms__room_id__bans_get",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomBanList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rooms/{room_id}/bans/{user_id}": {
+      "delete": {
+        "summary": "Unban",
+        "operationId": "unban_v1_rooms__room_id__bans__user_id__delete",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "User Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomBanList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/lounge/zones": {
       "get": {
         "summary": "Zones",
@@ -2642,6 +2761,126 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/lounge/zones/{zone}/people": {
+      "get": {
+        "summary": "People",
+        "operationId": "people_v1_lounge_zones__zone__people_get",
+        "parameters": [
+          {
+            "name": "zone",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Zone"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/lounge/zones/{zone}/say": {
+      "post": {
+        "summary": "Say",
+        "operationId": "say_v1_lounge_zones__zone__say_post",
+        "parameters": [
+          {
+            "name": "zone",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Zone"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SayInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SayView"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -3262,6 +3501,18 @@
       "post": {
         "summary": "Dev Session",
         "operationId": "dev_session_v1_dev_session_post",
+        "parameters": [
+          {
+            "name": "linked",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Linked"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -3269,6 +3520,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SessionToken"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -4938,6 +5199,45 @@
         ],
         "title": "ListingView"
       },
+      "LoungeMessageView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "instance": {
+            "type": "integer",
+            "title": "Instance"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "sent_at": {
+            "type": "number",
+            "title": "Sent At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "zone",
+          "instance",
+          "user_id",
+          "body",
+          "sent_at"
+        ],
+        "title": "LoungeMessageView",
+        "description": "A chat bubble, with the sender the server verified."
+      },
       "MatchSummary": {
         "properties": {
           "id": {
@@ -5246,6 +5546,38 @@
         ],
         "title": "PendingInviteView",
         "description": "Someone invited to this room by username who has not answered yet."
+      },
+      "PeopleList": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "instance": {
+            "type": "integer",
+            "title": "Instance"
+          },
+          "moderator": {
+            "type": "boolean",
+            "title": "Moderator"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileView"
+            },
+            "type": "array",
+            "title": "People"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zone",
+          "instance",
+          "moderator",
+          "people"
+        ],
+        "title": "PeopleList",
+        "description": "Who holds a live ticket for the caller's zone instance, as the server knows them.\n\nReceivers show a presence entry only when its key is here, with these names and\navatars, never the ones a client claims. People who share a block with the\ncaller (either way) are left out."
       },
       "PlayerHit": {
         "properties": {
@@ -6275,6 +6607,51 @@
         "title": "RewardView",
         "description": "A cosmetic earned by playing. `locked` until its requirement is met, then\n`available` to redeem, then `redeemed` and free to wear."
       },
+      "RoomBanList": {
+        "properties": {
+          "bans": {
+            "items": {
+              "$ref": "#/components/schemas/RoomBanView"
+            },
+            "type": "array",
+            "title": "Bans"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bans"
+        ],
+        "title": "RoomBanList"
+      },
+      "RoomBanView": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "avatar": {
+            "type": "integer",
+            "title": "Avatar"
+          },
+          "created_at": {
+            "type": "number",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name",
+          "avatar",
+          "created_at"
+        ],
+        "title": "RoomBanView",
+        "description": "Someone the host banned from this room. Shown to the host only."
+      },
       "RoomInviteInput": {
         "properties": {
           "username": {
@@ -6730,6 +7107,48 @@
         "title": "SavedReadingView",
         "description": "One participant's saved spread, independent of the room's current match."
       },
+      "SayInput": {
+        "properties": {
+          "body": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Body"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "body"
+        ],
+        "title": "SayInput"
+      },
+      "SayView": {
+        "properties": {
+          "message": {
+            "$ref": "#/components/schemas/LoungeMessageView"
+          },
+          "relay_to": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relay To"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "SayView"
+      },
       "ScreenView": {
         "properties": {
           "id": {
@@ -7092,6 +7511,10 @@
             "type": "string",
             "title": "Topic"
           },
+          "inbox": {
+            "type": "string",
+            "title": "Inbox"
+          },
           "expires_at": {
             "type": "number",
             "title": "Expires At"
@@ -7109,6 +7532,7 @@
           "zone",
           "instance",
           "topic",
+          "inbox",
           "expires_at",
           "renew_after",
           "profile"
