@@ -3,7 +3,7 @@ import { useId, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { X } from 'lucide-react';
 import { Avatar, Button, Modal } from '@games/ui';
-import { reportReasons, type ReportReason } from '@games/api-client';
+import { reportReasons, type ReportReason } from '@games/api-client/lounge-access';
 import { gamePath } from '@/shared/game-paths';
 import { banChoices, NOTE_LIMIT, reasonLabels, reportAccess, type BanChoice } from './model/moderation';
 import type { ListedRoom } from './model/scene-spec';

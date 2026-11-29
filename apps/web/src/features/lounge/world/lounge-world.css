@@ -47,15 +47,18 @@
     background: var(--color-surface-muted);
   }
   .lounge-title {
+    flex: 1 1 auto;
     min-width: 0;
   }
   .lounge-title h1 {
     margin: 0;
+    overflow: hidden;
     font-family: var(--font-display);
     font-size: 20px;
     font-weight: 500;
     line-height: 1.15;
     white-space: nowrap;
+    text-overflow: ellipsis;
   }
   .lounge-title p {
     margin: 2px 0 0;
@@ -668,6 +671,20 @@
     }
     .lounge-title h1 {
       font-size: 18px;
+    }
+    .lounge-bar {
+      gap: var(--space-1);
+    }
+    .lounge-bar-actions {
+      gap: var(--space-1);
+    }
+  }
+  @media (max-width: 359px) {
+    .lounge-bar {
+      padding-inline: var(--space-3);
+    }
+    .lounge-title h1 {
+      font-size: 16px;
     }
     .lounge-bar-actions .button {
       padding-inline: var(--space-3);

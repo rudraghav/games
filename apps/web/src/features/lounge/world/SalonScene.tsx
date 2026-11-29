@@ -44,6 +44,7 @@ import {
   FIELD_OF_VIEW,
   clampZoom,
   distanceFor,
+  levelBlend,
   levelOf,
   safeCentreTarget,
   zoomAround,
@@ -490,11 +491,19 @@ class SalonRenderer {
     const centre = safeCentreTarget(this.size, controls.insets.current, at, this.ppu);
     const pan = controls.pan.current;
     const { bounds } = world.zone;
-    return new Vector3(
-      Math.max(bounds.minX - 2, Math.min(bounds.maxX + 2, centre.x + pan.x)),
-      0,
-      Math.max(bounds.minZ - 2, Math.min(bounds.maxZ + 2, centre.z + pan.z)),
+    const near = {
+      x: Math.max(bounds.minX - 2, Math.min(bounds.maxX + 2, centre.x + pan.x)),
+      z: Math.max(bounds.minZ - 2, Math.min(bounds.maxZ + 2, centre.z + pan.z)),
+    };
+    // Zoomed out the view is the map: the whole zone, centred in the safe area.
+    const whole = safeCentreTarget(
+      this.size,
+      controls.insets.current,
+      { x: (bounds.minX + bounds.maxX) / 2, z: (bounds.minZ + bounds.maxZ) / 2 },
+      this.ppu,
     );
+    const k = this.props.reducedMotion ? (levelOf(this.ppu) === 'far' ? 0 : 1) : levelBlend(this.ppu).room;
+    return new Vector3(whole.x + (near.x - whole.x) * k, 0, whole.z + (near.z - whole.z) * k);
   }
 
   frameCamera() {
@@ -711,6 +720,8 @@ class SalonRenderer {
         const place = places.get(tag.id);
         const element = overlay.tags.get(tag.id);
         if (!place || !element) continue;
+        // Nothing but your own tag sits under the chips, the chat or the zoom controls.
+        if (tag.priority !== 0 && !this.clear(place.x, place.y + 12, 26)) continue;
         boxes.push({ id: tag.id, x: place.x, y: place.y + 12, width: element.offsetWidth || 72, height: 26, priority: tag.priority });
       } else if (tag.kind === 'table') {
         const spotId = tag.id.slice(6);
@@ -723,6 +734,7 @@ class SalonRenderer {
         if (element.textContent !== text) element.textContent = text;
         if ((element.dataset.busy === 'true') !== table.busy) element.dataset.busy = table.busy ? 'true' : 'false';
         element.dataset.level = spec.level;
+        if (!this.clear(at.x, at.y, 30)) continue;
         boxes.push({ id: tag.id, x: at.x, y: at.y, width: element.offsetWidth || 120, height: 30, priority: tag.priority });
         places.set(tag.id, { x: at.x, y: at.y - 15, top: at.y, z: 5 });
       }
@@ -772,6 +784,12 @@ class SalonRenderer {
       write(`cluster:${index}`, element, at?.x ?? 0, (at?.y ?? 0) - 24, show, 60);
     });
     this.drawEdgeChip(spec);
+  }
+
+  /** Whether a label centred here stays clear of the dock (bottom) and the zoom controls (right). */
+  private clear(x: number, y: number, height: number) {
+    const inset = this.props.controls.insets.current;
+    return y + height / 2 <= this.size.height - inset.bottom && x <= this.size.width - inset.right + 20;
   }
 
   /** Someone near you but off screen: a chip on the side they are on. */

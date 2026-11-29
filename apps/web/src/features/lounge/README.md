@@ -253,3 +253,30 @@ shows it (exactly four seats). At 30–60 minutes it is not in Quick with bots, 
 four seats it is not in Two players. Aliases: "29", "twenty nine", "trick",
 "trick taking", "Indian card games", "partnership", "bidding", "trump". Its cover is
 `shared/TwentyNineArtwork.tsx`: a fanned J, 9 and A of spades on a carpet corner.
+
+## The live lounge (`world/`)
+
+The home page above is the "lounge and catalogue". The live lounge, a shared 3D room
+people walk around in, lives in `world/` and is served at `/lounge` (docs/LOUNGE.md). It
+loads lazily and client-only from `LoungeEntry`, so none of it is in the home page's
+bundle; the home page and the room only carry an entry link from `shared/lounge-access.ts`
+(shown while `GET /v1/lounge/zones` admits the player). Quick join reuses `GameLibrary`.
+
+- `model/`: pure, unit-tested parts with no rendering inside (`lounge-model.test.tsx`):
+  the salon and its snap anchors (`layout`), A* and sliding collision (`navigation`), the
+  scene descriptor (`scene-spec`), the seat magnet (`magnet`), walking feel, repulsion, the
+  joystick and look-ahead (`motion`), haptic triggers (`haptics`), zoom levels and framing
+  (`camera`), presence throttling, interpolation and admission (`presence`), staying in a
+  zone (`session-rules`), the frame governor and the moderation dialogs' mapping; and the
+  dev-only demo crowd (`walkers`, `random`).
+- `lounge-world.ts`: what the lounge knows (you, the people the server confirmed, bubbles,
+  mute and block, listed rooms), ticked by the frame loop.
+- `transport.ts`: `PresenceChannel` on Supabase Realtime (hosted) or BroadcastChannel
+  (local, tests). `lounge-session.ts`: enter, renew, refresh, reconnect and leave.
+- `SalonScene.tsx`: the three.js renderer, reading only the scene descriptor.
+- `LoungeApp.tsx`, `panels.tsx`, `Minimap.tsx`, `overlay.tsx`: the interface.
+- `media-transport.ts`: the voice and video seam for the LiveKit phase (a stub).
+
+Browser checks: `tests/browser/lounge.spec.ts` (two or more people, the local transport
+bridged between browser contexts) and `tests/browser/lounge-performance.spec.ts`
+(`GAMES_LOUNGE_PERF=1`). Budgets: `node scripts/check_lounge_budget.mjs` after `pnpm build`.

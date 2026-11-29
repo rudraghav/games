@@ -1,0 +1,225 @@
+import { z } from 'zod';
+import createClient from 'openapi-fetch';
+import type { components, paths } from './generated/schema';
+import { unwrap } from './index';
+import { inbox, mapPerson, person, topic, userId, zoneId, type ReportInput } from './lounge';
+
+type Wire = components['schemas'];
+
+/**
+ * The live lounge's own API client: tickets, who is here, listed tables, chat, blocks,
+ * reports and zone moderation. A separate entry (`@games/api-client/lounge`) so only
+ * `/lounge` loads these parsers; the shared client keeps the few calls other pages make
+ * (whether the lounge is open, listing a room, room bans).
+ */
+export function mapTicket(wire: Wire['TicketView']) {
+  const ticket = z
+    .object({
+      zone: zoneId,
+      instance: z.number().int().positive(),
+      topic,
+      inbox,
+      expires_at: z.number().finite(),
+      renew_after: z.number().int().positive(),
+      profile: person,
+    })
+    .parse(wire);
+  return {
+    zone: ticket.zone,
+    instance: ticket.instance,
+    topic: ticket.topic,
+    inbox: ticket.inbox,
+    expiresAt: ticket.expires_at,
+    renewAfter: ticket.renew_after,
+    profile: mapPerson(ticket.profile),
+  };
+}
+export type LoungeTicket = ReturnType<typeof mapTicket>;
+
+export function mapPeople(wire: Wire['PeopleList']) {
+  const list = z
+    .object({
+      zone: zoneId,
+      instance: z.number().int().positive(),
+      moderator: z.boolean(),
+      people: z.array(person).max(60),
+    })
+    .parse(wire);
+  return {
+    zone: list.zone,
+    instance: list.instance,
+    moderator: list.moderator,
+    people: list.people.map(mapPerson),
+  };
+}
+export type LoungePeople = ReturnType<typeof mapPeople>;
+
+export function mapTables(wire: Wire['TableList']) {
+  return z
+    .object({
+      zone: zoneId,
+      tables: z.array(
+        z.object({
+          code: z.string().regex(/^\d{6}$/),
+          name: z.string().min(1),
+          game_id: z.string().min(1),
+          seats_taken: z.number().int().nonnegative(),
+          seats_total: z.number().int().positive(),
+          status: z.enum(['open', 'playing']),
+          host_name: z.string(),
+          listed_at: z.number().finite(),
+        }),
+      ),
+    })
+    .parse(wire)
+    .tables.map((table) => ({
+      code: table.code,
+      name: table.name,
+      gameId: table.game_id,
+      seatsTaken: Math.min(table.seats_taken, table.seats_total),
+      seatsTotal: table.seats_total,
+      status: table.status,
+      hostName: table.host_name,
+      listedAt: table.listed_at,
+    }));
+}
+export type LoungeTable = ReturnType<typeof mapTables>[number];
+
+const message = z.object({
+  id: z.string().uuid(),
+  zone: zoneId,
+  instance: z.number().int().positive(),
+  user_id: userId,
+  body: z.string().min(1).max(140),
+  sent_at: z.number().finite(),
+});
+
+export function mapSay(wire: Wire['SayView']) {
+  const said = z
+    .object({ message, relay_to: z.array(userId).max(60).nullish() })
+    .parse(wire);
+  return {
+    message: {
+      id: said.message.id,
+      userId: said.message.user_id,
+      body: said.message.body,
+      sentAt: said.message.sent_at,
+    },
+    relayTo: said.relay_to ?? null,
+  };
+}
+export type LoungeMessage = ReturnType<typeof mapSay>['message'];
+
+/** A bubble as it arrives on someone's inbox (`say` broadcast). */
+export const inboxMessage = z.object({
+  id: z.string().uuid(),
+  userId,
+  body: z.string().min(1).max(140),
+  sentAt: z.number().finite(),
+});
+
+export function mapBlocks(wire: Wire['BlockList']) {
+  return z
+    .object({
+      blocks: z.array(
+        z.object({
+          user_id: userId,
+          name: z.string(),
+          avatar: z.number().int(),
+          created_at: z.number(),
+        }),
+      ),
+    })
+    .parse(wire)
+    .blocks.map((block) => ({ userId: block.user_id, name: block.name }));
+}
+
+
+export {
+  reportReasons,
+  type LoungePerson,
+  type LoungeZone,
+  type ReportReason,
+  type ReportInput,
+} from './lounge';
+
+export function createLoungeApi(accessToken?: () => Promise<string | null>) {
+  const client = createClient<paths>({ baseUrl: '/api/backend', credentials: 'same-origin' });
+  client.use({
+    async onRequest({ request }) {
+      const token = await accessToken?.();
+      if (token) request.headers.set('Authorization', `Bearer ${token}`);
+      return request;
+    },
+  });
+  const zone = (name: string) => ({ params: { path: { zone: name } } });
+  return {
+    async enterZone(name: string) {
+      return mapTicket(unwrap(await client.POST('/v1/lounge/zones/{zone}/enter', zone(name))));
+    },
+    async renewZone(name: string) {
+      return mapTicket(unwrap(await client.POST('/v1/lounge/zones/{zone}/renew', zone(name))));
+    },
+    async leaveZone(name: string) {
+      await client.POST('/v1/lounge/zones/{zone}/leave', zone(name));
+    },
+    async zonePeople(name: string) {
+      return mapPeople(unwrap(await client.GET('/v1/lounge/zones/{zone}/people', zone(name))));
+    },
+    async zoneTables(name: string) {
+      return mapTables(unwrap(await client.GET('/v1/lounge/zones/{zone}/tables', zone(name))));
+    },
+    async say(name: string, body: string) {
+      return mapSay(
+        unwrap(await client.POST('/v1/lounge/zones/{zone}/say', { ...zone(name), body: { body } })),
+      );
+    },
+    async blocks() {
+      return mapBlocks(unwrap(await client.GET('/v1/lounge/blocks')));
+    },
+    async block(user: string) {
+      return mapBlocks(unwrap(await client.POST('/v1/lounge/blocks', { body: { user_id: user } })));
+    },
+    async unblock(user: string) {
+      return mapBlocks(
+        unwrap(
+          await client.DELETE('/v1/lounge/blocks/{user_id}', { params: { path: { user_id: user } } }),
+        ),
+      );
+    },
+    async report(input: ReportInput) {
+      return unwrap(
+        await client.POST('/v1/lounge/reports', {
+          body: {
+            user_id: input.userId,
+            ...(input.zone ? { zone: input.zone } : {}),
+            ...(input.roomId ? { room_id: input.roomId } : {}),
+            reason: input.reason,
+            note: input.note,
+            messages: (input.messages ?? []).slice(-20).map((message) => ({
+              user_id: message.userId,
+              body: message.body.slice(0, 300),
+              sent_at: message.sentAt,
+            })),
+          },
+        }),
+      );
+    },
+    /** Moderators only: remove someone from the zone (they may come back). */
+    async kickFromZone(name: string, user: string) {
+      return unwrap(
+        await client.POST('/v1/lounge/zones/{zone}/kick', { ...zone(name), body: { user_id: user } }),
+      );
+    },
+    /** Moderators only: ban someone from the zone, for `minutes` or until lifted. */
+    async banFromZone(name: string, user: string, minutes: number | null, reason?: string) {
+      return unwrap(
+        await client.POST('/v1/lounge/zones/{zone}/bans', {
+          ...zone(name),
+          body: { user_id: user, ...(minutes ? { minutes } : {}), ...(reason ? { reason } : {}) },
+        }),
+      );
+    },
+  };
+}
+export type LoungeApi = ReturnType<typeof createLoungeApi>;

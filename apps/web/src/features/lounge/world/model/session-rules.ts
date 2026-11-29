@@ -1,4 +1,4 @@
-import type { LoungePerson } from '@games/api-client';
+import type { LoungePerson } from '@games/api-client/lounge-access';
 
 /**
  * Pure rules for staying in a zone: who to show, when to renew the pass, what a refusal means,

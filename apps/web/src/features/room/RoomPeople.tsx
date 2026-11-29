@@ -4,8 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Avatar, Button, Modal } from '@games/ui';
 import type { Room } from '@games/api-client';
 import { gameById } from '@games/api-client/catalog';
-import { api } from '@/lib/session';
-import { removalEffect } from '@/shared/lounge-access';
+import { loungeAccess, removalEffect } from '@/shared/lounge-access';
 import { keys } from '@/shared/query-keys';
 
 /**
@@ -28,7 +27,7 @@ export function RoomPeople({
   const [target, setTarget] = useState<string | null>(null);
   const [ban, setBan] = useState(false);
   const banId = useId();
-  const bans = useQuery({ queryKey: keys.roomBans(room.id), queryFn: () => api.roomBans(room.id) });
+  const bans = useQuery({ queryKey: keys.roomBans(room.id), queryFn: async () => (await loungeAccess()).roomBans(room.id) });
   const people = room.members.filter((member) => !member.isBot && member.id !== selfId);
   const chosen = people.find((member) => member.id === target) ?? null;
   const game = gameById(room.gameId);
@@ -80,7 +79,7 @@ export function RoomPeople({
                   onClick={async () => {
                     setUnbanning(entry.userId);
                     try {
-                      cache.setQueryData(keys.roomBans(room.id), await api.unbanFromRoom(room.id, entry.userId));
+                      cache.setQueryData(keys.roomBans(room.id), await (await loungeAccess()).unbanFromRoom(room.id, entry.userId));
                     } finally {
                       setUnbanning(null);
                     }

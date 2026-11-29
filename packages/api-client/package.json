@@ -7,6 +7,8 @@
     ".": "./src/index.ts",
     "./catalog": "./src/catalog.ts",
     "./mappers": "./src/mappers.ts",
+    "./lounge": "./src/lounge-api.ts",
+    "./lounge-access": "./src/lounge.ts",
     "./wire": "./src/generated/schema.d.ts",
     "./characters": "./src/tarot-characters.ts",
     "./card-guide": "./src/tarot-card-guide.ts"

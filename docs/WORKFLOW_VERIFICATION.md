@@ -49,7 +49,11 @@ verification remain separate claims.
 ## Games-specific runner
 
 The existing frontend/backend/contracts/migrations/multiplayer/browser/load
-groups remain defined in `scripts/verify.py`. `tooling` runs the existing import
+groups remain defined in `scripts/verify.py`. `frontend` ends with
+`scripts/check_lounge_budget.mjs` on the build it just made: the lounge's lazy chunk at most
+260 KB gzip, no lounge or three.js code in any other route's first load, no route growing
+past `scripts/lounge-budget-baseline.json` beyond its allowance, and lounge textures at most
+1 MB. `tooling` runs the existing import
 boundary check, portable ownership/report tests and the offline release-helper
 tests (`scripts/tests/test_release.py`). The default now selects
 tooling; use explicit groups or `--all` for the full product suite. Each command

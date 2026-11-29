@@ -1,6 +1,8 @@
 'use client';
-import { ApiError, type LoungePeople, type LoungeTable, type LoungeTicket } from '@games/api-client';
-import { api, supabase } from '@/lib/session';
+import { ApiError } from '@games/api-client';
+import type { LoungePeople, LoungeTable, LoungeTicket } from '@games/api-client/lounge';
+import { loungeApi } from './lounge-api';
+import { supabase } from '@/lib/session';
 import type { PresenceChannel, PresenceEvent, PresenceState } from './model/presence';
 import {
   PEOPLE_DEBOUNCE_MS,
@@ -71,16 +73,16 @@ export class LoungeSession {
     window.removeEventListener('online', this.onOnline);
     await this.closeChannel();
     // Best effort; the ticket expires on its own within five minutes anyway.
-    await api.leaveZone(this.zone).catch(() => undefined);
+    await loungeApi.leaveZone(this.zone).catch(() => undefined);
   }
 
   /** The page is closing: tell the server without waiting (the pass also lapses by itself). */
   leaveQuietly() {
-    void api.leaveZone(this.zone).catch(() => undefined);
+    void loungeApi.leaveZone(this.zone).catch(() => undefined);
   }
 
   async say(body: string) {
-    const said = await api.say(this.zone, body);
+    const said = await loungeApi.say(this.zone, body);
     if (said.relayTo) this.presence?.relay(said.message, said.relayTo);
     return said.message;
   }
@@ -99,7 +101,7 @@ export class LoungeSession {
   async refreshTables() {
     if (this.stopped) return;
     try {
-      this.handlers.tables(await api.zoneTables(this.zone));
+      this.handlers.tables(await loungeApi.zoneTables(this.zone));
     } catch {
       // The next interval tries again; the map keeps the last known seats.
     }
@@ -114,7 +116,7 @@ export class LoungeSession {
     }
     this.lastPeopleAt = now;
     try {
-      const people = await api.zonePeople(this.zone);
+      const people = await loungeApi.zonePeople(this.zone);
       this.peopleIds = people.people;
       this.handlers.people(people);
     } catch (error) {
@@ -147,7 +149,7 @@ export class LoungeSession {
     this.handlers.status(this.ticket ? 'reconnecting' : 'entering');
     let ticket: LoungeTicket;
     try {
-      ticket = await api.enterZone(this.zone);
+      ticket = await loungeApi.enterZone(this.zone);
     } catch (error) {
       if (!this.stopped) this.handleRefusal(error, true);
       return;
@@ -196,7 +198,7 @@ export class LoungeSession {
   private async renew() {
     if (this.stopped) return;
     try {
-      const ticket = await api.renewZone(this.zone);
+      const ticket = await loungeApi.renewZone(this.zone);
       this.ticket = ticket;
       this.handlers.ticket(ticket);
       this.scheduleRenew();

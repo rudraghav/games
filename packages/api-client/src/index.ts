@@ -19,30 +19,6 @@ import {
 import type { AstrologyInput } from './astrology';
 import { mapSantaLinks, mapSantaReveal } from './secret-santa-details';
 import { mapProgress } from './progress';
-import {
-  mapBlocks,
-  mapListing,
-  mapPeople,
-  mapRoomBans,
-  mapSay,
-  mapTables,
-  mapTicket,
-  mapZones,
-  type ReportInput,
-} from './lounge';
-export {
-  inboxMessage,
-  reportReasons,
-  type LoungePerson,
-  type LoungePeople,
-  type LoungeZone,
-  type LoungeTicket,
-  type LoungeTable,
-  type LoungeMessage,
-  type ReportReason,
-  type ReportInput,
-  type RoomBan,
-} from './lounge';
 export type {
   Room,
   Match,
@@ -174,7 +150,8 @@ function validationMessage(error: unknown) {
   const message = parsed.data.detail.find((item) => item.msg.startsWith(prefix))?.msg;
   return message ? message.slice(prefix.length).slice(0, 200) : null;
 }
-function unwrap<T>({
+/** Internal: a response's data, or an `ApiError` in the server's words. */
+export function unwrap<T>({
   data,
   error,
   response,
@@ -497,127 +474,6 @@ export function createApi(accessToken?: () => Promise<string | null>) {
             params: { path: { room_id: id, user_id: userId }, query: ban ? { ban } : {} },
           }),
         ),
-      );
-    },
-    /** The host's list of people banned from this room. */
-    async roomBans(id: string) {
-      return mapRoomBans(unwrap(await client.GET('/v1/rooms/{room_id}/bans', { params: params(id) })));
-    },
-    async unbanFromRoom(id: string, userId: string) {
-      return mapRoomBans(
-        unwrap(
-          await client.DELETE('/v1/rooms/{room_id}/bans/{user_id}', {
-            params: { path: { room_id: id, user_id: userId } },
-          }),
-        ),
-      );
-    },
-    /** List or unlist a room in the lounge's table directory (host, Google-linked). */
-    async setListing(id: string, listed: boolean) {
-      return mapListing(
-        unwrap(
-          await client.POST('/v1/rooms/{room_id}/listing', {
-            params: params(id),
-            body: { listed },
-          }),
-        ),
-      );
-    },
-    async loungeZones() {
-      return mapZones(unwrap(await client.GET('/v1/lounge/zones')));
-    },
-    async enterZone(zone: string) {
-      return mapTicket(
-        unwrap(await client.POST('/v1/lounge/zones/{zone}/enter', { params: { path: { zone } } })),
-      );
-    },
-    async renewZone(zone: string) {
-      return mapTicket(
-        unwrap(await client.POST('/v1/lounge/zones/{zone}/renew', { params: { path: { zone } } })),
-      );
-    },
-    async leaveZone(zone: string) {
-      const { response } = await client.POST('/v1/lounge/zones/{zone}/leave', {
-        params: { path: { zone } },
-      });
-      if (!response.ok && response.status !== 204)
-        throw new ApiError(response.status, 'We could not leave the lounge.');
-    },
-    async zonePeople(zone: string) {
-      return mapPeople(
-        unwrap(await client.GET('/v1/lounge/zones/{zone}/people', { params: { path: { zone } } })),
-      );
-    },
-    async zoneTables(zone: string) {
-      return mapTables(
-        unwrap(await client.GET('/v1/lounge/zones/{zone}/tables', { params: { path: { zone } } })),
-      );
-    },
-    async say(zone: string, body: string) {
-      return mapSay(
-        unwrap(
-          await client.POST('/v1/lounge/zones/{zone}/say', {
-            params: { path: { zone } },
-            body: { body },
-          }),
-        ),
-      );
-    },
-    async blocks() {
-      return mapBlocks(unwrap(await client.GET('/v1/lounge/blocks')));
-    },
-    async block(userId: string) {
-      return mapBlocks(
-        unwrap(await client.POST('/v1/lounge/blocks', { body: { user_id: userId } })),
-      );
-    },
-    async unblock(userId: string) {
-      return mapBlocks(
-        unwrap(
-          await client.DELETE('/v1/lounge/blocks/{user_id}', {
-            params: { path: { user_id: userId } },
-          }),
-        ),
-      );
-    },
-    async report(input: ReportInput) {
-      return unwrap(
-        await client.POST('/v1/lounge/reports', {
-          body: {
-            user_id: input.userId,
-            ...(input.zone ? { zone: input.zone } : {}),
-            ...(input.roomId ? { room_id: input.roomId } : {}),
-            reason: input.reason,
-            note: input.note,
-            messages: (input.messages ?? []).slice(-20).map((message) => ({
-              user_id: message.userId,
-              body: message.body.slice(0, 300),
-              sent_at: message.sentAt,
-            })),
-          },
-        }),
-      );
-    },
-    /** Moderators only: remove someone from the zone (they may come back). */
-    async kickFromZone(zone: string, userId: string) {
-      return unwrap(
-        await client.POST('/v1/lounge/zones/{zone}/kick', {
-          params: { path: { zone } },
-          body: { user_id: userId },
-        }),
-      );
-    },
-    /** Moderators only: ban someone from the zone, for `minutes` or until lifted. */
-    async banFromZone(zone: string, userId: string, minutes: number | null, reason?: string) {
-      return unwrap(
-        await client.POST('/v1/lounge/zones/{zone}/bans', {
-          params: { path: { zone } },
-          body: {
-            user_id: userId,
-            ...(minutes ? { minutes } : {}),
-            ...(reason ? { reason } : {}),
-          },
-        }),
       );
     },
     async addBots(id: string, count = 1, level?: BotLevel, name?: string) {

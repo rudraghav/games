@@ -1,4 +1,4 @@
-import type { ReportReason } from '@games/api-client';
+import type { ReportReason } from '@games/api-client/lounge-access';
 
 /**
  * The moderation dialogs and the listing toggle as data: what each choice says and what it

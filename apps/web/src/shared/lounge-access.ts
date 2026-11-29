@@ -1,6 +1,7 @@
 'use client';
 import { useQuery } from '@tanstack/react-query';
-import { passiveApi } from '@/lib/session';
+import type { createLoungeAccessApi } from '@games/api-client/lounge-access';
+import { passiveToken, sessionToken } from '@/lib/session';
 import { keys } from './query-keys';
 
 /**
@@ -13,13 +14,30 @@ import { keys } from './query-keys';
 export function useLoungeOpen(enabled: boolean) {
   const zones = useQuery({
     queryKey: keys.loungeZones,
-    queryFn: () => passiveApi.loungeZones(),
+    // Never creates a guest: only a player this browser already knows is asked.
+    queryFn: async () => (await client('passive')).loungeZones(),
     enabled,
     staleTime: 60000,
     retry: false,
   });
   return Boolean(zones.data?.some((zone) => zone.mayEnter));
 }
+
+type LoungeAccess = ReturnType<typeof createLoungeAccessApi>;
+const clients = new Map<string, Promise<LoungeAccess>>();
+function client(kind: 'session' | 'passive') {
+  let found = clients.get(kind);
+  if (!found) {
+    // Loaded on demand, so pages that show a lounge link carry none of its code up front.
+    found = import('@games/api-client/lounge-access').then((module) =>
+      module.createLoungeAccessApi(kind === 'session' ? sessionToken : passiveToken),
+    );
+    clients.set(kind, found);
+  }
+  return found;
+}
+/** The lounge calls other pages make (the flag, listing, room bans), with the usual session. */
+export const loungeAccess = () => client('session');
 
 /** The lounge's one route. */
 export const LOUNGE_PATH = '/lounge';

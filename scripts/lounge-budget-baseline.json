@@ -1,0 +1,26 @@
+{
+  "note": "First-load JavaScript per route, gzip bytes, from scripts/check_lounge_budget.mjs --update.",
+  "routes": {
+    "/": 386843,
+    "/_global-error": 131851,
+    "/_not-found": 189766,
+    "/design": 521488,
+    "/design/deal": 310180,
+    "/design/midgame": 665505,
+    "/games/[gameId]": 401442,
+    "/games/[gameId]/play/[id]": 559205,
+    "/games/[gameId]/results/[matchId]": 364991,
+    "/games/[gameId]/rooms/[id]": 559205,
+    "/games/[gameId]/rooms/[id]/screen": 501600,
+    "/games/tarot/play/[id]": 559205,
+    "/games/tarot/readings/[matchId]": 1370975,
+    "/join/[token]": 368162,
+    "/privacy": 352933,
+    "/profile": 368235,
+    "/r/[code]": 368405,
+    "/readings/[matchId]": 1370975,
+    "/rewards": 357365,
+    "/rooms/[id]": 559205,
+    "/santa/[token]": 354735
+  }
+}

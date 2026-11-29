@@ -11,7 +11,9 @@ ROOT = Path(__file__).resolve().parents[1]
 PYTHON = str(ROOT / "backend/.venv/bin/python")
 GROUPS = {
     "frontend": ("Types, lint, UI/contract tests and production build", [
-        ["pnpm", "type-check"], ["pnpm", "lint"], ["pnpm", "test"], ["pnpm", "build"]]),
+        ["pnpm", "type-check"], ["pnpm", "lint"], ["pnpm", "test"], ["pnpm", "build"],
+        # The lounge's chunk, other routes' first load and textures, from that build.
+        ["node", "scripts/check_lounge_budget.mjs"]]),
     "backend": ("Python lint/types and deterministic engine tests", [
         [PYTHON, "-m", "ruff", "check", "backend/app", "backend/tests"],
         [PYTHON, "-m", "mypy", "--config-file", "backend/pyproject.toml", "backend/app"],

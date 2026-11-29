@@ -30,12 +30,18 @@ export async function ensureSession() {
   }
 }
 
-export const api = createApi(async () => {
+/** The signed-in session's access token (creating a guest session first, as `api` does). */
+export async function sessionToken() {
   await ensureSession();
   return supabase ? (await supabase.auth.getSession()).data.session?.access_token || null : null;
-});
+}
+
+export const api = createApi(sessionToken);
+
+/** An existing session's token, or none: never creates a guest. */
+export async function passiveToken() {
+  return supabase ? (await supabase.auth.getSession()).data.session?.access_token || null : null;
+}
 
 // Public discovery may read an existing identity, but must never create a guest.
-export const passiveApi = createApi(async () =>
-  supabase ? (await supabase.auth.getSession()).data.session?.access_token || null : null,
-);
+export const passiveApi = createApi(passiveToken);

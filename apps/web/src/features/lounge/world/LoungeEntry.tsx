@@ -3,7 +3,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Wordmark } from '@games/ui';
-import { api } from '@/lib/session';
+import { loungeAccess } from '@/shared/lounge-access';
 import { keys } from '@/shared/query-keys';
 
 /**
@@ -29,7 +29,7 @@ function demoCount() {
 }
 
 export function LoungeEntry() {
-  const zones = useQuery({ queryKey: keys.loungeZones, queryFn: () => api.loungeZones(), retry: 1, staleTime: 0 });
+  const zones = useQuery({ queryKey: keys.loungeZones, queryFn: async () => (await loungeAccess()).loungeZones(), retry: 1, staleTime: 0 });
   if (zones.isPending)
     return (
       <p className="page-width lounge-opening" role="status">
@@ -52,7 +52,7 @@ export function LoungeEntry() {
   if (!zones.data.some((zone) => zone.id === 'salon' && zone.mayEnter))
     return (
       <main className="center-state lounge-closed">
-        <Link href="/">
+        <Link href="/" aria-label="Games home" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>
           <Wordmark />
         </Link>
         <h1 className="heading-md">The lounge isn’t open yet</h1>

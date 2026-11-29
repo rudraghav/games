@@ -3,7 +3,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, DoorOpen, LayoutList, Map as MapIcon, Maximize, Minus, Plus, Send, Settings, Zap } from 'lucide-react';
-import type { LoungeTable } from '@games/api-client';
+import type { LoungeTable } from '@games/api-client/lounge';
+import { loungeApi } from './lounge-api';
 import { gameById } from '@games/api-client/catalog';
 import { Avatar, Button, Modal } from '@games/ui';
 import { api } from '@/lib/session';
@@ -202,7 +203,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     window.addEventListener('pagehide', leave);
     (window as unknown as { __lounge?: unknown }).__lounge = { world, fps: [], drawCalls: 0 };
     void api.me().then((me) => setAnonymous(me.anonymous)).catch(() => undefined);
-    void api
+    void loungeApi
       .blocks()
       .then((blocks) => world.setBlocked(blocks.map((block) => block.userId)))
       .catch(() => undefined);
@@ -474,7 +475,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     setState(snapshot(world));
     setPending(true);
     try {
-      const blocks = on ? await api.block(id) : await api.unblock(id);
+      const blocks = on ? await loungeApi.block(id) : await loungeApi.unblock(id);
       world.setBlocked(blocks.map((block) => block.userId));
       void session.current?.refreshPeople(true);
     } catch {
@@ -484,7 +485,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     }
   }
 
-  async function sendReport(id: string, reason: Parameters<typeof api.report>[0]['reason'], note: string) {
+  async function sendReport(id: string, reason: Parameters<typeof loungeApi.report>[0]['reason'], note: string) {
     const built = reportRequest({ reason, note }, id, { zone: ZONE }, world.heard);
     if ('error' in built) {
       setReportState({ pending: false, error: built.error ?? null, sent: false });
@@ -492,7 +493,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     }
     setReportState({ pending: true, error: null, sent: false });
     try {
-      await api.report(built.request);
+      await loungeApi.report(built.request);
       setReportState({ pending: false, error: null, sent: true });
     } catch (error) {
       setReportState({ pending: false, error: error instanceof Error ? error.message : 'That didn’t send. Try again.', sent: false });
@@ -502,7 +503,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   async function removeFromZone(id: string) {
     setPending(true);
     try {
-      await api.kickFromZone(ZONE, id);
+      await loungeApi.kickFromZone(ZONE, id);
       world.forget(id);
       setSelection(null);
     } finally {
@@ -513,7 +514,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   async function ban(id: string, choice: Parameters<typeof banMinutes>[0], reason: string) {
     setBanState({ pending: true, error: null });
     try {
-      await api.banFromZone(ZONE, id, banMinutes(choice), reason || undefined);
+      await loungeApi.banFromZone(ZONE, id, banMinutes(choice), reason || undefined);
       world.forget(id);
       setBanFor(null);
       setSelection(null);

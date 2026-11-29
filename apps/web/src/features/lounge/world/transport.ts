@@ -1,6 +1,6 @@
 'use client';
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
-import { inboxMessage } from '@games/api-client';
+import { inboxMessage } from '@games/api-client/lounge';
 import {
   PresenceThrottle,
   parseState,

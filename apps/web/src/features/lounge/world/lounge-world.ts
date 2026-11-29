@@ -1,4 +1,4 @@
-import type { LoungePerson } from '@games/api-client';
+import type { LoungePerson } from '@games/api-client/lounge-access';
 import { anchorAt, PERSON_DIAMETER, salon, type Point, type Zone } from './model/layout';
 import { buildGrid, findPath, resolveMove, type NavGrid } from './model/navigation';
 import {

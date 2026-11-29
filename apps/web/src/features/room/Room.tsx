@@ -57,7 +57,7 @@ import {
 } from './room-tools-state';
 import { usePinnedDock } from './pinned-dock';
 import { RoomPeople } from './RoomPeople';
-import { LOUNGE_PATH, listingControl, useLoungeOpen } from '@/shared/lounge-access';
+import { LOUNGE_PATH, listingControl, loungeAccess, useLoungeOpen } from '@/shared/lounge-access';
 import './room-rules.css';
 
 /** The shortest time a failed-move note stays up once the table has moved on. */
@@ -441,7 +441,7 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
                 className="room-listing-switch"
                 onClick={() =>
                   operate(async () => {
-                    await api.setListing(id, !room.listed);
+                    await (await loungeAccess()).setListing(id, !room.listed);
                     return api.room(id);
                   })
                 }
