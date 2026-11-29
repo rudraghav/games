@@ -20,8 +20,9 @@ import {
   winningCards,
 } from './casino-guidance';
 import { holdemPublic, teenPublic } from './casino-public';
-import { livePotNames } from './casino-pots';
+import { chipFace, livePotNames } from './casino-pots';
 import { useMediaQuery } from '@/shared/use-media-query';
+import { TableDecor } from '../shared/TableDecor';
 
 type Spot = [number, number];
 // Crowded tables need distinct top, side and bottom bands, not equal ellipse angles.
@@ -238,6 +239,7 @@ export function CasinoTable(props: TableProps) {
           ref={canvas}
         >
           <div className="casino-table" data-players={players.length} data-game={match.id}>
+            <TableDecor at="ring" />
             <div className="casino-felt">
               <span className="table-watermark" aria-hidden="true">
                 g.
@@ -263,6 +265,11 @@ export function CasinoTable(props: TableProps) {
                     layout="position"
                     transition={{ layout: spring }}
                     className="pot"
+                    data-chip={chipFace(
+                      blackjack
+                        ? match.players.reduce((total, player) => total + player.bet, 0)
+                        : match.pot,
+                    )}
                     aria-label={
                       blackjack
                         ? finished
@@ -489,6 +496,7 @@ export function CasinoTable(props: TableProps) {
                     ) : player.bet > 0 ? (
                       <motion.span
                         className="seat-bet"
+                        data-chip={chipFace(player.bet)}
                         key={`bet-${player.bet}`}
                         initial={
                           event && action?.actorId === player.id && !reduced
@@ -510,7 +518,10 @@ export function CasinoTable(props: TableProps) {
                         ) : null}
                       </motion.span>
                     ) : teen?.paid && !finished && !player.folded ? (
-                      <span className="seat-bet casino-seat-paid">
+                      <span
+                        className="seat-bet casino-seat-paid"
+                        data-chip={chipFace(teen.paid[player.id] ?? 0)}
+                      >
                         <TokenArt kind="poker" />
                         {teen.paid[player.id] ?? 0} in
                       </span>

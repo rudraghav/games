@@ -33,6 +33,22 @@ Warm ivory lounge; dark ink, muted sage and terracotta accents. Cards combine
 large readable ranks/actions, documented SVG playing-card faces and original
 illustration atlases. Casino tables use
 deep pine felt, warm rails, clear seat positions, pots and compact action controls.
+The Persian salon (29 November 2026) is an opt-in table surface by game id
+(`apps/web/src/games/table-themes.ts`: 29, Teen Patti, Rummy, Bluff): the
+owner's carpet as the surface (its border as a nine-slice frame, the seamless
+field tile in the centre, so nothing stretches), a cushion under every seat
+plate, diwans and small props only on wide tables and never under cards, names,
+chips, controls or the viewer's dock, the salon's standard card faces (one mapping,
+`games/salon-deck.ts`, provided through `StandardDeckProvider`), printed chips beside
+Teen Patti amounts, and the Persian card back unless the viewer wears an earned one. Every other card table keeps the felt.
+29 is the first salon table with seats around the carpet rather than in a strip
+(`games/twenty-nine`, `twenty-nine.css`): four ivory seat plates on cushions (you at the
+bottom, your partner opposite; partners share a cushion colour and every plate names
+the side in words), a dark ink band on the carpet's head for the contract and a small
+score table, and the trick as four slots by seat. On narrow tables the other three
+seats share the top row in seating order and the trick takes the full width. Card
+points are a legend in the hand heading, not marks on the faces.
+`packages/ui/src/styles/salon-table.css`; art in `public/game-art/persian-salon-v1`.
 Property games show banks and property collections; rummy supports hand groups;
 Skyjo uses a 3×4 grid. Never shrink a full desktop table into an unreadable phone.
 
@@ -641,6 +657,31 @@ scoreboard is a plain table (rank, player, this question, points) with the
 viewer's row on a ground change, "Winner" chips at the end, and the final
 question carries an ochre "Final question · double points" chip.
 
+## Icebreakers (29 November 2026)
+
+Styles live in `packages/ui/src/styles/icebreakers.css` (loaded from
+`party-games.css`, since `theme.css` is shared); no new tokens.
+
+- **Would you rather** keeps the party table and its plum accent. The pick is two
+  steps on one screen: **Your pick** is two equal whole-button options (72px+,
+  one column at 420px and narrower), each with an A/B disc and the option's
+  words; **Which will most people pick?** is two 48px buttons "Most pick A/B".
+  A chosen button gets the tint, an inset edge and, for the side, "Your pick"
+  with a tick, so nothing rests on colour. **Pass** is secondary beside the one
+  filled **Lock in**. The dock pins only its commit bar on a short phone, so the
+  choices never cover the prompt. The reveal leads with "Most picked A (2 to 0)"
+  and the right guessers, then the split as two grounds (the majority's tinted
+  and marked "majority" in words) listing each name and guess.
+- **Two truths and a lie** is a 760px column like Quiz night. Writing is three
+  bordered fields (label, a 16px two-line textarea, error or "Saved" beside a
+  "42 / 100" counter) and a whole-option radio "This is the lie" (44px; the dot
+  fills and the field's edge turns dashed coral, and the words say it).
+  Statements in a round are 64px whole-row buttons with a numbered disc; the
+  viewer's vote reads "Your guess", the spotlight's lie "Your lie". The reveal
+  crosses out the lie with a dashed coral edge and the words "The lie", marks the
+  others "True" with a tick, and lists voters. Typed text wraps anywhere and is
+  printed as text.
+
 ## Large rooms
 
 Rooms hold up to 20 seats. With more than ten, the lobby puts Ready and Start
@@ -757,7 +798,7 @@ Market (your collection), Flip 7 (your seat and dock), Trio (the dock; the hand 
 another column), Azul (dock), the party games, Truth or Dare, The Gang (pocket cards
 and dock), 6 nimmt! (your number panel), Sea Salt & Paper (hand and docks), Boop (your
 pieces and dock), Shithead (your cards and decisions), Housie (your ticket), Liar's
-Dice (your dice and the bid builder), Bluff (hand and dock), Quiz night (Reveal now or Next, and
+Dice (your dice and the bid builder), Bluff (the hand with its heading, and the dock), 29 (the hand and the dock), Quiz night (Reveal now or Next, and
 the answers too when both fit, so they never cover the question), Roulette and Slots (the wager). Left in place on purpose: the board
 games (Four in a Row, Reversi, Checkers, Mancala), where the moves are the board itself
 and pinning it would pin the whole table; Tarot, where the deck and spread are the

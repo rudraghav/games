@@ -41,6 +41,13 @@ instruction. Pure helpers live in `bluff-view.ts` (`decisions`, `playAction`,
 `toggleCard`, `suggestedRank`, `playLine`) and are unit tested in
 `apps/web/src/tests/bluff.test.tsx`.
 
+## Persian salon
+
+Bluff is a salon table (`games/table-themes.ts`): the pile sits on the carpet,
+the seats in the strip on cushions (and on a diwan, with a lamp and tea tray at
+its ends, on wide screens), the cards wear the salon deck's faces, and the face-down pile wears the Persian
+back unless the viewer wears an earned one. See "Table themes" in `games/README.md`.
+
 ## Checks
 
 - Unit: `apps/web/src/tests/bluff.test.tsx`.

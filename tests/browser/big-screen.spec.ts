@@ -264,8 +264,13 @@ const layouts = [
   { game: 'housie', seats: 3, layout: 'housie', marker: '.screen-board li' },
   { game: 'most-likely', seats: 3, layout: 'party', marker: '.screen-question' },
   { game: 'truth-or-dare', seats: 3, layout: 'truth-or-dare', marker: '.screen-question' },
+  // The icebreakers are family party but drawn by their own layouts, chosen by game id.
+  { game: 'would-you-rather', seats: 3, layout: 'would-you-rather', marker: '.screen-question' },
+  { game: 'two-truths', seats: 3, layout: 'two-truths', marker: '.screen-question' },
   { game: 'uno', seats: 3, layout: 'generic', marker: '.screen-table' },
   { game: 'four-in-a-row', seats: 2, layout: 'generic', marker: '.screen-table' },
+  // 29: the generic layout draws its carpet (bids, trick, trump state, scores), never a hand.
+  { game: 'twenty-nine', seats: 4, layout: 'generic', marker: '.screen-table .trick-carpet' },
 ];
 
 test('each layout draws a live table with no controls and no sideways scroll', async ({ page }) => {
@@ -303,6 +308,10 @@ test('each layout draws a live table with no controls and no sideways scroll', a
     const payload = await (await requestAs(page, `rooms/${roomId}/screen`)).json();
     expect(payload.game.hand).toEqual([]);
     expect(payload.game.actions).toEqual([]);
+    if (game === 'twenty-nine') {
+      expect(payload.game.detail.concealed_trump).toBeNull();
+      await expect(screen.locator('.trick-workspace, .trick-concealed')).toHaveCount(0);
+    }
     for (const [width, height] of [
       [1280, 800],
       [1920, 1080],

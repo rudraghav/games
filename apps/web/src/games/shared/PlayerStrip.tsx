@@ -5,6 +5,7 @@ import type { Player } from '@games/api-client';
 import type { TableProps } from '../types';
 import { pendingPlayerIds } from './turn-state';
 import { distinctNames, seatName } from './seat-names';
+import { TableDecor } from './TableDecor';
 
 const plural = (count: number, unit: string) => `${count} ${unit}${count === 1 ? '' : 's'}`;
 
@@ -83,6 +84,7 @@ export function PlayerStrip({
       data-direction={direction}
       data-pinned={own >= 0 && players.length > 1}
     >
+      <TableDecor at="strip" />
       <HorizontalRail
         label="Players at the table"
         navigationLabel="players"

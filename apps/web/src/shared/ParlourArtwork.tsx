@@ -1,6 +1,7 @@
 /**
  * Original, decorative covers for the parlour games: Housie, Liar's Dice, Bluff,
- * Truth or Dare and Quiz night. Drawn with the shared colour tokens, no outside art. A
+ * Truth or Dare and Quiz night, and the icebreakers Would you rather and Two truths
+ * and a lie. Drawn with the shared colour tokens, no outside art. A
  * cover never shows a prompt, so nothing from the 18+ edition can reach a tile.
  */
 
@@ -408,6 +409,135 @@ function QuizCover() {
   );
 }
 
+/** Two signposts on one pole pointing opposite ways, lettered A and B. */
+function WouldRatherCover() {
+  return (
+    <svg viewBox="0 0 240 180" focusable="false">
+      <ellipse cx="120" cy="158" rx="92" ry="9" fill="var(--color-black)" opacity="0.12" />
+      <rect
+        x="112"
+        y="24"
+        width="14"
+        height="134"
+        rx="5"
+        fill="var(--color-card-brown)"
+        {...line}
+      />
+      {/* A points left. */}
+      <g transform="rotate(-6 80 58)">
+        <path d="M50 38h86v40h-86l-22-20z" fill="var(--color-card-yellow)" {...line} />
+        <text
+          x="70"
+          y="67"
+          textAnchor="middle"
+          fontSize="28"
+          fontWeight="700"
+          fontFamily="var(--font-heading)"
+          fill="var(--color-ink)"
+        >
+          A
+        </text>
+        <rect x="88" y="54" width="36" height="7" rx="3.5" fill="var(--color-ink)" opacity="0.35" />
+      </g>
+      {/* B points right. */}
+      <g transform="rotate(5 160 104)">
+        <path d="M104 84h86l22 20-22 20h-86z" fill="var(--color-card-orange)" {...line} />
+        <text
+          x="172"
+          y="114"
+          textAnchor="middle"
+          fontSize="28"
+          fontWeight="700"
+          fontFamily="var(--font-heading)"
+          fill="var(--color-ink)"
+        >
+          B
+        </text>
+        <rect
+          x="116"
+          y="100"
+          width="36"
+          height="7"
+          rx="3.5"
+          fill="var(--color-ink)"
+          opacity="0.35"
+        />
+      </g>
+      <text
+        x="200"
+        y="54"
+        textAnchor="middle"
+        fontSize="30"
+        fontWeight="700"
+        fontFamily="var(--font-heading)"
+        fill="var(--color-white)"
+      >
+        ?
+      </text>
+    </svg>
+  );
+}
+
+/** Three statement cards fanned out: two ticked true, the middle one crossed out as the lie. */
+function TwoTruthsCover() {
+  const cards = [
+    { x: 30, rotate: -10, lie: false },
+    { x: 88, rotate: 0, lie: true },
+    { x: 146, rotate: 10, lie: false },
+  ];
+  return (
+    <svg viewBox="0 0 240 180" focusable="false">
+      <ellipse cx="120" cy="158" rx="100" ry="9" fill="var(--color-black)" opacity="0.12" />
+      {cards.map((card, index) => (
+        <g key={index} transform={`rotate(${card.rotate} ${card.x + 32} 96)`}>
+          <rect
+            x={card.x}
+            y={card.lie ? 34 : 46}
+            width="64"
+            height="96"
+            rx="9"
+            fill={card.lie ? 'var(--color-coral-light)' : 'var(--color-white)'}
+            {...line}
+          />
+          {[0, 1, 2].map((row) => (
+            <rect
+              key={row}
+              x={card.x + 10}
+              y={(card.lie ? 50 : 62) + row * 13}
+              width={row === 2 ? 26 : 44}
+              height="6"
+              rx="3"
+              fill="var(--color-ink)"
+              opacity="0.35"
+            />
+          ))}
+          {card.lie ? (
+            <path
+              d={`M${card.x + 14} 98l36 24M${card.x + 50} 98l-36 24`}
+              fill="none"
+              stroke="var(--color-danger)"
+              strokeWidth="5"
+              strokeLinecap="round"
+            />
+          ) : (
+            <g>
+              <circle cx={card.x + 32} cy="114" r="11" fill="var(--color-sage)" />
+              <path
+                d={`M${card.x + 26} 114l4 4 8-8`}
+                fill="none"
+                stroke="var(--color-white)"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </g>
+          )}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
 export function ParlourArtwork({ gameId }: { gameId: string }) {
   return (
     <div className={`game-art game-art--parlour game-art--${gameId}`} aria-hidden="true">
@@ -419,6 +549,10 @@ export function ParlourArtwork({ gameId }: { gameId: string }) {
         <BluffCover />
       ) : gameId === 'quiz-night' ? (
         <QuizCover />
+      ) : gameId === 'would-you-rather' ? (
+        <WouldRatherCover />
+      ) : gameId === 'two-truths' ? (
+        <TwoTruthsCover />
       ) : (
         <TruthDareCover />
       )}

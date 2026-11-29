@@ -256,6 +256,47 @@ and wears the Gold frame, and a second guest sees it on the host's lobby seat
 and sees it go when it is taken off. It closes its three rooms from
 `afterEach`.
 
+`would-you-rather.spec.ts` and `two-truths.spec.ts` cover the icebreakers on
+both projects. Would you rather: three friends in three browser contexts make
+the two-step pick (side, guess, Lock in; one Pass), every room response and the
+big screen hold only the viewer's own decision until the last one, the friend's
+page shows ✓ "Decided" and nothing else, then the named split and the round
+host's Next prompt; one person plays all six rounds against two bots. Two truths
+and a lie: three friends write at once; the form shows "Write at least 3
+characters", the link rule, the length rule and "Each statement needs to be
+different" at the field with no move sent, and "Choose which statement is the
+lie" on Lock in; no other player's statements are in any DOM, room JSON or the
+screen before their round, and the lie before the reveal; the spotlight sees
+"Your round" and no vote buttons; a vote, Reveal now with one seat unvoted, the
+reveal in words, Next player; one person writes, votes and finishes against two
+bots. Set `ICEBREAKER_SHOTS=<dir>` to keep the craft-check screenshots (320/390
+on phone, 1440 on desktop). Catalogue-wide additions: drivers in
+`icebreakers-tutorial-player.ts`, terminating policies in `fullmatch-player.ts`
+(three valid statements for Two truths), `hosted.spec.ts` secrecy after one
+write and one pick, recorded continuations (pick, next prompt, a typed write, a
+vote, next) in `midgame-workspaces.spec.ts`, and both big-screen layouts in
+`big-screen.spec.ts`.
+
+`twenty-nine.spec.ts` covers 29 on both projects. One person with three bots plays
+a short match (first to ±3, ticked in Room options) to the end through the table:
+Bid 28 on the stepper (Raise the bid to its limit, the 28 line, the disabled
+Raise), a trump tapped then confirmed with only the bidder's "Your trump (hidden)",
+a tap on a dimmed card naming its reason without sending a move, one-tap legal
+play, an ask for the trump when offered, the deal summary with Deal the next hand,
+and the final table. Two friends with two bots play one deal by their own
+projections: partners or opponents named in words, the host's trump confirmed on
+the page, and at each step neither room response nor page holds the other's hand
+or the concealed trump, nor does the big screen (the revealed trump excepted).
+`TWENTY_NINE_SHOTS=<dir>` keeps the craft-check screenshots (390 and 320 on phone,
+1440 on desktop). Catalogue-wide additions: `twenty-nine-tutorial-player.ts` in
+`tutorial-depth.spec.ts`; a terminating policy in `fullmatch-player.ts` (the first
+side bids 28 and the other passes, asking for the trump whenever offered, so the
+bidders fall to −6 in about six deals); `hosted.spec.ts` passes the auction to a
+bidder who sets a trump, then checks every seat's view, page and the big screen;
+recorded continuations in `midgame-workspaces.spec.ts` (Bid, Pass, a trump tapped
+and confirmed, a one-tap play, Deal the next hand); and 29's carpet on the generic
+layout in `big-screen.spec.ts`.
+
 `quiz-night.spec.ts` covers Quiz night on both projects: two friends in two
 contexts (setup's length choice and category list, a tick without a pick and
 the projection's secrecy before a reveal, the reveal in words, Next question),
@@ -279,7 +320,7 @@ one-time "This room uses the 18+ edition. Continue?". Every test closes its
 rooms, also from `afterEach`. The catalogue-wide specs know them too: a mobile
 tutorial driver per game (`<game>-tutorial-player.ts`, wired in
 `tutorial-depth.spec.ts`), short terminating policies in `fullmatch-player.ts`,
-31 multiplayer games in `solo-bots.spec.ts`, per-seat secrecy in `hosted.spec.ts`,
+34 multiplayer games in `solo-bots.spec.ts`, per-seat secrecy in `hosted.spec.ts`,
 recorded continuations (a claim, Call liar, Call bluff and three fates) and Bluff
 card selection in `midgame-workspaces.spec.ts`, the 18+ confirmation in
 `dashboard-live.spec.ts` and the absence of 18+ text on the public page in

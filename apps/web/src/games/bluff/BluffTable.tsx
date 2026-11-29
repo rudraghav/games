@@ -161,47 +161,47 @@ export function BluffTable(props: TableProps) {
         aria-label="Your hand and decisions"
         data-viewer-pin="group"
       >
-        <div className="bluff-heading">
-          <h2>
-            Your hand <span className="bluff-count">· {cards(match.hand.length)}</span>
-          </h2>
-          {honest.length && plays.length ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={blocked}
-              onClick={() => {
-                setFull(null);
-                setDraft((old) => ({
-                  ...old,
-                  cards: honest.slice(0, limit).map((card) => card.id),
-                }));
-              }}
-            >
-              {`Choose my ${rankPlural(data.rank ?? '')} · ${honest.length}`}
-            </Button>
-          ) : null}
-        </div>
-        <div
-          className="bluff-hand"
-          data-viewer-pin="hand"
-          data-density={match.hand.length > 8 ? 'fan' : undefined}
-        >
-          {match.hand.length ? (
-            <Hand
-              cards={match.hand}
-              label="Your hand"
-              selectedIds={selected}
-              disabled={blocked || !plays.length}
-              onSelect={
-                plays.length && !blocked
-                  ? (id) => select(match.hand.find((card) => card.id === id)!)
-                  : undefined
-              }
-            />
-          ) : (
-            <p className="small muted">No cards left in your hand.</p>
-          )}
+        {/* The heading travels with the cards it names, so a pinned hand never sits
+            over its own heading. */}
+        <div className="bluff-hand-area" data-viewer-pin="hand">
+          <div className="bluff-heading">
+            <h2>
+              Your hand <span className="bluff-count">· {cards(match.hand.length)}</span>
+            </h2>
+            {honest.length && plays.length ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={blocked}
+                onClick={() => {
+                  setFull(null);
+                  setDraft((old) => ({
+                    ...old,
+                    cards: honest.slice(0, limit).map((card) => card.id),
+                  }));
+                }}
+              >
+                {`Choose my ${rankPlural(data.rank ?? '')} · ${honest.length}`}
+              </Button>
+            ) : null}
+          </div>
+          <div className="bluff-hand" data-density={match.hand.length > 8 ? 'fan' : undefined}>
+            {match.hand.length ? (
+              <Hand
+                cards={match.hand}
+                label="Your hand"
+                selectedIds={selected}
+                disabled={blocked || !plays.length}
+                onSelect={
+                  plays.length && !blocked
+                    ? (id) => select(match.hand.find((card) => card.id === id)!)
+                    : undefined
+                }
+              />
+            ) : (
+              <p className="small muted">No cards left in your hand.</p>
+            )}
+          </div>
         </div>
         {choices.length ? (
           <DecisionDock

@@ -13,8 +13,8 @@ personalized actions; nothing here infers a rule outcome.
   from the discard: the only hand card without a discard action). Each card's
   accessible name carries the same meaning, e.g. `10 ♠ (wild joker)`.
 - **`RummyDock`** is the decision dock. Draw moves stay on their piles; the dock
-  names the pile cards and offers Drop as a secondary button that opens a
-  confirmation ("Drop for 20 points?", naming the winner when only one player
+  names the pile cards and offers Drop ("Drop for 20 points", whole words, no
+  trailing ellipsis) as a secondary button that opens a confirmation ("Drop for 20 points?", naming the winner when only one player
   would remain). A winning discard has a direct, named Declare action before selection. Tapping
   the hand card still selects it for grouping or reviewing other moves. With a winning discard selected, **Declare** is the primary
   first button and Discard is secondary; otherwise Discard is primary and a
@@ -44,3 +44,16 @@ card, drop/false-declaration captions, results) and the Rummy cases in
 `card-workspaces.test.tsx`; browser coverage in `casino-explanations`,
 `crowded-card-casino`, `midgame-workspaces`, `stable-game-tables` and
 `table-usability` specs.
+
+## Persian salon
+
+Rummy is a salon table (`games/table-themes.ts`): the carpet frames the stock and
+discard column, the seats in the strip sit on cushions (and on a diwan, with a
+lamp and tea tray at its ends, on wide screens), the cards wear the salon deck's
+faces, and the stock wears the Persian back unless the viewer wears an earned one. See "Table themes" in
+`games/README.md`.
+
+Phone layout (29 November 2026): up to 700px the dock is content-sized (capped at its
+footprint, then it scrolls) with Clear selection on the instruction's row, so it has
+no blank rows; up to 420px stock, discard and the cut card share one row, so the felt
+stays short and the cut card is never under the pinned dock.

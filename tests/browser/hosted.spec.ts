@@ -212,6 +212,100 @@ test('personal cloud: all games, private views, revisions and a saved reading', 
           );
         }
       }
+      if (manifest.id === 'two-truths') {
+        // One seat has saved a statement: only that seat's own draft holds it; the others
+        // and the big screen see nobody ready, no round and no lie.
+        const room = id!;
+        const writer = started.game.current_player;
+        for (const member of (await roomAs(page, room)).members.filter((m) => m.seated)) {
+          const seat = await roomAs(players[identities.indexOf(member.id)], room);
+          const json = JSON.stringify(seat);
+          expect(seat.game!.phase).toBe('writing');
+          expect(seat.game!.detail.round).toBeNull();
+          expect(seat.game!.detail.ready).toEqual([]);
+          expect(json.includes('galactic')).toBe(member.id === writer);
+          expect(json).not.toMatch(/"(drafts|shuffles|votes|lie_position)":/);
+        }
+        const screen = await requestAs(page, `rooms/${room}/screen`);
+        expect(screen.status()).toBe(200);
+        const screenJson = JSON.stringify(await screen.json());
+        expect(screenJson.includes('galactic')).toBe(false);
+        expect(screenJson).toContain('"own":null');
+      }
+      if (manifest.id === 'would-you-rather') {
+        // One seat has locked a pick: everyone sees that it decided, nobody sees what.
+        const room = id!;
+        const decided = started.game.current_player;
+        for (const member of (await roomAs(page, room)).members.filter((m) => m.seated)) {
+          const seat = await roomAs(players[identities.indexOf(member.id)], room);
+          expect(seat.game!.phase).toBe('pick');
+          expect(seat.game!.detail.submitted).toEqual([decided]);
+          expect(seat.game!.detail.result).toBeNull();
+          expect(seat.game!.detail.own_choice === null).toBe(member.id !== decided);
+          expect(JSON.stringify(seat.game)).not.toMatch(/"(choices|predictions|picks)":/);
+        }
+        const screen = await requestAs(page, `rooms/${room}/screen`);
+        const screenGame = (await screen.json()).game;
+        expect(screenGame.detail.own_choice).toBeNull();
+        expect(screenGame.detail.result).toBeNull();
+      }
+      if (manifest.id === 'twenty-nine') {
+        // After the opening bid the others pass and the bidder sets a trump face down:
+        // each hand stays in its own seat's view, and the concealed trump is in the
+        // bidder's view and page only (not another seat, its page or the big screen).
+        const room = id!;
+        for (let step = 0; step < 4; step++) {
+          const current = await roomAs(page, room);
+          if (current.game!.phase !== 'bidding') break;
+          const seat = players[identities.indexOf(current.game!.current_player!)];
+          const own = await roomAs(seat, room);
+          const skip = own.game!.actions.find((option) => option.action.type === 'skip')!;
+          await checked(seat, `rooms/${room}/actions`, 'POST', {
+            match_id: own.match_id,
+            action_id: randomUUID(),
+            expected_version: own.match_version,
+            action: skip.action,
+          });
+        }
+        const chosen = await roomAs(page, room);
+        expect(chosen.game!.phase).toBe('trump');
+        const bidderId = chosen.game!.detail.bidder as string;
+        const bidder = players[identities.indexOf(bidderId)];
+        const own = await roomAs(bidder, room);
+        const trump = own.game!.actions.find((option) => option.action.type === 'choose_trump')!;
+        await checked(bidder, `rooms/${room}/actions`, 'POST', {
+          match_id: own.match_id,
+          action_id: randomUUID(),
+          expected_version: own.match_version,
+          action: trump.action,
+        });
+        const hidden = trump.action.card!;
+        const seated = (await roomAs(page, room)).members.filter((member) => member.seated);
+        const views = await Promise.all(
+          seated.map(async (member) => ({
+            member: member.id,
+            game: (await roomAs(players[identities.indexOf(member.id)], room)).game!,
+          })),
+        );
+        for (const view of views) {
+          const json = JSON.stringify(view.game);
+          expect(view.game.phase).toBe('playing');
+          expect(json).not.toMatch(/"(deck|hands|concealed|order)":/);
+          expect(json.includes(`"${hidden}"`)).toBe(view.member === bidderId);
+          for (const other of views.filter((item) => item.member !== view.member))
+            for (const card of other.game.hand) expect(json.includes(`"${card.id}"`)).toBe(false);
+        }
+        const screen = await requestAs(page, `rooms/${room}/screen`);
+        expect(JSON.stringify(await screen.json()).includes(`"${hidden}"`)).toBe(false);
+        for (const member of seated) {
+          const viewer = players[identities.indexOf(member.id)];
+          await viewer.reload();
+          await expect(viewer.locator('.trick-game')).toBeVisible();
+          await expect(viewer.locator('.trick-concealed')).toHaveCount(
+            member.id === bidderId ? 1 : 0,
+          );
+        }
+      }
       if (manifest.id === 'tarot') {
         for (let pick = 0; pick < 2; pick++) {
           const current = await roomAs(actor, id);

@@ -796,6 +796,11 @@
       gap: 0;
       padding: 0 10px 6px 4px;
     }
+    /* Stacked, a title row with nothing to title would sit as a blank band above the
+       hint; the hint takes the footprint's middle instead. */
+    .deal-command-title:empty {
+      display: none;
+    }
     .deal-command-primary {
       padding-left: 10px;
     }

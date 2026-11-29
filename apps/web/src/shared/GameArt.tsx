@@ -14,6 +14,7 @@ import { PartyArtwork } from './PartyArtwork';
 import { ContemporaryArtwork } from './ContemporaryArtwork';
 import { SantaArtwork } from './SantaArtwork';
 import { ParlourArtwork } from './ParlourArtwork';
+import { TwentyNineArtwork } from './TwentyNineArtwork';
 import { Flame } from 'lucide-react';
 
 function card(
@@ -67,8 +68,12 @@ export function GameArt({ game }: { game: Game }) {
   if (['the-gang', 'six-nimmt', 'sea-salt-paper', 'boop'].includes(game.id))
     return <ContemporaryArtwork gameId={game.id} />;
   if (['flip-7', 'trio', 'azul'].includes(game.id)) return <ModernArtwork gameId={game.id} />;
+  // The icebreakers are family `party` but have their own covers.
+  if (['would-you-rather', 'two-truths'].includes(game.id))
+    return <ParlourArtwork gameId={game.id} />;
   if (game.family === 'party') return <PartyArtwork gameId={game.id} />;
   if (game.family === 'organiser') return <SantaArtwork />;
+  if (game.id === 'twenty-nine') return <TwentyNineArtwork />;
   if (['housie', 'liars-dice', 'bluff', 'truth-or-dare', 'quiz-night'].includes(game.id))
     return <ParlourArtwork gameId={game.id} />;
   if (game.id === 'checkers')

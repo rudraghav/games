@@ -160,7 +160,7 @@ describe('Rummy table decisions', () => {
     expect(html).toContain('False declaration · −80');
     expect(html).toContain('Dropped · −20');
     expect(html).not.toContain('Folded');
-    expect(html).toMatch(/button--secondary[^>]*>Drop for \d+…</);
+    expect(html).toMatch(/button--secondary[^>]*>Drop for \d+ points</);
     const out = renderToStaticMarkup(
       <RummyDock
         {...dockProps(p)}

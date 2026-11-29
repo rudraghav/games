@@ -247,3 +247,111 @@ for (const game of ['quiz-night', 'housie', 'deal', 'liars-dice', 'holdem']) {
     }
   });
 }
+
+/*
+ * On a phone the pinned stack sits where it fits without hiding what it pins or what
+ * the table shows: a pinned hand keeps its heading, the dock leaves Rummy's cut card
+ * (the wild rank) visible, labels are whole, and Bluff's rank picker is never under
+ * its own Play bar. Each size reloads so the stack settles as it does when a turn starts.
+ */
+for (const game of ['rummy', 'bluff']) {
+  test(`${game} pins the viewer's moves without covering the hand's heading, the key card or a choice`, async ({
+    page,
+  }) => {
+    test.setTimeout(150000);
+    const room = await botTable(page, game);
+    try {
+      const turn = game === 'rummy' ? 'draw_stock' : 'play';
+      await expect
+        .poll(
+          async () =>
+            Boolean(
+              (await roomAs(page, room.id)).game?.actions.some(
+                (option) => option.action.type === turn,
+              ),
+            ),
+          { timeout: 90000 },
+        )
+        .toBe(true);
+      for (const size of [sizes[0], sizes[1]]) {
+        await page.setViewportSize(size);
+        await page.reload();
+        await expect(
+          page.locator('.room-table-frame [data-decision-actions], .rummy-dock'),
+        ).not.toHaveCount(0);
+        // The viewer sits first, so the first turn starts a round and names its rank.
+        if (game === 'bluff') await expect(page.locator('.bluff-rank')).toHaveCount(13);
+        await dockInView(page);
+        await fitsWidth(page);
+        const faults = await page.evaluate(() => {
+          const box = (node: Element) => node.getBoundingClientRect();
+          const shown = (node: Element) =>
+            (node as HTMLElement).checkVisibility() && box(node).height > 0;
+          const overlap = (a: DOMRect, b: DOMRect) =>
+            Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+            Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+          const pins = [...document.querySelectorAll('.room-table-frame [data-room-pin]')];
+          const under = (node: Element) =>
+            pins.some((pin) => !pin.contains(node) && overlap(box(pin), box(node)));
+          const found: string[] = [];
+          // A pinned hand's heading is pinned with it, never under it.
+          for (const pin of pins)
+            if (pin.querySelector('.playing-card'))
+              for (const heading of document.querySelectorAll(
+                '.room-table-frame :is(.bluff-heading, .hand-heading) :is(h2, h3)',
+              ))
+                if (under(heading)) found.push(`heading “${heading.textContent}” covered`);
+          // Pinned parts never sit over one another.
+          pins.forEach((pin, index) =>
+            pins
+              .slice(index + 1)
+              .filter((other) => !pin.contains(other) && !other.contains(pin))
+              .forEach((other) => {
+                if (overlap(box(pin), box(other))) found.push('pinned parts overlap');
+              }),
+          );
+          // No empty band: a pinned dock's first words or controls start at its top.
+          for (const dock of document.querySelectorAll(
+            '.room-table-frame .decision-dock[data-room-pin]',
+          )) {
+            const style = getComputedStyle(dock);
+            const top =
+              box(dock).top + parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop);
+            const first = Math.min(
+              ...[...dock.querySelectorAll('p, span, strong, button, svg')]
+                .filter((node) =>
+                  (node as HTMLElement).checkVisibility({ visibilityProperty: true }),
+                )
+                .map((node) => box(node).top),
+            );
+            if (first - top > 16) found.push(`empty band of ${Math.round(first - top)}px`);
+          }
+          // The cut card that names the wild rank stays above the dock.
+          for (const card of document.querySelectorAll('.rummy-wild-card'))
+            if (under(card)) found.push('cut card covered');
+          // Labels are whole: no clipped text and no trailing ellipsis.
+          for (const button of document.querySelectorAll(
+            '.room-table-frame [data-room-pin] button',
+          ))
+            if (
+              shown(button) &&
+              ((button as HTMLElement).scrollWidth > (button as HTMLElement).clientWidth + 1 ||
+                /…$/.test((button as HTMLElement).innerText.trim()))
+            )
+              found.push(`label “${(button as HTMLElement).innerText}” cut`);
+          // Every rank is on screen and clear of the Play bar.
+          const bar = document.querySelector('.bluff-actions');
+          for (const rank of document.querySelectorAll('.bluff-rank')) {
+            const r = box(rank);
+            if (r.top < 0 || r.bottom > innerHeight + 1 || (bar && overlap(box(bar), r)))
+              found.push(`rank ${rank.textContent} hidden`);
+          }
+          return found;
+        });
+        expect(faults, `${size.width}×${size.height}`).toEqual([]);
+      }
+    } finally {
+      await close(page, room);
+    }
+  });
+}

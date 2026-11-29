@@ -191,6 +191,20 @@ test('legal split, insurance, declaration, challenge and round-closing continuat
     // Quiz night: a lettered answer, then moving on from a reveal.
     ['quiz-night', 'answer'],
     ['quiz-night', 'next'],
+    // The icebreakers: a side and a guess locked together, a typed statement
+    // saved as its field is left, a vote for the lie and moving on.
+    ['would-you-rather', 'pick'],
+    ['would-you-rather', 'next_prompt'],
+    ['two-truths', 'write'],
+    ['two-truths', 'vote'],
+    ['two-truths', 'next'],
+    // 29: a bid at the stepper's amount, a pass, a card set aside as trump and
+    // confirmed, a one-tap card play and dealing the next hand.
+    ['twenty-nine', 'bid'],
+    ['twenty-nine', 'skip'],
+    ['twenty-nine', 'choose_trump'],
+    ['twenty-nine', 'play'],
+    ['twenty-nine', 'next_round'],
   ];
   for (const [game, action] of required) {
     const item = midgameScenarios.find(
@@ -225,6 +239,37 @@ test('legal split, insurance, declaration, challenge and round-closing continuat
     } else if (game === 'quiz-night' && action === 'answer') {
       const letter = 'ABCD'[Number(item!.next.action.choice)];
       await page.getByRole('button', { name: `${letter}. ${move.label}`, exact: true }).click();
+    } else if (game === 'would-you-rather' && action === 'pick') {
+      const [side, guess] = item!.next.action.choice!.toUpperCase().split(':');
+      await page.getByRole('button', { name: new RegExp(`^${side}: `) }).click();
+      await page.getByRole('button', { name: `Most pick ${guess}`, exact: true }).click();
+      await page.getByRole('button', { name: 'Lock in', exact: true }).click();
+    } else if (game === 'two-truths' && action === 'write') {
+      const field = page.getByRole('textbox', {
+        name: `Statement ${(item!.next.action.slot ?? 0) + 1}`,
+        exact: true,
+      });
+      await field.fill(item!.next.action.choice!);
+      await field.blur();
+    } else if (game === 'two-truths' && action === 'vote') {
+      await page
+        .getByRole('button', { name: `I think this is the lie: ${move.label}`, exact: true })
+        .click();
+    } else if (game === 'twenty-nine' && ['choose_trump', 'play', 'bid'].includes(action)) {
+      if (action === 'bid') {
+        await page
+          .getByRole('button', { name: `Bid ${item!.next.action.amount}`, exact: true })
+          .click();
+      } else {
+        const card = item!.room.game!.hand.find((entry) => entry.id === item!.next.action.card)!;
+        await page
+          .getByRole('group', { name: 'Your hand', exact: true })
+          .getByRole('button', { name: card.label, exact: true })
+          .click();
+        // A trump card is chosen, then confirmed; a legal card plays on one tap.
+        if (action === 'choose_trump')
+          await page.getByRole('button', { name: move.label, exact: true }).click();
+      }
     } else if (game === 'truth-or-dare') {
       const detail = item!.room.game!.detail as {
         fates: string[];

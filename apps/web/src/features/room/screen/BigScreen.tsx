@@ -15,6 +15,7 @@ import { QuizScreen } from './QuizScreen';
 import { HousieScreen } from './HousieScreen';
 import { PartyScreen, TruthOrDareScreen } from './PromptScreen';
 import { GenericScreen } from './GenericScreen';
+import { TwoTruthsScreen, WouldYouRatherScreen } from './IcebreakerScreen';
 
 const never = () => () => undefined;
 
@@ -55,6 +56,8 @@ function Board({ room, match }: { room: Room; match: Match }) {
   if (layout === 'quiz') return <QuizScreen room={room} match={match} />;
   if (layout === 'housie') return <HousieScreen room={room} match={match} />;
   if (layout === 'party') return <PartyScreen room={room} match={match} />;
+  if (layout === 'would-you-rather') return <WouldYouRatherScreen room={room} match={match} />;
+  if (layout === 'two-truths') return <TwoTruthsScreen room={room} match={match} />;
   if (layout === 'truth-or-dare') return <TruthOrDareScreen room={room} match={match} />;
   return <GenericScreen room={room} match={match} />;
 }

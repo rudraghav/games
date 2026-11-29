@@ -1,8 +1,10 @@
 'use client';
 import { Component, type ReactNode } from 'react';
 import type { Match, Room } from '@games/api-client';
+import { StandardDeckProvider } from '@games/ui';
 import { gameById } from '@games/api-client/catalog';
 import { tableRegistry } from '@/games/registry';
+import { tableCardBack, tableDeck, tableTheme } from '@/games/table-themes';
 import { turnState } from '@/games/shared/turn-state';
 import { optimizeCardArt } from '@/shared/card-art';
 import { latestMove } from '../move-description';
@@ -65,15 +67,23 @@ export function GenericScreen({ room, match }: { room: Room; match: Match }) {
       </ul>
       {Table ? (
         <TableBoundary>
-          <section className="screen-table" inert aria-label="The table">
-            <Table
-              match={match}
-              room={room}
-              selfId=""
-              onAction={noMove}
-              pending={false}
-              imageLoader={optimizeCardArt}
-            />
+          <section
+            className="screen-table"
+            inert
+            aria-label="The table"
+            data-table-theme={tableTheme(room.gameId)}
+            data-card-back={tableCardBack(room.gameId, undefined)}
+          >
+            <StandardDeckProvider deck={tableDeck(room.gameId)}>
+              <Table
+                match={match}
+                room={room}
+                selfId=""
+                onAction={noMove}
+                pending={false}
+                imageLoader={optimizeCardArt}
+              />
+            </StandardDeckProvider>
           </section>
         </TableBoundary>
       ) : null}

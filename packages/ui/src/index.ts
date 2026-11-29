@@ -15,6 +15,13 @@ export { Menu, type MenuItem } from './components/Menu';
 export { LevelRing } from './components/LevelRing';
 export { Modal } from './components/Modal';
 export { PlayingCard, type CardPresentation } from './components/PlayingCard';
+export {
+  StandardDeckProvider,
+  defaultStandardDeck,
+  useStandardDeck,
+  type StandardDeck,
+} from './components/StandardDeck';
+export { isStandardJoker, standardJokerInk } from './lib/standard-card-art';
 export { Hand } from './components/Hand';
 export { DecisionDock } from './components/DecisionDock';
 export { TableDecisionPanel } from './components/TableDecisionPanel';

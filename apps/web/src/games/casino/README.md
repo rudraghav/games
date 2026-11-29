@@ -113,3 +113,13 @@ total) are dark glass with a solid fallback colour declared first, so white text
 keeps 9:1 or more whether or not the blur is supported. Result chips keep their
 own win/loss/push fills. The dealer button and blind markers carry `data-tip`.
 Chip travel is unchanged and still owned by `CasinoMotion`.
+
+## Persian salon (Teen Patti)
+
+Teen Patti is a salon table (`games/table-themes.ts`): the carpet replaces the
+felt, each seat plate sits on a cushion, `TableDecor` puts a lamp, the tea tray
+and the side table at the ring's corners on wide tables (and diwans with five or
+more seats), cards wear the salon deck's faces and the Persian back (unless the
+viewer wears an earned back), and the pot and bets show the salon chip that fits
+the amount (`chipFace`, `data-chip`), with the amount as text. Hold'em and Blackjack keep the felt. See "Table themes" in
+`games/README.md`.

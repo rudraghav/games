@@ -182,7 +182,8 @@ For teams is an occasion backed by a hand-picked allowlist (`teamGames` in
 `catalogue-search.ts`), not by game families:
 
 Most Likely, Hot Seat, Word Agents, Uno, Flip 7, 6 nimmt!, Trio, Skyjo, Secret
-Santa, Sea Salt & Paper, Azul, Gem Market.
+Santa, Sea Salt & Paper, Azul, Gem Market, Housie, Quiz night, Would you rather,
+Two truths and a lie.
 
 While it is chosen, and only then, the library shows one line, "Picked for colleagues: no betting games, and
 drink prompts stay off unless you turn them on.", and what is behind it is this
@@ -208,6 +209,14 @@ their optional sip-prompt room rule, which is off by default.
 - **Out: Shithead** (the name) and the **No Mercy** decks (elimination leaves
   colleagues watching).
 - **In: Secret Santa**, the organiser's tool for a team gift exchange.
+- **In: Would you rather and Two truths and a lie** (29 November 2026), the two
+  classic office icebreakers. Would you rather's 60 prompts were written
+  office-safe (`party/WOULD_YOU_RATHER.md`: no money, religion, politics, looks or
+  romance); Two truths and a lie shows what people type about themselves, with
+  links and hidden characters refused on the server. Neither is in Quick with
+  bots (10–25 minutes). Aliases: "icebreaker", "WYR", "this or that",
+  "2 truths 1 lie", "team building". Their covers are two signposts and three
+  statement cards with one crossed out, in `ParlourArtwork`.
 
 For teams adds one line under the occasions saying how the games were picked,
 and nothing to choose: the occasions are the page's only row of filters. The
@@ -238,3 +247,9 @@ quick and they play well against bots. Two players includes all four. For
 teams adds Housie at the end of its allowlist; Truth or Dare stays out of it on
 purpose, because its prompts are personal and it has an 18+ edition. Aliases:
 "tambola", "bingo", "perudo", "cheat", "I doubt it", "spin the bottle".
+
+29 (family `trick`) sits on the cards shelf and the party shelf, so With friends
+shows it (exactly four seats). At 30–60 minutes it is not in Quick with bots, and with
+four seats it is not in Two players. Aliases: "29", "twenty nine", "trick",
+"trick taking", "Indian card games", "partnership", "bidding", "trump". Its cover is
+`shared/TwentyNineArtwork.tsx`: a fanned J, 9 and A of spades on a carpet corner.

@@ -1,0 +1,407 @@
+/*
+ * Persian salon table theme (29 November 2026). Opt-in per game: the room puts
+ * data-table-theme="salon" on the table frame (apps/web/src/games/table-themes.ts).
+ * Owner-supplied art in /game-art/persian-salon-v1/; README there.
+ *
+ * - The carpet is the table surface: its ornate border frames the play area at any
+ *   shape (a nine-slice border image, so corners never stretch) and the seamless
+ *   field tile fills the centre, however wide or tall the table is.
+ * - Every seat plate sits on a floor cushion; four colours rotate by seat.
+ * - Diwans and props (TableDecor) only on roomy tables, never under the centre,
+ *   names, chips, buttons, cards or the viewer's dock, and never on phones.
+ * - data-card-back="salon-persian" (set by the room when no earned back is worn) gives
+ *   face-down cards the Persian back. Every face-down card wears the same back.
+ * Everything here is decoration: CSS backgrounds in boxes whose size never depends on
+ * the image, nothing animates, and the plates and chips keep text off the art.
+ */
+@layer components {
+  /* ---------- The carpet ---------- */
+  [data-table-theme='salon'] :is(.felt-table, .casino-felt, .bluff-felt) {
+    --salon-border: 18px;
+    border: var(--salon-border) solid #2d2a45;
+    border-image: url('/game-art/persian-salon-v1/carpet.webp') 14% / var(--salon-border) / 0 round;
+    border-radius: 0;
+    background: #74200f url('/game-art/persian-salon-v1/carpet-tile.webp') 50% 50% / 280px repeat;
+    color: var(--face-paper);
+    box-shadow:
+      inset 0 0 36px #2a07034d,
+      0 10px 24px -12px #3b1a0e80;
+  }
+  @media (max-width: 479px) {
+    [data-table-theme='salon'] :is(.felt-table, .casino-felt, .bluff-felt) {
+      --salon-border: 14px;
+    }
+    [data-table-theme='salon'] .bluff-felt {
+      padding: var(--space-3);
+    }
+  }
+  @media (min-width: 900px) {
+    [data-table-theme='salon'] :is(.casino-felt, .bluff-felt) {
+      --salon-border: 26px;
+    }
+  }
+  [data-table-theme='salon'] .table-watermark {
+    display: none;
+  }
+
+  /* ---------- A cushion under every seat ---------- */
+  [data-table-theme='salon'] :is(.player-strip-seat, .casino-seat) {
+    --salon-cushion: url('/game-art/persian-salon-v1/cushion-madder-red.webp');
+  }
+  [data-table-theme='salon'] :is(.player-strip-seat, .casino-seat-surface) {
+    isolation: isolate;
+  }
+  [data-table-theme='salon'] :is(.player-strip-seat, .casino-seat):nth-child(4n + 2) {
+    --salon-cushion: url('/game-art/persian-salon-v1/cushion-indigo.webp');
+  }
+  [data-table-theme='salon'] :is(.player-strip-seat, .casino-seat):nth-child(4n + 3) {
+    --salon-cushion: url('/game-art/persian-salon-v1/cushion-saffron.webp');
+  }
+  [data-table-theme='salon'] :is(.player-strip-seat, .casino-seat):nth-child(4n + 4) {
+    --salon-cushion: url('/game-art/persian-salon-v1/cushion-turquoise.webp');
+  }
+  /* The cushion's velvet edge and tasselled corners show around the plate. */
+  [data-table-theme='salon'] :is(.player-strip-seat, .casino-seat-surface)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border: 12px solid transparent;
+    border-image: var(--salon-cushion) 22% / 12px / 12px 6px round;
+    pointer-events: none;
+  }
+  /* The focus ring sits on the plate, not on the cushion's velvet. */
+  [data-table-theme='salon'] .player-strip-content > .player-strip-seat:focus-visible {
+    outline: none;
+  }
+  [data-table-theme='salon'] .player-strip-content > .player-strip-seat:focus-visible > .seat {
+    outline: 3px solid var(--color-focus);
+    outline-offset: -3px;
+  }
+  /* Room for the cushion inside the strip's scroll area, so it is never clipped. */
+  [data-table-theme='salon'] .player-strip-rail .player-strip {
+    padding: 15px 8px;
+  }
+  [data-table-theme='salon'] .player-strip-rail {
+    --strip-gap: 14px;
+  }
+  @media (min-width: 900px) {
+    [data-table-theme='salon'] .player-strip-rail {
+      --strip-gap: 18px;
+    }
+    [data-table-theme='salon'] .player-strip-rail .player-strip {
+      padding: 16px 10px;
+    }
+    [data-table-theme='salon'] .player-strip-seat::after {
+      border-image-outset: 13px 9px;
+    }
+    [data-table-theme='salon'] .casino-layout .casino-seat-surface::after {
+      border-image-outset: 16px 12px;
+    }
+  }
+
+  /* ---------- Dealer marker: the brass star token (keeps its accessible name) ---------- */
+  [data-table-theme='salon'] :is(.casino-dealer-button, [data-dealer-marker]) {
+    background: url('/game-art/persian-salon-v1/dealer-marker.webp') center / contain no-repeat;
+  }
+  [data-table-theme='salon'] .casino-dealer-button > * {
+    visibility: hidden;
+  }
+
+  /* ---------- Diwans and props ---------- */
+  .table-decor {
+    display: none;
+  }
+  [data-table-theme='salon'] .table-decor {
+    display: block;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  [data-table-theme='salon'] .table-decor > span {
+    position: absolute;
+    display: none;
+    background-position: center;
+    background-size: contain;
+    background-repeat: no-repeat;
+  }
+  [data-table-theme='salon'] .table-decor > [data-decor='diwan'] {
+    background-image: url('/game-art/persian-salon-v1/diwan-straight.webp');
+    background-size: auto 100%;
+    background-repeat: round no-repeat;
+  }
+  [data-table-theme='salon'] .table-decor > [data-decor='diwan'][data-edge='far'] {
+    scale: 1 -1;
+  }
+  [data-table-theme='salon'] .table-decor > [data-decor='lamp'] {
+    background-image: url('/game-art/persian-salon-v1/brass-oil-lamp.webp');
+  }
+  [data-table-theme='salon'] .table-decor > [data-decor='tray'] {
+    background-image: url('/game-art/persian-salon-v1/brass-tea-tray.webp');
+  }
+  /* A bowl of dates and pistachios on the low side table. */
+  [data-table-theme='salon'] .table-decor > [data-decor='side-table'] {
+    background-image:
+      url('/game-art/persian-salon-v1/dates-and-pistachios.webp'),
+      url('/game-art/persian-salon-v1/teak-side-table.webp');
+    background-size:
+      52% 52%,
+      contain;
+  }
+
+  /* The ring (Teen Patti on a wide table): props at three corners of the carpet,
+     clear of every seat position; diwans behind the top and bottom seat bands of a
+     larger table. Seats sit above the props, the props above the carpet. */
+  [data-table-theme='salon'] .casino-table {
+    isolation: isolate;
+  }
+  [data-table-theme='salon'] .casino-table .casino-seat {
+    z-index: 2;
+  }
+  @container (min-width: 1000px) {
+    [data-table-theme='salon']
+      .table-decor[data-decor-at='ring']
+      > :is([data-decor='lamp'], [data-decor='tray'], [data-decor='side-table']) {
+      display: block;
+      z-index: 1;
+      width: 76px;
+      height: 76px;
+    }
+    /* The bottom pair sits low, in the room the table keeps below the ring for the
+       bottom seats' cards, so the side seats' chips stay clear above them. */
+    [data-table-theme='salon'] .table-decor[data-decor-at='ring'] > [data-decor='lamp'] {
+      left: 0;
+      bottom: -40px;
+    }
+    [data-table-theme='salon'] .table-decor[data-decor-at='ring'] > [data-decor='tray'] {
+      right: 0;
+      bottom: -40px;
+      width: 88px;
+      height: 88px;
+    }
+    [data-table-theme='salon'] .table-decor[data-decor-at='ring'] > [data-decor='side-table'] {
+      right: 0;
+      top: 0;
+    }
+    /* Three players: the right-hand seat sits near the top corner. */
+    [data-table-theme='salon']
+      .casino-table[data-players='3']
+      .table-decor
+      > [data-decor='side-table'] {
+      display: none;
+    }
+    [data-table-theme='salon']
+      .casino-table:is(
+        [data-players='5'],
+        [data-players='6'],
+        [data-players='7'],
+        [data-players='8'],
+        [data-players='9']
+      )
+      .table-decor
+      > [data-decor='diwan'] {
+      display: block;
+      z-index: 0;
+      left: 20%;
+      right: 20%;
+      top: 4px;
+      height: 84px;
+    }
+    [data-table-theme='salon']
+      .casino-table:is(
+        [data-players='5'],
+        [data-players='6'],
+        [data-players='7'],
+        [data-players='8'],
+        [data-players='9']
+      )
+      .table-decor
+      > [data-decor='diwan'][data-edge='far'] {
+      top: auto;
+      bottom: 4px;
+    }
+  }
+
+  /* The strip (Rummy, Bluff): on a wide table the seats sit along a diwan, with a
+     lamp and the tea tray at its two ends when there is room beside them. */
+  [data-table-theme='salon'] .player-strip-rail {
+    container: salon-strip / inline-size;
+    position: relative;
+    isolation: isolate;
+  }
+  [data-table-theme='salon'] .player-strip-rail .table-decor {
+    z-index: -1;
+  }
+  [data-table-theme='salon'] .player-strip-rail[data-count='2'] {
+    --salon-seats: 2;
+  }
+  [data-table-theme='salon'] .player-strip-rail[data-count='3'] {
+    --salon-seats: 3;
+  }
+  [data-table-theme='salon'] .player-strip-rail[data-count='4'] {
+    --salon-seats: 4;
+  }
+  @container salon-strip (min-width: 1000px) {
+    [data-table-theme='salon']
+      .player-strip-rail:not([data-count='2'], [data-count='3'])
+      .table-decor
+      > [data-decor='diwan']:not([data-edge]) {
+      display: block;
+      left: 50%;
+      top: -4px;
+      bottom: 0;
+      width: calc(var(--salon-seats, 6) * 212px + 24px);
+      max-width: 100%;
+      translate: -50% 0;
+    }
+  }
+  @container salon-strip (min-width: 1040px) {
+    [data-table-theme='salon']
+      .table-decor[data-decor-at='strip']
+      > :is([data-decor='lamp'], [data-decor='tray']) {
+      top: 50%;
+      width: 64px;
+      height: 64px;
+      translate: 0 -50%;
+    }
+    /* Ends of the seat row: (row width) / 2 from the centre, plus a gap. */
+    [data-table-theme='salon']
+      .player-strip-rail:is([data-count='2'], [data-count='3'], [data-count='4'])
+      .table-decor
+      > [data-decor='lamp'] {
+      display: block;
+      right: calc(50% + var(--salon-seats) * 106px + 16px);
+    }
+    [data-table-theme='salon']
+      .player-strip-rail:is([data-count='2'], [data-count='3'], [data-count='4'])
+      .table-decor
+      > [data-decor='tray'] {
+      display: block;
+      left: calc(50% + var(--salon-seats) * 106px + 16px);
+    }
+  }
+
+  /* ---------- Chips (Teen Patti) ---------- */
+  /* The salon's printed chips: the largest denomination that fits the amount beside it
+     (data-chip, from the table); the amount is always the text next to it. The pot shows
+     one stack; a flying chip is a plain 1. */
+  [data-table-theme='salon'] :is(.seat-bet, .casino-flying-chip) > .token-art,
+  [data-table-theme='salon'] .casino-chip-stack > .token-art:first-child {
+    background: url('/game-art/persian-salon-v1/chips/1.webp') center / contain no-repeat;
+  }
+  [data-table-theme='salon'] .pot .casino-chip-stack > .token-art:first-child {
+    background-image: url('/game-art/persian-salon-v1/chip-stacks/1.webp');
+  }
+  [data-table-theme='salon']
+    :is(.seat-bet, .casino-flying-chip, .casino-chip-stack)
+    > .token-art
+    > * {
+    visibility: hidden;
+  }
+  [data-table-theme='salon'] .casino-chip-stack > .token-art + .token-art {
+    display: none;
+  }
+  [data-table-theme='salon'] [data-chip='5'] > .token-art {
+    background-image: url('/game-art/persian-salon-v1/chips/5.webp');
+  }
+  [data-table-theme='salon'] .pot[data-chip='5'] .casino-chip-stack > .token-art:first-child {
+    background-image: url('/game-art/persian-salon-v1/chip-stacks/5.webp');
+  }
+  [data-table-theme='salon'] [data-chip='10'] > .token-art {
+    background-image: url('/game-art/persian-salon-v1/chips/10.webp');
+  }
+  [data-table-theme='salon'] .pot[data-chip='10'] .casino-chip-stack > .token-art:first-child {
+    background-image: url('/game-art/persian-salon-v1/chip-stacks/10.webp');
+  }
+  [data-table-theme='salon'] [data-chip='25'] > .token-art {
+    background-image: url('/game-art/persian-salon-v1/chips/25.webp');
+  }
+  [data-table-theme='salon'] .pot[data-chip='25'] .casino-chip-stack > .token-art:first-child {
+    background-image: url('/game-art/persian-salon-v1/chip-stacks/25.webp');
+  }
+  [data-table-theme='salon'] [data-chip='100'] > .token-art {
+    background-image: url('/game-art/persian-salon-v1/chips/100.webp');
+  }
+  [data-table-theme='salon'] .pot[data-chip='100'] .casino-chip-stack > .token-art:first-child {
+    background-image: url('/game-art/persian-salon-v1/chip-stacks/100.webp');
+  }
+  /* ---------- Card faces: the salon's standard deck ---------- */
+  /* The faces come from the deck the room provides (games/salon-deck.ts); here they lose
+     the white mat the vector deck needs and keep the large index on small cards. */
+  [data-table-theme='salon'] .playing-card.playing-card--standard:not(.playing-card--back) {
+    background: #f3e8cf;
+  }
+  [data-table-theme='salon'] .playing-card.playing-card--standard .standard-card-art {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  [data-table-theme='salon'] .playing-card--standard .standard-index {
+    background: #f3e8cf;
+  }
+  /* The salon faces print a small corner rank; up to 100px wide (every hand on these
+     tables) the card's own large index sits over it, as it does below 60px. */
+  @container (max-width: 100px) {
+    [data-table-theme='salon'] .playing-card--standard .standard-index {
+      position: absolute;
+      z-index: 1;
+      top: 0;
+      left: 0;
+      display: grid;
+      justify-items: center;
+      align-content: start;
+      gap: 1px;
+      min-width: 30cqw;
+      padding: 4px 3px 5px;
+      border-bottom-right-radius: 7px;
+      color: var(--standard-ink, #1c1e1b);
+      font-family: var(--font-body, Arial), sans-serif;
+      line-height: 0.9;
+    }
+    [data-table-theme='salon'] .playing-card--standard .standard-index b {
+      font-size: clamp(12px, 30cqw, 19px);
+      font-weight: 800;
+      letter-spacing: -0.07em;
+    }
+    [data-table-theme='salon'] .playing-card--standard .standard-index > svg {
+      width: clamp(9px, 20cqw, 14px);
+      height: clamp(9px, 20cqw, 14px);
+      fill: currentColor;
+    }
+    [data-table-theme='salon']
+      .playing-card--standard[data-standard-face='joker']
+      .standard-index
+      b {
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      text-transform: uppercase;
+      letter-spacing: -0.14em;
+      font-size: clamp(8px, 18cqw, 12px);
+    }
+  }
+
+  /* ---------- The Persian card back ---------- */
+  /* The second pack's back (it carries its own keyline, which keeps overlapped backs
+     apart at hand size); a hairline edge replaces the paper frame. */
+  [data-card-back='salon-persian'] .playing-card.playing-card--back:not(.playing-card--empty) {
+    border-width: 1px;
+    border-color: #c9b48a;
+    background: #f1e6cc;
+  }
+  [data-card-back='salon-persian']
+    :is(
+      .playing-card--back:not(.playing-card--empty) .card-back-pattern,
+      .playing-card > .card-turn-back
+    ) {
+    background: #f1e6cc url('/game-art/persian-salon-v1/card-back.webp') 50% 50% / cover no-repeat;
+    box-shadow: none;
+  }
+  [data-card-back='salon-persian']
+    :is(
+      .playing-card--back:not(.playing-card--empty) .card-back-pattern,
+      .playing-card > .card-turn-back
+    )
+    > span {
+    visibility: hidden;
+  }
+}

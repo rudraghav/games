@@ -280,6 +280,20 @@
     font-size: 12px;
     opacity: 0.9;
   }
+  /* A phone keeps stock, discard and the cut card on one row: the felt stays short, so
+     the cut card (the wild rank) sits above the pinned dock instead of under it. */
+  @media (max-width: 420px) {
+    .rummy-layout .center-piles {
+      flex-wrap: nowrap;
+      column-gap: var(--space-2);
+    }
+    .rummy-layout .table-pile-button.button {
+      padding-inline: var(--space-1);
+    }
+    .rummy-layout .table-pile-button .card-pile > span {
+      max-width: 76px;
+    }
+  }
   .rummy-layout .rummy-wild-card > .playing-card {
     margin-inline: auto;
   }
@@ -307,6 +321,30 @@
     /* Stacked dock: choices follow the explanation instead of the dock's floor. */
     .rummy-layout > .rummy-dock.decision-dock {
       justify-content: flex-start;
+    }
+    /* Pinned at the foot of a phone, the dock is as tall as what it says and offers
+       (up to its footprint, then it scrolls), so no empty rows cover the felt. */
+    .rummy-layout > .rummy-dock.decision-dock {
+      block-size: auto;
+      min-block-size: 0;
+    }
+    .rummy-layout > .rummy-dock.decision-dock > :first-child {
+      margin-top: 0;
+    }
+    /* Clear selection shares the instruction's row: no selection, no blank row above
+       the words, and selecting a card never changes the dock's height. */
+    .rummy-layout > .rummy-dock .action-context {
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+    .rummy-layout > .rummy-dock .action-context > .small:not(.rummy-dock-note) {
+      flex: 1 1 0;
+      order: 0;
+      align-self: center;
+    }
+    .rummy-layout > .rummy-dock .action-context > .action-clear {
+      flex: none;
+      min-height: 44px;
     }
   }
   .rummy-layout .rummy-dock .rummy-win-chips {

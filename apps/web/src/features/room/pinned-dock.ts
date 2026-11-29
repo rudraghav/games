@@ -121,6 +121,7 @@ export function usePinnedDock(
     let offsets: number[] = [];
     let frameRequest = 0;
     let lastReserved = 0;
+    let lastPinned: HTMLElement[] = [];
     let settleRequest = 0;
     // Retried for a few frames: the room's bottom padding for the sheet may still be
     // settling (reduced motion keeps a near-zero transition), capping the scroll.
@@ -251,9 +252,16 @@ export function usePinnedDock(
         ...chosen.map((entry, index) => offsets[index] - reserved + entry.height),
       );
       page.style.setProperty('--room-pin-height', `${Math.round(height)}px`);
-      // A sheet that has just opened or resized can leave the stack held below its
-      // place by the table's top edge; scroll once so every pinned part sits in its slot.
-      if (Math.abs(reserved - lastReserved) > 1) {
+      // A sticky part cannot rise above its parent's top. When the stack is first
+      // pinned (the turn starts, a hand joins or leaves it) or a sheet opens or
+      // resizes, a parent that starts low on a short screen can hold the stack below
+      // its slot: half the moves off screen, the rest over their own heading. Scroll
+      // once so every pinned part sits in its slot; later scrolling is the player's.
+      const changed =
+        pinned.length !== lastPinned.length ||
+        pinned.some((element, index) => element !== lastPinned[index]);
+      lastPinned = pinned;
+      if (changed || Math.abs(reserved - lastReserved) > 1) {
         cancelAnimationFrame(settleRequest);
         settleRequest = requestAnimationFrame(() => settle());
       }

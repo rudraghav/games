@@ -27,6 +27,8 @@ import { LiarsDiceTable } from './liars-dice/LiarsDiceTable';
 import { BluffTable } from './bluff/BluffTable';
 import { TruthOrDareTable } from './truth-or-dare/TruthOrDareTable';
 import { QuizTable } from './quiz-night/QuizTable';
+import { TwoTruthsTable } from './two-truths/TwoTruthsTable';
+import { TwentyNineTable } from './twenty-nine/TwentyNineTable';
 
 // The expanded illustrated reference library is needed only by Tarot players.
 const TarotTable = dynamic(() => import('./tarot/TarotTable').then((module) => module.TarotTable));
@@ -57,11 +59,17 @@ const familyTables: Record<string, ComponentType<TableProps>> = {
   bluff: BluffTable,
   'truth-dare': TruthOrDareTable,
   quiz: QuizTable,
+  trick: TwentyNineTable,
 };
 export const tableRegistry = Object.fromEntries(
   games.map((game) => {
     const table =
-      game.id === 'roulette' || game.id === 'slots' ? ChanceTable : familyTables[game.family];
+      game.id === 'roulette' || game.id === 'slots'
+        ? ChanceTable
+        : // Family `party`, but its own engine and table.
+          game.id === 'two-truths'
+          ? TwoTruthsTable
+          : familyTables[game.family];
     if (!table) throw new Error(`No table renderer is registered for ${game.family}.`);
     return [game.id, table];
   }),

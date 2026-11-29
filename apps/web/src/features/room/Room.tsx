@@ -14,12 +14,13 @@ import {
   History,
   X,
 } from 'lucide-react';
-import { Button, Wordmark, TurnNotice } from '@games/ui';
+import { Button, StandardDeckProvider, Wordmark, TurnNotice } from '@games/ui';
 import { gameById } from '@games/api-client/catalog';
 import { cardBackIds } from '@games/api-client';
 import { api } from '@/lib/session';
 import { RoomDialog } from '@/shared/RoomDialog';
 import { tableRegistry } from '@/games/registry';
+import { tableCardBack, tableDeck, tableTheme } from '@/games/table-themes';
 import { optimizeCardArt } from '@/shared/card-art';
 import { turnState } from '@/games/shared/turn-state';
 import { useRoom } from './useRoom';
@@ -265,11 +266,14 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
   const openTool = (tool: RoomToolId) => updateTools({ ...tools, panel: tool, minimised: false });
   const self = room.members.find((member) => member.id === selfId);
   // The viewer's own card back. It restyles face-down cards on this screen only;
-  // an id this build cannot draw leaves the standard back in place.
+  // an id this build cannot draw leaves the table's back in place: the theme's own
+  // (the salon's Persian back) or the standard one.
   const wornBack = me.data?.profile?.cardBack;
-  const cardBack = (cardBackIds as readonly string[]).includes(wornBack ?? '')
-    ? wornBack
-    : undefined;
+  const cardBack = tableCardBack(
+    room.gameId,
+    (cardBackIds as readonly string[]).includes(wornBack ?? '') ? wornBack : undefined,
+  );
+  const theme = tableTheme(room.gameId);
   const Table = tableRegistry[room.gameId];
   const turn = room.game ? turnState(room.game, room, selfId) : null;
   // Offline, the saved table stays readable but stops looking or acting live.
@@ -684,21 +688,25 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
               <div
                 ref={setFrameElement}
                 className="room-table-frame"
+                data-table-theme={theme}
                 id={guided ? 'tutorial-game-table' : undefined}
                 tabIndex={guided ? -1 : undefined}
                 data-offline={offline}
                 data-your-turn={(turn?.tone === 'active' && !offline) || undefined}
                 inert={offline}
               >
-                <Table
-                  key={room.matchId}
-                  match={room.game}
-                  room={tableRoom}
-                  selfId={selfId}
-                  imageLoader={optimizeCardArt}
-                  onAction={move}
-                  pending={mutation.isPending || !selfId}
-                />
+                <StandardDeckProvider deck={tableDeck(room.gameId)}>
+                  <Table
+                    key={room.matchId}
+                    match={room.game}
+                    room={tableRoom}
+                    selfId={selfId}
+                    imageLoader={optimizeCardArt}
+                    onAction={move}
+                    pending={mutation.isPending || !selfId}
+                    moveError={mutation.error}
+                  />
+                </StandardDeckProvider>
               </div>
             </>
           ) : null}

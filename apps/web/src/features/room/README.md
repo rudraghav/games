@@ -41,6 +41,16 @@ multiplayer rooms) as one `role="toolbar"` named Room tools.
   stay; hands join while the stack fits 55% of the screen. It sets `--room-pin-height`
   (the sheet's full height leaves room for it) and `--room-sheet-space` (bottom
   padding). Which games pin what is listed in `docs/UI_UX_SYSTEM.md`.
+- A sticky part cannot rise above its parent's top, so on a short screen a parent that
+  starts low holds the stack below its slot. When the pinned set changes (first pin,
+  turn start, a hand joining or leaving) or the sheet resizes, the room scrolls once by
+  the held amount; after that, scrolling is the player's. Inside a pin, a content-sized
+  (`fit`) dock's commit bar is not sticky, so it never covers the dock's own choices.
+- Pin rules for tables: a `hand` mark wraps the hand's heading with its cards (Bluff's
+  `.bluff-hand-area`), so a pinned hand never sits over its own heading. A phone dock
+  holds no blank rows (Rummy's is content-sized with Clear selection on the
+  instruction's row; Deal drops its empty title row) and the table keeps its key cards
+  above it (Rummy's three piles share one row up to 420px).
 
 ## Order on screen
 
@@ -244,6 +254,9 @@ its saved moves read as plain sentences ("You added a name").
   viewer's own `profile.cardBack`, and only when it is one of the four known
   ids. The CSS in `rewards.css` restyles `.playing-card--back` under it, so
   only this viewer's screen changes and nobody else's cards look different.
+  Without an earned back, a salon table (`games/table-themes.ts`) sets
+  `salon-persian`, the Persian back from `salon-table.css`; the earned back
+  always wins. The frame also carries `data-table-theme` for the salon look.
   Dialogs render outside the room root and keep the standard back. Tarot's
   deck is a different component and is not affected.
 - **Invite panel**: the share half of `InvitePanel` is a `Ticket`. The stub

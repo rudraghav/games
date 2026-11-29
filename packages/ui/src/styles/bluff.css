@@ -150,6 +150,12 @@
     border-radius: var(--radius-panel);
     background: var(--color-surface);
   }
+  /* The heading and the cards it names, pinned as one part on phones. */
+  .bluff-hand-area {
+    display: grid;
+    gap: inherit;
+    min-width: 0;
+  }
   .bluff-heading {
     display: flex;
     flex-wrap: wrap;

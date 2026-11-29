@@ -17,8 +17,25 @@ export function pendingPlayerIds(match: Match): string[] | null {
       .filter((player) => !answered.includes(player.id))
       .map((player) => player.id);
   }
+  // Two truths and a lie says who is ready and who has voted, never what.
+  if (match.id === 'two-truths') {
+    const ready = match.detail.ready;
+    const voted = match.detail.voted;
+    const round = match.detail.round as { spotlight?: unknown } | null | undefined;
+    if (match.phase === 'writing' && Array.isArray(ready))
+      return match.players.filter((p) => !ready.includes(p.id)).map((p) => p.id);
+    if (match.phase === 'voting' && Array.isArray(voted) && typeof round?.spotlight === 'string')
+      return match.players
+        .filter((p) => p.id !== round.spotlight && !voted.includes(p.id))
+        .map((p) => p.id);
+    return null;
+  }
   // Existing party editions already expose only submission status, never votes.
-  if (['vote', 'predict'].includes(match.phase) && Array.isArray(match.detail.submitted)) {
+  // Would you rather collects everyone's pick in its `pick` phase.
+  const collecting =
+    ['vote', 'predict'].includes(match.phase) ||
+    (match.phase === 'pick' && match.detail.mode === 'would-you-rather');
+  if (collecting && Array.isArray(match.detail.submitted)) {
     const submitted = match.detail.submitted;
     return match.players
       .filter((player) => !submitted.includes(player.id))
@@ -108,7 +125,22 @@ export function turnState(
     // Quiz night's early reveal is a table-wide action left to an answered seat;
     // it is not that seat's decision, so the notice says who is still answering.
     const locked = seated && !pending.includes(selfId);
-    if (match.actions.length && !(locked && match.id === 'quiz-night'))
+    // So is Two truths' early reveal; the spotlight player only waits for votes.
+    const tableWide = match.id === 'quiz-night' || match.id === 'two-truths';
+    if (
+      locked &&
+      match.id === 'two-truths' &&
+      match.phase === 'voting' &&
+      (match.detail.round as { spotlight?: unknown } | null)?.spotlight === selfId
+    )
+      return {
+        label: 'Your round',
+        tone: 'waiting',
+        message: waitingFor.length
+          ? `Everyone is guessing your lie. Waiting for votes from ${nameList(waitingFor)}.`
+          : 'Everyone is guessing your lie.',
+      };
+    if (match.actions.length && !(locked && tableWide))
       return { label: 'Your decision', tone: 'active', message: match.message || waiting };
     if (locked) return { label: 'Your choice is locked', tone: 'waiting', message: waiting };
     return { label: 'Players are choosing', tone: 'waiting', message: waiting };

@@ -79,6 +79,12 @@ export const rulebookTopics: Record<string, RuleTopic[]> = {
     [3, 'Calling bluff'],
     [5, 'Passing and going out'],
   ],
+  'twenty-nine': [
+    [0, 'Cards and points'],
+    [2, 'Bidding and the hidden trump'],
+    [4, 'Following suit and asking'],
+    [6, 'The pair and the match'],
+  ],
   'truth-or-dare': [
     [0, 'Choosing and answering'],
     [2, 'Burning building and swaps'],
@@ -88,6 +94,16 @@ export const rulebookTopics: Record<string, RuleTopic[]> = {
     [0, 'Answering together'],
     [2, 'The reveal'],
     [3, 'Points and length'],
+  ],
+  'would-you-rather': [
+    [0, 'Rounds and prompts'],
+    [1, 'Picking and guessing'],
+    [3, 'Scoring and passing'],
+  ],
+  'two-truths': [
+    [0, 'Writing your statements'],
+    [2, 'Rounds and voting'],
+    [5, 'Points and winning'],
   ],
   'four-in-a-row': [
     [0, 'Dropping a disc'],

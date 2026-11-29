@@ -47,7 +47,14 @@ export type PicturePiece =
   | { kind: 'die'; face: number; counts: 'face' | 'wild' | null }
   | { kind: 'housie-cell'; value: number; stamped: boolean }
   | { kind: 'housie-ball'; value: number }
-  | { kind: 'quiz-option'; letter: string; text: string; mark: 'right' | 'wrong' | null };
+  | {
+      kind: 'quiz-option';
+      letter: string;
+      text: string;
+      mark: 'right' | 'wrong' | null;
+      /** The word beside a mark, when it is not "right" or "wrong" (a lie, a pick). */
+      note?: string;
+    };
 
 export type LessonPicture = { description: string; pieces: PicturePiece[]; column?: boolean };
 export const picture = (description: string, ...pieces: PicturePiece[]): LessonPicture => ({
@@ -148,4 +155,5 @@ export const quizOption = (
   letter: string,
   text: string,
   mark: 'right' | 'wrong' | null = null,
-): PicturePiece => ({ kind: 'quiz-option', letter, text, mark });
+  note?: string,
+): PicturePiece => ({ kind: 'quiz-option', letter, text, mark, ...(note ? { note } : {}) });

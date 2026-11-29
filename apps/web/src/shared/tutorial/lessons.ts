@@ -694,6 +694,56 @@ export const tutorialLessons: Record<string, TutorialLesson> = {
       continue: 'Continuing hands the pile to whoever takes it and starts a new round.',
     },
   },
+  'twenty-nine': {
+    goal: 'With your partner opposite, win the bid and take enough card points in tricks to make it; the first side to +6 game points wins.',
+    rules: [
+      rule(
+        'Ranks and points',
+        'In every suit the Jack is highest, then 9, Ace, 10, King, Queen, 8 and 7. Jacks score 3, nines 2, aces and tens 1 each: 28 points a deal. Follow the suit led if you can.',
+        picture(
+          'A Jack, a nine and an ace of spades: 3, 2 and 1 points, highest first.',
+          face('J', '♠'),
+          face('9', '♠'),
+          face('A', '♠'),
+          icon('star', '6 points'),
+        ),
+      ),
+      rule(
+        'Trump hidden until asked',
+        'The highest bidder sets one card face down; its suit is trump, and only they know it. A player who cannot follow suit may ask for it. The card is turned up, goes back to the bidder, and the asker must play a trump if they have one.',
+        picture(
+          'The face-down trump is turned up as the nine of hearts.',
+          back,
+          arrow,
+          face('9', '♥'),
+          icon('eye', 'Trump: Hearts'),
+        ),
+      ),
+      rule(
+        'The pair',
+        'King and Queen of trumps in one hand are the pair. Once the trump is shown and your side has won a trick, declare it: the bidders need 4 fewer points if they hold it, 4 more if the other side does.',
+        picture(
+          'The king and queen of the trump suit lower the bidders’ target by four.',
+          face('K', '♥'),
+          face('Q', '♥'),
+          icon('flag', 'Target −4'),
+        ),
+      ),
+    ],
+    actions: {
+      bid: 'A bid is the card points your side promises to take this deal, from 16 to 28, higher than the last bid. A bid of 28 ends the bidding at once.',
+      skip: 'Passing is final for this deal. If all four pass, the next dealer deals again.',
+      choose_trump:
+        'The card you set aside face down makes its suit trump. Only you see it, and it is out of your hand until someone asks for the trump.',
+      play: 'Follow the suit led if you can. The highest card of the suit led wins, or the highest trump once the trump has been shown.',
+      ask_trump:
+        'Asking shows the hidden trump to everyone and returns it to the bidder. You must then play a trump if you have one, and trumps win from this trick on.',
+      declare_pair:
+        'Declaring the King and Queen of trumps moves the bidders’ target by 4: down if your side bid, up if the other side did. You still play a card after it.',
+      next_round:
+        'Dealing starts the next hand: four new cards each and a new auction, with the deal passing one seat on.',
+    },
+  },
   'truth-or-dare': {
     goal: 'Take your turns answering truths and doing dares, and finish with the most points.',
     rules: [
@@ -776,6 +826,86 @@ export const tutorialLessons: Record<string, TutorialLesson> = {
       reveal:
         'Revealing shows the right answer and every pick now. Anyone still answering scores nothing on this question.',
       next: 'Moving on brings up the next question for everyone.',
+    },
+  },
+  'would-you-rather': {
+    goal: 'Score the most points by guessing which side most of the room picks.',
+    rules: [
+      rule(
+        'Pick your side',
+        'Each round shows two options. Everyone, the round host too, picks A or B in secret. Your own pick never costs you a point, so pick honestly.',
+        picture(
+          'Two options; A is picked.',
+          quizOption('A', 'Monsoon walk', 'right', 'your pick'),
+          quizOption('B', 'Winter picnic'),
+        ),
+      ),
+      rule(
+        'Guess the room',
+        'Then guess which side most people pick, and lock both in together. You can pass instead. Nobody sees a pick until everyone has decided.',
+        picture(
+          'A guess that most pick B, locked in.',
+          quizOption('B', 'Most pick B', 'right', 'your guess'),
+          icon('lock', 'Locked in'),
+        ),
+      ),
+      rule(
+        'The split',
+        'The reveal shows who picked each side. A right guess of the majority scores 1. An even split, or a round where everyone passes, scores nobody.',
+        picture(
+          'B wins 5 to 3, so every right guess of B scores 1.',
+          icon('people', 'B · 5 to 3'),
+          arrow,
+          icon('star', '+1'),
+        ),
+      ),
+    ],
+    actions: {
+      pick: 'Locking in sends your side and your guess of the majority together, or a pass. It cannot be changed, and nobody sees it until everyone has decided.',
+      next_prompt: 'Bringing up the next prompt starts the next round for everyone.',
+    },
+  },
+  'two-truths': {
+    goal: 'Spot other players’ lies, and fool them with your own.',
+    rules: [
+      rule(
+        'Write two truths and a lie',
+        'Everyone writes three short things about themselves at the same time: two true, one made up. Mark which one is the lie, then lock in. Others only see that you are ready.',
+        picture(
+          'Three statements, the second marked as the lie.',
+          quizOption('1', 'I can juggle'),
+          quizOption('2', 'I met a tiger', 'wrong', 'lie'),
+          quizOption('3', 'I hate chai'),
+        ),
+      ),
+      rule(
+        'Find the lie',
+        'Each player gets one round in the spotlight. Their three statements appear in a shuffled order and everyone else votes once for the lie. Anyone can reveal early once someone has voted.',
+        picture(
+          'A vote for statement 2, locked in.',
+          quizOption('2', 'I met a tiger', 'right', 'my vote'),
+          icon('lock', 'Locked in'),
+        ),
+      ),
+      rule(
+        'Points both ways',
+        'Spotting the lie scores 1. The spotlight player scores 1 for every player their lie fooled. Highest total after everyone’s round wins.',
+        picture(
+          'One point for a right vote, one for each player fooled.',
+          icon('check', '+1 spotted'),
+          icon('people', '+1 each fooled'),
+        ),
+      ),
+    ],
+    actions: {
+      write:
+        'Saving a statement keeps it for your round. You can change it until you lock in; links and line breaks are not allowed.',
+      mark_lie: 'Marking a statement as the lie is what the others will try to find.',
+      lock: 'Locking in is final: your three statements and your lie can no longer change.',
+      vote: 'Voting picks the statement you think is the lie. One vote per round, hidden until the reveal.',
+      reveal:
+        'Revealing shows the lie and every vote now. Anyone who has not voted scores nothing this round.',
+      next: 'Moving on starts the next player’s round for everyone.',
     },
   },
   'four-in-a-row': {

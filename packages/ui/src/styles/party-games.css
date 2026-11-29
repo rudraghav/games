@@ -1,3 +1,5 @@
+/* Would you rather and Two truths and a lie: theme.css is shared, so they load from here. */
+@import './icebreakers.css';
 @layer components {
   .party-table {
     --party-accent: #b34d50;

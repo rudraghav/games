@@ -210,7 +210,9 @@ function PicturePieceView({ item }: { item: PicturePiece }) {
         <span className="lesson-quiz-option" data-mark={item.mark || undefined}>
           <b>{item.letter}</b>
           {item.text}
-          {item.mark ? <small>{item.mark === 'right' ? 'right' : 'wrong'}</small> : null}
+          {item.note || item.mark ? (
+            <small>{item.note ?? (item.mark === 'right' ? 'right' : 'wrong')}</small>
+          ) : null}
         </span>
       );
     case 'full-number-row':

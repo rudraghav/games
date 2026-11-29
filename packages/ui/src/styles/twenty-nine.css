@@ -1,0 +1,793 @@
+/*
+ * 29 (apps/web/src/games/twenty-nine). The carpet is the salon's (`.felt-table` under
+ * data-table-theme="salon", see salon-table.css); this file lays out the four cushion
+ * seats around it, the contract and scores on its head, the trick in the middle and
+ * the viewer's hand and decisions below. Interface text stays 12px or larger; card
+ * faces are art. Motion is transform only and off under reduced motion.
+ */
+@layer components {
+  .trick-game {
+    container: trick / inline-size;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    min-width: 0;
+    --trick-ink-panel: #231d33e8;
+    --trick-paper: #f6eedc;
+    --trick-paper-muted: #e6d9bd;
+  }
+  .trick-game .button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* ---------- The carpet ---------- */
+  .trick-game .trick-carpet {
+    position: relative;
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+    padding: var(--space-3);
+    border-radius: var(--radius-panel);
+  }
+  .trick-head,
+  .trick-note,
+  .trick-caption {
+    border-radius: var(--radius-control);
+    background: var(--trick-ink-panel);
+    color: var(--trick-paper);
+  }
+  .trick-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-2) var(--space-3);
+  }
+  .trick-contract {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    margin: 0;
+    min-width: 0;
+  }
+  .trick-contract > div {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .trick-contract dt,
+  .trick-scores thead th {
+    color: var(--trick-paper-muted);
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .trick-contract dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    margin: 0;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .trick-contract dd strong {
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .trick-game .trick-trump-card {
+    --card-width: 30px;
+    --card-height: 42px;
+    width: 30px;
+    height: 42px;
+  }
+  .trick-scores {
+    border-collapse: collapse;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .trick-scores :is(th, td) {
+    padding: 2px var(--space-2);
+    text-align: right;
+    white-space: nowrap;
+  }
+  .trick-scores tbody th {
+    text-align: left;
+    font-weight: 600;
+  }
+  .trick-scores td {
+    font-weight: 700;
+  }
+
+  /* ---------- Seats around the carpet ---------- */
+  .trick-ring {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, auto) minmax(0, 1fr);
+    grid-template-areas:
+      '. top .'
+      'left centre right'
+      '. bottom .';
+    align-items: center;
+    justify-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+  .trick-seat {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    max-width: 100%;
+  }
+  .trick-seat[data-at='top'] {
+    grid-area: top;
+  }
+  .trick-seat[data-at='left'] {
+    grid-area: left;
+  }
+  .trick-seat[data-at='right'] {
+    grid-area: right;
+  }
+  .trick-seat[data-at='bottom'] {
+    grid-area: bottom;
+  }
+  .trick-seat:is([data-at='left'], [data-at='right']) {
+    flex-direction: column;
+  }
+  .trick-seat__plate {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    max-width: 100%;
+    padding: var(--space-2) var(--space-3);
+    color: var(--color-ink);
+  }
+  /* The plate is drawn under its text, the cushion under the plate. */
+  .trick-seat__plate::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-card);
+  }
+  .trick-seat[data-active] .trick-seat__plate::before {
+    box-shadow:
+      inset 0 0 0 2px var(--color-sage),
+      var(--shadow-card);
+  }
+  .trick-seat__plate > .turn-light {
+    top: 6px;
+    right: 6px;
+  }
+  .trick-seat__copy {
+    display: grid;
+    min-width: 0;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .trick-seat__copy strong {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .trick-seat__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .trick-seat__copy strong svg {
+    flex: none;
+    color: var(--color-ink-muted);
+  }
+  .trick-seat__team {
+    font-weight: 600;
+  }
+  .trick-seat__count {
+    color: var(--color-ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .trick-seat__badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin-top: 2px;
+  }
+  .trick-seat__badges b {
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-small);
+    background: var(--color-ochre-light);
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+  .trick-seat__trump {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    color: var(--trick-paper);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .trick-seat__trump > span {
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-small);
+    background: var(--trick-ink-panel);
+  }
+  .trick-game .trick-seat__trump .playing-card {
+    --card-width: 30px;
+    --card-height: 42px;
+    width: 30px;
+    height: 42px;
+  }
+
+  /* Cushions by team, so partners sit on the same colour (the words say the team). */
+  [data-table-theme='salon'] .trick-seat {
+    --trick-cushion: url('/game-art/persian-salon-v1/cushion-madder-red.webp');
+  }
+  [data-table-theme='salon'] .trick-seat[data-team='1'] {
+    --trick-cushion: url('/game-art/persian-salon-v1/cushion-indigo.webp');
+  }
+  [data-table-theme='salon'] .trick-seat__plate::after {
+    content: '';
+    position: absolute;
+    inset: -9px;
+    z-index: -2;
+    border: 12px solid transparent;
+    border-image: var(--trick-cushion) 22% / 12px / 0 round;
+    pointer-events: none;
+  }
+  [data-table-theme='salon'] .trick-ring {
+    padding: 10px;
+  }
+
+  /* ---------- The trick in the middle ---------- */
+  .trick-centre {
+    grid-area: centre;
+    display: grid;
+    justify-items: center;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .trick-play {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .trick-slots {
+    --slot-w: 64px;
+    --slot-h: 90px;
+    display: grid;
+    grid-template-columns: repeat(3, var(--slot-w));
+    grid-template-rows: repeat(4, calc(var(--slot-h) / 2 + 2px));
+    grid-template-areas:
+      '. top .'
+      'left top right'
+      'left bottom right'
+      '. bottom .';
+    column-gap: var(--space-2);
+    padding-bottom: var(--space-2);
+  }
+  .trick-slot {
+    position: relative;
+    display: grid;
+    place-items: center;
+  }
+  .trick-slot[data-at='top'] {
+    grid-area: top;
+  }
+  .trick-slot[data-at='left'] {
+    grid-area: left;
+  }
+  .trick-slot[data-at='right'] {
+    grid-area: right;
+  }
+  .trick-slot[data-at='bottom'] {
+    grid-area: bottom;
+  }
+  .trick-game .trick-slot .playing-card,
+  .trick-slot__empty {
+    --card-width: var(--slot-w);
+    --card-height: var(--slot-h);
+    width: var(--slot-w);
+    height: var(--slot-h);
+  }
+  .trick-slot__empty {
+    display: block;
+    border: 1px dashed #f6eedc8c;
+    border-radius: var(--radius-small);
+  }
+  .trick-slot__mark {
+    position: absolute;
+    bottom: -10px;
+    z-index: 1;
+    padding: 0 var(--space-2);
+    border-radius: 999px;
+    background: var(--trick-paper);
+    color: var(--color-ink);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .trick-slot__mark[data-mark='won'] {
+    background: var(--color-ochre-light);
+    box-shadow: inset 0 0 0 1px var(--color-ochre);
+  }
+  .trick-game .trick-slot[data-won] .playing-card {
+    box-shadow:
+      0 0 0 3px var(--color-ochre),
+      var(--shadow-card);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .trick-game .trick-slot[data-won] .playing-card {
+      animation: trick-won 520ms var(--ease-out) both;
+    }
+    .trick-game[data-trump='revealed'] .trick-trump-card {
+      animation: trick-turn 320ms var(--ease-out) both;
+    }
+  }
+  @keyframes trick-won {
+    0% {
+      transform: translateY(0) scale(1);
+    }
+    45% {
+      transform: translateY(-6px) scale(1.06);
+    }
+    100% {
+      transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes trick-turn {
+    from {
+      transform: rotateY(90deg);
+    }
+    to {
+      transform: rotateY(0);
+    }
+  }
+  .trick-caption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 var(--space-1);
+    margin: 0;
+    padding: var(--space-1) var(--space-3);
+    font-size: 13px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .trick-caption strong {
+    font-weight: 600;
+  }
+  .trick-caption--quiet {
+    color: var(--trick-paper-muted);
+  }
+  .trick-note {
+    display: grid;
+    gap: var(--space-2);
+    max-width: 420px;
+    padding: var(--space-3);
+    font-size: 13px;
+  }
+  .trick-note h3 {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .trick-note p {
+    margin: 0;
+  }
+  .trick-bids {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-variant-numeric: tabular-nums;
+  }
+  .trick-bids li:last-child {
+    font-weight: 600;
+  }
+  .trick-summary__deal {
+    font-weight: 600;
+  }
+
+  /* ---------- Your hand and decisions ---------- */
+  .trick-workspace {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-panel);
+    background: var(--color-surface);
+  }
+  .trick-workspace__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+  }
+  .trick-workspace__heading h2 {
+    font-size: 17px;
+  }
+  .trick-count {
+    color: var(--color-ink-muted);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .trick-legend {
+    margin: 0;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .trick-hand-row {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+  .trick-hand {
+    flex: 1;
+    min-width: 0;
+  }
+  .trick-game .trick-hand .hand-scroll {
+    padding-block: 0 var(--space-1);
+  }
+  .trick-game .trick-hand .card-hand {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: var(--space-2);
+    width: auto;
+    min-width: 0;
+    /* Room for a chosen or legal card's lift, so it is never clipped. */
+    padding-top: 14px;
+  }
+  .trick-game .trick-hand .card-hand .playing-card + .playing-card {
+    margin-left: 0;
+  }
+  .trick-game .trick-hand .card-hand > .playing-card,
+  .trick-game .trick-concealed .playing-card {
+    --card-width: 72px;
+    --card-height: 102px;
+    width: 72px;
+    height: 102px;
+    flex: none;
+  }
+  .trick-concealed {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-1);
+    margin: 0;
+    padding-left: var(--space-3);
+    border-left: 1px solid var(--color-border);
+  }
+  .trick-concealed figcaption {
+    max-width: 88px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: center;
+  }
+  .trick-game .trick-concealed .playing-card {
+    outline: 2px dashed var(--color-ochre);
+    outline-offset: 3px;
+  }
+  .trick-rule {
+    margin: 0;
+    color: var(--color-ink-muted);
+  }
+  .trick-dock {
+    display: grid;
+    gap: var(--space-2);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border);
+  }
+  .trick-dock__line {
+    margin: 0;
+    color: var(--color-ink-muted);
+  }
+  .trick-bid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .trick-bid__amount {
+    min-width: 52px;
+    font-size: 24px;
+    font-weight: 700;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .trick-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  /* ---------- Narrow tables (phones, or beside a panel) ---------- */
+  /* Wide tables: each seat reads on four lines and labels are in full. */
+  .trick-seat__who,
+  .trick-seat__line {
+    display: contents;
+  }
+  .trick-short,
+  .trick-score-key {
+    display: none;
+  }
+
+  /* ---------- Narrow tables (phones, or beside a panel) ----------
+     During play the whole trick must sit above the pinned hand, so the head is two
+     short rows beside a mini score grid, the seats are two-line plates on thin
+     cushions, and the trick takes the space beside the seats. */
+  @container trick (max-width: 640px) {
+    .trick-game .trick-carpet {
+      gap: var(--space-2);
+      padding: var(--space-2);
+    }
+    /* Short labels show; the long ones stay the accessible names. */
+    .trick-short {
+      display: inline;
+    }
+    .trick-long {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .trick-head {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2px;
+      padding: var(--space-1) var(--space-2);
+    }
+    /* Bid, target and trump on one line; the bidder's own suit is in the hand. */
+    .trick-contract {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: end;
+      gap: var(--space-3);
+    }
+    .trick-contract > div {
+      gap: 0;
+    }
+    .trick-own-trump {
+      display: none;
+    }
+    .trick-contract dd strong {
+      font-size: 15px;
+    }
+    .trick-contract dd {
+      gap: 0 var(--space-1);
+      line-height: 1.25;
+    }
+    .trick-game .trick-trump-card {
+      --card-width: 22px;
+      --card-height: 31px;
+      width: 22px;
+      height: 31px;
+    }
+    /* Scores on one line, "Us 3 · 0   Them 7 · 0", with the key after them; the
+       table's own headers stay for screen readers. */
+    .trick-scores thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .trick-scores tbody {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 var(--space-4);
+    }
+    .trick-score-block {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 var(--space-4);
+    }
+    .trick-score-key {
+      display: inline;
+      color: var(--trick-paper-muted);
+      font-size: 12px;
+    }
+    .trick-scores tr {
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-1);
+    }
+    .trick-scores :is(th, td) {
+      padding: 0;
+      line-height: 1.35;
+    }
+    .trick-scores td + td::before {
+      content: '· ';
+      font-weight: 400;
+    }
+
+    /* Seats: two lines each, on thinner cushions. */
+    .trick-seat .avatar {
+      display: none;
+    }
+    .trick-seat,
+    .trick-seat__plate {
+      width: 100%;
+    }
+    .trick-seat:is([data-at='left'], [data-at='right']) {
+      flex-direction: row;
+    }
+    .trick-seat__plate {
+      padding: var(--space-1) var(--space-2);
+    }
+    .trick-seat__plate > .turn-light {
+      top: 4px;
+      right: 4px;
+    }
+    .trick-seat__copy {
+      display: grid;
+      gap: 0;
+      width: 100%;
+      min-width: 0;
+    }
+    .trick-seat__who,
+    .trick-seat__line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 var(--space-1);
+      min-width: 0;
+    }
+    .trick-seat__who strong {
+      min-width: 0;
+      max-width: 100%;
+    }
+    .trick-seat__team {
+      font-weight: 600;
+    }
+    .trick-seat__badges {
+      margin-top: 0;
+    }
+    [data-table-theme='salon'] .trick-seat__plate::after {
+      inset: -6px;
+      border-width: 8px;
+      border-image: var(--trick-cushion) 22% / 8px / 0 round;
+    }
+    [data-table-theme='salon'] .trick-ring {
+      padding: 6px;
+    }
+    .trick-seat__trump {
+      grid-auto-flow: row;
+    }
+    .trick-game .trick-seat__trump .playing-card {
+      --card-width: 22px;
+      --card-height: 31px;
+      width: 22px;
+      height: 31px;
+    }
+
+    /* Between tricks' play the seats share the top row and notes get the width. */
+    .trick-ring {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-areas:
+        'left top right'
+        'centre centre centre'
+        'bottom bottom bottom';
+      align-items: start;
+      gap: var(--space-2);
+    }
+    /* During play the seats stack beside the trick, in seating order. */
+    .trick-game[data-phase='playing'] .trick-ring {
+      grid-template-columns: minmax(0, 1fr) calc(3 * 40px + 2 * var(--space-1));
+      grid-template-areas:
+        'left centre'
+        'top centre'
+        'right centre'
+        'bottom bottom';
+      align-items: center;
+      gap: var(--space-2);
+    }
+    .trick-game[data-phase='playing'] .trick-centre {
+      align-self: start;
+    }
+    .trick-slots {
+      --slot-w: 40px;
+      --slot-h: 56px;
+      column-gap: var(--space-1);
+    }
+    .trick-caption {
+      padding: 2px var(--space-2);
+      font-size: 12px;
+    }
+    .trick-play {
+      gap: var(--space-1);
+    }
+
+    .trick-workspace {
+      gap: var(--space-2);
+      padding: var(--space-3);
+    }
+    .trick-game .trick-hand .card-hand > .playing-card,
+    .trick-game .trick-concealed .playing-card {
+      --card-width: 56px;
+      --card-height: 80px;
+      width: 56px;
+      height: 80px;
+    }
+    .trick-concealed {
+      padding-left: var(--space-2);
+    }
+    .trick-concealed figcaption {
+      max-width: 72px;
+    }
+  }
+  /* The smallest phones: 44px cards (five to a row, 8px apart), a smaller trick, and
+     the point legend left to the rules, so the trick clears the pinned hand. */
+  @container trick (max-width: 380px) {
+    .trick-workspace {
+      padding: var(--space-2);
+    }
+    .trick-legend {
+      display: none;
+    }
+    .trick-game .trick-hand .card-hand > .playing-card,
+    .trick-game .trick-concealed .playing-card {
+      --card-width: 44px;
+      --card-height: 62px;
+      width: 44px;
+      height: 62px;
+    }
+    .trick-slots {
+      --slot-w: 36px;
+      --slot-h: 50px;
+    }
+    .trick-game[data-phase='playing'] .trick-ring {
+      grid-template-columns: minmax(0, 1fr) calc(3 * 36px + 2 * var(--space-1));
+    }
+    .trick-head {
+      gap: var(--space-1);
+    }
+    .trick-game .trick-carpet {
+      padding: var(--space-1);
+    }
+    [data-table-theme='salon'] .trick-ring {
+      padding: 4px 6px;
+    }
+    .trick-workspace {
+      gap: 6px;
+    }
+    .trick-workspace__heading h2 {
+      font-size: 15px;
+    }
+    .trick-game .trick-hand .card-hand {
+      padding-top: var(--space-1);
+    }
+    /* One line: the rule itself; the rest stays for screen readers. */
+    .trick-rule__more {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+}

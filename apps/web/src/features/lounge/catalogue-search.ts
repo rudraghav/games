@@ -44,6 +44,7 @@ const families: Record<Category, readonly string[]> = {
     'number-rows',
     'paper',
     'bluff',
+    'trick',
   ],
   casino: ['casino'],
   boards: ['board', 'mancala', 'gems', 'azul', 'boop'],
@@ -63,6 +64,8 @@ const families: Record<Category, readonly string[]> = {
     'bluff',
     'truth-dare',
     'quiz',
+    // 29: four players in two partnerships, so it is a With friends game.
+    'trick',
   ],
   // For teams is a hand-picked list of games, not a set of families: see `teamGames`.
   teams: [],
@@ -88,6 +91,9 @@ const families: Record<Category, readonly string[]> = {
  * Housie is in: numbers and a ticket, the office-party classic. Quiz night is
  * in: a reviewed pack of trivia with no personal questions, for up to 20. Truth or Dare is
  * kept out on purpose, even in its friendly edition: its prompts are personal.
+ * Would you rather is in: 60 reviewed, office-safe two-option prompts. Two truths and a
+ * lie is in: the classic team icebreaker; people write their own short statements
+ * (links and control characters refused, nothing kept outside the match).
  */
 export const teamGames: readonly string[] = [
   'most-likely',
@@ -104,6 +110,8 @@ export const teamGames: readonly string[] = [
   'gem-market',
   'housie',
   'quiz-night',
+  'would-you-rather',
+  'two-truths',
 ];
 /** The honest line shown wherever the team picks are. */
 export const teamsNote =
@@ -163,8 +171,14 @@ const aliases: Record<string, string> = {
   'liars-dice': 'liars dice perudo dudo cup bidding call liar',
   bluff: 'cheat i doubt it bs face down cards call bluff',
   'truth-or-dare': 'truth dare questions dares party burning building spin the bottle',
+  'twenty-nine':
+    'twenty nine twentynine 29 trick tricks trick taking indian card games partnership partners bidding trump jack nine 28',
   'quiz-night':
     'quiz trivia pub quiz general knowledge questions answers team quiz office trivia night',
+  'would-you-rather':
+    'wyr would u rather this or that either or icebreaker ice breaker team building office party questions majority',
+  'two-truths':
+    '2 truths 1 lie two truths one lie 2 truths and a lie truth lie icebreaker ice breaker team building office get to know guess the lie',
 };
 function searchableText(value: string) {
   return value

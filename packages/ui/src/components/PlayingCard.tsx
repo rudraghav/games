@@ -2,12 +2,8 @@
 import { useEffect, useState, type ComponentType, type CSSProperties } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { cn } from '../lib/cn';
-import {
-  isStandardJoker,
-  standardCardArtSize,
-  standardCardAsset,
-  standardJokerInk,
-} from '../lib/standard-card-art';
+import { isStandardJoker, standardJokerInk } from '../lib/standard-card-art';
+import { useStandardDeck, type StandardDeck } from './StandardDeck';
 import {
   dealPropertyNames as propertyNames,
   dealCardInstructions as dealInstructions,
@@ -493,24 +489,20 @@ function standardInk(card: CardPresentation) {
   if (isStandardJoker(card)) return standardJokerInk(card);
   return card.suit === '♥' || card.suit === '♦' || card.color === 'red' ? 'red' : 'black';
 }
-function StandardFace({ card }: { card: CardPresentation }) {
-  const artwork = standardCardAsset(card);
+function StandardFace({ card, deck }: { card: CardPresentation; deck: StandardDeck }) {
+  const artwork = deck.asset(card);
   if (!artwork) return <LegacyFace card={card} />;
   const face = standardFace(card);
   return (
     <>
       <svg
         className="standard-card-art"
-        viewBox={`0 0 ${standardCardArtSize.width} ${standardCardArtSize.height}`}
+        viewBox={`0 0 ${deck.width} ${deck.height}`}
         preserveAspectRatio="xMidYMid meet"
         aria-hidden="true"
         focusable="false"
       >
-        <image
-          href={artwork}
-          width={standardCardArtSize.width}
-          height={standardCardArtSize.height}
-        />
+        <image href={artwork} width={deck.width} height={deck.height} />
       </svg>
       {/* Small tables cannot read the printed 5-7px corner: a large index replaces it there. */}
       <span className="standard-index" aria-hidden="true">
@@ -554,16 +546,18 @@ function CardContents({
   card,
   family,
   faceDown,
+  deck,
 }: {
   card?: CardPresentation;
   family: CardFamily;
   faceDown?: boolean;
+  deck: StandardDeck;
 }) {
   if (faceDown || !card) return <CardBack className="card-back-pattern" />;
   if (family === 'property') return <DealFace card={card} />;
   if (family === 'grid') return <GridFace card={card} />;
   if (family === 'flip') return <FlipFace card={card} />;
-  if (family === 'standard') return <StandardFace card={card} />;
+  if (family === 'standard') return <StandardFace card={card} deck={deck} />;
   if (family === 'shedding') return <SheddingFace card={card} />;
   return <LegacyFace card={card} />;
 }
@@ -595,7 +589,12 @@ function useTurn(hidden: boolean) {
   return turn;
 }
 
-function faceAttributes(card: CardPresentation | undefined, family: CardFamily, faceDown: boolean) {
+function faceAttributes(
+  card: CardPresentation | undefined,
+  family: CardFamily,
+  faceDown: boolean,
+  deck: StandardDeck,
+) {
   if (faceDown || !card) return {};
   if (family === 'flip') {
     const kind = flipKind(card);
@@ -605,7 +604,7 @@ function faceAttributes(card: CardPresentation | undefined, family: CardFamily, 
     };
   }
   if (family === 'standard')
-    return standardCardAsset(card)
+    return deck.asset(card)
       ? { 'data-standard-face': standardFace(card), 'data-ink': standardInk(card) }
       : {};
   if (family !== 'grid') return {};
@@ -633,6 +632,7 @@ export function PlayingCard(props: PlayingCardProps) {
     tip: tableTip,
   } = props;
   const reduced = useReducedMotion();
+  const deck = useStandardDeck();
   const turn = useTurn(faceDown || !card);
   const family = faceFamily(faceDown ? undefined : card, requestedFamily);
   const classes = cn(
@@ -650,7 +650,7 @@ export function PlayingCard(props: PlayingCardProps) {
       : undefined;
   const content = (
     <>
-      <CardContents card={card} family={family} faceDown={faceDown} />
+      <CardContents card={card} family={family} faceDown={faceDown} deck={deck} />
       {turn === 'up' && !reduced ? <CardBack className="card-turn-back" /> : null}
     </>
   );
@@ -670,7 +670,7 @@ export function PlayingCard(props: PlayingCardProps) {
             ? 'property'
             : 'action'
         : undefined,
-    ...faceAttributes(card, family, faceDown),
+    ...faceAttributes(card, family, faceDown, deck),
     ...(tableTip && !faceDown ? { 'data-tip': tableTip } : {}),
     'data-turn': reduced ? undefined : turn,
   };

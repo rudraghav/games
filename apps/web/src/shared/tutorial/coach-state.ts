@@ -121,6 +121,11 @@ export function practiceDirection(option: ActionOption, match: Match) {
   const title =
     match.id === 'hot-seat' && value.type === 'choose'
       ? 'Choose your private answer'
-      : choiceTitles[value.type] || (cardName ? `${option.label} · ${cardName}` : option.label);
+      : // A Two truths vote's label is the statement itself: the coach names the move instead.
+        match.id === 'two-truths' && value.type === 'vote'
+        ? 'Vote for the statement you think is the lie'
+        : match.id === 'would-you-rather' && value.type === 'pick'
+          ? 'Pick a side and guess the room'
+          : choiceTitles[value.type] || (cardName ? `${option.label} · ${cardName}` : option.label);
   return { title, direct: simple(option, match.id) };
 }

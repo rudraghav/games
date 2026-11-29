@@ -390,6 +390,17 @@
   bottom: var(--pin-bottom, 0px);
   z-index: 14;
 }
+/* A content-sized dock does not scroll, so its commit bar would stick to the viewport
+   instead and cover the dock's own choices (Bluff's last row of ranks) whenever the
+   stack sits below its slot. Pinned, the dock itself keeps that bar in view. */
+.room-table-frame
+  :is(
+    [data-room-pin].decision-dock[data-size='fit'],
+    [data-room-pin] .decision-dock[data-size='fit']
+  )
+  [data-decision-actions] {
+  position: static;
+}
 .room-table-frame [data-room-pin][data-room-stuck] {
   background-color: var(--color-surface);
   box-shadow: 0 -10px 24px -14px #2030244d;

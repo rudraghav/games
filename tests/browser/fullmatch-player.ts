@@ -121,7 +121,7 @@ function gemChoices(game: Game, options: Option[]): Option[] {
 }
 
 /**
- * Housie, Liar's Dice, Bluff, Truth or Dare and Quiz night: short, terminating
+ * Housie, Liar's Dice, Bluff, Truth or Dare, Quiz night and the icebreakers: short, terminating
  * choices from the actor's own projection only (their ticket, dice, hand or answer).
  */
 function parlourAction(
@@ -189,6 +189,20 @@ function parlourAction(
       ...(skip ? {} : { cards: hand.slice(0, 1).map((card) => card.id) }),
     };
   }
+  if (game.game_id === 'twenty-nine') {
+    // A short, terminating match from the public teams only: the first side bids 28
+    // at once (the other side always passes), so it almost always falls short and
+    // reaches −6 in about six deals. Asking for the trump whenever offered means a
+    // deal is never annulled for want of a reveal.
+    const teams = detail.teams as string[][];
+    const actor = game.current_player || '';
+    const [bid] = ofType('bid');
+    if (bid && teams[0].includes(actor)) return { ...bid.action, amount: bid.maximum ?? 28 };
+    const [first] = ofType('skip', 'next_round', 'declare_pair', 'ask_trump', 'choose_trump');
+    if (first) return { ...first.action };
+    const plays = ofType('play');
+    return plays.length ? { ...pick(plays).action } : null;
+  }
   if (game.game_id === 'quiz-night') {
     // Answer (any option: the projection never says which is right), then move on.
     // The early reveal is left alone so every seat answers every question.
@@ -202,6 +216,36 @@ function parlourAction(
     if (done) return { ...done.action };
     const options = ofType('pick', 'assign');
     return options.length ? { ...pick(options).action } : null;
+  }
+  if (game.game_id === 'would-you-rather') {
+    // Lock a side and a guess (any of the five offered decisions), then move on.
+    const [next] = ofType('next_prompt');
+    if (next) return { ...next.action };
+    const picks = ofType('pick');
+    return picks.length ? { ...pick(picks).action } : null;
+  }
+  if (game.game_id === 'two-truths') {
+    // Writing: three valid, different statements, a lie, then Lock in; then a
+    // vote or moving on. A seat whose only move is the early reveal falls through
+    // to the generic choice below, which takes it.
+    const own = detail.own as { statements: string[]; lie: number | null } | null;
+    const [lock] = ofType('lock');
+    if (lock) return { ...lock.action };
+    if (own) {
+      const empty = own.statements.findIndex((text) => !text);
+      const write = ofType('write').find((option) => option.action.slot === empty);
+      if (write)
+        return {
+          ...write.action,
+          choice: `I once tried ${['tea', 'chess', 'rowing'][empty]} at dawn.`,
+        };
+      const [mark] = ofType('mark_lie');
+      if (mark && own.lie === null) return { ...mark.action };
+    }
+    const votes = ofType('vote');
+    if (votes.length) return { ...pick(votes).action };
+    const [next] = ofType('next');
+    return next ? { ...next.action } : null;
   }
   return null;
 }

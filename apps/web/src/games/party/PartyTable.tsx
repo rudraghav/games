@@ -11,11 +11,18 @@ import { PlayerStrip } from '../shared/PlayerStrip';
 import { useTableDraft } from '../shared/table-draft';
 import { nameList } from '../shared/turn-state';
 import { seatName } from '../shared/seat-names';
+import { WouldYouRatherTable } from './WouldYouRather';
 
 const plural = (count: number, one: string, many = `${one}s`) =>
   `${count} ${count === 1 ? one : many}`;
 
+/** The party family: Would you rather has its own two-step pick; the other modes share one flow. */
 export function PartyTable(props: TableProps) {
+  if (props.match.detail.mode === 'would-you-rather') return <WouldYouRatherTable {...props} />;
+  return <PromptPartyTable {...props} />;
+}
+
+function PromptPartyTable(props: TableProps) {
   const { match, room, selfId, pending, onAction } = props;
   const data = partyDetails(match.detail);
   // The unsent choice belongs to this round only. It stays selected while the

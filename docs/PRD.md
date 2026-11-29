@@ -4,11 +4,11 @@ Choose a game before choosing how to play. Tarot opens directly into a private
 reading. For bot games, choose how many computer players to seat and start a
 private match. Two-player games show their single bot and start directly.
 Friends use game → setup → invite lobby →
-ready → play → results → rematch/change game. The catalogue now contains 35 entries: 34 games and Secret Santa, a name draw run by one organiser.
+ready → play → results → rematch/change game. The catalogue now contains 38 entries: 37 games and Secret Santa, a name draw run by one organiser (29 November 2026: 29, Would you rather and Two truths and a lie, each with its own table).
 
 ## Learn through play
 
-All 35 game pages keep normal play as the default. **Rules & tutorial** opens a
+All 38 game pages keep normal play as the default. **Rules & tutorial** opens a
 public illustrated rulebook with the goal, three worked examples, the rules by
 topic and an optional **Play tutorial** action. Reading it creates no session.
 Players can turn coaching on or off in the same rulebook during a solo or
@@ -185,9 +185,42 @@ screen shows the join link and code very large in the lobby and small in a
 corner during play, follows the table live, has no game controls, and carries
 only what a non-seated watcher may see (never the opener's own hand, ticket,
 dice or answer; the 18+ hold applies). Dedicated layouts: Quiz night, Housie,
-the prompt games (Most Likely, Hot Seat, Spill or Chill, Truth or Dare); every
+the prompt games (Most Likely, Hot Seat, Spill or Chill, Truth or Dare), Would you
+rather and Two truths and a lie; every
 other game gets a generic layout with seats, scores, the last move and its table
-read-only. A 20-seat lobby on a phone is a dense one-row-per-seat list.
+read-only (29 draws its carpet: bids, the trick, the trump state and the scores, never
+a hand or the hidden trump). A 20-seat lobby on a phone is a dense one-row-per-seat list.
+
+## 29 (29 November 2026)
+
+29, the Indian partnership trick-taking game, exactly four seats in two fixed
+partnerships (a person with three bots, or friends with bots in the empty seats). It is
+in With friends, not in Quick with bots (30–60 minutes) or Two players; search finds it
+as "29", "twenty nine", "trick" and "Indian card games". Its table sits on the Persian
+salon carpet: four cushion seats (you at the bottom, your partner opposite), each side
+named in words ("Your team", "Opponents"). The carpet's head shows the bid and bidder,
+the target (with "Pair: −4" or "+4"), each side's card points this deal and game points
+in the match (to ±6, or ±3 with Short match), and the trump: hidden behind a face-down
+card at the bidder's seat until someone asks, then its suit in words, symbol and card.
+Only the bidder sees their own hidden trump ("Your trump (hidden)"). Bidding is a
+stepper inside the legal range with Bid and Pass; the bidder taps a card and confirms
+it as trump; a legal card plays on one tap, and dimmed cards say why ("Follow clubs").
+Ask for the trump and Declare the pair are offered when the rules allow, each with one
+line on what it does. The deal summary says who made or missed the bid and by how
+much; an annulled or all-passed deal says so in words. No other hand, the concealed
+trump or the deck reaches any other viewer, the big screen or history.
+
+## Icebreakers (29 November 2026)
+
+Would you rather (a fourth party mode, 3–16 seats) and Two truths and a lie (its
+own table, 3–12 seats) are office-friendly icebreakers in With friends and For
+teams. Would you rather: one locked decision per round, your side plus your guess
+of the majority (or a pass), hidden until all decide; a right guess scores 1.
+Two truths and a lie: everyone writes three statements and marks the lie, then
+each player's round lets the others vote; +1 per lie spotted, +1 to the spotlight
+per player fooled. Typed text is validated on the server, shown as plain text and
+never leaves the table (no history label, title or move line repeats it). The
+big screen draws each with its own layout.
 
 ## Parlour games (26 November 2026)
 

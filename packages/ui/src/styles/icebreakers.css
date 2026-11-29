@@ -1,0 +1,626 @@
+/*
+ * The two icebreakers: Would you rather (a party mode, drawn inside
+ * `.party-table`) and Two truths and a lie (its own table). Existing tokens
+ * only. Every choice is a whole-row or whole-button target of 44px or more,
+ * chosen states say so in words beside the tint, and there is one filled
+ * button per view (Lock in, Next prompt, Next player).
+ */
+@layer components {
+  /* ---------- Would you rather ---------- */
+  .party-table[data-mode='would-you-rather'] {
+    --party-accent: var(--color-plum);
+    --party-tint: var(--color-plum-light);
+  }
+  /* The dock starts a little below the prompt card, never on its edge. */
+  .party-table.wyr-table .party-decision-workspace {
+    margin-top: var(--space-4);
+    padding-top: var(--space-2);
+  }
+  .wyr-step {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+    margin: 0 0 var(--space-4);
+    padding: 0;
+    border: 0;
+  }
+  .wyr-step > legend {
+    margin-bottom: var(--space-2);
+    padding: 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .wyr-sides,
+  .wyr-guesses {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .wyr-side,
+  .wyr-guess {
+    min-width: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font: inherit;
+    cursor: pointer;
+    transition:
+      border-color 140ms var(--ease-out),
+      background-color 140ms var(--ease-out),
+      transform 140ms var(--ease-out);
+  }
+  .wyr-side {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: start;
+    align-items: start;
+    gap: var(--space-2) var(--space-3);
+    min-height: 72px;
+    padding: var(--space-3);
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.3;
+    text-align: left;
+  }
+  .wyr-side__text {
+    min-width: 0;
+    padding-top: 6px;
+    overflow-wrap: break-word;
+  }
+  .wyr-side__tag {
+    display: inline-flex;
+    grid-column: 2;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--party-accent);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .wyr-letter {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--party-tint);
+    color: var(--party-accent);
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .wyr-guess {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    min-height: 48px;
+    padding: var(--space-2) var(--space-3);
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .wyr-side:hover:not(:disabled),
+  .wyr-guess:hover:not(:disabled) {
+    border-color: var(--party-accent);
+    transform: translateY(-1px);
+  }
+  .wyr-side:active:not(:disabled),
+  .wyr-guess:active:not(:disabled) {
+    transform: translateY(0);
+    background: var(--party-tint);
+  }
+  .wyr-side:focus-visible,
+  .wyr-guess:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 4px;
+  }
+  .wyr-side:disabled,
+  .wyr-guess:disabled {
+    cursor: not-allowed;
+    color: var(--color-ink-muted);
+  }
+  .wyr-side[aria-pressed='true'],
+  .wyr-guess[aria-pressed='true'] {
+    border-color: var(--party-accent);
+    background: var(--party-tint);
+    box-shadow: inset 0 0 0 1px var(--party-accent);
+  }
+  .wyr-side[aria-pressed='true'] .wyr-letter {
+    background: var(--party-accent);
+    color: var(--color-white);
+  }
+  .wyr-commit__buttons {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: var(--space-2);
+  }
+  .wyr-commit__buttons > .button {
+    width: 100%;
+  }
+  .wyr-reveal h3 {
+    margin-bottom: var(--space-2);
+    font-weight: 600;
+  }
+  .wyr-right {
+    margin: 0 0 var(--space-3);
+    font-weight: 500;
+    overflow-wrap: break-word;
+  }
+  .wyr-reveal > [data-decision-actions] {
+    margin-bottom: var(--space-4);
+  }
+  .wyr-reveal > [data-decision-actions]:empty {
+    display: none;
+  }
+  .wyr-split {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+  .wyr-side-result {
+    min-width: 0;
+    padding: var(--space-3);
+    border-radius: var(--radius-control);
+    background: var(--color-surface-muted);
+  }
+  .wyr-side-result[data-majority] {
+    background: var(--party-tint);
+  }
+  .wyr-side-result > header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    margin-bottom: var(--space-2);
+  }
+  .wyr-side-result__text {
+    font-weight: 600;
+    overflow-wrap: break-word;
+  }
+  .wyr-side-result__count {
+    grid-column: 1 / -1;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .wyr-side-result ul {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .wyr-side-result li {
+    display: grid;
+    min-width: 0;
+  }
+  .wyr-side-result li strong {
+    overflow-wrap: anywhere;
+  }
+  .wyr-side-result li small {
+    color: var(--color-ink-muted);
+    font-size: 13px;
+  }
+
+  /* ---------- Two truths and a lie ---------- */
+  .tt-table {
+    display: grid;
+    gap: var(--space-5);
+    width: 100%;
+    max-width: 760px;
+    min-width: 0;
+    margin-inline: auto;
+    padding-block: var(--space-4) var(--space-6);
+  }
+  .tt-table > p {
+    margin: 0;
+  }
+  .tt-heading {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(22px, 5vw, 28px);
+    font-weight: 500;
+    line-height: 1.25;
+  }
+  .tt-form,
+  .tt-locked {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+  .tt-fields,
+  .tt-statements {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tt-field {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+  }
+  .tt-field[data-lie] {
+    border-color: var(--color-coral);
+    border-style: dashed;
+  }
+  .tt-field__label {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .tt-field__input {
+    width: 100%;
+    min-height: 64px;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-small);
+    background: var(--color-white);
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 16px;
+    line-height: 1.4;
+    resize: vertical;
+    overflow-wrap: anywhere;
+  }
+  .tt-field__input:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .tt-field__input[aria-invalid='true'] {
+    border-color: var(--color-danger);
+  }
+  .tt-field__input:disabled {
+    color: var(--color-ink-muted);
+    cursor: not-allowed;
+  }
+  .tt-field__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+    min-height: 18px;
+  }
+  .tt-field__error {
+    margin: 0;
+    color: var(--color-danger);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .tt-field__saved {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin: 0;
+    color: var(--color-ink-muted);
+    font-size: 13px;
+  }
+  .tt-field__count {
+    margin-left: auto;
+    color: var(--color-ink-muted);
+    font-size: 13px;
+  }
+  .tt-field__count[data-over] {
+    color: var(--color-danger);
+    font-weight: 600;
+  }
+  /* A native radio covering the whole 44px option (as Truth or Dare's fates do);
+     the dot beside the words fills when it is checked, so the lie is never colour alone. */
+  .tt-lie {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    justify-self: start;
+    min-height: 44px;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      background-color 140ms var(--ease-out),
+      border-color 140ms var(--ease-out);
+  }
+  .tt-lie input {
+    position: absolute;
+    inset: -1px;
+    width: auto;
+    height: auto;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .tt-lie::before {
+    content: '';
+    flex: none;
+    box-sizing: border-box;
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--color-ink-muted);
+    border-radius: 50%;
+    background: var(--color-surface);
+  }
+  .tt-lie:hover {
+    background: var(--color-surface-muted);
+  }
+  .tt-lie:has(input:checked) {
+    border-color: var(--color-coral);
+    background: var(--color-coral-light);
+  }
+  .tt-lie:has(input:checked)::before {
+    border-color: var(--color-danger);
+    background: radial-gradient(circle, var(--color-danger) 0 4px, var(--color-surface) 4.5px);
+  }
+  .tt-lie:has(input:focus-visible) {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 4px;
+  }
+  .tt-lie:has(input:disabled) {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+  .tt-dock {
+    display: grid;
+    gap: var(--space-2);
+    padding-top: var(--space-2);
+  }
+  .tt-dock__line {
+    margin: 0;
+    color: var(--color-ink-muted);
+  }
+  .tt-dock > .button {
+    width: 100%;
+  }
+
+  .tt-round {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+  .tt-round__copy {
+    display: grid;
+    min-width: 0;
+  }
+  .tt-round__name {
+    font-family: var(--font-display);
+    font-size: clamp(22px, 5vw, 28px);
+    font-weight: 500;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  .tt-statement__body {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    width: 100%;
+    min-height: 64px;
+    padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1.35;
+    text-align: left;
+    transition:
+      border-color 140ms var(--ease-out),
+      background-color 140ms var(--ease-out),
+      transform 140ms var(--ease-out);
+  }
+  button.tt-statement__body {
+    cursor: pointer;
+  }
+  button.tt-statement__body:hover:not(:disabled) {
+    border-color: var(--color-pine);
+    background: var(--color-sage-light);
+    transform: translateY(-1px);
+  }
+  button.tt-statement__body:active:not(:disabled) {
+    transform: translateY(0);
+  }
+  button.tt-statement__body:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 4px;
+  }
+  button.tt-statement__body:disabled {
+    cursor: not-allowed;
+    color: var(--color-ink-muted);
+  }
+  .tt-statement__number {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--color-sage-light);
+    color: var(--color-ink);
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .tt-statement__text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  .tt-statement__tag {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    grid-column: 2;
+    color: var(--color-ink-muted);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .tt-statement__tag > span:not(.tt-statement__votes) {
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+  .tt-statement__votes {
+    overflow-wrap: anywhere;
+  }
+  .tt-statement[data-state='chosen'] .tt-statement__body,
+  .tt-statement[data-state='true'] .tt-statement__body {
+    border-color: var(--color-sage);
+    background: var(--color-sage-light);
+  }
+  .tt-statement[data-state='chosen'] .tt-statement__body {
+    box-shadow: inset 0 0 0 1px var(--color-sage);
+  }
+  .tt-statement[data-state='chosen'] .tt-statement__number,
+  .tt-statement[data-state='true'] .tt-statement__number {
+    background: var(--color-sage);
+    color: var(--color-white);
+  }
+  .tt-statement[data-state='lie'] .tt-statement__body,
+  .tt-statement[data-state='own-lie'] .tt-statement__body {
+    border-color: var(--color-coral);
+    border-style: dashed;
+    background: var(--color-coral-light);
+  }
+  .tt-statement[data-state='lie'] .tt-statement__body {
+    border-width: 2px;
+  }
+  .tt-statement[data-state='lie'] .tt-statement__number {
+    background: var(--color-danger);
+    color: var(--color-white);
+  }
+  .tt-statement[data-state='lie'] .tt-statement__text {
+    text-decoration: line-through;
+    text-decoration-thickness: 2px;
+    text-decoration-color: var(--color-danger);
+  }
+
+  .tt-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+    min-height: 46px;
+  }
+  .tt-actions__line {
+    flex: 1 1 260px;
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: break-word;
+  }
+  /* The reveal's outcome reads in the page; only the move on is pinned. */
+  .tt-reveal-line {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: break-word;
+  }
+  .tt-actions__note {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  .tt-scores__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+    margin-bottom: var(--space-2);
+  }
+  .tt-scores__heading h2 {
+    font-size: 17px;
+    font-weight: 700;
+  }
+  .tt-board {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  .tt-board th,
+  .tt-board td {
+    padding: var(--space-2) var(--space-1);
+    border-bottom: 1px solid var(--color-border);
+    text-align: left;
+    vertical-align: baseline;
+  }
+  .tt-board thead th {
+    color: var(--color-ink-muted);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .tt-board__rank {
+    width: 28px;
+    color: var(--color-ink-muted);
+  }
+  .tt-board__name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .tt-board__winner {
+    margin-left: var(--space-2);
+    padding: 1px var(--space-2);
+    border-radius: 999px;
+    background: var(--color-ochre-light);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .tt-board__round {
+    color: var(--color-ink-muted);
+  }
+  .tt-board__total,
+  .tt-board th.tt-board__total {
+    width: 56px;
+    text-align: right;
+    font-weight: 700;
+  }
+  .tt-board tbody tr[data-self] {
+    background: var(--color-surface-muted);
+  }
+
+  /* ---------- Big screen: Two truths' statements, one per row ---------- */
+  .screen-options.screen-statements {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .screen-statements li[data-lie='true'] {
+    border: 3px dashed var(--color-coral);
+    background: var(--color-coral-light);
+  }
+  .screen-statements li[data-lie='true'] .screen-options__text {
+    text-decoration: line-through;
+    text-decoration-color: var(--color-danger);
+  }
+  .screen-statements li[data-lie='false'] {
+    border-color: var(--color-sage);
+    background: var(--color-sage-light);
+  }
+
+  @media (max-width: 420px) {
+    .wyr-sides,
+    .wyr-split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .wyr-side {
+      min-height: 64px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .wyr-side,
+    .wyr-guess,
+    .tt-statement__body {
+      transition: none;
+    }
+    .wyr-side:hover:not(:disabled),
+    .wyr-guess:hover:not(:disabled),
+    button.tt-statement__body:hover:not(:disabled) {
+      transform: none;
+    }
+  }
+}

@@ -1,7 +1,8 @@
 # Party tables
 
 Hot Seat, Most Likely To and Spill or Chill share the existing select, lock,
-wait, reveal and next-prompt flow. The server owns submitted decisions and
+wait, reveal and next-prompt flow. Would you rather (29 November 2026) is the
+fourth mode with its own component; see the section at the end. The server owns submitted decisions and
 outcomes; this table renders only the viewer's authorized projection.
 
 An uncommitted choice is the viewer's own draft (`useTableDraft`, sessionStorage
@@ -55,3 +56,34 @@ Likely each reveal row carries a bar for that player's share of the public vote
 tally (`--share`), and rows arrive in order (`--row`); both are skipped under
 `prefers-reduced-motion`. The Spill or Chill accent is `#a5444a` (5.2:1 on its
 tint; the previous value measured 4.45:1).
+
+## Would you rather
+
+`PartyTable` hands `detail.mode === 'would-you-rather'` to `WouldYouRather.tsx`;
+`wouldRatherDetails` (`@games/api-client`) parses it strictly. The rules are in
+`backend/app/games/party/README.md`.
+
+- **The pick is two steps on one screen.** **Your pick**: two equal
+  whole-button options (A and B with their words). **Which will most people
+  pick?**: "Most pick A" / "Most pick B". **Pass** (secondary) and **Lock in**
+  (the one filled button, "Confirm pass" after Pass). `wouldRatherChoice(side,
+  guess)` gives the offered `pick` choice (`a:a`, `a:b`, `b:a`, `b:b`, `pass`).
+  Chosen this way rather than five buttons because the five labels ("A · I think
+  most pick B") read as a puzzle on a 320px phone; two plain questions read at a
+  glance and keep each target large. The unsent decision is a `useTableDraft`
+  for the round. Everyone decides at once, so Lock in is often sent against a
+  table another seat has just moved on; that refusal (409) is not about this
+  decision, and the same decision is sent again on the refreshed table (at most
+  twice).
+- **While collecting**: "N of M decided"; seats show ✓ "Decided", never what.
+  A locked seat reads "You picked A and guessed most pick B."
+- **The reveal**: "Most picked A (2 to 0)" (or an even split / everyone passed,
+  no points), "Guessed right: …", then each side's names with their guesses and
+  "right, +1", the majority side marked "majority" in words, and who passed.
+  The round host's **Next prompt**. `would-rather-view.ts` builds this from the
+  server's result only.
+- The dock is pinned as a hand (only while it fits); its commit bar and Next
+  prompt are always pinned, so the choices never cover the prompt on a phone.
+
+Checks: `apps/web/src/tests/icebreakers.test.tsx` and
+`tests/browser/would-you-rather.spec.ts`.

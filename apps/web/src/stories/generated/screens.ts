@@ -18527,6 +18527,597 @@ export const screens = [
     }
   },
   {
+    "label": "Would you rather · minimum seats",
+    "screen": {
+      "id": "1d015fa0-0819-5df6-8922-b73e8647df97",
+      "name": "Living room",
+      "code": "482913",
+      "game_id": "would-you-rather",
+      "owner_id": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+      "capacity": 3,
+      "settings": {},
+      "status": "playing",
+      "revision": 1,
+      "match_id": "4b51841d-87aa-5f00-a1ac-e1b5dfb6c9e6",
+      "match_version": 7,
+      "members": [
+        {
+          "id": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+          "name": "Alexandra with a rather long name",
+          "avatar": 0,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "a90ad487-497e-590b-9a11-fe09c15b89b2",
+          "name": "Dev",
+          "avatar": 1,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b",
+          "name": "Mira",
+          "avatar": 2,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        }
+      ],
+      "game": {
+        "game_id": "would-you-rather",
+        "phase": "pick",
+        "current_player": "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b",
+        "players": [
+          {
+            "id": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "a90ad487-497e-590b-9a11-fe09c15b89b2",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          }
+        ],
+        "hand": [],
+        "community": [],
+        "discard": null,
+        "drawn": null,
+        "draw_count": 0,
+        "pot": 0,
+        "message": "Pick A or B in secret, and guess which side most of the room picks.",
+        "actions": [],
+        "winners": [],
+        "detail": {
+          "mode": "would-you-rather",
+          "round": 2,
+          "rounds": 6,
+          "spotlight": "a90ad487-497e-590b-9a11-fe09c15b89b2",
+          "prompt": "Would you rather…",
+          "options": [
+            "Learn a classical dance form",
+            "Learn a martial art"
+          ],
+          "submitted": [
+            "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+            "a90ad487-497e-590b-9a11-fe09c15b89b2"
+          ],
+          "own_choice": null,
+          "result": null,
+          "sip_prompts": false
+        }
+      },
+      "paused": false,
+      "missing_players": [],
+      "last_action": null,
+      "activity": []
+    }
+  },
+  {
+    "label": "Would you rather · maximum seats",
+    "screen": {
+      "id": "a48f7d79-9709-52c4-bb39-d768673b0237",
+      "name": "Living room",
+      "code": "482913",
+      "game_id": "would-you-rather",
+      "owner_id": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+      "capacity": 16,
+      "settings": {},
+      "status": "playing",
+      "revision": 1,
+      "match_id": "4b51841d-87aa-5f00-a1ac-e1b5dfb6c9e6",
+      "match_version": 7,
+      "members": [
+        {
+          "id": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+          "name": "Alexandra with a rather long name",
+          "avatar": 0,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "a90ad487-497e-590b-9a11-fe09c15b89b2",
+          "name": "Dev",
+          "avatar": 1,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b",
+          "name": "Mira",
+          "avatar": 2,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "bot:45763f3ec9f45dad8e519fb4882f3c6a",
+          "name": "Sam",
+          "avatar": 3,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": true,
+          "bot_level": null
+        },
+        {
+          "id": "10018c53-4bf9-5816-89a8-22fa2bfc578c",
+          "name": "Noor",
+          "avatar": 4,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "1413b379-1a46-524c-9bde-13bac0c8a3f6",
+          "name": "Alex",
+          "avatar": 5,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "bot:6fcbd3d7bc8a598a81614f14d590e6ef",
+          "name": "Jules",
+          "avatar": 6,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": true,
+          "bot_level": null
+        },
+        {
+          "id": "4f28b3b1-96f0-54b6-8b2a-b639bf3f1de8",
+          "name": "Kai",
+          "avatar": 7,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "8c0526ab-e92b-5676-bbc2-1ab37ea2aba6",
+          "name": "Robin",
+          "avatar": 0,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "bot:1db25f2e864b5b708c321a20b7dadce6",
+          "name": "Ari",
+          "avatar": 1,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": true,
+          "bot_level": null
+        },
+        {
+          "id": "a39ce0c5-1316-51c5-a242-75543bcb186e",
+          "name": "Priya",
+          "avatar": 2,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "10047659-12d4-596b-ac5f-29c0b0cbf0a7",
+          "name": "Tomás",
+          "avatar": 3,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "bot:5afdb92ca98e5b409a74a365b454b95b",
+          "name": "Lena",
+          "avatar": 4,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": true,
+          "bot_level": null
+        },
+        {
+          "id": "061b4a25-3f84-5d66-a8b6-bde954010cdc",
+          "name": "Omar",
+          "avatar": 5,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "35c775ae-ff45-5ab5-a0b8-4b1ee8146ad2",
+          "name": "Yuki",
+          "avatar": 6,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "bot:f6ca53d689a05d04aacc47fe1d025b43",
+          "name": "Bea",
+          "avatar": 7,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": true,
+          "bot_level": null
+        }
+      ],
+      "game": {
+        "game_id": "would-you-rather",
+        "phase": "pick",
+        "current_player": "bot:6fcbd3d7bc8a598a81614f14d590e6ef",
+        "players": [
+          {
+            "id": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "a90ad487-497e-590b-9a11-fe09c15b89b2",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "bot:45763f3ec9f45dad8e519fb4882f3c6a",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "10018c53-4bf9-5816-89a8-22fa2bfc578c",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "1413b379-1a46-524c-9bde-13bac0c8a3f6",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "bot:6fcbd3d7bc8a598a81614f14d590e6ef",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "4f28b3b1-96f0-54b6-8b2a-b639bf3f1de8",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "8c0526ab-e92b-5676-bbc2-1ab37ea2aba6",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "bot:1db25f2e864b5b708c321a20b7dadce6",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "a39ce0c5-1316-51c5-a242-75543bcb186e",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "10047659-12d4-596b-ac5f-29c0b0cbf0a7",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "bot:5afdb92ca98e5b409a74a365b454b95b",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "061b4a25-3f84-5d66-a8b6-bde954010cdc",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "35c775ae-ff45-5ab5-a0b8-4b1ee8146ad2",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "bot:f6ca53d689a05d04aacc47fe1d025b43",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          }
+        ],
+        "hand": [],
+        "community": [],
+        "discard": null,
+        "drawn": null,
+        "draw_count": 0,
+        "pot": 0,
+        "message": "Pick A or B in secret, and guess which side most of the room picks.",
+        "actions": [],
+        "winners": [],
+        "detail": {
+          "mode": "would-you-rather",
+          "round": 1,
+          "rounds": 32,
+          "spotlight": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+          "prompt": "Would you rather…",
+          "options": [
+            "Always find the TV remote instantly",
+            "Always find a charger nearby"
+          ],
+          "submitted": [
+            "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+            "a90ad487-497e-590b-9a11-fe09c15b89b2",
+            "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b",
+            "bot:45763f3ec9f45dad8e519fb4882f3c6a",
+            "10018c53-4bf9-5816-89a8-22fa2bfc578c",
+            "1413b379-1a46-524c-9bde-13bac0c8a3f6"
+          ],
+          "own_choice": null,
+          "result": null,
+          "sip_prompts": false
+        }
+      },
+      "paused": false,
+      "missing_players": [],
+      "last_action": null,
+      "activity": []
+    }
+  },
+  {
     "label": "The Gang · minimum seats",
     "screen": {
       "id": "7f5bc829-834a-5a2e-8dbf-53dbc1085966",
@@ -24651,6 +25242,1007 @@ export const screens = [
             "answer_points": 100,
             "first_bonus": 50,
             "final_multiplier": 2
+          }
+        }
+      },
+      "paused": false,
+      "missing_players": [],
+      "last_action": null,
+      "activity": []
+    }
+  },
+  {
+    "label": "29 · minimum seats",
+    "screen": {
+      "id": "a40ddc98-38b8-5c77-9202-e976f8418270",
+      "name": "Living room",
+      "code": "482913",
+      "game_id": "twenty-nine",
+      "owner_id": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+      "capacity": 4,
+      "settings": {},
+      "status": "playing",
+      "revision": 1,
+      "match_id": "ca20cdab-83f1-5b58-8ed1-0628927ea1bd",
+      "match_version": 7,
+      "members": [
+        {
+          "id": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+          "name": "Alexandra with a rather long name",
+          "avatar": 0,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "a90ad487-497e-590b-9a11-fe09c15b89b2",
+          "name": "Dev",
+          "avatar": 1,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b",
+          "name": "Mira",
+          "avatar": 2,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "bot:45763f3ec9f45dad8e519fb4882f3c6a",
+          "name": "Sam",
+          "avatar": 3,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": true,
+          "bot_level": null
+        }
+      ],
+      "game": {
+        "game_id": "twenty-nine",
+        "phase": "playing",
+        "current_player": "a90ad487-497e-590b-9a11-fe09c15b89b2",
+        "players": [
+          {
+            "id": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+            "count": 7,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "a90ad487-497e-590b-9a11-fe09c15b89b2",
+            "count": 8,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b",
+            "count": 7,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "bot:45763f3ec9f45dad8e519fb4882f3c6a",
+            "count": 8,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          }
+        ],
+        "hand": [],
+        "community": [
+          {
+            "id": "8S:0",
+            "label": "8 ♠",
+            "color": "ink",
+            "subtitle": "",
+            "value": "8",
+            "suit": "♠",
+            "colors": [],
+            "effect": "",
+            "set_name": null,
+            "set_size": null,
+            "rent_ladder": []
+          }
+        ],
+        "discard": null,
+        "drawn": null,
+        "draw_count": 0,
+        "pot": 0,
+        "message": "Spades were led. Follow suit if you can.",
+        "actions": [],
+        "winners": [],
+        "detail": {
+          "deal": 1,
+          "dealer": "bot:45763f3ec9f45dad8e519fb4882f3c6a",
+          "teams": [
+            [
+              "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+              "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b"
+            ],
+            [
+              "a90ad487-497e-590b-9a11-fe09c15b89b2",
+              "bot:45763f3ec9f45dad8e519fb4882f3c6a"
+            ]
+          ],
+          "game_points": [
+            0,
+            0
+          ],
+          "match_target": 6,
+          "settings": {
+            "short_match": false
+          },
+          "bids": [
+            {
+              "player": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+              "amount": null
+            },
+            {
+              "player": "a90ad487-497e-590b-9a11-fe09c15b89b2",
+              "amount": null
+            },
+            {
+              "player": "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b",
+              "amount": 16
+            },
+            {
+              "player": "bot:45763f3ec9f45dad8e519fb4882f3c6a",
+              "amount": null
+            }
+          ],
+          "high_bid": {
+            "player": "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b",
+            "amount": 16
+          },
+          "passed": [
+            "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+            "a90ad487-497e-590b-9a11-fe09c15b89b2",
+            "bot:45763f3ec9f45dad8e519fb4882f3c6a"
+          ],
+          "bidder": "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b",
+          "bid": 16,
+          "target": 16,
+          "trump_set_aside": true,
+          "trump_revealed": false,
+          "trump_suit": null,
+          "trump_card": null,
+          "concealed_trump": null,
+          "revealed_by": null,
+          "revealed_in_trick": null,
+          "must_trump": null,
+          "leader": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+          "trick": [
+            {
+              "player": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+              "card": {
+                "id": "8S:0",
+                "label": "8 ♠",
+                "color": "ink",
+                "subtitle": "",
+                "value": "8",
+                "suit": "♠",
+                "colors": [],
+                "effect": "",
+                "set_name": null,
+                "set_size": null,
+                "rent_ladder": []
+              }
+            }
+          ],
+          "tricks": [],
+          "last_trick": null,
+          "points": [
+            0,
+            0
+          ],
+          "pair": null,
+          "last_deal": null
+        }
+      },
+      "paused": false,
+      "missing_players": [],
+      "last_action": null,
+      "activity": []
+    }
+  },
+  {
+    "label": "29 · maximum seats",
+    "screen": {
+      "id": "7b272a14-146e-5053-83ff-7d53a94bcba4",
+      "name": "Living room",
+      "code": "482913",
+      "game_id": "twenty-nine",
+      "owner_id": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+      "capacity": 4,
+      "settings": {},
+      "status": "playing",
+      "revision": 1,
+      "match_id": "ca20cdab-83f1-5b58-8ed1-0628927ea1bd",
+      "match_version": 7,
+      "members": [
+        {
+          "id": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+          "name": "Alexandra with a rather long name",
+          "avatar": 0,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "a90ad487-497e-590b-9a11-fe09c15b89b2",
+          "name": "Dev",
+          "avatar": 1,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b",
+          "name": "Mira",
+          "avatar": 2,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "bot:45763f3ec9f45dad8e519fb4882f3c6a",
+          "name": "Sam",
+          "avatar": 3,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": true,
+          "bot_level": null
+        }
+      ],
+      "game": {
+        "game_id": "twenty-nine",
+        "phase": "playing",
+        "current_player": "a90ad487-497e-590b-9a11-fe09c15b89b2",
+        "players": [
+          {
+            "id": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+            "count": 7,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "a90ad487-497e-590b-9a11-fe09c15b89b2",
+            "count": 8,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b",
+            "count": 7,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "bot:45763f3ec9f45dad8e519fb4882f3c6a",
+            "count": 8,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          }
+        ],
+        "hand": [],
+        "community": [
+          {
+            "id": "8S:0",
+            "label": "8 ♠",
+            "color": "ink",
+            "subtitle": "",
+            "value": "8",
+            "suit": "♠",
+            "colors": [],
+            "effect": "",
+            "set_name": null,
+            "set_size": null,
+            "rent_ladder": []
+          }
+        ],
+        "discard": null,
+        "drawn": null,
+        "draw_count": 0,
+        "pot": 0,
+        "message": "Spades were led. Follow suit if you can.",
+        "actions": [],
+        "winners": [],
+        "detail": {
+          "deal": 1,
+          "dealer": "bot:45763f3ec9f45dad8e519fb4882f3c6a",
+          "teams": [
+            [
+              "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+              "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b"
+            ],
+            [
+              "a90ad487-497e-590b-9a11-fe09c15b89b2",
+              "bot:45763f3ec9f45dad8e519fb4882f3c6a"
+            ]
+          ],
+          "game_points": [
+            0,
+            0
+          ],
+          "match_target": 6,
+          "settings": {
+            "short_match": false
+          },
+          "bids": [
+            {
+              "player": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+              "amount": null
+            },
+            {
+              "player": "a90ad487-497e-590b-9a11-fe09c15b89b2",
+              "amount": null
+            },
+            {
+              "player": "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b",
+              "amount": 16
+            },
+            {
+              "player": "bot:45763f3ec9f45dad8e519fb4882f3c6a",
+              "amount": null
+            }
+          ],
+          "high_bid": {
+            "player": "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b",
+            "amount": 16
+          },
+          "passed": [
+            "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+            "a90ad487-497e-590b-9a11-fe09c15b89b2",
+            "bot:45763f3ec9f45dad8e519fb4882f3c6a"
+          ],
+          "bidder": "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b",
+          "bid": 16,
+          "target": 16,
+          "trump_set_aside": true,
+          "trump_revealed": false,
+          "trump_suit": null,
+          "trump_card": null,
+          "concealed_trump": null,
+          "revealed_by": null,
+          "revealed_in_trick": null,
+          "must_trump": null,
+          "leader": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+          "trick": [
+            {
+              "player": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+              "card": {
+                "id": "8S:0",
+                "label": "8 ♠",
+                "color": "ink",
+                "subtitle": "",
+                "value": "8",
+                "suit": "♠",
+                "colors": [],
+                "effect": "",
+                "set_name": null,
+                "set_size": null,
+                "rent_ladder": []
+              }
+            }
+          ],
+          "tricks": [],
+          "last_trick": null,
+          "points": [
+            0,
+            0
+          ],
+          "pair": null,
+          "last_deal": null
+        }
+      },
+      "paused": false,
+      "missing_players": [],
+      "last_action": null,
+      "activity": []
+    }
+  },
+  {
+    "label": "Two truths and a lie · minimum seats",
+    "screen": {
+      "id": "ce9630d3-6aa5-510c-b81a-d53625507447",
+      "name": "Living room",
+      "code": "482913",
+      "game_id": "two-truths",
+      "owner_id": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+      "capacity": 3,
+      "settings": {},
+      "status": "playing",
+      "revision": 1,
+      "match_id": "1199d772-9bdf-5cd0-960f-bb861bb1450e",
+      "match_version": 7,
+      "members": [
+        {
+          "id": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+          "name": "Alexandra with a rather long name",
+          "avatar": 0,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "a90ad487-497e-590b-9a11-fe09c15b89b2",
+          "name": "Dev",
+          "avatar": 1,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b",
+          "name": "Mira",
+          "avatar": 2,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        }
+      ],
+      "game": {
+        "game_id": "two-truths",
+        "phase": "writing",
+        "current_player": "a90ad487-497e-590b-9a11-fe09c15b89b2",
+        "players": [
+          {
+            "id": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "a90ad487-497e-590b-9a11-fe09c15b89b2",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          }
+        ],
+        "hand": [],
+        "community": [],
+        "discard": null,
+        "drawn": null,
+        "draw_count": 0,
+        "pot": 0,
+        "message": "Everyone is writing two truths and a lie.",
+        "actions": [],
+        "winners": [],
+        "detail": {
+          "ready": [
+            "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958"
+          ],
+          "own": null,
+          "round": null,
+          "voted": [],
+          "my_vote": null,
+          "my_lie": null,
+          "reveal": null,
+          "reveals": [],
+          "scores": {
+            "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958": 0,
+            "a90ad487-497e-590b-9a11-fe09c15b89b2": 0,
+            "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b": 0
+          },
+          "correct_counts": {
+            "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958": 0,
+            "a90ad487-497e-590b-9a11-fe09c15b89b2": 0,
+            "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b": 0
+          },
+          "limits": {
+            "statements": 3,
+            "min_length": 3,
+            "max_length": 100
+          }
+        }
+      },
+      "paused": false,
+      "missing_players": [],
+      "last_action": null,
+      "activity": []
+    }
+  },
+  {
+    "label": "Two truths and a lie · maximum seats",
+    "screen": {
+      "id": "1c485734-3fda-5a0d-b889-7d67e13937ab",
+      "name": "Living room",
+      "code": "482913",
+      "game_id": "two-truths",
+      "owner_id": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+      "capacity": 12,
+      "settings": {},
+      "status": "playing",
+      "revision": 1,
+      "match_id": "1199d772-9bdf-5cd0-960f-bb861bb1450e",
+      "match_version": 7,
+      "members": [
+        {
+          "id": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+          "name": "Alexandra with a rather long name",
+          "avatar": 0,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "a90ad487-497e-590b-9a11-fe09c15b89b2",
+          "name": "Dev",
+          "avatar": 1,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b",
+          "name": "Mira",
+          "avatar": 2,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "bot:45763f3ec9f45dad8e519fb4882f3c6a",
+          "name": "Sam",
+          "avatar": 3,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": true,
+          "bot_level": null
+        },
+        {
+          "id": "10018c53-4bf9-5816-89a8-22fa2bfc578c",
+          "name": "Noor",
+          "avatar": 4,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "1413b379-1a46-524c-9bde-13bac0c8a3f6",
+          "name": "Alex",
+          "avatar": 5,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "bot:6fcbd3d7bc8a598a81614f14d590e6ef",
+          "name": "Jules",
+          "avatar": 6,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": true,
+          "bot_level": null
+        },
+        {
+          "id": "4f28b3b1-96f0-54b6-8b2a-b639bf3f1de8",
+          "name": "Kai",
+          "avatar": 7,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "8c0526ab-e92b-5676-bbc2-1ab37ea2aba6",
+          "name": "Robin",
+          "avatar": 0,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "bot:1db25f2e864b5b708c321a20b7dadce6",
+          "name": "Ari",
+          "avatar": 1,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": true,
+          "bot_level": null
+        },
+        {
+          "id": "a39ce0c5-1316-51c5-a242-75543bcb186e",
+          "name": "Priya",
+          "avatar": 2,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        },
+        {
+          "id": "10047659-12d4-596b-ac5f-29c0b0cbf0a7",
+          "name": "Tomás",
+          "avatar": 3,
+          "frame": null,
+          "ready": true,
+          "seated": true,
+          "connected": true,
+          "last_seen": 0.0,
+          "is_bot": false,
+          "bot_level": null
+        }
+      ],
+      "game": {
+        "game_id": "two-truths",
+        "phase": "writing",
+        "current_player": "a90ad487-497e-590b-9a11-fe09c15b89b2",
+        "players": [
+          {
+            "id": "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "a90ad487-497e-590b-9a11-fe09c15b89b2",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "bot:45763f3ec9f45dad8e519fb4882f3c6a",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "10018c53-4bf9-5816-89a8-22fa2bfc578c",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "1413b379-1a46-524c-9bde-13bac0c8a3f6",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "bot:6fcbd3d7bc8a598a81614f14d590e6ef",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "4f28b3b1-96f0-54b6-8b2a-b639bf3f1de8",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "8c0526ab-e92b-5676-bbc2-1ab37ea2aba6",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "bot:1db25f2e864b5b708c321a20b7dadce6",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "a39ce0c5-1316-51c5-a242-75543bcb186e",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          },
+          {
+            "id": "10047659-12d4-596b-ac5f-29c0b0cbf0a7",
+            "count": 0,
+            "score": 0,
+            "chips": null,
+            "bet": 0,
+            "folded": false,
+            "eliminated": false,
+            "removed_slots": [],
+            "cards": [],
+            "bank": [],
+            "properties": {}
+          }
+        ],
+        "hand": [],
+        "community": [],
+        "discard": null,
+        "drawn": null,
+        "draw_count": 0,
+        "pot": 0,
+        "message": "Everyone is writing two truths and a lie.",
+        "actions": [],
+        "winners": [],
+        "detail": {
+          "ready": [
+            "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958"
+          ],
+          "own": null,
+          "round": null,
+          "voted": [],
+          "my_vote": null,
+          "my_lie": null,
+          "reveal": null,
+          "reveals": [],
+          "scores": {
+            "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958": 0,
+            "a90ad487-497e-590b-9a11-fe09c15b89b2": 0,
+            "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b": 0,
+            "bot:45763f3ec9f45dad8e519fb4882f3c6a": 0,
+            "10018c53-4bf9-5816-89a8-22fa2bfc578c": 0,
+            "1413b379-1a46-524c-9bde-13bac0c8a3f6": 0,
+            "bot:6fcbd3d7bc8a598a81614f14d590e6ef": 0,
+            "4f28b3b1-96f0-54b6-8b2a-b639bf3f1de8": 0,
+            "8c0526ab-e92b-5676-bbc2-1ab37ea2aba6": 0,
+            "bot:1db25f2e864b5b708c321a20b7dadce6": 0,
+            "a39ce0c5-1316-51c5-a242-75543bcb186e": 0,
+            "10047659-12d4-596b-ac5f-29c0b0cbf0a7": 0
+          },
+          "correct_counts": {
+            "31cd66a2-c0c9-5aa4-8f92-5f60a23c5958": 0,
+            "a90ad487-497e-590b-9a11-fe09c15b89b2": 0,
+            "f82a6564-6d46-5e2d-9e0b-8a0072f37a7b": 0,
+            "bot:45763f3ec9f45dad8e519fb4882f3c6a": 0,
+            "10018c53-4bf9-5816-89a8-22fa2bfc578c": 0,
+            "1413b379-1a46-524c-9bde-13bac0c8a3f6": 0,
+            "bot:6fcbd3d7bc8a598a81614f14d590e6ef": 0,
+            "4f28b3b1-96f0-54b6-8b2a-b639bf3f1de8": 0,
+            "8c0526ab-e92b-5676-bbc2-1ab37ea2aba6": 0,
+            "bot:1db25f2e864b5b708c321a20b7dadce6": 0,
+            "a39ce0c5-1316-51c5-a242-75543bcb186e": 0,
+            "10047659-12d4-596b-ac5f-29c0b0cbf0a7": 0
+          },
+          "limits": {
+            "statements": 3,
+            "min_length": 3,
+            "max_length": 100
           }
         }
       },

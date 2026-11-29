@@ -448,8 +448,8 @@ test('one human plays every multiplayer game with the real bot driver', async ({
         }
       });
     }
-    // Every multiplayer game: 31 since Quiz night.
-    expect(summaries.length).toBe(filter?.length || 31);
+    // Every multiplayer game: 34 since 29, Would you rather and Two truths and a lie.
+    expect(summaries.length).toBe(filter?.length || 34);
     run.complete = true;
   } catch (error) {
     failure = error instanceof Error ? error.name : 'Unknown failure';

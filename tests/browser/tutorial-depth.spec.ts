@@ -9,6 +9,8 @@ import { playLiarsDiceDecision } from './liars-dice-tutorial-player';
 import { playBluffDecision } from './bluff-tutorial-player';
 import { playTruthOrDareDecision } from './truth-or-dare-tutorial-player';
 import { playQuizNightDecision } from './quiz-night-tutorial-player';
+import { playTwoTruthsDecision, playWouldRatherDecision } from './icebreakers-tutorial-player';
+import { playTwentyNineDecision } from './twenty-nine-tutorial-player';
 
 const cards = [
   'uno',
@@ -43,6 +45,11 @@ drivers.set('liars-dice', playLiarsDiceDecision);
 drivers.set('bluff', playBluffDecision);
 drivers.set('truth-or-dare', playTruthOrDareDecision);
 drivers.set('quiz-night', playQuizNightDecision);
+// The icebreakers: a two-step pick, and a three-statement form then votes.
+drivers.set('would-you-rather', playWouldRatherDecision);
+drivers.set('two-truths', playTwoTruthsDecision);
+// 29: a bid or a pass, a trump set aside and confirmed, then tricks.
+drivers.set('twenty-nine', playTwentyNineDecision);
 
 for (const game of ['roulette', 'slots']) {
   drivers.set(game, async (page) => {

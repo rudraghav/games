@@ -75,6 +75,14 @@ export { housieDetails, type HousieDetails, type HousiePrizeKey } from './housie
 export { liarsDiceDetails, type LiarsDiceDetails, type LiarsDiceBid } from './liars-dice-details';
 export { bluffDetails, bluffRanks, type BluffDetails, type BluffRank } from './bluff-details';
 export {
+  twentyNineDetails,
+  twentyNineSuits,
+  type TwentyNineDetails,
+  type TwentyNineLastDeal,
+  type TwentyNineSuit,
+  type TwentyNineTrick,
+} from './twenty-nine-details';
+export {
   truthOrDareDetails,
   assignmentChoice,
   fateAssignments,
@@ -83,6 +91,21 @@ export {
   type TruthOrDareCandidate,
 } from './truth-or-dare-details';
 export { quizDetails, type QuizCategory, type QuizDetails, type QuizReveal } from './quiz-details';
+export {
+  wouldRatherDetails,
+  wouldRatherChoice,
+  wouldRatherChoices,
+  readWouldRatherChoice,
+  type WouldRatherDetails,
+  type WouldRatherResult,
+  type WouldRatherChoice,
+  type WouldRatherSide,
+} from './would-you-rather-details';
+export {
+  twoTruthsDetails,
+  type TwoTruthsDetails,
+  type TwoTruthsReveal,
+} from './two-truths-details';
 export { dealDetails, type DealGroup, type DealDetails } from './deal-details';
 export {
   santaDetails,

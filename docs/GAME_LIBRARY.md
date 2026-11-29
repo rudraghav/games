@@ -202,3 +202,14 @@ Double/redouble, the last-trick point, single hand and the seventh-card trump
 are documented later options. Backend rule, bot and HTTP tests are local; the
 web table, catalogue entry and browser evidence come later.
 
+
+## Icebreakers — 29 November 2026
+
+| Module | Seats | Included format | Owning rules |
+| --- | --- | --- | --- |
+| Would you rather | 3–16 | A fourth party mode: 60 original office-safe prompts, two rotations; one locked decision per round (a side plus a guess of the majority, or a pass); a right guess scores 1, an even split scores nobody | [Party](../backend/app/games/party/README.md) |
+| Two truths and a lie | 3–12 | Everyone writes three statements and marks the lie at once, then one spotlight round per player in seat order; +1 per lie spotted, +1 to the spotlight per player fooled | [Two truths and a lie](../backend/app/games/two_truths/README.md) |
+
+The web tables are `apps/web/src/games/party/WouldYouRather.tsx` and
+`apps/web/src/games/two-truths` (see their READMEs). Both are on the party shelf
+(With friends) and in For teams; at 10–25 minutes neither is in Quick with bots.

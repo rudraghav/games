@@ -392,6 +392,84 @@ its seat list and tightens the seats; the player strip at a table scrolls inside
 itself with every name visible. Bot setup offers up to 19 bots, each with its
 own default name.
 
+## Icebreakers: Would you rather and Two truths and a lie (29 November 2026)
+
+Both open from their game pages like any party game (3 seats upwards; bots fill
+seats). They are in With friends and For teams; at 10–25 minutes they are not in
+Quick with bots. Search finds them as "icebreaker", "WYR" or "2 truths 1 lie".
+
+**Would you rather** (a party mode, up to 16). Each round shows two options as
+two equal buttons under **Your pick**, then **Which will most people pick?** with
+**Most pick A** / **Most pick B**, and **Pass**. **Lock in** (the one filled
+button) sends both together; it stays off until a side and a guess are chosen,
+and reads **Confirm pass** after Pass. The choice survives a refresh until it is
+sent. Seats show ✓ and "Decided", never what. When the last seat decides, the
+reveal says the majority in words ("Most picked A (2 to 0)", or an even split
+with no points), who guessed right (+1), each side's names and guesses, and who
+passed. The round host's **Next prompt** moves everyone on.
+
+**Two truths and a lie** (its own table, up to 12). Everyone writes at once in
+three labelled fields with a character counter. A field is saved when you leave
+it (Enter leaves it); the statement rules (3–100 characters, no links, no line
+breaks or hidden characters, three different statements) show at the field
+before anything is sent, and a refusal from the server shows at its field.
+**This is the lie** is a radio per statement. **Lock in** sends anything unsaved,
+the lie and the lock, one after another; until then everything stays editable.
+Afterwards the writer sees their locked set with "Your lie" and how many are
+ready; others only see ✓ and "Ready". Then each player has one round in seat
+order: their three statements in a shuffled order as large rows. Others vote by
+tapping one (its name starts "I think this is the lie"); the spotlight sees
+"Your round" and their lie marked, with no vote. Once anyone has voted,
+**Reveal now** is offered to everyone; the last vote reveals at once. The reveal
+crosses out the lie and says "The lie" and "True" in words, lists each
+statement's voters, who fooled how many and who spotted it, "No vote" for an
+unvoted seat, and the round's points in the scoreboard. **Next player** (anyone)
+moves on; the last reveal is the result. Typed statements appear only on the
+table and the big screen in their round, never in history, titles or move lines.
+
+## 29 (29 November 2026)
+
+29 opens from its game page like any four-seat game: **Play with 3 bots**, or
+**Play with friends** with bots in the empty seats; **Short match: first to 3** is in
+Room options. It is in With friends; search finds "29", "twenty nine", "trick" and
+"Indian card games".
+
+At the table the carpet comes first: four seat plates on cushions, you at the bottom,
+your partner opposite, opponents left and right (on a phone the three others share the
+top row, left to right as they sit). Each plate says the side in words, the cards left
+and badges (Dealer, Bid 17, Passed, Bidder · 18, Asked for trump). The head of the
+carpet shows the bid, the target (with "Pair: −4" or "Pair: +4"), the trump and a
+small score table (this deal's card points, the match's game points to ±6 or ±3).
+Below the carpet is **Your hand** with the point legend, and the dock.
+
+1. **Bidding.** Everyone holds four cards. The bids so far are listed on the carpet.
+   On your turn a stepper (Lower / Raise the bid) stays inside the legal range; the
+   filled **Bid 17** sends it, **Pass** is final. The dock says how many points your
+   four cards hold; at 28 it says that ends the bidding at once. If all four pass, the
+   carpet says the cards were dealt again.
+2. **Choose trump** (the bidder). Tap a card: it lifts, and the filled button reads
+   **Make Hearts trump with 9 ♥**; **Choose another** clears it. Everyone else sees
+   "Hidden" and a face-down card at the bidder's seat; the bidder also sees the card
+   face up beside the hand, captioned "Your trump (hidden)".
+3. **Play.** Tap a legal card to play it. Cards you cannot play are dimmed and the
+   line under the hand says why ("Follow clubs"); tapping one says it again for that
+   card and sends nothing. The trick sits in the middle as four slots by seat with
+   **Led** on the leader's card; after the fourth card the trick stays with **Won** on
+   the winner until someone leads ("Ada won trick 2 · 4 points to your team"). When
+   you cannot follow suit before the reveal, **Ask for the trump** (or **Reveal the
+   trump** for the bidder) is offered with one line on what it does; afterwards the
+   head shows the suit and the card. **Declare the pair** is offered when the rules
+   allow and says whether the target goes down or up by 4.
+4. **Deal summary.** The carpet says who made or missed the bid, the target and the
+   points taken (how far over or short), the game-point change and the trump card.
+   An annulled deal says "The deal does not count" and why. The next dealer has
+   **Deal the next hand**.
+5. **Finished.** The room's results and rematch lobby, then the final table: which
+   side won the match and the final game points.
+
+The big screen draws the same carpet read-only for a watcher (Team 1 / Team 2), with
+no hand and no hidden trump.
+
 ## Big-screen host mode (26 November 2026)
 
 Anyone in a multiplayer room can choose **Open big screen** in the room toolbar. It
@@ -414,6 +492,13 @@ bots. It has no game controls: only **Full screen** / **Leave full screen** and
 - Most Likely, Hot Seat, Spill or Chill: round, spotlight, the prompt very
   large, who has locked in, then the result and votes; Truth or Dare: whose
   turn, Truth / Dare / Burning building in words, the prompt, the last turn.
+- Would you rather: the round, the round host, the two options large, "N of M
+  decided" with a tick per seat, then the majority ticked and said in words with
+  each side's names and who guessed right.
+- Two truths and a lie: while writing only who is ready; from a round's start
+  the spotlight's three statements and who has voted (never how); then the lie
+  crossed out and said in words with each statement's voters, and the scores.
+  Both are chosen by game id, since both are family `party`.
 - Every other game: whose turn, the seats with scores and a turn mark, the last
   move in words, and the game's own table drawn read-only in an inert frame
   where it can draw a watcher (not Tarot, Secret Santa or Shithead). An unknown

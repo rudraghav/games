@@ -29,6 +29,24 @@ function casinoMove(gameId: string, move: PublicMove, isSelf: boolean) {
   return action;
 }
 
+/**
+ * 29's trick lines name the card first, then what became of the trick: "Ada played: J ♥ ·
+ * the trick went to Ben". An asked-for trump names the suit and the card turned up.
+ */
+function twentyNineMove(move: PublicMove, actor: string, name: (id: string) => string) {
+  const card = move.cards[0]?.label;
+  if (!card) return null;
+  if (move.type === 'play') {
+    if (move.label === 'Played and won the trick') return `${actor} played: ${card} and won the trick`;
+    if (move.label.startsWith('Played; the trick went to') && move.targets[0])
+      return `${actor} played: ${card} · the trick went to ${name(move.targets[0])}`;
+    return null;
+  }
+  if (move.type === 'ask_trump')
+    return `${actor} ${move.label.charAt(0).toLowerCase()}${move.label.slice(1)} · ${card} turned up`;
+  return null;
+}
+
 /** One plain line from the public move history: who did what, with which public cards. */
 export function describeMove(room: Room, move: PublicMove, selfId: string) {
   const family = gameById(room.gameId).family;
@@ -44,6 +62,10 @@ export function describeMove(room: Room, move: PublicMove, selfId: string) {
   // cards or chips: the saved label is the whole line.
   if (family === 'organiser')
     return `${name(move.actorId, true)} ${move.label.charAt(0).toLocaleLowerCase()}${move.label.slice(1)}`;
+  if (room.gameId === 'twenty-nine') {
+    const line = twentyNineMove(move, name(move.actorId, true), (id) => name(id));
+    if (line) return line;
+  }
   const event = TABLE_EVENT.test(move.label);
   // Earlier Azul games persisted the plural even for a single drafted tile.
   const correctedLabel =
@@ -51,8 +73,9 @@ export function describeMove(room: Room, move: PublicMove, selfId: string) {
       ? 'Drafted 1 tile'
       : move.label;
   const savedLabel =
-    room.gameId === 'the-gang' && move.actorId === selfId
-      ? correctedLabel.replace(/\btheir\b/, 'your')
+    (room.gameId === 'the-gang' || room.gameId === 'two-truths') && move.actorId === selfId
+      ? // Two truths' fixed labels ("Worked on their statements", "Is ready") said to the viewer.
+        correctedLabel.replace(/\btheir\b/, 'your').replace(/^Is ready$/, 'Are ready')
       : room.gameId === 'bluff'
         ? // "Played 2 as Queens" reads as "played 2 cards as Queens": a count, never a face.
           correctedLabel.replace(

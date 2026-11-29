@@ -19,6 +19,9 @@ amount steps/payment eligibility. Shared visual vocabulary lives in `@games/ui`.
 - `liars-dice` (family `dice`): the viewer's dice as original SVG art, everyone's dice left, the bid headline and history, a face-then-quantity bid builder and a reveal that says the outcome.
 - `bluff` (family `bluff`): the shared standard hand with 1–4 card selection, a starter's declared rank, the face-down pile and a reveal of only the called play.
 - `quiz-night` (family `quiz`): one question for everyone, four lettered whole-row answers, "✓ Answered" seat ticks without picks, Reveal now, a reveal in words and a scoreboard for up to 20 seats; see its README.
+- `party` also draws Would you rather (`party/WouldYouRather.tsx`): a side, then a guess of the majority, locked together, and a named split at the reveal; see `party/README.md`.
+- `two-truths` (family `party`, routed by game id): three typed statements and a lie marked in a form that saves field by field, then one spotlight round per player with tap-to-vote, Reveal now and a reveal in words; see its README.
+- `twenty-nine` (family `trick`): 29 on the salon carpet: four cushion seats (you at the bottom, your partner opposite, sides named in words), the bid, target, trump and scores on the carpet's head, the trick as four slots by seat, a bid stepper, a confirmed trump choice, one-tap legal play with dimmed cards saying why, and a deal summary; see its README.
 - `truth-or-dare` (family `truth-dare`): a shared prompt card, Done / Pass / Swap, and three-fate burning-building rounds; fate labels come from `detail.fates`. The 18+ edition is gated in `features/room` (see its README).
 
 Typed detail parsers in the API client validate new-family metadata. The renderer
@@ -44,6 +47,48 @@ Synthetic minimum/maximum seat and hand scenarios are generated with
 The design gallery returns 404 in production. Browser workflow checks live in
 `tests/browser`, and release acceptance is tracked in the root verification guide.
 
+
+## Table themes (29 November 2026)
+
+`table-themes.ts` is the one list of opt-in table looks by game id. Today it has
+the **Persian salon** for `twenty-nine` (its own table seats four on cushions around
+the carpet; see `twenty-nine/README.md`), `teen-patti`, `rummy` and `bluff`; every other table keeps the felt. To add a game, add its id to
+`salonTableGames`; tables need no change.
+
+- The room puts `data-table-theme="salon"` on `.room-table-frame` (and the big
+  screen on `.screen-table`); `packages/ui/src/styles/salon-table.css` draws it.
+- **Carpet**: `.felt-table`, `.casino-felt` and `.bluff-felt` take the carpet's
+  border as a nine-slice border image (corners never stretch, edges repeat) and
+  the seamless field tile in the centre, at any width or height. Text on it is
+  the felt's own light print, over 7:1 on the madder field.
+- **Cushions**: every `.player-strip-seat` and casino seat plate sits on a floor
+  cushion (madder red, indigo, saffron, turquoise by seat order), drawn as a
+  border image around the plate, so the plate and its text are unchanged.
+- **Diwans and props**: `shared/TableDecor` (empty, `aria-hidden`, hidden by
+  default) sits in `PlayerStrip` and the casino ring. On a wide strip (container
+  1000px+, four or more seats) the seats rest on a diwan, with a lamp and the tea
+  tray at the row's ends from 1040px; on the wide ring (1000px+) a lamp, the tea
+  tray and the side table with dates sit at three corners, clear of every seat
+  position (no side table with three players), and five or more seats get diwans
+  along the top and bottom. Nothing decorative shows on phones or narrow tables.
+- **Card back**: `tableCardBack(gameId, worn)` gives the room's `data-card-back`:
+  the earned back the viewer wears, else `salon-persian` at a salon table, else
+  none (the standard back). Every face-down card wears the same back, so the theme
+  says nothing about hidden cards. The back is the second pack's standard back.
+- **Card faces**: the room wraps the table in `StandardDeckProvider` (from
+  `@games/ui`) with `tableDeck(gameId)`; on salon tables every standard-family
+  `PlayingCard` draws the salon face from `salon-deck.ts`, the one card → file
+  mapping. Only the picture changes: the accessible name and the large index
+  stay, and because the salon corners print small, the large index shows on
+  every salon card up to 100px wide (60px elsewhere). Other games keep the vector
+  deck.
+- **Chips** (Teen Patti): the pot and each seat's bet show the salon's printed
+  chip that fits the amount (`chipFace` in `casino/casino-pots.ts`, carried as
+  `data-chip`); the amount stays the text beside it.
+- **Dealer marker**: `.casino-dealer-button` or any `[data-dealer-marker]` on a
+  salon table shows the brass star token and keeps its accessible name. None of
+  the three salon tables draws a dealer today.
+- Checks: `tests/table-themes.test.tsx` and `tests/browser/salon-tables.spec.ts`.
 
 ## Compact table compositions
 

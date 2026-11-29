@@ -658,6 +658,8 @@ describe('occasions and the team picks', () => {
       'gem-market',
       'housie',
       'quiz-night',
+      'would-you-rather',
+      'two-truths',
     ]);
     expect(ids('teams')).toEqual(teamGames);
     expect(findGames(games, '', 0, 'teams').map((game) => game.id)).toEqual(teamGames);
@@ -773,7 +775,7 @@ describe('the home library', () => {
       'game-rail-tile',
     ])
       expect(html).not.toContain(gone);
-    expect(html).toContain('>35 games</p>');
+    expect(html).toContain('>38 games</p>');
   });
   it('features Pop Tarot only in the default view, and as an ordinary tile elsewhere', () => {
     const featured = renderToStaticMarkup(<GameLibrary />).match(

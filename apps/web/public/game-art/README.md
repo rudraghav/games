@@ -70,3 +70,46 @@ letterbox space. Wrappers own typed colors/tiers/token variants; labels, counts,
 controls and authoritative values remain accessible UI above the illustration.
 Run `node scripts/prepare_game_art.mjs` for the four matching WebP delivery files
 (quality 88, alpha 100, no resizing). Original PNGs and prompts remain committed.
+
+## Persian salon — 29 November 2026
+
+The owner's own art for the salon card tables (Teen Patti, Rummy, Bluff; 29 when
+its table is built), made by the owner with an image generator and supplied on
+29 November 2026. **The masters stay out of the app**: they are in the
+repository's `output/` folder, which is excluded from deployment
+(`.vercelignore`) and not committed, and the owner's zips are in `~/Downloads`
+(`Persian_Salon_Art_Assets.zip`, `Persian_Salon_Gameplay_Assets.zip`).
+
+- Pack 1, `output/persian-salon-art-20261129/`: carpet 2048² opaque, carpet tile
+  1024² opaque seamless field, four cushions (madder red, indigo, saffron,
+  turquoise) 1024², straight diwan 2048×640 and corner diwan 2048×1216, four 512²
+  props (tea tray, side table, oil lamp, dates and pistachios), card back
+  750×1050 and dealer marker 256². Its exact prompt is in `PROMPTS.json` under
+  `persian-salon-v1`.
+- Pack 2, `output/persian-salon-gameplay-20261129/` (its own `README.md` and
+  `manifest.json`): the salon tables use `cards/standard/` (52 faces and two
+  jokers, 400×560), `cards/backs/standard.png`, `currency/chips/` and
+  `currency/chip-stacks/` (1, 5, 10, 25, 100). Its dealer marker differs only in
+  encoding from pack 1's, which is used. The face-down hand fans, coins and
+  `boards/trick-four-seats.png` are not used.
+
+`persian-salon-v1/` here holds only WebP delivery files. Rebuild them with
+`node scripts/prepare_game_art.mjs` (run from `apps/web`, where `sharp`
+resolves). The script stops with a clear message if either pack is missing from
+`output/`, checks every master's size and alpha, and writes each file at about
+twice its largest on-screen size: carpet 1280px q80 (only its border is drawn;
+the tile fills the centre), tile 640px, cushions 320px trimmed to their tassel
+tips (they frame each seat plate as a nine-slice), diwan 1200px, props 288px,
+marker 64px, chips and stacks 64px, and the card back and faces 180×252 (2× the
+largest rendered card, 82px). Pack 2's back replaced pack 1's: they share the
+medallion, and pack 2's dark keyline keeps overlapped backs apart at hand size.
+
+Sizes: the table art (23 files a salon table can load: carpet, tile, cushions,
+diwan, props, marker, back, chips) is 818,534 bytes; the 54 faces are 248,182
+bytes in all, of which a table loads only the cards on show.
+
+The standard faces sit behind one mapping, `apps/web/src/games/salon-deck.ts`
+(card → `cards/standard/<suit>-<rank>.webp`, jokers `joker-red`/`joker-black`).
+A new standard deck with the same file names is a file swap in `output/` plus a
+rebuild, with no code change. The tables, the theme list and the CSS are
+described in `apps/web/src/games/README.md` ("Table themes").

@@ -19,6 +19,10 @@ the page never creates a guest. Three sections, each a labelled region:
   frames** and **Card backs**. The stub previews the cosmetic itself (the frame
   on the player's own avatar, or a face-down card in that back).
 
+A worn card back also wins over a table's own back: at the Persian salon tables
+(Teen Patti, Rummy, Bluff, later 29) the salon back shows only while no earned
+back is worn (`games/table-themes.ts`).
+
 Every name, description, requirement, count and state is the server's. The
 client draws them and decides nothing. A badge id it has no picture for gets
 the plain medal; a reward id it cannot draw previews as the plain default.

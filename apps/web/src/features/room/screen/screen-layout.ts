@@ -6,7 +6,21 @@ import { gameById, games } from '@games/api-client/catalog';
  * often played around a TV; every other game, and any family this build does
  * not know, gets the generic layout. Choosing never throws.
  */
-export type ScreenLayout = 'lobby' | 'quiz' | 'housie' | 'party' | 'truth-or-dare' | 'generic';
+export type ScreenLayout =
+  | 'lobby'
+  | 'quiz'
+  | 'housie'
+  | 'party'
+  | 'would-you-rather'
+  | 'two-truths'
+  | 'truth-or-dare'
+  | 'generic';
+
+/** Games drawn by their own layout whatever their family: both are family `party`. */
+const byGame: Record<string, ScreenLayout> = {
+  'would-you-rather': 'would-you-rather',
+  'two-truths': 'two-truths',
+};
 
 const byFamily: Record<string, ScreenLayout> = {
   quiz: 'quiz',
@@ -23,7 +37,9 @@ export function familyOf(gameId: string) {
 export function screenLayout(room: Pick<Room, 'status' | 'gameId' | 'game'>): ScreenLayout {
   if (!room.game || room.status === 'lobby') return 'lobby';
   // A rematch lobby keeps the final table on screen until the next match starts.
-  const family = familyOf(room.game.id ?? room.gameId);
+  const id = room.game.id ?? room.gameId;
+  if (byGame[id]) return byGame[id];
+  const family = familyOf(id);
   return (family && byFamily[family]) || 'generic';
 }
 
@@ -52,6 +68,8 @@ const readOnlyTables = new Set([
   // Not 'palace': Shithead's table reads the viewer's own seat and cannot draw a watcher.
   'dice',
   'bluff',
+  // 29: the carpet with the bids, the trick, the trump state and the scores; no hand.
+  'trick',
 ]);
 
 export function showsReadOnlyTable(gameId: string) {

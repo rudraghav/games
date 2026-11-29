@@ -49,6 +49,9 @@
 /* The big screen for a TV or laptop. */
 @import './big-screen.css';
 @import './room-tools.css';
+@import './salon-table.css';
+/* 29 on the salon carpet. */
+@import './twenty-nine.css';
 @theme static {
   --color-canvas: #f6f3ed;
   --color-surface: #fffcf7;

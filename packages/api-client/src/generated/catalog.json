@@ -611,6 +611,37 @@
     ]
   },
   {
+    "id": "would-you-rather",
+    "name": "Would you rather",
+    "subtitle": "Pick a side, then guess the room",
+    "family": "party",
+    "min_players": 3,
+    "max_players": 16,
+    "minutes": "10\u201325",
+    "icon": "sparkles",
+    "color": "plum",
+    "bots_supported": true,
+    "play_mode": "competitive",
+    "score_label": "Points",
+    "score_order": "high",
+    "rules_version": "house-party-1",
+    "settings": [
+      {
+        "key": "sip_prompts",
+        "label": "Optional sip prompts \u00b7 any drink",
+        "default": false
+      }
+    ],
+    "rules": [
+      "Games original house rules: 60 original prompts, two spotlight turns per person.",
+      "Everyone secretly picks A or B and guesses which side most of the room picks, or passes.",
+      "Decisions lock and reveal together, with every name. A correct guess of the majority earns one point.",
+      "An even split, or a round where everyone passes, has no majority and awards no points. Most points wins.",
+      "The spotlight player advances each reveal. Equal highest scores share the win.",
+      "Sip prompts are optional, use any drink and never affect scoring. Passing is always available."
+    ]
+  },
+  {
     "id": "the-gang",
     "name": "The Gang",
     "subtitle": "Rank poker hands together",
@@ -978,6 +1009,65 @@
       "A correct answer scores 100. The first correct answer to a question scores 50 more.",
       "The final question counts double.",
       "A match has 10, 15 or 20 questions from the categories the host picks. With no category picked, all are used.",
+      "Highest total wins. Equal highest totals share the win."
+    ]
+  },
+  {
+    "id": "twenty-nine",
+    "name": "29",
+    "subtitle": "Bid for the points, hide a trump, win tricks with your partner",
+    "family": "trick",
+    "min_players": 4,
+    "max_players": 4,
+    "minutes": "30\u201360",
+    "icon": "spade",
+    "color": "plum",
+    "bots_supported": true,
+    "play_mode": "competitive",
+    "score_label": "Game points",
+    "score_order": "high",
+    "rules_version": "house-1",
+    "settings": [
+      {
+        "key": "short_match",
+        "label": "Short match: first to 3",
+        "default": false
+      }
+    ],
+    "rules": [
+      "Four players in two partnerships: seats 1 and 3 against seats 2 and 4. 32 cards, 7 to Ace. In each suit J is highest, then 9, A, 10, K, Q, 8, 7.",
+      "Cards score J 3, 9 2, A 1 and 10 1, so there are 28 points in each deal.",
+      "Everyone gets four cards. Starting left of the dealer, each player bids 16 to 28 or passes; every bid is higher than the last, and a pass is final. If all four pass, the next dealer deals again.",
+      "The highest bidder chooses trumps by setting one card face down, unseen. Then everyone gets four more cards.",
+      "Left of the dealer leads. Follow suit if you can. Until the trump is revealed, tricks go to the highest card of the suit led.",
+      "If you cannot follow suit you may ask for the trump. The face-down card is shown and goes back to the bidder's hand, and you must play a trump if you have one. From that trick on, the highest trump wins.",
+      "The King and Queen of trumps in one hand are the pair. Declared after the trump is shown and your side has won a trick, it lowers the bidders' target by 4 if they hold it and raises it by 4 if the other side does, within 16 to 28.",
+      "The bidders gain a game point if their tricks reach the target and lose one if not. The first side to +6 wins the match; a side that falls to \u22126 loses it."
+    ]
+  },
+  {
+    "id": "two-truths",
+    "name": "Two truths and a lie",
+    "subtitle": "Write three things about yourself; the room finds the lie",
+    "family": "party",
+    "min_players": 3,
+    "max_players": 12,
+    "minutes": "10\u201325",
+    "icon": "sparkles",
+    "color": "pine",
+    "bots_supported": true,
+    "play_mode": "competitive",
+    "score_label": "Points",
+    "score_order": "high",
+    "rules_version": "house-1",
+    "settings": [],
+    "rules": [
+      "Everyone privately writes three short statements about themselves: two true, one a lie. Mark the lie, then lock in.",
+      "Until you lock in you can change anything. Others only see that you are ready.",
+      "Then each player takes one turn in the spotlight, in seat order. Their statements are shown in a shuffled order.",
+      "Everyone else votes once for the statement they think is the lie. Votes stay hidden until the reveal.",
+      "The reveal comes when everyone has voted. Once anyone has voted, any player can reveal early so nobody waits forever.",
+      "A correct guess scores 1. The spotlight player scores 1 for every player their lie fooled.",
       "Highest total wins. Equal highest totals share the win."
     ]
   }

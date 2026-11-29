@@ -48,6 +48,10 @@ marks a card `data-turn` only while a card it has just been handed turns face-up
 (or back down), covering the face with the back for the first half; `CardPile` sets
 `data-depth` from its count and remounts its top card so it settles; `PlayingCard`
 and `PaperPlayingCard` take their tooltip through `tip` / `data-tip`.
+`StandardDeckProvider` (`components/StandardDeck.tsx`) swaps the printed faces of the
+standard family for everything inside it (a table theme's deck: `asset(card)` and the
+face size); the default is the vector deck. Names, the small-card index and every
+label are unchanged. `styles/salon-table.css` is the Persian salon table theme. `styles/twenty-nine.css` lays out 29's seats, trick and hand on that carpet.
 
 Tarot masters remain intact. An optional image loader lets the app request compact
 static WebP derivatives while Storybook can use the original PNG atlases.

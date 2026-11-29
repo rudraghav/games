@@ -1,5 +1,5 @@
 {
-  "games": 35,
+  "games": 38,
   "kind": "Legally reached engine projections, not saved API rooms",
   "limits": [
     "Only generated legal trajectories are claimed; no guarantee that every rare action appears.",
@@ -1688,6 +1688,70 @@
       "supplemental": false
     },
     {
+      "captured": 2,
+      "capturedActionTypes": [
+        "next_prompt",
+        "pick"
+      ],
+      "capturedPhases": [
+        "pick",
+        "reveal"
+      ],
+      "chosenActionTypes": [
+        "next_prompt",
+        "pick"
+      ],
+      "finished": true,
+      "game": "would-you-rather",
+      "offeredActionTypes": [
+        "next_prompt",
+        "pick"
+      ],
+      "peakPrivateHand": 0,
+      "phases": [
+        "pick",
+        "reveal"
+      ],
+      "physicalInventoryChecked": false,
+      "seats": 3,
+      "seed": 17,
+      "steps": 24,
+      "stress": false,
+      "supplemental": false
+    },
+    {
+      "captured": 2,
+      "capturedActionTypes": [
+        "next_prompt",
+        "pick"
+      ],
+      "capturedPhases": [
+        "pick",
+        "reveal"
+      ],
+      "chosenActionTypes": [
+        "next_prompt",
+        "pick"
+      ],
+      "finished": true,
+      "game": "would-you-rather",
+      "offeredActionTypes": [
+        "next_prompt",
+        "pick"
+      ],
+      "peakPrivateHand": 0,
+      "phases": [
+        "pick",
+        "reveal"
+      ],
+      "physicalInventoryChecked": false,
+      "seats": 16,
+      "seed": 31,
+      "steps": 544,
+      "stress": false,
+      "supplemental": false
+    },
+    {
       "captured": 6,
       "capturedActionTypes": [
         "claim_chip",
@@ -2605,6 +2669,184 @@
       "supplemental": false
     },
     {
+      "captured": 4,
+      "capturedActionTypes": [
+        "choose_trump",
+        "next_round",
+        "play",
+        "skip"
+      ],
+      "capturedPhases": [
+        "bidding",
+        "playing",
+        "scored",
+        "trump"
+      ],
+      "chosenActionTypes": [
+        "ask_trump",
+        "bid",
+        "choose_trump",
+        "next_round",
+        "play",
+        "skip"
+      ],
+      "finished": true,
+      "game": "twenty-nine",
+      "offeredActionTypes": [
+        "ask_trump",
+        "bid",
+        "choose_trump",
+        "next_round",
+        "play",
+        "skip"
+      ],
+      "peakPrivateHand": 8,
+      "phases": [
+        "bidding",
+        "playing",
+        "scored",
+        "trump"
+      ],
+      "physicalInventoryChecked": false,
+      "seats": 4,
+      "seed": 17,
+      "steps": 1071,
+      "stress": false,
+      "supplemental": false
+    },
+    {
+      "captured": 4,
+      "capturedActionTypes": [
+        "bid",
+        "choose_trump",
+        "next_round",
+        "play"
+      ],
+      "capturedPhases": [
+        "bidding",
+        "playing",
+        "scored",
+        "trump"
+      ],
+      "chosenActionTypes": [
+        "ask_trump",
+        "bid",
+        "choose_trump",
+        "declare_pair",
+        "next_round",
+        "play",
+        "skip"
+      ],
+      "finished": true,
+      "game": "twenty-nine",
+      "offeredActionTypes": [
+        "ask_trump",
+        "bid",
+        "choose_trump",
+        "declare_pair",
+        "next_round",
+        "play",
+        "skip"
+      ],
+      "peakPrivateHand": 8,
+      "phases": [
+        "bidding",
+        "playing",
+        "scored",
+        "trump"
+      ],
+      "physicalInventoryChecked": false,
+      "seats": 4,
+      "seed": 31,
+      "steps": 1232,
+      "stress": false,
+      "supplemental": false
+    },
+    {
+      "captured": 3,
+      "capturedActionTypes": [
+        "next",
+        "vote",
+        "write"
+      ],
+      "capturedPhases": [
+        "reveal",
+        "voting",
+        "writing"
+      ],
+      "chosenActionTypes": [
+        "lock",
+        "mark_lie",
+        "next",
+        "vote",
+        "write"
+      ],
+      "finished": true,
+      "game": "two-truths",
+      "offeredActionTypes": [
+        "lock",
+        "mark_lie",
+        "next",
+        "reveal",
+        "vote",
+        "write"
+      ],
+      "peakPrivateHand": 0,
+      "phases": [
+        "reveal",
+        "voting",
+        "writing"
+      ],
+      "physicalInventoryChecked": false,
+      "seats": 3,
+      "seed": 17,
+      "steps": 23,
+      "stress": false,
+      "supplemental": false
+    },
+    {
+      "captured": 3,
+      "capturedActionTypes": [
+        "next",
+        "vote",
+        "write"
+      ],
+      "capturedPhases": [
+        "reveal",
+        "voting",
+        "writing"
+      ],
+      "chosenActionTypes": [
+        "lock",
+        "mark_lie",
+        "next",
+        "vote",
+        "write"
+      ],
+      "finished": true,
+      "game": "two-truths",
+      "offeredActionTypes": [
+        "lock",
+        "mark_lie",
+        "next",
+        "reveal",
+        "vote",
+        "write"
+      ],
+      "peakPrivateHand": 0,
+      "phases": [
+        "reveal",
+        "voting",
+        "writing"
+      ],
+      "physicalInventoryChecked": false,
+      "seats": 12,
+      "seed": 31,
+      "steps": 203,
+      "stress": false,
+      "supplemental": false
+    },
+    {
       "captured": 0,
       "capturedActionTypes": [],
       "capturedPhases": [],
@@ -3076,5 +3318,5 @@
       "supplemental": true
     }
   ],
-  "scenarios": 357
+  "scenarios": 375
 }

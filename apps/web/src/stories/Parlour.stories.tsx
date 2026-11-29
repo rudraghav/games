@@ -5,7 +5,8 @@ import { midgameScenarios } from './generated/midgame-scenarios';
 import { fixtures } from './generated/rooms';
 
 /**
- * Housie, Liar's Dice, Bluff, Truth or Dare and Quiz night on legally reached tables.
+ * Housie, Liar's Dice, Bluff, Truth or Dare, Quiz night and the two icebreakers on
+ * legally reached tables.
  * Every scenario uses the default settings, so Truth or Dare is always the
  * friendly edition here: no 18+ prompt or fate ever appears in a story.
  */
@@ -62,3 +63,16 @@ export const QuizNightReveal: Story = { args: { scenario: 'quiz-night-20-31-21' 
 export const QuizNightFinalQuestion: Story = { args: { scenario: 'quiz-night-2-17-28' } };
 export const Pending: Story = { args: { scenario: 'liars-dice-6-31-54', pending: true } };
 export const Disconnected: Story = { args: { scenario: 'bluff-6-31-2', disconnected: true } };
+
+// The icebreakers (29 November 2026): Would you rather is a party mode, Two truths its own table.
+export const WouldYouRatherPick: Story = { args: { scenario: 'would-you-rather-3-17-2' } };
+export const WouldYouRatherSixteenSeats: Story = {
+  args: { scenario: 'would-you-rather-16-31-2' },
+};
+export const WouldYouRatherReveal: Story = { args: { scenario: 'would-you-rather-16-31-17' } };
+export const TwoTruthsWriting: Story = {
+  args: { opening: 'Two truths and a lie · minimum seats' },
+};
+export const TwoTruthsWritingStarted: Story = { args: { scenario: 'two-truths-3-17-2' } };
+export const TwoTruthsVoting: Story = { args: { scenario: 'two-truths-12-31-61' } };
+export const TwoTruthsReveal: Story = { args: { scenario: 'two-truths-3-17-18' } };

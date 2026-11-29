@@ -1,7 +1,7 @@
 'use client';
 import type { ReactNode } from 'react';
 import { Button, DecisionDock } from '@games/ui';
-import type { Action, ActionOption, Card } from '@games/api-client';
+import { rummyDetails, type Action, type ActionOption, type Card } from '@games/api-client';
 import type { TableProps } from '../types';
 import { repeatsNotice, turnState } from '../shared/turn-state';
 import type { RummyOut } from './rummy-view';
@@ -89,12 +89,10 @@ export function RummyDock({
   else if (drawing)
     context =
       discardTop && !discardTopIsJoker
-        ? `Draw: tap the stock or the ${discardTop.label} on the discard, above. You can arrange your hand at any time.`
-        : `Draw: tap the stock above.${
-            discardTop
-              ? ` The ${discardTop.label} on the discard is a joker and can’t be taken.`
-              : ''
-          }`;
+        ? `Draw: tap the stock or the ${discardTop.label} above.`
+        : // The turn notice and the note beside the discard already say why it
+          // can’t be taken; the dock gives only the move (say it once).
+          'Draw: tap the stock above.';
   else if (discarding)
     context = !selectedCard
       ? winning.length
@@ -128,7 +126,8 @@ export function RummyDock({
         disabled={blocked}
         onClick={() => onDrop(fold)}
       >
-        {fold.label}…
+        {/* Whole words with the cost: a trailing "…" read as a cut-off label. */}
+        {`Drop for ${rummyDetails(match.detail).drop_cost} points`}
       </Button>,
     );
   if (discarding && !selectedCard && winning.length)
