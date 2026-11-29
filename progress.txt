@@ -1,3 +1,30 @@
+## 2026-11-29 — Lounge on main: layout fixes and the full local run
+
+- Owner claude-ec625a2d, task lounge-mvp-20261129. The helper branch `worktree-agent-a05d1899b149d0870` was fast-forwarded onto main at e3832c2, which adds the layout fixes:
+  - your circle stays inside the safe area at every zoom level;
+  - toasts and the edge chip share one lane;
+  - labels and crowd counts treat people as obstacles;
+  - zoomed out on a portrait phone, the salon turns a quarter so it fills the height.
+- Local database migrated to `d7a41c9e5b20`. For this run only, the API on 8217 had `LOUNGE_ACCESS=everyone` set in its process environment; no env file was changed.
+- Checks on main e3832c2, all passing:
+  - `verify.py frontend backend contracts tooling multiplayer migrations` PASSED (`verify-8db3543a374b4d059af02492f6a2c386`, `verify-1f48ecea9e4a42e788768cc758cd0cb3`):
+    - frontend: 729 unit tests, build and lounge budgets;
+    - backend: 9,376 passed;
+    - contracts: passed;
+    - tooling: passed, including the guard that every backend test file belongs to a group;
+    - multiplayer: 516 passed;
+    - migrations: 6 passed, 1 skipped (the Realtime policy test needs Supabase).
+  - Whole browser suite, desktop: 297 passed, 64 skipped, 0 failed (34 minutes).
+  - Whole browser suite, phone: 336 passed, 25 skipped, 0 failed (52.5 minutes).
+  - The lounge specs passed on both projects, as did the room toolbar, home and every game spec.
+- Hosted: not run yet. Steps 1–18 in `docs/LOUNGE_ARCHITECTURE.md` need Supabase Realtime on preview, then owner approval before the flag moves to `owner`.
+- Cleanup:
+  - Deleted the passing runs' Playwright output (215 MB) and the run script.
+  - Stopped two of this session's leftover wait loops.
+  - Kept: the run logs and status in the session scratchpad, the prototype's chosen screenshots (`lounge-media/`, `lounge-mvp/`), and the running API and web on 8217 and 3217.
+  - Retained, pending the owner's approval to remove them: the finished worktrees `.claude/worktrees/agent-a05d1899b149d0870` (same commit as main) and `agent-a6224878331387ef2` (prototype, read but not merged), about 1.2 GB each. Removing them keeps both branches.
+- State: main is local only. Its commits since e0c8d3b are not pushed. Production is still at batch 3, with no lounge migration.
+
 ## 2026-11-29 — Lounge phase 2: the web MVP at /lounge (local; flag stays off)
 
 - Owner claude-ec625a2d, task lounge-mvp-20261129 (Claude helper, worktree branch `worktree-agent-a05d1899b149d0870`, fast-forwarded to main at ee28ca4 first). Design: `docs/LOUNGE_ARCHITECTURE.md`; prototype read from `worktree-agent-a6224878331387ef2` (bfdaac9, 2b4a6ca), not merged. The owner's added requirements (magnetic seats, haptics, movement feel, more 3D, chips, minimap, bigger circles, zoom levels, fit and spacing) are in the same commits as the model and scene they live in.
