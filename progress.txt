@@ -1,3 +1,36 @@
+## 2026-11-29 — Two-player lounge demo on an isolated local Supabase stack (Codex request)
+
+- Owner claude-ec625a2d, task lounge-mvp-20261129. Codex asked for this on Raghav's behalf: two independent Google Chrome profiles, separate QA players, real Supabase Realtime and no Playwright BroadcastChannel bridge.
+- Decision: no migration on the shared Supabase project. Production and preview share one database (`games-preview`, ref `pdkkpjpholsgmllehzax`), so the owner has not approved migrating it. Nothing was deployed or pushed.
+- Setup, all local, in the session scratchpad:
+  - Supabase CLI 2.116 stack `games-lounge-qa`:
+    - services: db, auth, REST, Realtime and the gateway (the Realtime image `public.ecr.aws/supabase/realtime:v2.129.3` was pulled);
+    - API over HTTPS on 54441 (self-signed certificate for 127.0.0.1), database on 54442;
+    - ES256 signing keys, 2-minute access tokens, anonymous sign-ins on.
+  - The other project's stack, `tracker-shikha-development` (54331–54334), was not touched.
+  - Alembic upgraded the QA database to `d7a41c9e5b20`. `pg_policies` on `realtime.messages`: `games_lounge_receivers`, `games_lounge_senders` and the unchanged `games_room_presence`, `games_room_receivers`. `lounge_ticket_holder` admits the `:to:` inbox.
+  - QA API on 8237: `LOUNGE_ACCESS=everyone`, dev auth off, real JWKS checks against the QA stack. QA web on 3237: `next dev` with `NEXT_PUBLIC_LOUNGE_TRANSPORT=realtime`. Settings were passed as process environment only; no env file changed.
+  - Two separate Chrome 158 instances, each with its own profile folder (`qa-chrome-A` on CDP 9301, `qa-chrome-B` on 9302). Each trusts only the QA certificate's key pin. They were driven over CDP by `qa-drive/run.mjs`, with no init scripts and no message relay. All lounge traffic went over each page's own `wss://127.0.0.1:54441/realtime/v1/websocket`.
+  - Players: each profile signed in as an app guest through `signInAnonymously` (separate users `09108233…` and `1bc75354…`). The local auth admin API then made both permanent test accounts (`qa-a@games.test`, `qa-b@games.test`; `is_anonymous` false), because listing a room needs a non-guest. The password change revoked their sessions, so `qa-drive/signin.mjs` signed each profile back in as the same user with a password session stored in the app's cookie format.
+  - Names were entered through the lounge's name form: "QA Host" (A) and "QA Guest" (B).
+- Results:
+  - **Presence: PASS.** Each profile drew the other within 2 seconds of both being in; the server roster of each listed the other.
+  - **Movement, A to B: PASS.** A walked with a held ArrowDown key (3.46 units, then a glide). Settled, B drew A at A's true position (14.03, 4.22), an exact match.
+  - **Movement, B to A: PASS.** B walked with a held ArrowLeft key (3.47 units). A drew B at (11.80, 0.50), matching B's true position; the view caught up within 17 ms of the key release.
+  - **Listing: PASS.** In the host UI: Uno page → Play with friends → Create room (4 seats) → Room tools → Room options → "List this room in the lounge" switched on (aria-checked false → true), with the "· Listed in lounge" mark. The host then returned through "Open the lounge".
+  - **Finding the table: PASS.** Profile B's salon showed "Uno · 1 of 4" on the doorway table (t3) within 3 seconds.
+  - **Joining: PASS.** B clicked a cushion at that table and walked and sat at `seat:t3:2`. The host saw B's seat through presence. Sitting did not join: B stayed on /lounge. B used "Join this table · 1 of 4" and then "Join the room" in the Join room dialog (`/v1/rooms/join` 200), and B was taken to the room.
+  - **Rosters: PASS.** Both room pages show QA Host and QA Guest and "2 of 4 seats". The host's Options lists QA Guest under People with Remove. The QA database has room 810518 (uno, 4 seats, listed) with both users seated and active.
+- Not checked:
+  - The Join room dialog's name field read empty when it first opened (read at once, possibly before it filled). The join still used B's saved profile name, "QA Guest".
+  - Hosted steps 1–18 on Supabase itself (preview or production), Google-linked accounts, phones, and other browsers.
+- Evidence: screenshots 01–11 for both profiles in the session scratchpad, `qa-drive/shots/`.
+- Handoff for Codex (paths only, no values):
+  - Real games project: `.env.cloud.local`, used through `scripts/cloud_preview.py`, which checks the project identity first; the Vercel login is in `.vercel/personal-auth/`.
+  - QA stack, in the session scratchpad (`/private/tmp/claude-501/-Users-rudraghav-games/ec625a2d-2e7c-4d98-b897-ee9a78676e7b/scratchpad`): `qa-env.sh` (API environment), `qa-web-env.sh` (web environment and local public key), `qa-admin-env.sh` (local admin key, owner-only), `qa-accounts.txt` (QA test passwords, owner-only), `qa-ids.json`, `qa-supabase/` (config, certificate, signing key).
+  - The Supabase connector in these apps is signed in to another account. The owner must re-authorize it to the account that owns `pdkkpjpholsgmllehzax` before an agent can read that project's plan or logs.
+- Retained while Codex and the owner follow up: the QA stack, the QA API (8237), the QA web (3237) and both Chrome profiles. Owner: claude-ec625a2d. Remove when the owner or Codex says the demo is done (`supabase stop --no-backup` in `qa-supabase/`, stop 8237 and 3237, quit both QA Chrome windows, delete the `qa-*` scratch files). The usual dev web on 3217 is stopped while the QA web uses the shared `.next` folder; restart it after.
+
 ## 2026-11-29 — Lounge on main: layout fixes and the full local run
 
 - Owner claude-ec625a2d, task lounge-mvp-20261129. The helper branch `worktree-agent-a05d1899b149d0870` was fast-forwarded onto main at e3832c2, which adds the layout fixes:
