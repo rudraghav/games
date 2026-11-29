@@ -1,5 +1,6 @@
 'use client';
 import { memo } from 'react';
+import { Mic, Video } from 'lucide-react';
 
 /** The HTML elements the scene positions every frame, by person or table id. */
 export interface OverlayRegistry {
@@ -32,7 +33,7 @@ export const WorldOverlay = memo(function WorldOverlay({
   selfId,
 }: {
   registry: OverlayRegistry;
-  people: readonly { id: string; name: string }[];
+  people: readonly { id: string; name: string; camera: boolean; mic: boolean }[];
   tables: readonly { id: string; label: string }[];
   selfId: string;
 }) {
@@ -50,8 +51,11 @@ export const WorldOverlay = memo(function WorldOverlay({
           className="lounge-tag"
           data-self={person.id === selfId ? 'true' : undefined}
           data-shown="false"
+          data-live={person.camera || person.mic ? 'true' : undefined}
         >
           {person.id === selfId ? 'You' : person.name}
+          {person.camera ? <Video className="lounge-tag-mark" size={13} strokeWidth={2.4} aria-hidden="true" /> : null}
+          {person.mic ? <Mic className="lounge-tag-mark" size={13} strokeWidth={2.4} aria-hidden="true" /> : null}
         </span>
       ))}
       {people.map((person) => (

@@ -247,3 +247,11 @@ client-only, so it adds nothing to the home page. The Quick join dialog reuses `
 The pure parts (layout, navigation, simulated guests, presence throttle and interpolation,
 declutter, resolution steps) live in `world/sim/` with `lounge-world.test.tsx`. Decisions,
 measurements and the plan are in `docs/LOUNGE.md`.
+
+Faces and voice (opt-in): `world/lounge-media.ts` owns the camera and mic (separate toggles,
+stopped when off), one `RTCPeerConnection` per pair of live people with signalling over the
+presence transport, receiver-side subscriptions (nearest 6 faces within 9 units, audio within
+earshot), each voice on its own `<audio>` element with `volume` by distance (never Web Audio output, so the echo canceller sees it), and block/mute. Its pure parts (gain curve,
+nearest-N, signal parsing, perfect negotiation) are in `world/sim/media.ts`, tested with fakes
+in `sim/lounge-media.test.tsx`; `SalonScene`'s `VideoCircles` draws each face as a masked disc
+over the avatar. Nothing is recorded or stored.

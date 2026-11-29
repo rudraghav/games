@@ -167,6 +167,11 @@ describe('presence', () => {
       type: 'state',
       who: { id: 'a', name: 'A', avatar: 3, frame: null },
       at: { x: 1, z: 2 },
+      live: { camera: false, mic: false },
+    });
+    // Camera and mic come only as real booleans.
+    expect(parseWire({ type: 'hello', who: { id: 'a', name: 'A', avatar: 0 }, at: { x: 0, z: 0 }, live: { camera: 'yes', mic: true } })).toMatchObject({
+      live: { camera: false, mic: true },
     });
   });
 });

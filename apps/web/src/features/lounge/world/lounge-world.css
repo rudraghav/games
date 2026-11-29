@@ -60,6 +60,25 @@
   .lounge-count {
     font-variant-numeric: tabular-nums;
   }
+  /* While your camera or mic is on. Coral is the signal colour; the word says it too. */
+  .lounge-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: var(--space-2);
+    padding: 0 var(--space-2);
+    border-radius: 999px;
+    background: var(--color-coral-light);
+    color: var(--color-danger);
+    font-weight: 600;
+    line-height: 20px;
+  }
+  .lounge-live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-coral);
+  }
   .lounge-bar-actions {
     display: flex;
     gap: var(--space-2);
@@ -116,6 +135,9 @@
     transition: opacity 160ms var(--ease-out, ease-out);
   }
   .lounge-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     padding: 3px 8px;
     border-radius: 999px;
     background: #fffcf7e6;
@@ -132,6 +154,9 @@
   .lounge-tag[data-self='true'] {
     background: var(--color-sage);
     color: var(--color-surface);
+  }
+  .lounge-tag-mark {
+    flex: none;
   }
   .lounge-table-label {
     padding: 5px 12px;
@@ -260,6 +285,58 @@
     margin: var(--space-3) 0 0;
     font-size: 13px;
     color: var(--color-ink-muted);
+  }
+  .lounge-dock-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .lounge-dock-row .lounge-chat {
+    flex: 1;
+    min-width: 0;
+  }
+  /* Camera and mic: quiet when off, a sage ground when live (pressed). */
+  .lounge-device {
+    flex: none;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-ink-muted);
+  }
+  .lounge-device:hover {
+    background: var(--color-surface-muted);
+  }
+  .lounge-device[aria-pressed='true'] {
+    border-color: var(--color-sage);
+    background: var(--color-sage-light);
+    color: var(--color-sage);
+  }
+  .lounge-device[aria-busy='true'] {
+    opacity: 0.6;
+  }
+  .lounge-media-note {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    color: var(--color-ink-muted);
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .lounge-media-note .icon-button {
+    flex: none;
+    margin-left: auto;
+  }
+  .lounge-live-marks {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 6px;
+    color: var(--color-sage);
+    vertical-align: -2px;
   }
   .lounge-chat {
     display: flex;

@@ -24,6 +24,8 @@ import {
   TextureLoader,
   Vector2,
   Vector3,
+  VideoTexture,
+  LinearFilter,
 } from 'three';
 import { declutter, type TagBox } from './sim/declutter';
 import { chooseDpr, dprLevels } from './sim/quality';
@@ -31,6 +33,7 @@ import { propCell, tableAt, type Point } from './sim/layout';
 import type { LoungeWorld, Person } from './sim/world';
 import { ATLAS_CELLS, ATLAS_COLUMNS, AvatarAtlas } from './avatar-atlas';
 import type { OverlayRegistry } from './overlay';
+import type { LoungeMedia } from './lounge-media';
 import { ZOOM_MAX, ZOOM_MIN } from './zoom';
 
 /** The camera looks down at the floor at this angle from the horizontal. */
@@ -55,6 +58,8 @@ export interface SceneStats {
   textures: number;
   textureBytes: number;
   dpr: number;
+  /** Video circles drawn in the last frame. */
+  videos?: number;
 }
 
 export interface SalonSceneProps {
@@ -70,6 +75,14 @@ export interface SalonSceneProps {
   maxDpr?: number;
   /** Lower the resolution on a slow device (on unless measuring). */
   adaptive?: boolean;
+  /** Live faces: whose circle shows video, and the video elements. */
+  media?: LoungeMedia | null;
+  /**
+   * When a video circle's texture is re-uploaded: `new-frame` (default) only when the video has
+   * a new frame (requestVideoFrameCallback, via three's VideoTexture); `every-frame` on every
+   * render, kept only to measure the difference.
+   */
+  videoUpload?: 'new-frame' | 'every-frame';
 }
 
 const atlasVertex = /* glsl */ `
@@ -111,6 +124,140 @@ function atlasMaterial(map: Texture, columns: number, rows: number, billboard: b
     depthTest: false,
     depthWrite: false,
   });
+}
+
+/**
+ * A live face in a person's circle: a camera-facing disc over their avatar, cover-cropped to the
+ * middle of the picture (a little above centre, where a face usually is), mirrored for yourself.
+ */
+const videoVertex = /* glsl */ `
+  uniform vec4 crop;
+  uniform float mirror;
+  uniform float lift;
+  varying vec2 vUv;
+  varying vec2 vDisc;
+  void main() {
+    vDisc = uv;
+    vec2 picture = vec2(mirror > 0.5 ? 1.0 - uv.x : uv.x, uv.y);
+    vUv = picture * crop.xy + crop.zw;
+    vec4 centre = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    float scale = length(modelMatrix[0].xyz);
+    centre.xy += position.xy * scale + vec2(0.0, lift);
+    gl_Position = projectionMatrix * centre;
+  }
+`;
+const videoFragment = /* glsl */ `
+  uniform sampler2D map;
+  varying vec2 vUv;
+  varying vec2 vDisc;
+  void main() {
+    float d = length(vDisc - 0.5);
+    float alpha = 1.0 - smoothstep(0.47, 0.5, d);
+    if (alpha <= 0.0) discard;
+    gl_FragColor = vec4(texture2D(map, vUv).rgb, alpha);
+  }
+`;
+/** The avatar inside an atlas cell: 76px of 128 across, its centre 6px below the cell's. */
+const FACE_DIAMETER = (76 / 128) * PERSON_SIZE;
+const FACE_LIFT = (-6 / 128) * PERSON_SIZE;
+
+/** Square cover crop of a w × h picture, zoomed in a little, biased upwards on a tall picture. */
+export function faceCrop(width: number, height: number, zoom = 0.86) {
+  if (!(width > 0 && height > 0)) return [1, 1, 0, 0] as const;
+  const sx = (width > height ? height / width : 1) * zoom;
+  const sy = (height > width ? width / height : 1) * zoom;
+  // v = 1 is the top of the picture: keep more of the top on a tall (portrait) picture.
+  return [sx, sy, (1 - sx) / 2, (1 - sy) * (height > width ? 0.62 : 0.5)] as const;
+}
+
+interface VideoCircle {
+  mesh: Mesh;
+  material: ShaderMaterial;
+  texture: Texture | null;
+  element: HTMLMediaElement | null;
+  size: string;
+}
+
+/** One small mesh per live face (at most `VIDEO_LIMIT` + yours), drawn over the avatar circles. */
+class VideoCircles {
+  private readonly circles = new Map<string, VideoCircle>();
+  private readonly geometry = new PlaneGeometry(1, 1);
+  readonly group = new Object3D();
+
+  update(people: Map<string, Person>, media: LoungeMedia | null | undefined, selfId: string, everyFrame: boolean) {
+    const wanted = new Set<string>();
+    if (media) {
+      for (const id of media.videoIds()) {
+        const person = people.get(id);
+        const element = media.videoFor(id);
+        if (!person || !element) continue;
+        wanted.add(id);
+        let circle = this.circles.get(id);
+        if (!circle) {
+          const material = new ShaderMaterial({
+            uniforms: {
+              map: { value: null },
+              crop: { value: [1, 1, 0, 0] },
+              mirror: { value: id === selfId ? 1 : 0 },
+              lift: { value: FACE_LIFT },
+            },
+            vertexShader: videoVertex,
+            fragmentShader: videoFragment,
+            transparent: true,
+            depthTest: false,
+            depthWrite: false,
+          });
+          const mesh = new Mesh(this.geometry, material);
+          mesh.renderOrder = 11;
+          mesh.frustumCulled = false;
+          mesh.scale.setScalar(FACE_DIAMETER);
+          circle = { mesh, material, texture: null, element: null, size: '' };
+          this.circles.set(id, circle);
+          this.group.add(mesh);
+        }
+        if (circle.element !== element) {
+          circle.texture?.dispose();
+          const texture = everyFrame ? new Texture(element as HTMLVideoElement) : new VideoTexture(element as HTMLVideoElement);
+          texture.generateMipmaps = false;
+          texture.minFilter = texture.magFilter = LinearFilter;
+          circle.texture = texture;
+          circle.element = element;
+          circle.material.uniforms.map.value = texture;
+          circle.size = '';
+        }
+        if (everyFrame && circle.texture) circle.texture.needsUpdate = true;
+        const video = element as HTMLVideoElement;
+        const size = `${video.videoWidth}x${video.videoHeight}`;
+        if (size !== circle.size) {
+          circle.size = size;
+          circle.material.uniforms.crop.value = [...faceCrop(video.videoWidth, video.videoHeight)];
+        }
+        circle.mesh.position.set(person.x, PERSON_SIZE * 0.42, person.z);
+      }
+    }
+    for (const [id, circle] of this.circles) {
+      if (wanted.has(id)) continue;
+      this.release(circle);
+      this.circles.delete(id);
+    }
+  }
+
+  /** How many faces are drawn this frame (for measuring). */
+  get count() {
+    return this.circles.size;
+  }
+
+  private release(circle: VideoCircle) {
+    this.group.remove(circle.mesh);
+    circle.texture?.dispose();
+    circle.material.dispose();
+  }
+
+  dispose() {
+    for (const circle of this.circles.values()) this.release(circle);
+    this.circles.clear();
+    this.geometry.dispose();
+  }
 }
 
 function flat(map: Texture, transparent = true) {
@@ -308,6 +455,8 @@ class PeopleLayer {
     sinceChange: 0,
   };
   private readonly tagState = new Map<string, { transform: string; shown: boolean }>();
+  readonly videos = new VideoCircles();
+  private readonly byId = new Map<string, Person>();
   /** The people drawn this frame, back to front; read by picking. */
   order: Person[] = [];
   props: SalonSceneProps;
@@ -399,6 +548,10 @@ class PeopleLayer {
     this.shadows.instanceMatrix.needsUpdate = true;
     if (cellsChanged) this.cellAttribute.needsUpdate = true;
     this.ring.position.set(world.self.x, 0, world.self.z);
+    this.byId.clear();
+    for (const person of people) this.byId.set(person.id, person);
+    this.videos.update(this.byId, this.props.media, world.self.id, this.props.videoUpload === 'every-frame');
+    if (stats) stats.current.videos = this.videos.count;
 
     // Camera: follow the viewer with damping (none with reduced motion).
     this.target.set(
@@ -485,6 +638,7 @@ class PeopleLayer {
       material.dispose();
     }
     this.atlasTexture.dispose();
+    this.videos.dispose();
   }
 }
 
@@ -596,6 +750,7 @@ function People(props: SalonSceneProps) {
       <primitive object={layer.shadows} />
       <primitive object={layer.ring} />
       <primitive object={layer.mesh} />
+      <primitive object={layer.videos.group} />
     </>
   );
 }

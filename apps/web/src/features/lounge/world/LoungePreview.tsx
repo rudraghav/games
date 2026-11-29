@@ -1,7 +1,7 @@
 'use client';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, DoorOpen, LayoutList, Map as MapIcon, Minus, Plus, Send, X } from 'lucide-react';
+import { ArrowLeft, DoorOpen, LayoutList, Map as MapIcon, Mic, MicOff, Minus, Plus, Send, Video, VideoOff, X } from 'lucide-react';
 import { Avatar, Button, Modal } from '@games/ui';
 import { gameById } from '@games/api-client/catalog';
 import { gamePath } from '@/shared/game-paths';
@@ -9,6 +9,7 @@ import { rememberedPlayer } from '@/shared/player-preferences';
 import { useMediaQuery } from '@/shared/use-media-query';
 import { GameLibrary } from '../GameLibrary';
 import { BroadcastPresence, CHAT_LIMIT } from './sim/presence';
+import { LoungeMedia, mediaSupport, type Device } from './lounge-media';
 import { LoungeWorld, type Direction, type Person } from './sim/world';
 import { createOverlayRegistry, WorldOverlay } from './overlay';
 import type { ScenePick, SceneStats } from './SalonScene';
@@ -50,6 +51,32 @@ function typingInto(target: EventTarget | null) {
   );
 }
 
+const deviceWords: Record<Device, { name: string; ask: string; why: string; on: string }> = {
+  camera: {
+    name: 'Camera',
+    ask: 'Turn on your camera?',
+    why: 'People near you see your face in your circle. It goes straight to them; nothing is recorded or stored.',
+    on: 'Turn on camera',
+  },
+  mic: {
+    name: 'Microphone',
+    ask: 'Turn on your microphone?',
+    why: 'People near you hear you, louder the closer they stand. It goes straight to them; nothing is recorded or stored.',
+    on: 'Turn on microphone',
+  },
+};
+
+function problemLine(device: Device, status: string) {
+  const name = device === 'camera' ? 'camera' : 'microphone';
+  if (status === 'denied') return `Your browser is blocking the ${name} for this page. Allow it in the site settings beside the address, then try again.`;
+  if (status === 'missing') return `No ${name} was found on this device.`;
+  return `The ${name} could not start. Another app may be using it.`;
+}
+
+function liveWords(live: { camera: boolean; mic: boolean }) {
+  return [live.camera ? 'camera' : null, live.mic ? 'mic' : null].filter(Boolean).join(' and ');
+}
+
 function seatsLine(seated: number, seats: number) {
   return `${seated} of ${seats} seats taken`;
 }
@@ -87,7 +114,7 @@ export default function LoungePreview() {
     const remembered = rememberedPlayer();
     const id = crypto.randomUUID();
     const crowd = Math.max(0, Math.min(63, Number(params.get('crowd') ?? 49) || 0));
-    return new LoungeWorld({
+    const lounge = new LoungeWorld({
       seed: Number(params.get('seed') ?? 1129) || 1129,
       crowd,
       identity: {
@@ -98,7 +125,26 @@ export default function LoungePreview() {
       },
       channel: new BroadcastPresence('lounge-preview:persian-salon:1'),
     });
+    // Measuring only: standing guests with a synthetic camera and tone, labelled "Test video".
+    lounge.addTestGuests(Math.max(0, Math.min(6, Number(params.get('synthetic')) || 0)));
+    return lounge;
   });
+  const [support] = useState(() => (params.get('media') === '0' ? { capture: false, rtc: false } : mediaSupport()));
+  const [media] = useState(() =>
+    support.rtc
+      ? new LoungeMedia(world, undefined, {
+          camera: params.get('camres') === 'standard' ? 'standard' : 'circle',
+          loopback: params.get('loopback') !== '0',
+          syntheticSize: params.get('synthsize') === 'standard' ? 'standard' : 'circle',
+          videoLimit: params.has('videos') ? Number(params.get('videos')) : undefined,
+        })
+      : null,
+  );
+  const [, setMediaVersion] = useState(0);
+  const [asking, setAsking] = useState<Device | null>(null);
+  const [problem, setProblem] = useState<Device | null>(null);
+  const [mediaNoteShown, setMediaNoteShown] = useState(true);
+  const explained = useRef(new Set<Device>());
   const [registry] = useState(createOverlayRegistry);
   const [canMap] = useState(() => params.get('webgl') !== '0' && webglAvailable());
   const [view, setView] = useState<'map' | 'list'>(canMap && params.get('view') !== 'list' ? 'map' : 'list');
@@ -122,24 +168,36 @@ export default function LoungePreview() {
     world.connect();
     const leave = () => world.disconnect();
     window.addEventListener('pagehide', leave);
-    (window as unknown as { __lounge?: unknown }).__lounge = { world, stats: stats.current };
+    (window as unknown as { __lounge?: unknown }).__lounge = { world, media, stats: stats.current };
     return () => {
       window.removeEventListener('pagehide', leave);
       leave();
     };
-  }, [world]);
+  }, [world, media]);
 
-  // In the list view nothing draws, so the world ticks here instead.
+  // Faces and voice: signalling, volumes and subscriptions while the page is open.
   useEffect(() => {
-    if (view !== 'list') return;
-    let last = performance.now();
+    if (!media) return;
+    media.attach();
+    const unsubscribe = media.subscribe(() => setMediaVersion(media.version));
+    if (world.testGuests.length) void media.addSynthetic(world.testGuests);
+    return () => {
+      unsubscribe();
+      media.dispose();
+    };
+  }, [media, world]);
+
+  // The map ticks the world every frame. When nothing draws (the list view, or a background tab,
+  // where the browser stops animation frames) a timer ticks it instead, so presence heartbeats
+  // keep going and a person talking with the tab in the background does not drop out.
+  useEffect(() => {
     const timer = window.setInterval(() => {
       const now = performance.now();
-      world.tick(now, (now - last) / 1000);
-      last = now;
+      if (now - world.lastTickAt < 150) return;
+      world.tick(now, Number.isFinite(world.lastTickAt) ? (now - world.lastTickAt) / 1000 : 0.1);
     }, 100);
     return () => window.clearInterval(timer);
-  }, [view, world]);
+  }, [world]);
 
   // React only re-reads the world twice a second: who is here, table counts, what is near.
   useEffect(() => {
@@ -198,6 +256,33 @@ export default function LoungePreview() {
     setView('list');
   }, [params]);
 
+  async function turnOn(device: Device) {
+    if (!media) return;
+    explained.current.add(device);
+    setAsking(null);
+    setProblem(null);
+    await media.set(device, true);
+    const status = media.status[device];
+    if (status === 'denied' || status === 'missing' || status === 'failed') setProblem(device);
+  }
+
+  /** One tap turns a live device off; turning it on explains first, the first time only. */
+  function toggleDevice(device: Device) {
+    if (!media) return;
+    if (media.status[device] === 'live') {
+      void media.set(device, false);
+      return;
+    }
+    if (media.status[device] === 'asking') return;
+    if (!explained.current.has(device)) {
+      setSelection(null);
+      setProblem(null);
+      setAsking(device);
+      return;
+    }
+    void turnOn(device);
+  }
+
   function changeZoom(factor: number) {
     zoom.current = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom.current * factor));
   }
@@ -217,9 +302,17 @@ export default function LoungePreview() {
     [state.tables],
   );
   const overlayPeople = useMemo(
-    () => state.people.map((person) => ({ id: person.id, name: person.name })),
+    () => state.people.map((person) => ({ id: person.id, name: person.name, camera: person.live.camera, mic: person.live.mic })),
     [state.people],
   );
+  const live = media?.live ?? { camera: false, mic: false };
+  const cameraAvailable = Boolean(media && support.capture && canMap);
+  const micAvailable = Boolean(media && support.capture);
+  const mediaNote = !media || !support.capture
+    ? 'Camera and voice need a browser with WebRTC on a secure (https) page, so they are off here.'
+    : !canMap
+      ? 'Faces show on the map, which this device cannot draw; your microphone still works.'
+      : null;
   const placeName = (person: Person) => {
     const place = world.placeOf(person);
     const table = state.tables.find((entry) => entry.id === place.tableId);
@@ -239,6 +332,12 @@ export default function LoungePreview() {
           <h1>Persian salon</h1>
           <p>
             <span className="lounge-count">{people.length}</span> here
+            {live.camera || live.mic ? (
+              <span className="lounge-live" data-testid="live-indicator">
+                <span className="lounge-live-dot" aria-hidden="true" />
+                Live<span className="sr-only">: your {liveWords(live)} {live.camera && live.mic ? 'are' : 'is'} on</span>
+              </span>
+            ) : null}
           </p>
         </div>
         <div className="lounge-bar-actions">
@@ -290,6 +389,8 @@ export default function LoungePreview() {
               stats={stats}
               maxDpr={Math.min(window.devicePixelRatio || 1, Number(params.get('dpr')) || 2)}
               adaptive={params.get('adapt') !== 'off'}
+              media={media}
+              videoUpload={params.get('videoupload') === 'every' ? 'every-frame' : 'new-frame'}
             />
           </Suspense>
           <WorldOverlay registry={registry} people={overlayPeople} tables={tableLabels} selfId={world.self.id} />
@@ -345,8 +446,11 @@ export default function LoungePreview() {
                 <li key={person.id} className="lounge-row">
                   <Avatar name={person.name} seed={person.avatar} frame={person.frame} size="sm" />
                   <div className="lounge-row-text">
-                    <strong>{person.kind === 'self' ? `${person.name} (you)` : person.name}</strong>
-                    <span>{placeName(person)}</span>
+                    <strong>
+                      {person.kind === 'self' ? `${person.name} (you)` : person.name}
+                      <LiveMarks live={person.live} />
+                    </strong>
+                    <span>{person.test ? 'Synthetic test video and tone (measuring only)' : placeName(person)}</span>
                   </div>
                   {person.kind === 'self' ? null : (
                     <div className="lounge-row-actions">
@@ -399,7 +503,10 @@ export default function LoungePreview() {
                 <Avatar name={selectedPerson.name} seed={selectedPerson.avatar} frame={selectedPerson.frame} />
                 <div>
                   <h2 id="lounge-person-title">{selectedPerson.name}</h2>
-                  <p className="lounge-panel-meta">{placeName(selectedPerson)}</p>
+                  <p className="lounge-panel-meta">
+                    {placeName(selectedPerson)}
+                    {selectedPerson.live.camera || selectedPerson.live.mic ? ` · ${liveWords(selectedPerson.live)} on` : ''}
+                  </p>
                 </div>
               </div>
               <button type="button" className="icon-button" aria-label="Close" onClick={() => setSelection(null)}>
@@ -432,9 +539,9 @@ export default function LoungePreview() {
               </Button>
             </div>
             {world.blocked.has(selectedPerson.id) ? (
-              <p className="lounge-panel-note">You no longer see {selectedPerson.name} or their messages here.</p>
+              <p className="lounge-panel-note">You no longer see or hear {selectedPerson.name} here.</p>
             ) : world.muted.has(selectedPerson.id) ? (
-              <p className="lounge-panel-note">You no longer see {selectedPerson.name}’s messages.</p>
+              <p className="lounge-panel-note">You no longer hear {selectedPerson.name} or see their messages.</p>
             ) : null}
           </section>
         ) : null}
@@ -451,6 +558,81 @@ export default function LoungePreview() {
             <p className="lounge-panel-meta">The tarot tent, quiz hall and party pit open here later. This preview has one room.</p>
           </section>
         ) : null}
+        {asking ? (
+          <section className="lounge-panel" aria-labelledby="lounge-ask-title" role="dialog" aria-modal="false">
+            <div className="lounge-panel-heading">
+              <h2 id="lounge-ask-title">{deviceWords[asking].ask}</h2>
+              <button type="button" className="icon-button" aria-label="Close" onClick={() => setAsking(null)}>
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <p className="lounge-panel-meta">{deviceWords[asking].why}</p>
+            <div className="lounge-panel-actions">
+              <Button onClick={() => void turnOn(asking)}>{deviceWords[asking].on}</Button>
+              <Button variant="ghost" onClick={() => setAsking(null)}>
+                Not now
+              </Button>
+            </div>
+          </section>
+        ) : null}
+        {problem && media ? (
+          <section className="lounge-panel" aria-labelledby="lounge-problem-title" role="alertdialog" aria-modal="false">
+            <div className="lounge-panel-heading">
+              <h2 id="lounge-problem-title">{deviceWords[problem].name} is off</h2>
+              <button type="button" className="icon-button" aria-label="Close" onClick={() => setProblem(null)}>
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <p className="lounge-panel-meta">{problemLine(problem, media.status[problem])}</p>
+            <div className="lounge-panel-actions">
+              <Button variant="secondary" onClick={() => void turnOn(problem)}>
+                Try again
+              </Button>
+            </div>
+          </section>
+        ) : null}
+        {media?.audioBlocked ? (
+          // The browser would not start a nearby voice before a tap; one tap here starts them all.
+          <button type="button" className="lounge-nearby" onClick={() => media.allowAudio()}>
+            <span>Someone near you is talking</span>
+            <strong>Allow audio</strong>
+          </button>
+        ) : null}
+        {mediaNote && mediaNoteShown ? (
+          <p className="lounge-media-note" role="note">
+            {mediaNote}
+            <button type="button" className="icon-button" aria-label="Dismiss" onClick={() => setMediaNoteShown(false)}>
+              <X size={16} aria-hidden="true" />
+            </button>
+          </p>
+        ) : null}
+        <div className="lounge-dock-row">
+          {cameraAvailable && media ? (
+            <button
+              type="button"
+              className="icon-button lounge-device"
+              aria-label="Camera"
+              aria-pressed={live.camera}
+              aria-busy={media.status.camera === 'asking'}
+              data-live={live.camera ? 'true' : undefined}
+              onClick={() => toggleDevice('camera')}
+            >
+              {live.camera ? <Video size={18} aria-hidden="true" /> : <VideoOff size={18} aria-hidden="true" />}
+            </button>
+          ) : null}
+          {micAvailable && media ? (
+            <button
+              type="button"
+              className="icon-button lounge-device"
+              aria-label="Microphone"
+              aria-pressed={live.mic}
+              aria-busy={media.status.mic === 'asking'}
+              data-live={live.mic ? 'true' : undefined}
+              onClick={() => toggleDevice('mic')}
+            >
+              {live.mic ? <Mic size={18} aria-hidden="true" /> : <MicOff size={18} aria-hidden="true" />}
+            </button>
+          ) : null}
         <form className="lounge-chat" onSubmit={submitChat}>
           <label className="sr-only" htmlFor="lounge-chat-input">
             Say something to people near you
@@ -468,6 +650,7 @@ export default function LoungePreview() {
             <Send size={18} aria-hidden="true" />
           </button>
         </form>
+        </div>
       </div>
 
       <Modal open={quickJoin} onOpenChange={setQuickJoin} title="Quick join" wide>
@@ -492,5 +675,17 @@ export default function LoungePreview() {
         </div>
       </Modal>
     </div>
+  );
+}
+
+/** Small camera and mic marks beside a name, with the same facts in words for screen readers. */
+function LiveMarks({ live }: { live: { camera: boolean; mic: boolean } }) {
+  if (!live.camera && !live.mic) return null;
+  return (
+    <span className="lounge-live-marks">
+      {live.camera ? <Video size={14} aria-hidden="true" /> : null}
+      {live.mic ? <Mic size={14} aria-hidden="true" /> : null}
+      <span className="sr-only">, {liveWords(live)} on</span>
+    </span>
   );
 }

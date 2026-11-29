@@ -1,7 +1,8 @@
 # The lounge: a social world around the tables
 
 Status: **prototype** (29 November 2026). One zone, simulated people, presence between tabs of
-one browser. Nothing here is linked from the app, stored, or shipped. Route `/lounge-preview`,
+one browser, and opt-in live faces and proximity voice between those tabs (see "Faces and
+voice"). Nothing here is linked from the app, stored, or shipped. Route `/lounge-preview`,
 code in `apps/web/src/features/lounge/world/`.
 
 ## Vision
@@ -159,6 +160,266 @@ an MVP:
 5. **Seats:** walking onto a cushion should mean "join this table" only after a confirm, and
    the seat count must come from the room's real members, not walkers.
 
+## Faces and voice (prototype, 29 November 2026)
+
+The owner's idea: in the lounge a person may allow camera and microphone; their live face then
+fills their small avatar circle, and people nearby hear them, louder when closer and silent
+beyond earshot. Opt-in, nothing recorded or stored. The prototype adds this between tabs of one
+browser with no accounts and no outside service. Code: `world/lounge-media.ts` (browser side),
+`world/sim/media.ts` (pure parts), the `VideoCircles` layer in `SalonScene.tsx`.
+
+### How it works
+
+- **Opt-in, separately.** Camera and Microphone are two 44px toggles beside the chat box, off
+  by default. The first time each is turned on, a panel says in one sentence what is shared and
+  with whom ("People near you see your face in your circle. It goes straight to them; nothing is
+  recorded or stored.") before the browser asks. After that, each is one tap. Turning one off
+  stops its track (`readyState` "ended"), so the browser's camera light goes out; turning it on
+  again asks `getUserMedia` again (no prompt once allowed). While either is on, the bar shows a
+  coral "Live" pill and your name tag carries small camera and mic marks; other people's tags,
+  the list view and the person panel show the same marks.
+- **Refusals.** A denied permission shows "Camera is off" with the reason and a Try again
+  button, only after the person tapped; nothing asks again by itself. No WebRTC or capture (or
+  an http page) hides both toggles with one dismissible line saying why (`?media=0` forces
+  it). No WebGL hides the camera (faces need the map) and keeps the microphone.
+- **Your face in your circle.** The camera is asked for 160 × 160 at 15 fps
+  (`CAMERA_CONSTRAINTS.circle`). A muted, inline `<video>` feeds a three.js `VideoTexture` on a
+  small camera-facing disc drawn over your avatar circle (inside its ivory edge), cover-cropped
+  to a square a little above centre, zoomed 14%, and mirrored for you only. With the camera off
+  the disc goes and the avatar picture shows.
+- **Peer to peer between tabs.** One `RTCPeerConnection` per pair of people while either of
+  them is live. Offer, answer and ICE candidates travel as addressed `signal` messages on the
+  existing BroadcastChannel presence transport, validated on receipt (`parseSignal`). Perfect
+  negotiation (`Negotiator`): whoever has the larger id is polite and gives way when offers
+  cross; the other ignores the crossing offer. No STUN or TURN between tabs; `ICE_SERVERS` in
+  `sim/media.ts` is the one place to add them.
+- **The receiver chooses, like an SFU subscription.** Every 50 ms (`MEDIA_UPDATE_HZ` 20) each
+  tab works out whose video it wants (the nearest `VIDEO_LIMIT` = 6 within `VIDEO_RADIUS` = 9
+  units, with 1 unit of slack so circles do not flicker) and whose audio (mic on, not muted,
+  within `EARSHOT` = 7). It sends `{ subscribe: { video, audio } }` to each person; the sender
+  sets `encodings[].active` on that connection's senders, so nothing is sent, and nothing
+  decoded, for someone far away. A received video is attached to a `<video>` only while
+  wanted; otherwise the element is emptied and the circle shows the avatar.
+- **Proximity audio, through `<audio>` elements.** Each remote voice plays through its own
+  hidden `<audio>` element (`srcObject` = a stream of that one track), and distance sets the
+  element's `volume`: 1 within 2 units, then an S-curve (`1 − smoothstep`) to 0 at 7 units,
+  updated every 50 ms. Beyond earshot (or when muted) the element is paused and emptied, and the
+  sender is asked to stop sending that audio. **Not through Web Audio's output:** the owner's
+  teaching-simulator (a LiveKit 3D classroom) found that Chrome's echo canceller removes sound
+  that media elements play from your own microphone, but not sound played out of an
+  `AudioContext`; with remote voices on a `GainNode` to `destination`, anyone without
+  headphones sends everyone's voices back into the room as echo. The first version of this
+  prototype did exactly that and was changed. If the browser refuses to start a voice before a
+  tap (autoplay rules), a pill says "Someone near you is talking · Allow audio"; one tap starts
+  them all. The mic keeps `echoCancellation`, `noiseSuppression` and `autoGainControl` on.
+- **No stereo pan, on purpose.** Panning needs Web Audio's output (`StereoPannerNode`), which
+  the echo canceller does not see. Left/right placement is nice with headphones and harmful
+  without them, so it is left out. If it is wanted later, it belongs behind a "Headphones on"
+  toggle, off by default, that routes voices through Web Audio only while it is on. Web Audio
+  may still *analyse* a voice (an `AnalyserNode` not connected to the destination) for a
+  speaking ring or level meter; the prototype does not draw one yet.
+- **Mute and block.** Mute (per person) silences their audio and bubbles; video stays. Block
+  closes the connection at once (`pc.close()`, both elements emptied, audio disconnected), sends
+  them `{ bye: true }` so they stop offering, and ignores their signalling; unblocking sends
+  `{ bye: false }`. Report is still a stub.
+- **Background tabs.** A hidden tab gets no animation frames, so it stopped sending presence
+  heartbeats and others dropped it (and its call) after 6 s. A 100 ms timer now ticks the world
+  whenever frames stop (list view or hidden tab); the browser slows it to about once a second
+  in the background, which keeps the 2 s heartbeat inside the 6 s timeout.
+- **Test video guests (measuring only).** `?synthetic=1..6` stands up to six guests named "Test
+  video N" around the doorway, each with a looping canvas animation (`captureStream`, 160 × 160
+  at 15 fps; `&synthsize=standard` for 640 × 480 at 30) and a quiet tone. By default each goes
+  through a pair of peer connections inside the page, so the circle shows a really decoded
+  track (`&loopback=0` skips the codec). The list view labels them "Synthetic test video and
+  tone (measuring only)". Other measuring switches: `&videoupload=every` (upload the texture on
+  every render instead of only on a new video frame), `&camres=standard`, `&videos=N`.
+
+### Measured (29 November 2026)
+
+Production build on port 3227 (`NEXT_PUBLIC_LOUNGE_PREVIEW=1`), headless Chromium via
+Playwright with its fake camera and microphone, 49 walkers plus the viewer walking a small
+square, 15 s windows after a 6 s settle. "Faces" are test guests standing near the viewer whose
+synthetic 160 × 160 / 15 fps video goes through a real encode and decode (a loopback peer
+connection in the page), so each one costs what a received camera costs. Main-thread time and
+script time come from the CDP Performance domain, divided by frames; renderer and GPU CPU from
+`SystemInfo.getProcessInfo` (100% = one core). WebRTC decodes off the main thread, so renderer
+CPU is where face cost shows.
+
+**Caveat:** another session was running ffmpeg renders on 6–8 of the M3 Pro's 11 cores the whole
+time. Two interleaved rounds ran at a 1-minute load average of 19–34 and a final round at 11–15.
+Under the heavy load the desktop was GPU-bound at 21–26 fps *with media on or off*, so its frame
+rate there says nothing about faces; script time and renderer CPU moved consistently in all
+three rounds. The table is the final (lighter) round; ranges in the text include the others.
+
+| Final round | 0 faces | 2 faces | 6 faces | 4 tabs (3 remote + own camera) |
+| --- | --- | --- | --- | --- |
+| Desktop 1440×900: median / p5 fps | 60 / 55 | 54 / 43 | 56 / 51 | 55 / 53 |
+| Desktop: long tasks in 15 s | 0 | 4 | 0 | 0 |
+| Desktop: script ms a frame | 0.46 | 0.58 | 0.69 | 0.60 |
+| Desktop: renderer CPU | 18% | 26% | 37% | 48% |
+| Phone 390×844 DPR 3, 4× CPU throttle: median / p5 fps | 55 / 53 | 60 / 60 | 60 / 59 | 60 / 57 |
+| Phone: long tasks in 15 s | 0 | 0 | 0 | 0 |
+| Phone: script ms a frame | 1.38 | 1.79 | 2.30 | 2.15 |
+| Phone: renderer CPU | 88% | 96% | 107% | 115% |
+| JS heap (used) | 11–18 MB | 13–15 MB | 13–15 MB | 13–16 MB |
+
+- With the media layer present but nothing live, cost is nil: media off vs on with no faces was
+  58 / 46 vs 60 / 55 fps on desktop and 52 / 49 vs 55 / 53 on the phone, with the same script
+  time (0.44 vs 0.46 ms; 1.32 vs 1.38 ms).
+- **Each face costs about 0.04 ms of desktop script time a frame and 0.15 ms on the throttled
+  phone** (texture upload and placement), **and about 3% of one core in the renderer**
+  (decode). Six faces add about 0.9 ms a frame on the 4×-throttled phone, inside a 16.7 ms
+  frame. The adaptive resolution stepped the phone to 1.5× in some runs.
+- The 4-tab run is real people (fake cameras in three other tabs, each sending to the measuring
+  tab, which also sends its own). The phone drew all four faces; the desktop sample drew three
+  of its four at the moment it was read.
+- Not measured: a real phone's GPU, Safari or Firefox, a real network (only host candidates
+  between tabs), battery, and a real camera's face crop.
+
+**Before and after** (6 faces; phone 390×844 at 4× throttle unless said):
+
+| Change | Before | After |
+| --- | --- | --- |
+| Camera capture 640 × 480 at 30 fps → 160 × 160 at 15 fps (`CAMERA_CONSTRAINTS.circle`; test guests with `synthsize=standard`) | script 7.4–8.4 ms a frame, renderer 119–129%, fps 39–57 | script 2.0–2.3 ms, renderer 103–107%, fps 53–60 |
+| Same on desktop | script 1.7–2.3 ms, renderer 38–53% | script 0.7–0.8 ms, renderer 23–37% |
+| Texture upload on every render frame → only when the video has a new frame (`requestVideoFrameCallback`, three's `VideoTexture`; `videoupload=every` for before), heavy-load rounds | script 2.55–2.71 ms | script 1.98–2.06 ms (−22–25%) |
+| Decode cost alone: test video drawn straight from the canvas (`loopback=0`) vs through a real encode and decode, heavy-load rounds | renderer 91–93%, script 1.8–1.9 ms | renderer 103%, script 2.0–2.1 ms |
+| Receiver-side subscription: faces beyond the nearest N or the radius are not sent at all (`encodings.active = false`), checked by `decodes and draws only the nearest N faces` | (every live person's video would be sent and decoded) | only the chosen ones; others show the avatar |
+
+The capture size is by far the largest saving; a circle never needs more than 160 × 160.
+
+**Verified in the browser spec** (`tests/browser/lounge-preview.spec.ts`, 11 passed on the
+production build, desktop 1440 and phone 390): a neighbour tab receives your face and draws it
+in your circle; its voice element's `volume` is 1 up close, follows the curve within 0.01 at
+about 4–5 units (0.05–0.95), and at 7.5 units the voice is detached (volume null, not playing)
+while the face stays; beyond 10.5 units the face goes back to the avatar; back within 2 units
+the face returns; Block on one side drops the connection on both, with no feed or face left; camera
+off ends the track (`readyState` "ended") while the mic and the Live pill stay; mic off removes
+the pill; only the nearest N attach (`?videos=3` with six test guests draws three); the
+controls are at least 44 px with no sideways scroll at 390 and 1440; without WebRTC they hide
+and say why.
+
+### Verdict on faces and voice
+
+It feels right, and it is cheap enough. A live face inside the small circle reads instantly as
+"this person is here and on camera", the "Live" pill and the marks make it obvious who is
+sharing, and voices that fade over a few steps make the salon feel like a room rather than a
+call: walking up to a table is how you join a conversation, and walking away is how you leave
+it. On the 4×-throttled phone, six decoded faces held 59–60 fps with no long tasks, and the cost
+of a face is small next to the map itself. Before an MVP:
+
+1. **Move to an SFU (LiveKit Cloud) with TURN**, keeping the receiver-side choice as
+   subscriptions; peer to peer was only for the prototype.
+2. **Fix the phone-specific gaps:** iOS Safari ignores `volume` on media elements, so distance
+   falloff needs another route there; test echo on speakerphone, and battery and heat on a
+   mid-range Android with six faces for 20 minutes.
+3. **Draw faces in depth order with the circles.** Faces are separate meshes drawn over all the
+   avatar circles, so a face can sit on top of someone standing in front of it. Fold faces into
+   the people layer's sort (or one texture array) before crowds are real.
+4. **Real face crop.** The crop is a fixed square a little above centre; real cameras frame people
+   off-centre. A cheap face box (the browser's `FaceDetector` where present, or a tiny model)
+   would keep the face in the circle.
+5. **Speaking rings** from the relay's active speakers, so you can tell who is talking when
+   faces are off; and a push-to-talk option for busy rooms.
+6. **Safety first:** Google sign-in for camera and voice, server-side block, host kick and ban
+   during play, the 18+ gate on the token server, and the "cameras are for faces" rule, all
+   before any stranger's face is shown.
+
+### What a real version needs
+
+Tabs talking peer to peer do not scale: in a zone of 50, everyone sending to everyone nearby
+means up to 6 uploads per live person and a connection per pair. A real version sends each
+person's camera and mic once to a **selective forwarding unit (SFU)**, which forwards to each
+listener only what that listener subscribed to. The prototype's receiver-side choice (nearest
+6 faces within 9 units, audio within 7) is exactly an SFU subscription, so the client logic
+carries over; only the transport changes.
+
+**SFU options** (official pricing pages, read 29 November 2026; a *participant minute* is one
+person connected for one minute):
+
+| | Free | Paid | Video vs audio | Notes |
+| --- | --- | --- | --- | --- |
+| [LiveKit Cloud](https://livekit.com/pricing) | Build: 5,000 participant min/month, 50 GB downstream, 100 concurrent | Ship $50/month: 150,000 min + 250 GB, then $0.0005/min and $0.12/GB. Scale $500/month: 1.5M min + 3 TB, then $0.0004/min and $0.10/GB | Same minute price; bandwidth billed separately | Open-source server, so it can move to self-hosting later |
+| [Daily](https://www.daily.co/pricing/video-sdk/) | 10,000 participant min/month | Video $0.004/min (first paid tier, down to $0.0015 at 50M+); audio-only $0.00099/min (down to $0.00036) | A session that sends any camera track is billed at the video rate | No platform fee; no hard spending cap |
+| [Self-hosted LiveKit](https://github.com/livekit/livekit) | Server is Apache 2.0 | The machines and their egress | The same | LiveKit's [benchmark](https://docs.livekit.io/home/self-hosting/benchmark/): one 16-core node (GCP c2-standard-16) carried 150 video publishers + 150 subscribers in one room at 85% CPU. We would run it, monitor it and run TURN ourselves |
+
+A rough hour for one person who is live and receives 6 faces at about 150 kbps plus a few
+voices: about 1.1 Mbps, or about 0.5 GB an hour downstream. On LiveKit Ship, after the
+included amounts, that is $0.03 of minutes plus about $0.06 of bandwidth an hour; on Daily,
+$0.24 an hour at the video rate. Daily's free minutes are double LiveKit's, but at volume
+LiveKit is several times cheaper, and it alone can be self-hosted later on the same API.
+**Recommendation: LiveKit Cloud for the MVP** (start on Build, Ship from the first real
+traffic), with the client behind an interface the way `PresenceChannel` is, so moving to
+self-hosted LiveKit stays a server change.
+
+**The plan for the real relay** (patterns from the owner's teaching-simulator, a LiveKit
+classroom):
+
+- Join with `new Room({ adaptiveStream: true, dynacast: true })`. `adaptiveStream` lowers what
+  a subscriber receives to the size it is drawn at (a circle is small) and pauses video that is
+  not visible; `dynacast` stops a publisher encoding layers nobody is subscribed to. Our
+  nearest-6-within-9-units choice becomes `setSubscribed` on remote track publications, and
+  earshot becomes audio subscriptions.
+- Speaking rings from `RoomEvent.ActiveSpeakersChanged` (the server's own voice detection), not
+  a level meter per voice.
+- Voices still play through LiveKit's `<audio>` attachments (`track.attach()`), with `volume`
+  by distance, never Web Audio output, for the echo reason above.
+- **Frame governor.** The map's resolution already only steps down within a visit, never back up
+  (`sim/quality.ts`: 2 → 1.5 → 1 when two seconds average under 45 fps). The classroom's trigger
+  is better and is the planned change: step down when a 2-second window's 95th-percentile frame
+  time exceeds 20 ms, which catches the stutter an average hides (decoding several faces makes
+  frame times uneven rather than uniformly slow). Never step back up, so the view cannot
+  oscillate.
+
+**TURN for real networks.** Between tabs, host candidates connect. On phones and office or
+school networks, a large share of people sit behind NAT or firewalls that need a relay. LiveKit
+(Cloud or self-hosted) ships TURN with the SFU; for any direct peer-to-peer use, add STUN plus a
+TURN service with short-lived credentials issued by our server (for example
+[Cloudflare TURN](https://developers.cloudflare.com/realtime/turn/), $0.05 per GB outbound,
+free with its own SFU). `ICE_SERVERS` is the one place to put them.
+
+**Safety before anyone's face reaches a stranger:**
+
+- **Google sign-in for camera and voice.** Guests may roam and type; turning on a camera or mic
+  requires a Google account, so a ban sticks to a person. The SFU join token is issued by our
+  server (FastAPI, Router → Service → Repository) only to a signed-in member of that zone
+  instance, and carries what they may publish.
+- **Block and report on the server.** Block today is local. Stored per account, a block must
+  also stop the SFU forwarding either person's tracks to the other (server-side subscription
+  permissions), not just hide them. Report sends the last few bubbles the reporter saw, the
+  zone and the time; **no audio or video is captured for a report**, because nothing is
+  recorded.
+- **Host remove-and-ban on the server.** Today a host can remove someone only in a room's
+  lobby (`RoomService.manage(..., "kick")`), not during play, and the removed person can
+  rejoin with the same code. The lounge needs: kick during play; a room ban list checked on
+  join by code and by invite token; a zone kick that revokes the SFU and Realtime tokens at
+  once (LiveKit's server API can remove a participant); and a zone ban checked by the enter
+  endpoint.
+- **No video in 18+ areas without the server-side confirmation.** Reuse
+  `room_members.adult_confirmed_at` (Truth or Dare's 18+ edition): the token server refuses
+  camera publish and subscribe in an adult zone until the member has confirmed on the server.
+  Nothing on the client decides this.
+- **"Cameras are for faces."** One line beside the camera toggle the first time, and the rule
+  in the code of conduct: faces only, no nudity, no screens, no one filmed without knowing.
+  Hosts and moderators can turn off a person's camera for the zone (server-side publish
+  permission), and repeated reports suspend camera rights.
+- **No recording, anywhere.** SFU recording and egress stay off in the project settings;
+  nothing on our side stores audio, video or transcripts. Say so in the privacy notice.
+- **Minors.** If under-18s can use Games, camera and voice need an age gate and probably stay
+  off for them entirely; that decision comes before the MVP.
+
+**Battery and data on phones.** Each face received costs decoding and a texture upload every
+frame it changes; each second of your own camera costs encoding and upload. At 160 × 160 and
+15 fps, six faces in plus your own out is roughly 1–1.3 Mbps, about 0.5 GB an hour: fine on
+Wi-Fi, a lot on a capped mobile plan. The MVP should: default to voice only on mobile data
+(`navigator.connection.saveData`, or a setting), drop received faces to 3 and 10 fps when the
+battery is low or the map is backgrounded, stop all received video while the tab is hidden
+(keep audio), and pause your own camera when the app is backgrounded on iOS (Safari does this
+itself). Echo: voices already play through `<audio>` elements so Chrome's echo canceller
+covers them; Safari on iOS (where `volume` on media elements is read-only, so distance falloff
+needs another route, such as subscribing at fixed volume steps or a server-side mix) and
+speakerphone use on Android must be checked on real phones.
+
 ## Phased plan
 
 1. **Prototype (this).** One zone, simulated crowd, BroadcastChannel presence, measured.
@@ -170,8 +431,9 @@ an MVP:
    stays a first-class way in.
 3. **Social with friends** (overlaps batch 5): see where friends are, follow them, invite to a
    table, "same instance as my friends".
-4. **Voice and events.** Opt-in push-to-talk by proximity (needs a voice service account and
-   stronger moderation: recording-free reports, quick mute, age gates). Events on the concert
+4. **Voice, faces and events.** Opt-in proximity voice and faces in circles, prototyped between
+   tabs (see "Faces and voice"); the real version needs an SFU account (LiveKit Cloud), TURN,
+   Google sign-in and the server-side safety listed there. Events on the concert
    stage need licensed or royalty-free music, or rights-respecting embeds.
 5. **Community halls and persistent forts.** Spaces people host and decorate; persistent
    layout data owned by a person or group, with moderators.
@@ -212,11 +474,14 @@ an MVP:
 - `apps/web/src/features/lounge/world/`: `LoungePreviewEntry` (lazy entry), `LoungePreview`
   (chrome, panels, list view, chat, keyboard), `SalonScene` (three.js scene, people layer,
   pointer input, overlay placement), `avatar-atlas.tsx`, `overlay.tsx`, `zoom.ts`,
-  `lounge-world.css`; `sim/` holds the pure parts (layout, navigation, walkers, presence,
-  declutter, quality, world) and their tests (`lounge-world.test.tsx`).
+  `lounge-world.css`, `lounge-media.ts` (camera, mic, peer connections, subscriptions, Web
+  Audio); `sim/` holds the pure parts (layout, navigation, walkers, presence, media,
+  declutter, quality, world) and their tests (`lounge-world.test.tsx`, `lounge-media.test.tsx`).
 - `apps/web/public/lounge-preview/`: derived textures, made by
   `node scripts/prepare_lounge_preview_art.mjs <path to the masters' output/ folder>` from
   `output/persian-salon-art-20261129/` and `output/persian-salon-gameplay-20261129/` (read
   only; the masters stay in the main checkout).
 - `tests/browser/lounge-preview.spec.ts`: walking, a table panel, the list view and its
-  fallback, Block, Quick join, and two tabs.
+  fallback, Block, Quick join, two tabs, and faces and voice with Chromium's fake camera and
+  mic (a neighbour's face in the circle, gain by distance, video dropped beyond the radius,
+  block detaching, camera off ending the track, the controls at 390 and 1440, no WebRTC).

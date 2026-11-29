@@ -1,3 +1,5 @@
+import { NOT_LIVE, parseSignal, type LiveState, type SignalData } from './media';
+
 /**
  * Presence in a lounge zone: who is here and where they stand. Positions are ephemeral: they
  * travel between browsers and are never stored. A transport implements `PresenceChannel`; this
@@ -18,8 +20,9 @@ export interface PresencePosition {
 }
 
 export type PresenceEvent =
-  | { kind: 'state'; who: PresenceIdentity; at: PresencePosition }
+  | { kind: 'state'; who: PresenceIdentity; at: PresencePosition; live: LiveState }
   | { kind: 'chat'; id: string; text: string; at: PresencePosition }
+  | { kind: 'signal'; from: string; data: SignalData }
   | { kind: 'leave'; id: string };
 
 export interface PresenceChannel {
@@ -29,6 +32,13 @@ export interface PresenceChannel {
   move(at: PresencePosition, now: number): void;
   /** Say something to whoever is near. Receivers apply the distance filter. */
   say(text: string, at: PresencePosition): void;
+  /** Tell everyone whether your camera and mic are on (sent at once, then with every position). */
+  setLive?(live: LiveState): void;
+  /**
+   * Send WebRTC signalling (offer, answer, ICE, subscribe) to one person. On a real transport
+   * this would go through the server, which can refuse it for a block or a ban.
+   */
+  signal?(to: string, data: SignalData): void;
   /** Listen to everyone else. Returns an unsubscribe function. */
   subscribe(listener: (event: PresenceEvent) => void): () => void;
   leave(): void;
@@ -126,9 +136,10 @@ export function cleanChat(text: string) {
 }
 
 type Wire =
-  | { type: 'state'; who: PresenceIdentity; at: PresencePosition }
-  | { type: 'hello'; who: PresenceIdentity; at: PresencePosition }
+  | { type: 'state'; who: PresenceIdentity; at: PresencePosition; live?: LiveState }
+  | { type: 'hello'; who: PresenceIdentity; at: PresencePosition; live?: LiveState }
   | { type: 'chat'; id: string; text: string; at: PresencePosition }
+  | { type: 'signal'; from: string; to: string; data: SignalData }
   | { type: 'leave'; id: string };
 
 function finite(value: unknown): value is number {
@@ -142,6 +153,10 @@ export function parseWire(data: unknown): Wire | null {
   const at = message.at as Record<string, unknown> | undefined;
   const position = at && finite(at.x) && finite(at.z) ? { x: at.x, z: at.z } : null;
   if (message.type === 'leave' && typeof message.id === 'string') return { type: 'leave', id: message.id };
+  if (message.type === 'signal' && typeof message.from === 'string' && typeof message.to === 'string') {
+    const data = parseSignal(message.data);
+    return data ? { type: 'signal', from: message.from, to: message.to, data } : null;
+  }
   if (message.type === 'chat' && typeof message.id === 'string' && typeof message.text === 'string' && position) {
     const text = cleanChat(message.text);
     return text ? { type: 'chat', id: message.id, text, at: position } : null;
@@ -149,9 +164,11 @@ export function parseWire(data: unknown): Wire | null {
   if ((message.type === 'state' || message.type === 'hello') && position) {
     const who = message.who as Record<string, unknown> | undefined;
     if (!who || typeof who.id !== 'string' || typeof who.name !== 'string' || !finite(who.avatar)) return null;
+    const live = message.live as Record<string, unknown> | undefined;
     return {
       type: message.type,
       at: position,
+      live: { camera: live?.camera === true, mic: live?.mic === true },
       who: {
         id: who.id,
         name: who.name.slice(0, 40),
@@ -168,6 +185,7 @@ export class BroadcastPresence implements PresenceChannel {
   private channel: BroadcastChannel | null = null;
   private self: PresenceIdentity | null = null;
   private position: PresencePosition = { x: 0, z: 0 };
+  private live: LiveState = NOT_LIVE;
   private readonly throttle = new PresenceThrottle();
   private readonly listeners = new Set<(event: PresenceEvent) => void>();
 
@@ -179,13 +197,22 @@ export class BroadcastPresence implements PresenceChannel {
     this.position = at;
     this.channel = new BroadcastChannel(this.name);
     this.channel.onmessage = (message) => this.receive(message.data);
-    this.post({ type: 'hello', who: self, at });
+    this.post({ type: 'hello', who: self, at, live: this.live });
   }
 
   move(at: PresencePosition, now: number) {
     this.position = at;
     const send = this.throttle.offer(at, now);
-    if (send && this.self) this.post({ type: 'state', who: this.self, at: send });
+    if (send && this.self) this.post({ type: 'state', who: this.self, at: send, live: this.live });
+  }
+
+  setLive(live: LiveState) {
+    this.live = { camera: live.camera, mic: live.mic };
+    if (this.self) this.post({ type: 'state', who: this.self, at: this.position, live: this.live });
+  }
+
+  signal(to: string, data: SignalData) {
+    if (this.self) this.post({ type: 'signal', from: this.self.id, to, data });
   }
 
   say(text: string, at: PresencePosition) {
@@ -216,10 +243,15 @@ export class BroadcastPresence implements PresenceChannel {
       if (message.id !== this.self.id) this.emit({ kind: 'chat', id: message.id, text: message.text, at: message.at });
       return;
     }
+    if (message.type === 'signal') {
+      // Everyone on the channel hears it; only the addressee acts on it.
+      if (message.to === this.self.id && message.from !== this.self.id) this.emit({ kind: 'signal', from: message.from, data: message.data });
+      return;
+    }
     if (message.who.id === this.self.id) return;
     // A newcomer says hello; answer so they see us before our next heartbeat.
-    if (message.type === 'hello') this.post({ type: 'state', who: this.self, at: this.position });
-    this.emit({ kind: 'state', who: message.who, at: message.at });
+    if (message.type === 'hello') this.post({ type: 'state', who: this.self, at: this.position, live: this.live });
+    this.emit({ kind: 'state', who: message.who, at: message.at, live: message.live ?? NOT_LIVE });
   }
 
   private emit(event: PresenceEvent) {

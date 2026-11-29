@@ -30,7 +30,7 @@ request and saved public reveals agree across all seats after refresh.
 - `/auth/callback`: private PKCE exchange and safe account success/cancel/conflict status.
 - `/privacy`: public data-use summary for Google signup, room history and AI readings.
 - `/design`: component/table gallery for development and review.
-- `/lounge-preview`: prototype of the social lounge (one zone, simulated guests, presence between tabs). Development only, or a build with `NEXT_PUBLIC_LOUNGE_PREVIEW=1`; not linked. See `docs/LOUNGE.md`.
+- `/lounge-preview`: prototype of the social lounge (one zone, simulated guests, presence between tabs, opt-in live faces in avatar circles and proximity voice peer to peer between tabs). Development only, or a build with `NEXT_PUBLIC_LOUNGE_PREVIEW=1`; not linked. See `docs/LOUNGE.md`.
 
 Lounge discovery intersects text search, category and group size. Co-op groups
 use the game manifest rather than name matching. Clear search/Escape preserve the

@@ -8,6 +8,7 @@ import {
   type PresenceChannel,
   type PresenceIdentity,
 } from './presence';
+import { NOT_LIVE, type LiveState, type SignalData } from './media';
 import { SIM_STEP, createSimulation, seatedAt, stepSimulation, type Simulation } from './walkers';
 
 /** The viewer's own walking pace, in world units a second (a little quicker than the crowd). */
@@ -24,6 +25,10 @@ export interface Person {
   z: number;
   kind: 'self' | 'simulated' | 'remote';
   sitting: boolean;
+  /** Camera and mic, as that person announced them. */
+  live: LiveState;
+  /** A simulated guest with a synthetic test video and tone (measuring only, labelled). */
+  test?: boolean;
 }
 
 export interface Bubble {
@@ -35,6 +40,7 @@ interface Peer {
   who: PresenceIdentity;
   track: RemoteTrack;
   lastSeen: number;
+  live: LiveState;
 }
 
 export type Direction = 'up' | 'down' | 'left' | 'right';
@@ -57,6 +63,18 @@ export class LoungeWorld {
   readonly blocked = new Set<string>();
   /** Bumped whenever something the list view shows has changed. */
   version = 0;
+  /** When `tick` last ran (performance.now), so a timer can take over when frames stop. */
+  lastTickAt = -Infinity;
+  /** Your own camera and mic. */
+  live: LiveState = NOT_LIVE;
+  /** Standing guests with a synthetic test video (`?synthetic=`), for measuring decode cost. */
+  readonly testGuests: Person[] = [];
+  /** Whoever handles WebRTC signalling (the media manager). */
+  onSignal: ((from: string, data: SignalData) => void) | null = null;
+  /** Told when someone leaves, so their media can be dropped at once. */
+  onLeave: ((id: string) => void) | null = null;
+  /** Told the moment you mute or block someone, so their audio and video stop at once. */
+  onModerate: ((id: string) => void) | null = null;
   private carry = 0;
   private readonly channel: PresenceChannel | null;
   private unsubscribe: (() => void) | null = null;
@@ -75,6 +93,7 @@ export class LoungeWorld {
       z: zone.spawn.z,
       kind: 'self',
       sitting: false,
+      live: NOT_LIVE,
     };
     this.channel = options.channel ?? null;
   }
@@ -86,6 +105,12 @@ export class LoungeWorld {
       const at = performance.now();
       if (event.kind === 'leave') {
         if (this.peers.delete(event.id)) this.version += 1;
+        this.onLeave?.(event.id);
+        return;
+      }
+      if (event.kind === 'signal') {
+        // A blocked person's signalling is ignored outright.
+        if (!this.blocked.has(event.from)) this.onSignal?.(event.from, event.data);
         return;
       }
       if (event.kind === 'chat') {
@@ -94,10 +119,12 @@ export class LoungeWorld {
       }
       let peer = this.peers.get(event.who.id);
       if (!peer) {
-        peer = { who: event.who, track: new RemoteTrack(), lastSeen: at };
+        peer = { who: event.who, track: new RemoteTrack(), lastSeen: at, live: event.live };
         this.peers.set(event.who.id, peer);
         this.version += 1;
       }
+      if (peer.live.camera !== event.live.camera || peer.live.mic !== event.live.mic) this.version += 1;
+      peer.live = event.live;
       peer.who = event.who;
       peer.lastSeen = at;
       peer.track.push(event.at, at);
@@ -116,6 +143,7 @@ export class LoungeWorld {
 
   /** Advance the world to `now` (milliseconds); `dt` is the real time since the last tick, in seconds. */
   tick(now: number, dt: number) {
+    this.lastTickAt = now;
     const step = Math.min(dt, 0.25);
     this.carry += step;
     let steps = 0;
@@ -134,6 +162,7 @@ export class LoungeWorld {
       if (now - peer.lastSeen > PEER_TIMEOUT_MS) {
         this.peers.delete(id);
         this.version += 1;
+        this.onLeave?.(id);
       }
     }
     for (const [id, bubble] of this.bubbles) if (bubble.until < now) this.bubbles.delete(id);
@@ -213,12 +242,57 @@ export class LoungeWorld {
     return true;
   }
 
+  /** Announce your camera and mic to the zone. */
+  setLive(live: LiveState) {
+    this.live = { camera: live.camera, mic: live.mic };
+    this.self.live = this.live;
+    this.channel?.setLive?.(this.live);
+    this.version += 1;
+  }
+
+  signal(to: string, data: SignalData) {
+    // Nothing goes to someone you blocked, except the message saying so.
+    if (this.blocked.has(to) && !('bye' in data)) return;
+    this.channel?.signal?.(to, data);
+  }
+
+  /** Stand `count` labelled test guests around the doorway, each with a synthetic camera and tone. */
+  addTestGuests(count: number) {
+    const spots = [
+      [-2.2, -1.6],
+      [-2.4, 1.6],
+      [-4.4, -0.2],
+      [-1.0, -3.2],
+      [-1.2, 3.2],
+      [-4.6, 2.6],
+    ];
+    this.testGuests.length = 0;
+    for (let index = 0; index < Math.min(count, spots.length); index += 1) {
+      const [dx, dz] = spots[index];
+      this.testGuests.push({
+        id: `test-video-${index + 1}`,
+        name: `Test video ${index + 1}`,
+        avatar: index % 4,
+        picture: null,
+        frame: null,
+        x: this.zone.spawn.x + dx,
+        z: this.zone.spawn.z + dz,
+        kind: 'simulated',
+        sitting: false,
+        live: { camera: true, mic: true },
+        test: true,
+      });
+    }
+    this.version += 1;
+  }
+
   mute(id: string, on: boolean) {
     if (on) {
       this.muted.add(id);
       this.bubbles.delete(id);
     } else this.muted.delete(id);
     this.version += 1;
+    this.onModerate?.(id);
   }
 
   block(id: string, on: boolean) {
@@ -227,6 +301,7 @@ export class LoungeWorld {
       this.bubbles.delete(id);
     } else this.blocked.delete(id);
     this.version += 1;
+    this.onModerate?.(id);
   }
 
   /** Everyone in the room this frame, you first. Remote people are drawn at their interpolated position. */
@@ -243,12 +318,14 @@ export class LoungeWorld {
         z: walker.z,
         kind: 'simulated',
         sitting: walker.state === 'sitting',
+        live: NOT_LIVE,
       });
     }
+    for (const guest of this.testGuests) list.push(guest);
     for (const [id, peer] of this.peers) {
       const at = peer.track.sample(now) ?? peer.track.latest;
       if (!at) continue;
-      list.push({ ...peer.who, id, picture: null, x: at.x, z: at.z, kind: 'remote', sitting: false });
+      list.push({ ...peer.who, id, picture: null, x: at.x, z: at.z, kind: 'remote', sitting: false, live: peer.live });
     }
     return list;
   }
