@@ -1,5 +1,9 @@
 # Paid Tarot tier: plan, costs and owner decisions
 
+**Parked by the owner, 29 November 2026** ("we wont have paid tier right now").
+Nothing went live and nothing was charged; the test-mode build below stays on this
+branch only (commit 3d9fc08), unmerged and undeployed.
+
 Status, 29 November 2026: **built in test mode on branch `tarot-paid-tier`, local
 only.** No provider account, billing setting, real key or deployment has changed,
 and checkout opens only on Razorpay `rzp_test_` keys. See section 10.
