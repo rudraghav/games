@@ -151,6 +151,7 @@ def room_view(repo: Repository, room: Room, user_id: str, cipher: Fernet) -> Roo
         last_action=PublicActionView.model_validate(cue) if cue else None,
         activity=activity,
         adult_confirmation_required=adult_required,
+        listed=room.listed_at is not None,
     )
 
 

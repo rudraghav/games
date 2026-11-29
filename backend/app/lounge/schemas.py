@@ -1,0 +1,179 @@
+"""Wire types for `/v1/lounge`. The web client's types are generated from these."""
+
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.rooms.schemas import ProfileView
+
+ReportReason = Literal["harassment", "hate", "sexual", "spam", "cheating", "other"]
+REPORT_MESSAGES = 20
+
+
+class Request(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+def _user_id(value: str) -> str:
+    """A person's id in its canonical form. Bots (`bot:…`) are not people here."""
+    try:
+        return str(UUID(value))
+    except ValueError:
+        raise ValueError("Choose a person.") from None
+
+
+class ZoneView(BaseModel):
+    id: str
+    name: str
+    # The most people one instance of this zone holds.
+    capacity: int
+    # People holding a live ticket for this zone, across all its instances.
+    people: int
+    # Whether the caller may enter now (the lounge is open to them and no ban holds).
+    may_enter: bool
+
+
+class ZoneList(BaseModel):
+    zones: list[ZoneView]
+
+
+class TicketView(BaseModel):
+    """A pass to one zone instance's private Realtime channel."""
+
+    zone: str
+    instance: int
+    # The private channel to join: `lounge:{zone}:{instance}`.
+    topic: str
+    # Unix seconds. The Realtime policy refuses this channel after it.
+    expires_at: float
+    # Renew this often (seconds) while staying; well before `expires_at`.
+    renew_after: int
+    # What everyone in the zone sees for the caller.
+    profile: ProfileView
+
+
+class TableView(BaseModel):
+    """A listed room in a zone's directory. Nothing about any member but the host."""
+
+    code: str
+    name: str
+    game_id: str
+    seats_taken: int
+    seats_total: int
+    # "open": a lobby or between matches, so a newcomer can take a free seat next.
+    status: Literal["open", "playing"]
+    host_name: str
+    listed_at: float
+
+
+class TableList(BaseModel):
+    zone: str
+    tables: list[TableView]
+
+
+class ListingInput(Request):
+    listed: bool
+
+
+class ListingView(BaseModel):
+    room_id: str
+    listed: bool
+    # The zone whose directory shows the room while it is listed (null: none yet).
+    zone: str | None
+
+
+class BlockInput(Request):
+    user_id: str = Field(min_length=1, max_length=64)
+
+    @field_validator("user_id")
+    @classmethod
+    def person(cls, value: str) -> str:
+        return _user_id(value)
+
+
+class BlockedView(BaseModel):
+    user_id: str
+    name: str
+    avatar: int
+    created_at: float
+
+
+class BlockList(BaseModel):
+    blocks: list[BlockedView]
+
+
+class ReportMessage(Request):
+    """One text message the reporter saw near the person they report."""
+
+    user_id: str = Field(min_length=1, max_length=64)
+    body: str = Field(min_length=1, max_length=300)
+    sent_at: float
+
+
+class ReportInput(Request):
+    user_id: str = Field(min_length=1, max_length=64)
+    # Exactly one of zone or room_id: where it happened.
+    zone: str | None = Field(default=None, max_length=32)
+    room_id: str | None = Field(default=None, max_length=36)
+    reason: ReportReason
+    note: str = Field(default="", max_length=500)
+    # Zone reports only: up to 20 recent nearby text messages, oldest first. A room
+    # report ignores this and stores the room's own last 20 messages instead.
+    messages: list[ReportMessage] = Field(default_factory=list, max_length=REPORT_MESSAGES)
+
+    @field_validator("user_id")
+    @classmethod
+    def person(cls, value: str) -> str:
+        return _user_id(value)
+
+
+class ReportReceipt(BaseModel):
+    id: str
+    created_at: float
+
+
+class ReportView(BaseModel):
+    id: str
+    reporter_id: str
+    target_id: str
+    zone: str | None
+    room_id: str | None
+    reason: ReportReason
+    note: str
+    context: list[ReportMessage]
+    created_at: float
+
+
+class ReportList(BaseModel):
+    reports: list[ReportView]
+
+
+class ZoneMemberInput(Request):
+    user_id: str = Field(min_length=1, max_length=64)
+
+    @field_validator("user_id")
+    @classmethod
+    def person(cls, value: str) -> str:
+        return _user_id(value)
+
+
+class ZoneBanInput(ZoneMemberInput):
+    reason: str | None = Field(default=None, max_length=200)
+    # Lift the ban automatically after this many minutes (at most 90 days); omit for
+    # a ban that stays until a moderator lifts it.
+    minutes: int | None = Field(default=None, ge=1, le=60 * 24 * 90)
+
+
+class ZoneBanView(BaseModel):
+    zone: str
+    user_id: str
+    expires_at: float | None
+    # Tickets removed by this kick or ban (0 when the person was not in the zone).
+    removed: int
+
+
+class ZoneKickView(BaseModel):
+    zone: str
+    user_id: str
+    removed: int

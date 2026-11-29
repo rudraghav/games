@@ -1,0 +1,187 @@
+# Lounge (server foundations): the web contract
+
+The live lounge is a shared space people walk around in, seeing each other on a
+private Supabase Realtime channel. This module owns who may be where: zones and
+their instances, short-lived tickets the channel policy checks, the directory of
+listed rooms, blocks, reports and zone moderation. Positions, presence and chat
+text travel on Realtime only and are never stored here. The design is
+`docs/LOUNGE_ARCHITECTURE.md`; room remove-and-ban is in `app/rooms/README.md`.
+
+Files: `zones.py` (the one zone registry), `access.py` (the feature flag and
+`is_lounge_moderator`), `schemas.py`, `router.py`, `service.py` (authorization and
+transactions), `repository.py` (SQL; extends the room repository). Tables and
+policies: migration `c2055535c88c`.
+
+## The feature flag
+
+`LOUNGE_ACCESS` (setting `lounge_access`), read with the other settings:
+
+| Mode | Who may enter, list a room or read a zone's tables |
+| --- | --- |
+| `off` (default) | nobody, the owner included |
+| `owner` | `LOUNGE_OWNER_ID` only |
+| `allow-list` | the owner and the user ids in `LOUNGE_ALLOW_LIST` (a JSON list) |
+| `everyone` | any signed-in session, guests included |
+
+`LOUNGE_OWNER_ID` is also the only moderator (`is_lounge_moderator`, one check
+to widen later). Moderation, blocks, reports, leaving and unlisting work whatever
+the mode. Turning the flag off refuses every renewal, which deletes the ticket.
+
+## Zones
+
+`GET /v1/lounge/zones` (any session; no limit) returns `{zones: [ZoneView]}`:
+`id`, `name`, `capacity` (50, people per instance), `people` (live tickets across
+the zone's instances) and `may_enter` (the flag admits you and no zone ban holds).
+Today there is one zone, `salon`, for card games (`zones.py`); a game belongs to
+at most one zone.
+
+## Tickets and the Realtime channel
+
+- `POST /v1/lounge/zones/{zone}/enter` returns a `TicketView`:
+  `zone`, `instance`, `topic` (`lounge:{zone}:{instance}`), `expires_at` (Unix
+  seconds, now + 300), `renew_after` (120 seconds) and `profile` (`id`, `name`,
+  `avatar`, `frame`: what others in the zone see for you). Checks in order:
+  rate limit (30 a minute, 429), zone (404), flag (403 "The lounge isn't open to
+  you yet."), a display name (409 "Choose a display name before entering the
+  lounge."; guests may enter once they have one), a zone ban (403 "You can't
+  enter this zone."). The server takes the least-full instance below 50, lowest
+  number first, or opens the lowest unused number. Someone already holding a live
+  ticket for the zone keeps their instance. One ticket per person: entering
+  another zone replaces it.
+- `POST .../renew` extends the ticket by 300 seconds and returns the same shape.
+  409 "Your lounge pass has expired. Enter the zone again." when there is no live
+  ticket for that zone (kicked, banned, expired or never entered); then call
+  `enter` again (a ban answers 403 there). 403 when the flag no longer admits you
+  or a ban holds; the ticket is deleted before answering. 30 a minute.
+- `POST .../leave` deletes your ticket for that zone: 204, idempotent. 30 a minute.
+
+How the client uses a ticket with Supabase Realtime:
+
+1. `enter`, then `supabase.channel(ticket.topic, { config: { private: true } })`
+   and subscribe. The user's own Supabase session authenticates the socket.
+2. Call `renew` every `renew_after` seconds while on the page (it is well inside
+   the 300-second life, so one missed call is survivable). On 409, `enter` again
+   and switch channel if the topic changed. On 403, leave the channel and show
+   the refusal.
+3. `leave` when the page closes or the person walks out.
+
+The policy (`games_lounge_receivers` for receiving, `games_lounge_senders` for
+sending broadcast or presence) admits an authenticated user to `lounge:%` topics
+only while `games.lounge_ticket_holder(topic)` is true: an unexpired ticket of
+theirs for exactly that topic. A kick or ban deletes the ticket; an expiry needs
+no delete. Supabase Realtime evaluates these policies when a client joins a
+channel and again when the client sends a refreshed access token, not on every
+message, so a removed client that ignores the refusal is cut off at its next
+join or token refresh (the hosted check measures how soon). Honest clients drop a
+removed person at once: kicks and bans broadcast `member_removed` with
+`{userId}` on each topic the deleted tickets opened, so every receiver stops
+showing and hearing that id. The room channel policies are unchanged.
+
+Identity: a receiver should treat a sender as the presence key the sender's own
+client joined with (its user id). Realtime does not stamp a verified sender id on
+broadcast payloads, so the web MVP must not trust a payload's claimed id for
+anything that matters; see the open questions in `docs/LOUNGE_ARCHITECTURE.md`.
+
+## The table directory and listing
+
+`GET /v1/lounge/zones/{zone}/tables` (flag and zone ban as for entering; no
+ticket needed; no limit) returns `{zone, tables: [TableView]}`, newest listing
+first, at most 100: `code` (the room's join code), `name`, `game_id`,
+`seats_taken` (seated humans and bots), `seats_total` (capacity), `status`
+(`open` for a lobby or between matches, `playing`), `host_name` and `listed_at`.
+Only listed, not-closed rooms of the zone's games appear, and not those whose
+host is banned from the zone. There is no room id, member list or name other
+than the host's, and nothing about unlisted rooms. Joining uses the normal
+`POST /v1/rooms/join {invite: code}` with its seat limits and room bans.
+
+`POST /v1/rooms/{room_id}/listing {listed: bool}` returns `{room_id, listed,
+zone}`. 20 a minute. Active human members only (404 otherwise); the host only
+(403 "Only the host can do that."). Listing (`true`) also needs a Google-linked
+account (403 "Link a Google account to list a room in the lounge."), the flag
+(403), an open room (409), a multiplayer game (409 for a solo table), a game with
+a zone (422 "This game has no table in the lounge yet.") and no zone ban (403).
+Unlisting always works. A listing bumps the room revision; `RoomView.listed` is
+`true` for every member while listed and omitted otherwise. A room stops being
+listed when it closes or its host changes (claim or leave): the new host lists
+again if they wish. Rooms are private by default and existing rooms stay so.
+
+## Blocks
+
+`GET /v1/lounge/blocks`, `POST /v1/lounge/blocks {user_id}` and
+`DELETE /v1/lounge/blocks/{user_id}` each return `{blocks: [{user_id, name,
+avatar, created_at}]}`, oldest first. Anyone with a display name may block
+(409 otherwise); 30 writes a minute; at most 500 blocks (409). Blocking yourself
+or a bot is 422; an unknown person 404. Blocking twice and unblocking someone
+not blocked change nothing. Only the blocker ever sees their list. The server
+stores blocks; the client hides a blocked person locally at once (their circle,
+bubbles and voice).
+
+## Reports
+
+`POST /v1/lounge/reports {user_id, zone | room_id, reason, note, messages}`
+returns 201 `{id, created_at}`. A Google-linked account (403 "Link a Google
+account to send a report."), a display name (409), 10 an hour per reporter (429;
+a refused attempt counts too). `reason` is one of `harassment`, `hate`,
+`sexual`, `spam`, `cheating`, `other`; `note` at most 500 characters. Exactly one
+of `zone` and `room_id` (422 otherwise); reporting yourself 422; an unknown
+person or zone 404.
+
+- A zone report stores up to 20 `messages` the client saw nearby, oldest first:
+  `{user_id, body (≤300), sent_at}` (21 or more is 422). Lounge chat is never
+  stored, so this is the reporter's own copy.
+- A room report ignores `messages` and stores the room's own last 20 text
+  messages (no reactions), so it cannot be invented. The reporter must be an
+  active member (404) and the target must have been a member (404).
+
+`GET /v1/lounge/reports` (the moderator only, 403 otherwise) lists the newest 100.
+Reports are readable by the owner only; the table has RLS and no grant.
+
+## Zone moderation
+
+All moderator-only (403 "Only a lounge moderator can do that."), 60 a minute:
+
+- `POST /v1/lounge/zones/{zone}/kick {user_id}` deletes their ticket for the zone
+  and broadcasts `member_removed`: `{zone, user_id, removed}` (`removed` is 0 when
+  they were not there). They may enter again.
+- `POST /v1/lounge/zones/{zone}/bans {user_id, reason?, minutes?}` bans them (until
+  lifted, or for `minutes`, 1 to 90 days' worth) and kicks them: `{zone, user_id,
+  expires_at, removed}`. Banning again replaces the earlier ban. Banning yourself
+  422; an unknown person 404.
+- `DELETE /v1/lounge/zones/{zone}/bans/{user_id}` lifts a ban: 204.
+
+## Stored data
+
+`lounge_tickets` (one row per person, minutes long), `lounge_bans` (scope `zone`
+or `room`, shared with room bans), `lounge_blocks`, `lounge_reports` and
+`rooms.listed_at`. Every table has RLS, no policy and no grant to `anon` or
+`authenticated`; `scripts/cloud_preview.py migrate` enforces that. The channel
+policy reads tickets only through `games.lounge_ticket_holder(text)`, a
+SECURITY DEFINER function with an empty search path that answers true or false
+about the caller alone; `authenticated` may execute it. `games.notify_lounge`
+sends `member_removed` and is a no-op without Realtime, like `games.notify_room`.
+
+## Observability
+
+Info lines on the `uvicorn.error` logger, with counts and reasons only (no
+message text, names or ids): `games.lounge.enter zone=…`,
+`games.lounge.refused zone=… reason=closed|banned|no-profile`,
+`games.lounge.kick zone=… removed=…`, `games.lounge.ban zone=… timed=…`,
+`games.lounge.unban zone=…`, `games.lounge.report place=zone|room reason=…`, and
+from rooms `games.room.removed during_match=… seat=none|bot|end banned=…`.
+
+## Web follow-up (phase 2)
+
+The web proxy forwards only allowlisted routes
+(`apps/web/src/app/api/backend/[...path]/route.ts`, `isBackendRoute`); add these
+routes there, and strict parsers at the client boundary, when the lounge page
+lands. The generated wire types already include them.
+
+## Tests
+
+`tests/test_lounge_rules.py` (backend group: registry, flag modes, input
+bounds), `tests/test_lounge_rooms.py` (multiplayer group: flag modes over HTTP,
+instances and capacity, expiry, renew and leave, kicks and bans, listing and the
+directory, blocks, reports, rate limits, log lines),
+`tests/test_lounge_realtime_policy.py` and `tests/test_migrations.py`
+(migrations group: the ticket check with a stand-in `auth.uid()`, the Realtime
+policy where Realtime exists, privacy, downgrade and upgrade).

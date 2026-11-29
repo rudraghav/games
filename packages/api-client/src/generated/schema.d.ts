@@ -672,6 +672,212 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/lounge/zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Zones */
+        get: operations["zones_v1_lounge_zones_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lounge/zones/{zone}/enter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enter */
+        post: operations["enter_v1_lounge_zones__zone__enter_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lounge/zones/{zone}/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Renew */
+        post: operations["renew_v1_lounge_zones__zone__renew_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lounge/zones/{zone}/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Leave */
+        post: operations["leave_v1_lounge_zones__zone__leave_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lounge/zones/{zone}/tables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tables */
+        get: operations["tables_v1_lounge_zones__zone__tables_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lounge/zones/{zone}/kick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kick */
+        post: operations["kick_v1_lounge_zones__zone__kick_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lounge/zones/{zone}/bans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ban */
+        post: operations["ban_v1_lounge_zones__zone__bans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lounge/zones/{zone}/bans/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unban */
+        delete: operations["unban_v1_lounge_zones__zone__bans__user_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rooms/{room_id}/listing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Listing */
+        post: operations["listing_v1_rooms__room_id__listing_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lounge/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Blocks */
+        get: operations["blocks_v1_lounge_blocks_get"];
+        put?: never;
+        /** Block */
+        post: operations["block_v1_lounge_blocks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lounge/blocks/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unblock */
+        delete: operations["unblock_v1_lounge_blocks__user_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lounge/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reports */
+        get: operations["reports_v1_lounge_reports_get"];
+        put?: never;
+        /** Report */
+        post: operations["report_v1_lounge_reports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1038,6 +1244,27 @@ export interface components {
             /** Goal */
             goal: number;
         };
+        /** BlockInput */
+        BlockInput: {
+            /** User Id */
+            user_id: string;
+        };
+        /** BlockList */
+        BlockList: {
+            /** Blocks */
+            blocks: components["schemas"]["BlockedView"][];
+        };
+        /** BlockedView */
+        BlockedView: {
+            /** User Id */
+            user_id: string;
+            /** Name */
+            name: string;
+            /** Avatar */
+            avatar: number;
+            /** Created At */
+            created_at: number;
+        };
         /**
          * BotSeat
          * @description One bot the host seats: an optional name of their own and how well it plays.
@@ -1325,6 +1552,20 @@ export interface components {
             /** Eligible Cards */
             eligible_cards?: string[];
         };
+        /** ListingInput */
+        ListingInput: {
+            /** Listed */
+            listed: boolean;
+        };
+        /** ListingView */
+        ListingView: {
+            /** Room Id */
+            room_id: string;
+            /** Listed */
+            listed: boolean;
+            /** Zone */
+            zone: string | null;
+        };
         /** MatchSummary */
         MatchSummary: {
             /** Id */
@@ -1505,6 +1746,17 @@ export interface components {
              * @default 0
              */
             avatar: number;
+        };
+        /** ProfileView */
+        ProfileView: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Avatar */
+            avatar: number;
+            /** Frame */
+            frame?: string | null;
         };
         /** ProgressTotals */
         ProgressTotals: {
@@ -1689,6 +1941,75 @@ export interface components {
             /** Ready */
             ready: boolean;
         };
+        /** ReportInput */
+        ReportInput: {
+            /** User Id */
+            user_id: string;
+            /** Zone */
+            zone?: string | null;
+            /** Room Id */
+            room_id?: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "harassment" | "hate" | "sexual" | "spam" | "cheating" | "other";
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Messages */
+            messages?: components["schemas"]["ReportMessage"][];
+        };
+        /** ReportList */
+        ReportList: {
+            /** Reports */
+            reports: components["schemas"]["ReportView"][];
+        };
+        /**
+         * ReportMessage
+         * @description One text message the reporter saw near the person they report.
+         */
+        ReportMessage: {
+            /** User Id */
+            user_id: string;
+            /** Body */
+            body: string;
+            /** Sent At */
+            sent_at: number;
+        };
+        /** ReportReceipt */
+        ReportReceipt: {
+            /** Id */
+            id: string;
+            /** Created At */
+            created_at: number;
+        };
+        /** ReportView */
+        ReportView: {
+            /** Id */
+            id: string;
+            /** Reporter Id */
+            reporter_id: string;
+            /** Target Id */
+            target_id: string;
+            /** Zone */
+            zone: string | null;
+            /** Room Id */
+            room_id: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "harassment" | "hate" | "sexual" | "spam" | "cheating" | "other";
+            /** Note */
+            note: string;
+            /** Context */
+            context: components["schemas"]["ReportMessage"][];
+            /** Created At */
+            created_at: number;
+        };
         /**
          * RewardView
          * @description A cosmetic earned by playing. `locked` until its requirement is met, then
@@ -1810,6 +2131,8 @@ export interface components {
             activity?: components["schemas"]["PublicMoveView"][];
             /** Adult Confirmation Required */
             adult_confirmation_required?: boolean;
+            /** Listed */
+            listed?: boolean;
         };
         /**
          * SantaLink
@@ -1982,6 +2305,55 @@ export interface components {
             /** Played Today */
             played_today: boolean;
         };
+        /** TableList */
+        TableList: {
+            /** Zone */
+            zone: string;
+            /** Tables */
+            tables: components["schemas"]["TableView"][];
+        };
+        /**
+         * TableView
+         * @description A listed room in a zone's directory. Nothing about any member but the host.
+         */
+        TableView: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Game Id */
+            game_id: string;
+            /** Seats Taken */
+            seats_taken: number;
+            /** Seats Total */
+            seats_total: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "playing";
+            /** Host Name */
+            host_name: string;
+            /** Listed At */
+            listed_at: number;
+        };
+        /**
+         * TicketView
+         * @description A pass to one zone instance's private Realtime channel.
+         */
+        TicketView: {
+            /** Zone */
+            zone: string;
+            /** Instance */
+            instance: number;
+            /** Topic */
+            topic: string;
+            /** Expires At */
+            expires_at: number;
+            /** Renew After */
+            renew_after: number;
+            profile: components["schemas"]["ProfileView"];
+        };
         /** UpdateBot */
         UpdateBot: {
             /** Name */
@@ -2006,6 +2378,58 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** ZoneBanInput */
+        ZoneBanInput: {
+            /** User Id */
+            user_id: string;
+            /** Reason */
+            reason?: string | null;
+            /** Minutes */
+            minutes?: number | null;
+        };
+        /** ZoneBanView */
+        ZoneBanView: {
+            /** Zone */
+            zone: string;
+            /** User Id */
+            user_id: string;
+            /** Expires At */
+            expires_at: number | null;
+            /** Removed */
+            removed: number;
+        };
+        /** ZoneKickView */
+        ZoneKickView: {
+            /** Zone */
+            zone: string;
+            /** User Id */
+            user_id: string;
+            /** Removed */
+            removed: number;
+        };
+        /** ZoneList */
+        ZoneList: {
+            /** Zones */
+            zones: components["schemas"]["ZoneView"][];
+        };
+        /** ZoneMemberInput */
+        ZoneMemberInput: {
+            /** User Id */
+            user_id: string;
+        };
+        /** ZoneView */
+        ZoneView: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Capacity */
+            capacity: number;
+            /** People */
+            people: number;
+            /** May Enter */
+            may_enter: boolean;
         };
     };
     responses: never;
@@ -3400,7 +3824,9 @@ export interface operations {
     };
     kick_v1_rooms__room_id__members__user_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                ban?: boolean;
+            };
             header?: {
                 authorization?: string | null;
             };
@@ -3419,6 +3845,475 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoomView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    zones_v1_lounge_zones_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enter_v1_lounge_zones__zone__enter_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                zone: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    renew_v1_lounge_zones__zone__renew_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                zone: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_v1_lounge_zones__zone__leave_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                zone: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tables_v1_lounge_zones__zone__tables_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                zone: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    kick_v1_lounge_zones__zone__kick_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                zone: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZoneMemberInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneKickView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ban_v1_lounge_zones__zone__bans_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                zone: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZoneBanInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneBanView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unban_v1_lounge_zones__zone__bans__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                zone: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listing_v1_rooms__room_id__listing_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListingView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    blocks_v1_lounge_blocks_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    block_v1_lounge_blocks_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unblock_v1_lounge_blocks__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reports_v1_lounge_reports_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_v1_lounge_reports_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportReceipt"];
                 };
             };
             /** @description Validation Error */

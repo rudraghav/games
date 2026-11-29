@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased
 
 from app.models import (
+    LoungeBan,
     Match,
     Member,
     Message,
@@ -307,6 +308,24 @@ class Repository:
                 .order_by(Room.id)
                 .with_for_update(of=Room)
             ).all()
+        )
+
+    # Bans from a room or a lounge zone (`lounge_bans`); NULL `expires_at` lasts until lifted.
+    def active_ban(self, scope: str, scope_id: str, user_id: str, now: float) -> LoungeBan | None:
+        return self.session.scalar(
+            select(LoungeBan).where(
+                LoungeBan.scope == scope, LoungeBan.scope_id == scope_id,
+                LoungeBan.user_id == user_id,
+                or_(LoungeBan.expires_at.is_(None), LoungeBan.expires_at > now),
+            )
+        )
+
+    def ban(self, scope: str, scope_id: str, user_id: str) -> LoungeBan | None:
+        return self.session.scalar(
+            select(LoungeBan).where(
+                LoungeBan.scope == scope, LoungeBan.scope_id == scope_id,
+                LoungeBan.user_id == user_id,
+            )
         )
 
     def rate(self, key: str, seconds: int) -> int:
