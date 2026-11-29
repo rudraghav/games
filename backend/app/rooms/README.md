@@ -133,6 +133,62 @@ host removes that player, and when the invitee clears their username.
 Tests: `test_room_codes.py`, `test_bot_setup_rooms.py`, `test_usernames_rooms.py`
 and `test_room_invitations.py` run in the `multiplayer` verification group.
 
+## Removing and banning a member
+
+`DELETE /v1/rooms/{id}/members/{user_id}` (optional `?ban=true`) lets the host
+remove a member at any time, in the lobby or during a match; it returns the
+host's `RoomView`. Before this change a member could be removed only in the lobby
+and could rejoin with the same code. Rules (`RoomService.remove_member`,
+`removal.py`; 30 a minute on the `manage` limit):
+
+- Host only (403); removing yourself is 409 "You can't remove yourself. Leave the
+  room instead."; a non-member target changes nothing (200) unless banned.
+- The member becomes inactive and unseated, loses access to the room (404) and
+  any invitation waiting for them is withdrawn.
+- A bot can be removed between matches only (409 "Bots can be removed between
+  matches." while it holds a seat in the running match) and cannot be banned (422).
+- A watcher (no seat in the running match) leaves the match untouched.
+- A seated player during a match: the room service applies the game's seat rule
+  (`removal.seat_rule`), never the client.
+  - `bot` (every game that supports bots, except below): a new bot (`Bot Ada`,
+    the next free default name, hard level) takes the seat. `hand_seat` replaces
+    the removed id with the bot's throughout the saved state and
+    `match.participants`, so the hand, score, turn and seat order carry over; the
+    removed person's bot memory (none for people) is dropped, the match version
+    goes up by one (open tables refresh before their next move) and the bot's
+    next due time is set as after any move. The bot plays from its own seat's
+    projection only, like any bot; nobody receives anything new. Earlier entries
+    in the public timeline keep the removed person's id. The result belongs to
+    the bot's id, so the removed person's history and progress never count it.
+  - `end` (Two truths and a lie, whose spotlight rounds are the removed person's
+    own statements, and any game without bots): the match ends as abandoned,
+    exactly as the host's `abandon` records it (`{"abandoned": true, "winners":
+    [], "scores": {}}`, room back in the lobby, bots ready, people not). A player
+    who leaves on their own still pauses the table as before; when the last person
+    leaves, the room closes as before.
+  - `tests/test_seat_handover.py` proves for every `bot` game that a seat handed
+    over a few moves in still plays to a finished match with no trace of the old
+    id; `tests/test_room_removal_rooms.py` covers Four in a Row (board, played to
+    the end), UNO (shedding: the bot holds the same cards), 29 (trick: hidden
+    hands stay hidden) and Two truths (party: ends).
+- `ban=true` also records a room ban (`lounge_bans`, scope `room`, no expiry),
+  for anyone with a profile (404 "No player found." otherwise). It follows the
+  room, not its code, and lasts until the room closes. A banned person gets 403
+  "You can't join this room." from `POST /v1/rooms/join` with the six-digit code,
+  an older code or the invite token, so also from `/r/<code>` (whose lookup
+  already answers only members) and from `POST /v1/invitations/{id}/accept`.
+  Inviting them is 409 "That player can't join this room." There is no unban yet.
+- Logged as `games.room.removed during_match=… seat=none|bot|end banned=…`, with
+  no names or ids.
+
+## Listed in the lounge
+
+`rooms.listed_at` (migration `c2055535c88c`) marks a room the host listed in the
+lounge's table directory; NULL, the default, is private. `RoomView.listed` is
+`true` while listed and omitted otherwise. Listing and the directory are in
+`app/lounge/README.md`. A room stops being listed when it closes and when its
+host changes (claim or leave).
+
 ## Player progress and earned rewards
 
 Progress is worked out by the server from saved results every time it is asked

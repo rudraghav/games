@@ -1,9 +1,13 @@
 import os
+import time
+from uuid import uuid4
 
+import jwt
 from annotated_types import Le
 from fastapi.testclient import TestClient
 
 from app.rooms.schemas import CreateRoom
+from app.settings import settings
 
 # The most seats a room accepts (20). Each game's manifest may allow fewer;
 # room-level tests seat min(max_players, ROOM_SEATS).
@@ -22,6 +26,22 @@ def require_isolated():
 def player(client: TestClient):
     token = client.post("/v1/dev/session").json()["token"]
     return {"Authorization": f"Bearer {token}"}
+
+
+def linked_player(client: TestClient):
+    """A signed-in, Google-linked (not anonymous) session. Dev sessions are guests."""
+    token = jwt.encode(
+        {"sub": str(uuid4()), "aud": "games-dev", "iss": "games-local",
+         "exp": int(time.time()) + 3600, "is_anonymous": False},
+        settings().app_secret, algorithm="HS256",
+    )
+    return {"Authorization": f"Bearer {token}"}
+
+
+def user_of(headers) -> str:
+    """The player id inside a test session's token."""
+    token = headers["Authorization"].removeprefix("Bearer ")
+    return jwt.decode(token, options={"verify_signature": False})["sub"]
 
 
 def create(client, headers, game="uno", capacity=2):

@@ -95,7 +95,10 @@ Room-owned bots use reserved `bot:` profile identifiers, not Supabase accounts.
 Memberships declare `is_bot`; authentication accepts UUID subjects only, and
 room services additionally reject bot identities at the human authorization
 boundary. Only a human host can add/remove lobby bots. Human arrivals replace a
-lobby bot when seats are full; running matches keep their fixed participants.
+lobby bot when seats are full; running matches keep their fixed participants,
+except that a host who removes a seated player mid-match hands that seat to a
+new bot (or ends the match as abandoned where `app/rooms/removal.py` says a bot
+cannot stand in); see "Removing and banning a member" in the rooms README.
 Bots never claim hosting, and the last human leaving closes the room even if
 bots remain. Retired memberships/profiles and match history are preserved.
 
@@ -250,6 +253,33 @@ stored; drawing again invalidates every earlier token. Opening a link marks
 that person as having looked, under the room lock, without a receipt or an
 activity entry. No schema migration was needed. See
 `backend/app/games/secret_santa/README.md` and `backend/app/rooms/README.md`.
+
+## Lounge (server foundations)
+
+`app/lounge` (Router → Service → Repository; the repository extends the room
+repository) owns the live lounge's server side: the zone registry
+(`zones.py`, one zone `salon` for card games, 50 people per instance), the
+feature flag `LOUNGE_ACCESS` (`off` by default, `owner`, `allow-list`,
+`everyone`; `access.py`, with the single `is_lounge_moderator` check), tickets,
+the directory of listed rooms, blocks, reports and zone kicks and bans. Every
+write uses the shared per-actor limiter (`spend_rate`, `rate_buckets`).
+
+A ticket (`lounge_tickets`, one per person, 5 minutes, renewed every 2) admits
+its holder to the private Realtime topic `lounge:{zone}:{instance}`. The policies
+on `realtime.messages` (`games_lounge_receivers`, `games_lounge_senders`) call
+`games.lounge_ticket_holder(topic)`, a SECURITY DEFINER function answering only
+for the caller, so `authenticated` gets no table grant and the room channel
+policies are unchanged. Kicks and bans delete tickets and broadcast
+`member_removed` through `games.notify_lounge` (a no-op without Realtime).
+Positions, presence and lounge chat stay on Realtime and are never stored.
+
+Rooms are private unless the host lists them (`rooms.listed_at`, a Google-linked
+host). The directory shows a listed room's code, name, game, seats, status and
+host name only. Room bans share `lounge_bans` (scope `room`) and are checked in
+`RoomService._enter`, the one door for codes, links and invitations. Migration
+`c2055535c88c` (revises `5b8e2d0c41f7`, with a downgrade) adds the four tables
+with RLS and no grants, `rooms.listed_at` and the two functions. Contract, web
+use of tickets and errors: `backend/app/lounge/README.md`.
 
 ## Optional Tarot astrology
 

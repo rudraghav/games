@@ -3,13 +3,13 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Float, ForeignKey, Integer, String
+from sqlalchemy import JSON, Boolean, CheckConstraint, Float, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
 class Base(DeclarativeBase):
     __abstract__ = True
-    __table_args__ = {"schema": "games"}
+    __table_args__: Any = {"schema": "games"}
 
 
 class Profile(Base):
@@ -42,6 +42,9 @@ class Room(Base):
     invite_hash: Mapped[str] = mapped_column(String(64), unique=True)
     invite_ciphertext: Mapped[str] = mapped_column(String(256))
     created_at: Mapped[float] = mapped_column(Float, default=time.time)
+    # When the host listed this room in the lounge; NULL means private (the default).
+    # Only listed rooms appear in a zone's table directory.
+    listed_at: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
 class Member(Base):
@@ -133,3 +136,78 @@ class TarotReading(Base):
     lease_until: Mapped[float] = mapped_column(Float)
     payload: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     prompt_version: Mapped[str] = mapped_column(String(32))
+
+
+class LoungeTicket(Base):
+    """A short-lived pass to one lounge zone instance's Realtime channel.
+
+    The Realtime policy lets a user join and send on `topic` only while their row
+    is unexpired, so deleting it (a kick or ban) or letting it lapse ends access.
+    One ticket per person: entering another zone replaces it.
+    """
+
+    __tablename__ = "lounge_tickets"
+    __table_args__ = (
+        Index("ix_games_lounge_tickets_zone_instance", "zone", "instance", "expires_at"),
+        {"schema": "games"},
+    )
+    user_id: Mapped[str] = mapped_column(ForeignKey("games.profiles.id"), primary_key=True)
+    zone: Mapped[str] = mapped_column(String(32))
+    instance: Mapped[int] = mapped_column(Integer)
+    topic: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[float] = mapped_column(Float)
+    created_at: Mapped[float] = mapped_column(Float, default=time.time)
+
+
+class LoungeBan(Base):
+    """A person kept out of one lounge zone or one room, until `expires_at` (NULL: until lifted)."""
+
+    __tablename__ = "lounge_bans"
+    __table_args__ = (
+        CheckConstraint("scope IN ('zone', 'room')", name="lounge_bans_scope"),
+        Index("ix_games_lounge_bans_scope", "scope", "scope_id", "user_id", unique=True),
+        {"schema": "games"},
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    scope: Mapped[str] = mapped_column(String(8))
+    scope_id: Mapped[str] = mapped_column(String(36))
+    user_id: Mapped[str] = mapped_column(ForeignKey("games.profiles.id"), index=True)
+    by_user_id: Mapped[str] = mapped_column(ForeignKey("games.profiles.id"))
+    reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    created_at: Mapped[float] = mapped_column(Float, default=time.time)
+    expires_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class LoungeBlock(Base):
+    """One person chose not to see or hear another in the lounge."""
+
+    __tablename__ = "lounge_blocks"
+    blocker_id: Mapped[str] = mapped_column(ForeignKey("games.profiles.id"), primary_key=True)
+    blocked_id: Mapped[str] = mapped_column(ForeignKey("games.profiles.id"), primary_key=True)
+    created_at: Mapped[float] = mapped_column(Float, default=time.time)
+
+
+class LoungeReport(Base):
+    """A report about a person in a zone or a room. Readable by the owner only."""
+
+    __tablename__ = "lounge_reports"
+    __table_args__ = (
+        CheckConstraint(
+            "reason IN ('harassment', 'hate', 'sexual', 'spam', 'cheating', 'other')",
+            name="lounge_reports_reason",
+        ),
+        CheckConstraint("char_length(note) <= 500", name="lounge_reports_note"),
+        CheckConstraint("(zone IS NULL) <> (room_id IS NULL)", name="lounge_reports_place"),
+        {"schema": "games"},
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    reporter_id: Mapped[str] = mapped_column(ForeignKey("games.profiles.id"), index=True)
+    target_id: Mapped[str] = mapped_column(ForeignKey("games.profiles.id"), index=True)
+    zone: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # No foreign key: a report outlives the room it was made in.
+    room_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    reason: Mapped[str] = mapped_column(String(16))
+    note: Mapped[str] = mapped_column(String(500), default="")
+    # At most 20 recent messages: [{"user_id", "body", "sent_at"}]. Text only.
+    context: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    created_at: Mapped[float] = mapped_column(Float, default=time.time, index=True)

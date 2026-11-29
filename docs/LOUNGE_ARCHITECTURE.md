@@ -143,3 +143,43 @@ has proven patterns. Adopt these:
   plan (Free or Pro) still needs reading from the dashboard before opening to everyone.
 - **Zone moderators:** the owner only for now. Hosts always moderate their own tables, and
   reports reach the owner.
+
+## Phase 2 design decisions (29 November 2026)
+
+- **Filling zone copies:** fill the fullest open copy first, up to a soft cap of 40, and
+  open a new copy only when every copy is at the soft cap. The hard cap stays at 50. A
+  zone then feels lively instead of spreading people thinly.
+- **Verified senders:** Supabase Realtime doesn't stamp a verified sender on broadcasts,
+  and presence keys are chosen by the client.
+  - Chat bubbles, and anything a block or report relies on, go through the server
+    (`POST /v1/lounge/zones/{zone}/say`). The server checks the ticket and block lists,
+    rate-limits, and broadcasts with the verified sender id.
+  - Positions stay client-sent at 10 Hz: they are low-harm, clamped and rate-limited.
+    Receivers bind them to presence entries the server confirms through the zone's
+    people list.
+  - Voice and video identity comes from LiveKit tokens minted by the server.
+- **Room bans:** add a host list of a room's bans, with unban (`GET` and `DELETE
+  /v1/rooms/{id}/bans`). Bans still end when the room closes.
+
+## Hosted checks
+
+Local Postgres has no Supabase `auth` or `realtime` schema, so the lounge channel
+policies are installed only on Supabase. `tests/test_lounge_realtime_policy.py`
+proves the ticket check locally with a stand-in `auth.uid()` and skips the
+policy test. Before the lounge is opened on preview, then production:
+
+1. `scripts/cloud_preview.py migrate` passes (upgrade, schema check, RLS and no
+   grants on the four lounge tables), and `pg_policies` lists
+   `games_lounge_receivers` and `games_lounge_senders` on `realtime.messages`
+   next to the unchanged room policies.
+2. Two signed-in sessions, A with a ticket from `POST /v1/lounge/zones/salon/enter`
+   and B without one: A joins `lounge:salon:{instance}` with `private: true` and
+   sends a broadcast and presence that a second ticket holder receives; B's join
+   to the same topic is refused; A's join to another instance's topic is refused.
+3. Expiry: with a ticket left to lapse (no renew), a fresh join after
+   `expires_at` is refused.
+4. Kick: the owner kicks A; other members receive `member_removed`; record how
+   long A's existing socket can still send (until its next join or access-token
+   refresh) and A's next join is refused. Repeat for a ban.
+5. A room channel (`room:{id}`) still works for a member and refuses an outsider.
+6. Logs show `games.lounge.*` counts with no names, ids or text.

@@ -360,6 +360,13 @@ class RoomView(BaseModel):
         exclude_if=lambda value: not value,
         json_schema_extra=_no_default,
     )
+    # True while the host lists this room in the lounge's table directory
+    # (`POST /v1/rooms/{id}/listing`). Omitted when false, like the field above.
+    listed: bool = Field(
+        default=False,
+        exclude_if=lambda value: not value,
+        json_schema_extra=_no_default,
+    )
 
 
 class ScreenView(BaseModel):

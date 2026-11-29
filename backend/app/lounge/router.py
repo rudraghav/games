@@ -1,0 +1,107 @@
+from collections.abc import Iterator
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Response
+
+from app.auth import Identity, identity
+from app.db import sessions
+from app.lounge.schemas import (
+    BlockInput,
+    BlockList,
+    ListingInput,
+    ListingView,
+    ReportInput,
+    ReportList,
+    ReportReceipt,
+    TableList,
+    TicketView,
+    ZoneBanInput,
+    ZoneBanView,
+    ZoneKickView,
+    ZoneList,
+    ZoneMemberInput,
+)
+from app.lounge.service import LoungeService
+
+router = APIRouter(prefix="/v1")
+
+
+def service() -> Iterator[LoungeService]:
+    with sessions()() as session:
+        yield LoungeService(session)
+
+
+Actor = Annotated[Identity, Depends(identity)]
+Service = Annotated[LoungeService, Depends(service)]
+
+
+@router.get("/lounge/zones", response_model=ZoneList)
+def zones(actor: Actor, svc: Service) -> ZoneList:
+    return svc.zones(actor)
+
+
+@router.post("/lounge/zones/{zone}/enter", response_model=TicketView)
+def enter(zone: str, actor: Actor, svc: Service) -> TicketView:
+    return svc.enter(actor, zone)
+
+
+@router.post("/lounge/zones/{zone}/renew", response_model=TicketView)
+def renew(zone: str, actor: Actor, svc: Service) -> TicketView:
+    return svc.renew(actor, zone)
+
+
+@router.post("/lounge/zones/{zone}/leave", status_code=204)
+def leave(zone: str, actor: Actor, svc: Service) -> Response:
+    svc.leave(actor, zone)
+    return Response(status_code=204)
+
+
+@router.get("/lounge/zones/{zone}/tables", response_model=TableList)
+def tables(zone: str, actor: Actor, svc: Service) -> TableList:
+    return svc.tables(actor, zone)
+
+
+@router.post("/lounge/zones/{zone}/kick", response_model=ZoneKickView)
+def kick(zone: str, data: ZoneMemberInput, actor: Actor, svc: Service) -> ZoneKickView:
+    return svc.kick(actor, zone, data)
+
+
+@router.post("/lounge/zones/{zone}/bans", response_model=ZoneBanView)
+def ban(zone: str, data: ZoneBanInput, actor: Actor, svc: Service) -> ZoneBanView:
+    return svc.ban(actor, zone, data)
+
+
+@router.delete("/lounge/zones/{zone}/bans/{user_id}", status_code=204)
+def unban(zone: str, user_id: str, actor: Actor, svc: Service) -> Response:
+    svc.unban(actor, zone, user_id)
+    return Response(status_code=204)
+
+
+@router.post("/rooms/{room_id}/listing", response_model=ListingView)
+def listing(room_id: str, data: ListingInput, actor: Actor, svc: Service) -> ListingView:
+    return svc.set_listing(actor, room_id, data.listed)
+
+
+@router.get("/lounge/blocks", response_model=BlockList)
+def blocks(actor: Actor, svc: Service) -> BlockList:
+    return svc.blocks(actor)
+
+
+@router.post("/lounge/blocks", response_model=BlockList)
+def block(data: BlockInput, actor: Actor, svc: Service) -> BlockList:
+    return svc.block(actor, data)
+
+
+@router.delete("/lounge/blocks/{user_id}", response_model=BlockList)
+def unblock(user_id: str, actor: Actor, svc: Service) -> BlockList:
+    return svc.unblock(actor, user_id)
+
+
+@router.post("/lounge/reports", response_model=ReportReceipt, status_code=201)
+def report(data: ReportInput, actor: Actor, svc: Service) -> ReportReceipt:
+    return svc.report(actor, data)
+
+
+@router.get("/lounge/reports", response_model=ReportList)
+def reports(actor: Actor, svc: Service) -> ReportList:
+    return svc.reports(actor)

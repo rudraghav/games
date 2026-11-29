@@ -45,7 +45,17 @@ from app.games.tarot.reading import (
     reading_failure,
 )
 from app.games.tarot.style import ReadingStyle, saved_style
-from app.models import Match, Member, Message, Profile, Receipt, Room, RoomInvite, TarotReading
+from app.models import (
+    LoungeBan,
+    Match,
+    Member,
+    Message,
+    Profile,
+    Receipt,
+    Room,
+    RoomInvite,
+    TarotReading,
+)
 from app.rooms.adult_content import REFUSED, adult_room, held_back
 from app.rooms.bots import BOT_DELAY_SECONDS, BOT_NAMES, bot_delay, joins_batch, next_bot_view
 from app.rooms.progress import (
@@ -60,6 +70,7 @@ from app.rooms.progress import (
 )
 from app.rooms.public_actions import PUBLIC_ACTIONS, public_action
 from app.rooms.public_history import public_move
+from app.rooms.removal import hand_seat, seat_rule
 from app.rooms.repository import CHANCE_GAME_IDS, Repository
 from app.rooms.santa_links import link_token, opens, read_token
 from app.rooms.schemas import (
@@ -138,6 +149,7 @@ SANTA_MISSES = "wrong-santa-link"
 SANTA_NO_LINK = "This link doesn't open a name. Ask the organiser for a new one."
 SANTA_SLOW_DOWN = "Too many links that didn't work. Wait ten minutes, then try again."
 MAX_PENDING_INVITES = 20
+ROOM_BANNED = "You can't join this room."
 RESERVED_USERNAMES = frozenset(
     {
         "admin",
@@ -172,6 +184,18 @@ class _WrongInvite(Exception):
 QUICK_PLAY_NAMESPACE = UUID("80b8112a-4a30-4c3f-9222-77e480956729")
 
 
+def spend_rate(
+    session: Session, repo: Repository, actor: Identity, scope: str,
+    maximum: int = 60, seconds: int = 60,
+) -> None:
+    """The per-actor write limiter (`rate_buckets`), shared by rooms and the lounge."""
+    # Commit the attempt before the workflow so rejected joins still consume their budget.
+    with session.begin():
+        count = repo.rate(actor.id + ":" + scope, seconds)
+    if count > maximum:
+        raise HTTPException(429, "Please slow down and try again shortly.")
+
+
 class RoomService:
     def __init__(self, session: Session):
         self.repo = Repository(session)
@@ -180,11 +204,7 @@ class RoomService:
         self.cipher = Fernet(base64.urlsafe_b64encode(key))
 
     def _rate(self, actor: Identity, scope: str, maximum: int = 60, seconds: int = 60) -> None:
-        # Commit the attempt before the workflow so rejected joins still consume their budget.
-        with self.session.begin():
-            count = self.repo.rate(actor.id + ":" + scope, seconds)
-        if count > maximum:
-            raise HTTPException(429, "Please slow down and try again shortly.")
+        spend_rate(self.session, self.repo, actor, scope, maximum, seconds)
 
     def _check_wrong_invites(
         self, actor: Identity, scope: str = "wrong-invite", slow_down: str = WRONG_CODES
@@ -221,6 +241,7 @@ class RoomService:
         # The six digits go back into circulation; nothing typed reaches this room.
         room.code = self._fresh_code(retired=True)
         self.repo.delete_room_invites(room.id)
+        room.listed_at = None
 
     @staticmethod
     def _solo_refusal(room: Room) -> str | None:
@@ -259,7 +280,8 @@ class RoomService:
             raise HTTPException(404, "Player membership is unavailable.")
         return member
 
-    def _add_bots(self, room: Room, seats: list[BotSeat]) -> None:
+    def _add_bots(self, room: Room, seats: list[BotSeat]) -> list[str]:
+        """Seat these bots; their new member ids, in order."""
         from app.bots import supports_bots
 
         members = self.repo.members(room.id)
@@ -276,6 +298,7 @@ class RoomService:
             if seat.name is not None:
                 self._free_name(seat.name, used)
                 used.add(seat.name.casefold())
+        added: list[str] = []
         choices = [
             (f"Bot {name}{f' {cycle + 1}' if cycle else ''}", i % 8)
             for cycle in range(3)
@@ -300,7 +323,9 @@ class RoomService:
                     bot_level=seat.level,
                 )
             )
+            added.append(bot_id)
         self.repo.flush()
+        return added
 
     @staticmethod
     def _free_name(name: str, used: set[str]) -> None:
@@ -497,6 +522,9 @@ class RoomService:
 
     def _enter(self, room: Room, actor: Identity, profile: ProfileInput | None = None) -> None:
         """Bring a person into a locked, open room: by code, link or accepted invitation."""
+        # Every door (a code, the invite link, /r/<code>, an invitation) comes here.
+        if self.repo.active_ban("room", room.id, actor.id, time.time()):
+            raise HTTPException(403, ROOM_BANNED)
         members = self.repo.members(room.id)
         existing = self.repo.member(room.id, actor.id)
         returning = bool(existing and existing.active)
@@ -1131,19 +1159,18 @@ class RoomService:
             return AstrologyChart.model_validate(saved.payload["astrology_draft"])
         return None
 
-    def manage(
-        self, actor: Identity, room_id: str, action: str, target: str | None = None
-    ) -> RoomView:
+    def manage(self, actor: Identity, room_id: str, action: str) -> RoomView:
         self._rate(actor, "manage", 30)
         with self.session.begin():
-            room = self._room(
-                room_id, actor, lock=True, host=action in {"abandon", "invite", "kick"}
-            )
+            room = self._room(room_id, actor, lock=True, host=action in {"abandon", "invite"})
             members = self.repo.members(room_id)
             if action == "claim":
                 host = self.repo.member(room_id, room.owner_id)
                 if host and host.active and time.time() - host.seen_at < 90:
                     raise HTTPException(409, "The host can still reconnect.")
+                if room.owner_id != actor.id:
+                    # A listing is the host's own choice; a new host lists again if they wish.
+                    room.listed_at = None
                 room.owner_id = actor.id
             elif action == "invite":
                 token, hashed = invite()
@@ -1159,18 +1186,6 @@ class RoomService:
                 room.status, room.match_id = "lobby", None
                 for member, _ in members:
                     member.ready = member.is_bot and member.seated
-            elif action == "kick":
-                if room.status == "playing" or target == actor.id:
-                    raise HTTPException(
-                        409, "Players can be removed in the lobby, after any active match is ended."
-                    )
-                if not target:
-                    raise HTTPException(422, "Choose a player to remove.")
-                victim = self.repo.member(room_id, target)
-                if victim:
-                    victim.active, victim.seated, victim.ready = False, False, False
-                # Removing someone also withdraws any invitation still waiting for them.
-                self.repo.delete_invite(room_id, target)
             elif action == "leave":
                 self._member(room_id, actor.id).active = False
                 humans = [m for m, _ in members if not m.is_bot and m.user_id != actor.id]
@@ -1190,9 +1205,83 @@ class RoomService:
                     ]
                     if remaining:
                         room.owner_id = remaining[0].user_id
+                        room.listed_at = None
             room.revision += 1
             self.repo.flush()
             return room_view(self.repo, room, actor.id, self.cipher)
+
+    def remove_member(
+        self, actor: Identity, room_id: str, target: str, ban: bool = False
+    ) -> RoomView:
+        """The host removes a member at any time, optionally banning them from the room.
+
+        Between matches the member simply leaves the table. During a match their
+        seat follows `removal.seat_rule`: a bot takes it over, or the match ends as
+        abandoned. A ban keeps them out by every door until the room closes, and
+        any invitation waiting for them is withdrawn either way.
+        """
+        self._rate(actor, "manage", 30)
+        if target == actor.id:
+            raise HTTPException(409, "You can't remove yourself. Leave the room instead.")
+        seat = "none"
+        with self.session.begin():
+            room = self._room(room_id, actor, lock=True, host=True)
+            victim = self.repo.member(room_id, target)
+            match = self.repo.match(room.match_id) if room.status == "playing" else None
+            playing = bool(match and target in match.participants)
+            if victim and victim.is_bot:
+                if ban:
+                    raise HTTPException(422, "Bots can't be banned.")
+                if playing:
+                    raise HTTPException(409, "Bots can be removed between matches.")
+            elif ban:
+                if self.repo.profile(target) is None:
+                    raise HTTPException(404, "No player found.")
+                existing = self.repo.ban("room", room_id, target)
+                if existing is None:
+                    self.repo.add(LoungeBan(
+                        id=str(uuid4()), scope="room", scope_id=room_id, user_id=target,
+                        by_user_id=actor.id, created_at=time.time(),
+                    ))
+                else:
+                    existing.by_user_id, existing.expires_at = actor.id, None
+            if victim and victim.active:
+                victim.active, victim.seated, victim.ready = False, False, False
+                self.repo.flush()
+                if match and playing:
+                    seat = self._release_seat(room, match, target)
+            # Removing someone also withdraws any invitation still waiting for them.
+            self.repo.delete_invite(room_id, target)
+            room.revision += 1
+            self.repo.flush()
+            view = room_view(self.repo, room, actor.id, self.cipher)
+        logging.getLogger("uvicorn.error").info(
+            "games.room.removed during_match=%s seat=%s banned=%s", seat != "none", seat, ban
+        )
+        return view
+
+    def _release_seat(self, room: Room, match: Match, removed: str) -> str:
+        """Hand a removed player's seat to a new bot, or end the match. Inside the lock."""
+        if seat_rule(match.game_id) == "end":
+            match.result = {"abandoned": True, "winners": [], "scores": {}}
+            room.status, room.match_id = "lobby", None
+            for member, _ in self.repo.members(room.id):
+                member.ready = member.is_bot and member.seated
+            return "end"
+        (bot_id,) = self._add_bots(room, [BotSeat()])
+        match.state = hand_seat(match.state, removed, bot_id)
+        match.participants = [bot_id if p == removed else p for p in match.participants]
+        match.bot_memory = {k: v for k, v in match.bot_memory.items() if k != removed}
+        # Clients holding the old version refresh before their next move.
+        match.version += 1
+        bots = [
+            m for m, _ in self.repo.members(room.id)
+            if m.is_bot and m.seated and m.user_id in match.participants
+        ]
+        match.bot_due_at = time.time() + bot_delay(
+            ENGINES[match.game_id], match.state, bots, BOT_DELAY_SECONDS
+        )
+        return "bot"
 
     @staticmethod
     def _own_profile(profile: Profile) -> OwnProfileView:
@@ -1266,6 +1355,8 @@ class RoomService:
             member = self.repo.member(room_id, target.id)
             if member and member.active:
                 raise HTTPException(409, "That player is already in this room.")
+            if self.repo.active_ban("room", room_id, target.id, time.time()):
+                raise HTTPException(409, "That player can't join this room.")
             if self.repo.room_invite(room_id, target.id) is None:
                 if len(self.repo.room_invites(room_id)) >= MAX_PENDING_INVITES:
                     raise HTTPException(

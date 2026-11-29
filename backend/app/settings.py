@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     tarot_cloudflare_modes: list[Literal["ordinary", "western", "vedic", "both"]] = Field(
         default=["ordinary", "western", "vedic", "both"],
     )
+    # The live lounge (`app/lounge`). "off" for everyone until the owner opens it:
+    # "owner" admits only `lounge_owner_id`, "allow-list" the owner and the user ids in
+    # `lounge_allow_list` (env: a JSON list), "everyone" any signed-in session.
+    lounge_access: Literal["off", "owner", "allow-list", "everyone"] = "off"
+    lounge_owner_id: str = Field(default="", pattern=r"^(?:[0-9a-f-]{36})?$")
+    lounge_allow_list: list[str] = Field(default=[], max_length=500)
 
     def check(self) -> None:
         if not self.database_url or len(self.app_secret) < 32:

@@ -275,5 +275,9 @@ def leave(room_id: str, actor: Actor, svc: Service) -> RoomView:
 
 
 @router.delete("/rooms/{room_id}/members/{user_id}", response_model=RoomView)
-def kick(room_id: str, user_id: str, actor: Actor, svc: Service) -> RoomView:
-    return svc.manage(actor, room_id, "kick", user_id)
+def kick(
+    room_id: str, user_id: str, actor: Actor, svc: Service,
+    # Also keep them out of this room by every door until it closes.
+    ban: bool = False,
+) -> RoomView:
+    return svc.remove_member(actor, room_id, user_id, ban)

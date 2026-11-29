@@ -1,0 +1,355 @@
+"""The lounge over HTTP: the flag, tickets and instances, the table directory,
+blocks, reports and zone moderation."""
+
+import logging
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+from room_helpers import create, linked_player, player, require_isolated, user_of
+from sqlalchemy import delete, select, update
+
+from app.db import sessions
+from app.lounge.service import LoungeService
+from app.main import app
+from app.models import LoungeBan, LoungeReport, LoungeTicket, Room
+from app.rooms.service import RoomService
+from app.settings import settings
+
+ZONES = "/v1/lounge/zones"
+SALON = ZONES + "/salon"
+
+
+@pytest.fixture
+def client():
+    require_isolated()
+    # Each test starts with an empty lounge in this disposable database.
+    with sessions()() as db, db.begin():
+        for model in (LoungeTicket, LoungeBan, LoungeReport):
+            db.execute(delete(model))
+        db.execute(update(Room).values(listed_at=None))
+    with TestClient(app) as client:
+        yield client
+
+
+@pytest.fixture
+def flag(monkeypatch):
+    config = settings()
+
+    def set_flag(mode="everyone", owner="", allow=()):
+        monkeypatch.setattr(config, "lounge_access", mode)
+        monkeypatch.setattr(config, "lounge_owner_id", owner)
+        monkeypatch.setattr(config, "lounge_allow_list", list(allow))
+
+    set_flag()
+    return set_flag
+
+
+@pytest.fixture
+def unlimited(monkeypatch):
+    monkeypatch.setattr(LoungeService, "_rate", lambda *args, **kwargs: None)
+    monkeypatch.setattr(RoomService, "_rate", lambda *args, **kwargs: None)
+
+
+def named(client, headers, name="Ada", avatar=3):
+    response = client.put("/v1/profile", headers=headers, json={"name": name, "avatar": avatar})
+    assert response.status_code == 200, response.text
+    return headers
+
+
+def visitor(client, name="Ada", linked=False, avatar=3):
+    return named(client, linked_player(client) if linked else player(client), name, avatar)
+
+
+def ticket(user_id):
+    with sessions()() as db:
+        return db.get(LoungeTicket, user_id)
+
+
+def expire(user_id):
+    with sessions()() as db, db.begin():
+        db.execute(update(LoungeTicket).where(LoungeTicket.user_id == user_id)
+                   .values(expires_at=time.time() - 1))
+
+
+def salon(client, headers):
+    zones = client.get(ZONES, headers=headers)
+    assert zones.status_code == 200, zones.text
+    return next(z for z in zones.json()["zones"] if z["id"] == "salon")
+
+
+def test_flag_modes_gate_entry(client, flag):
+    owner, friend, stranger = visitor(client, "Owner", True), visitor(client, "Friend"), visitor(client, "Stranger")
+    owner_id, friend_id = user_of(owner), user_of(friend)
+    assert client.get(ZONES).status_code == 401
+    flag("off", owner_id, [friend_id])
+    for headers in (owner, friend, stranger):
+        assert salon(client, headers)["may_enter"] is False
+        refused = client.post(SALON + "/enter", headers=headers)
+        assert refused.status_code == 403 and refused.json()["detail"] == "The lounge isn't open to you yet."
+    flag("owner", owner_id, [friend_id])
+    assert [client.post(SALON + "/enter", headers=h).status_code for h in (owner, friend, stranger)] == [200, 403, 403]
+    flag("allow-list", owner_id, [friend_id])
+    assert [client.post(SALON + "/enter", headers=h).status_code for h in (owner, friend, stranger)] == [200, 200, 403]
+    assert client.get(SALON + "/tables", headers=stranger).status_code == 403
+    flag("everyone")
+    # Guests may enter.
+    assert client.post(SALON + "/enter", headers=stranger).status_code == 200
+    assert client.post(ZONES + "/attic/enter", headers=stranger).status_code == 404
+
+
+def test_enter_assigns_the_least_full_instance_below_capacity(client, flag, unlimited, monkeypatch):
+    monkeypatch.setattr("app.lounge.service.ZONE_CAPACITY", 2)
+    people = [visitor(client, f"P{i}") for i in range(5)]
+    first = client.post(SALON + "/enter", headers=people[0]).json()
+    assert first["topic"] == "lounge:salon:1" and first["instance"] == 1
+    assert 290 < first["expires_at"] - time.time() <= 300 and first["renew_after"] == 120
+    assert first["profile"] == {"id": user_of(people[0]), "name": "P0", "avatar": 3, "frame": None}
+    instances = [first["instance"]] + [
+        client.post(SALON + "/enter", headers=h).json()["instance"] for h in people[1:4]
+    ]
+    assert instances == [1, 1, 2, 2]
+    # Entering again keeps your instance; it never counts you twice.
+    assert client.post(SALON + "/enter", headers=people[2]).json()["instance"] == 2
+    assert salon(client, people[0])["people"] == 4
+    assert client.post(SALON + "/leave", headers=people[0]).status_code == 204
+    assert client.post(SALON + "/enter", headers=people[4]).json()["instance"] == 1
+    # The whole zone full: a new instance opens.
+    late = visitor(client, "Late")
+    assert client.post(SALON + "/enter", headers=late).json()["instance"] == 3
+    # An expired ticket frees its place.
+    expire(user_of(people[1]))
+    assert salon(client, late)["people"] == 4
+    newcomer = visitor(client, "New")
+    assert client.post(SALON + "/enter", headers=newcomer).json()["instance"] == 1
+
+
+def test_renew_leave_and_expiry(client, flag):
+    guest = player(client)
+    refused = client.post(SALON + "/enter", headers=guest)
+    assert refused.status_code == 409 and "display name" in refused.json()["detail"]
+    named(client, guest)
+    me = user_of(guest)
+    assert client.post(SALON + "/renew", headers=guest).status_code == 409
+    entered = client.post(SALON + "/enter", headers=guest).json()
+    renewed = client.post(SALON + "/renew", headers=guest)
+    assert renewed.status_code == 200 and renewed.json()["expires_at"] >= entered["expires_at"]
+    assert renewed.json()["topic"] == entered["topic"]
+    expire(me)
+    lapsed = client.post(SALON + "/renew", headers=guest)
+    assert lapsed.status_code == 409 and lapsed.json()["detail"] == "Your lounge pass has expired. Enter the zone again."
+    assert client.post(SALON + "/enter", headers=guest).status_code == 200
+    assert client.post(SALON + "/leave", headers=guest).status_code == 204
+    assert ticket(me) is None
+    assert client.post(SALON + "/leave", headers=guest).status_code == 204
+    assert client.post(SALON + "/renew", headers=guest).status_code == 409
+    # Closing the lounge refuses the renewal and removes the ticket on the server.
+    assert client.post(SALON + "/enter", headers=guest).status_code == 200
+    flag("off")
+    assert client.post(SALON + "/renew", headers=guest).status_code == 403
+    assert ticket(me) is None
+
+
+def test_zone_moderation_kick_and_ban(client, flag, caplog):
+    owner = visitor(client, "Owner", True)
+    flag("everyone", user_of(owner))
+    rude = visitor(client, "Rude Name")
+    rude_id = user_of(rude)
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    assert client.post(SALON + "/enter", headers=rude).status_code == 200
+    body = {"user_id": rude_id}
+    assert client.post(SALON + "/kick", headers=rude, json={"user_id": user_of(owner)}).status_code == 403
+    kicked = client.post(SALON + "/kick", headers=owner, json=body)
+    assert kicked.status_code == 200 and kicked.json() == {"zone": "salon", "user_id": rude_id, "removed": 1}
+    # The ticket is gone, so the Realtime policy refuses the next check; renewing fails too.
+    assert ticket(rude_id) is None
+    assert client.post(SALON + "/renew", headers=rude).status_code == 409
+    # A kick is not a ban: they may come back.
+    assert client.post(SALON + "/enter", headers=rude).status_code == 200
+    banned = client.post(SALON + "/bans", headers=owner, json={**body, "reason": "abuse", "minutes": 60})
+    assert banned.status_code == 200 and banned.json()["removed"] == 1
+    assert 3500 < banned.json()["expires_at"] - time.time() <= 3600
+    assert ticket(rude_id) is None
+    refused = client.post(SALON + "/enter", headers=rude)
+    assert refused.status_code == 403 and refused.json()["detail"] == "You can't enter this zone."
+    assert salon(client, rude)["may_enter"] is False
+    assert client.get(SALON + "/tables", headers=rude).status_code == 403
+    # A timed ban lifts by itself.
+    with sessions()() as db, db.begin():
+        db.execute(update(LoungeBan).where(LoungeBan.user_id == rude_id).values(expires_at=time.time() - 1))
+    assert client.post(SALON + "/enter", headers=rude).status_code == 200
+    # An open-ended ban lasts until lifted.
+    assert client.post(SALON + "/bans", headers=owner, json=body).json()["expires_at"] is None
+    assert client.post(SALON + "/enter", headers=rude).status_code == 403
+    assert client.delete(f"{SALON}/bans/{rude_id}", headers=rude).status_code == 403
+    assert client.delete(f"{SALON}/bans/{rude_id}", headers=owner).status_code == 204
+    assert client.post(SALON + "/enter", headers=rude).status_code == 200
+    assert client.post(SALON + "/bans", headers=owner, json={"user_id": user_of(owner)}).status_code == 422
+    assert client.post(SALON + "/bans", headers=rude, json={"user_id": user_of(owner)}).status_code == 403
+    # Counts and reasons are logged; never names or ids.
+    lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("games.lounge.")]
+    assert {"games.lounge.kick zone=salon removed=1", "games.lounge.refused zone=salon reason=banned",
+            "games.lounge.ban zone=salon timed=True", "games.lounge.enter zone=salon"} <= set(lines)
+    assert not any("Rude" in line or rude_id in line for line in lines)
+
+
+def tables(client, headers):
+    response = client.get(SALON + "/tables", headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()["tables"]
+
+
+def listing(client, headers, room, listed=True):
+    return client.post(f"/v1/rooms/{room['id']}/listing", headers=headers, json={"listed": listed})
+
+
+def test_listing_and_the_table_directory(client, flag):
+    host = linked_player(client)
+    guest_host = player(client)
+    viewer = visitor(client, "Viewer")
+    listed = create(client, host, "uno", 3)
+    hidden = create(client, host, "rummy", 2)
+    off_zone = create(client, host, "four-in-a-row", 2)
+    guest_room = create(client, guest_host, "uno", 2)
+    solo = client.post("/v1/rooms", headers=host, json={"name": "Host", "game_id": "tarot", "capacity": 1}).json()
+    assert tables(client, viewer) == []
+    refused = listing(client, guest_host, guest_room)
+    assert refused.status_code == 403 and "Google" in refused.json()["detail"]
+    friend = player(client)
+    joined = client.post("/v1/rooms/join", headers=friend, json={"invite": listed["code"], "name": "Secret Friend"})
+    assert joined.status_code == 200
+    assert listing(client, friend, listed).status_code == 403
+    assert listing(client, viewer, listed).status_code == 404
+    assert listing(client, host, solo).status_code == 409
+    assert listing(client, host, off_zone).status_code == 422
+    done = listing(client, host, listed)
+    assert done.status_code == 200 and done.json() == {"room_id": listed["id"], "listed": True, "zone": "salon"}
+    # Members can see their room is listed; the field is absent when it is not.
+    assert client.get(f"/v1/rooms/{listed['id']}", headers=friend).json()["listed"] is True
+    assert "listed" not in client.get(f"/v1/rooms/{hidden['id']}", headers=host).json()
+    directory = tables(client, viewer)
+    assert [t["code"] for t in directory] == [listed["code"]]
+    table = directory[0]
+    assert set(table) == {"code", "name", "game_id", "seats_taken", "seats_total", "status", "host_name", "listed_at"}
+    assert (table["game_id"], table["seats_taken"], table["seats_total"], table["status"], table["host_name"]) == (
+        "uno", 2, 3, "open", "Host")
+    # Nothing about any other member, and nothing about unlisted rooms.
+    text = str(directory)
+    assert "Secret Friend" not in text and hidden["code"] not in text and listed["id"] not in text
+    # A listed table that starts shows as playing.
+    for headers in (host, friend):
+        client.put(f"/v1/rooms/{listed['id']}/ready", headers=headers, json={"ready": True})
+    assert client.post(f"/v1/rooms/{listed['id']}/start", headers=host).status_code == 200
+    assert tables(client, viewer)[0]["status"] == "playing"
+    # Unlisting needs no Google link and hides it at once.
+    assert listing(client, host, listed, False).json()["listed"] is False
+    assert tables(client, viewer) == []
+    # Closing the lounge to the host stops new listings, and a closed room drops out.
+    assert listing(client, host, hidden).status_code == 200
+    flag("off")
+    assert listing(client, host, listed).status_code == 403
+    flag("everyone")
+    assert client.post(f"/v1/rooms/{hidden['id']}/leave", headers=host).status_code == 200
+    assert tables(client, viewer) == []
+
+
+def test_host_change_and_zone_ban_hide_a_listing(client, flag):
+    owner = visitor(client, "Owner", True)
+    flag("everyone", user_of(owner))
+    host, friend, viewer = linked_player(client), player(client), visitor(client, "Viewer")
+    room = create(client, host, "uno", 2)
+    client.post("/v1/rooms/join", headers=friend, json={"invite": room["code"], "name": "Friend"})
+    assert listing(client, host, room).status_code == 200
+    assert len(tables(client, viewer)) == 1
+    # The host banned from the zone takes their tables out of its directory.
+    client.post(SALON + "/bans", headers=owner, json={"user_id": user_of(host)})
+    assert tables(client, viewer) == []
+    client.delete(f"{SALON}/bans/{user_of(host)}", headers=owner)
+    assert len(tables(client, viewer)) == 1
+    # A new host starts unlisted.
+    assert client.post(f"/v1/rooms/{room['id']}/leave", headers=host).json()["owner_id"] == user_of(friend)
+    assert tables(client, viewer) == []
+
+
+def test_blocks(client, flag, unlimited):
+    me, other = visitor(client, "Me"), visitor(client, "Other", avatar=5)
+    other_id = user_of(other)
+    assert client.get("/v1/lounge/blocks", headers=me).json() == {"blocks": []}
+    added = client.post("/v1/lounge/blocks", headers=me, json={"user_id": other_id})
+    assert added.status_code == 200
+    (block,) = added.json()["blocks"]
+    assert (block["user_id"], block["name"], block["avatar"]) == (other_id, "Other", 5)
+    assert len(client.post("/v1/lounge/blocks", headers=me, json={"user_id": other_id}).json()["blocks"]) == 1
+    assert client.get("/v1/lounge/blocks", headers=other).json() == {"blocks": []}
+    assert client.post("/v1/lounge/blocks", headers=me, json={"user_id": user_of(me)}).status_code == 422
+    assert client.post("/v1/lounge/blocks", headers=me, json={"user_id": "bot:" + "a" * 32}).status_code == 422
+    unknown = "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b"
+    assert client.post("/v1/lounge/blocks", headers=me, json={"user_id": unknown}).status_code == 404
+    assert client.delete(f"/v1/lounge/blocks/{other_id}", headers=me).json() == {"blocks": []}
+    assert client.delete(f"/v1/lounge/blocks/{other_id}", headers=me).status_code == 200
+
+
+def report(client, headers, **body):
+    return client.post("/v1/lounge/reports", headers=headers, json={"reason": "harassment", **body})
+
+
+def test_reports(client, flag, unlimited, caplog):
+    owner = visitor(client, "Owner", True)
+    flag("everyone", user_of(owner))
+    reporter, target = visitor(client, "Reporter", True), visitor(client, "Target")
+    target_id = user_of(target)
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    guest = visitor(client, "Guest")
+    refused = report(client, guest, user_id=target_id, zone="salon")
+    assert refused.status_code == 403 and "Google" in refused.json()["detail"]
+    seen = [{"user_id": target_id, "body": f"rude words {i}", "sent_at": 1000.0 + i} for i in range(20)]
+    sent = report(client, reporter, user_id=target_id, zone="salon", note=" said things ", messages=seen)
+    assert sent.status_code == 201, sent.text
+    assert report(client, reporter, user_id=target_id, zone="salon", messages=seen + seen[:1]).status_code == 422
+    assert report(client, reporter, user_id=target_id, zone="salon", note="x" * 501).status_code == 422
+    assert report(client, reporter, user_id=target_id).status_code == 422
+    assert report(client, reporter, user_id=user_of(reporter), zone="salon").status_code == 422
+    assert report(client, reporter, user_id=target_id, zone="attic").status_code == 404
+    # A room report stores the room's own last messages, whatever the client sends.
+    room = create(client, target, "uno", 2)
+    outsider = report(client, reporter, user_id=target_id, room_id=room["id"])
+    assert outsider.status_code == 404
+    client.post("/v1/rooms/join", headers=reporter, json={"invite": room["code"], "name": "Reporter"})
+    for i in range(22):
+        client.post(f"/v1/rooms/{room['id']}/chat", headers=target if i % 2 else reporter,
+                    json={"body": f"line {i}", "kind": "message"})
+    stranger = visitor(client, "Stranger")
+    assert report(client, reporter, user_id=user_of(stranger), room_id=room["id"]).status_code == 404
+    in_room = report(client, reporter, user_id=target_id, room_id=room["id"], reason="spam",
+                     messages=[{"user_id": target_id, "body": "invented", "sent_at": 1.0}])
+    assert in_room.status_code == 201
+    with sessions()() as db:
+        saved = db.get(LoungeReport, in_room.json()["id"])
+        assert saved.zone is None and saved.room_id == room["id"]
+        assert [m["body"] for m in saved.context] == [f"line {i}" for i in range(2, 22)]
+        first = db.get(LoungeReport, sent.json()["id"])
+        assert first.note == "said things" and len(first.context) == 20
+    # Owner-readable only.
+    assert client.get("/v1/lounge/reports", headers=reporter).status_code == 403
+    listed = client.get("/v1/lounge/reports", headers=owner).json()["reports"]
+    assert [r["id"] for r in listed[:2]] == [in_room.json()["id"], sent.json()["id"]]
+    lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("games.lounge.report")]
+    assert lines and set(lines) <= {"games.lounge.report place=zone reason=harassment",
+                                     "games.lounge.report place=room reason=spam"}
+
+
+def test_lounge_writes_are_rate_limited(client, flag):
+    person = visitor(client, "Busy")
+    codes = [client.post(SALON + "/enter", headers=person).status_code for _ in range(31)]
+    assert codes[:30] == [200] * 30 and codes[30] == 429
+    other = visitor(client, "Other")
+    blocks = [client.post("/v1/lounge/blocks", headers=person, json={"user_id": user_of(other)}).status_code
+              for _ in range(31)]
+    assert blocks[-1] == 429
+    # Ten reports an hour per reporter; a refused attempt spends one too.
+    reporter = visitor(client, "Reporter", True)
+    assert report(client, reporter, user_id=user_of(reporter), zone="salon").status_code == 422
+    sent = [report(client, reporter, user_id=user_of(other), zone="salon").status_code for _ in range(10)]
+    assert sent == [201] * 9 + [429]
+    with sessions()() as db:
+        assert len(db.scalars(select(LoungeReport).where(LoungeReport.reporter_id == user_of(reporter))).all()) == 9
