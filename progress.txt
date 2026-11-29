@@ -1,3 +1,12 @@
+## 2026-11-29 — Batch 3 release checks (29, Two truths and a lie, Would you rather, salon tables, phone dock)
+
+- Combined tree committed locally as d60ba3e (web) on top of the server commits e5d580a, 70f566b and 6482c20; not pushed or deployed. No migration: production stays at 5b8e2d0c41f7.
+- verify frontend, backend, contracts, tooling, multiplayer and migrations all passed on that tree (verify-a37e28c37e334569b02c64955e8fbd5e).
+- Whole browser suite: phone 326 passed / 22 skipped. Desktop 283 passed / 63 skipped / 2 failed, both in home-progress-rewards.spec.ts and both from the library growing to 38 games: the page-height bound assumed seven rows of five tiles (now derived from the row count, at the old per-row allowance) and "For teams" expected 14 picks (now 16 with the two icebreakers). The phone run already used the fixed spec, and the home spec then passed 10/10 on desktop.
+- Local services were restarted after the session change (Docker and games-postgres, the API on 8217, the web dev server on 3217) and the pnpm shim recreated; 38 games served.
+- Open, not in this release: Two truths' stalled writer (the host can only end the match) and no report path for typed text; Firefox/Safari and real phones unverified; hosted.spec runs at release.
+- State: local only; owner approval needed before push, one deployment and live checks.
+
 ## 2026-11-29 — Batch 3: 29's web table on the salon carpet
 
 - Owner claude-ec625a2d, task batch3-29-icebreakers-20261129 (Claude helper, main checkout). Outcome: 29 playable on the web, phone first, replacing the interim shared card table for family `trick`. Acceptance: four cushion seats around the carpet (you bottom, partner opposite, sides in words); bid, target with the pair change, card points, game points and the trump state on the carpet's head; bidding inside the legal range with Pass; a trump tapped then confirmed; one-tap legal play with dimmed cards saying why; Ask for the trump / Declare the pair when offered; deal summary, annulled and all-passed deals in words; finished table; no other hand, concealed trump or deck in any other view, page or the big screen; tutorial, rulebook, search, cover, story; craft check at 320/390/1440.

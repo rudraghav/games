@@ -15,7 +15,8 @@ type Me = components['schemas']['MeView'];
 
 test.use({ trace: 'off', screenshot: 'off' });
 
-const TEAM_PICKS = 14;
+// Includes Two truths and a lie and Would you rather (batch 3).
+const TEAM_PICKS = 16;
 const PLAYER = { name: 'Maya Rao', avatar: 2 };
 
 const badge = (id: string, name: string, description: string, value: number, goal: number) => ({
@@ -298,10 +299,12 @@ test('a new visitor lands on the games: one heading, one library, every game onc
   expect(firstTile.y).toBeLessThan(viewport.height - 40);
   if (!phone) expect(firstTile.y + firstTile.height).toBeLessThan(viewport.height - 200);
   // The whole page is a fraction of what it was (5,876px on desktop, about 7,300px on a phone).
-  // 35 games since Quiz night: the 34 tiles after the featured card still fill
-  // seven rows of five, or seventeen rows of two.
+  // The tiles after the featured card fill rows of five (two on a phone). The
+  // allowance per row is what the 35-game limits allowed (2050px for seven rows
+  // of five, 3650px for seventeen rows of two), so a new game adds at most a row.
+  const rows = Math.ceil((catalogue.length - 1) / (phone ? 2 : 5));
   const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
-  expect(pageHeight).toBeLessThan(phone ? 3650 : 2050);
+  expect(pageHeight).toBeLessThan(rows * (phone ? 3650 / 17 : 2050 / 7));
   // Columns: two on a phone, five on a wide screen.
   const firstRow = await page
     .locator('.game-tile:not([data-variant])')
