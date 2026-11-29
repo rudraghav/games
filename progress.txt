@@ -1,3 +1,60 @@
+## 2026-11-30 — Lounge fixes from the hosted checks, rechecked on protected previews
+
+- Owner claude-ec625a2d, task lounge-mvp-20261129. The owner said "Yes, fix all". Commits `37cf4e1` and `24ef9fd` (local, not pushed).
+- **Fixes**:
+  - **Proxy:** `apps/web/src/lib/backend-routes.ts` now lets through `GET /v1/lounge/zones/{zone}/bans`, `DELETE …/bans/{user}` and `GET /v1/lounge/reports`. The API still refuses everyone but the moderator (403). On a hosted site the proxy is the only way in.
+  - **Server:**
+    - `GET /v1/lounge/zones/{zone}/bans` (moderator) lists the bans in force with names and notes;
+    - `ZoneView.banned` and `banned_until` tell only the banned person about their ban;
+    - reports carry `reporter_name` and `target_name`.
+  - **Logs:** lounge and room info events log through `games.events` (`backend/app/core/event_log.py`: INFO to stdout, warnings to stderr). The `uvicorn.error` INFO lines never reached Vercel.
+  - **Web:**
+    - Lounge settings has **Blocked people** with Unblock, the only way back from a block;
+    - for the moderator it has **Moderation**: salon bans with Lift, and reports with names, reason, place, time, note and the messages before, each labelled with its speaker;
+    - a banned person reads "You can't enter the salon right now" or "A moderator banned you from the salon until …", not "not open yet" or "come back later".
+  - **Seat race:** the magnet's give-way pulled toward the next cushion, which is beyond the 1.7-unit release radius, so the pull was released at once and the loser stood still. This bug predates this work; the old unit test checked only the first step. Giving way now returns `moveTo`, and the world walks there. A walk whose cushion is taken on the way, or within 1.5 s of arriving, also goes to the next free cushion at that table.
+  - **Position traffic:** at most 5 sends a second, only while moving; no heartbeat on Realtime; one send when someone joins. A quiet peer stays drawn while their presence key is on the channel; remote interpolation went from 150 to 260 ms. The local BroadcastChannel transport keeps its 2 s heartbeat. Reason: Codex's dashboard reading (Free plan; each broadcast counts once per send and once per delivery). The old 2 s heartbeat alone would cost about 0.5·N² messages a second for N still people (my estimate).
+  - **Test fix:** `test_lounge_writes_are_rate_limited` freezes the clock. The limiter's fixed one-minute windows let a 31st request through when a burst crossed a minute; it failed once in a run of four files.
+- **Local checks**:
+  - `verify.py frontend backend contracts tooling multiplayer migrations` PASSED (`verify-3cf472c89fd64cd094482fd89174685a`): 731 frontend tests, backend 9,378, multiplayer 516, migrations 6 passed and 1 skipped;
+  - `frontend` again after later edits: PASSED (`verify-4f06cd1ee4e149d7b621393eb94f9382`);
+  - `lounge.spec.ts`: 24 passed, 2 skipped, desktop and phone;
+  - the new cushion-race test passed 3 of 3 on both projects, and fails on the previous code (checked by restoring it temporarily).
+
+  One earlier lounge spec failure (desktop, first run straight after a dev-server restart) did not recur in 5 more runs.
+- **UI check**: local test sessions with a test moderator, at 390 and 1440 wide, covering the ban page and Lounge settings with blocks, bans and reports. No sideways scroll, no text under 12px, no filled buttons. Unblock and Lift were 40px tall at first and now use the 44px button size; the remaining 20×20 boxes are the existing switch inputs inside 44px rows.
+- **Preview rechecks** (shared database, same allow-list, three test guests):
+  - `dpl_Efo9yTFT7vebWnn3DeeZ1eZULfWB` (`37cf4e1`), then `dpl_EsaXCtghMMdSTHxtZGxV73SWxN6E` (`24ef9fd`), both protected;
+  - session cookies were carried over from the previous preview address, never rewritten from the original sessions.
+- **Results**:
+  - **Ban PASS:**
+    - **Live:** A banned B for 1 hour from the person panel; B's page said "A moderator banned you from the salon until 1:29 today." after 0.56 s.
+    - **Reload:** B saw "You can't enter the salon right now" with the same time.
+    - **Moderator's list:** A's Moderation listed QA Guest with the end time.
+    - **Lift:** Lift emptied the list, and B entered again.
+  - **Reports read PASS:** Moderation loaded "No reports." through the proxy, an HTTP 200.
+  - **Unblock PASS:** blocking from the list view hid B. Lounge settings listed QA Guest, and Unblock brought both back into each other's view within 0.73 s, without a reload.
+  - **Traffic PASS:**
+    - 4.65 sends a second walking (was 7.3);
+    - 0 sends in 15 s still (was 1 every 2 s);
+    - exactly 1 send when B rejoined, and B drew A at A's true spot;
+    - A stayed shown to B after 10 quiet seconds.
+  - **Seat race PASS 3/3** (`seat:t6:0`, `seat:t2:1`, `seat:t3:2`, equal distances, simultaneous clicks): one kept the target and the other sat at another cushion of the same table; both views agree. Before the second fix (`37cf4e1` alone) the loser still stood, 2 of 2.
+  - **Logs PASS:**
+    - complete windows, every record INFO;
+    - event lines `INFO games.lounge.enter zone=salon` (6), `ban zone=salon timed=True`, `unban zone=salon`;
+    - none has an id, name or text, and there were 0 5xx.
+- **Still not run**: listing and joining a listed table on preview, and sending a report — both need a Google-linked account on the allow-list.
+- **Shared database after**: 0 bans in force, 0 blocks, 0 reports, 0 listed rooms, 3 chat lines in the bounded buffer. 2 test tickets lapse within 5 minutes: the pages' leave requests went out after the driver stopped, without the OIDC header.
+- **Correction to the entry below**: "The driver was stopped" was wrong. `pkill -f qa-drive/daemon.mjs` matched nothing, because the process ran as `node daemon.mjs`, and the check was fooled the same way. That driver, local and idle, ran until 23:59 IST and was then stopped by its process ID. This round's driver was stopped by process ID (31988).
+- **Cleanup**:
+  - Deleted: the OIDC token file, spent log queries, Playwright output, race logs, and the UI check's local session states.
+  - Restored: the local API on 8217 to `LOUNGE_ACCESS=everyone` without a test owner.
+  - Both QA Chrome profiles were moved to a blank page.
+  - Retained (owner claude-ec625a2d): the preview `LOUNGE_*` settings and the three preview deployments (for the Google-account checks); the scratchpad's `hosted/` (`sessions.json` owner-only; `deploy*.json`; the logs); `qa-drive/` and `ui-check/` screenshots; the QA Chrome profiles; the local Supabase stack `games-lounge-qa` with its QA API on 8237.
+
+  Remove these when the owner says the lounge checks are done.
+
 ## 2026-11-29 — Lounge migrations on the shared Supabase database; hosted checks on a protected preview
 
 - Owner claude-ec625a2d, task lounge-mvp-20261129. The owner approved this in chat ("Yes, migrate and test") after being told that preview and production share one database.
