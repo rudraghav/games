@@ -135,6 +135,8 @@ Not in phase 2; nothing captures, sends or plays media. `media-transport.ts` is 
 
 ## Next
 
+- **The party plan** (proposal, 30 November 2026): `docs/LOUNGE_PARTY_PLAN.md`. Tables you start
+  games at, playing at the table without leaving, groups and overhearing, voice, a bigger party.
 - Hosted checks (`docs/LOUNGE_ARCHITECTURE.md`) on preview before the flag moves to `owner`.
 - A real phone's GPU, Safari, battery over 20 minutes.
 - More zones (tarot tent, quiz hall, party pit, stage), friends, then voice.
