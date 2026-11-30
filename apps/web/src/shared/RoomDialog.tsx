@@ -71,6 +71,9 @@ export function RoomDialog({
   const displayName =
     name ?? me.data?.profile?.name ?? (open ? rememberedPlayer()?.name : '') ?? '';
   const chosenAvatar = avatar ?? me.data?.profile?.avatar ?? rememberedPlayer()?.avatar ?? 0;
+  // A fresh browser knows the name only once the profile loads: wait for it rather than
+  // let the required field stop the form with no explanation.
+  const nameLoading = open && name === undefined && !displayName && me.isPending;
   const choice = { game, playWith, capacity, friendBots, friendsOnly };
   const botCount = mode === 'create' ? setupBotCount(choice) : 0;
   const bots = botRows.slice(0, botCount);
@@ -384,7 +387,7 @@ export function RoomDialog({
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button type="submit" pending={pending} disabled={adultsBlocked}>
+          <Button type="submit" pending={pending || nameLoading} disabled={adultsBlocked}>
             {mode === 'join'
               ? 'Join the room'
               : mode === 'configure'

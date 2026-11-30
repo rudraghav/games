@@ -93,3 +93,37 @@ test('profile offers Google sign-in and a canceled callback preserves the player
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     .toBe(true);
 });
+
+test('the join dialog waits for a saved name instead of stopping on an empty field', async ({
+  page,
+}) => {
+  // A player with a saved profile on the server, in a browser that has no local copy.
+  await page.goto('/');
+  expect((await page.request.post('/api/dev-session')).ok()).toBe(true);
+  expect(
+    (
+      await page.request.put('/api/backend/v1/profile', { data: { name: 'Saved Name', avatar: 2 } })
+    ).ok(),
+  ).toBe(true);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/backend/v1/me', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/');
+  await page
+    .locator('.site-header')
+    .getByRole('button', { name: 'Join a room', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Join room', exact: true });
+  const join = dialog.getByRole('button', { name: 'Join the room', exact: true });
+  await expect(join).toHaveAttribute('aria-busy', 'true');
+  await expect(join).toBeDisabled();
+  release();
+  await expect(dialog.getByRole('textbox', { name: 'Your name', exact: true })).toHaveValue(
+    'Saved Name',
+  );
+  await expect(join).toBeEnabled();
+  await expect(join).not.toHaveAttribute('aria-busy', 'true');
+});
