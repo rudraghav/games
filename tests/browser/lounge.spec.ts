@@ -161,6 +161,8 @@ test('with the flag off, /lounge says it is not open yet and the lounge is not o
   await expect(ada.page.getByRole('heading', { name: 'The lounge isn’t open yet' })).toBeVisible();
   await expect(ada.page.locator('canvas')).toHaveCount(0);
   await expect(ada.page.getByRole('link', { name: 'Back to games' })).toBeVisible();
+  // A guest may have been invited under an account: the page offers sign-in, back to here.
+  await expect(ada.page.getByRole('link', { name: 'Sign in', exact: true }).last()).toHaveAttribute('href', '/sign-in?next=%2Flounge');
   expect(await ada.page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   // A known player's home page offers no Lounge either.
   await ada.page.evaluate(() => localStorage.setItem('games:player:v1', JSON.stringify({ name: 'Ada', avatar: 1 })));

@@ -3,7 +3,8 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Wordmark } from '@games/ui';
-import { loungeAccess } from '@/shared/lounge-access';
+import { api } from '@/lib/session';
+import { loungeAccess, LOUNGE_PATH } from '@/shared/lounge-access';
 import { keys } from '@/shared/query-keys';
 import { banNotice } from './model/moderation';
 
@@ -31,6 +32,9 @@ function demoCount() {
 
 export function LoungeEntry() {
   const zones = useQuery({ queryKey: keys.loungeZones, queryFn: async () => (await loungeAccess()).loungeZones(), retry: 1, staleTime: 0 });
+  const salonClosed = zones.isSuccess && !zones.data.find((zone) => zone.id === 'salon')?.mayEnter;
+  // Access follows the account, so a guest who was invited needs a way to sign in here.
+  const me = useQuery({ queryKey: keys.me, queryFn: () => api.me(), enabled: salonClosed });
   if (zones.isPending)
     return (
       <p className="page-width lounge-opening" role="status">
@@ -73,10 +77,18 @@ export function LoungeEntry() {
         <h1 className="heading-md">The lounge isn’t open yet</h1>
         <p className="muted">
           It’s a shared room where you can walk up to a table and join a game. We’re trying it with a few people first.
+          {me.data?.anonymous ? ' If you were invited, sign in with the account you were invited with.' : ''}
         </p>
-        <Link href="/" className="button button--secondary button--md">
-          Back to games
-        </Link>
+        <div className="hero-actions">
+          {me.data?.anonymous ? (
+            <Link href={`/sign-in?next=${encodeURIComponent(LOUNGE_PATH)}`} className="button button--secondary button--md">
+              Sign in
+            </Link>
+          ) : null}
+          <Link href="/" className="button button--secondary button--md">
+            Back to games
+          </Link>
+        </div>
       </main>
     );
   return <LoungeApp demo={demoCount()} />;
