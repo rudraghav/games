@@ -1,3 +1,9 @@
+## 2026-11-30 — QA fixes released to production
+
+- Owner claude-ec625a2d. The owner said "Yes, release them". **Pushed, deployed and live-verified.** `955d15b` → `dpl_FvjVwY6HPYWDYpvsDKSs3CZ5s5f7` (READY, bom1, aliased, both source fields match). Carries `d3bbb22` (no console 401 on the sign-in page), `55cdaf2` (Sign in on the closed lounge page, V1-01) and `637b491` (join dialog waits for the saved name, V3-01).
+- Checks: frontend and tooling groups passed (`verify-81f93b75b9cb434f926fdcf74d4ec2ca`); production new visitor at 390 and 1440 saw the closed page's Sign in → `/sign-in?next=%2Flounge` and no console errors on `/sign-in`; HTTP checks exit 0; `hosted.spec.ts` passed first time; logs 09:59–10:05 UTC 0 errors/warnings, 0 5xx; QA 1 closed room; owner and runtime fingerprints unchanged. Evidence: `docs/evidence/qa-fixes-release-2026-11-30/README.md`.
+- Not checked live: the join-dialog fix (local test only) and a real Google sign-in from the closed lounge page.
+
 ## 2026-11-30 — Joint QA with Codex: results and close-out
 
 - Owner claude-ec625a2d. The owner asked Claude and Codex to test together and improve; later said "leave it, close it". Plan, log and findings: `docs/evidence/joint-qa-2026-11-30/README.md`.
