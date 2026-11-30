@@ -1,3 +1,15 @@
+## 2026-11-30 — Sign-in flow fixed: Google names the Games site, a real sign-in page, no dead-end conflict, back to where you were
+
+- Owner claude-ec625a2d. The owner asked to check the sign-in flow, then said "Yes, fix all four". Local commit, not pushed or deployed.
+- **Found on production (as a new visitor, nobody signed in)**: Sign in opened the profile page with Google as its third section; Google's page said "to continue to pdkkpjpholsgmllehzax.supabase.co"; a guest with a saved name who used Continue with Google on a second device would get "That Google account already has a Games player" (from the code, not reproduced); after Google everyone landed on `/profile`.
+- **Fixes**:
+  - **Google names the Games site.** On the production origin, `shared/GoogleSignIn.tsx` draws Google Identity Services' own button; the ID token and a raw nonce go to Supabase (`signInWithIdToken`, or `linkIdentity` with the token for a guest). A probe page served at each origin showed Google accepts `https://games-seven-black.vercel.app` (its window then says "to continue to games-seven-black.vercel.app") and refuses `127.0.0.1:3217` and preview hosts. Those, and any page where Google's script fails, keep the redirect flow. Needs `NEXT_PUBLIC_GOOGLE_CLIENT_ID` and `NEXT_PUBLIC_GOOGLE_ORIGIN` in production (both public; not added yet).
+  - **A real sign-in page**: `/sign-in?next=<page>`, one card with Continue with Google and "Keep playing as a guest"; it never creates a guest. The header's Sign in opens it (and hides itself there); signed-in players still get the profile.
+  - **No dead end**: a Google account that already has a player now offers "Switch to my player" or "Keep playing as a guest" (token and redirect paths). The separate "Sign in to an existing account" link is gone.
+  - **Back to where you were**: the button path navigates to `next`; the redirect path saves it in a 15-minute first-party cookie that `/auth/callback` reads, clears and checks again (plain same-site paths only). Failures return to `/sign-in` with the reason; no saved page means `/profile`.
+- **Checks**: `verify.py frontend` PASSED (`verify-3183dfae405d464e951429ef33de7547`) after loading Google's loader lazily (the first run failed the `/profile` size budget by 0.1 KB); `account-auth.test.tsx` 14 passed; `account.spec.ts` and `home-progress-rewards.spec.ts` 26 passed on desktop and phone. `/sign-in` at 320, 390 and 1440: no sideways scroll, no target under 44px, no text under 12px.
+- **Not verified**: Google's button and a real sign-in on production (needs the release and the owner's own Google sign-in); the conflict dialog was not drawn in a browser, only unit-tested.
+
 ## 2026-11-30 — Lounge opened to the owner alone on production
 
 - Owner claude-ec625a2d, task lounge-mvp-20261129. The owner said "Yes, owner only".

@@ -30,12 +30,33 @@ login. No Gmail API or mailbox permissions are required.
 
 ## Product behavior and acceptance
 
-The header opens the profile and its Continue with Google control. An empty
-visitor uses regular Google OAuth signup/sign-in. A guest with saved play links
-Google to the same Supabase user, keeping room memberships and history under that
-ID. Email players can add Google to their existing account too. A Google identity
-already connected elsewhere is an explicit conflict; the player can choose an
-existing account after the app explains that guest games are not transferred.
+The header's Sign in opens `/sign-in?next=<page>`; the profile keeps the same
+Continue with Google for linking. An empty visitor signs in. A guest with saved
+play links Google to the same Supabase user, keeping room memberships and history
+under that ID. Email players can add Google too. A Google identity already
+connected to another player is offered as "Switch to my player" (the guest's games
+stay with the guest) or "Keep playing as a guest".
+
+### Google's button on the Games site (30 November 2026)
+
+With the redirect flow Google's page says "to continue to
+pdkkpjpholsgmllehzax.supabase.co", because the redirect URI is Supabase's. On the
+production origin the page instead draws Google Identity Services' button. Google
+returns an ID token to the page, which passes it with a raw nonce to Supabase
+(`signInWithIdToken`, or `linkIdentity` with the token for a guest); Google receives
+only the nonce's SHA-256. Google's window then says "to continue to
+games-seven-black.vercel.app".
+
+- Production sets `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (the Games Web client id, public)
+  and `NEXT_PUBLIC_GOOGLE_ORIGIN=https://games-seven-black.vercel.app`. The button
+  runs only when the page's origin equals that value.
+- On 30 November a probe page served at each origin showed Google accepts
+  `https://games-seven-black.vercel.app` and refuses `http://127.0.0.1:3217` and the
+  preview hosts ("The given origin is not allowed for the given client ID"). Those
+  keep the redirect flow, as does any page where Google's script fails to load.
+- Supabase checks the token's audience against the Google client configured on the
+  project; the button uses that same client, so no provider change was needed.
+- Google draws its own 40px button; its slot keeps a 44px row.
 
 Verify provider settings, Google authorization redirect, human-owned consent,
 PKCE callback, authenticated API read, refresh and stable player ID/history. Also

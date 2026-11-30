@@ -26,7 +26,8 @@ request and saved public reveals agree across all seats after refresh.
 - `/rooms/[id]`: compatible old link; redirects to the named game route only after authorized room loading.
 - `/r/[code]`: the short room link friends share. A player already in that room goes straight to its table; everyone else sees the join screen with the code filled in. The lookup never creates a guest, answers only for a member, runs once per page open and is skipped for a visitor who is in no room.
 - `/join/[token]`: older invite links; guest identity and explicit join; navigate to the stable room URL after joining.
-- `/profile`: Google signup/sign-in, guest-preserving account/email linking, saved name/avatar and match results.
+- `/sign-in`: the header's **Sign in** (`/sign-in?next=<the page it was opened from>`). One card: Continue with Google, and "Keep playing as a guest" back to that page. It reads an existing session only and never creates a guest. Signed in, it says so with Continue and Your profile. After Google the person returns to the page they came from; a cancel or failure comes back here with the reason. A Google account that already has a player offers "Switch to my player" or "Keep playing as a guest" instead of an error. The header hides Sign in on this page.
+- `/profile`: saved name/avatar and match results; its account section links Google (or a confirmed email) to the current player and shows "Google connected" once linked.
 - `/games/tarot/readings/[matchId]`: the original participant's saved Tarot spread and analysis, independent of the room's current spread or membership; no generation on open. Old `/readings/[matchId]` links redirect after authorized loading.
 - `/auth/callback`: private PKCE exchange and safe account success/cancel/conflict status.
 - `/privacy`: public data-use summary for Google signup, room history and AI readings.

@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient, Session } from '@supabase/supabase-js';
-import { accountNotice, authFailure, continueWithGoogle } from '@/lib/account-auth';
+import {
+  accountNotice,
+  authFailure,
+  callbackDestination,
+  continueWithGoogle,
+  finishWithGoogleToken,
+  safeReturnPath,
+} from '@/lib/account-auth';
 
 function client(anonymous: boolean | null) {
   const response: Awaited<ReturnType<SupabaseClient['auth']['getSession']>> =
@@ -18,7 +25,8 @@ function client(anonymous: boolean | null) {
     data: { provider: 'google', url: 'https://accounts.google.com/' },
     error: null,
   });
-  return { getSession, linkIdentity, signInWithOAuth };
+  const signInWithIdToken = vi.fn().mockResolvedValue({ data: {}, error: null });
+  return { getSession, linkIdentity, signInWithOAuth, signInWithIdToken };
 }
 describe('Google account flow', () => {
   it('links a guest with saved play instead of replacing its identity', async () => {
@@ -60,6 +68,16 @@ describe('Google account flow', () => {
       }),
     ).toBe('sign-in');
   });
+  it('turns a redirect conflict into a plain notice without provider detail', async () => {
+    const auth = client(true);
+    auth.linkIdentity.mockResolvedValue({
+      data: null,
+      error: { code: 'identity_already_exists', message: 'private provider detail' },
+    });
+    await expect(
+      continueWithGoogle(auth, { origin: 'https://games.example', preserveGuest: true }),
+    ).rejects.toThrow('That Google account already has a Games player.');
+  });
   it('does not silently sign in over the guest when Google is already linked elsewhere', async () => {
     const auth = client(true);
     auth.linkIdentity.mockResolvedValue({
@@ -76,5 +94,92 @@ describe('Google account flow', () => {
     expect(authFailure(undefined, 'access_denied')).toBe('canceled');
     expect(accountNotice('https://another-site.example')).toBeUndefined();
     expect(accountNotice('__proto__')).toBeUndefined();
+  });
+});
+
+describe('Google button on this site', () => {
+  const token = { token: 'id-token', nonce: 'raw-nonce' };
+  it('links the token to a guest with saved play, keeping the same player', async () => {
+    const auth = client(true);
+    expect(await finishWithGoogleToken(auth, { ...token, preserveGuest: true })).toBe('linked');
+    expect(auth.linkIdentity).toHaveBeenCalledWith({
+      provider: 'google',
+      token: 'id-token',
+      nonce: 'raw-nonce',
+    });
+    expect(auth.signInWithIdToken).not.toHaveBeenCalled();
+  });
+  it('signs a fresh visitor in with the token', async () => {
+    const auth = client(null);
+    expect(await finishWithGoogleToken(auth, { ...token, preserveGuest: false })).toBe('signed-in');
+    expect(auth.signInWithIdToken).toHaveBeenCalledWith({
+      provider: 'google',
+      token: 'id-token',
+      nonce: 'raw-nonce',
+    });
+  });
+  it('reports a Google account that already has a player as a choice, not an error', async () => {
+    const auth = client(true);
+    auth.linkIdentity.mockResolvedValue({
+      data: { user: null, session: null },
+      error: { code: 'identity_already_exists', message: 'private provider detail' },
+    });
+    expect(await finishWithGoogleToken(auth, { ...token, preserveGuest: true })).toBe('conflict');
+    expect(auth.signInWithIdToken).not.toHaveBeenCalled();
+  });
+  it('switches to the existing player only when asked', async () => {
+    const auth = client(true);
+    expect(
+      await finishWithGoogleToken(auth, { ...token, preserveGuest: true, existingAccount: true }),
+    ).toBe('signed-in');
+    expect(auth.linkIdentity).not.toHaveBeenCalled();
+  });
+  it('never echoes provider text on other failures', async () => {
+    const auth = client(null);
+    auth.signInWithIdToken.mockResolvedValue({
+      data: {},
+      error: { code: 'bad_jwt', message: 'private provider detail' },
+    });
+    await expect(finishWithGoogleToken(auth, { ...token, preserveGuest: false })).rejects.toThrow(
+      'Sign-in could not finish. Please try again.',
+    );
+  });
+});
+
+describe('returning after sign-in', () => {
+  it('accepts only plain paths on this site', () => {
+    expect(safeReturnPath('/lounge')).toBe('/lounge');
+    expect(safeReturnPath('/games/uno?tab=rules#top')).toBe('/games/uno?tab=rules#top');
+    for (const bad of [
+      'https://evil.example/',
+      '//evil.example/x',
+      '/\\evil.example',
+      'lounge',
+      '/auth/callback',
+      '/sign-in',
+      '/a b',
+      '/x\n',
+      'javascript:alert(1)',
+      `/${'a'.repeat(600)}`,
+      undefined,
+      42,
+    ])
+      expect(safeReturnPath(bad)).toBeNull();
+  });
+  it('goes back to the saved page after success, and to sign-in with it after a failure', () => {
+    expect(callbackDestination('connected', encodeURIComponent('/lounge'))).toBe('/lounge');
+    expect(callbackDestination('connected', undefined)).toBe('/profile?confirmation=connected');
+    expect(callbackDestination('connected', '/profile')).toBe('/profile?confirmation=connected');
+    expect(callbackDestination('canceled', '/lounge')).toBe(
+      '/sign-in?confirmation=canceled&next=%2Flounge',
+    );
+    expect(callbackDestination('identity-exists', '/profile')).toBe(
+      '/profile?confirmation=identity-exists',
+    );
+    expect(callbackDestination('failed', encodeURIComponent('https://evil.example'))).toBe(
+      '/profile?confirmation=failed',
+    );
+    expect(callbackDestination('failed', '%E0%A4%A')).toBe('/profile?confirmation=failed');
+    expect(callbackDestination('canceled', undefined)).toBe('/profile?confirmation=canceled');
   });
 });

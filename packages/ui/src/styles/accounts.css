@@ -9,6 +9,41 @@
   .account-email {
     margin-top: 24px;
   }
+  /* Sign in: one card, Google first. Google draws its own 40px button; the slot keeps
+     a 44px row so the page does not jump while it loads. */
+  .sign-in-page {
+    max-width: 520px;
+    padding-block: 65px 90px;
+  }
+  .sign-in-card .hero-title {
+    font-size: clamp(40px, 9vw, 56px);
+    margin: 0 0 16px;
+  }
+  .sign-in-card > p.muted {
+    margin-bottom: 24px;
+    line-height: 1.6;
+  }
+  .google-sign-in__button {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+  .google-sign-in .error-note,
+  .google-sign-in [role='status'] {
+    margin-top: 12px;
+  }
+  .sign-in-guest {
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1px solid var(--color-border);
+  }
+  .sign-in-guest a {
+    color: var(--color-sage);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    display: inline-block;
+    padding-block: 12px;
+  }
   .privacy-page {
     max-width: 800px;
     padding-block: 60px 90px;

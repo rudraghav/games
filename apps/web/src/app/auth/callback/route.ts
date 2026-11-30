@@ -1,15 +1,23 @@
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { NextResponse, type NextRequest } from 'next/server';
-import { authFailure, type AccountNotice } from '@/lib/account-auth';
+import {
+  authFailure,
+  callbackDestination,
+  RETURN_COOKIE,
+  type AccountNotice,
+} from '@/lib/account-auth';
 
 export async function GET(request: NextRequest) {
+  const saved = request.cookies.get(RETURN_COOKIE)?.value;
   const finish = (confirmation: AccountNotice) => {
     // A relative Location preserves the browser origin behind local/Vercel proxies.
+    // The page to return to comes only from this site's own cookie, checked again here.
     const response = new NextResponse(null, {
       status: 307,
-      headers: { Location: `/profile?confirmation=${confirmation}` },
+      headers: { Location: callbackDestination(confirmation, saved) },
     });
+    if (saved !== undefined) response.cookies.set(RETURN_COOKIE, '', { path: '/', maxAge: 0 });
     response.headers.set('Cache-Control', 'private, no-store');
     response.headers.set('Referrer-Policy', 'no-referrer');
     return response;
