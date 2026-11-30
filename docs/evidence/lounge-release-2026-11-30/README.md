@@ -55,3 +55,22 @@ onboarding docs from the same run.
 - A banned person whose connection stays open keeps receiving salon broadcasts until
   their ticket lapses; their own sends are refused at once.
 - Not checked: Firefox, Safari, real phones, and the phone project of `hosted.spec.ts`.
+
+## Opened to the owner — same day
+
+- The owner said "Yes, owner only". Production now has `LOUNGE_ACCESS=owner` and
+  `LOUNGE_OWNER_ID` set to the owner's Google-linked account, read from the database
+  by the owner email in `.env.release.local` and never printed. Preview settings
+  are unchanged.
+- A setting applies only to a new deployment, so production was rebuilt once from
+  the same deployment (`vercel redeploy`, no new upload):
+  `dpl_G5oqXTa2t6duEB1uvH3KQPvbTzxA`, READY in bom1, aliased, both source fields
+  `cba1458`.
+- Checks: `check_hosted_http.mjs` exit 0 (118 × 200, same five expected others); a
+  new guest on `/lounge` still reads "The lounge isn't open yet" with no canvas;
+  logs 03:27–03:31 UTC 0 errors or warnings, 0 5xx. Invalid lounge settings would
+  stop the API from starting, so the 200s also show both values passed validation.
+- Not verified by me: that the owner gets in. Vercel does not return production
+  values, and only the owner can sign in to that account. The owner opens
+  https://games-seven-black.vercel.app/lounge signed in with Google; the salon
+  should load, with Lounge settings showing Moderation.

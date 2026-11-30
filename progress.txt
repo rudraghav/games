@@ -1,3 +1,10 @@
+## 2026-11-30 — Lounge opened to the owner alone on production
+
+- Owner claude-ec625a2d, task lounge-mvp-20261129. The owner said "Yes, owner only".
+- **Production settings**: `LOUNGE_ACCESS=owner` and `LOUNGE_OWNER_ID` (the owner's Google-linked account, read from the database by the release owner email, never printed). Added with `vercel env add … production` under the personal login; preview's `LOUNGE_*` are unchanged.
+- **Deployed**: one rebuild of the current production deployment so the settings apply: `dpl_G5oqXTa2t6duEB1uvH3KQPvbTzxA`, READY in bom1, aliased to https://games-seven-black.vercel.app, both source fields `cba1458`.
+- **Live-verified**: HTTP checks exit 0; a new guest on `/lounge` still reads "The lounge isn't open yet"; logs 03:27–03:31 UTC 0 errors/warnings, 0 5xx. Not verified: the owner getting in (needs the owner's own sign-in; Vercel does not return production values). Evidence: `docs/evidence/lounge-release-2026-11-30/README.md`.
+
 ## 2026-11-30 — Lounge code released to production, lounge still switched off
 
 - Owner claude-ec625a2d, task lounge-mvp-20261129. The owner said "Yes, release it" to "Release this to production with the lounge still switched off?".
