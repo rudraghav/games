@@ -271,3 +271,68 @@ models. That is a large change and a separate decision (see below).
 
 Phases 1 and 2 together make the core loop (walk up, start or join, play at the table,
 stand up, mingle) and are the recommended first build.
+
+## Build record: phases 1 and 2 (started 30 November 2026)
+
+### The owner's decisions
+
+- **Switching must be easy on phone and desktop**, with the social view always one tap away
+  (a picture-in-picture or map). → The **lounge dock**, below.
+- **Watching** is allowed at tables whose host allows it. → Each listed room has a host
+  switch, **Allow watching**, on by default; the server refuses watching when it is off.
+- **Voice:** a free LiveKit account; Codex may create it in the owner's Chrome and the owner
+  signs in where needed. Not part of phases 1–2.
+- **Camera:** Claude decides. → **It stays fixed.** The rooms are painted flat art seen from
+  one side; turning the camera would mean rebuilding every room as real 3D for little social
+  gain. The minimap and the dock give the overview instead.
+
+### How switching works: the lounge dock
+
+Playing a game keeps its own page (the room screen is large and already tested on every
+game); what changes is that **the lounge no longer ends when you leave its page.**
+
+- The lounge connection (ticket, presence, your seat, the people list) moves into a small
+  provider at the top of the app. It loads only after you have entered the lounge in this tab,
+  so other pages pay nothing until then.
+- **In a game** you stay seated at your table for everyone else. A **mini map** floats in a
+  corner: the room around your table, people as dots, who is talking. Tap it to go back to
+  the lounge; drag it to move it; it can shrink to a small round button. On desktop it is a
+  larger card.
+- **Back in the lounge** you return to the same spot (no walk from the door), and a **Your
+  game** pill takes you back to the table's room in one tap.
+- **Watching** opens the table's public view (the same view as the big screen: no hidden
+  cards, no controls) on its own page, with the same mini map.
+- Leaving the lounge for good (**Leave the lounge**, or closing the tab) ends the connection
+  as today.
+
+### Server changes
+
+- Rooms gain `lounge_spot` (the table a room holds) and `watchable` (default on). A reviewed
+  Alembic migration adds both.
+- Zones list their tables and cushions (salon: t3 6, t6 4, t2 6, t5 5, t1 6, t4 4, in that
+  order); a test keeps this equal to the web layout.
+- **The server assigns tables.** A room started at a table keeps it. Other listed rooms take
+  the free tables in order. A table is free again when its room closes, is unlisted, or has had
+  no human member seen for 10 minutes.
+- `POST /v1/lounge/zones/{zone}/tables/{table}/start` creates a room at that table and lists
+  it there in one transaction (Google-linked players with a live pass; the game must belong to
+  the zone, not be solo, and fit the cushions). Two people starting at one table: one wins,
+  the other gets 409 "Someone just started a game at this table."
+- `POST /v1/rooms/{id}/watching` (host): allow or stop watching.
+- `GET /v1/lounge/zones/{zone}/tables/{table}/screen`: the public view of that table's room,
+  for anyone with a live pass to the zone, while watching is allowed; never for 18+ rooms.
+
+### Acceptance checks
+
+- Server tests: start at a free table; refused at a held table, for guests, for a game of
+  another zone, for a solo game, for more seats than cushions; two starts at once give one
+  room; a table frees after close, unlisting and 10 quiet minutes; watching allowed, refused
+  when switched off, refused for 18+ rooms, never contains a hand.
+- Web model tests: the table chips (start, sign in to start, join, watch) for each case.
+- Browser (two people, desktop and phone): start Uno at an empty table in at most 3 taps;
+  the other sees "Uno · 1 of 4" at that table and joins in at most 2 taps; both play a move,
+  each with the mini map showing the other at the table; tapping the mini map returns to the
+  lounge at the same spot; **Your game** returns to the room; a third person watches and sees
+  the move with no hand shown.
+- The checks in `docs/LOUNGE.md` still hold (budgets, frame rate, no lounge code on other
+  pages before entering).
