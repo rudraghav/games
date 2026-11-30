@@ -93,7 +93,9 @@ export async function renderGoogleButton(
     nonce: nonce.hashed,
     ux_mode: 'popup',
     context: 'signin',
-    use_fedcm_for_button: true,
+    // Chrome's built-in dialog (FedCM) for the button did nothing when clicked on
+    // production in Chromium (30 November 2026); the popup opens and names the site.
+    use_fedcm_for_button: false,
     itp_support: true,
     callback: ({ credential }) => {
       if (credential) onToken(credential, nonce.raw);
