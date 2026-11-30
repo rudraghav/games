@@ -1,3 +1,11 @@
+## 2026-11-30 — Sign-in fixes released to production
+
+- Owner claude-ec625a2d. The owner said "Yes, release it". **Pushed, deployed and live-verified.**
+- Production settings `NEXT_PUBLIC_GOOGLE_CLIENT_ID` and `NEXT_PUBLIC_GOOGLE_ORIGIN` added (public, read back exactly). `1c579bd` deployed as `dpl_DBMXxHStF8RnhG5CFcfdrWuzULu9`; on it Google's button opened nothing when clicked in Chromium, because it asked for Chrome's built-in dialog (FedCM). `4b9dead` turns that off; deployed as `dpl_GqDUyHXpCG6Kfm7aoJ9UfFUG1joV` (READY, bom1, aliased, both source fields match). The broken button was live about 04:06–04:15 UTC.
+- Live after the fix: Sign in → `/sign-in?next=…`; Google's button draws and opens "Sign in to continue to games-seven-black.vercel.app" at 390 and 1440; no guest created; "Keep playing as a guest" returns. HTTP checks exit 0, `hosted.spec.ts` passed first time, logs 04:02–04:19 UTC 0 errors/warnings and 0 5xx, QA 1 closed room, owner unchanged. Evidence: `docs/evidence/signin-release-2026-11-30/README.md`.
+- Not verified: a real Google sign-in, link or player switch on production (needs the owner).
+- Codex's uncommitted progress.txt notes were set aside for each deploy's start step and restored byte for byte.
+
 ## 2026-11-30 — Sign-in flow fixed: Google names the Games site, a real sign-in page, no dead-end conflict, back to where you were
 
 - Owner claude-ec625a2d. The owner asked to check the sign-in flow, then said "Yes, fix all four". Local commit, not pushed or deployed.
