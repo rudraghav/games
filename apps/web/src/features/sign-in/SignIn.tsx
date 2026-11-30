@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { passiveApi, supabase } from '@/lib/session';
+import { passiveApi, passiveToken, supabase } from '@/lib/session';
 import { accountNotices, type AccountNotice } from '@/lib/account-auth';
 import { GoogleSignIn } from '@/shared/GoogleSignIn';
 import { SiteHeader } from '@/shared/SiteHeader';
@@ -23,7 +23,8 @@ export function SignInScreen({
   const back = next ?? '/';
   const me = useQuery({
     queryKey: keys.me,
-    queryFn: () => passiveApi.me(),
+    // No session yet: nothing to ask the API (and no 401 in the console).
+    queryFn: async () => ((await passiveToken()) || !supabase ? passiveApi.me() : null),
     retry: false,
   });
   const signedIn = me.data && !me.data.anonymous;
@@ -42,7 +43,7 @@ export function SignInScreen({
           ) : signedIn ? (
             <>
               <p className="muted">
-                You’re signed in{me.data.profile?.name ? ` as ${me.data.profile.name}` : ''}.
+                You’re signed in{me.data?.profile?.name ? ` as ${me.data.profile.name}` : ''}.
               </p>
               <div className="hero-actions">
                 <Link className="button button--primary button--md" href={back}>
