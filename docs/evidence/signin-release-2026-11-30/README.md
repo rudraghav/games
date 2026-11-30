@@ -50,9 +50,9 @@ the owner alone.
 
 ## Known limits
 
-- Not checked: a real Google sign-in, linking or switching players on production.
-  These need the owner's own Google account. The "You already have a player" dialog
-  is unit-tested but was not drawn in a browser.
+- The owner signed in with Google on production afterwards and reported "It worked".
+  Not checked by anyone: linking a guest with saved play, and the "You already have
+  a player" dialog (unit-tested, not drawn in a browser).
 - A fresh visitor's sign-in page logs one 401 in the browser console: the page asks
   whether a session exists and the answer is no. Nothing is shown to the visitor.
 - Local and preview addresses keep the redirect flow (Google refuses those origins).

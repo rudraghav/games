@@ -1,3 +1,7 @@
+## 2026-11-30 — Owner signed in on production
+
+- The owner signed in with Google on production after the sign-in release and said "It worked". Still not exercised by anyone: linking a guest with saved play, and the "You already have a player" choice. Evidence updated in `docs/evidence/signin-release-2026-11-30/README.md`.
+
 ## 2026-11-30 — Sign-in fixes released to production
 
 - Owner claude-ec625a2d. The owner said "Yes, release it". **Pushed, deployed and live-verified.**
