@@ -107,7 +107,7 @@ from app.rooms.schemas import (
     UpdateBot,
     clean_username,
 )
-from app.rooms.views import bot_level, room_view, screen_view
+from app.rooms.views import COUNTDOWN_SECONDS, bot_level, room_view, screen_view
 from app.settings import settings
 
 
@@ -568,6 +568,9 @@ class RoomService:
             self.repo.add(Member(room_id=room.id, user_id=actor.id, seated=seated, ready=seated))
         # However they arrived, an invitation to this room has been answered.
         self.repo.delete_invite(room.id, actor.id)
+        if room.starting_at is not None and seated:
+            # Someone sat down mid-count: start the count again so they catch it.
+            room.starting_at = time.time() + COUNTDOWN_SECONDS
         room.revision += 1
         self.repo.flush()
 
@@ -623,6 +626,8 @@ class RoomService:
                     raise HTTPException(409, "Every seat is occupied.")
                 member.seated = True
             member.ready, member.seen_at = ready, time.time()
+            if not ready:
+                room.starting_at = None
             room.revision += 1
             self.repo.flush()
             return room_view(self.repo, room, actor.id, self.cipher)
@@ -649,6 +654,7 @@ class RoomService:
                     409, "Finish or abandon the current match before changing the game."
                 )
             room.game_id, room.capacity, room.settings = data.game_id, data.capacity, values
+            room.starting_at = None
             room.status, room.match_id = "lobby", None
             host = self._member(room_id, actor.id)
             if adult_room(data.game_id, values) and host.adult_confirmed_at is None:
@@ -673,8 +679,26 @@ class RoomService:
             self._start_match(room)
             return room_view(self.repo, room, actor.id, self.cipher)
 
-    def _start_match(self, room: Room, *, match_id: str | None = None) -> None:
-        """Start inside the caller's locked transaction, including atomic quick play."""
+    def countdown(self, actor: Identity, room_id: str, cancel: bool) -> RoomView:
+        """Start (or restart) or stop the host's shared 3-2-1 before a match.
+
+        Everyone in the room sees the same countdown in their room view (`starts_in`). When
+        it ends, the host's page starts the match through `start`, which checks again.
+        """
+        self._rate(actor, "start", 20)
+        with self.session.begin():
+            room = self._room(room_id, actor, lock=True, host=True)
+            if cancel:
+                room.starting_at = None
+            else:
+                self._startable(room)
+                room.starting_at = time.time() + COUNTDOWN_SECONDS
+            room.revision += 1
+            self.repo.flush()
+            return room_view(self.repo, room, actor.id, self.cipher)
+
+    def _startable(self, room: Room) -> list[Member]:
+        """The seated members, or a 409 saying why the match cannot start now."""
         if room.status == "playing":
             raise HTTPException(409, "A match is already in progress.")
         seated = [m for m, _ in self.repo.members(room.id) if m.seated]
@@ -686,6 +710,13 @@ class RoomService:
                 409,
                 "Every seated player must be connected and ready, with enough players for this game.",
             )
+        return seated
+
+    def _start_match(self, room: Room, *, match_id: str | None = None) -> None:
+        """Start inside the caller's locked transaction, including atomic quick play."""
+        seated = self._startable(room)
+        engine = ENGINES[room.game_id]
+        room.starting_at = None
         players = [m.user_id for m in seated]
         offset = room.round_number % len(players)
         players = players[offset:] + players[:offset]
@@ -1204,6 +1235,8 @@ class RoomService:
                     member.ready = member.is_bot and member.seated
             elif action == "leave":
                 self._member(room_id, actor.id).active = False
+                # A seat emptied mid-count: stop, so nobody starts a table short.
+                room.starting_at = None
                 humans = [m for m, _ in members if not m.is_bot and m.user_id != actor.id]
                 if not humans:
                     match = self.repo.match(room.match_id)

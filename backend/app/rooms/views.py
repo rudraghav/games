@@ -28,6 +28,22 @@ from app.rooms.schemas import (
 SCREEN_VIEWER = "shared-screen"
 
 
+# The host's shared start countdown, and how long a lapsed one (the host's page went
+# away before starting) still shows as "starting" before the lobby comes back.
+COUNTDOWN_SECONDS = 3.0
+COUNTDOWN_GRACE = 5.0
+
+
+def countdown_left(room: Room, now: float) -> float | None:
+    """Seconds left in the start countdown, 0 while the host's start is due, else None."""
+    if room.starting_at is None or room.status == "playing":
+        return None
+    left = room.starting_at - now
+    if left < -COUNTDOWN_GRACE:
+        return None
+    return round(max(0.0, left), 2)
+
+
 def bot_level(stored: str | None) -> BotLevel:
     """A bot's playing level. Bots seated before levels existed play the full policy."""
     return "easy" if stored == "easy" else "medium" if stored == "medium" else "hard"
@@ -153,6 +169,7 @@ def room_view(repo: Repository, room: Room, user_id: str, cipher: Fernet) -> Roo
         adult_confirmation_required=adult_required,
         listed=room.listed_at is not None,
         watching_off=not room.watchable,
+        starts_in=countdown_left(room, time.time()),
     )
 
 

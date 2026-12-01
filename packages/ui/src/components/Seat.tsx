@@ -27,6 +27,8 @@ interface SeatProps {
   nameEditor?: ReactNode;
   /** The avatar frame this player wears, if any. Decoration only. */
   frame?: string | null;
+  /** Just sat down: the seat pops in (no motion with reduced motion). */
+  arrived?: boolean;
 }
 export function Seat({
   name,
@@ -45,6 +47,7 @@ export function Seat({
   badge,
   nameEditor,
   frame,
+  arrived,
 }: SeatProps) {
   const plainName = bot ? name?.replace(/^Bot\s+/i, '') : name;
   const status = !name
@@ -61,6 +64,7 @@ export function Seat({
     <div
       data-name-layout={nameLayout}
       data-connected={name ? connected : undefined}
+      data-arrived={arrived || undefined}
       className={cn(
         'seat',
         active && 'seat--active',

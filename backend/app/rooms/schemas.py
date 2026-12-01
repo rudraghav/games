@@ -98,6 +98,11 @@ class Ready(Request):
     ready: bool
 
 
+class Countdown(Request):
+    # True stops a running countdown; false (the default) starts or restarts it.
+    cancel: bool = False
+
+
 class AddBots(Request):
     count: int = Field(default=1, ge=1, le=ROOM_BOTS)
     level: BotLevel = "hard"
@@ -385,6 +390,13 @@ class RoomView(BaseModel):
     watching_off: bool = Field(
         default=False,
         exclude_if=lambda value: not value,
+        json_schema_extra=_no_default,
+    )
+    # Seconds left in the host's shared 3-2-1 start countdown (`POST /v1/rooms/{id}/countdown`).
+    # Omitted when none runs. Relative, so a phone with a wrong clock still counts right.
+    starts_in: float | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
         json_schema_extra=_no_default,
     )
 

@@ -49,6 +49,8 @@ class Room(Base):
     lounge_spot: Mapped[str | None] = mapped_column(String(8), nullable=True)
     # The host's "Allow watching": people in the lounge zone may read the public view.
     watchable: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    # When the host's shared start countdown ends (server seconds); NULL when none runs.
+    starting_at: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
 class Member(Base):

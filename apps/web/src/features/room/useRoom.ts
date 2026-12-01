@@ -35,7 +35,8 @@ export function useRoom(id: string) {
     queryFn: () => api.room(id),
     structuralSharing: (current, incoming) =>
       acceptRoomSnapshot(current as Room | undefined, incoming as Room),
-    refetchInterval: live ? 15000 : 4000,
+    // Without Realtime, a lobby checks every 2 s so a 3-2-1 start countdown is seen in time.
+    refetchInterval: (query) => (live ? 15000 : query.state.data?.status === 'playing' ? 4000 : 2000),
     refetchOnWindowFocus: 'always',
     refetchOnReconnect: 'always',
     retry: (count, error) => count < 2 && (!(error instanceof ApiError) || error.status >= 500),

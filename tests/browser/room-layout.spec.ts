@@ -126,6 +126,8 @@ test('room controls, turn notices and a natural result stay clear on narrow layo
   for (const actor of [page, friend])
     await expect(actor.getByRole('button', { name: /You’re ready/ })).toBeVisible();
   await page.getByRole('button', { name: 'Start game', exact: true }).click();
+  // Start runs everyone's 3-2-1 first.
+  await expect.poll(async () => (await roomAs(page, id)).status).toBe('playing');
   const snapshot = await roomAs(page, id);
   const actors = new Map<string, Page>([
     [snapshot.owner_id, page],

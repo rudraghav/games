@@ -40,7 +40,7 @@ const routes: [RegExp, readonly string[]][] = [
   [/^v1\/rooms\/[\da-f-]{36}\/secret-santa\/links$/, ['GET']],
   [santaRevealRoute, ['GET']],
   [
-    /^v1\/rooms\/[\da-f-]{36}\/(heartbeat|start|actions|chat|claim-host|invite|abandon|leave|adult-confirmation)$/,
+    /^v1\/rooms\/[\da-f-]{36}\/(heartbeat|countdown|start|actions|chat|claim-host|invite|abandon|leave|adult-confirmation)$/,
     ['POST'],
   ],
   [/^v1\/rooms\/[\da-f-]{36}\/(ready|settings)$/, ['PUT']],

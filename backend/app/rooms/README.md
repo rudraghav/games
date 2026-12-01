@@ -51,6 +51,17 @@ connected (unchanged). Ready still resets, on purpose, when the host changes the
 settings (everyone agrees to the new table) and when a match starts (a rematch is a fresh
 "I'm ready" from each player).
 
+## The shared start countdown (1 December 2026)
+
+`POST /v1/rooms/{id}/countdown` (host only; body `{"cancel": false}`) checks the room could
+start now (the same rule as `start`) and sets `rooms.starting_at` to 3 seconds ahead; every
+member's room view then carries `starts_in` (seconds left, relative, so a phone with a wrong
+clock still counts right). At zero the host's page calls `start`, which checks everything
+again and clears the countdown. `{"cancel": true}` stops it. Someone taking a seat mid-count
+restarts it; a player stepping back (`ready: false`), a settings change or someone leaving
+stops it. If the host's page never starts (it closed), `starts_in` disappears 5 seconds after
+zero and the lobby returns. Solo games, quick play and "Play with bots" start directly.
+
 ## Bots: count, names and level
 
 `CreateRoom.bot_seats`, when given, replaces the plain `bots` count: one bot per

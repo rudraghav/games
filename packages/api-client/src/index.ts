@@ -410,6 +410,14 @@ export function createApi(accessToken?: () => Promise<string | null>) {
         ),
       );
     },
+    /** The host's shared 3-2-1 before a match; `cancel` stops it. */
+    async countdown(id: string, cancel = false) {
+      return mapRoom(
+        unwrap(
+          await client.POST('/v1/rooms/{room_id}/countdown', { params: params(id), body: { cancel } }),
+        ),
+      );
+    },
     async start(id: string) {
       return mapRoom(
         unwrap(await client.POST('/v1/rooms/{room_id}/start', { params: params(id) })),

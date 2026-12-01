@@ -331,7 +331,20 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
       room={room}
       selfId={selfId}
       ready={() => operate(() => api.ready(id, !self?.ready))}
-      start={() => operate(() => api.start(id))}
+      // Start runs everyone's shared 3-2-1 first; at zero this page starts the match.
+      start={() => operate(() => api.countdown(id))}
+      cancelStart={() => operate(() => api.countdown(id, true))}
+      countdownDone={() =>
+        operate(async () => {
+          try {
+            return await api.start(id);
+          } catch (error) {
+            // Something changed at the last moment: end the countdown so the lobby explains.
+            await api.countdown(id, true).catch(() => undefined);
+            throw error;
+          }
+        })
+      }
       configure={() => setConfiguring(true)}
       pending={mutation.isPending}
       addBots={(count) => operate(() => api.addBots(id, count))}

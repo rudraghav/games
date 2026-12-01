@@ -1,4 +1,5 @@
 'use client';
+import { useEffect, useRef, useState } from 'react';
 import { Check, ArrowRight, Settings2, Bot } from 'lucide-react';
 import { Button, Seat } from '@games/ui';
 import type { BotLevel, Room } from '@games/api-client';
@@ -6,6 +7,7 @@ import { gameById } from '@games/api-client/catalog';
 import { GameArt } from '@/shared/GameArt';
 import { BotSeat } from './BotSeat';
 import { InvitePanel } from './InvitePanel';
+import { StartCountdown } from './StartCountdown';
 import { adultsOnly } from '@/shared/adults-only';
 import { isQuizSettings, quizSummary } from '@/shared/quiz-settings';
 import { useMediaQuery } from '@/shared/use-media-query';
@@ -15,6 +17,10 @@ interface LobbyProps {
   selfId: string;
   ready: () => void;
   start: () => void;
+  /** Host: stop the shared countdown. */
+  cancelStart?: () => void;
+  /** Host: the countdown reached zero; start the match. */
+  countdownDone?: () => void;
   configure: () => void;
   pending: boolean;
   addBots?: (count: number) => void;
@@ -22,11 +28,36 @@ interface LobbyProps {
   /** Host only: rename a bot or change how well it plays. */
   updateBot?: (id: string, change: { name?: string; level?: BotLevel }) => void;
 }
+/** Who sat down since the last update, for a moment, so their seat can pop in. */
+function useArrivals(ids: string[]) {
+  const seen = useRef<Set<string> | null>(null);
+  const [arrived, setArrived] = useState<ReadonlySet<string>>(() => new Set());
+  const key = ids.join(',');
+  useEffect(() => {
+    const now = key ? key.split(',') : [];
+    const before = seen.current;
+    seen.current = new Set(now);
+    // Nobody is "new" when the page opens.
+    if (!before) return;
+    const fresh = now.filter((id) => !before.has(id));
+    if (!fresh.length) return;
+    const show = window.setTimeout(() => setArrived(new Set(fresh)), 0);
+    const hide = window.setTimeout(() => setArrived(new Set()), 1600);
+    return () => {
+      window.clearTimeout(show);
+      window.clearTimeout(hide);
+    };
+  }, [key]);
+  return arrived;
+}
+
 export function Lobby({
   room,
   selfId,
   ready,
   start,
+  cancelStart,
+  countdownDone,
   configure,
   pending,
   addBots,
@@ -37,13 +68,23 @@ export function Lobby({
   const solo = game.maxPlayers === 1;
   const seated = room.members.filter((member) => member.seated);
   const own = room.members.find((member) => member.id === selfId);
+  const arrived = useArrivals(seated.map((member) => member.id));
   const host = room.ownerId === selfId;
   const readyCount = seated.filter((member) => member.ready && member.connected).length;
   const canStart = seated.length >= game.minPlayers && readyCount === seated.length;
   // After a match the rematch controls come first, right under the results;
   // the seats and invite details follow for anyone who wants them.
   const rematch = room.status === 'finished';
-  const startControls = (
+  const startControls = room.startsIn !== null ? (
+    <StartCountdown
+      startsIn={room.startsIn}
+      host={host}
+      onCancel={() => cancelStart?.()}
+      onDone={() => {
+        if (host) countdownDone?.();
+      }}
+    />
+  ) : (
     <>
       <div className="lobby-start" role="group" aria-label="Get ready to play">
         <Button
@@ -169,6 +210,7 @@ export function Lobby({
                 frame={member?.frame}
                 ready={member?.ready}
                 connected={member?.connected}
+                arrived={Boolean(member && arrived.has(member.id))}
               />
             );
           })}

@@ -19,6 +19,7 @@ from app.rooms.schemas import (
     AddBots,
     ChatInput,
     CosmeticsInput,
+    Countdown,
     CreateRoom,
     DriveBots,
     JoinRoom,
@@ -211,6 +212,11 @@ def confirm_adult(room_id: str, actor: Actor, svc: Service) -> RoomView:
 @router.put("/rooms/{room_id}/settings", response_model=RoomView)
 def configure(room_id: str, data: RoomSettings, actor: Actor, svc: Service) -> RoomView:
     return svc.configure(actor, room_id, data)
+
+
+@router.post("/rooms/{room_id}/countdown", response_model=RoomView)
+def countdown(room_id: str, data: Countdown, actor: Actor, svc: Service) -> RoomView:
+    return svc.countdown(actor, room_id, data.cancel)
 
 
 @router.post("/rooms/{room_id}/start", response_model=RoomView)

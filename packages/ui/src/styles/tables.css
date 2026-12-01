@@ -1791,4 +1791,72 @@
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
+
+  /* ---------- The shared 3-2-1 before a match ---------- */
+  /* Floats in the middle of the screen, so everyone sees it wherever they scrolled. */
+  .start-countdown {
+    position: fixed;
+    z-index: 40;
+    top: 42%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(320px, calc(100vw - 32px));
+    display: grid;
+    justify-items: center;
+    gap: var(--space-2);
+    padding: var(--space-5) var(--space-4);
+    box-shadow: 0 18px 48px rgb(20 10 4 / 0.18);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-panel);
+    background: var(--color-surface);
+    text-align: center;
+  }
+  .start-countdown__label {
+    margin: 0;
+    color: var(--color-ink-muted);
+    font-weight: 600;
+  }
+  .start-countdown__number {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(56px, 12vw, 96px);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  /* A newcomer pops into their seat in the lobby. */
+  .lobby-seats .seat[data-arrived] {
+    box-shadow: 0 0 0 2px var(--color-sage);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .start-countdown__number {
+      animation: start-countdown-beat 900ms ease-out both;
+    }
+    .lobby-seats .seat[data-arrived] {
+      animation: seat-arrive 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+  }
+  @keyframes start-countdown-beat {
+    from {
+      transform: scale(1.35);
+      opacity: 0;
+    }
+    30% {
+      transform: scale(1);
+      opacity: 1;
+    }
+    to {
+      transform: scale(0.92);
+      opacity: 0.85;
+    }
+  }
+  @keyframes seat-arrive {
+    from {
+      transform: translateY(8px) scale(0.94);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
 }

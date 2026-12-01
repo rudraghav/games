@@ -282,6 +282,11 @@ list) joins in one tap with the name you entered the salon with; the join dialog
 when something needs explaining (no saved name, a full or closed room). At a full table in
 play, **Watch** is the main button instead.
 
+**Start game** in a lobby runs a shared 3-2-1 that everyone in the room sees ("Starting in",
+a big number, then "Dealing…"); the host can press **Wait, not yet**. Someone sitting down
+restarts it; someone stepping back or a settings change stops it. A newcomer's seat pops in
+(no motion with reduced motion).
+
 ## Room setup, room codes and invitations
 
 Create room keeps Play with (Friends or Bots) and Seats. In Friends mode a Bots

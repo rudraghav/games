@@ -451,6 +451,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rooms/{room_id}/countdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Countdown */
+        post: operations["countdown_v1_rooms__room_id__countdown_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rooms/{room_id}/start": {
         parameters: {
             query?: never;
@@ -1482,6 +1499,14 @@ export interface components {
             /** Card Back */
             card_back?: string | null;
         };
+        /** Countdown */
+        Countdown: {
+            /**
+             * Cancel
+             * @default false
+             */
+            cancel: boolean;
+        };
         /** CreateRoom */
         CreateRoom: {
             /** Name */
@@ -2328,6 +2353,8 @@ export interface components {
             listed?: boolean;
             /** Watching Off */
             watching_off?: boolean;
+            /** Starts In */
+            starts_in?: number | null;
         };
         /**
          * SantaLink
@@ -3657,6 +3684,43 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RoomSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    countdown_v1_rooms__room_id__countdown_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Countdown"];
             };
         };
         responses: {

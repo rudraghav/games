@@ -143,6 +143,8 @@ export function mapRoom(wire: Wire['RoomView']) {
     listed: wire.listed === true,
     // The host switched off watching this lounge table (on by default).
     watchingOff: wire.watching_off === true,
+    // Seconds left in the host's shared start countdown, or null when none runs.
+    startsIn: typeof wire.starts_in === 'number' ? Math.max(0, wire.starts_in) : null,
     botPending: wire.bot_pending ?? false,
     botDueAt: wire.bot_due_at ?? null,
     missingPlayers: wire.missing_players,

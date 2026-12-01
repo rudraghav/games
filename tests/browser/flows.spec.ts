@@ -84,6 +84,9 @@ test('independent guests create, join, chat, play, refresh and switch games', as
     await expect(guest.getByRole('button', { name: /You’re ready/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: 'Start game', exact: true }).click();
+    // Everyone sees the same 3-2-1; the host can still call it off.
+    await expect(guest.getByRole('status').filter({ hasText: 'Starting in' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Wait, not yet', exact: true })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Your hand', exact: true })).toBeVisible();
     await expect(guest.getByRole('group', { name: 'Your hand', exact: true })).toBeVisible();
     await guest.reload();

@@ -75,7 +75,7 @@ to two, L three or more. **Art** means Codex paints it first (see "Art for Codex
 
 ### Wave A — The room feels alive and readable
 
-**Progress (1 December 2026, local):** A2 built with Codex's phase-1 art; A1 started (far-zoom people). The watch page's three phone layout issues from the phases 1–2 QA are fixed. Log: `docs/evidence/lounge-house-party-wave-a/README.md`. A6 idle life built (breathing, seated sway). C3 ready by default (every room) and C2 one-tap join from the lounge built.
+**Progress (1 December 2026, local):** A2 built with Codex's phase-1 art; A1 started (far-zoom people). The watch page's three phone layout issues from the phases 1–2 QA are fixed. Log: `docs/evidence/lounge-house-party-wave-a/README.md`. A6 idle life built (breathing, seated sway). C3 ready by default (every room) and C2 one-tap join from the lounge built. C4 shared countdown and C5 seat arrivals built. A8 done: the rug, sofas and props sheet were rebuilt from the masters at lower quality (841 → 759 KB). A7 deferred: moving people on arrival would surprise them; the same goal goes into B1 as a "go to where people are" chip.
 
 Outcome: at a glance, on a phone, you can tell people from furniture, which tables are free,
 waiting or playing, who is sitting, and the room has gentle life even when empty.
