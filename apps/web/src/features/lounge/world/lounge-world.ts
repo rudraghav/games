@@ -1,4 +1,5 @@
 import type { LoungePerson } from '@games/api-client/lounge-access';
+import { EMOTE_MS, emoteOf } from './model/emotes';
 import { anchorAt, PERSON_DIAMETER, salon, type Point, type Zone } from './model/layout';
 import { buildGrid, findPath, resolveMove, type NavGrid } from './model/navigation';
 import {
@@ -16,6 +17,14 @@ import { assignRooms, type ListedRoom } from './model/scene-spec';
 import { createSimulation, SIM_STEP, stepSimulation, type Simulation } from './model/walkers';
 
 export const BUBBLE_MS = 6000;
+
+/** A bubble for these words; an emote shows its action for a shorter time. */
+function bubbleOf(body: string, now: number) {
+  const emote = emoteOf(body);
+  return emote
+    ? { text: emote.action, until: now + EMOTE_MS + 1200, at: now, emote: true }
+    : { text: body, until: now + BUBBLE_MS, at: now, emote: false };
+}
 const HEARD = 20;
 
 export type Direction = 'up' | 'down' | 'left' | 'right';
@@ -75,7 +84,8 @@ export class LoungeWorld {
   moderator = false;
   readonly blocked = new Set<string>();
   readonly muted = new Set<string>();
-  readonly bubbles = new Map<string, { text: string; until: number }>();
+  /** Bubbles over people: words as said, or an emote's action ("waves") with when it began. */
+  readonly bubbles = new Map<string, { text: string; until: number; at: number; emote: boolean }>();
   /** The last bubbles you heard, oldest first: the report dialog's fallback context. */
   readonly heard: ChatEvent[] = [];
   rooms: ListedRoom[] = [];
@@ -421,7 +431,7 @@ export class LoungeWorld {
 
   /** You said something; it shows over your circle at once. */
   said(text: string, now: number) {
-    this.bubbles.set(this.selfId, { text, until: now + BUBBLE_MS });
+    this.bubbles.set(this.selfId, bubbleOf(text, now));
     this.version += 1;
   }
 
@@ -431,7 +441,7 @@ export class LoungeWorld {
     if (!this.server.has(message.userId)) return false;
     const speaker = this.peers.get(message.userId)?.track.sample(now);
     if (!speaker || !withinEarshot(this.position, speaker)) return false;
-    this.bubbles.set(message.userId, { text: message.body, until: now + BUBBLE_MS });
+    this.bubbles.set(message.userId, bubbleOf(message.body, now));
     this.heard.push(message);
     if (this.heard.length > HEARD) this.heard.shift();
     this.version += 1;

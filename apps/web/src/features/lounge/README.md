@@ -267,14 +267,18 @@ bundle; the home page and the room only carry an entry link from `shared/lounge-
   scene descriptor (`scene-spec`), the seat magnet (`magnet`), walking feel, repulsion, the
   joystick and look-ahead (`motion`), haptic triggers (`haptics`), zoom levels and framing
   (`camera`), presence throttling, interpolation and admission (`presence`), staying in a
-  zone (`session-rules`), the frame governor and the moderation dialogs' mapping; and the
+  zone (`session-rules`), the frame governor and the moderation dialogs' mapping, the
+  emote tray's fixed emotes, quick lines and hop (`emotes`); and the
   dev-only demo crowd (`walkers`, `random`).
 - `lounge-world.ts`: what the lounge knows (you, the people the server confirmed, bubbles,
   mute and block, listed rooms), ticked by the frame loop.
 - `transport.ts`: `PresenceChannel` on Supabase Realtime (hosted) or BroadcastChannel
   (local, tests). `lounge-session.ts`: enter, renew, refresh, reconnect and leave.
 - `SalonScene.tsx`: the three.js renderer, reading only the scene descriptor.
-- `LoungeApp.tsx`, `panels.tsx`, `Minimap.tsx`, `overlay.tsx`: the interface.
+- `LoungeApp.tsx`, `panels.tsx`, `Minimap.tsx`, `overlay.tsx`: the interface. The smile
+  button beside Send opens the reactions tray: six emotes (sent through `say` as `/wave`
+  and so on; others see "waves" in a green italic bubble and the person hops twice, still
+  with reduced motion) and four quick lines (plain chat in one tap).
 - `media-transport.ts`: the voice and video seam for the LiveKit phase (a stub).
 
 Browser checks: `tests/browser/lounge.spec.ts` (two or more people, the local transport

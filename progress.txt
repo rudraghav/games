@@ -1,3 +1,12 @@
+## 2026-12-01 — House party: the lounge reactions tray (B2)
+
+- Owner claude-ec625a2d, task lounge-party-20261130. The owner said "Keep building first". **Local only: not pushed, not deployed. No new migration.**
+- **B2 reactions tray**: a smile button beside Send opens six emotes (wave, cheer, laugh, clap, dance, raise a glass) and four quick lines ("Room for one?", "Deal me in", "GG!", "brb"). `model/emotes.ts` (pure) holds the fixed set; an emote is sent through the normal filtered, rate-limited `say` as its token (`/wave`); receivers show the action ("waves") in a green italic bubble and the person hops twice (`emoteHop`, none with reduced motion). Server: `lounge/service.py` `EMOTES` are exempt from the 60-second repeat rule only (still 8 in 20 s). The button sits beside Send, not at the far left, where the Next.js development badge covered it on a phone.
+- **Docs**: `backend/app/lounge/README.md`, `apps/web/src/features/lounge/README.md`, `docs/APP_FLOW.md`, plan progress, wave A log (Codex: emote badge art can replace the words later).
+- **Checks**: new `test_an_emote_may_repeat_but_still_counts_toward_the_limit`; emote unit tests (lounge model 47 passed); verify frontend + backend + multiplayer PASSED (`verify-0564de3152ac4b31bc76d62425e9cee5`: 748 unit, 9,383 backend, 526 multiplayer). Browser `lounge.spec.ts` with the new tray steps: first full run 22 passed, 2 skipped, 4 timed out on a busy machine (load about 6.5, 1.1 hours); rerun of those four: 3 passed and the chat test failed on phone because the badge covered the button; after moving it, the chat test passed on desktop and phone. Local phone screenshots of the open tray and a wave seen by a friend checked (scratch `shots/`).
+- **Cleanup**: temporary screenshot spec and Playwright output deleted. Local API on 8217 restarted once (same `LOUNGE_ACCESS=everyone`).
+- **Next**: B1 arrival moment, C1 picture picker, C6 table beacon; owner approval to migrate the shared database (`c3f1a9d2e4b6`) and preview.
+
 ## 2026-12-01 — House party: rematch by vote (C8) and the staged result (C7)
 
 - Owner claude-ec625a2d, task lounge-party-20261130. The owner said "Keep building first". **Local only: not pushed, not deployed. No new migration** (still `c3f1a9d2e4b6` pending on the shared database).

@@ -463,6 +463,72 @@
     border: 0;
     color: var(--color-sage);
   }
+  /* Emote bubbles read as an action ("waves"), not words. */
+  .lounge-bubble[data-emote] {
+    background: var(--color-sage-light);
+    color: var(--color-sage);
+    font-style: italic;
+    font-weight: 600;
+  }
+  /* The reactions tray: six emotes and four quick lines, one tap each, above the chat. */
+  .lounge-tray {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-panel);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-card);
+  }
+  .lounge-tray-emotes {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--space-1);
+  }
+  .lounge-tray-emote {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    min-height: 56px;
+    padding: var(--space-1) 2px;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 11px;
+    line-height: 1.15;
+    text-align: center;
+    cursor: pointer;
+  }
+  .lounge-tray-emote > svg {
+    color: var(--color-sage);
+  }
+  .lounge-tray-lines {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .lounge-tray-line {
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .lounge-tray-emote:hover,
+  .lounge-tray-line:hover {
+    background: var(--color-sage-light);
+  }
+  .lounge-tray-emote:focus-visible,
+  .lounge-tray-line:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 1px;
+  }
   .lounge-chat-error {
     margin: 0;
     padding: var(--space-2) var(--space-3);

@@ -72,6 +72,9 @@ MAX_BLOCKS = 500
 # and the newest 20 per instance kept for an hour as report context.
 SAY_LIMIT, SAY_WINDOW = 8, 20
 REPEAT_SECONDS = 60
+# The emote tray's fixed set (web `model/emotes.ts`): a bubble whose whole body is one of
+# these is an emote, and the same emote may repeat (waving twice is fine). Rate limits apply.
+EMOTES = frozenset({"/wave", "/cheer", "/laugh", "/clap", "/dance", "/toast"})
 BUFFER_SECONDS = 3600
 SAY_EVENT = "say"
 
@@ -275,7 +278,10 @@ class LoungeService:
             if self.repo.active_ban("zone", zone.id, actor.id, now):
                 raise self._refused(zone.id, "banned", BANNED)
             last = self.repo.last_message(ticket.topic, actor.id)
-            if last and now - last.sent_at < REPEAT_SECONDS and same(last.body, data.body):
+            if (
+                last and now - last.sent_at < REPEAT_SECONDS and same(last.body, data.body)
+                and data.body.lower() not in EMOTES
+            ):
                 raise HTTPException(409, "You just said that.")
             message = LoungeMessage(
                 id=str(uuid4()), topic=ticket.topic, user_id=actor.id, body=data.body,

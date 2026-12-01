@@ -63,6 +63,7 @@ import {
   spotAt,
   type Point,
 } from './model/layout';
+import { emoteHop } from './model/emotes';
 import { idle, joystickInput, joystickKnob } from './model/motion';
 import type { SceneSpec } from './model/scene-spec';
 import type { LoungeWorld } from './lounge-world';
@@ -694,7 +695,10 @@ class SalonRenderer {
       if (cell < 0) continue;
       this.order.push({ id: person.id, x: person.x, z: person.z, self: person.self });
       const settle = person.self && now < this.glowUntil ? 1 - (this.glowUntil - now) / 400 : 1;
-      const lift = STAND + person.bob + (MEDALLION_PLANE * closeScale) / 2 * Math.cos(MEDALLION_LEAN) - (settle < 1 ? (1 - settle) * 0.08 : 0);
+      // An emote (wave, cheer…) makes the person hop twice; nothing with reduced motion.
+      const emote = this.props.world.bubbles.get(person.id);
+      const hop = emote?.emote ? emoteHop(now - emote.at, reducedMotion) : 0;
+      const lift = STAND + person.bob + hop + (MEDALLION_PLANE * closeScale) / 2 * Math.cos(MEDALLION_LEAN) - (settle < 1 ? (1 - settle) * 0.08 : 0);
       helper.position.set(person.x, lift, person.z);
       // Lean back toward the camera, turned with the view, then lean into turns.
       const life = idle(person.id, now / 1000, person.seated, reducedMotion);
@@ -908,6 +912,7 @@ class SalonRenderer {
       const bubble = world.bubbles.get(id);
       const show = Boolean(place && bubble && bubble.until > now && shownBubbles.has(`bubble:${id}`));
       if (show && element.textContent !== bubble!.text) element.textContent = bubble!.text;
+      if (show && element.hasAttribute('data-emote') !== bubble!.emote) element.toggleAttribute('data-emote', bubble!.emote);
       write(`bubble:${id}`, element, place?.x ?? 0, (place?.top ?? 0) - 4, show, 300, 'bottom');
     }
     overlay.clusters.forEach((element, index) => {

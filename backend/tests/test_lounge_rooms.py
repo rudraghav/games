@@ -466,6 +466,19 @@ def test_say_rules(client, flag):
     assert say(client, visitor(client, "Late"), "hi").status_code == 403
 
 
+def test_an_emote_may_repeat_but_still_counts_toward_the_limit(client, flag):
+    ada = visitor(client, "Ada")
+    entered(client, ada)
+    # The emote tray's fixed set: waving twice in a row is fine.
+    assert say(client, ada, "/wave").status_code == 200
+    assert say(client, ada, "/wave").status_code == 200
+    # Anything else that looks like a command is ordinary chat and keeps the repeat rule.
+    assert say(client, ada, "/shout").status_code == 200
+    assert say(client, ada, "/shout").status_code == 409
+    codes = [say(client, ada, "/cheer").status_code for _ in range(8)]
+    assert 429 in codes
+
+
 def test_say_broadcasts_to_each_inbox_where_realtime_exists(client, flag, unlimited, monkeypatch):
     sent: list[tuple[list[str], str, dict]] = []
     monkeypatch.setattr("app.lounge.repository.LoungeRepository.realtime", lambda self: True)

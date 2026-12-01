@@ -216,6 +216,19 @@ test('two people see each other move; bubbles reach only those near; a block hid
   await ben.page.getByLabel('Say something to people near you').fill('Anyone for Uno?');
   await ben.page.getByRole('button', { name: 'Say it' }).click();
   await expect.poll(() => world<string | null>(ada, `lounge.world.bubbles.get(${JSON.stringify(ben.id)})?.text ?? null`)).toBe('Anyone for Uno?');
+  // The reactions tray: Ben waves twice (an emote may repeat) and Ada sees "waves" with a hop.
+  for (let wave = 0; wave < 2; wave++) {
+    await ben.page.getByRole('button', { name: 'Reactions and quick lines' }).click();
+    await ben.page.getByRole('group', { name: 'Reactions and quick lines' }).getByRole('button', { name: 'Wave' }).click();
+    await expect(ben.page.getByRole('group', { name: 'Reactions and quick lines' })).toHaveCount(0);
+  }
+  await expect.poll(() => world<string | null>(ada, `lounge.world.bubbles.get(${JSON.stringify(ben.id)})?.text ?? null`)).toBe('waves');
+  expect(await world<boolean>(ada, `lounge.world.bubbles.get(${JSON.stringify(ben.id)}).emote`)).toBe(true);
+  await expect(ben.page.locator('.lounge-chat-error')).toHaveCount(0);
+  // A quick line is ordinary chat in one tap.
+  await ben.page.getByRole('button', { name: 'Reactions and quick lines' }).click();
+  await ben.page.getByRole('button', { name: 'Deal me in' }).click();
+  await expect.poll(() => world<string | null>(ada, `lounge.world.bubbles.get(${JSON.stringify(ben.id)})?.text ?? null`)).toBe('Deal me in');
   // Far: Ben walks across the room and says something else; Ada never shows it.
   await ben.page.evaluate(() => (window as unknown as { __lounge: { world: { walkTo: (p: Point, i: boolean) => void } } }).__lounge.world.walkTo({ x: -15.5, z: 9 }, true));
   await expect.poll(async () => (await world<Point>(ada, `lounge.world.peers.get(${JSON.stringify(ben.id)}).track.latest`)).x, { timeout: 15000 }).toBeLessThan(-10);

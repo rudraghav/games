@@ -3,7 +3,26 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, DoorOpen, LayoutList, Map as MapIcon, Maximize, Minus, Plus, Send, Settings, Zap } from 'lucide-react';
+import {
+  ArrowLeft,
+  DoorOpen,
+  Hand,
+  Laugh,
+  LayoutList,
+  Map as MapIcon,
+  Maximize,
+  Minus,
+  Music,
+  PartyPopper,
+  Plus,
+  Send,
+  Settings,
+  Smile,
+  Sparkles,
+  Wine,
+  Zap,
+  type LucideIcon,
+} from 'lucide-react';
 import { loungeApi } from './lounge-api';
 import { games as catalogue } from '@games/api-client/catalog';
 import { Avatar, Button, Modal } from '@games/ui';
@@ -30,6 +49,7 @@ import {
   type Insets,
   type ZoomLevel,
 } from './model/camera';
+import { EMOTES, QUICK_LINES, type Emote } from './model/emotes';
 import { HapticTrigger, canVibrate, click, defaultSettings, readSettings, saveSettings, type HapticSettings } from './model/haptics';
 import { nearestSpot, PERSON_DIAMETER, type Point } from './model/layout';
 import { banEnds, banMinutes, reportRequest } from './model/moderation';
@@ -84,6 +104,16 @@ function typingInto(target: EventTarget | null) {
   );
 }
 
+
+/** The emote tray's icons (the list itself is in `model/emotes.ts`). */
+const EMOTE_ICONS: Record<Emote['id'], LucideIcon> = {
+  wave: Hand,
+  cheer: PartyPopper,
+  laugh: Laugh,
+  clap: Sparkles,
+  dance: Music,
+  toast: Wine,
+};
 /** The games a zone plays, as start choices, in catalogue order. */
 function startChoices(ids: readonly string[]): StartChoice[] {
   const wanted = new Set(ids);
@@ -178,6 +208,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   const [minimapOpen, setMinimapOpen] = useState(() => window.innerWidth >= 900);
   const [draft, setDraft] = useState('');
   const [chatError, setChatError] = useState<string | null>(null);
+  const [tray, setTray] = useState(false);
   const [pending, setPending] = useState(false);
   const [level, setLevel] = useState<ZoomLevel>('room');
   const [toast, setToast] = useState<string | null>(null);
@@ -477,18 +508,28 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     scene.current = handle;
   }, []);
 
-  async function submitChat(event: FormEvent) {
-    event.preventDefault();
-    const body = draft.trim();
-    if (!body || !session.current) return;
+  /** Say something nearby: typed words, a quick line or an emote (`/wave`). */
+  async function say(body: string) {
+    if (!body || !session.current) return false;
     setChatError(null);
     try {
       const message = await session.current.say(body);
       world.said(message.body, performance.now());
-      setDraft('');
+      return true;
     } catch (error) {
       setChatError(error instanceof Error ? error.message : 'That didn’t send. Try again.');
+      return false;
     }
+  }
+
+  async function submitChat(event: FormEvent) {
+    event.preventDefault();
+    if (await say(draft.trim())) setDraft('');
+  }
+
+  async function sayFromTray(body: string) {
+    setTray(false);
+    await say(body);
   }
 
   async function toggleBlock(id: string) {
@@ -1043,6 +1084,41 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
               ))}
             </div>
           ) : null}
+          {tray ? (
+            <div
+              id="lounge-tray"
+              className="lounge-tray"
+              role="group"
+              aria-label="Reactions and quick lines"
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') setTray(false);
+              }}
+            >
+              <div className="lounge-tray-emotes">
+                {EMOTES.map((emote) => {
+                  const Icon = EMOTE_ICONS[emote.id];
+                  return (
+                    <button
+                      key={emote.id}
+                      type="button"
+                      className="lounge-tray-emote"
+                      onClick={() => void sayFromTray(emote.token)}
+                    >
+                      <Icon size={20} aria-hidden="true" />
+                      <span>{emote.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="lounge-tray-lines">
+                {QUICK_LINES.map((line) => (
+                  <button key={line} type="button" className="lounge-tray-line" onClick={() => void sayFromTray(line)}>
+                    {line}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
           <form className="lounge-chat" onSubmit={submitChat}>
             <label className="sr-only" htmlFor="lounge-chat-input">
               Say something to people near you
@@ -1058,6 +1134,16 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
               aria-describedby={chatError ? 'lounge-chat-error' : undefined}
               onChange={(event) => setDraft(event.target.value)}
             />
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Reactions and quick lines"
+              aria-expanded={tray}
+              aria-controls="lounge-tray"
+              onClick={() => setTray((open) => !open)}
+            >
+              <Smile size={18} aria-hidden="true" />
+            </button>
             <button type="submit" className="icon-button" aria-label="Say it" disabled={!draft.trim()}>
               <Send size={18} aria-hidden="true" />
             </button>

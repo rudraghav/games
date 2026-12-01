@@ -59,6 +59,7 @@ import { BODY_RADIUS, buildGrid, findPath, isFree, resolveMove } from './navigat
 import { PresenceThrottle, RemoteTrack, admitPosition, parseState, withinEarshot } from './presence';
 import { buildSceneSpec, cluster, depthOrder, groupLabel, tableLabel, type ListedRoom } from './scene-spec';
 import { clothFor, poolOpacity, tableLook } from './table-look';
+import { EMOTES, EMOTE_MS, QUICK_LINES, bubbleText, emoteHop, emoteOf } from './emotes';
 import { backoff, classifyRefusal, needsPeopleRefresh, renewDelay, visiblePeople } from './session-rules';
 import { listingControl, removalEffect } from '@/shared/lounge-access';
 
@@ -667,3 +668,25 @@ describe('idle life', () => {
   });
 });
 
+
+describe('emotes and quick lines', () => {
+  it('reads only the fixed tokens as emotes and shows their action', () => {
+    expect(emoteOf('/wave')?.action).toBe('waves');
+    expect(emoteOf(' /TOAST ')?.label).toBe('Raise a glass');
+    expect(emoteOf('/shout')).toBeNull();
+    expect(emoteOf('wave')).toBeNull();
+    expect(bubbleText('/clap')).toBe('claps');
+    expect(bubbleText('Deal me in')).toBe('Deal me in');
+  });
+  it('keeps the set small and matching the server', () => {
+    expect(EMOTES.map((emote) => emote.token)).toEqual(['/wave', '/cheer', '/laugh', '/clap', '/dance', '/toast']);
+    expect(QUICK_LINES.every((line) => line.length <= 40 && !line.startsWith('/'))).toBe(true);
+  });
+  it('hops twice and settles, and never under reduced motion', () => {
+    expect(emoteHop(EMOTE_MS / 4, false)).toBeGreaterThan(0.1);
+    expect(emoteHop(EMOTE_MS / 2, false)).toBeCloseTo(0, 5);
+    expect(emoteHop(EMOTE_MS, false)).toBe(0);
+    expect(emoteHop(-1, false)).toBe(0);
+    expect(emoteHop(EMOTE_MS / 4, true)).toBe(0);
+  });
+});
