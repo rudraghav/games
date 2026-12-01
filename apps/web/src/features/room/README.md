@@ -242,8 +242,13 @@ its saved moves read as plain sentences ("You added a name").
   shows the level ring, "N XP to level M", the streak when there is one and a
   "See rewards" link to `/rewards`. It states where the player stands now and
   compares nothing. Its box is the same height while loading, loaded or
-  unavailable, and it never disables or delays Ready, Start rematch or Play
-  again.
+  unavailable, and it never disables or delays Ready or Play again.
+- **Rematch by vote and the staged result (1 December 2026)**: a finished room's
+  `Lobby` shows the vote row (faces light up as players press **Play again**) above
+  one Play again button for everyone; the host also gets **New game, same table**. The
+  server starts the countdown on the last vote. `RoomResults` takes `selfId` for the
+  viewer's own line and plays its reveal once per match per tab (`sessionStorage`), with
+  final values on the server render and under reduced motion.
 - **Avatar frames**: each member carries `frame` (an id or null). `Lobby`,
   `Chat` and every table that draws a seat or an avatar (`PlayerStrip`,
   `OpponentPanel`, Deal, Skyjo, the casino tables, the party tables, Uno's

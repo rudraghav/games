@@ -276,8 +276,17 @@ Roulette and Slots start at `/games/[gameId]` with Play solo. Normal play opens 
 
 Creating a room or joining a seat marks you ready; **You're ready** (pressed) steps you back.
 The host's **Start game** shows "· 2 of 3 ready" while anyone has stepped back. After a match
-each player presses **I'm ready** again for the rematch, and a change of game or settings asks
-everyone again. In the lounge, **Join this table** (from a cushion, near a table or in the
+the rematch is a vote: everyone gets one **Play again** button, the row above it shows each
+player's face lighting up as they vote ("1 of 2 in · waiting for you"), and the last vote
+starts the shared 3-2-1 for everyone. **You're in** (pressed) takes the vote back. The host
+also gets **New game, same table** (the change-game sheet). A change of game or settings asks
+everyone again.
+
+**The result moment.** When a match ends, the results play once per match in that tab (not on
+a reload): the heading and the viewer's own line arrive ("You won!", "You're among the
+winners!" or "You came 2nd."), the rows arrive bottom-up so the winner lands last with a small
+spring, and scores count up for about a second. Only the winner's screen gets confetti. A tap
+skips it; with reduced motion everything shows at once. The final board stays below. In the lounge, **Join this table** (from a cushion, near a table or in the
 list) joins in one tap with the name you entered the salon with; the join dialog appears only
 when something needs explaining (no saved name, a full or closed room). At a full table in
 play, **Watch** is the main button instead.

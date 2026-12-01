@@ -156,9 +156,11 @@ test('room controls, turn notices and a natural result stay clear on narrow layo
     fullPage: true,
     mask: [page.locator('.invite-panel')],
   });
-  for (const actor of [page, friend])
-    await actor.getByRole('button', { name: 'I’m ready', exact: true }).click();
-  await page.getByRole('button', { name: 'Start rematch', exact: true }).click();
+  // Rematch by vote: one vote waits; the second starts the shared countdown.
+  await friend.getByRole('button', { name: 'Play again', exact: true }).click();
+  await expect(page.getByText(/^1 of 2 in · waiting for you$/)).toBeVisible();
+  await page.getByRole('button', { name: 'Play again', exact: true }).click();
+  await expect(friend.getByText('Starting in')).toBeVisible();
   await expect(page.locator('.turn-notice strong')).not.toHaveText('Round complete');
 });
 

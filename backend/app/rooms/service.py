@@ -628,6 +628,16 @@ class RoomService:
             member.ready, member.seen_at = ready, time.time()
             if not ready:
                 room.starting_at = None
+            elif room.status == "finished" and room.starting_at is None:
+                # Rematch by vote: "Play again" is this ready. When the last seated player
+                # votes, everyone's shared countdown starts without waiting for the host.
+                self.repo.flush()
+                try:
+                    self._startable(room)
+                except HTTPException:
+                    pass
+                else:
+                    room.starting_at = time.time() + COUNTDOWN_SECONDS
             room.revision += 1
             self.repo.flush()
             return room_view(self.repo, room, actor.id, self.cipher)

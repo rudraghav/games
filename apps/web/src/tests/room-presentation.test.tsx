@@ -103,6 +103,28 @@ describe('Authoritative room presentation', () => {
     expect(html).toContain('Out 1st · 29 cards');
     expect(html.indexOf('Out 1st')).toBeGreaterThan(html.indexOf('data-winner="true"'));
   });
+  it('tells each viewer their own place under the result, with final scores on first render', () => {
+    const finished = {
+      ...room.game!,
+      phase: 'finished',
+      winners: [other],
+      players: room.game!.players.map((player) => ({ ...player, score: player.id === other ? 40 : 12 })),
+    };
+    const show = (viewer: string) =>
+      renderToStaticMarkup(
+        <RoomResults
+          room={{ ...room, status: 'finished', game: finished }}
+          game={gameById('uno')}
+          selfId={viewer}
+        />,
+      );
+    expect(show(self)).toContain('You came 2nd.');
+    expect(show(other)).toContain('You won!');
+    // Nothing is held back before the reveal runs: the scores are already final.
+    expect(show(self)).toContain('40 ');
+    expect(show(self)).not.toContain('data-staged');
+    expect(show('watcher')).not.toContain('results-own');
+  });
   it('announces the winner from the viewer’s seat when the match ends', () => {
     const finished = { ...room.game!, phase: 'finished', winners: [self] };
     expect(turnState(finished, room, self).label).toBe('You win!');

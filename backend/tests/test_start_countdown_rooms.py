@@ -95,3 +95,29 @@ def test_a_lapsed_countdown_disappears(client):
     with sessions()() as session, session.begin():
         session.execute(update(Room).where(Room.id == room["id"]).values(starting_at=Room.starting_at - 10))
     assert "starts_in" not in client.get(path, headers=host).json()
+
+
+def test_a_rematch_starts_when_everyone_votes_to_play_again(client):
+    room, host = two_seat_room(client)
+    _, guest = join(client, room)
+    path = f"/v1/rooms/{room['id']}"
+    assert client.post(path + "/start", headers=host).status_code == 200
+    # The match ends (as a winning move would); starting reset everyone's ready.
+    with sessions()() as session, session.begin():
+        session.execute(update(Room).where(Room.id == room["id"]).values(status="finished"))
+    after = client.get(path, headers=host).json()
+    assert after["status"] == "finished" and not any(m["ready"] for m in after["members"])
+    # One vote is not enough.
+    voted = client.put(path + "/ready", headers=guest, json={"ready": True}).json()
+    assert "starts_in" not in voted
+    # The last vote starts everyone's countdown, with no extra press from the host.
+    last = client.put(path + "/ready", headers=host, json={"ready": True}).json()
+    assert 2.5 < last["starts_in"] <= 3
+    # Taking a vote back stops it.
+    back = client.put(path + "/ready", headers=guest, json={"ready": False}).json()
+    assert "starts_in" not in back
+    again = client.put(path + "/ready", headers=guest, json={"ready": True}).json()
+    assert again["starts_in"] > 2.5
+    # At zero the host's page starts the rematch as usual.
+    started = client.post(path + "/start", headers=host).json()
+    assert started["status"] == "playing" and "starts_in" not in started

@@ -62,8 +62,9 @@ for (const [game, count] of [
             .toBe(initial.match_version! + move + 1);
         }
         expect((await roomAs(page, id)).status).toBe('finished');
-        // Each player readies again for a rematch; until then the button counts who has.
-        await expect(page.getByRole('button', { name: /^Start rematch · 0 of 2 ready/ })).toBeVisible();
+        // A rematch is a vote: everyone gets Play again, and the lobby shows who is in.
+        await expect(page.getByRole('button', { name: 'Play again', exact: true })).toBeVisible();
+        await expect(page.getByText(/^0 of 2 in · waiting for/)).toBeVisible();
       } else if (game === 'Word Agents') {
         const active = Number(initial.game!.detail.active_team);
         const master = players[active];

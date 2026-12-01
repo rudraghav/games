@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Check, ArrowRight, Settings2, Bot } from 'lucide-react';
-import { Button, Seat } from '@games/ui';
+import { Avatar, Button, Seat } from '@games/ui';
 import type { BotLevel, Room } from '@games/api-client';
 import { gameById } from '@games/api-client/catalog';
 import { GameArt } from '@/shared/GameArt';
+import { nameList } from '@/games/shared/turn-state';
 import { BotSeat } from './BotSeat';
 import { InvitePanel } from './InvitePanel';
 import { StartCountdown } from './StartCountdown';
@@ -75,6 +76,59 @@ export function Lobby({
   // After a match the rematch controls come first, right under the results;
   // the seats and invite details follow for anyone who wants them.
   const rematch = room.status === 'finished';
+  // Rematch by vote: everyone gets one "Play again"; the last vote starts the shared
+  // countdown on the server, so nobody waits on the host to press Start.
+  const voters = seated.filter((member) => !member.isBot);
+  // "Waiting for you and Asha": the viewer first, then everyone else in seat order.
+  const waitingFor = voters
+    .filter((member) => !member.ready)
+    .sort((a, b) => Number(b.id === selfId) - Number(a.id === selfId));
+  const vote = (
+    <>
+      <div className="rematch-votes" aria-live="polite">
+        <ul aria-label="Who wants to play again">
+          {voters.map((member) => (
+            <li key={member.id} data-voted={member.ready || undefined}>
+              <Avatar name={member.name} seed={member.avatar} frame={member.frame} size="sm" />
+              {member.ready ? <Check size={12} aria-hidden="true" /> : null}
+            </li>
+          ))}
+        </ul>
+        <p className="small muted">
+          {waitingFor.length === 0
+            ? 'Everyone’s in.'
+            : `${voters.length - waitingFor.length} of ${voters.length} in · waiting for ${nameList(
+                waitingFor.map((member) => (member.id === selfId ? 'you' : member.name)),
+                3,
+              )}`}
+        </p>
+      </div>
+      <div className="lobby-start" role="group" aria-label="Play again">
+        <Button
+          variant={own?.ready ? 'secondary' : 'primary'}
+          pending={pending}
+          onClick={ready}
+          aria-pressed={own?.seated ? Boolean(own.ready) : undefined}
+        >
+          {own?.ready ? (
+            <>
+              <Check size={16} />
+              You’re in
+            </>
+          ) : own?.seated ? (
+            'Play again'
+          ) : (
+            'Take an open seat'
+          )}
+        </Button>
+        {host ? (
+          <Button variant="ghost" onClick={configure} disabled={pending}>
+            New game, same table
+          </Button>
+        ) : null}
+      </div>
+    </>
+  );
   const startControls = room.startsIn !== null ? (
     <StartCountdown
       startsIn={room.startsIn}
@@ -84,6 +138,8 @@ export function Lobby({
         if (host) countdownDone?.();
       }}
     />
+  ) : rematch && !solo ? (
+    vote
   ) : (
     <>
       <div className="lobby-start" role="group" aria-label="Get ready to play">
@@ -112,7 +168,7 @@ export function Lobby({
             onClick={start}
             disabled={!canStart || pending}
           >
-            {rematch ? 'Start rematch' : game.family === 'tarot' ? 'Open my deck' : 'Start game'}
+            {game.family === 'tarot' ? 'Open my deck' : 'Start game'}
             {!canStart && !solo && seated.length >= game.minPlayers ? ` · ${readyCount} of ${seated.length} ready` : null}
             <ArrowRight size={16} />
           </Button>

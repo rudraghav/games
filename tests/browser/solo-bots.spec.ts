@@ -402,11 +402,8 @@ test('one human plays every multiplayer game with the real bot driver', async ({
               .locator('strong'),
           ).toHaveText(game.name);
           await page.goto(`/rooms/${roomId}`);
-          await page.getByRole('button', { name: 'I’m ready', exact: true }).click();
-          await expect(
-            page.getByRole('button', { name: 'Start rematch', exact: true }),
-          ).toBeEnabled();
-          await page.getByRole('button', { name: 'Start rematch', exact: true }).click();
+          // Bots are always in, so the player's "Play again" vote starts the countdown.
+          await page.getByRole('button', { name: 'Play again', exact: true }).click();
           await expect
             .poll(async () => (await roomAs(page, roomId)).match_id !== finishedId)
             .toBe(true);

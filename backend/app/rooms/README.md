@@ -62,6 +62,16 @@ restarts it; a player stepping back (`ready: false`), a settings change or someo
 stops it. If the host's page never starts (it closed), `starts_in` disappears 5 seconds after
 zero and the lobby returns. Solo games, quick play and "Play with bots" start directly.
 
+## Rematch by vote (1 December 2026)
+
+After a match every seated player's `ready` is false again (bots stay ready). Each player's
+"Play again" is `PUT /rooms/{id}/ready` with `ready: true`. When that makes the room
+startable (everyone seated ready and connected, enough players), `ready` also starts the
+shared countdown, exactly as the host's `countdown` would: nobody waits for the host to press
+Start. Taking a vote back (`ready: false`) stops it. At zero the host's page calls `start` as
+for any countdown. Only finished rooms start on the last vote; a first match is still started
+by the host.
+
 ## Bots: count, names and level
 
 `CreateRoom.bot_seats`, when given, replaces the plain `bots` count: one bot per

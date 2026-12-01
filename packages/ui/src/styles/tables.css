@@ -434,6 +434,67 @@
     gap: 12px;
     flex-wrap: wrap;
   }
+  /* Rematch by vote: each player's face lights up when they press Play again. */
+  .rematch-votes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin: 0;
+  }
+  .rematch-votes + .lobby-start {
+    margin-top: var(--space-3);
+  }
+  .rematch-votes > ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .rematch-votes li {
+    position: relative;
+    border-radius: 50%;
+    opacity: 0.6;
+    filter: grayscale(0.7);
+    transition:
+      opacity 200ms ease,
+      filter 200ms ease;
+  }
+  .rematch-votes li[data-voted] {
+    opacity: 1;
+    filter: none;
+    box-shadow: 0 0 0 2px var(--color-sage);
+    animation: rematch-vote 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .rematch-votes li > svg {
+    position: absolute;
+    right: -3px;
+    bottom: -3px;
+    padding: 1px;
+    border-radius: 50%;
+    background: var(--color-sage);
+    color: var(--color-surface);
+  }
+  .rematch-votes > p {
+    margin: 0;
+  }
+  @keyframes rematch-vote {
+    from {
+      transform: scale(0.8);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rematch-votes li,
+    .rematch-votes li[data-voted] {
+      animation: none;
+      transition: none;
+    }
+  }
   .chat {
     padding: 22px 18px;
     display: flex;
@@ -972,6 +1033,93 @@
   .results h2 {
     margin-top: 10px;
     overflow-wrap: anywhere;
+  }
+  /* The staged result (about a second, once per match, a tap skips it). */
+  .results {
+    position: relative;
+  }
+  .results-own {
+    margin: 8px 0 0;
+    font-weight: 600;
+    color: var(--color-ink-muted);
+  }
+  .results-own[data-won] {
+    color: var(--color-sage);
+  }
+  .results[data-staged] {
+    cursor: pointer;
+  }
+  .results[data-staged] h2,
+  .results[data-staged] .results-own {
+    animation: results-arrive 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .results[data-staged] .results-own {
+    animation-delay: 120ms;
+  }
+  .results[data-staged] .scoreboard > div {
+    animation: results-arrive 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(min(var(--arrive, 0), 5) * 110ms + 160ms);
+  }
+  .results[data-staged] .scoreboard > div[data-winner='true'] {
+    animation-name: results-winner;
+    animation-duration: 480ms;
+  }
+  .results-confetti {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 0;
+    pointer-events: none;
+  }
+  .results-confetti > i {
+    position: absolute;
+    top: 0;
+    left: calc(8% + var(--i) * 6%);
+    width: 7px;
+    height: 11px;
+    border-radius: 2px;
+    background: var(--color-sage);
+    animation: results-confetti 900ms cubic-bezier(0.25, 0.6, 0.4, 1) both;
+    animation-delay: calc(var(--i) * 25ms);
+  }
+  .results-confetti > i:nth-child(3n + 1) {
+    background: #db654d;
+  }
+  .results-confetti > i:nth-child(3n + 2) {
+    background: #a78442;
+  }
+  @keyframes results-arrive {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes results-winner {
+    0% {
+      opacity: 0;
+      transform: scale(0.94);
+    }
+    60% {
+      opacity: 1;
+      transform: scale(1.03);
+    }
+  }
+  @keyframes results-confetti {
+    from {
+      opacity: 1;
+      transform: translateY(-6px) rotate(0deg);
+    }
+    to {
+      opacity: 0;
+      transform: translateY(150px) rotate(320deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .results[data-staged] * {
+      animation: none !important;
+    }
+    .results-confetti {
+      display: none;
+    }
   }
   .scoreboard {
     max-width: 420px;

@@ -1279,7 +1279,7 @@ test('real games earn XP and the first badge, unlock a frame to redeem and wear,
   );
   const results = (await page.getByRole('region', { name: 'Match results' }).boundingBox())!;
   const lineBox = (await line.boundingBox())!;
-  const ready = page.getByRole('button', { name: 'I’m ready', exact: true });
+  const ready = page.getByRole('button', { name: 'Play again', exact: true });
   expect(lineBox.y).toBeGreaterThanOrEqual(results.y + results.height - 1);
   expect((await ready.boundingBox())!.y).toBeGreaterThan(lineBox.y);
   await expect(ready).toBeEnabled();

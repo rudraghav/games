@@ -510,10 +510,8 @@ test('every game finishes at both seat limits, renders results, rematches and ke
             const restart = game.id === 'tarot' ? 'Draw a new spread' : 'Play again';
             await page.getByRole('button', { name: restart, exact: true }).first().click();
           } else {
-            await page.getByRole('button', { name: 'I’m ready', exact: true }).click();
-            const restart = page.getByRole('button', { name: 'Start rematch', exact: true });
-            await expect(restart).toBeEnabled();
-            await restart.click();
+            // Rematch by vote: the last "Play again" starts everyone's countdown.
+            await page.getByRole('button', { name: 'Play again', exact: true }).click();
           }
           await expect
             .poll(async () => (await roomAs(page, roomId!)).match_id !== finishedId)

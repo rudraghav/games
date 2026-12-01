@@ -779,7 +779,7 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
               ) : null}
               {resultsFirst ? (
                 <>
-                  <RoomResults room={room} game={game} />
+                  <RoomResults room={room} game={game} selfId={selfId} />
                   <ResultsProgress key={room.matchId} />
                   {lobby}
                   <h2 className="final-table-heading">Final table</h2>

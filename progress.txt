@@ -1,3 +1,13 @@
+## 2026-12-01 — House party: rematch by vote (C8) and the staged result (C7)
+
+- Owner claude-ec625a2d, task lounge-party-20261130. The owner said "Keep building first". **Local only: not pushed, not deployed. No new migration** (still `c3f1a9d2e4b6` pending on the shared database).
+- **C8 rematch by vote (every room)**: `rooms/service.py` `ready`: in a finished room, the vote that makes the room startable also starts the shared countdown (same rule as the host's `countdown`); taking a vote back stops it. Lobby: everyone gets one **Play again** (pressed: **You're in**), a row above it lights each voter's face ("1 of 2 in · waiting for you and Asha"), the host also gets **New game, same table**; the host's "Start rematch" button is gone. Docs: `backend/app/rooms/README.md`, `docs/APP_FLOW.md`, `apps/web/src/features/room/README.md`.
+- **C7 the result moment**: `RoomResults` takes `selfId` and adds the viewer's own line ("You won!", "You're among the winners!", "You came 2nd."; two-seat unscored games included); once per match per tab (`sessionStorage`) the rows arrive with the winner last, scores count up for 0.9 s, confetti only on the winner's screen; a tap skips; final values on the server render and with reduced motion.
+- **Tests**: new `test_a_rematch_starts_when_everyone_votes_to_play_again` (5 countdown tests pass); unit test for the viewer's place; browser rematch steps updated in fullmatches, solo-bots, room-layout, expansion, home-progress-rewards.
+- **Checks**: verify frontend + backend + multiplayer PASSED (`verify-91ff3cdc80ae46469d6550dd35dd5da1`: 745 unit, 9,383 backend, 525 multiplayer). Browser: room-layout + expansion 17 passed, 1 skipped; solo-bots + home-progress-rewards + flows 26 passed, 2 skipped. Local phone screenshots of the staged result, vote row and countdown checked (in scratch `shots/`).
+- **Cleanup**: the temporary screenshot spec was deleted; Playwright output folders deleted. Local API on 8217 restarted once (same `LOUNGE_ACCESS=everyone`).
+- **Next**: B2 emote tray and quick lines (started: `model/emotes.ts`, not in this commit), B1 arrival moment, C1 picture picker; the owner's approval to migrate the shared database and preview.
+
 ## 2026-12-01 — House party: shared start countdown, seat arrivals, lighter lounge images
 
 - Owner claude-ec625a2d, task lounge-party-20261130. The owner said "Keep building first". **Local only: not pushed, not deployed. New migration `c3f1a9d2e4b6` is applied locally only.**
