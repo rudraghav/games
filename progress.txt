@@ -1,3 +1,17 @@
+## 2026-12-01 — Phases 1–2 QA on preview closed; house-party plan; wave A started (table states)
+
+- Owner claude-ec625a2d, task lounge-party-20261130. The owner asked for research (references, connectors, YouTube/X, repos) and a plan with Codex to make the lounge a house party with games, where games are fun from finding to joining. **Local only: not pushed, not deployed.**
+- **Phases 1–2 QA on the protected preview (with Codex)**: all five checks PASS (Codex's summary). Claude ran an independent guest player (desktop) and watcher (390 px) in Playwright Chromium with the Vercel token sent only to the preview: the guest sat at t6, joined the owner's two-seat Uno table, readied, and played a card on its turn (value withheld); the watcher's Watch opened 4 s after the start with no hand or controls; after the owner switched watching off at 10:24:54.312 UTC the watcher was told by 10:24:56. Both were stopped at 10:26:26 (the guest stays in that room, disconnected, until the host closes it). Log: `docs/evidence/lounge-party-phase-1-2/README.md`.
+- **Research and plan**: three research passes (social spaces, game lobbies, art and 3D; Mobbin screens included; YouTube and X could not be reached by search, so Codex covers them in a browser) and Claude's own look at the lounge → `docs/LOUNGE_HOUSE_PARTY.md`: wave A (the room feels alive and readable), B (things to do when nobody plays), C (finding, starting and joining are fun), D (groups, friends, host kit, voice). Work split: Claude code; Codex art (brief and sizes in the plan), real-device tests, video references. Shared log: `docs/evidence/lounge-house-party-wave-a/README.md`. Owner decisions listed in the plan.
+- **Built (local)**:
+  - A2 table states with Codex's phase-1 art (copied into `apps/web/public/lounge/`: three cloths and cards-in-play, 197 KB): `model/table-look.ts` (pure), `table-dressing.ts` (cloth, cards, light pool; the tray steps aside in play). Results card not used yet (needs a "just finished" state).
+  - A1 start: far-zoom people are light discs with a dark rim.
+  - Fixes: a full table shows no open-seat rings and no "Join this table · 2 of 2"; Watch is the main button there, also from a cushion.
+  - Watch page (QA findings): body padding (heading margin), one player list on phones when the table draws its own strip, and the watching-off message grouped under its heading (also fixes the big screen's state page).
+- **Checks**: lounge model tests 42 passed; `lounge.spec.ts` 26 passed, 2 skipped (as before), desktop and phone; verify frontend PASSED (`verify-7f465092435246f39a5ebc1aa4c61b94`; lounge JS 162 KB of 260 KB; textures 841 KB of 1,024 KB; route first loads within baseline allowances). Local screenshots at 390 and 1440 px of free, waiting and playing tables, the watch page and the watching-off page.
+- **Cleanup**: deleted the QA driver, its token file and screenshots, and the local screenshot scripts. Codex's untracked files (`design/lounge-assets/phase-1/`, its evidence JPGs) and uncommitted progress notes are left for Codex.
+- **Next**: owner decisions in the plan; Codex paints wave A art (cushion lips, table rim, light map, walls, doorway, steam); Claude continues A1/A6/A7/A8, then C2–C5.
+
 ## 2026-12-01 — Lounge party phases 1–2 on a protected preview; shared database migrated
 
 - Owner claude-ec625a2d, task lounge-party-20261130. The owner said "Yes, preview it" (migrate the shared database and deploy a protected preview for Codex). **Pushed and on preview; not released to production.**

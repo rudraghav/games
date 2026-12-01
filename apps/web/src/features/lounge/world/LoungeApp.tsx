@@ -676,21 +676,26 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
       ? { label: 'Sign in to start a game here', action: 'sign-in' }
       : { label: 'Start a game here', action: 'start' }
     : null;
-  const watchable = nearRoom && nearRoom.status === 'playing' && nearRoom.watchable !== false && state.nearSpot !== state.seatedSpot ? nearRoom : null;
+  const hasPlace = (room: ListedRoom) => room.seatsTaken < room.seatsTotal;
+  const canWatch = (room: ListedRoom | null) => Boolean(room && room.status === 'playing' && room.watchable !== false);
+  const watchable = canWatch(nearRoom) && state.nearSpot !== state.seatedSpot ? nearRoom : null;
   type Chip = { label: string; action: ChipAction; primary?: boolean; pressed?: boolean };
   const chips: Chip[] = [];
   if (!selection) {
     if (state.seated) {
       if (yourTable(seatedRoom)) chips.push({ label: 'Back to your game', action: 'game', primary: true });
-      else if (seatedRoom)
+      else if (seatedRoom && hasPlace(seatedRoom))
         chips.push({ label: `Join this table · ${seatedRoom.seatsTaken} of ${seatedRoom.seatsTotal}`, action: 'join-seated', primary: true });
+      // A full table in play: watch it from your cushion instead.
+      else if (seatedRoom && canWatch(seatedRoom)) chips.push({ label: 'Watch', action: 'watch', primary: true });
       if (startChip) chips.push({ ...startChip, primary: true });
       chips.push({ label: 'Stand up', action: 'stand', primary: !seatedRoom && !startChip });
     } else if (nearRoom && state.nearSpot) {
       if (yourTable(nearRoom)) chips.push({ label: 'Back to your game', action: 'game', primary: true });
-      else chips.push({ label: `Join this table · ${nearRoom.seatsTaken} of ${nearRoom.seatsTotal}`, action: 'join-near', primary: true });
+      else if (hasPlace(nearRoom))
+        chips.push({ label: `Join this table · ${nearRoom.seatsTaken} of ${nearRoom.seatsTotal}`, action: 'join-near', primary: true });
       chips.push({ label: 'Sit', action: 'sit' });
-      if (watchable) chips.push({ label: 'Watch', action: 'watch' });
+      if (watchable) chips.push({ label: 'Watch', action: 'watch', primary: !hasPlace(nearRoom) });
       if (nearPerson) chips.push({ label: `Say hi to ${nearPerson.name}`, action: 'say-hi' });
     } else if (nearPerson) {
       const muted = world.muted.has(nearPerson.id);
@@ -714,7 +719,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
       setStartState({ pending: false, error: null });
       setStartAt(emptySpot);
     } else if (action === 'sign-in') router.push(`/sign-in?next=${encodeURIComponent('/lounge')}`);
-    else if (action === 'watch' && state.nearSpot) router.push(`/lounge/watch/${state.nearSpot}`);
+    else if (action === 'watch' && (state.nearSpot ?? state.seatedSpot)) router.push(`/lounge/watch/${state.nearSpot ?? state.seatedSpot}`);
     else if (action === 'sit' && state.nearSpot) world.approach(state.nearSpot, reducedMotion);
     else if (action === 'say-hi') sayHi();
     else if (action === 'view' && nearPerson) setSelection({ kind: 'person', id: nearPerson.id });

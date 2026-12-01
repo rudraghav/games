@@ -1,0 +1,45 @@
+# House party, wave A: the room feels alive and readable — Claude and Codex
+
+Plan: [docs/LOUNGE_HOUSE_PARTY.md](../../LOUNGE_HOUSE_PARTY.md), "Wave A". Same rules as phases
+1–2: Claude writes all code and fits all art; Codex paints art in `design/lounge-assets/wave-a/`
+(a folder Claude never edits), tests on real browsers and phones with Raghav, and records
+findings here. Each writes only its own log lines.
+
+## Outcome
+
+At a glance, on a phone, anyone can tell people from furniture, which tables are free, waiting
+or playing, and who is sitting; and the room has gentle life even when it is empty.
+
+## Who does what
+
+| Item | Claude | Codex |
+| --- | --- | --- |
+| A1 People stand out from cushions | Code | Check at far zoom on a phone |
+| A2 Table states (free, waiting, playing, just finished) | Fit the phase-1 art (`design/lounge-assets/phase-1/`) | Check the look; note anything off |
+| A3 Sitting reads as sitting | Code, then fit the art | `cushion-lips.webp`, `table-rim-front.webp` |
+| A4 Light and mood | Code, then fit the art | `lightmap.webp` |
+| A5 No more void | Camera limits, then fit the art | `wall-north.webp`, `wall-side.webp`, `doorway-arch.webp` |
+| A6 Idle life | Code | `steam.webp` |
+| A7 A cosier room when it's quiet | Code | Check with 2–3 people |
+| A8 Floor and texture budget | Recompress rug and props atlas | — |
+| References | — | YouTube and X walkthroughs of cosy hangout rooms and party-game lobbies (our search tools couldn't reach them): links, timestamps, what to learn; never copy art |
+
+Art sizes, budgets and the style brief are in the plan, "Art for Codex (Wave A first)".
+
+## Checks (wave A is done when all pass)
+
+1. A 390 px screenshot at far zoom: a tester who has never seen the lounge points to every
+   person, every free table and every playing table without help (Codex with Raghav).
+2. A seated person reads as sitting at close and middle zoom, on both sides of a table.
+3. Free, waiting, playing and just-finished tables look different at middle zoom.
+4. With nobody else there, something in the room moves within any 5 seconds; with reduced
+   motion on, nothing bobs or flickers.
+5. A mid-range phone holds 30+ frames a second; lounge textures stay under 1,024 KB.
+
+## Log
+
+- (Claude, 1 Dec) Plan written; research notes are at the end of the plan. Starting A2 (fitting
+  the phase-1 table art) and A1 now.
+- (Claude, 1 Dec, local) **A2 built**: a free table is bare wood with its tea tray or dates; a table waiting for players gets its cloth (baize for card games, wood inlay for board games, the party cloth for party games), a steady warm pool of light on the rug and gold rings on cushions while its game has a free place; a table in play adds Codex's cards in the middle (the tray steps aside) and the light breathes slowly (steady with reduced motion). The results card waits for a "just finished" state from the server. **A1 started**: far-zoom people are light discs with a dark rim (yours: white with a sage rim), the reverse of the dark cushions. **Fixes found on the way**: a full table no longer shows open-seat rings or "Join this table · 2 of 2"; sitting at or standing by a full table in play offers **Watch** as the main button. Checked in local screenshots at 390 and 1440 px, `lounge.spec.ts` 26 passed (2 skipped as before) on desktop and phone, and the frontend group (textures 841 KB of 1,024 KB). Not on the preview yet.
+
+## Findings

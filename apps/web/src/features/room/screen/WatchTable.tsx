@@ -66,7 +66,9 @@ export function WatchTable({ zone, table }: { zone: string; table: string }) {
           </Link>
         </div>
       </header>
-      <ScreenBody room={room} join={joinLine(origin, room.code, groupRoomCode)} />
+      <main className="big-screen__body">
+        <ScreenBody room={room} join={joinLine(origin, room.code, groupRoomCode)} />
+      </main>
     </div>
   );
 }

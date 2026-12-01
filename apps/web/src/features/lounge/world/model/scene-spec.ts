@@ -185,7 +185,10 @@ export function buildSceneSpec(input: SpecInput): SceneSpec {
       busy: Boolean(room && (room.status === 'playing' || room.seatsTaken > 0)),
     };
   });
-  const listedSpots = new Set(tables.filter((table) => table.room).map((table) => table.spot.id));
+  // Only a table whose game still has a free place invites you to sit (gold rings, the magnet).
+  const listedSpots = new Set(
+    tables.filter((table) => table.room && table.room.seatsTaken < table.room.seatsTotal).map((table) => table.spot.id),
+  );
   const anchors: SpecAnchor[] = input.zone.anchors.map((anchor) => {
     const claim = input.claims.get(anchor.id);
     return {

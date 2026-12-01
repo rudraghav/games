@@ -39,7 +39,7 @@ export function GenericScreen({ room, match }: { room: Room; match: Match }) {
   const scoreLabel = game && game.scoreOrder !== 'none' ? game.scoreLabel : null;
   const finished = match.phase === 'finished';
   return (
-    <div className="screen-generic">
+    <div className="screen-generic" data-table={Table ? '' : undefined}>
       <section className="screen-generic__status" aria-live="polite">
         <h1 className="screen-turn">{turn.label}</h1>
         {last ? <p className="screen-answer">Last move: {last}</p> : null}

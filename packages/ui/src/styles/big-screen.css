@@ -18,6 +18,8 @@
     overflow-x: clip;
   }
   .big-screen--state {
+    /* Every line in one centred group: no stretching row between the heading and the reason. */
+    grid-template-rows: none;
     place-content: center;
     justify-items: center;
     gap: var(--space-4);
@@ -570,6 +572,14 @@
   }
   .screen-generic__status .screen-answer {
     margin-top: var(--space-3);
+  }
+  /* On a phone, a table that draws its own player strip (names, card counts, who's next)
+     says it all; the big player cards above it would list everyone twice. Tables without a
+     strip (casino, Deal, Skyjo…) keep the cards. */
+  @media (max-width: 720px) {
+    .screen-generic[data-table]:has(.player-strip-rail) > .screen-seats {
+      display: none;
+    }
   }
   .screen-table {
     min-width: 0;

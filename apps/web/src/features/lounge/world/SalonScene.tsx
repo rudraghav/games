@@ -12,6 +12,7 @@ import {
   DirectionalLight,
   DoubleSide,
   Group,
+  Matrix4,
   InstancedBufferAttribute,
   InstancedMesh,
   LinearSRGBColorSpace,
@@ -65,6 +66,7 @@ import {
 import { joystickInput, joystickKnob } from './model/motion';
 import type { SceneSpec } from './model/scene-spec';
 import type { LoungeWorld } from './lounge-world';
+import { TableDressing } from './table-dressing';
 import { CLUSTER_POOL, type OverlayRegistry } from './overlay';
 
 const ART = '/lounge';
@@ -198,13 +200,15 @@ function loadTexture(loader: TextureLoader, name: string) {
 /** Everything static: floor, walls, doorway, rugs, tables, diwans, cushions, props, lamps. */
 async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
   const loader = new TextureLoader();
-  const [floor, rug, runner, straight, corner, props, teak] = await Promise.all(
-    ['floor-teak.webp', 'rug.webp', 'runner.webp', 'diwan-straight.webp', 'diwan-corner.webp', 'props-atlas.webp', 'teak-side.webp'].map(
-      (name) => loadTexture(loader, name),
-    ),
+  const [floor, rug, runner, straight, corner, props, teak, clothCards, clothBoard, clothParty, cardsInPlay] = await Promise.all(
+    [
+      'floor-teak.webp', 'rug.webp', 'runner.webp', 'diwan-straight.webp', 'diwan-corner.webp', 'props-atlas.webp', 'teak-side.webp',
+      'cloth-cards.webp', 'cloth-board.webp', 'cloth-party.webp', 'cards-in-play.webp',
+    ].map((name) => loadTexture(loader, name)),
   );
+  const textures = [floor, rug, runner, straight, corner, props, teak, clothCards, clothBoard, clothParty, cardsInPlay];
   const anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-  for (const texture of [floor, rug, runner, straight, corner, props, teak]) texture.anisotropy = anisotropy;
+  for (const texture of textures) texture.anisotropy = anisotropy;
   const { zone } = world;
   const room = new Group();
   const width = zone.bounds.maxX - zone.bounds.minX;
@@ -306,6 +310,16 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
     (cells.array as Float32Array)[index] = propCell[prop.kind];
   });
   cells.needsUpdate = true;
+  // Each table's tea tray or dates, which step aside while cards are out.
+  const hidden = new Matrix4().makeScale(0, 0, 0);
+  const centres = new Map(
+    zone.spots.map((spot) => {
+      const index = zone.props.findIndex((prop) => (prop.kind === 'tray' || prop.kind === 'dates') && prop.x === spot.x && prop.z === spot.z);
+      const matrix = new Matrix4();
+      if (index >= 0) propMesh.getMatrixAt(index, matrix);
+      return [spot.id, { index, matrix }] as const;
+    }),
+  );
 
   // Walls with height on three sides; the near (south) wall is a low rim so it never hides
   // the room from this camera. The east wall has a doorway with depth and warm light.
@@ -369,7 +383,19 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
     sprite.renderOrder = 8;
     room.add(sprite);
   }
-  room.add(decals, rugs, tables, diwanBoxes, seatTop(straight, 'straight'), seatTop(corner, 'corner'), puffs, propMesh);
+  const tableSize = zone.props.find((prop) => prop.kind === 'table')?.size ?? TABLE_RADIUS * 2.15;
+  const dressing = new TableDressing(
+    zone.spots,
+    { cloths: { cards: clothCards, board: clothBoard, party: clothParty }, cards: cardsInPlay, glow },
+    { table: tableSize, height: TABLE_HEIGHT, rug: zone.rugSize },
+    (spot, shown) => {
+      const centre = centres.get(spot);
+      if (!centre || centre.index < 0) return;
+      propMesh.setMatrixAt(centre.index, shown ? centre.matrix : hidden);
+      propMesh.instanceMatrix.needsUpdate = true;
+    },
+  );
+  room.add(decals, rugs, tables, diwanBoxes, seatTop(straight, 'straight'), seatTop(corner, 'corner'), puffs, propMesh, dressing.group);
   for (const mesh of [decals, rugs, tables, diwanBoxes, puffs, propMesh]) {
     mesh.frustumCulled = false;
     mesh.instanceMatrix.needsUpdate = true;
@@ -378,10 +404,12 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
   return {
     room,
     setNearSide,
+    dressing,
     textureBytes: 0,
     dispose() {
       for (const item of disposables) item.dispose();
-      for (const texture of [floor, rug, runner, straight, corner, props, teak]) texture.dispose();
+      dressing.dispose();
+      for (const texture of textures) texture.dispose();
     },
   };
 }
@@ -407,6 +435,8 @@ class SalonRenderer {
   private readonly bases: InstancedMesh;
   private readonly shadows: InstancedMesh;
   private readonly dots: InstancedMesh;
+  /** A dark rim under each far-zoom dot, so people never read as cushions. */
+  private readonly dotRims: InstancedMesh;
   private readonly rings: InstancedMesh;
   private readonly pathDots: InstancedMesh;
   private readonly selfRing: Mesh;
@@ -464,12 +494,13 @@ class SalonRenderer {
     const shadowTexture = gradient(64, [[0, 'rgba(20,10,4,0.6)'], [1, 'rgba(20,10,4,0)']]);
     this.shadows = new InstancedMesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false }), ATLAS_CELLS);
     this.dots = new InstancedMesh(new CircleGeometry(0.42, 20), new MeshBasicMaterial({ transparent: true }), ATLAS_CELLS);
+    this.dotRims = new InstancedMesh(new CircleGeometry(0.52, 20), new MeshBasicMaterial({ transparent: true }), ATLAS_CELLS);
     this.rings = new InstancedMesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: ringTexture('#e7c27a'), transparent: true, depthWrite: false }), 96);
     this.pathDots = new InstancedMesh(new CircleGeometry(0.07, 10), new MeshBasicMaterial({ color: new Color('#fffcf7'), transparent: true, opacity: 0.85, depthWrite: false }), 120);
     this.selfRing = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: ringTexture('#4d6550'), transparent: true, depthWrite: false }));
     this.selfRing.rotation.x = -Math.PI / 2;
     this.selfRing.scale.set(1.2, 1.2, 1);
-    for (const mesh of [this.people, this.bases, this.shadows, this.dots, this.rings, this.pathDots]) {
+    for (const mesh of [this.people, this.bases, this.shadows, this.dots, this.dotRims, this.rings, this.pathDots]) {
       mesh.frustumCulled = false;
       mesh.count = 0;
     }
@@ -477,7 +508,9 @@ class SalonRenderer {
     this.rings.renderOrder = 5;
     this.pathDots.renderOrder = 5;
     this.selfRing.renderOrder = 5;
-    this.scene.add(this.shadows, this.rings, this.pathDots, this.selfRing, this.bases, this.people, this.dots);
+    this.dotRims.renderOrder = 6;
+    this.dots.renderOrder = 7;
+    this.scene.add(this.shadows, this.rings, this.pathDots, this.selfRing, this.bases, this.people, this.dotRims, this.dots);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(host);
@@ -618,6 +651,7 @@ class SalonRenderer {
     this.lastSpec = spec;
     this.drawPeople(spec, now);
     this.drawAnchors(spec, now);
+    this.room?.dressing.update(spec.tables, now, reducedMotion);
     this.drawPath(spec, now);
     this.renderer.render(this.scene, this.camera);
     this.drawOverlay(spec, now);
@@ -676,8 +710,12 @@ class SalonRenderer {
       this.bases.setMatrixAt(count, helper.matrix);
       placeFlat(this.shadows, count, person.x, 0.014, person.z + 0.05, 1.1, 0.9, 0);
       if (far < 1 && !person.clustered) {
+        // A light disc with a dark rim: the reverse of a cushion (dark, saturated), so people
+        // read as people at a glance. Yours has a sage rim and a white middle.
+        placeFlat(this.dotRims, dots, person.x, 0.028, person.z, 1, 1, 0);
+        this.dotRims.setColorAt(dots, new Color(person.self ? '#4d6550' : '#2a1a10'));
         placeFlat(this.dots, dots, person.x, 0.03, person.z, 1, 1, 0);
-        this.dots.setColorAt(dots, new Color(person.self ? '#4d6550' : palette[person.avatar % 4][1]));
+        this.dots.setColorAt(dots, new Color(person.self ? '#fffcf7' : palette[person.avatar % 4][0]));
         dots += 1;
       }
       count += 1;
@@ -690,9 +728,12 @@ class SalonRenderer {
     this.bases.count = far > 0.02 ? count : 0;
     this.shadows.count = count;
     this.dots.count = dots;
+    this.dotRims.count = dots;
     (this.dots.material as MeshBasicMaterial).opacity = 1 - far;
-    for (const mesh of [this.people, this.bases, this.shadows, this.dots]) mesh.instanceMatrix.needsUpdate = true;
+    (this.dotRims.material as MeshBasicMaterial).opacity = 1 - far;
+    for (const mesh of [this.people, this.bases, this.shadows, this.dots, this.dotRims]) mesh.instanceMatrix.needsUpdate = true;
     if (this.dots.instanceColor) this.dots.instanceColor.needsUpdate = true;
+    if (this.dotRims.instanceColor) this.dotRims.instanceColor.needsUpdate = true;
     this.people.geometry.getAttribute('cell').needsUpdate = true;
     this.people.geometry.getAttribute('fade').needsUpdate = true;
     const self = spec.people.find((person) => person.self);
@@ -712,7 +753,8 @@ class SalonRenderer {
       if (!(entry.mine || entry.open) || count >= 96) continue;
       const size = entry.mine ? (glowing ? 1.35 + (this.glowUntil - now) / 1000 : 1.3) : 1.1;
       placeFlat(this.rings, count, entry.anchor.x, 0.3, entry.anchor.z, size, size, 0);
-      this.rings.setColorAt(count, new Color(entry.mine ? '#ffffff' : '#8f8a7e'));
+      // Yours glows; a free seat at a waiting table is warm gold, an invitation to sit.
+      this.rings.setColorAt(count, new Color(entry.mine ? '#ffffff' : '#f6e3b0'));
       count += 1;
     }
     this.rings.count = spec.level === 'far' ? 0 : count;
@@ -972,7 +1014,7 @@ class SalonRenderer {
     cancelAnimationFrame(this.frameId);
     this.resizeObserver.disconnect();
     this.room?.dispose();
-    for (const mesh of [this.people, this.bases, this.shadows, this.dots, this.rings, this.pathDots, this.selfRing]) {
+    for (const mesh of [this.people, this.bases, this.shadows, this.dots, this.dotRims, this.rings, this.pathDots, this.selfRing]) {
       mesh.geometry.dispose();
       const material = mesh.material as Material & { map?: Texture | null };
       material.map?.dispose();

@@ -4,6 +4,10 @@ Status: **proposal, 30 November 2026.** Nothing here is built. The owner asked f
 before any building starts. Each phase below ends in something people can use, and each
 needs the owner's go-ahead before it starts.
 
+**Update, 1 December 2026:** phases 1–2 are built and on a protected preview (see "Build
+record" below). Phases 3–5 are reshaped by [LOUNGE_HOUSE_PARTY.md](LOUNGE_HOUSE_PARTY.md), the
+house-party experience plan (looks, things to do when nobody plays, and a fun game flow).
+
 ## What we want
 
 The lounge should feel like a party, not a lobby. You walk in and see people. You drift to a

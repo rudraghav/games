@@ -57,6 +57,7 @@ import {
 import { BODY_RADIUS, buildGrid, findPath, isFree, resolveMove } from './navigation';
 import { PresenceThrottle, RemoteTrack, admitPosition, parseState, withinEarshot } from './presence';
 import { buildSceneSpec, cluster, depthOrder, groupLabel, tableLabel, type ListedRoom } from './scene-spec';
+import { clothFor, poolOpacity, tableLook } from './table-look';
 import { backoff, classifyRefusal, needsPeopleRefresh, renewDelay, visiblePeople } from './session-rules';
 import { listingControl, removalEffect } from '@/shared/lounge-access';
 
@@ -616,3 +617,35 @@ describe('layout faults: views, labels and the far level', () => {
     expect(free.has('circle:ada')).toBe(false); // Obstacles are not labels.
   });
 });
+
+describe('table look', () => {
+  const room = (status: 'open' | 'playing'): ListedRoom => ({
+    code: 'ABC123', name: 'Game night', gameId: 'uno', gameName: 'Uno', seatsTaken: 1, seatsTotal: 2, status, hostName: 'Host',
+  });
+
+  it('is free without a room, waiting while open, playing in a game', () => {
+    expect(tableLook(null)).toBe('free');
+    expect(tableLook(room('open'))).toBe('waiting');
+    expect(tableLook(room('playing'))).toBe('playing');
+  });
+
+  it('dresses board games in wood, party games in a bright cloth, everything else in baize', () => {
+    expect(clothFor('board')).toBe('board');
+    expect(clothFor('azul')).toBe('board');
+    expect(clothFor('party')).toBe('party');
+    expect(clothFor('quiz')).toBe('party');
+    expect(clothFor('shedding')).toBe('cards');
+    expect(clothFor('casino')).toBe('cards');
+    expect(clothFor(null)).toBe('cards');
+  });
+
+  it('lights no pool when free, a steady one while waiting, a breathing one in play (steady with reduced motion)', () => {
+    expect(poolOpacity('free', 3, 0, false)).toBe(0);
+    expect(poolOpacity('waiting', 3, 0, false)).toBe(poolOpacity('waiting', 5, 0, false));
+    const breath = [0, 1, 2, 3].map((second) => poolOpacity('playing', second, 0, false));
+    expect(Math.max(...breath) - Math.min(...breath)).toBeGreaterThan(0.05);
+    for (const value of breath) expect(value).toBeGreaterThanOrEqual(0.34 - 1e-9);
+    expect(poolOpacity('playing', 1, 0, true)).toBe(poolOpacity('playing', 2, 0, true));
+  });
+});
+
