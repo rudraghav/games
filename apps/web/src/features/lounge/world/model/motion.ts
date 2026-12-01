@@ -80,6 +80,22 @@ export function pose(motion: Motion, reducedMotion: boolean) {
 }
 
 /**
+ * Gentle life when nobody is walking: a slow breath (a tiny change of size) and, when seated,
+ * a small sway. Each person keeps their own rhythm, so a room never pulses in step. None with
+ * reduced motion.
+ */
+export function idle(seed: string, seconds: number, seated: boolean, reducedMotion: boolean) {
+  if (reducedMotion) return { breath: 1, sway: 0 };
+  let hash = 0;
+  for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) % 997;
+  const phase = (hash / 997) * Math.PI * 2;
+  return {
+    breath: 1 + 0.015 * Math.sin((seconds / 4.2) * Math.PI * 2 + phase),
+    sway: seated ? 0.035 * Math.sin((seconds / 6.5) * Math.PI * 2 + phase) : 0,
+  };
+}
+
+/**
  * A soft push away from anyone inside your personal space, as a direction to add to your
  * input. Strongest when overlapping, nothing at the edge, so you steer round people rather
  * than bumping and stopping.

@@ -38,15 +38,21 @@ export function Lobby({
   const seated = room.members.filter((member) => member.seated);
   const own = room.members.find((member) => member.id === selfId);
   const host = room.ownerId === selfId;
-  const canStart =
-    seated.length >= game.minPlayers && seated.every((member) => member.ready && member.connected);
+  const readyCount = seated.filter((member) => member.ready && member.connected).length;
+  const canStart = seated.length >= game.minPlayers && readyCount === seated.length;
   // After a match the rematch controls come first, right under the results;
   // the seats and invite details follow for anyone who wants them.
   const rematch = room.status === 'finished';
   const startControls = (
     <>
       <div className="lobby-start" role="group" aria-label="Get ready to play">
-        <Button variant={own?.ready ? 'secondary' : 'primary'} pending={pending} onClick={ready}>
+        <Button
+          variant={own?.ready ? 'secondary' : 'primary'}
+          pending={pending}
+          onClick={ready}
+          // Joining a seat makes you ready; pressing again steps back until you are.
+          aria-pressed={own?.seated ? Boolean(own.ready) : undefined}
+        >
           {own?.ready ? (
             <>
               <Check size={16} />
@@ -66,6 +72,7 @@ export function Lobby({
             disabled={!canStart || pending}
           >
             {rematch ? 'Start rematch' : game.family === 'tarot' ? 'Open my deck' : 'Start game'}
+            {!canStart && !solo && seated.length >= game.minPlayers ? ` · ${readyCount} of ${seated.length} ready` : null}
             <ArrowRight size={16} />
           </Button>
         ) : (

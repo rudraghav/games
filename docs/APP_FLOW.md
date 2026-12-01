@@ -272,6 +272,16 @@ In The Gang, a pending chip review survives refresh if the holder and consequenc
 
 Roulette and Slots start at `/games/[gameId]` with Play solo. Normal play opens the table at `/games/[gameId]/play/[id]`. A player can adjust the bet and stake, inspect the odds and submit one spin. On completion, Play again starts a new match at the same table. Profile history opens the owner’s immutable spin receipts at `/games/[gameId]/results/[matchId]`, including after the table closes.
 
+## Ready by default and one-tap joins (1 December 2026)
+
+Creating a room or joining a seat marks you ready; **You're ready** (pressed) steps you back.
+The host's **Start game** shows "· 2 of 3 ready" while anyone has stepped back. After a match
+each player presses **I'm ready** again for the rematch, and a change of game or settings asks
+everyone again. In the lounge, **Join this table** (from a cushion, near a table or in the
+list) joins in one tap with the name you entered the salon with; the join dialog appears only
+when something needs explaining (no saved name, a full or closed room). At a full table in
+play, **Watch** is the main button instead.
+
 ## Room setup, room codes and invitations
 
 Create room keeps Play with (Friends or Bots) and Seats. In Friends mode a Bots

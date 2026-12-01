@@ -80,8 +80,8 @@ test('independent guests create, join, chat, play, refresh and switch games', as
     await join.getByRole('button', { name: 'Join the room', exact: true }).click();
     await expect(guest).toHaveURL(page.url());
     friendJoined = true;
-    await page.getByRole('button', { name: 'I’m ready', exact: true }).click();
-    await guest.getByRole('button', { name: 'I’m ready', exact: true }).click();
+    await expect(page.getByRole('button', { name: /You’re ready/ })).toBeVisible();
+    await expect(guest.getByRole('button', { name: /You’re ready/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: 'Start game', exact: true }).click();
     await expect(page.getByRole('group', { name: 'Your hand', exact: true })).toBeVisible();

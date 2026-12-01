@@ -451,7 +451,8 @@ class RoomService:
         # Choosing an adult edition is the host's own 18+ confirmation (the
         # client asks them to confirm everyone in the room is an adult first).
         confirmed = time.time() if adult_room(data.game_id, values) else None
-        self.repo.add(Member(room_id=room.id, user_id=actor.id, adult_confirmed_at=confirmed))
+        # Ready by default: whoever makes or joins a table is in; anyone can step back with Not ready.
+        self.repo.add(Member(room_id=room.id, user_id=actor.id, ready=True, adult_confirmed_at=confirmed))
         self.repo.flush()
         seats = data.bot_seats if data.bot_seats is not None else [BotSeat()] * data.bots
         if seats:
@@ -561,10 +562,10 @@ class RoomService:
                 seated = True
         if existing:
             if not existing.active:
-                existing.active, existing.seated, existing.ready = True, seated, False
+                existing.active, existing.seated, existing.ready = True, seated, seated
             existing.seen_at = time.time()
         else:
-            self.repo.add(Member(room_id=room.id, user_id=actor.id, seated=seated))
+            self.repo.add(Member(room_id=room.id, user_id=actor.id, seated=seated, ready=seated))
         # However they arrived, an invitation to this room has been answered.
         self.repo.delete_invite(room.id, actor.id)
         room.revision += 1

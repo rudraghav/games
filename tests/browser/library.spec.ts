@@ -99,7 +99,7 @@ for (const name of ['Checkers', 'Mancala']) {
       await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
       await expect(friend).toHaveURL(page.url());
       for (const player of [page, friend])
-        await player.getByRole('button', { name: 'I’m ready', exact: true }).click();
+        await expect(player.getByRole('button', { name: /You’re ready/ })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeEnabled();
       await page.getByRole('button', { name: 'Start game', exact: true }).click();
       await expect(page.getByRole('region', { name: `${name} board`, exact: true })).toBeVisible();

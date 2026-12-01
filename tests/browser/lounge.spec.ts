@@ -299,16 +299,13 @@ test('a listed room appears with its seat count; sitting is magnetic and never j
   await expect.poll(() => world<string>(visitor, 'lounge.world.magnet.mode')).toBe('seated');
   await expect(visitor.page.getByRole('button', { name: 'Stand up' })).toBeVisible();
   await expect(visitor.page.getByRole('button', { name: /Join this table/ })).toHaveCount(0);
-  // Join from the table: the normal join flow with the room's code.
+  // Join from the list: one tap, with the name you entered the salon with (no dialog).
   await visitor.page.getByRole('button', { name: 'List view' }).click();
+  const joined = visitor.page.waitForResponse((response) => response.url().endsWith('/v1/rooms/join'));
   // Newest listing first: this test's room.
   await visitor.page.getByRole('button', { name: 'Join Hana’s table' }).first().click();
-  const dialog = visitor.page.getByRole('dialog', { name: 'Join room' });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByLabel('Your name')).toHaveValue('Vik');
-  const joined = visitor.page.waitForResponse((response) => response.url().endsWith('/v1/rooms/join'));
-  await dialog.getByRole('button', { name: 'Join the room' }).click();
   expect((await joined).status()).toBe(200);
+  await expect(visitor.page.getByRole('dialog', { name: 'Join room' })).toHaveCount(0);
   await expect(visitor.page).toHaveURL(new RegExp(`/rooms/${created.body.id}`), { timeout: 20000 });
   await expect.poll(async () => (await api(host.page, `rooms/${created.body.id}`)).body.members.length).toBe(2);
   await api(host.page, `rooms/${created.body.id}/listing`, 'POST', { listed: false });
@@ -729,8 +726,8 @@ test('start a game at an empty table, play with the lounge docked, watch it, and
   // The watcher gets up and stays standing by the table.
   await watcher.page.evaluate(() => (window as unknown as { __lounge: { world: { standUp: () => void } } }).__lounge.world.standUp());
   await sitAt(friend, `seat:${free}:1`);
+  // One tap from the cushion joins: the salon already knows your name.
   await friend.page.getByRole('button', { name: 'Join this table · 1 of 2' }).click();
-  await friend.page.getByRole('dialog').getByRole('button', { name: 'Join the room' }).click();
   await expect(friend.page).toHaveURL(roomUrl, { timeout: 20000 });
   // The host is still seated at the table for everyone in the salon while they play.
   await expect.poll(() => world<string | null>(watcher, `lounge.world.peers.get(${JSON.stringify(host.id)})?.seat?.anchor ?? null`), { timeout: 15000 }).toBe(`seat:${free}:0`);

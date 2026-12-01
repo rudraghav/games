@@ -118,7 +118,7 @@ test('friends choose real table cards, play a hand card and restore the saved ta
     await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
     await expect(friend).toHaveURL(page.url());
     for (const actor of players)
-      await actor.getByRole('button', { name: 'I’m ready', exact: true }).click();
+      await expect(actor.getByRole('button', { name: /You’re ready/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: 'Start game', exact: true }).click();
     await expect.poll(async () => (await roomAs(page, id!)).status).toBe('playing');

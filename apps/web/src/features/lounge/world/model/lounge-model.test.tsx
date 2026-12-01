@@ -46,6 +46,7 @@ import {
   JOYSTICK_RADIUS,
   PERSONAL_SPACE,
   WALK_SPEED,
+  idle,
   joystickInput,
   joystickKnob,
   lookAhead,
@@ -646,6 +647,23 @@ describe('table look', () => {
     expect(Math.max(...breath) - Math.min(...breath)).toBeGreaterThan(0.05);
     for (const value of breath) expect(value).toBeGreaterThanOrEqual(0.34 - 1e-9);
     expect(poolOpacity('playing', 1, 0, true)).toBe(poolOpacity('playing', 2, 0, true));
+  });
+});
+
+describe('idle life', () => {
+  it('breathes gently, sways only when seated, and keeps each person on their own rhythm', () => {
+    const samples = [0, 1, 2, 3].map((second) => idle('asha', second, false, false));
+    for (const sample of samples) {
+      expect(Math.abs(sample.breath - 1)).toBeLessThanOrEqual(0.015 + 1e-9);
+      expect(sample.sway).toBe(0);
+    }
+    expect(new Set(samples.map((sample) => sample.breath.toFixed(4))).size).toBeGreaterThan(1);
+    expect(Math.abs(idle('asha', 1, true, false).sway)).toBeLessThanOrEqual(0.035);
+    expect(idle('asha', 1, false, false).breath).not.toBe(idle('bilal', 1, false, false).breath);
+  });
+
+  it('is still with reduced motion', () => {
+    expect(idle('asha', 2.3, true, true)).toEqual({ breath: 1, sway: 0 });
   });
 });
 

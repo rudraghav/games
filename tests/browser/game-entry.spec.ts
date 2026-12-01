@@ -404,8 +404,8 @@ test('friends create from the chosen game, join an invitation and follow changed
   await expect(friend).toHaveURL(new RegExp(`/games/four-in-a-row/rooms/${room.id}$`));
   run.rooms.find((owned) => owned.id === room.id)!.actors.push(friend);
   expect((await roomAs(friend, room.id)).members).toHaveLength(2);
-  await page.getByRole('button', { name: 'I’m ready', exact: true }).click();
-  await friend.getByRole('button', { name: 'I’m ready', exact: true }).click();
+  await expect(page.getByRole('button', { name: /You’re ready/ })).toBeVisible();
+  await expect(friend.getByRole('button', { name: /You’re ready/ })).toBeVisible();
   await page.getByRole('button', { name: 'Start game', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Drop in column 4', exact: true })).toBeVisible();
   await expect(friend.getByRole('button', { name: 'Drop in column 4', exact: true })).toBeVisible();

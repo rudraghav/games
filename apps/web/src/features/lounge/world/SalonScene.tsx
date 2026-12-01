@@ -63,7 +63,7 @@ import {
   spotAt,
   type Point,
 } from './model/layout';
-import { joystickInput, joystickKnob } from './model/motion';
+import { idle, joystickInput, joystickKnob } from './model/motion';
 import type { SceneSpec } from './model/scene-spec';
 import type { LoungeWorld } from './lounge-world';
 import { TableDressing } from './table-dressing';
@@ -697,8 +697,9 @@ class SalonRenderer {
       const lift = STAND + person.bob + (MEDALLION_PLANE * closeScale) / 2 * Math.cos(MEDALLION_LEAN) - (settle < 1 ? (1 - settle) * 0.08 : 0);
       helper.position.set(person.x, lift, person.z);
       // Lean back toward the camera, turned with the view, then lean into turns.
-      helper.rotation.set(-MEDALLION_LEAN, this.props.controls.yaw.current, person.lean, 'YXZ');
-      helper.scale.setScalar(MEDALLION_PLANE * closeScale);
+      const life = idle(person.id, now / 1000, person.seated, reducedMotion);
+      helper.rotation.set(-MEDALLION_LEAN, this.props.controls.yaw.current, person.lean + life.sway, 'YXZ');
+      helper.scale.setScalar(MEDALLION_PLANE * closeScale * life.breath);
       helper.updateMatrix();
       this.people.setMatrixAt(count, helper.matrix);
       cellArray[count] = cell;

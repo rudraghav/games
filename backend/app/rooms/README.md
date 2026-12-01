@@ -41,6 +41,16 @@ the caller to a room.
 A solo table (Tarot, the wheel and reel games, Secret Santa) cannot be joined,
 so it is given an eight-character code from the start and takes no six-digit number.
 
+## Ready by default (1 December 2026)
+
+Taking a seat is saying "I'm in": the host who creates a room, anyone who joins a free seat
+(by code, link, invitation or the lounge), a returning member who gets a seat back, and a
+friend who takes over a lobby bot's seat are all marked ready at once. `PUT /rooms/{id}/ready`
+with `ready: false` steps back. The host can start once everyone seated is ready and
+connected (unchanged). Ready still resets, on purpose, when the host changes the game or
+settings (everyone agrees to the new table) and when a match starts (a rematch is a fresh
+"I'm ready" from each player).
+
 ## Bots: count, names and level
 
 `CreateRoom.bot_seats`, when given, replaces the plain `bots` count: one bot per

@@ -305,7 +305,7 @@ test('a natural Blackjack round shows a saved per-hand ledger after refresh', as
     id = new URL(page.url()).pathname.split('/').at(-1)!;
     const initial = await roomAs(page, id);
     if (initial.status === 'lobby') {
-      await page.getByRole('button', { name: 'I’m ready', exact: true }).click();
+      await expect(page.getByRole('button', { name: /You’re ready/ })).toBeVisible();
       await page.getByRole('button', { name: 'Start game', exact: true }).click();
     }
     const dock = page.getByRole('region', { name: 'Your actions' });

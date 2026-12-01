@@ -43,7 +43,7 @@ for (const [game, count] of [
         await expect(friend).toHaveURL(page.url());
       }
       for (const player of players)
-        await player.getByRole('button', { name: 'I’m ready', exact: true }).click();
+        await expect(player.getByRole('button', { name: /You’re ready/ })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeEnabled();
       await page.getByRole('button', { name: 'Start game', exact: true }).click();
       await expect.poll(async () => (await roomAs(page, id!)).status).toBe('playing');
@@ -62,9 +62,8 @@ for (const [game, count] of [
             .toBe(initial.match_version! + move + 1);
         }
         expect((await roomAs(page, id)).status).toBe('finished');
-        await expect(
-          page.getByRole('button', { name: 'Start rematch', exact: true }),
-        ).toBeVisible();
+        // Each player readies again for a rematch; until then the button counts who has.
+        await expect(page.getByRole('button', { name: /^Start rematch · 0 of 2 ready/ })).toBeVisible();
       } else if (game === 'Word Agents') {
         const active = Number(initial.game!.detail.active_team);
         const master = players[active];

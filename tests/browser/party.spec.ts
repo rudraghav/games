@@ -39,7 +39,7 @@ for (const [id, name] of [
         await expect(friend).toHaveURL(page.url());
       }
       for (const player of players)
-        await player.getByRole('button', { name: 'I’m ready', exact: true }).click();
+        await expect(player.getByRole('button', { name: /You’re ready/ })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeEnabled();
       await page.getByRole('button', { name: 'Start game', exact: true }).click();
       await expect(page.locator('.party-table')).toBeVisible();

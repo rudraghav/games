@@ -75,7 +75,7 @@ to two, L three or more. **Art** means Codex paints it first (see "Art for Codex
 
 ### Wave A — The room feels alive and readable
 
-**Progress (1 December 2026, local):** A2 built with Codex's phase-1 art; A1 started (far-zoom people). The watch page's three phone layout issues from the phases 1–2 QA are fixed. Log: `docs/evidence/lounge-house-party-wave-a/README.md`.
+**Progress (1 December 2026, local):** A2 built with Codex's phase-1 art; A1 started (far-zoom people). The watch page's three phone layout issues from the phases 1–2 QA are fixed. Log: `docs/evidence/lounge-house-party-wave-a/README.md`. A6 idle life built (breathing, seated sway). C3 ready by default (every room) and C2 one-tap join from the lounge built.
 
 Outcome: at a glance, on a phone, you can tell people from furniture, which tables are free,
 waiting or playing, who is sitting, and the room has gentle life even when empty.
@@ -196,6 +196,8 @@ Texture budget: today 649 KB of 1,024 KB; Codex's phase-1 art adds 210 KB. Claud
 the rug (178 KB) and props atlas (166 KB) in A8 before Wave A art lands.
 
 ## Decisions for the owner
+
+**Decided 1 December 2026:** the owner approved every recommendation below ("Yes, go ahead").
 
 | Question | Recommendation |
 | --- | --- |

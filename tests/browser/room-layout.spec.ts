@@ -124,7 +124,7 @@ test('room controls, turn notices and a natural result stay clear on narrow layo
   if (phone) await expect(page.getByRole('button', { name: /^Expand Your room/ })).toBeFocused();
   else await expect(options).toBeFocused();
   for (const actor of [page, friend])
-    await actor.getByRole('button', { name: 'I’m ready', exact: true }).click();
+    await expect(actor.getByRole('button', { name: /You’re ready/ })).toBeVisible();
   await page.getByRole('button', { name: 'Start game', exact: true }).click();
   const snapshot = await roomAs(page, id);
   const actors = new Map<string, Page>([
@@ -317,12 +317,13 @@ test('late pre-join player response cannot erase the newly joined identity', asy
       .filter({ hasText: 'Late Response Friend' });
     await expect(ownSeat.getByText('you', { exact: true })).toBeVisible();
     release();
-    await expect(friend.getByRole('button', { name: 'I’m ready', exact: true })).toBeVisible();
-    await friend.getByRole('button', { name: 'I’m ready', exact: true }).click();
+    // Joining a seat makes you ready; no button to press first.
+    await expect(friend.getByRole('button', { name: /You’re ready/ })).toBeVisible();
     await expect(ownSeat.getByText('Ready to play', { exact: true })).toBeVisible();
     await expect(ownSeat.getByText('you', { exact: true })).toBeVisible();
+    // Host and friend are both ready by default.
     expect((await roomAs(friend, owned.id)).members.filter((member) => member.ready)).toHaveLength(
-      1,
+      2,
     );
   } finally {
     // Unblock only the deliberately delayed read; room teardown runs in the hook.
@@ -376,6 +377,6 @@ test('committed room entry recovers from a profile read failure without creating
       .filter({ hasText: 'Read Retry Host' })
       .getByText('you', { exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: 'I’m ready', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /You’re ready/ })).toBeVisible();
   expect(creates).toBe(1);
 });

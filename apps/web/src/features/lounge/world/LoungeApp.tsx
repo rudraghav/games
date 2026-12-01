@@ -9,6 +9,7 @@ import { games as catalogue } from '@games/api-client/catalog';
 import { Avatar, Button, Modal } from '@games/ui';
 import { api } from '@/lib/session';
 import { RoomDialog } from '@/shared/RoomDialog';
+import { roomInvite } from '@/shared/room-invite';
 import { gamePath, roomPath } from '@/shared/game-paths';
 import { loungeAccess } from '@/shared/lounge-access';
 import { keys } from '@/shared/query-keys';
@@ -658,12 +659,26 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   const seatedRoom = state.seatedSpot ? world.roomAt(state.seatedSpot) : null;
   const nearRoom = state.nearSpot ? world.roomAt(state.nearSpot) : null;
   const nearPerson = state.nearPerson ? panelPerson(state.nearPerson) : null;
-  const joinTable = (code: string) => {
+  const [joining, setJoining] = useState(false);
+  // One tap: you chose your name to enter the salon, so join with it straight away. Anything
+  // unusual (no saved name, a full or closed room) opens the join dialog, which explains it.
+  const joinTable = async (code: string) => {
     dock.gameCode = code;
-    setJoinCode(code);
+    const profile = (await cache.fetchQuery({ queryKey: keys.me, queryFn: () => api.me() }).catch(() => null))?.profile;
+    if (!profile?.name) return setJoinCode(code);
+    setJoining(true);
+    try {
+      const room = await api.join(roomInvite(code), profile.name, profile.avatar);
+      cache.setQueryData(keys.room(room.id), room);
+      router.push(roomPath(room));
+    } catch {
+      setJoinCode(code);
+    } finally {
+      setJoining(false);
+    }
   };
   const join = (room: ListedRoom | null) => {
-    if (room) joinTable(room.code);
+    if (room && !joining) void joinTable(room.code);
   };
   type ChipAction = 'join-seated' | 'join-near' | 'stand' | 'sit' | 'say-hi' | 'view' | 'mute' | 'block' | 'start' | 'sign-in' | 'watch' | 'game';
   // The game you went to from here: its own table offers it back instead of "Join".
@@ -902,7 +917,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
                       </span>
                     </div>
                     <div className="lounge-row-actions">
-                      <Button variant="secondary" aria-label={`Join ${room.name}`} onClick={() => joinTable(room.code)}>
+                      <Button variant="secondary" aria-label={`Join ${room.name}`} onClick={() => void joinTable(room.code)}>
                         Join
                       </Button>
                       {world.spotOf(room.code) ? (
@@ -970,7 +985,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
               room={selectedTable}
               seated={state.seatedSpot === selection.spot}
               onClose={() => setSelection(null)}
-              onJoin={() => joinTable(selectedTable.code)}
+              onJoin={() => void joinTable(selectedTable.code)}
               onSit={() => world.approach(selection.spot, reducedMotion)}
               watchHref={selectedTable.status === 'playing' && selectedTable.watchable !== false ? `/lounge/watch/${selection.spot}` : null}
             />
@@ -1016,7 +1031,13 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
           {chips.length && view === 'map' ? (
             <div className="lounge-chips" role="group" aria-label="Nearby actions">
               {chips.map((chip) => (
-                <Button key={chip.label} variant={chip.primary ? 'primary' : 'secondary'} aria-pressed={chip.pressed} onClick={() => runChip(chip.action)}>
+                <Button
+                  key={chip.label}
+                  variant={chip.primary ? 'primary' : 'secondary'}
+                  aria-pressed={chip.pressed}
+                  pending={joining && (chip.action === 'join-seated' || chip.action === 'join-near')}
+                  onClick={() => runChip(chip.action)}
+                >
                   {chip.label}
                 </Button>
               ))}

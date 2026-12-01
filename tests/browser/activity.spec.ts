@@ -34,8 +34,8 @@ test('public moves persist once across retries and refresh, with cards visible t
     await other.getByRole('button', { name: 'Join the room', exact: true }).click();
     await expect(other).toHaveURL(page.url());
     joined = true;
-    await page.getByRole('button', { name: 'I’m ready', exact: true }).click();
-    await other.getByRole('button', { name: 'I’m ready', exact: true }).click();
+    await expect(page.getByRole('button', { name: /You’re ready/ })).toBeVisible();
+    await expect(other.getByRole('button', { name: /You’re ready/ })).toBeVisible();
     await page.getByRole('button', { name: 'Start game', exact: true }).click();
     await expect(page.getByRole('group', { name: 'Your hand', exact: true })).toBeVisible();
     const before = await roomAs(page, id);
