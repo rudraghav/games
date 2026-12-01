@@ -19,6 +19,9 @@ from app.models import (
 )
 from app.rooms.repository import Repository
 
+# A listed room with no human seen for this long gives up its lounge table.
+QUIET_SECONDS = 600
+
 
 class LoungeRepository(Repository):
     """Lounge SQL. Profiles, rooms, members and rate buckets come from the room repository."""
@@ -234,10 +237,12 @@ class LoungeRepository(Repository):
     # Rooms
     def listed_tables(
         self, games: frozenset[str], zone: str, now: float, limit: int = 100
-    ) -> list[tuple[Room, str, int]]:
-        """Listed, open rooms of these games with the host's name and seats taken.
+    ) -> list[tuple[Room, str, int, bool]]:
+        """Listed, open rooms of these games: the host's name, seats taken and liveness.
 
-        A room whose host is banned from this zone is left out with them.
+        A room is live while a human member was seen in the last `QUIET_SECONDS` or
+        holds a live pass to this zone (a host mingling in the lounge keeps the
+        table). A room whose host is banned from this zone is left out with them.
         """
         host = aliased(Profile)
         seated = (
@@ -245,6 +250,23 @@ class LoungeRepository(Repository):
             .where(Member.room_id == Room.id, Member.active.is_(True), Member.seated.is_(True))
             .correlate(Room)
             .scalar_subquery()
+        )
+        in_zone = (
+            select(LoungeTicket.user_id)
+            .where(
+                LoungeTicket.user_id == Member.user_id, LoungeTicket.zone == zone,
+                LoungeTicket.expires_at > now,
+            )
+            .exists()
+        )
+        live = (
+            select(Member.user_id)
+            .where(
+                Member.room_id == Room.id, Member.active.is_(True), Member.is_bot.is_(False),
+                or_(Member.seen_at > now - QUIET_SECONDS, Room.created_at > now - QUIET_SECONDS, in_zone),
+            )
+            .correlate(Room)
+            .exists()
         )
         banned = (
             select(LoungeBan.id)
@@ -257,9 +279,9 @@ class LoungeRepository(Repository):
             .exists()
         )
         return [
-            (room, name, int(count))
-            for room, name, count in self.session.execute(
-                select(Room, host.name, seated)
+            (room, name, int(count), bool(is_live))
+            for room, name, count, is_live in self.session.execute(
+                select(Room, host.name, seated, live)
                 .join(host, host.id == Room.owner_id)
                 .where(
                     Room.listed_at.is_not(None), Room.status != "closed",
@@ -269,4 +291,3 @@ class LoungeRepository(Repository):
                 .limit(limit)
             )
         ]
-

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import createClient from 'openapi-fetch';
 import type { components, paths } from './generated/schema';
 import { unwrap } from './index';
+import { mapRoom, mapScreen } from './mappers';
 import { inbox, mapPerson, person, reportReasons, topic, userId, zoneId, type ReportInput } from './lounge';
 
 type Wire = components['schemas'];
@@ -68,6 +69,8 @@ export function mapTables(wire: Wire['TableList']) {
           status: z.enum(['open', 'playing']),
           host_name: z.string(),
           listed_at: z.number().finite(),
+          spot: z.string().regex(/^t\d{1,2}$/).nullish(),
+          watchable: z.boolean().optional(),
         }),
       ),
     })
@@ -81,6 +84,8 @@ export function mapTables(wire: Wire['TableList']) {
       status: table.status,
       hostName: table.host_name,
       listedAt: table.listed_at,
+      spot: table.spot ?? null,
+      watchable: table.watchable ?? true,
     }));
 }
 export type LoungeTable = ReturnType<typeof mapTables>[number];
@@ -232,6 +237,37 @@ export function createLoungeApi(accessToken?: () => Promise<string | null>) {
     },
     async zoneTables(name: string) {
       return mapTables(unwrap(await client.GET('/v1/lounge/zones/{zone}/tables', zone(name))));
+    },
+    /** Start a game at a free table: the room is created and listed there (Google-linked). */
+    async startTable(
+      name: string,
+      table: string,
+      input: { gameId: string; capacity: number; name: string; avatar: number; roomName?: string },
+    ) {
+      const started = unwrap(
+        await client.POST('/v1/lounge/zones/{zone}/tables/{table}/start', {
+          params: { path: { zone: name, table } },
+          body: {
+            game_id: input.gameId,
+            capacity: input.capacity,
+            name: input.name,
+            avatar: input.avatar,
+            room_name: input.roomName ?? 'Game night',
+            bots: 0,
+          },
+        }),
+      );
+      return { zone: started.zone, spot: started.spot, room: mapRoom(started.room) };
+    },
+    /** The public view of the room at a table (no hands, no controls), while watching is allowed. */
+    async tableScreen(name: string, table: string) {
+      return mapScreen(
+        unwrap(
+          await client.GET('/v1/lounge/zones/{zone}/tables/{table}/screen', {
+            params: { path: { zone: name, table } },
+          }),
+        ),
+      );
     },
     async say(name: string, body: string) {
       return mapSay(

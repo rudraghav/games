@@ -37,6 +37,10 @@ const zone = z.object({
   may_enter: z.boolean(),
   banned: z.boolean().optional(),
   banned_until: z.number().nullable().optional(),
+  tables: z
+    .array(z.object({ id: z.string().regex(/^t\d{1,2}$/), cushions: z.number().int().min(1).max(12) }))
+    .optional(),
+  games: z.array(z.string().min(1)).optional(),
 });
 
 export function mapZones(wire: Wire['ZoneList']) {
@@ -52,6 +56,9 @@ export function mapZones(wire: Wire['ZoneList']) {
       // The caller's own ban, if one holds; `bannedUntil` null means until lifted.
       banned: entry.banned ?? false,
       bannedUntil: entry.banned_until ?? null,
+      // The zone's tables (in the order rooms take them) and the games played there.
+      tables: entry.tables ?? [],
+      games: entry.games ?? [],
     }));
 }
 export type LoungeZone = ReturnType<typeof mapZones>[number];
@@ -80,9 +87,19 @@ export type RoomBan = ReturnType<typeof mapRoomBans>[number];
 
 export function mapListing(wire: Wire['ListingView']) {
   const listing = z
-    .object({ room_id: z.string().uuid(), listed: z.boolean(), zone: zoneId.nullish() })
+    .object({
+      room_id: z.string().uuid(),
+      listed: z.boolean(),
+      zone: zoneId.nullish(),
+      watchable: z.boolean().optional(),
+    })
     .parse(wire);
-  return { roomId: listing.room_id, listed: listing.listed, zone: listing.zone ?? null };
+  return {
+    roomId: listing.room_id,
+    listed: listing.listed,
+    zone: listing.zone ?? null,
+    watchable: listing.watchable ?? true,
+  };
 }
 
 export const reportReasons = ['harassment', 'hate', 'sexual', 'spam', 'cheating', 'other'] as const;
@@ -121,6 +138,12 @@ export function createLoungeAccessApi(accessToken?: () => Promise<string | null>
       return mapListing(unwrap(await client.POST('/v1/rooms/{room_id}/listing', { ...room(id), body: { listed } })));
     },
     /** The host's list of people banned from this room. */
+    /** The host's "Allow watching": may people in the lounge watch this table? */
+    async setWatching(id: string, allowed: boolean) {
+      return mapListing(
+        unwrap(await client.POST('/v1/rooms/{room_id}/watching', { ...room(id), body: { allowed } })),
+      );
+    },
     async roomBans(id: string) {
       return mapRoomBans(unwrap(await client.GET('/v1/rooms/{room_id}/bans', room(id))));
     },

@@ -35,8 +35,11 @@ the zone's instances), `may_enter` (the flag admits you and no zone ban holds), 
 `banned` / `banned_until`: your own ban, if one holds (null `banned_until`: until
 lifted). Only someone the flag admits learns of their ban, and nobody learns of
 another person's.
-Today there is one zone, `salon`, for card games (`zones.py`); a game belongs to
-at most one zone.
+Each zone also lists `tables` (`[{id, cushions}]`, in the order listed rooms take
+them) and `games` (the game ids played there).
+Today there is one zone, `salon`, for card games, with six tables t3 6, t6 4, t2 6,
+t5 5, t1 6, t4 4 (`zones.py`; `tests/test_lounge_tables_match_layout.py` keeps them
+equal to the web layout); a game belongs to at most one zone.
 
 ## Tickets and the Realtime channel
 
@@ -136,9 +139,15 @@ before.
 ticket needed; no limit) returns `{zone, tables: [TableView]}`, newest listing
 first, at most 100: `code` (the room's join code), `name`, `game_id`,
 `seats_taken` (seated humans and bots), `seats_total` (capacity), `status`
-(`open` for a lobby or between matches, `playing`), `host_name` and `listed_at`.
-Only listed, not-closed rooms of the zone's games appear, and not those whose
-host is banned from the zone. There is no room id, member list or name other
+(`open` for a lobby or between matches, `playing`), `host_name`, `listed_at`,
+`spot` (the table it is drawn at) and `watchable` (the host's "Allow watching").
+Only listed, not-closed, **live** rooms of the zone's games appear, and not those
+whose host is banned from the zone. A room is live while a human member was seen
+in the last 10 minutes, the room is younger than that, or a human member holds a
+live pass to the zone (a host mingling in the lounge keeps the table).
+**Tables** (`tables.py`, pure): a room started at a table keeps it while live; other
+live rooms take the free tables in the zone's order, newest listing first; rooms
+beyond the last table are left out. There is no room id, member list or name other
 than the host's, and nothing about unlisted rooms. Joining uses the normal
 `POST /v1/rooms/join {invite: code}` with its seat limits and room bans.
 
@@ -152,6 +161,31 @@ Unlisting always works. A listing bumps the room revision; `RoomView.listed` is
 `true` for every member while listed and omitted otherwise. A room stops being
 listed when it closes or its host changes (claim or leave): the new host lists
 again if they wish. Rooms are private by default and existing rooms stay so.
+
+### Starting a game at a table
+
+`POST /v1/lounge/zones/{zone}/tables/{table}/start` takes the room-creation body
+(`CreateRoom`: name, avatar, game_id, capacity, room_name, …) and returns 201
+`{zone, spot, room: RoomView}`: the room is created, listed and given that table
+in one transaction under the zone's advisory lock. It needs the flag (403), a
+Google-linked account (403 "Link a Google account to start a game at a table."),
+a live pass to the zone (409), no zone ban (403), a game of this zone (422), not a
+solo game (409/422), and a capacity and minimum players within the table's
+cushions (422 "This table has N cushions."). A table held by a live room gives
+409 "Someone just started a game at this table." (two starts at once: one 201,
+one 409). It spends the room `create` rate (12 an hour). Unlisting forgets the
+table (`rooms.lounge_spot`); closing or going quiet frees it.
+
+### Watching a table
+
+`POST /v1/rooms/{room_id}/watching {allowed}` (host only, as listing) returns the
+listing view with `watchable`; `RoomView.watching_off` is true while it is off
+(omitted otherwise). `GET /v1/lounge/zones/{zone}/tables/{table}/screen` returns
+the table's `ScreenView`: exactly the big screen's public projection (no hand,
+no controls, no chat or invite), for anyone with a live pass to the zone and no
+zone ban, while watching is allowed (403 "The host doesn't allow watching this
+table."), never for an 18+ room (403 "This table is for adults only."); 404
+when nobody is playing at that table; 240 a minute.
 
 ## Blocks
 

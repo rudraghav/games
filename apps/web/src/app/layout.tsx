@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { DM_Sans, Fraunces } from 'next/font/google';
 import { Providers } from '@/providers/Providers';
+import { LoungeDockSlot } from './LoungeDockSlot';
 import './globals.css';
 const body = DM_Sans({ subsets: ['latin'], variable: '--font-body' });
 const heading = Fraunces({ subsets: ['latin'], variable: '--font-heading' });
@@ -13,7 +14,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" className={`${body.variable} ${heading.variable}`}>
       <body>
-        <Providers>{children}</Providers>
+        <Providers>
+          {children}
+          <LoungeDockSlot />
+        </Providers>
       </body>
     </html>
   );

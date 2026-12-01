@@ -12,7 +12,7 @@ import {
 import { lookAhead, repulsion, step, still, type Motion } from './model/motion';
 import { screenToWorld } from './model/camera';
 import { claims, freeMagnet, giveWay, magnetStep, passPull, type Claim, type MagnetState } from './model/magnet';
-import type { ListedRoom } from './model/scene-spec';
+import { assignRooms, type ListedRoom } from './model/scene-spec';
 import { createSimulation, SIM_STEP, stepSimulation, type Simulation } from './model/walkers';
 
 export const BUBBLE_MS = 6000;
@@ -342,8 +342,12 @@ export class LoungeWorld {
   /** The listed room at a table spot, if one is there. */
   roomAt(spot: string | null) {
     if (!spot) return null;
-    const index = this.zone.spots.findIndex((entry) => entry.id === spot);
-    return index >= 0 ? (this.rooms[index] ?? null) : null;
+    return assignRooms(this.zone.spots, this.rooms).find((entry) => entry.spot.id === spot)?.room ?? null;
+  }
+
+  /** The table a listed room is drawn at, if it has one. */
+  spotOf(code: string) {
+    return assignRooms(this.zone.spots, this.rooms).find((entry) => entry.room?.code === code)?.spot.id ?? null;
   }
 
   /** The table spot you are seated at, when a listed room is there. */
@@ -351,6 +355,12 @@ export class LoungeWorld {
     if (this.magnet.mode !== 'seated') return null;
     const anchor = this.zone.anchors.find((entry) => entry.id === this.magnet.anchor);
     return anchor?.spot && this.listedSpot(anchor.spot) ? anchor.spot : null;
+  }
+
+  /** The table you are seated at, with or without a game there (a sofa is not a table). */
+  seatedTable() {
+    if (this.magnet.mode !== 'seated') return null;
+    return this.zone.anchors.find((entry) => entry.id === this.magnet.anchor)?.spot ?? null;
   }
 
   /** Stand up: leave the anchor as if you had pushed away. */

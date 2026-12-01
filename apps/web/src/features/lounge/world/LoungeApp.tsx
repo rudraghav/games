@@ -1,15 +1,16 @@
 'use client';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, DoorOpen, LayoutList, Map as MapIcon, Maximize, Minus, Plus, Send, Settings, Zap } from 'lucide-react';
-import type { LoungeTable } from '@games/api-client/lounge';
 import { loungeApi } from './lounge-api';
-import { gameById } from '@games/api-client/catalog';
+import { games as catalogue } from '@games/api-client/catalog';
 import { Avatar, Button, Modal } from '@games/ui';
 import { api } from '@/lib/session';
 import { RoomDialog } from '@/shared/RoomDialog';
-import { gamePath } from '@/shared/game-paths';
+import { gamePath, roomPath } from '@/shared/game-paths';
+import { loungeAccess } from '@/shared/lounge-access';
 import { keys } from '@/shared/query-keys';
 import { useMediaQuery } from '@/shared/use-media-query';
 import { GameLibrary } from '../GameLibrary';
@@ -32,13 +33,14 @@ import { HapticTrigger, canVibrate, click, defaultSettings, readSettings, saveSe
 import { nearestSpot, PERSON_DIAMETER, type Point } from './model/layout';
 import { banEnds, banMinutes, reportRequest } from './model/moderation';
 import { pose } from './model/motion';
-import { buildSceneSpec, type ListedRoom } from './model/scene-spec';
+import { assignRooms, buildSceneSpec, type ListedRoom } from './model/scene-spec';
 import { visiblePeople } from './model/session-rules';
-import { LoungeSession, type SessionStatus } from './lounge-session';
+import type { LoungeSession, SessionStatus } from './lounge-session';
+import { leaveDock, openDock } from './lounge-dock';
 import { LoungeWorld, type Direction, type Person } from './lounge-world';
 import { Minimap } from './Minimap';
 import { createOverlayRegistry, WorldOverlay } from './overlay';
-import { BanDialog, BlockedPeople, ModerationSection, PersonPanel, ReportDialog, SettingsDialog, TablePanel, type PanelPerson } from './panels';
+import { BanDialog, BlockedPeople, ModerationSection, PersonPanel, ReportDialog, SettingsDialog, StartTableDialog, TablePanel, type PanelPerson, type StartChoice } from './panels';
 import type { SceneHandle, ScenePick } from './SalonScene';
 import './lounge-world.css';
 
@@ -81,17 +83,12 @@ function typingInto(target: EventTarget | null) {
   );
 }
 
-function listedRoom(table: LoungeTable): ListedRoom {
-  return {
-    code: table.code,
-    name: table.name,
-    gameId: table.gameId,
-    gameName: gameById(table.gameId).name,
-    seatsTaken: table.seatsTaken,
-    seatsTotal: table.seatsTotal,
-    status: table.status,
-    hostName: table.hostName,
-  };
+/** The games a zone plays, as start choices, in catalogue order. */
+function startChoices(ids: readonly string[]): StartChoice[] {
+  const wanted = new Set(ids);
+  return catalogue
+    .filter((game) => wanted.has(game.id) && game.playMode !== 'solo')
+    .map((game) => ({ gameId: game.id, name: game.name, minPlayers: game.minPlayers, maxPlayers: game.maxPlayers }));
 }
 
 interface Snapshot {
@@ -99,6 +96,7 @@ interface Snapshot {
   nearSpot: string | null;
   nearPerson: string | null;
   seatedSpot: string | null;
+  seatedTable: string | null;
   seated: boolean;
   self: Point;
 }
@@ -110,6 +108,7 @@ function snapshot(world: LoungeWorld): Snapshot {
     nearSpot: nearestSpot(world.zone, world.position, 4.2)?.id ?? null,
     nearPerson: world.nearestPerson(now)?.id ?? null,
     seatedSpot: world.seatedSpot(),
+    seatedTable: world.seatedTable(),
     seated: world.magnet.mode === 'seated',
     self: { ...world.position },
   };
@@ -125,20 +124,19 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   const cache = useQueryClient();
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const [world] = useState(() => {
-    const created = new LoungeWorld(undefined, { demo });
-    created.setYaw(yawFor(window.innerWidth, window.innerHeight));
-    return created;
-  });
+  // The stay in the salon outlives this page (a game joined from a table keeps you here).
+  const [dock] = useState(() => openDock(ZONE, () => new LoungeWorld(undefined, { demo })));
+  const world = dock.world;
+  useState(() => world.setYaw(yawFor(window.innerWidth, window.innerHeight)));
   const [registry] = useState(createOverlayRegistry);
   const [canMap] = useState(() => params.get('webgl') !== '0' && webglAvailable());
   const [view, setView] = useState<'map' | 'list'>(canMap && params.get('view') !== 'list' ? 'map' : 'list');
   const [notice, setNotice] = useState<string | null>(canMap ? null : 'This device can’t draw the map, so the salon is shown as a list.');
   const [state, setState] = useState(() => snapshot(world));
   const [version, setVersion] = useState(0);
-  const [status, setStatus] = useState<SessionStatus>('entering');
-  const [ended, setEnded] = useState<string | null>(null);
-  const [needsName, setNeedsName] = useState(false);
+  const [status, setStatus] = useState<SessionStatus>(dock.state.status);
+  const [ended, setEnded] = useState<string | null>(dock.state.ended);
+  const [needsName, setNeedsName] = useState(dock.state.needsName);
   const [selection, setSelection] = useState<Selection>(null);
   const [reportFor, setReportFor] = useState<string | null>(null);
   const [reportState, setReportState] = useState<{ pending: boolean; error: string | null; sent: boolean }>({ pending: false, error: null, sent: false });
@@ -146,6 +144,15 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   const [banState, setBanState] = useState<{ pending: boolean; error: string | null }>({ pending: false, error: null });
   const [quickJoin, setQuickJoin] = useState(false);
   const [joinCode, setJoinCode] = useState<string | null>(null);
+  const router = useRouter();
+  // The zone's tables and games come with the zone list the entry page already read.
+  const zoneInfo = useQuery({
+    queryKey: keys.loungeZones,
+    queryFn: async () => (await loungeAccess()).loungeZones(),
+    staleTime: 60_000,
+  }).data?.find((entry) => entry.id === ZONE);
+  const [startAt, setStartAt] = useState<string | null>(null);
+  const [startState, setStartState] = useState<{ pending: boolean; error: string | null }>({ pending: false, error: null });
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Loaded when the settings dialog opens: your blocks, and for a moderator the salon's
   // bans and the newest reports.
@@ -197,50 +204,24 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     selectionRef.current.id = selection?.kind === 'person' ? selection.id : null;
   }, [settings, selection]);
 
-  // Joining the zone: a ticket, the channels, renewals, people and tables.
+  // The salon's stay lives in the dock; this page follows its status and draws it.
   useEffect(() => {
-    const current = new LoungeSession(ZONE, {
-      ticket: (ticket) => world.setProfile(ticket.profile),
-      people: (people) => world.setPeople(people.people, people.moderator),
-      tables: (tables) => world.setRooms(tables.map(listedRoom)),
-      presence: (event) => {
-        const now = performance.now();
-        if (event.kind === 'state') world.receive(event.userId, event.state, now);
-        else if (event.kind === 'keys') world.setPresenceKeys(event.userIds);
-        else if (event.kind === 'chat') world.hear(event.message, now);
-        else if (event.kind === 'removed') {
-          void current.confirmRemoval(event.userId, world.selfId).then(() => {
-            if (event.userId !== world.selfId && !world.server.has(event.userId)) world.forget(event.userId);
-          });
-        }
-      },
-      status: setStatus,
-      // Entering needs a display name, as at any table: ask for one instead of ending.
-      ended: (message) => (message.includes('display name') ? setNeedsName(true) : setEnded(message)),
-      state: () => world.presenceState(),
-    });
-    session.current = current;
-    void current.start();
-    const leave = () => current.leaveQuietly();
-    window.addEventListener('pagehide', leave);
+    dock.start();
+    session.current = dock.session;
+    const follow = () => {
+      setStatus(dock.state.status);
+      setEnded(dock.state.ended);
+      setNeedsName(dock.state.needsName);
+    };
+    follow();
+    const stop = dock.on(follow);
     (window as unknown as { __lounge?: unknown }).__lounge = { world, fps: [], drawCalls: 0 };
     void api.me().then((me) => setAnonymous(me.anonymous)).catch(() => undefined);
-    void loungeApi
-      .blocks()
-      .then((blocks) => world.setBlocked(blocks.map((block) => block.userId)))
-      .catch(() => undefined);
     return () => {
-      window.removeEventListener('pagehide', leave);
-      void current.stop();
+      stop();
       session.current = null;
     };
-  }, [world]);
-
-  // Your presence goes out from the frame loop's world; this sends it on the channel.
-  useEffect(() => {
-    const timer = window.setInterval(() => session.current?.presence?.move(world.presenceState(), performance.now()), 50);
-    return () => window.clearInterval(timer);
-  }, [world]);
+  }, [dock, world]);
 
   // Haptics and the settle cue for snapping, getting up and the Join chip.
   useEffect(
@@ -526,6 +507,22 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     }
   }
 
+  async function startTable(spot: string, gameId: string, seats: number) {
+    const me = world.profile;
+    if (!me) return;
+    setStartState({ pending: true, error: null });
+    try {
+      const started = await loungeApi.startTable(ZONE, spot, { gameId, capacity: seats, name: me.name, avatar: me.avatar });
+      setStartAt(null);
+      dock.gameCode = started.room.code;
+      router.push(roomPath(started.room));
+    } catch (error) {
+      setStartState({ pending: false, error: error instanceof Error ? error.message : 'The game could not start. Please try again.' });
+      // Someone may have taken the table: show what is there now.
+      void dock.session.refreshTables();
+    }
+  }
+
   async function sendReport(id: string, reason: Parameters<typeof loungeApi.report>[0]['reason'], note: string) {
     const built = reportRequest({ reason, note }, id, { zone: ZONE }, world.heard);
     if ('error' in built) {
@@ -626,7 +623,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     [version, world],
   );
   const tables = useMemo(
-    () => world.zone.spots.map((spot, index) => ({ spot: spot.id, x: spot.x, z: spot.z, room: world.rooms[index] ?? null })),
+    () => assignRooms(world.zone.spots, world.rooms).map(({ spot, room }) => ({ spot: spot.id, x: spot.x, z: spot.z, room })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [version, world],
   );
@@ -661,20 +658,39 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   const seatedRoom = state.seatedSpot ? world.roomAt(state.seatedSpot) : null;
   const nearRoom = state.nearSpot ? world.roomAt(state.nearSpot) : null;
   const nearPerson = state.nearPerson ? panelPerson(state.nearPerson) : null;
-  const join = (room: ListedRoom | null) => {
-    if (room) setJoinCode(room.code);
+  const joinTable = (code: string) => {
+    dock.gameCode = code;
+    setJoinCode(code);
   };
-  type ChipAction = 'join-seated' | 'join-near' | 'stand' | 'sit' | 'say-hi' | 'view' | 'mute' | 'block';
+  const join = (room: ListedRoom | null) => {
+    if (room) joinTable(room.code);
+  };
+  type ChipAction = 'join-seated' | 'join-near' | 'stand' | 'sit' | 'say-hi' | 'view' | 'mute' | 'block' | 'start' | 'sign-in' | 'watch' | 'game';
+  // The game you went to from here: its own table offers it back instead of "Join".
+  const yourGame = dock.game;
+  const yourTable = (room: ListedRoom | null) => Boolean(room && yourGame && room.code === dock.gameCode);
+  // An empty table offers a game; a playing table whose host allows it offers watching.
+  const emptySpot = state.seatedTable && !seatedRoom ? state.seatedTable : !state.seated && state.nearSpot && !nearRoom ? state.nearSpot : null;
+  const startChip: { label: string; action: ChipAction } | null = emptySpot
+    ? anonymous
+      ? { label: 'Sign in to start a game here', action: 'sign-in' }
+      : { label: 'Start a game here', action: 'start' }
+    : null;
+  const watchable = nearRoom && nearRoom.status === 'playing' && nearRoom.watchable !== false && state.nearSpot !== state.seatedSpot ? nearRoom : null;
   type Chip = { label: string; action: ChipAction; primary?: boolean; pressed?: boolean };
   const chips: Chip[] = [];
   if (!selection) {
     if (state.seated) {
-      if (seatedRoom)
+      if (yourTable(seatedRoom)) chips.push({ label: 'Back to your game', action: 'game', primary: true });
+      else if (seatedRoom)
         chips.push({ label: `Join this table · ${seatedRoom.seatsTaken} of ${seatedRoom.seatsTotal}`, action: 'join-seated', primary: true });
-      chips.push({ label: 'Stand up', action: 'stand', primary: !seatedRoom });
+      if (startChip) chips.push({ ...startChip, primary: true });
+      chips.push({ label: 'Stand up', action: 'stand', primary: !seatedRoom && !startChip });
     } else if (nearRoom && state.nearSpot) {
-      chips.push({ label: `Join this table · ${nearRoom.seatsTaken} of ${nearRoom.seatsTotal}`, action: 'join-near', primary: true });
+      if (yourTable(nearRoom)) chips.push({ label: 'Back to your game', action: 'game', primary: true });
+      else chips.push({ label: `Join this table · ${nearRoom.seatsTaken} of ${nearRoom.seatsTotal}`, action: 'join-near', primary: true });
       chips.push({ label: 'Sit', action: 'sit' });
+      if (watchable) chips.push({ label: 'Watch', action: 'watch' });
       if (nearPerson) chips.push({ label: `Say hi to ${nearPerson.name}`, action: 'say-hi' });
     } else if (nearPerson) {
       const muted = world.muted.has(nearPerson.id);
@@ -683,13 +699,22 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
       chips.push({ label: muted ? 'Unmute' : 'Mute', action: 'mute', pressed: muted });
       chips.push({ label: 'Block', action: 'block' });
     } else if (state.nearSpot) {
+      if (startChip) chips.push({ ...startChip, primary: true });
       chips.push({ label: 'Sit', action: 'sit' });
     }
   }
+  if (yourGame && !selection && !chips.some((chip) => chip.action === 'game'))
+    chips.push({ label: 'Back to your game', action: 'game', primary: !chips.some((chip) => chip.primary) });
   function runChip(action: ChipAction) {
     if (action === 'join-seated') join(seatedRoom);
     else if (action === 'join-near') join(nearRoom);
     else if (action === 'stand') world.standUp();
+    else if (action === 'game' && yourGame) router.push(yourGame);
+    else if (action === 'start' && emptySpot) {
+      setStartState({ pending: false, error: null });
+      setStartAt(emptySpot);
+    } else if (action === 'sign-in') router.push(`/sign-in?next=${encodeURIComponent('/lounge')}`);
+    else if (action === 'watch' && state.nearSpot) router.push(`/lounge/watch/${state.nearSpot}`);
     else if (action === 'sit' && state.nearSpot) world.approach(state.nearSpot, reducedMotion);
     else if (action === 'say-hi') sayHi();
     else if (action === 'view' && nearPerson) setSelection({ kind: 'person', id: nearPerson.id });
@@ -707,7 +732,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   return (
     <div className="lounge-world" data-view={view} data-level={level} data-reduced={reducedMotion || undefined}>
       <header className="lounge-bar">
-        <Link href="/" className="lounge-back" aria-label="Back to games">
+        <Link href="/" className="lounge-back" aria-label="Back to games" onClick={() => leaveDock()}>
           <ArrowLeft size={18} aria-hidden="true" />
           <span className="lounge-back-text">Games</span>
         </Link>
@@ -863,7 +888,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
             <h2 id="lounge-tables">Tables</h2>
             {world.rooms.length ? (
               <ul className="lounge-rows">
-                {world.rooms.map((room, index) => (
+                {world.rooms.map((room) => (
                   <li key={room.code} className="lounge-row">
                     <div className="lounge-row-text">
                       <strong>{room.name}</strong>
@@ -872,14 +897,14 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
                       </span>
                     </div>
                     <div className="lounge-row-actions">
-                      <Button variant="secondary" aria-label={`Join ${room.name}`} onClick={() => setJoinCode(room.code)}>
+                      <Button variant="secondary" aria-label={`Join ${room.name}`} onClick={() => joinTable(room.code)}>
                         Join
                       </Button>
-                      {world.zone.spots[index] ? (
+                      {world.spotOf(room.code) ? (
                         <Button
                           variant="ghost"
                           aria-label={`Sit at ${room.name}`}
-                          onClick={() => world.approach(world.zone.spots[index].id, true)}
+                          onClick={() => world.approach(world.spotOf(room.code)!, true)}
                         >
                           Sit
                         </Button>
@@ -940,8 +965,9 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
               room={selectedTable}
               seated={state.seatedSpot === selection.spot}
               onClose={() => setSelection(null)}
-              onJoin={() => setJoinCode(selectedTable.code)}
+              onJoin={() => joinTable(selectedTable.code)}
               onSit={() => world.approach(selection.spot, reducedMotion)}
+              watchHref={selectedTable.status === 'playing' && selectedTable.watchable !== false ? `/lounge/watch/${selection.spot}` : null}
             />
           ) : null}
           {selectedPerson ? (
@@ -1063,6 +1089,17 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
           />
         ) : null}
       </SettingsDialog>
+      {startAt ? (
+        <StartTableDialog
+          open
+          cushions={zoneInfo?.tables.find((table) => table.id === startAt)?.cushions ?? 4}
+          games={startChoices(zoneInfo?.games ?? [])}
+          pending={startState.pending}
+          error={startState.error}
+          onClose={() => setStartAt(null)}
+          onStart={(gameId, seats) => void startTable(startAt, gameId, seats)}
+        />
+      ) : null}
       {joinCode ? (
         <RoomDialog
           open

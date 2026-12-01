@@ -52,11 +52,14 @@ const routes: [RegExp, readonly string[]][] = [
   // The host's room ban list, and lifting one ban.
   [/^v1\/rooms\/[\da-f-]{36}\/bans$/, ['GET']],
   [/^v1\/rooms\/[\da-f-]{36}\/bans\/[\da-f-]{36}$/, ['DELETE']],
-  [/^v1\/rooms\/[\da-f-]{36}\/listing$/, ['POST']],
+  [/^v1\/rooms\/[\da-f-]{36}\/(?:listing|watching)$/, ['POST']],
   // The live lounge (docs/LOUNGE.md). Zone ids are short lowercase words.
   [/^v1\/lounge\/zones$/, ['GET']],
   [/^v1\/lounge\/zones\/[a-z]{1,32}\/(?:enter|renew|leave|say|kick|bans)$/, ['POST']],
   [/^v1\/lounge\/zones\/[a-z]{1,32}\/(?:people|tables|bans)$/, ['GET']],
+  // Start a game at a lounge table, and watch a table's public view.
+  [/^v1\/lounge\/zones\/[a-z]{1,32}\/tables\/t\d{1,2}\/start$/, ['POST']],
+  [/^v1\/lounge\/zones\/[a-z]{1,32}\/tables\/t\d{1,2}\/screen$/, ['GET']],
   // Moderators lift a zone ban and read reports here too: on a hosted site this proxy is
   // the only way to the API, and the API itself refuses everyone but a moderator (403).
   [/^v1\/lounge\/zones\/[a-z]{1,32}\/bans\/[\da-f-]{36}$/, ['DELETE']],

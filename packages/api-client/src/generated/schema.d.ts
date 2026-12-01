@@ -894,6 +894,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rooms/{room_id}/watching": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Watching
+         * @description The host's "Allow watching": may people in the lounge watch this table?
+         */
+        post: operations["watching_v1_rooms__room_id__watching_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lounge/zones/{zone}/tables/{table}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Table
+         * @description Create a room at a free table and list it there.
+         */
+        post: operations["start_table_v1_lounge_zones__zone__tables__table__start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lounge/zones/{zone}/tables/{table}/screen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Table Screen
+         * @description The public view of the room at a table: no hands, no controls.
+         */
+        get: operations["table_screen_v1_lounge_zones__zone__tables__table__screen_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/lounge/blocks": {
         parameters: {
             query?: never;
@@ -1634,6 +1694,11 @@ export interface components {
             listed: boolean;
             /** Zone */
             zone: string | null;
+            /**
+             * Watchable
+             * @default true
+             */
+            watchable: boolean;
         };
         /**
          * LoungeMessageView
@@ -2261,6 +2326,8 @@ export interface components {
             adult_confirmation_required?: boolean;
             /** Listed */
             listed?: boolean;
+            /** Watching Off */
+            watching_off?: boolean;
         };
         /**
          * SantaLink
@@ -2433,6 +2500,17 @@ export interface components {
             default: boolean;
         };
         /**
+         * StartedTableView
+         * @description A room created at a lounge table and listed there.
+         */
+        StartedTableView: {
+            /** Zone */
+            zone: string;
+            /** Spot */
+            spot: string;
+            room: components["schemas"]["RoomView"];
+        };
+        /**
          * StreakView
          * @description Days in a row with at least one finished game, counted in the player's own day.
          */
@@ -2475,6 +2553,13 @@ export interface components {
             host_name: string;
             /** Listed At */
             listed_at: number;
+            /** Spot */
+            spot?: string | null;
+            /**
+             * Watchable
+             * @default true
+             */
+            watchable: boolean;
         };
         /**
          * TicketView
@@ -2519,6 +2604,11 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** WatchingInput */
+        WatchingInput: {
+            /** Allowed */
+            allowed: boolean;
         };
         /** ZoneBanEntry */
         ZoneBanEntry: {
@@ -2584,6 +2674,13 @@ export interface components {
             /** User Id */
             user_id: string;
         };
+        /** ZoneTableView */
+        ZoneTableView: {
+            /** Id */
+            id: string;
+            /** Cushions */
+            cushions: number;
+        };
         /** ZoneView */
         ZoneView: {
             /** Id */
@@ -2603,6 +2700,16 @@ export interface components {
             banned: boolean;
             /** Banned Until */
             banned_until?: number | null;
+            /**
+             * Tables
+             * @default []
+             */
+            tables: components["schemas"]["ZoneTableView"][];
+            /**
+             * Games
+             * @default []
+             */
+            games: string[];
         };
     };
     responses: never;
@@ -4492,6 +4599,115 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ListingView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    watching_v1_rooms__room_id__watching_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchingInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListingView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_table_v1_lounge_zones__zone__tables__table__start_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                zone: string;
+                table: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRoom"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartedTableView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    table_screen_v1_lounge_zones__zone__tables__table__screen_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                zone: string;
+                table: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenView"];
                 };
             };
             /** @description Validation Error */

@@ -11,7 +11,7 @@ from sqlalchemy import delete, select, update
 from app.db import sessions
 from app.lounge.service import LoungeService
 from app.main import app
-from app.models import LoungeBan, LoungeMessage, LoungeReport, LoungeTicket, Profile, Room
+from app.models import LoungeBan, LoungeMessage, LoungeReport, LoungeTicket, Member, Profile, Room
 from app.rooms.service import RoomService
 from app.settings import settings
 
@@ -26,7 +26,7 @@ def client():
     with sessions()() as db, db.begin():
         for model in (LoungeTicket, LoungeBan, LoungeReport, LoungeMessage):
             db.execute(delete(model))
-        db.execute(update(Room).values(listed_at=None))
+        db.execute(update(Room).values(listed_at=None, lounge_spot=None, watchable=True))
     with TestClient(app) as client:
         yield client
 
@@ -238,14 +238,16 @@ def test_listing_and_the_table_directory(client, flag):
     assert listing(client, host, solo).status_code == 409
     assert listing(client, host, off_zone).status_code == 422
     done = listing(client, host, listed)
-    assert done.status_code == 200 and done.json() == {"room_id": listed["id"], "listed": True, "zone": "salon"}
+    assert done.status_code == 200 and done.json() == {"room_id": listed["id"], "listed": True, "zone": "salon", "watchable": True}
     # Members can see their room is listed; the field is absent when it is not.
     assert client.get(f"/v1/rooms/{listed['id']}", headers=friend).json()["listed"] is True
     assert "listed" not in client.get(f"/v1/rooms/{hidden['id']}", headers=host).json()
     directory = tables(client, viewer)
     assert [t["code"] for t in directory] == [listed["code"]]
     table = directory[0]
-    assert set(table) == {"code", "name", "game_id", "seats_taken", "seats_total", "status", "host_name", "listed_at"}
+    assert set(table) == {"code", "name", "game_id", "seats_taken", "seats_total", "status", "host_name", "listed_at", "spot", "watchable"}
+    # Rooms listed the old way take the first free table, by the doorway.
+    assert (table["spot"], table["watchable"]) == ("t3", True)
     assert (table["game_id"], table["seats_taken"], table["seats_total"], table["status"], table["host_name"]) == (
         "uno", 2, 3, "open", "Host")
     # Nothing about any other member, and nothing about unlisted rooms.
@@ -507,3 +509,120 @@ def test_chat_buffer_is_bounded_and_feeds_zone_reports(client, flag, unlimited):
     assert say(client, target, "fresh").status_code == 200
     with sessions()() as db:
         assert db.scalars(select(LoungeMessage.body)).all() == ["fresh"]
+
+
+# Tables you start games at, and watching them (docs/LOUNGE_PARTY_PLAN.md, phase 1)
+def start(client, headers, table, game="uno", capacity=4, name="Host"):
+    return client.post(
+        f"{SALON}/tables/{table}/start", headers=headers,
+        json={"name": name, "avatar": 1, "game_id": game, "capacity": capacity, "room_name": "At the table"},
+    )
+
+
+def with_pass(client, headers):
+    response = client.post(SALON + "/enter", headers=headers)
+    assert response.status_code == 200, response.text
+    return headers
+
+
+def test_start_a_game_at_a_table(client, flag, unlimited):
+    host = with_pass(client, visitor(client, "Host", True))
+    other = with_pass(client, visitor(client, "Other", True))
+    guest = with_pass(client, visitor(client, "Guest"))
+    viewer = visitor(client, "Viewer")
+    started = start(client, host, "t6")
+    assert started.status_code == 201, started.text
+    body = started.json()
+    assert (body["zone"], body["spot"], body["room"]["game_id"], body["room"]["listed"]) == ("salon", "t6", "uno", True)
+    code = body["room"]["code"]
+    # The room keeps the table it was started at; a room listed the old way takes the
+    # first free table in the zone's order.
+    old_way = create(client, other, "rummy", 2)
+    assert listing(client, other, old_way).status_code == 200
+    spots = {t["code"]: t["spot"] for t in tables(client, viewer)}
+    assert spots == {code: "t6", old_way["code"]: "t3"}
+    # A held table refuses another start; so does the table an old-way room took.
+    for table in ("t6", "t3"):
+        taken = start(client, other, table)
+        assert taken.status_code == 409 and taken.json()["detail"] == "Someone just started a game at this table."
+    # Refusals: guests, no pass, too many seats, a game from elsewhere, an unknown table.
+    refused = start(client, guest, "t2")
+    assert refused.status_code == 403 and "Google" in refused.json()["detail"]
+    assert start(client, visitor(client, "Nopass", True), "t2").status_code == 409
+    assert start(client, other, "t6", capacity=5).status_code in (409, 422)
+    too_many = start(client, other, "t4", capacity=5)
+    assert too_many.status_code == 422 and too_many.json()["detail"] == "This table has 4 cushions."
+    assert start(client, other, "t2", game="four-in-a-row", capacity=2).status_code == 422
+    assert start(client, other, "t2", game="tarot", capacity=1).status_code == 422
+    assert start(client, other, "t9").status_code == 404
+    flag("off")
+    assert start(client, other, "t2").status_code == 403
+    flag("everyone")
+    # Unlisting frees the table and forgets it; closing does too.
+    room_id = body["room"]["id"]
+    assert listing(client, host, {"id": room_id}, False).status_code == 200
+    with sessions()() as db:
+        assert db.get(Room, room_id).lounge_spot is None
+    assert start(client, other, "t6").status_code == 201
+    assert client.post(f"/v1/rooms/{old_way['id']}/leave", headers=other).status_code == 200
+    assert start(client, host, "t3", game="rummy", capacity=2).status_code == 201
+
+
+def test_two_starts_at_one_table_make_one_room(client, flag, unlimited):
+    from concurrent.futures import ThreadPoolExecutor
+
+    hosts = [with_pass(client, visitor(client, f"Racer {i}", True)) for i in range(2)]
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(lambda headers: start(client, headers, "t2"), hosts))
+    assert sorted(r.status_code for r in results) == [201, 409]
+    assert [t["spot"] for t in tables(client, visitor(client, "Viewer"))] == ["t2"]
+
+
+def test_a_quiet_table_is_free_again(client, flag, unlimited):
+    host = with_pass(client, visitor(client, "Host", True))
+    room = start(client, host, "t3").json()["room"]
+    viewer = visitor(client, "Viewer")
+    assert [t["spot"] for t in tables(client, viewer)] == ["t3"]
+    # The host mingling in the lounge keeps the table even when the room page is shut.
+    long_ago = time.time() - 3600
+    with sessions()() as db, db.begin():
+        db.execute(update(Room).where(Room.id == room["id"]).values(created_at=long_ago))
+        db.execute(update(Member).where(Member.room_id == room["id"]).values(seen_at=long_ago))
+    assert [t["spot"] for t in tables(client, viewer)] == ["t3"]
+    # Gone from the lounge too: the room is quiet, drops out, and the table is free.
+    assert client.post(SALON + "/leave", headers=host).status_code == 204
+    assert tables(client, viewer) == []
+    assert start(client, with_pass(client, visitor(client, "Next", True)), "t3").status_code == 201
+
+
+def test_watching_a_table(client, flag, unlimited, monkeypatch):
+    host = with_pass(client, visitor(client, "Host", True))
+    friend = visitor(client, "Friend")
+    watcher = with_pass(client, visitor(client, "Watcher"))
+    room = start(client, host, "t3", capacity=2).json()["room"]
+    assert client.post("/v1/rooms/join", headers=friend, json={"invite": room["code"], "name": "Friend"}).status_code == 200
+    for headers in (host, friend):
+        client.put(f"/v1/rooms/{room['id']}/ready", headers=headers, json={"ready": True})
+    assert client.post(f"/v1/rooms/{room['id']}/start", headers=host).status_code == 200
+    seen = client.get(f"{SALON}/tables/t3/screen", headers=watcher)
+    assert seen.status_code == 200, seen.text
+    # Exactly the big screen's public projection: no hand, no controls.
+    big_screen = client.get(f"/v1/rooms/{room['id']}/screen", headers=host).json()
+    assert seen.json()["game"] == big_screen["game"] and seen.json()["status"] == "playing"
+    assert {m["name"] for m in seen.json()["members"]} == {"Host", "Friend"}
+    # Nobody at a table, no pass, and the host's switch.
+    assert client.get(f"{SALON}/tables/t2/screen", headers=watcher).status_code == 404
+    assert client.get(f"{SALON}/tables/t3/screen", headers=visitor(client, "Nopass")).status_code == 409
+    assert client.post(f"/v1/rooms/{room['id']}/watching", headers=friend, json={"allowed": False}).status_code == 403
+    off = client.post(f"/v1/rooms/{room['id']}/watching", headers=host, json={"allowed": False})
+    assert off.status_code == 200 and off.json()["watchable"] is False
+    assert client.get(f"/v1/rooms/{room['id']}", headers=host).json()["watching_off"] is True
+    assert tables(client, watcher)[0]["watchable"] is False
+    refused = client.get(f"{SALON}/tables/t3/screen", headers=watcher)
+    assert refused.status_code == 403 and refused.json()["detail"] == "The host doesn't allow watching this table."
+    client.post(f"/v1/rooms/{room['id']}/watching", headers=host, json={"allowed": True})
+    assert "watching_off" not in client.get(f"/v1/rooms/{room['id']}", headers=host).json()
+    # 18+ tables are never watchable.
+    monkeypatch.setattr("app.lounge.service.adult_room", lambda *args: True)
+    adult = client.get(f"{SALON}/tables/t3/screen", headers=watcher)
+    assert adult.status_code == 403 and adult.json()["detail"] == "This table is for adults only."

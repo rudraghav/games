@@ -141,6 +141,8 @@ export function mapRoom(wire: Wire['RoomView']) {
     adultConfirmationRequired: wire.adult_confirmation_required ?? false,
     // The host listed this room in the lounge's table directory (private otherwise).
     listed: wire.listed === true,
+    // The host switched off watching this lounge table (on by default).
+    watchingOff: wire.watching_off === true,
     botPending: wire.bot_pending ?? false,
     botDueAt: wire.bot_due_at ?? null,
     missingPlayers: wire.missing_players,

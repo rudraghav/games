@@ -141,12 +141,15 @@ export function TablePanel({
   onClose,
   onJoin,
   onSit,
+  watchHref,
 }: {
   room: ListedRoom;
   seated: boolean;
   onClose: () => void;
   onJoin: () => void;
   onSit?: () => void;
+  /** Watching is open: the host allows it and a game is on. */
+  watchHref?: string | null;
 }) {
   const id = useId();
   return (
@@ -163,11 +166,18 @@ export function TablePanel({
             Sit
           </Button>
         ) : null}
+        {watchHref ? (
+          <Link className="button button--secondary button--md" href={watchHref}>
+            Watch
+          </Link>
+        ) : null}
         <Link className="button button--ghost button--md" href={`${gamePath(room.gameId)}?mode=bots`}>
           Play {room.gameName} now with bots
         </Link>
       </div>
-      <p className="lounge-panel-note">Sitting down never joins the room. Join uses the table’s code, like any room.</p>
+      <p className="lounge-panel-note">
+        Sitting down never joins the room. {room.watchable === false ? 'The host doesn’t allow watching this table.' : 'Anyone here may watch a game in progress, without seeing anyone’s cards.'}
+      </p>
     </Panel>
   );
 }
@@ -558,5 +568,101 @@ export function ModerationSection({
         </ul>
       )}
     </section>
+  );
+}
+
+export interface StartChoice {
+  gameId: string;
+  name: string;
+  minPlayers: number;
+  maxPlayers: number;
+}
+
+/** Start a game at an empty table: games that fit its cushions, and how many seats. */
+export function StartTableDialog({
+  open,
+  cushions,
+  games,
+  pending,
+  error,
+  onClose,
+  onStart,
+}: {
+  open: boolean;
+  cushions: number;
+  games: StartChoice[];
+  pending: boolean;
+  error: string | null;
+  onClose: () => void;
+  onStart: (gameId: string, seats: number) => void;
+}) {
+  const fitting = games.filter((game) => game.minPlayers <= cushions);
+  const [gameId, setGameId] = useState(fitting[0]?.gameId ?? '');
+  const game = fitting.find((entry) => entry.gameId === gameId) ?? fitting[0];
+  const most = game ? Math.min(cushions, game.maxPlayers) : cushions;
+  const least = game ? Math.max(2, game.minPlayers) : 2;
+  const [seats, setSeats] = useState<number | null>(null);
+  const chosenSeats = Math.min(most, Math.max(least, seats ?? Math.min(4, most)));
+  const gameFieldId = useId();
+  return (
+    <Modal
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+      title="Start a game at this table"
+      description={`This table has ${cushions} cushions. Your game is listed here, and anyone who sits down can join.`}
+    >
+      <form
+        className="lounge-dialog-body"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (game) onStart(game.gameId, chosenSeats);
+        }}
+      >
+        <label htmlFor={gameFieldId} className="lounge-field-label">
+          The game
+        </label>
+        <select
+          id={gameFieldId}
+          className="lounge-input"
+          value={game?.gameId ?? ''}
+          onChange={(event) => {
+            setGameId(event.target.value);
+            setSeats(null);
+          }}
+        >
+          {fitting.map((entry) => (
+            <option key={entry.gameId} value={entry.gameId}>
+              {entry.name}
+            </option>
+          ))}
+        </select>
+        {game && most > least ? (
+          <fieldset className="lounge-choices">
+            <legend>Seats</legend>
+            {Array.from({ length: most - least + 1 }, (_, index) => least + index).map((count) => (
+              <label key={count} className="lounge-choice">
+                <input type="radio" name="seats" value={count} checked={chosenSeats === count} onChange={() => setSeats(count)} />
+                <span>{count} players</span>
+              </label>
+            ))}
+          </fieldset>
+        ) : null}
+        {error ? (
+          <p className="error-note" role="alert">
+            {error}
+          </p>
+        ) : null}
+        <div className="lounge-panel-actions">
+          <Button type="submit" variant="primary" pending={pending} disabled={!game}>
+            Start {game?.name ?? 'the game'}
+          </Button>
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

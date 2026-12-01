@@ -14,6 +14,7 @@ import {
   LogOut,
   History,
   Sofa,
+  Eye,
   X,
 } from 'lucide-react';
 import { Button, StandardDeckProvider, Wordmark, TurnNotice } from '@games/ui';
@@ -463,6 +464,33 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
                     : 'Private: only people with the code or a link can find it.'}
                 </p>
               )}
+              {room.listed ? (
+                <>
+                  <Button
+                    variant="secondary"
+                    role="switch"
+                    aria-checked={!room.watchingOff}
+                    aria-describedby="room-watching-note"
+                    disabled={!listing.enabled || mutation.isPending}
+                    className="room-listing-switch"
+                    onClick={() =>
+                      operate(async () => {
+                        await (await loungeAccess()).setWatching(id, room.watchingOff);
+                        return api.room(id);
+                      })
+                    }
+                  >
+                    <Eye size={17} aria-hidden="true" />
+                    Allow watching
+                    <span aria-hidden="true">{room.watchingOff ? 'Off' : 'On'}</span>
+                  </Button>
+                  <p className="small muted" id="room-watching-note">
+                    {room.watchingOff
+                      ? 'Nobody in the lounge can watch this table.'
+                      : 'People in the lounge can watch the table everyone sees, never anyone’s cards.'}
+                  </p>
+                </>
+              ) : null}
             </>
           ) : null}
           <RoomPeople
@@ -617,6 +645,8 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
         </div>
         {!desktop ? (
           <div className="room-header-tools">
+            {/* The lounge's small button sits here while you came from the lounge. */}
+            <span id="lounge-dock-anchor" className="lounge-dock-anchor" />
             {/* A healthy link stays quiet on phones; trouble always shows. */}
             <ConnectionChip status={status} />
             <RoomToolsButton
@@ -641,7 +671,9 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
               }}
             />
           </div>
-        ) : null}
+        ) : (
+          <span id="lounge-dock-anchor" className="lounge-dock-anchor" />
+        )}
       </header>
       <main className="room-content">
         <div className="room-main">

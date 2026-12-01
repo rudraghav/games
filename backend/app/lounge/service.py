@@ -32,6 +32,7 @@ from app.lounge.schemas import (
     ReportView,
     SayInput,
     SayView,
+    StartedTableView,
     TableList,
     TableView,
     TicketView,
@@ -42,8 +43,10 @@ from app.lounge.schemas import (
     ZoneKickView,
     ZoneList,
     ZoneMemberInput,
+    ZoneTableView,
     ZoneView,
 )
+from app.lounge.tables import assign_tables, holder
 from app.lounge.zones import ZONE_CAPACITY, ZONES, Zone, choose_instance, inbox, topic, zone_of
 from app.models import (
     LoungeBan,
@@ -54,9 +57,11 @@ from app.models import (
     Profile,
     Room,
 )
+from app.rooms.adult_content import adult_room
 from app.rooms.progress import worn_frame
-from app.rooms.schemas import ProfileView
-from app.rooms.service import spend_rate
+from app.rooms.schemas import CreateRoom, ProfileView, ScreenView
+from app.rooms.service import RoomService, spend_rate
+from app.rooms.views import screen_view
 
 # A ticket lasts five minutes; a client renews every two while it stays, so one
 # missed renewal is survivable and a ban or kick bites within minutes at worst.
@@ -78,6 +83,11 @@ EXPIRED = "Your lounge pass has expired. Enter the zone again."
 LINK_GOOGLE = "Link a Google account to do that."
 NOT_MODERATOR = "Only a lounge moderator can do that."
 REMOVED_EVENT = "member_removed"
+NO_TABLE = "There is no table with that name here."
+TABLE_TAKEN = "Someone just started a game at this table."
+NOBODY_AT_TABLE = "Nobody is playing at this table."
+NO_WATCHING = "The host doesn't allow watching this table."
+ADULT_TABLE = "This table is for adults only."
 
 log = event_logger()
 
@@ -141,6 +151,8 @@ class LoungeService:
                 # Only someone the lounge is open to learns of their own ban.
                 banned=open_ and zone.id in banned,
                 banned_until=banned.get(zone.id) if open_ else None,
+                tables=[ZoneTableView(id=t.id, cushions=t.cushions) for t in zone.tables],
+                games=sorted(zone.games),
             )
             for zone in ZONES.values()
         ])
@@ -301,15 +313,101 @@ class LoungeService:
             if self.repo.active_ban("zone", zone.id, actor.id, now):
                 raise HTTPException(403, BANNED)
             rows = self.repo.listed_tables(zone.games, zone.id, now)
+        details = {room.id: (host_name, seated) for room, host_name, seated, _ in rows}
+        placed = assign_tables(zone, [(room, live) for room, _, _, live in rows])
         return TableList(zone=zone.id, tables=[
             TableView(
                 code=room.code, name=room.name, game_id=room.game_id,
-                seats_taken=min(seated, room.capacity), seats_total=room.capacity,
+                seats_taken=min(details[room.id][1], room.capacity), seats_total=room.capacity,
                 status="playing" if room.status == "playing" else "open",
-                host_name=host_name, listed_at=room.listed_at or 0.0,
+                host_name=details[room.id][0], listed_at=room.listed_at or 0.0,
+                spot=spot, watchable=room.watchable,
             )
-            for room, host_name, seated in rows
+            for room, spot in placed
+            if spot is not None
         ])
+
+    def _table_holder(self, zone: Zone, table_id: str, now: float) -> Room | None:
+        rows = self.repo.listed_tables(zone.games, zone.id, now)
+        return holder(zone, [(room, live) for room, _, _, live in rows], table_id)
+
+    def start_table(
+        self, actor: Identity, zone_id: str, table_id: str, data: CreateRoom
+    ) -> StartedTableView:
+        """Create a room at a free lounge table and list it there, in one transaction."""
+        zone = self._zone(zone_id)
+        table = zone.table(table_id)
+        if table is None:
+            raise HTTPException(404, NO_TABLE)
+        if not lounge_open_to(actor):
+            raise HTTPException(403, CLOSED)
+        if actor.anonymous:
+            raise HTTPException(403, "Link a Google account to start a game at a table.")
+        engine = ENGINES.get(data.game_id)
+        if engine is None or data.game_id not in zone.games:
+            raise HTTPException(422, "That game isn't played in this part of the lounge.")
+        manifest = engine.manifest
+        if manifest.play_mode == "solo":
+            raise HTTPException(409, "A solo game can't be started at a table.")
+        if data.capacity > table.cushions or manifest.min_players > table.cushions:
+            raise HTTPException(422, f"This table has {table.cushions} cushions.")
+        rooms = RoomService(self.session)
+        rooms._rate(actor, "create", 12, 3600)
+        now = time.time()
+        with self.session.begin():
+            self.repo.lock_zone(zone.id)
+            if self.repo.active_ban("zone", zone.id, actor.id, now):
+                raise HTTPException(403, BANNED)
+            self._live_ticket(actor, zone, now)
+            if self._table_holder(zone, table.id, now) is not None:
+                raise HTTPException(409, TABLE_TAKEN)
+            room = rooms.create_in_transaction(actor, data)
+            room.listed_at = now
+            room.lounge_spot = table.id
+            self.repo.flush()
+            log.info("games.lounge.table_start zone=%s game=%s", zone.id, data.game_id)
+            return StartedTableView(zone=zone.id, spot=table.id, room=rooms.view(room, actor.id))
+
+    def table_screen(self, actor: Identity, zone_id: str, table_id: str) -> ScreenView:
+        """The public view of the room at a lounge table, for people in the zone."""
+        zone = self._zone(zone_id)
+        if zone.table(table_id) is None:
+            raise HTTPException(404, NO_TABLE)
+        if not lounge_open_to(actor):
+            raise HTTPException(403, CLOSED)
+        self._rate(actor, "watch", 240)
+        now = time.time()
+        with self.session.begin():
+            if self.repo.active_ban("zone", zone.id, actor.id, now):
+                raise HTTPException(403, BANNED)
+            self._live_ticket(actor, zone, now)
+            room = self._table_holder(zone, table_id, now)
+            if room is None:
+                raise HTTPException(404, NOBODY_AT_TABLE)
+            if not room.watchable:
+                raise HTTPException(403, NO_WATCHING)
+            if adult_room(room.game_id, room.settings):
+                raise HTTPException(403, ADULT_TABLE)
+            return screen_view(self.repo, room, actor.id)
+
+    def set_watching(self, actor: Identity, room_id: str, allowed: bool) -> ListingView:
+        self._rate(actor, "listing", 20)
+        with self.session.begin():
+            room = self.repo.room(room_id, lock=True)
+            member = self.repo.member(room_id, actor.id) if room else None
+            if room is None or member is None or not member.active or member.is_bot:
+                raise HTTPException(404, "This room is unavailable to your player session.")
+            if room.owner_id != actor.id:
+                raise HTTPException(403, "Only the host can do that.")
+            if room.watchable != allowed:
+                room.watchable = allowed
+                room.revision += 1
+            self.repo.flush()
+            zone = zone_of(room.game_id)
+            return ListingView(
+                room_id=room.id, listed=room.listed_at is not None,
+                zone=zone.id if zone else None, watchable=room.watchable,
+            )
 
     def set_listing(self, actor: Identity, room_id: str, listed: bool) -> ListingView:
         self._rate(actor, "listing", 20)
@@ -329,11 +427,13 @@ class LoungeService:
                     room.revision += 1
             elif room.listed_at is not None:
                 room.listed_at = None
+                # Listed again later, it takes whichever table is free then.
+                room.lounge_spot = None
                 room.revision += 1
             self.repo.flush()
             return ListingView(
                 room_id=room.id, listed=room.listed_at is not None,
-                zone=zone.id if zone else None,
+                zone=zone.id if zone else None, watchable=room.watchable,
             )
 
     def _may_list(self, actor: Identity, room: Room, zone: Zone | None, now: float) -> None:

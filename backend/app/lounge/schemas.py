@@ -6,7 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.core.plain_text import collapse, has_hidden_characters, has_link
-from app.rooms.schemas import ProfileView
+from app.rooms.schemas import ProfileView, RoomView
 
 ReportReason = Literal["harassment", "hate", "sexual", "spam", "cheating", "other"]
 REPORT_MESSAGES = 20
@@ -26,6 +26,11 @@ def _user_id(value: str) -> str:
         raise ValueError("Choose a person.") from None
 
 
+class ZoneTableView(BaseModel):
+    id: str
+    cushions: int
+
+
 class ZoneView(BaseModel):
     id: str
     name: str
@@ -40,6 +45,9 @@ class ZoneView(BaseModel):
     # ban that lasts until a moderator lifts it.
     banned: bool = False
     banned_until: float | None = None
+    # The zone's tables in the order listed rooms take them, and the games played at them.
+    tables: list[ZoneTableView] = []
+    games: list[str] = []
 
 
 class ZoneList(BaseModel):
@@ -76,6 +84,10 @@ class TableView(BaseModel):
     status: Literal["open", "playing"]
     host_name: str
     listed_at: float
+    # The lounge table this room is drawn at; null when every table is taken.
+    spot: str | None = None
+    # Whether people in the zone may watch this table's public view.
+    watchable: bool = True
 
 
 class TableList(BaseModel):
@@ -92,6 +104,20 @@ class ListingView(BaseModel):
     listed: bool
     # The zone whose directory shows the room while it is listed (null: none yet).
     zone: str | None
+    # The host's "Allow watching" switch.
+    watchable: bool = True
+
+
+class WatchingInput(Request):
+    allowed: bool
+
+
+class StartedTableView(BaseModel):
+    """A room created at a lounge table and listed there."""
+
+    zone: str
+    spot: str
+    room: RoomView
 
 
 class BlockInput(Request):

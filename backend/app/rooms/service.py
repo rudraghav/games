@@ -418,33 +418,45 @@ class RoomService:
 
     def create(self, actor: Identity, data: CreateRoom) -> RoomView:
         self._rate(actor, "create", 12, 3600)
-        values = self._settings(data.game_id, data.capacity, data.settings)
         with self.session.begin():
-            self.repo.save_profile(actor.id, data.name, data.avatar)
-            token, hashed = invite()
-            room = Room(
-                id=str(uuid4()),
-                name=data.room_name.strip() or "Game night",
-                # A solo table cannot be joined, so it takes no six-digit number.
-                code=self._fresh_code(retired=ENGINES[data.game_id].manifest.play_mode == "solo"),
-                owner_id=actor.id,
-                game_id=data.game_id,
-                capacity=data.capacity,
-                settings=values,
-                invite_hash=hashed,
-                invite_ciphertext=self.cipher.encrypt(token.encode()).decode(),
-            )
-            self.repo.add(room)
-            self.repo.flush()
-            # Choosing an adult edition is the host's own 18+ confirmation (the
-            # client asks them to confirm everyone in the room is an adult first).
-            confirmed = time.time() if adult_room(data.game_id, values) else None
-            self.repo.add(Member(room_id=room.id, user_id=actor.id, adult_confirmed_at=confirmed))
-            self.repo.flush()
-            seats = data.bot_seats if data.bot_seats is not None else [BotSeat()] * data.bots
-            if seats:
-                self._add_bots(room, seats)
+            room = self.create_in_transaction(actor, data)
             return room_view(self.repo, room, actor.id, self.cipher)
+
+    def view(self, room: Room, user_id: str) -> RoomView:
+        return room_view(self.repo, room, user_id, self.cipher)
+
+    def create_in_transaction(self, actor: Identity, data: CreateRoom) -> Room:
+        """Create the room, its host and any bots inside the caller's open transaction.
+
+        The lounge uses this to create a room and claim its table atomically; the
+        caller spends the `create` rate first.
+        """
+        values = self._settings(data.game_id, data.capacity, data.settings)
+        self.repo.save_profile(actor.id, data.name, data.avatar)
+        token, hashed = invite()
+        room = Room(
+            id=str(uuid4()),
+            name=data.room_name.strip() or "Game night",
+            # A solo table cannot be joined, so it takes no six-digit number.
+            code=self._fresh_code(retired=ENGINES[data.game_id].manifest.play_mode == "solo"),
+            owner_id=actor.id,
+            game_id=data.game_id,
+            capacity=data.capacity,
+            settings=values,
+            invite_hash=hashed,
+            invite_ciphertext=self.cipher.encrypt(token.encode()).decode(),
+        )
+        self.repo.add(room)
+        self.repo.flush()
+        # Choosing an adult edition is the host's own 18+ confirmation (the
+        # client asks them to confirm everyone in the room is an adult first).
+        confirmed = time.time() if adult_room(data.game_id, values) else None
+        self.repo.add(Member(room_id=room.id, user_id=actor.id, adult_confirmed_at=confirmed))
+        self.repo.flush()
+        seats = data.bot_seats if data.bot_seats is not None else [BotSeat()] * data.bots
+        if seats:
+            self._add_bots(room, seats)
+        return room
 
     def quick_play(self, actor: Identity, game_id: str, data: QuickPlay) -> RoomView:
         """Create and start once; a lost response can safely repeat this same intent."""

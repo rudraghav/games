@@ -34,6 +34,10 @@ export interface ListedRoom {
   seatsTotal: number;
   status: 'open' | 'playing';
   hostName: string;
+  /** The table the server draws this room at; absent in older data (then: next free table). */
+  spot?: string | null;
+  /** Whether the host lets people in the lounge watch this table. */
+  watchable?: boolean;
 }
 
 export interface SpecTable {
@@ -143,9 +147,19 @@ export function tableLabel(room: ListedRoom | null, level: ZoomLevel) {
   return `${room.gameName} · ${seats}`;
 }
 
-/** Listed rooms take the table spots in the order the server lists them (newest first). */
-export function assignRooms<T>(spots: readonly TableSpot[], rooms: readonly T[]) {
-  return spots.map((spot, index) => ({ spot, room: rooms[index] ?? null }));
+/**
+ * Which room is drawn at which table. The server says (`spot`); a room without one takes
+ * the next free table in the zone's order, as listed (newest first).
+ */
+export function assignRooms<T extends { spot?: string | null }>(spots: readonly TableSpot[], rooms: readonly T[]) {
+  const known = new Set(spots.map((spot) => spot.id));
+  const bySpot = new Map<string, T>();
+  const loose: T[] = [];
+  for (const room of rooms) {
+    if (room.spot && known.has(room.spot) && !bySpot.has(room.spot)) bySpot.set(room.spot, room);
+    else if (!room.spot) loose.push(room);
+  }
+  return spots.map((spot) => ({ spot, room: bySpot.get(spot.id) ?? (bySpot.has(spot.id) ? null : (loose.shift() ?? null)) }));
 }
 
 export function buildSceneSpec(input: SpecInput): SceneSpec {

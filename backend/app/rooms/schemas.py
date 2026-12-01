@@ -380,6 +380,13 @@ class RoomView(BaseModel):
         exclude_if=lambda value: not value,
         json_schema_extra=_no_default,
     )
+    # True when the host switched off "Allow watching" for the lounge table
+    # (`POST /v1/rooms/{id}/watching`). Omitted while watching is allowed.
+    watching_off: bool = Field(
+        default=False,
+        exclude_if=lambda value: not value,
+        json_schema_extra=_no_default,
+    )
 
 
 class ScreenView(BaseModel):

@@ -3255,6 +3255,212 @@
         }
       }
     },
+    "/v1/rooms/{room_id}/watching": {
+      "post": {
+        "summary": "Watching",
+        "description": "The host's \"Allow watching\": may people in the lounge watch this table?",
+        "operationId": "watching_v1_rooms__room_id__watching_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchingInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/lounge/zones/{zone}/tables/{table}/start": {
+      "post": {
+        "summary": "Start Table",
+        "description": "Create a room at a free table and list it there.",
+        "operationId": "start_table_v1_lounge_zones__zone__tables__table__start_post",
+        "parameters": [
+          {
+            "name": "zone",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Zone"
+            }
+          },
+          {
+            "name": "table",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Table"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRoom"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartedTableView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/lounge/zones/{zone}/tables/{table}/screen": {
+      "get": {
+        "summary": "Table Screen",
+        "description": "The public view of the room at a table: no hands, no controls.",
+        "operationId": "table_screen_v1_lounge_zones__zone__tables__table__screen_get",
+        "parameters": [
+          {
+            "name": "zone",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Zone"
+            }
+          },
+          {
+            "name": "table",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Table"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/lounge/blocks": {
       "get": {
         "summary": "Blocks",
@@ -5242,6 +5448,11 @@
               }
             ],
             "title": "Zone"
+          },
+          "watchable": {
+            "type": "boolean",
+            "title": "Watchable",
+            "default": true
           }
         },
         "type": "object",
@@ -6986,6 +7197,10 @@
           "listed": {
             "type": "boolean",
             "title": "Listed"
+          },
+          "watching_off": {
+            "type": "boolean",
+            "title": "Watching Off"
           }
         },
         "type": "object",
@@ -7472,6 +7687,29 @@
         ],
         "title": "Setting"
       },
+      "StartedTableView": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "spot": {
+            "type": "string",
+            "title": "Spot"
+          },
+          "room": {
+            "$ref": "#/components/schemas/RoomView"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zone",
+          "spot",
+          "room"
+        ],
+        "title": "StartedTableView",
+        "description": "A room created at a lounge table and listed there."
+      },
       "StreakView": {
         "properties": {
           "current": {
@@ -7556,6 +7794,22 @@
           "listed_at": {
             "type": "number",
             "title": "Listed At"
+          },
+          "spot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spot"
+          },
+          "watchable": {
+            "type": "boolean",
+            "title": "Watchable",
+            "default": true
           }
         },
         "type": "object",
@@ -7706,6 +7960,20 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WatchingInput": {
+        "properties": {
+          "allowed": {
+            "type": "boolean",
+            "title": "Allowed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "allowed"
+        ],
+        "title": "WatchingInput"
       },
       "ZoneBanEntry": {
         "properties": {
@@ -7912,6 +8180,24 @@
         ],
         "title": "ZoneMemberInput"
       },
+      "ZoneTableView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "cushions": {
+            "type": "integer",
+            "title": "Cushions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "cushions"
+        ],
+        "title": "ZoneTableView"
+      },
       "ZoneView": {
         "properties": {
           "id": {
@@ -7949,6 +8235,22 @@
               }
             ],
             "title": "Banned Until"
+          },
+          "tables": {
+            "items": {
+              "$ref": "#/components/schemas/ZoneTableView"
+            },
+            "type": "array",
+            "title": "Tables",
+            "default": []
+          },
+          "games": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Games",
+            "default": []
           }
         },
         "type": "object",

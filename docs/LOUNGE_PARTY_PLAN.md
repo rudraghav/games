@@ -336,3 +336,25 @@ game); what changes is that **the lounge no longer ends when you leave its page.
   the move with no hand shown.
 - The checks in `docs/LOUNGE.md` still hold (budgets, frame rate, no lounge code on other
   pages before entering).
+
+### Built locally (30 November – 1 December 2026)
+
+Everything in the build record above, with these choices made while building:
+
+- **Where the small lounge button lives.** On rooms and the watch page it sits in the page's
+  top bar (a slot, `#lounge-dock-anchor`); opened, the card hangs just below the bar like a
+  menu. Floating in a corner covered "Copy link" and would cover a hand on a phone.
+- **Back to your game** is one of the lounge's action buttons (at your own table it replaces
+  "Join this table"), not a header button: on a phone the header had no room for it.
+- **Liveness** counts a human member who holds a live pass to the zone, so a host mingling in
+  the lounge keeps the table; quiet rooms (10 minutes) leave the directory.
+- **After a refused start** ("Someone just started a game at this table") the lounge reloads
+  its tables at once.
+- **Watching ends at once** when the server refuses (switched off, emptied, left the lounge);
+  only network trouble keeps the last table on screen.
+- **Bundle:** the slot costs about 1 KB on every page; the per-route baseline was updated for
+  this intended growth (`scripts/lounge-budget-baseline.json`). No lounge or three.js code is
+  on any other page.
+
+Not done in phases 1–2: table art (Codex), sitting-means-joining (the explicit Join stays),
+the table's "playing" look in 3D, and the hosted checks (need the shared-database migration).

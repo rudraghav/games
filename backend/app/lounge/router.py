@@ -16,8 +16,10 @@ from app.lounge.schemas import (
     ReportReceipt,
     SayInput,
     SayView,
+    StartedTableView,
     TableList,
     TicketView,
+    WatchingInput,
     ZoneBanInput,
     ZoneBanList,
     ZoneBanView,
@@ -26,6 +28,7 @@ from app.lounge.schemas import (
     ZoneMemberInput,
 )
 from app.lounge.service import LoungeService
+from app.rooms.schemas import CreateRoom, ScreenView
 
 router = APIRouter(prefix="/v1")
 
@@ -99,6 +102,28 @@ def unban(zone: str, user_id: str, actor: Actor, svc: Service) -> Response:
 @router.post("/rooms/{room_id}/listing", response_model=ListingView)
 def listing(room_id: str, data: ListingInput, actor: Actor, svc: Service) -> ListingView:
     return svc.set_listing(actor, room_id, data.listed)
+
+
+@router.post("/rooms/{room_id}/watching", response_model=ListingView)
+def watching(room_id: str, data: WatchingInput, actor: Actor, svc: Service) -> ListingView:
+    """The host's "Allow watching": may people in the lounge watch this table?"""
+    return svc.set_watching(actor, room_id, data.allowed)
+
+
+@router.post(
+    "/lounge/zones/{zone}/tables/{table}/start", response_model=StartedTableView, status_code=201
+)
+def start_table(
+    zone: str, table: str, data: CreateRoom, actor: Actor, svc: Service
+) -> StartedTableView:
+    """Create a room at a free table and list it there."""
+    return svc.start_table(actor, zone, table, data)
+
+
+@router.get("/lounge/zones/{zone}/tables/{table}/screen", response_model=ScreenView)
+def table_screen(zone: str, table: str, actor: Actor, svc: Service) -> ScreenView:
+    """The public view of the room at a table: no hands, no controls."""
+    return svc.table_screen(actor, zone, table)
 
 
 @router.get("/lounge/blocks", response_model=BlockList)

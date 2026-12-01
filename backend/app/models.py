@@ -45,6 +45,10 @@ class Room(Base):
     # When the host listed this room in the lounge; NULL means private (the default).
     # Only listed rooms appear in a zone's table directory.
     listed_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # The lounge table this room was started at (e.g. "t3"); NULL takes any free table.
+    lounge_spot: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    # The host's "Allow watching": people in the lounge zone may read the public view.
+    watchable: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
 
 
 class Member(Base):

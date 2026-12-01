@@ -19,7 +19,7 @@ import { TwoTruthsScreen, WouldYouRatherScreen } from './IcebreakerScreen';
 
 const never = () => () => undefined;
 
-function useOrigin() {
+export function useOrigin() {
   return useSyncExternalStore(
     never,
     () => window.location.origin,

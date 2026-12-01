@@ -152,6 +152,7 @@ def room_view(repo: Repository, room: Room, user_id: str, cipher: Fernet) -> Roo
         activity=activity,
         adult_confirmation_required=adult_required,
         listed=room.listed_at is not None,
+        watching_off=not room.watchable,
     )
 
 

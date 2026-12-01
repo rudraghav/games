@@ -15,10 +15,22 @@ SOFT_CAPACITY = 40
 
 
 @dataclass(frozen=True)
+class Table:
+    id: str
+    cushions: int
+
+
+@dataclass(frozen=True)
 class Zone:
     id: str
     name: str
     games: frozenset[str]
+    # In the order listed rooms take them (nearest the doorway first). Must match
+    # the web layout (`apps/web/src/features/lounge/world/model/layout.ts`); a test checks.
+    tables: tuple[Table, ...] = ()
+
+    def table(self, table_id: str) -> Table | None:
+        return next((table for table in self.tables if table.id == table_id), None)
 
 
 ZONES: dict[str, Zone] = {
@@ -33,6 +45,10 @@ ZONES: dict[str, Zone] = {
                 "teen-patti", "blackjack", "skyjo", "flip-7", "trio", "the-gang",
                 "six-nimmt", "sea-salt-paper", "shithead", "bluff", "twenty-nine",
             }),
+            tables=(
+                Table("t3", 6), Table("t6", 4), Table("t2", 6),
+                Table("t5", 5), Table("t1", 6), Table("t4", 4),
+            ),
         ),
     )
 }

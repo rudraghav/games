@@ -679,3 +679,85 @@ test('zoomed out on a portrait phone, the salon fills most of the safe area’s 
   expect(span.right).toBeLessThanOrEqual(span.mapWidth);
   await context.close();
 });
+
+/** The lounge on another page: its card, or its small button in the page's top bar. */
+const lounge = (page: Page) => page.locator('.lounge-pip, .lounge-dock-anchor .lounge-pip-button').first();
+const cleanups: (() => Promise<void>)[] = [];
+test.afterEach(async () => {
+  for (const cleanup of cleanups.splice(0)) await cleanup();
+});
+
+test('start a game at an empty table, play with the lounge docked, watch it, and come back to your seat', async ({ browser }) => {
+  const host = await person(browser, 'Hosta', { linked: true });
+  const friend = await person(browser, 'Frida');
+  const watcher = await person(browser, 'Wanda');
+  await bridge([host, friend, watcher]);
+  for (const who of [host, friend, watcher]) await enter(who);
+  const sitAt = async (who: Person, anchor: string) => {
+    const seat = await world<Point>(who, `lounge.world.zone.anchors.find((a) => a.id === '${anchor}')`);
+    await who.page.evaluate((p) => (window as unknown as { __lounge: { world: { walkTo: (p: Point, i: boolean) => void } } }).__lounge.world.walkTo(p, true), seat);
+    await expect.poll(() => world<string | null>(who, 'lounge.world.magnet.anchor'), { timeout: 20000 }).toBe(anchor);
+  };
+  // An empty table (earlier runs may have left listed rooms on the others).
+  await expect.poll(() => host.page.evaluate(() => typeof (window as unknown as { __lounge: { world: { rooms: unknown[] } } }).__lounge.world.rooms.length)).toBe('number');
+  await host.page.waitForTimeout(1500);
+  const free = await world<string>(host, "lounge.world.zone.spots.map((s) => s.id).find((id) => !lounge.world.roomAt(id))");
+  // A guest at an empty table is asked to sign in first.
+  await sitAt(watcher, `seat:${free}:3`);
+  await expect(watcher.page.getByRole('button', { name: 'Sign in to start a game here' })).toBeVisible();
+  // The host starts Uno at the empty table: Start, choose the game, Start Uno.
+  await sitAt(host, `seat:${free}:0`);
+  await host.page.getByRole('button', { name: 'Start a game here' }).click();
+  const dialog = host.page.getByRole('dialog', { name: 'Start a game at this table' });
+  await dialog.getByLabel('The game').selectOption('uno');
+  await dialog.getByRole('radio', { name: '2 players' }).check();
+  await dialog.getByRole('button', { name: 'Start Uno' }).click();
+  await expect(host.page).toHaveURL(/\/games\/uno\/rooms\//, { timeout: 20000 });
+  const roomUrl = host.page.url();
+  const roomId = new URL(roomUrl).pathname.split('/').at(-1)!;
+  // Leave the table free for the next test even if a step below fails.
+  cleanups.push(async () => {
+    // A room in play stays open when people leave, so unlist it first.
+    await api(host.page, `rooms/${roomId}/listing`, 'POST', { listed: false }).catch(() => undefined);
+    for (const who of [friend, host]) await api(who.page, `rooms/${roomId}/leave`, 'POST').catch(() => undefined);
+  });
+  // In the room, the lounge stays: the mini map (or its button on a phone).
+  await expect(lounge(host.page)).toBeVisible();
+  // Everyone in the salon sees the table at that spot, and a friend joins in two taps.
+  const label = friend.page.locator(`.lounge-table-label[data-spot="${free}"]`);
+  await expect(label).toHaveText('Uno · 1 of 2', { timeout: 20000 });
+  // The watcher gets up and stays standing by the table.
+  await watcher.page.evaluate(() => (window as unknown as { __lounge: { world: { standUp: () => void } } }).__lounge.world.standUp());
+  await sitAt(friend, `seat:${free}:1`);
+  await friend.page.getByRole('button', { name: 'Join this table · 1 of 2' }).click();
+  await friend.page.getByRole('dialog').getByRole('button', { name: 'Join the room' }).click();
+  await expect(friend.page).toHaveURL(roomUrl, { timeout: 20000 });
+  // The host is still seated at the table for everyone in the salon while they play.
+  await expect.poll(() => world<string | null>(watcher, `lounge.world.peers.get(${JSON.stringify(host.id)})?.seat?.anchor ?? null`), { timeout: 15000 }).toBe(`seat:${free}:0`);
+  for (const who of [host, friend]) expect((await api(who.page, `rooms/${roomId}/ready`, 'PUT', { ready: true })).status).toBe(200);
+  expect((await api(host.page, `rooms/${roomId}/start`, 'POST')).status).toBe(200);
+  // A watcher standing by the table watches the public view; nobody's cards, no controls.
+  await expect(watcher.page.locator(`.lounge-table-label[data-spot="${free}"]`)).toHaveText('Uno · 2 of 2', { timeout: 20000 });
+  await expect(watcher.page.getByRole('button', { name: 'Watch' })).toBeVisible({ timeout: 20000 });
+  await watcher.page.getByRole('button', { name: 'Watch' }).click();
+  await expect(watcher.page).toHaveURL(new RegExp(`/lounge/watch/${free}$`));
+  await expect(watcher.page.getByText(/Watching · /)).toBeVisible({ timeout: 20000 });
+  await expect(lounge(watcher.page)).toBeVisible();
+  await expect(watcher.page.getByRole('button', { name: /Play|Draw/ })).toHaveCount(0);
+  // The host goes back to the lounge from the mini map: the same seat, and Back to your game.
+  const small = host.page.getByRole('button', { name: /Show the lounge/ });
+  if (await small.isVisible()) await small.click();
+  await host.page.locator('.lounge-pip').getByRole('link', { name: 'Back to the lounge' }).first().click();
+  await expect(host.page).toHaveURL(/\/lounge$/);
+  await expect(host.page.getByRole('heading', { name: 'Persian salon', level: 1 })).toBeVisible();
+  await expect.poll(() => world<string | null>(host, 'lounge.world.magnet.anchor')).toBe(`seat:${free}:0`);
+  // At your own table the button takes you back to your game rather than offering to join.
+  await expect(host.page.getByRole('button', { name: /Join this table/ })).toHaveCount(0);
+  await host.page.getByRole('button', { name: 'Back to your game' }).click();
+  await expect(host.page).toHaveURL(roomUrl);
+  // The host turns watching off: the watcher is told, without seeing anything more.
+  await host.page.request.post(`/api/backend/v1/rooms/${roomId}/watching`, { data: { allowed: false } });
+  await expect(watcher.page.getByText(/The host doesn.t allow watching this table/)).toBeVisible({ timeout: 20000 });
+  for (const cleanup of cleanups.splice(0)) await cleanup();
+  await close(host, friend, watcher);
+});

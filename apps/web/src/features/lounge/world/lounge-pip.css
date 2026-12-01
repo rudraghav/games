@@ -1,0 +1,115 @@
+/* The lounge, small, over a game or a watched table (LoungePip). */
+.lounge-pip {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 60;
+  width: 248px;
+  padding: 10px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.16);
+  font-size: 13px;
+}
+.lounge-pip--closed {
+  width: auto;
+  padding: 0;
+  border-radius: 999px;
+}
+.lounge-pip-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 56px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lounge-pip-count {
+  font-variant-numeric: tabular-nums;
+}
+.lounge-pip-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.lounge-pip-summary {
+  margin-left: auto;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+.lounge-pip-icon {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -8px -6px -8px 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.lounge-pip-map {
+  display: block;
+  border-radius: calc(var(--radius-panel) / 2);
+  overflow: hidden;
+  outline-offset: 2px;
+}
+.lounge-pip-map svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.lounge-pip-floor {
+  fill: color-mix(in srgb, var(--color-sage) 10%, var(--color-surface));
+}
+.lounge-pip-table {
+  fill: color-mix(in srgb, var(--color-ink) 12%, transparent);
+}
+.lounge-pip-table--game {
+  fill: color-mix(in srgb, var(--color-sage) 45%, transparent);
+}
+.lounge-pip-person {
+  fill: var(--color-ink-muted);
+}
+.lounge-pip-person--talking {
+  fill: var(--color-ink);
+}
+.lounge-pip-you {
+  fill: var(--color-sage);
+  stroke: var(--color-surface);
+  stroke-width: 0.3;
+}
+.lounge-pip-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+@media (max-width: 600px) {
+  .lounge-pip:not(.lounge-pip--closed) {
+    width: min(232px, calc(100vw - 24px));
+  }
+}
+/* In a page's top bar (rooms, watching): the same button, outlined like the bar's tools. */
+.lounge-dock-anchor {
+  display: inline-flex;
+  align-items: center;
+}
+.lounge-dock-anchor .lounge-pip-button {
+  border: 1px solid var(--color-border);
+}
+/* Opened from a top bar: the card hangs just below the button, like a menu. */
+.lounge-pip--popover {
+  bottom: auto;
+}
