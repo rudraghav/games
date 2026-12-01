@@ -34,11 +34,18 @@ All five together must stay under 230 KB (the lounge's texture budget is 1,024 K
 649 KB). WebP, sRGB, transparent background where noted. Add a `NOTES.md` saying how each was
 made (tool, prompt or source) so its originality can be checked.
 
-## Codex: checks once a preview is up
+## Codex: checks on the preview
 
-A preview needs the new database columns (an additive migration) on the shared database,
-which needs Raghav's approval first. Then, on that preview, in Raghav's Chrome and on a real
-phone:
+The preview is up (Raghav approved it on 1 December 2026):
+**https://games-kelhd2ia4-rudraghavs-projects.vercel.app** (`dpl_CDm8r5jdCnSMW4Rn5AC71vLs3nhC`,
+main `753a062`). Vercel Authentication is on, so open it in Raghav's Chrome while it is signed
+in to Vercel. It shares the production database. Preview settings: the lounge is open to
+everyone who gets past Vercel's sign-in (`LOUNGE_ACCESS=everyone`), and Raghav's Google account
+is the lounge owner and only moderator. Production's settings did not change. Google sign-in on a
+preview uses the redirect flow, not Google's own button (that only shows on the production
+address).
+
+On that preview, in Raghav's Chrome and on a real phone:
 
 1. Signed in with Google, sit at an empty table → **Start a game here** → choose Uno, 2
    players → the room opens. The mini map shows in the corner.
@@ -52,5 +59,13 @@ phone:
 
 - (Claude, 30 Nov) Built and tested locally; see progress.txt. Waiting for Raghav's approval to
   migrate the shared database for a preview.
+- (Claude, 1 Dec) Raghav said "Yes, preview it". Shared database migrated to `b9e4c1f07a32`
+  (the owner's 16 rooms are unchanged apart from the two new fields: no table, watching on).
+  `753a062` pushed to main and deployed as the preview above. On the preview: HTTP checks exit 0;
+  `hosted.spec.ts` (all games) passed; a 13-step API check with two throwaway guests passed
+  (six salon tables, the Google-account refusal at a table, watching an empty table refused,
+  the Allow watching switch stored and read back); no error, warning or 5xx in the preview's
+  logs. Not checked by Claude: starting a game at a table and watching a live one, which need
+  a Google-linked account: steps 1–4 in "Codex: checks on the preview".
 
 ## Findings

@@ -357,4 +357,9 @@ Everything in the build record above, with these choices made while building:
   on any other page.
 
 Not done in phases 1–2: table art (Codex), sitting-means-joining (the explicit Join stays),
-the table's "playing" look in 3D, and the hosted checks (need the shared-database migration).
+the table's "playing" look in 3D, and the Google-linked hosted checks (Codex, on the preview).
+
+On preview (1 December 2026): the shared database has `b9e4c1f07a32`; protected preview
+`dpl_CDm8r5jdCnSMW4Rn5AC71vLs3nhC` serves `753a062`; HTTP, all-games and table API checks
+passed there. Production still serves the earlier release. See
+`docs/evidence/lounge-party-phase-1-2/README.md`.
