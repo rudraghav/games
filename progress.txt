@@ -1,3 +1,13 @@
+## 2026-12-02 — House party release 1 on production (pushed, deployed, live-verified)
+
+- Owner claude-ec625a2d, task lounge-party-20261130. The owner said "you can just deploy directly, no need to preview". **Pushed, deployed and live-verified.** Record: `docs/evidence/houseparty1-release-2026-12-02/README.md`.
+- Commit `2f5b76a` on `main`; migration `c3f1a9d2e4b6` applied to the shared database first; one deployment `dpl_4Viza4XpGrm8cxzr2DVxhXT7gMhj`, READY in bom1, inspect all true.
+- Before: verify all six groups passed; whole browser suite phone 339 passed / 2 tarot failures that passed on rerun alone (machine load about 28), desktop 302 passed, 0 failed.
+- Live: HTTP check exit 0; `hosted.spec` passed; the countdown + rematch vote test passed against production; logs 0 errors/warnings and 0 5xx; test rooms closed; runtime and owner fingerprints equal (rooms equal once the new empty column is left out).
+- Lounge access in production unchanged (owner only).
+- **Cleanup**: Playwright output and the HTTP log in scratch deleted; `.vercel/houseparty1-*` records kept (ignored, owner-only); local web server on 3217 restarted after it stopped.
+- **Next**: keep building (B1 arrival moment, C1 picture picker, C6 table beacon).
+
 ## 2026-12-01 — House party: the lounge reactions tray (B2)
 
 - Owner claude-ec625a2d, task lounge-party-20261130. The owner said "Keep building first". **Local only: not pushed, not deployed. No new migration.**
