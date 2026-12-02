@@ -69,6 +69,28 @@
   .lounge-count {
     font-variant-numeric: tabular-nums;
   }
+  /* "N here" opens Who's here: inline text, with a tap area grown to 44px around it. */
+  .lounge-here-button {
+    position: relative;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--color-ink);
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .lounge-here-button::after {
+    content: '';
+    position: absolute;
+    inset: -14px -10px;
+  }
+  .lounge-here-button:focus-visible {
+    outline: 2px solid var(--color-focus, currentColor);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
   .lounge-bar-actions {
     display: flex;
     align-items: center;
@@ -882,6 +904,63 @@
     text-decoration: underline;
     text-underline-offset: 3px;
   }
+  /* Who's here: grouped rows, the person is one tap (options), the action sits at the end. */
+  .lounge-here-group {
+    margin: var(--space-4) 0 var(--space-1);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-ink-muted);
+  }
+  .lounge-here-rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .lounge-here-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 52px;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .lounge-here-row:last-child {
+    border-bottom: 0;
+  }
+  .lounge-here-who {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 44px;
+    padding: var(--space-1) 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .lounge-here-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .lounge-here-text strong {
+    overflow: hidden;
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .lounge-here-text span {
+    font-size: 13px;
+    color: var(--color-ink-muted);
+  }
+  .lounge-here-row .button {
+    flex: none;
+  }
+
   .lounge-rows {
     margin: 0;
     padding: 0;

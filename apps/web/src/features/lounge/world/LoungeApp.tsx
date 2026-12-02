@@ -57,12 +57,13 @@ import { banEnds, banMinutes, reportRequest } from './model/moderation';
 import { pose } from './model/motion';
 import { assignRooms, buildSceneSpec, type ListedRoom } from './model/scene-spec';
 import { visiblePeople } from './model/session-rules';
+import { besideOf, whosHere } from './model/whos-here';
 import type { LoungeSession, SessionStatus } from './lounge-session';
 import { leaveDock, openDock } from './lounge-dock';
 import { LoungeWorld, type Direction, type Person } from './lounge-world';
 import { Minimap } from './Minimap';
 import { createOverlayRegistry, WorldOverlay } from './overlay';
-import { BanDialog, BlockedPeople, ModerationSection, PersonPanel, ReportDialog, SettingsDialog, StartTableDialog, TablePanel, type PanelPerson } from './panels';
+import { BanDialog, BlockedPeople, ModerationSection, PersonPanel, ReportDialog, SettingsDialog, StartTableDialog, TablePanel, WhosHerePanel, type HerePerson, type PanelPerson } from './panels';
 import type { SceneHandle, ScenePick } from './SalonScene';
 import './lounge-world.css';
 
@@ -70,7 +71,7 @@ const SalonScene = lazy(() => import('./SalonScene'));
 const ZONE = 'salon';
 const CHAT_LIMIT = 140;
 
-type Selection = { kind: 'table'; spot: string } | { kind: 'person'; id: string } | { kind: 'portal' } | null;
+type Selection = { kind: 'table'; spot: string } | { kind: 'person'; id: string } | { kind: 'portal' } | { kind: 'here' } | null;
 
 const keyDirections: Record<string, Direction> = {
   ArrowUp: 'up',
@@ -208,6 +209,13 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   const [draft, setDraft] = useState('');
   const [chatError, setChatError] = useState<string | null>(null);
   const [tray, setTray] = useState(false);
+  // One wave reaches everyone within earshot, so the sheet's Wave buttons rest together.
+  const [waved, setWaved] = useState(false);
+  useEffect(() => {
+    if (!waved) return;
+    const timer = window.setTimeout(() => setWaved(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [waved]);
   // Arrivals: "Asha arrived" with a one-tap wave, one card at a time.
   const [arrivals, setArrivals] = useState<Arrival[]>([]);
   const [pending, setPending] = useState(false);
@@ -700,6 +708,26 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     return { id, name: person.name, avatar: person.avatar, frame: person.frame, place: placeOf(id) };
   };
   const selectedPerson = selection?.kind === 'person' ? panelPerson(selection.id) : null;
+  const herePeople = (): HerePerson[] => {
+    const entries = visible.map((person) => {
+      const peer = world.peers.get(person.id);
+      const anchor = peer?.seat ? world.zone.anchors.find((entry) => entry.id === peer.seat!.anchor) : null;
+      return { id: person.id, name: person.name, at: peer?.track.latest ?? null, spot: anchor?.spot ?? null };
+    });
+    const byId = new Map(visible.map((person) => [person.id, person]));
+    return whosHere(entries, { at: world.position, spot: state.seatedSpot ?? null }).map((row) => {
+      const person = byId.get(row.id)!;
+      return { id: row.id, name: row.name, avatar: person.avatar, frame: person.frame, place: placeOf(row.id), group: row.group, inEarshot: row.inEarshot };
+    });
+  };
+  const goTo = (id: string) => {
+    const peer = world.peers.get(id);
+    const anchor = peer?.seat ? world.zone.anchors.find((entry) => entry.id === peer.seat!.anchor) : null;
+    const at = peer?.track.latest;
+    setSelection(null);
+    if (anchor?.spot) world.approach(anchor.spot, reducedMotion);
+    else if (at) world.walkTo(besideOf(world.position, at), reducedMotion);
+  };
   const selectedTable = selection?.kind === 'table' ? world.roomAt(selection.spot) : null;
   const reported = reportFor ? panelPerson(reportFor) : null;
   const banned = banFor ? panelPerson(banFor) : null;
@@ -823,7 +851,15 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
         <div className="lounge-title">
           <h1>Persian salon</h1>
           <p>
-            <span className="lounge-count">{here}</span> here
+            <button
+              type="button"
+              className="lounge-here-button"
+              aria-haspopup="dialog"
+              aria-expanded={selection?.kind === 'here'}
+              onClick={() => setSelection(selection?.kind === 'here' ? null : { kind: 'here' })}
+            >
+              <span className="lounge-count">{here}</span> here<span className="sr-only">: who’s here</span>
+            </button>
             {status === 'reconnecting' ? ' · Reconnecting…' : status === 'entering' ? ' · Joining…' : ''}
           </p>
         </div>
@@ -1095,6 +1131,19 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
                 setBanFor(selectedPerson.id);
               }}
               onSayHi={sayHi}
+            />
+          ) : null}
+          {selection?.kind === 'here' ? (
+            <WhosHerePanel
+              people={herePeople()}
+              waved={waved}
+              onClose={() => setSelection(null)}
+              onWave={() => {
+                setWaved(true);
+                void say('/wave');
+              }}
+              onGoTo={goTo}
+              onOptions={(id) => setSelection({ kind: 'person', id })}
             />
           ) : null}
           {selection?.kind === 'portal' ? (

@@ -271,7 +271,9 @@ bundle; the home page and the room only carry an entry link from `shared/lounge-
   emote tray's fixed emotes, quick lines and hop (`emotes`), the start-a-game picker's
   fitting games, kinds, seat range and "Surprise us" (`game-picker`), Quick seat's choice
   of table (`quick-seat`), which tables call for players (`table-look`) and who just
-  arrived (`arrivals`, read from two people-list readings); and the
+  arrived (`arrivals`, read from two people-list readings), and the "Who's here" sheet's
+  grouping (your table, within earshot, the rest) and where to stand beside someone
+  (`whos-here`); and the
   dev-only demo crowd (`walkers`, `random`).
 - `lounge-world.ts`: what the lounge knows (you, the people the server confirmed, bubbles,
   mute and block, listed rooms), ticked by the frame loop.

@@ -1,3 +1,11 @@
+## 2026-12-02 — House party: the "Who's here" sheet (B1)
+
+- Owner claude-ec625a2d, task lounge-party-20261130. After release 3 the owner said "Keep building". **Local only: not pushed, not deployed. No migration.**
+- **B1 Who's here**: the title's "N here" is now a button that opens a panel (bottom sheet on phones, side panel on wide screens) listing everyone in the salon as At your table, Near you and In the salon, nearest first, with what each is doing. People within earshot have **Wave** (one wave reaches everyone near, so those buttons rest as "Waved" for 4 seconds); anyone further has **Go to** (walks you to their table, or to stand beside them). Tapping a person opens their options. Pure helpers in `model/whos-here.ts` (`whosHere`, `besideOf`).
+- **Not built, and why**: the plan says "friends first", but the product has no friends list, so closeness stands in. The B1 name card and chime are still to do (the chime waits for the C12 sound kit).
+- **Checks**: lounge unit tests 56 passed; verify frontend PASSED (`verify-424406f6e8284d14bf29a0524897f71a`); `lounge.spec.ts` on desktop and phone: 26 passed, 2 skipped; the two-person test now covers the sheet (Go to Ben across the room, then Wave once near; Ben sees "waves").
+- **Cleanup**: the temporary capture test and Playwright output deleted; the phone screenshot stays in session scratch.
+
 ## 2026-12-02 — House party release 3: table beacon, Quick seat and the arrival card on production (pushed, deployed, live-verified)
 
 - Owner claude-ec625a2d, task lounge-party-20261130. The owner said "Ship them". **Pushed, deployed and live-verified** (the lounge features themselves only locally: the lounge is owner-only in production). Record: `docs/evidence/houseparty3-release-2026-12-02/README.md`.

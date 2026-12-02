@@ -1,7 +1,7 @@
 'use client';
 import { useId, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Shuffle, X } from 'lucide-react';
+import { Footprints, Hand, Shuffle, X } from 'lucide-react';
 import { Avatar, Button, Modal } from '@games/ui';
 import { reportReasons, type ReportReason } from '@games/api-client/lounge-access';
 import type { Game } from '@games/api-client/catalog';
@@ -10,6 +10,7 @@ import { gamePath } from '@/shared/game-paths';
 import { KIND_LABELS, fittingGames, kindsAvailable, ofKind, seatRange, surprise, type PickKind } from './model/game-picker';
 import { banChoices, NOTE_LIMIT, reasonLabels, reportAccess, type BanChoice } from './model/moderation';
 import type { ListedRoom } from './model/scene-spec';
+import { HERE_GROUP_LABELS, type HereGroup } from './model/whos-here';
 
 /**
  * Presentation-only parts of the lounge: values and callbacks in, no network inside. Panels
@@ -134,6 +135,88 @@ export function PersonPanel({
           </Button>
         </div>
       ) : null}
+    </Panel>
+  );
+}
+
+export interface HerePerson {
+  id: string;
+  name: string;
+  avatar: number;
+  frame: string | null;
+  place: string;
+  group: HereGroup;
+  inEarshot: boolean;
+}
+
+/**
+ * "Who's here" (house-party plan B1): everyone in the salon, closest first, with one tap to
+ * wave at those a wave reaches or walk over to those it does not.
+ */
+export function WhosHerePanel({
+  people,
+  waved,
+  onClose,
+  onWave,
+  onGoTo,
+  onOptions,
+}: {
+  people: readonly HerePerson[];
+  waved: boolean;
+  onClose: () => void;
+  onWave: () => void;
+  onGoTo: (id: string) => void;
+  onOptions: (id: string) => void;
+}) {
+  const id = useId();
+  const groups = (['table', 'near', 'room'] as const)
+    .map((group) => ({ group, people: people.filter((person) => person.group === group) }))
+    .filter((entry) => entry.people.length);
+  return (
+    <Panel title="Who’s here" titleId={id} onClose={onClose}>
+      {groups.length ? (
+        <div className="lounge-here">
+          {groups.map(({ group, people: members }) => (
+            <section key={group} aria-labelledby={`${id}-${group}`}>
+              <h3 id={`${id}-${group}`} className="lounge-here-group">
+                {HERE_GROUP_LABELS[group]}
+              </h3>
+              <ul className="lounge-here-rows">
+                {members.map((person) => (
+                  <li key={person.id} className="lounge-here-row">
+                    <button
+                      type="button"
+                      className="lounge-here-who"
+                      aria-haspopup="dialog"
+                      aria-label={`${person.name}, ${person.place}. Options`}
+                      onClick={() => onOptions(person.id)}
+                    >
+                      <Avatar name={person.name} seed={person.avatar} frame={person.frame} size="sm" />
+                      <span className="lounge-here-text">
+                        <strong>{person.name}</strong>
+                        <span>{person.place}</span>
+                      </span>
+                    </button>
+                    {person.inEarshot ? (
+                      <Button variant="secondary" disabled={waved} aria-label={waved ? 'Waved' : `Wave to ${person.name}`} onClick={onWave}>
+                        <Hand size={16} aria-hidden="true" />
+                        {waved ? 'Waved' : 'Wave'}
+                      </Button>
+                    ) : (
+                      <Button variant="ghost" aria-label={`Go to ${person.name}`} onClick={() => onGoTo(person.id)}>
+                        <Footprints size={16} aria-hidden="true" />
+                        Go to
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      ) : (
+        <p className="lounge-panel-meta">It’s just you for now.</p>
+      )}
     </Panel>
   );
 }

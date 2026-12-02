@@ -61,6 +61,7 @@ import { buildSceneSpec, cluster, depthOrder, groupLabel, tableLabel, type Liste
 import { callsForPlayers, clothFor, poolOpacity, tableLook } from './table-look';
 import { quickSeat } from './quick-seat';
 import { arrivalsBetween } from './arrivals';
+import { besideOf, whosHere } from './whos-here';
 import { fittingGames, kindsAvailable, ofKind, seatRange, surprise } from './game-picker';
 import { EMOTES, EMOTE_MS, QUICK_LINES, bubbleText, emoteHop, emoteOf } from './emotes';
 import { backoff, classifyRefusal, needsPeopleRefresh, renewDelay, visiblePeople } from './session-rules';
@@ -756,5 +757,38 @@ describe('arrivals', () => {
     expect(arrivalsBetween(new Set(['asha']), people('Asha', 'Ben', 'Me'), 'me', new Set())).toEqual([{ id: 'ben', name: 'Ben' }]);
     expect(arrivalsBetween(new Set(['asha']), people('Asha', 'Ben'), 'me', new Set(['ben']))).toEqual([]);
     expect(arrivalsBetween(new Set(), people('A', 'B', 'C', 'D'), 'me', new Set()).map((a) => a.name)).toEqual(['B', 'C', 'D']);
+  });
+});
+
+describe("who's here", () => {
+  const me = { at: { x: 0, z: 0 }, spot: 't1' };
+  const entry = (name: string, x: number | null, spot: string | null = null) => ({
+    id: name.toLowerCase(),
+    name,
+    at: x === null ? null : { x, z: 0 },
+    spot,
+  });
+
+  it('puts your table first, then people within earshot, then the rest, nearest first', () => {
+    const rows = whosHere([entry('Far', 20), entry('Near', 3), entry('Table', 9, 't1'), entry('Nowhere', null), entry('Closer', 2)], me);
+    expect(rows.map((row) => [row.name, row.group])).toEqual([
+      ['Table', 'table'],
+      ['Closer', 'near'],
+      ['Near', 'near'],
+      ['Far', 'room'],
+      ['Nowhere', 'room'],
+    ]);
+    expect(rows.find((row) => row.name === 'Table')!.inEarshot).toBe(false);
+    expect(rows.find((row) => row.name === 'Nowhere')!.inEarshot).toBe(false);
+  });
+
+  it('has no table group when you are not seated at a table', () => {
+    const rows = whosHere([entry('Seated', 3, 't1')], { at: { x: 0, z: 0 }, spot: null });
+    expect(rows[0].group).toBe('near');
+  });
+
+  it('walks you to stand beside someone, not on top of them', () => {
+    expect(besideOf({ x: 0, z: 0 }, { x: 10, z: 0 })).toEqual({ x: 8.8, z: 0 });
+    expect(besideOf({ x: 0, z: 0 }, { x: 0.5, z: 0 })).toEqual({ x: 0, z: 0 });
   });
 });

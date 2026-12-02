@@ -242,6 +242,29 @@ test('two people see each other move; bubbles reach only those near; a block hid
   await expect(ben.page.getByLabel('Say something to people near you')).toHaveValue('');
   await ada.page.waitForTimeout(800);
   expect(await world<string | null>(ada, `lounge.world.bubbles.get(${JSON.stringify(ben.id)})?.text ?? null`)).not.toBe('Too far to hear');
+  // Who's here: Ben is across the salon, out of earshot, so Ada gets Go to, not Wave.
+  await ada.page.getByRole('button', { name: /2 here/ }).click();
+  const here = ada.page.getByRole('dialog', { name: 'Who’s here' });
+  await expect(here.getByRole('heading', { name: 'In the salon' })).toBeVisible();
+  await expect(here.getByRole('button', { name: 'Wave to Ben' })).toHaveCount(0);
+  await here.getByRole('button', { name: 'Go to Ben' }).click();
+  await expect(here).toHaveCount(0);
+  // She walks over; now he is near, and one tap waves to him.
+  await expect
+    .poll(async () => {
+      const [me, him] = await Promise.all([
+        world<Point>(ada, 'lounge.world.position'),
+        world<Point>(ada, `lounge.world.peers.get(${JSON.stringify(ben.id)}).track.latest`),
+      ]);
+      return Math.hypot(me.x - him.x, me.z - him.z);
+    }, { timeout: 30000 })
+    .toBeLessThan(3);
+  await ada.page.getByRole('button', { name: /2 here/ }).click();
+  await expect(here.getByRole('heading', { name: 'Near you' })).toBeVisible();
+  await here.getByRole('button', { name: 'Wave to Ben' }).click();
+  await expect(here.getByRole('button', { name: 'Waved' })).toBeDisabled();
+  await expect.poll(() => world<string | null>(ben, `lounge.world.bubbles.get(${JSON.stringify(ada.id)})?.text ?? null`), { timeout: 15000 }).toBe('waves');
+  await here.getByRole('button', { name: 'Close' }).click();
   // Block, from the list view: Ben is gone from Ada's salon, and Ada from Ben's.
   await ada.page.getByRole('button', { name: 'List view' }).click();
   await ada.page.getByRole('button', { name: 'Options for Ben' }).click();
