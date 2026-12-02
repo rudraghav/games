@@ -74,7 +74,7 @@ SAY_LIMIT, SAY_WINDOW = 8, 20
 REPEAT_SECONDS = 60
 # The emote tray's fixed set (web `model/emotes.ts`): a bubble whose whole body is one of
 # these is an emote, and the same emote may repeat (waving twice is fine). Rate limits apply.
-EMOTES = frozenset({"/wave", "/cheer", "/laugh", "/clap", "/dance", "/toast"})
+EMOTES = frozenset({"/wave", "/cheer", "/laugh", "/clap", "/dance", "/toast", "/clink"})
 BUFFER_SECONDS = 3600
 SAY_EVENT = "say"
 

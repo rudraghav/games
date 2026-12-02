@@ -228,12 +228,22 @@ test('two people see each other move; bubbles reach only those near; a block hid
     await expect(ben.page.getByRole('group', { name: 'Reactions and quick lines' })).toHaveCount(0);
   }
   await expect.poll(() => world<string | null>(ada, `lounge.world.bubbles.get(${JSON.stringify(ben.id)})?.text ?? null`)).toBe('waves');
-  expect(await world<boolean>(ada, `lounge.world.bubbles.get(${JSON.stringify(ben.id)}).emote`)).toBe(true);
+  expect(await world<string | null>(ada, `lounge.world.bubbles.get(${JSON.stringify(ben.id)}).emote`)).toBe('wave');
   await expect(ben.page.locator('.lounge-chat-error')).toHaveCount(0);
   // A quick line is ordinary chat in one tap.
   await ben.page.getByRole('button', { name: 'Reactions and quick lines' }).click();
   await ben.page.getByRole('button', { name: 'Deal me in' }).click();
   await expect.poll(() => world<string | null>(ada, `lounge.world.bubbles.get(${JSON.stringify(ben.id)})?.text ?? null`)).toBe('Deal me in');
+  // The toast: Ben raises a glass; Ada gets a moment to clink back, in one tap; it sparkles.
+  await ben.page.getByRole('button', { name: 'Reactions and quick lines' }).click();
+  await expect(ben.page.getByRole('group', { name: 'Reactions and quick lines' }).getByRole('button', { name: 'Clink' })).toHaveCount(0);
+  await ben.page.getByRole('button', { name: 'Raise a glass' }).click();
+  await ada.page.getByRole('button', { name: 'Clink with Ben' }).click();
+  await expect(ada.page.getByRole('button', { name: 'Clink with Ben' })).toHaveCount(0);
+  await expect.poll(() => world<string | null>(ben, `lounge.world.bubbles.get(${JSON.stringify(ada.id)})?.text ?? null`), { timeout: 15000 }).toBe('clinks a glass');
+  await expect(ben.page.getByRole('status').filter({ hasText: 'Ada clinked your glass' })).toBeVisible();
+  await expect(ada.page.locator('.lounge-bubble[data-emote="clink"]')).toHaveCount(1);
+  await expect(ada.page.locator('.lounge-chat-error')).toHaveCount(0);
   // Far: Ben walks across the room and says something else; Ada never shows it.
   await ben.page.evaluate(() => (window as unknown as { __lounge: { world: { walkTo: (p: Point, i: boolean) => void } } }).__lounge.world.walkTo({ x: -15.5, z: 9 }, true));
   await expect.poll(async () => (await world<Point>(ada, `lounge.world.peers.get(${JSON.stringify(ben.id)}).track.latest`)).x, { timeout: 15000 }).toBeLessThan(-10);

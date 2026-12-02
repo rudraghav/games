@@ -268,7 +268,8 @@ bundle; the home page and the room only carry an entry link from `shared/lounge-
   joystick and look-ahead (`motion`), haptic triggers (`haptics`), zoom levels and framing
   (`camera`), presence throttling, interpolation and admission (`presence`), staying in a
   zone (`session-rules`), the frame governor and the moderation dialogs' mapping, the
-  emote tray's fixed emotes, quick lines and hop (`emotes`), the start-a-game picker's
+  emote tray's fixed emotes, quick lines and hop, and the toast's clink (whom you can clink
+  with, and who clinked your toast) (`emotes`), the start-a-game picker's
   fitting games, kinds, seat range and "Surprise us" (`game-picker`), Quick seat's choice
   of table (`quick-seat`), which tables call for players (`table-look`) and who just
   arrived (`arrivals`, read from two people-list readings), and the "Who's here" sheet's

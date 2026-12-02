@@ -912,7 +912,10 @@ class SalonRenderer {
       const bubble = world.bubbles.get(id);
       const show = Boolean(place && bubble && bubble.until > now && shownBubbles.has(`bubble:${id}`));
       if (show && element.textContent !== bubble!.text) element.textContent = bubble!.text;
-      if (show && element.hasAttribute('data-emote') !== bubble!.emote) element.toggleAttribute('data-emote', bubble!.emote);
+      if (show && (element.getAttribute('data-emote') ?? null) !== bubble!.emote) {
+        if (bubble!.emote) element.setAttribute('data-emote', bubble!.emote);
+        else element.removeAttribute('data-emote');
+      }
       write(`bubble:${id}`, element, place?.x ?? 0, (place?.top ?? 0) - 4, show, 300, 'bottom');
     }
     overlay.clusters.forEach((element, index) => {

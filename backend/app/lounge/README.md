@@ -114,7 +114,7 @@ no zone ban (403). `body` is plain text: the control-character, invisible-charac
 and link rules of Two truths' statements (`app.core.plain_text`), spaces collapsed,
 1 to 140 characters (422 with the reason), and not the same words as your own
 previous bubble within a minute (409 "You just said that."). The emote tray's fixed set
-(`EMOTES`: `/wave`, `/cheer`, `/laugh`, `/clap`, `/dance`, `/toast`, matching the web's
+(`EMOTES`: `/wave`, `/cheer`, `/laugh`, `/clap`, `/dance`, `/toast`, `/clink`, matching the web's
 `model/emotes.ts`) is exempt from the repeat rule only, so someone can wave twice; it still
 counts toward 8 in 20 seconds. Any other text starting with `/` is ordinary chat.
 

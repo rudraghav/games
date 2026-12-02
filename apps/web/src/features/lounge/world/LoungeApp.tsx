@@ -50,7 +50,7 @@ import {
   type ZoomLevel,
 } from './model/camera';
 import { ARRIVAL_MS, type Arrival } from './model/arrivals';
-import { EMOTES, QUICK_LINES, type Emote } from './model/emotes';
+import { QUICK_LINES, TRAY_EMOTES, clinkWith, clinksForYou, type Emote } from './model/emotes';
 import { HapticTrigger, canVibrate, click, defaultSettings, readSettings, saveSettings, type HapticSettings } from './model/haptics';
 import { nearestSpot, PERSON_DIAMETER, type Point } from './model/layout';
 import { banEnds, banMinutes, reportRequest } from './model/moderation';
@@ -115,6 +115,7 @@ const EMOTE_ICONS: Record<Emote['id'], LucideIcon> = {
   clap: Sparkles,
   dance: Music,
   toast: Wine,
+  clink: Wine,
 };
 /** The games a zone plays, as start choices, in catalogue order. */
 function startChoices(ids: readonly string[]) {
@@ -310,6 +311,34 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     }, 500);
     return () => window.clearInterval(timer);
   }, [world]);
+
+  // Someone near raised a glass: offer a clink until the moment passes.
+  const [clink, setClink] = useState<{ id: string; until: number } | null>(null);
+  useEffect(() => {
+    setClink(clinkWith(world.bubbles, world.selfId, performance.now()));
+  }, [version, world]);
+  // Someone clinked your toast: say so (bubbles of people standing together can overlap).
+  const [clinked, setClinked] = useState<string | null>(null);
+  const clinksSeen = useRef(new Set<string>());
+  useEffect(() => {
+    for (const answer of clinksForYou(world.bubbles, world.selfId)) {
+      const key = `${answer.id}:${answer.at}`;
+      if (clinksSeen.current.has(key)) continue;
+      clinksSeen.current.add(key);
+      const name = world.server.get(answer.id)?.name;
+      if (name) setClinked(name);
+    }
+  }, [version, world]);
+  useEffect(() => {
+    if (!clinked) return;
+    const timer = window.setTimeout(() => setClinked(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [clinked]);
+  useEffect(() => {
+    if (!clink) return;
+    const timer = window.setTimeout(() => setClink(null), Math.max(0, clink.until - performance.now()));
+    return () => window.clearTimeout(timer);
+  }, [clink]);
 
   // Someone came in: queue their arrival card (the world hands each one out once).
   useEffect(() => {
@@ -762,7 +791,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   const join = (room: ListedRoom | null) => {
     if (room && !joining) void joinTable(room.code);
   };
-  type ChipAction = 'join-seated' | 'join-near' | 'stand' | 'sit' | 'say-hi' | 'view' | 'mute' | 'block' | 'start' | 'sign-in' | 'watch' | 'game' | 'quick-seat';
+  type ChipAction = 'join-seated' | 'join-near' | 'stand' | 'sit' | 'say-hi' | 'view' | 'mute' | 'block' | 'start' | 'sign-in' | 'watch' | 'game' | 'quick-seat' | 'clink';
   // The game you went to from here: its own table offers it back instead of "Join".
   const yourGame = dock.game;
   const yourTable = (room: ListedRoom | null) => Boolean(room && yourGame && room.code === dock.gameCode);
@@ -816,6 +845,12 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
       action: 'quick-seat',
       primary: !chips.some((chip) => chip.primary),
     });
+  // A toast near you: clinking back comes first while it lasts.
+  const clinkPerson = clink && !selection ? panelPerson(clink.id) : null;
+  if (clinkPerson) {
+    chips.forEach((chip) => (chip.primary = false));
+    chips.unshift({ label: `Clink with ${clinkPerson.name}`, action: 'clink', primary: true });
+  }
   function runChip(action: ChipAction) {
     if (action === 'join-seated') join(seatedRoom);
     else if (action === 'join-near') join(nearRoom);
@@ -829,6 +864,10 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     else if (action === 'sit' && state.nearSpot) world.approach(state.nearSpot, reducedMotion);
     else if (action === 'quick-seat' && quick) world.approach(quick.spot, reducedMotion);
     else if (action === 'say-hi') sayHi();
+    else if (action === 'clink') {
+      setClink(null);
+      void say('/clink');
+    }
     else if (action === 'view' && nearPerson) setSelection({ kind: 'person', id: nearPerson.id });
     else if (action === 'mute' && nearPerson) {
       world.mute(nearPerson.id, !world.muted.has(nearPerson.id));
@@ -991,6 +1030,12 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
                 Wave
               </button>
             </div>
+          ) : clinked ? (
+            <p className="lounge-arrival" role="status">
+              <span>
+                <strong>{clinked}</strong> clinked your glass
+              </span>
+            </p>
           ) : null}
           {toast ? (
             <p className="lounge-toast" aria-hidden="true">
@@ -1185,7 +1230,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
               }}
             >
               <div className="lounge-tray-emotes">
-                {EMOTES.map((emote) => {
+                {TRAY_EMOTES.map((emote) => {
                   const Icon = EMOTE_ICONS[emote.id];
                   return (
                     <button

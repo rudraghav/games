@@ -1,5 +1,5 @@
 import type { LoungePerson } from '@games/api-client/lounge-access';
-import { EMOTE_MS, emoteOf } from './model/emotes';
+import { EMOTE_MS, emoteOf, type Emote } from './model/emotes';
 import { anchorAt, PERSON_DIAMETER, salon, type Point, type Zone } from './model/layout';
 import { buildGrid, findPath, resolveMove, type NavGrid } from './model/navigation';
 import {
@@ -21,11 +21,19 @@ import { createSimulation, SIM_STEP, stepSimulation, type Simulation } from './m
 export const BUBBLE_MS = 6000;
 
 /** A bubble for these words; an emote shows its action for a shorter time. */
-function bubbleOf(body: string, now: number) {
+interface Bubble {
+  text: string;
+  until: number;
+  at: number;
+  /** The emote it carries, or null for words. */
+  emote: Emote['id'] | null;
+}
+
+function bubbleOf(body: string, now: number): Bubble {
   const emote = emoteOf(body);
   return emote
-    ? { text: emote.action, until: now + EMOTE_MS + 1200, at: now, emote: true }
-    : { text: body, until: now + BUBBLE_MS, at: now, emote: false };
+    ? { text: emote.action, until: now + EMOTE_MS + 1200, at: now, emote: emote.id }
+    : { text: body, until: now + BUBBLE_MS, at: now, emote: null };
 }
 const HEARD = 20;
 
@@ -87,7 +95,7 @@ export class LoungeWorld {
   readonly blocked = new Set<string>();
   readonly muted = new Set<string>();
   /** Bubbles over people: words as said, or an emote's action ("waves") with when it began. */
-  readonly bubbles = new Map<string, { text: string; until: number; at: number; emote: boolean }>();
+  readonly bubbles = new Map<string, Bubble>();
   /** The last bubbles you heard, oldest first: the report dialog's fallback context. */
   readonly heard: ChatEvent[] = [];
   rooms: ListedRoom[] = [];

@@ -1,3 +1,11 @@
+## 2026-12-02 — House party: the toast and the clink (B3)
+
+- Owner claude-ec625a2d, task lounge-party-20261130. The owner said "Keep building". **Local only: not pushed, not deployed. No migration.**
+- **B3 toast**: when someone within earshot raises a glass, **Clink with <name>** leads the chips for 6 seconds (`clinkWith`). The clink is a new emote, `/clink` ("clinks a glass"), a reply only and not in the tray (`TRAY_EMOTES`); the server's `EMOTES` gains `/clink` so it may repeat like the others. Toast and clink bubbles sparkle (warm bubble, two small stars that twinkle twice; still under reduced motion). The person who raised the glass sees "<name> clinked your glass" for 3 seconds (`clinksForYou`), because two people standing together can have overlapping bubbles and one is hidden. Bubbles now carry which emote they are, not just whether they are one.
+- **Found on the way**: the first screenshots showed the stars too faint (small, ochre on dark wood, and the twinkle ended on its dim frame) and the clink hidden behind the toaster's own bubble; both fixed before commit.
+- **Checks**: lounge unit tests 60 passed; backend lounge tests 19 passed; verify frontend and backend PASSED (`verify-cdb974e553bc43bdbbfc36bd9d26422a`); `lounge.spec.ts` on desktop and phone: 26 passed, 2 skipped (the two-person test now has Ben raise a glass, Ada clink, Ben see "clinks a glass" and "Ada clinked your glass").
+- **Cleanup**: the temporary capture test and Playwright output deleted; phone screenshots stay in session scratch. The local API on 8217 was restarted for the new emote.
+
 ## 2026-12-02 — House party: the "Who's here" sheet (B1)
 
 - Owner claude-ec625a2d, task lounge-party-20261130. After release 3 the owner said "Keep building". **Local only: not pushed, not deployed. No migration.**

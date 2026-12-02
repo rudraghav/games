@@ -63,7 +63,7 @@ import { quickSeat } from './quick-seat';
 import { arrivalsBetween } from './arrivals';
 import { besideOf, whosHere } from './whos-here';
 import { fittingGames, kindsAvailable, ofKind, seatRange, surprise } from './game-picker';
-import { EMOTES, EMOTE_MS, QUICK_LINES, bubbleText, emoteHop, emoteOf } from './emotes';
+import { CLINK_MS, EMOTES, EMOTE_MS, QUICK_LINES, TRAY_EMOTES, bubbleText, clinkWith, clinksForYou, emoteHop, emoteOf } from './emotes';
 import { backoff, classifyRefusal, needsPeopleRefresh, renewDelay, visiblePeople } from './session-rules';
 import { listingControl, removalEffect } from '@/shared/lounge-access';
 
@@ -683,7 +683,7 @@ describe('emotes and quick lines', () => {
     expect(bubbleText('Deal me in')).toBe('Deal me in');
   });
   it('keeps the set small and matching the server', () => {
-    expect(EMOTES.map((emote) => emote.token)).toEqual(['/wave', '/cheer', '/laugh', '/clap', '/dance', '/toast']);
+    expect(EMOTES.map((emote) => emote.token)).toEqual(['/wave', '/cheer', '/laugh', '/clap', '/dance', '/toast', '/clink']);
     expect(QUICK_LINES.every((line) => line.length <= 40 && !line.startsWith('/'))).toBe(true);
   });
   it('hops twice and settles, and never under reduced motion', () => {
@@ -790,5 +790,37 @@ describe("who's here", () => {
   it('walks you to stand beside someone, not on top of them', () => {
     expect(besideOf({ x: 0, z: 0 }, { x: 10, z: 0 })).toEqual({ x: 8.8, z: 0 });
     expect(besideOf({ x: 0, z: 0 }, { x: 0.5, z: 0 })).toEqual({ x: 0, z: 0 });
+  });
+});
+
+describe('the toast and the clink', () => {
+  const heard = (...entries: [string, number, string | null][]) =>
+    entries.map(([id, at, emote]) => [id, { at, emote }] as [string, { at: number; emote: (typeof EMOTES)[number]['id'] | null }]);
+
+  it('keeps the clink out of the tray but lets it through as an emote', () => {
+    expect(TRAY_EMOTES.map((emote) => emote.id)).not.toContain('clink');
+    expect(TRAY_EMOTES).toHaveLength(6);
+    expect(emoteOf('/clink')?.action).toBe('clinks a glass');
+  });
+
+  it('offers a clink with the latest toast heard, until the moment passes', () => {
+    const bubbles = heard(['asha', 1000, 'toast'], ['ben', 2000, 'toast'], ['cy', 2500, 'wave']);
+    expect(clinkWith(bubbles, 'me', 3000)).toEqual({ id: 'ben', until: 2000 + CLINK_MS });
+    expect(clinkWith(bubbles, 'me', 2000 + CLINK_MS)).toEqual(null);
+    expect(clinkWith(heard(['asha', 1000, null]), 'me', 1500)).toBeNull();
+  });
+
+  it('tells you who clinked your toast, and only clinks that answered it', () => {
+    expect(clinksForYou(heard(['me', 1000, 'toast'], ['ada', 1500, 'clink'], ['ben', 500, 'clink'], ['cy', 1600, 'wave']), 'me')).toEqual([
+      { id: 'ada', at: 1500 },
+    ]);
+    expect(clinksForYou(heard(['me', 1000, 'toast'], ['ada', 1000 + CLINK_MS, 'clink']), 'me')).toEqual([]);
+    expect(clinksForYou(heard(['me', 1000, null], ['ada', 1500, 'clink']), 'me')).toEqual([]);
+  });
+
+  it('stops offering once you clinked, and never for your own toast', () => {
+    expect(clinkWith(heard(['ben', 2000, 'toast'], ['me', 2500, 'clink']), 'me', 3000)).toBeNull();
+    expect(clinkWith(heard(['ben', 2000, 'toast'], ['me', 1500, 'clink']), 'me', 3000)?.id).toBe('ben');
+    expect(clinkWith(heard(['me', 2000, 'toast']), 'me', 2500)).toBeNull();
   });
 });

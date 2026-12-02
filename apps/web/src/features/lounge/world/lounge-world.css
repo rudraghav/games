@@ -311,6 +311,11 @@
     outline: 3px solid var(--color-focus);
     outline-offset: 2px;
   }
+  /* The same card as a note, with no button: even padding, no paragraph margin. */
+  p.lounge-arrival {
+    margin: 0;
+    padding: var(--space-2) var(--space-4);
+  }
   @keyframes lounge-arrival {
     from {
       opacity: 0;
@@ -544,6 +549,58 @@
     color: var(--color-sage);
     font-style: italic;
     font-weight: 600;
+  }
+  /* A toast or a clink: warm, with two small stars that twinkle twice (still under reduced motion). */
+  .lounge-bubble[data-emote='toast'],
+  .lounge-bubble[data-emote='clink'] {
+    background: var(--color-ochre-light);
+    color: var(--color-ink);
+    box-shadow:
+      0 0 0 1px var(--color-ochre),
+      var(--shadow-card);
+  }
+  .lounge-bubble[data-emote='toast']::before,
+  .lounge-bubble[data-emote='toast']::after,
+  .lounge-bubble[data-emote='clink']::before,
+  .lounge-bubble[data-emote='clink']::after {
+    content: '\2726';
+    position: absolute;
+    font-size: 18px;
+    font-style: normal;
+    line-height: 1;
+    color: var(--color-card-yellow);
+    text-shadow: 0 0 6px var(--color-card-yellow);
+    animation: lounge-twinkle 700ms ease-in-out 2 both;
+  }
+  .lounge-bubble[data-emote]::before {
+    top: -11px;
+    left: -8px;
+  }
+  .lounge-bubble[data-emote]::after {
+    top: -13px;
+    right: -8px;
+    font-size: 13px;
+    animation-delay: 180ms;
+  }
+  @keyframes lounge-twinkle {
+    0% {
+      transform: scale(0.5) rotate(0deg);
+      opacity: 0.3;
+    }
+    50% {
+      transform: scale(1.2) rotate(20deg);
+      opacity: 1;
+    }
+    100% {
+      transform: scale(1) rotate(0deg);
+      opacity: 1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lounge-bubble[data-emote]::before,
+    .lounge-bubble[data-emote]::after {
+      animation: none;
+    }
   }
   /* The reactions tray: six emotes and four quick lines, one tap each, above the chat. */
   .lounge-tray {
