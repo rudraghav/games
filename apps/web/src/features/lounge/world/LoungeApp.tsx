@@ -61,7 +61,7 @@ import { leaveDock, openDock } from './lounge-dock';
 import { LoungeWorld, type Direction, type Person } from './lounge-world';
 import { Minimap } from './Minimap';
 import { createOverlayRegistry, WorldOverlay } from './overlay';
-import { BanDialog, BlockedPeople, ModerationSection, PersonPanel, ReportDialog, SettingsDialog, StartTableDialog, TablePanel, type PanelPerson, type StartChoice } from './panels';
+import { BanDialog, BlockedPeople, ModerationSection, PersonPanel, ReportDialog, SettingsDialog, StartTableDialog, TablePanel, type PanelPerson } from './panels';
 import type { SceneHandle, ScenePick } from './SalonScene';
 import './lounge-world.css';
 
@@ -115,11 +115,9 @@ const EMOTE_ICONS: Record<Emote['id'], LucideIcon> = {
   toast: Wine,
 };
 /** The games a zone plays, as start choices, in catalogue order. */
-function startChoices(ids: readonly string[]): StartChoice[] {
+function startChoices(ids: readonly string[]) {
   const wanted = new Set(ids);
-  return catalogue
-    .filter((game) => wanted.has(game.id) && game.playMode !== 'solo')
-    .map((game) => ({ gameId: game.id, name: game.name, minPlayers: game.minPlayers, maxPlayers: game.maxPlayers }));
+  return catalogue.filter((game) => wanted.has(game.id) && game.playMode !== 'solo');
 }
 
 interface Snapshot {

@@ -1,3 +1,12 @@
+## 2026-12-02 — House party: picture game picker at a lounge table (C1)
+
+- Owner claude-ec625a2d, task lounge-party-20261130. After the release the owner said "then keep building". **Local only: not pushed, not deployed. No migration.**
+- **C1**: `StartTableDialog` replaces the game dropdown with a picture picker: each game that fits the cushions is a card (the library's poster art, "2–6 players · 10–20 min"), a kind filter (All, Cards, Board, Party, shown only when more than one kind is offered), **Surprise us** (a different random game), then "Seats for <game>". Each card is a radio covering the whole card with a spoken name ("Uno, 2–6 players, 10–20 minutes"). Pure helpers in `model/game-picker.ts` (fitting games, kinds, seat range, surprise).
+- **Fixes found on the way**: card art's own layers sat above the radio, so taps now pass through the art to it; the screen-reader-only radio could not be clicked, so it now covers the card invisibly.
+- **Checks**: lounge unit tests 50 passed; verify frontend PASSED (`verify-ffe33e2ad38b4914beb8984e62bc5afb`, 751 unit tests); `lounge.spec.ts` start-a-game test (picker steps: no kind filter for card-only tables, Uno chosen by default, Surprise us changes it, choose Uno, seats) passed on desktop and phone.
+- **Cleanup**: Playwright output deleted.
+- **Next**: B1 arrival moment, C6 table beacon and quick seat.
+
 ## 2026-12-02 — House party release 1 on production (pushed, deployed, live-verified)
 
 - Owner claude-ec625a2d, task lounge-party-20261130. The owner said "you can just deploy directly, no need to preview". **Pushed, deployed and live-verified.** Record: `docs/evidence/houseparty1-release-2026-12-02/README.md`.

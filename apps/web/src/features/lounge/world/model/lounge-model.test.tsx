@@ -59,6 +59,7 @@ import { BODY_RADIUS, buildGrid, findPath, isFree, resolveMove } from './navigat
 import { PresenceThrottle, RemoteTrack, admitPosition, parseState, withinEarshot } from './presence';
 import { buildSceneSpec, cluster, depthOrder, groupLabel, tableLabel, type ListedRoom } from './scene-spec';
 import { clothFor, poolOpacity, tableLook } from './table-look';
+import { fittingGames, kindsAvailable, ofKind, seatRange, surprise } from './game-picker';
 import { EMOTES, EMOTE_MS, QUICK_LINES, bubbleText, emoteHop, emoteOf } from './emotes';
 import { backoff, classifyRefusal, needsPeopleRefresh, renewDelay, visiblePeople } from './session-rules';
 import { listingControl, removalEffect } from '@/shared/lounge-access';
@@ -688,5 +689,28 @@ describe('emotes and quick lines', () => {
     expect(emoteHop(EMOTE_MS, false)).toBe(0);
     expect(emoteHop(-1, false)).toBe(0);
     expect(emoteHop(EMOTE_MS / 4, true)).toBe(0);
+  });
+});
+
+describe('the picture game picker', () => {
+  const uno = { id: 'uno', family: 'shedding', minPlayers: 2, maxPlayers: 10 };
+  const reversi = { id: 'reversi', family: 'board', minPlayers: 2, maxPlayers: 2 };
+  const quiz = { id: 'quiz-night', family: 'quiz', minPlayers: 3, maxPlayers: 12 };
+  const big = { id: 'big', family: 'party', minPlayers: 6, maxPlayers: 20 };
+  it('offers only games whose fewest players fit the cushions, with chips for the kinds present', () => {
+    expect(fittingGames([uno, reversi, quiz, big], 4).map((game) => game.id)).toEqual(['uno', 'reversi', 'quiz-night']);
+    expect(kindsAvailable([uno, reversi])).toEqual(['all', 'cards', 'board']);
+    expect(ofKind([uno, reversi, quiz], 'party').map((game) => game.id)).toEqual(['quiz-night']);
+    expect(ofKind([uno, reversi], 'all')).toHaveLength(2);
+  });
+  it('starts at four seats when it can and never beyond the cushions or the game', () => {
+    expect(seatRange(uno, 6)).toEqual({ least: 2, most: 6, start: 4 });
+    expect(seatRange(reversi, 6)).toEqual({ least: 2, most: 2, start: 2 });
+    expect(seatRange(quiz, 3)).toEqual({ least: 3, most: 3, start: 3 });
+  });
+  it('surprises with a different game when there is one', () => {
+    expect(surprise([uno, reversi], 'uno', () => 0.99)).toBe('reversi');
+    expect(surprise([uno], 'uno')).toBe('uno');
+    expect(surprise([], null)).toBeNull();
   });
 });

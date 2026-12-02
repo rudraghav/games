@@ -566,6 +566,109 @@
   .lounge-dialog-body p {
     margin: 0;
   }
+  /* The picture game picker (start a game at a table). */
+  .lounge-picker-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .lounge-picker-kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+  .lounge-picker-kind {
+    min-height: 40px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .lounge-picker-kind[aria-pressed='true'] {
+    border-color: var(--color-sage);
+    background: var(--color-sage);
+    color: var(--color-surface);
+  }
+  .lounge-picker {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: var(--space-3);
+    max-height: min(46vh, 420px);
+    margin: 0;
+    padding: var(--space-1);
+    overflow-y: auto;
+    border: 0;
+    overscroll-behavior: contain;
+  }
+  .lounge-pick {
+    position: relative;
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    padding: var(--space-1);
+    border-radius: var(--radius-card);
+    cursor: pointer;
+  }
+  /* The radio covers the whole card, invisible: a tap anywhere on the card chooses it. */
+  .lounge-pick-input {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  /* Card art has its own stacked layers; keep them inside the card and out of the tap's way. */
+  .lounge-pick {
+    isolation: isolate;
+  }
+  .lounge-pick > span {
+    pointer-events: none;
+  }
+  .lounge-pick > .game-poster {
+    height: 88px;
+    border-radius: var(--radius-card);
+    overflow: hidden;
+  }
+  .lounge-pick .game-art {
+    zoom: 0.5;
+  }
+  .lounge-pick[data-chosen] {
+    background: var(--color-sage-light);
+    box-shadow: 0 0 0 2px var(--color-sage);
+  }
+  .lounge-pick:has(input:focus-visible) {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .lounge-pick-name {
+    margin-top: 6px;
+    overflow: hidden;
+    color: var(--color-ink);
+    font-size: 14px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .lounge-pick-meta {
+    color: var(--color-ink-muted);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .lounge-seat-choices {
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  }
+  .lounge-seat-choices legend {
+    grid-column: 1 / -1;
+  }
   .lounge-choices {
     display: grid;
     gap: var(--space-1);

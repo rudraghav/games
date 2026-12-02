@@ -719,8 +719,16 @@ test('start a game at an empty table, play with the lounge docked, watch it, and
   await sitAt(host, `seat:${free}:0`);
   await host.page.getByRole('button', { name: 'Start a game here' }).click();
   const dialog = host.page.getByRole('dialog', { name: 'Start a game at this table' });
-  await dialog.getByLabel('The game').selectOption('uno');
-  await dialog.getByRole('radio', { name: '2 players' }).check();
+  // The picture picker: every game here is a card game, so there is no kind filter; try
+  // Surprise us, then choose Uno by its card.
+  const picks = dialog.getByRole('group', { name: 'The game' });
+  await expect(dialog.getByRole('group', { name: 'Kind of game' })).toHaveCount(0);
+  await expect(picks.getByRole('radio', { name: /^Uno,/ })).toBeChecked();
+  await dialog.getByRole('button', { name: 'Surprise us' }).click();
+  await expect(picks.getByRole('radio', { name: /^Uno,/ })).not.toBeChecked();
+  await expect(picks.getByRole('radio', { checked: true })).toHaveCount(1);
+  await picks.getByRole('radio', { name: /^Uno,/ }).check();
+  await dialog.getByRole('group', { name: 'Seats for Uno' }).getByRole('radio', { name: '2', exact: true }).check();
   await dialog.getByRole('button', { name: 'Start Uno' }).click();
   await expect(host.page).toHaveURL(/\/games\/uno\/rooms\//, { timeout: 20000 });
   const roomUrl = host.page.url();

@@ -268,7 +268,8 @@ bundle; the home page and the room only carry an entry link from `shared/lounge-
   joystick and look-ahead (`motion`), haptic triggers (`haptics`), zoom levels and framing
   (`camera`), presence throttling, interpolation and admission (`presence`), staying in a
   zone (`session-rules`), the frame governor and the moderation dialogs' mapping, the
-  emote tray's fixed emotes, quick lines and hop (`emotes`); and the
+  emote tray's fixed emotes, quick lines and hop (`emotes`), the start-a-game picker's
+  fitting games, kinds, seat range and "Surprise us" (`game-picker`); and the
   dev-only demo crowd (`walkers`, `random`).
 - `lounge-world.ts`: what the lounge knows (you, the people the server confirmed, bubbles,
   mute and block, listed rooms), ticked by the frame loop.

@@ -1,10 +1,13 @@
 'use client';
 import { useId, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { X } from 'lucide-react';
+import { Shuffle, X } from 'lucide-react';
 import { Avatar, Button, Modal } from '@games/ui';
 import { reportReasons, type ReportReason } from '@games/api-client/lounge-access';
+import type { Game } from '@games/api-client/catalog';
+import { GameArt } from '@/shared/GameArt';
 import { gamePath } from '@/shared/game-paths';
+import { KIND_LABELS, fittingGames, kindsAvailable, ofKind, seatRange, surprise, type PickKind } from './model/game-picker';
 import { banChoices, NOTE_LIMIT, reasonLabels, reportAccess, type BanChoice } from './model/moderation';
 import type { ListedRoom } from './model/scene-spec';
 
@@ -571,14 +574,10 @@ export function ModerationSection({
   );
 }
 
-export interface StartChoice {
-  gameId: string;
-  name: string;
-  minPlayers: number;
-  maxPlayers: number;
-}
-
-/** Start a game at an empty table: games that fit its cushions, and how many seats. */
+/**
+ * Start a game at an empty table: a picture picker of the games that fit its cushions
+ * (art, who can play, how long), filters by kind, "Surprise us", then how many seats.
+ */
 export function StartTableDialog({
   open,
   cushions,
@@ -590,20 +589,26 @@ export function StartTableDialog({
 }: {
   open: boolean;
   cushions: number;
-  games: StartChoice[];
+  games: readonly Game[];
   pending: boolean;
   error: string | null;
   onClose: () => void;
   onStart: (gameId: string, seats: number) => void;
 }) {
-  const fitting = games.filter((game) => game.minPlayers <= cushions);
-  const [gameId, setGameId] = useState(fitting[0]?.gameId ?? '');
-  const game = fitting.find((entry) => entry.gameId === gameId) ?? fitting[0];
-  const most = game ? Math.min(cushions, game.maxPlayers) : cushions;
-  const least = game ? Math.max(2, game.minPlayers) : 2;
+  const fitting = fittingGames(games, cushions);
+  const kinds = kindsAvailable(fitting);
+  const [kind, setKind] = useState<PickKind>('all');
+  const shown = ofKind(fitting, kind);
+  const [gameId, setGameId] = useState(fitting[0]?.id ?? '');
+  const game = fitting.find((entry) => entry.id === gameId) ?? fitting[0];
+  const range = game ? seatRange(game, cushions) : null;
   const [seats, setSeats] = useState<number | null>(null);
-  const chosenSeats = Math.min(most, Math.max(least, seats ?? Math.min(4, most)));
-  const gameFieldId = useId();
+  const chosenSeats = range ? Math.min(range.most, Math.max(range.least, seats ?? range.start)) : 2;
+  const groupName = useId();
+  const choose = (id: string) => {
+    setGameId(id);
+    setSeats(null);
+  };
   return (
     <Modal
       open={open}
@@ -612,39 +617,81 @@ export function StartTableDialog({
       }}
       title="Start a game at this table"
       description={`This table has ${cushions} cushions. Your game is listed here, and anyone who sits down can join.`}
+      wide
     >
       <form
         className="lounge-dialog-body"
         onSubmit={(event) => {
           event.preventDefault();
-          if (game) onStart(game.gameId, chosenSeats);
+          if (game) onStart(game.id, chosenSeats);
         }}
       >
-        <label htmlFor={gameFieldId} className="lounge-field-label">
-          The game
-        </label>
-        <select
-          id={gameFieldId}
-          className="lounge-input"
-          value={game?.gameId ?? ''}
-          onChange={(event) => {
-            setGameId(event.target.value);
-            setSeats(null);
-          }}
-        >
-          {fitting.map((entry) => (
-            <option key={entry.gameId} value={entry.gameId}>
-              {entry.name}
-            </option>
-          ))}
-        </select>
-        {game && most > least ? (
-          <fieldset className="lounge-choices">
-            <legend>Seats</legend>
-            {Array.from({ length: most - least + 1 }, (_, index) => least + index).map((count) => (
+        <div className="lounge-picker-tools">
+          {kinds.length > 2 ? (
+            <div className="lounge-picker-kinds" role="group" aria-label="Kind of game">
+              {kinds.map((entry) => (
+                <button
+                  key={entry}
+                  type="button"
+                  className="lounge-picker-kind"
+                  aria-pressed={kind === entry}
+                  onClick={() => setKind(entry)}
+                >
+                  {KIND_LABELS[entry]}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              const next = surprise(shown, game?.id ?? null);
+              if (!next) return;
+              choose(next);
+              document.getElementById(`${groupName}-${next}`)?.scrollIntoView({ block: 'nearest' });
+            }}
+          >
+            <Shuffle size={16} aria-hidden="true" />
+            Surprise us
+          </Button>
+        </div>
+        <fieldset className="lounge-picker">
+          <legend className="sr-only">The game</legend>
+          {shown.map((entry) => {
+            const players =
+              entry.minPlayers === Math.min(entry.maxPlayers, cushions)
+                ? `${entry.minPlayers} players`
+                : `${entry.minPlayers}–${Math.min(entry.maxPlayers, cushions)} players`;
+            return (
+              <label key={entry.id} id={`${groupName}-${entry.id}`} className="lounge-pick" data-chosen={entry.id === game?.id || undefined}>
+                <input
+                  type="radio"
+                  className="lounge-pick-input"
+                  name={groupName}
+                  value={entry.id}
+                  checked={entry.id === game?.id}
+                  aria-label={`${entry.name}, ${players}, ${entry.minutes} minutes`}
+                  onChange={() => choose(entry.id)}
+                />
+                <span className="game-poster" data-tone={entry.color} aria-hidden="true">
+                  <GameArt game={entry} />
+                </span>
+                <span className="lounge-pick-name">{entry.name}</span>
+                <span className="lounge-pick-meta">
+                  {players} · {entry.minutes} min
+                </span>
+              </label>
+            );
+          })}
+        </fieldset>
+        {game && range && range.most > range.least ? (
+          <fieldset className="lounge-choices lounge-seat-choices">
+            <legend>Seats for {game.name}</legend>
+            {Array.from({ length: range.most - range.least + 1 }, (_, index) => range.least + index).map((count) => (
               <label key={count} className="lounge-choice">
                 <input type="radio" name="seats" value={count} checked={chosenSeats === count} onChange={() => setSeats(count)} />
-                <span>{count} players</span>
+                <span>{count}</span>
               </label>
             ))}
           </fieldset>
