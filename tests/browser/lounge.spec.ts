@@ -184,6 +184,11 @@ test('two people see each other move; bubbles reach only those near; a block hid
   await bridge([ada, ben]);
   await enter(ada);
   await enter(ben);
+  // Ada was here first: she sees Ben arrive, with a one-tap wave.
+  const arrived = ada.page.locator('.lounge-arrival').filter({ hasText: 'Ben arrived' });
+  await expect(arrived).toBeVisible({ timeout: 30000 });
+  await expect(arrived.getByRole('button', { name: 'Wave' })).toBeVisible();
+  await expect(ben.page.locator('.lounge-arrival').filter({ hasText: 'Ada arrived' })).toHaveCount(0);
   // Each draws the other, with the server's name.
   await expect.poll(() => world<boolean>(ada, `lounge.world.shown(${JSON.stringify(ben.id)})`), { timeout: 20000 }).toBe(true);
   await expect.poll(() => world<boolean>(ben, `lounge.world.shown(${JSON.stringify(ada.id)})`), { timeout: 20000 }).toBe(true);

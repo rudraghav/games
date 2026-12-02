@@ -270,7 +270,8 @@ bundle; the home page and the room only carry an entry link from `shared/lounge-
   zone (`session-rules`), the frame governor and the moderation dialogs' mapping, the
   emote tray's fixed emotes, quick lines and hop (`emotes`), the start-a-game picker's
   fitting games, kinds, seat range and "Surprise us" (`game-picker`), Quick seat's choice
-  of table (`quick-seat`) and which tables call for players (`table-look`); and the
+  of table (`quick-seat`), which tables call for players (`table-look`) and who just
+  arrived (`arrivals`, read from two people-list readings); and the
   dev-only demo crowd (`walkers`, `random`).
 - `lounge-world.ts`: what the lounge knows (you, the people the server confirmed, bubbles,
   mute and block, listed rooms), ticked by the frame loop.

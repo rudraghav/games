@@ -60,6 +60,7 @@ import { PresenceThrottle, RemoteTrack, admitPosition, parseState, withinEarshot
 import { buildSceneSpec, cluster, depthOrder, groupLabel, tableLabel, type ListedRoom } from './scene-spec';
 import { callsForPlayers, clothFor, poolOpacity, tableLook } from './table-look';
 import { quickSeat } from './quick-seat';
+import { arrivalsBetween } from './arrivals';
 import { fittingGames, kindsAvailable, ofKind, seatRange, surprise } from './game-picker';
 import { EMOTES, EMOTE_MS, QUICK_LINES, bubbleText, emoteHop, emoteOf } from './emotes';
 import { backoff, classifyRefusal, needsPeopleRefresh, renewDelay, visiblePeople } from './session-rules';
@@ -745,5 +746,15 @@ describe('tables calling for players and quick seat', () => {
     expect(quickSeat(tables, { x: 0, z: 0 })?.spot).toBe('far');
     expect(quickSeat(tables, { x: 0, z: 0 }, 'f')?.spot).toBe('near');
     expect(quickSeat(tables.slice(2), { x: 0, z: 0 })).toBeNull();
+  });
+});
+
+describe('arrivals', () => {
+  const people = (...names: string[]) => names.map((name) => ({ id: name.toLowerCase(), name }));
+  it('announces only newcomers after your first reading, never you or someone hidden', () => {
+    expect(arrivalsBetween(null, people('Asha', 'Ben'), 'me', new Set())).toEqual([]);
+    expect(arrivalsBetween(new Set(['asha']), people('Asha', 'Ben', 'Me'), 'me', new Set())).toEqual([{ id: 'ben', name: 'Ben' }]);
+    expect(arrivalsBetween(new Set(['asha']), people('Asha', 'Ben'), 'me', new Set(['ben']))).toEqual([]);
+    expect(arrivalsBetween(new Set(), people('A', 'B', 'C', 'D'), 'me', new Set()).map((a) => a.name)).toEqual(['B', 'C', 'D']);
   });
 });

@@ -49,5 +49,6 @@ Art sizes, budgets and the style brief are in the plan, "Art for Codex (Wave A f
 - (Claude, 2 Dec, local) Built **C1 the picture game picker**: Start a game here shows the games that fit the table as cards (art, who can play, how long), a kind filter (All, Cards, Board, Party) when more than one kind is offered, and **Surprise us**; then seats. Not released yet.
 - (Claude, 2 Dec) C1 released to production (`docs/evidence/houseparty2-release-2026-12-02/README.md`).
 - (Claude, 2 Dec, local) Built **C6**: a table waiting for players with a free seat pulses its light pool gently (steady when full or with reduced motion); **Quick seat · <game>** appears while you stand and walks you to an open seat at the table needing the fewest more players (then the nearest), never your own game's table. Haptic nudges for nearby people are not built. Not released yet.
+- (Claude, 2 Dec, local) Built part of **B1**: when someone comes in, everyone already in the salon sees "Asha arrived" with a one-tap **Wave** for 6 seconds (never for muted or blocked people, nothing on your own first load). The name card, chime and "Who's here" sheet are not built. Not released yet.
 
 ## Findings

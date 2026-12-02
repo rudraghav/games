@@ -13,6 +13,7 @@ import {
 import { lookAhead, repulsion, step, still, type Motion } from './model/motion';
 import { screenToWorld } from './model/camera';
 import { claims, freeMagnet, giveWay, magnetStep, passPull, type Claim, type MagnetState } from './model/magnet';
+import { arrivalsBetween, type Arrival } from './model/arrivals';
 import { quickSeat } from './model/quick-seat';
 import { assignRooms, type ListedRoom } from './model/scene-spec';
 import { createSimulation, SIM_STEP, stepSimulation, type Simulation } from './model/walkers';
@@ -157,7 +158,15 @@ export class LoungeWorld {
   }
 
   /** The server's list replaces who may be drawn. */
+  /** People who came in since the last reading, for the arrival card; taken by the interface. */
+  arrivals: Arrival[] = [];
+  private everyone: Set<string> | null = null;
+
   setPeople(people: readonly LoungePerson[], moderator: boolean) {
+    const hidden = new Set([...this.muted, ...this.blocked]);
+    this.arrivals.push(...arrivalsBetween(this.everyone, people, this.selfId, hidden));
+    this.arrivals = this.arrivals.slice(-3);
+    this.everyone = new Set(people.map((person) => person.id));
     this.server = new Map(people.filter((person) => person.id !== this.selfId).map((person) => [person.id, person]));
     this.moderator = moderator;
     for (const id of [...this.peers.keys()]) if (!this.server.has(id) && !this.presenceKeys.has(id)) this.peers.delete(id);
@@ -354,6 +363,13 @@ export class LoungeWorld {
   roomAt(spot: string | null) {
     if (!spot) return null;
     return assignRooms(this.zone.spots, this.rooms).find((entry) => entry.spot.id === spot)?.room ?? null;
+  }
+
+  /** The arrivals not shown yet, oldest first; each is handed out once. */
+  takeArrivals() {
+    const taken = this.arrivals;
+    this.arrivals = [];
+    return taken;
   }
 
   /** The best table to sit down and join now ("Quick seat"), never the one whose code is given. */

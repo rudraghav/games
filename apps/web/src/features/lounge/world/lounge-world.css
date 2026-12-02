@@ -247,6 +247,59 @@
     background: var(--color-surface);
     box-shadow: var(--shadow-soft);
   }
+  /* Someone arrived: a small card at the top with a one-tap wave. */
+  .lounge-arrival {
+    position: absolute;
+    top: calc(var(--space-4) + 44px + var(--space-3));
+    left: 50%;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    max-width: calc(100% - 2 * var(--space-4));
+    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+    border-radius: 999px;
+    background: var(--color-surface);
+    box-shadow: var(--shadow-card);
+    color: var(--color-ink);
+    font-size: 14px;
+    white-space: nowrap;
+    transform: translateX(-50%);
+    animation: lounge-arrival 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .lounge-arrival > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lounge-arrival-wave {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: 40px;
+    padding: 0 var(--space-3);
+    border: 0;
+    border-radius: 999px;
+    background: var(--color-sage);
+    color: var(--color-surface);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .lounge-arrival-wave:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  @keyframes lounge-arrival {
+    from {
+      opacity: 0;
+      transform: translate(-50%, -8px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lounge-arrival {
+      animation: none;
+    }
+  }
   .lounge-toast {
     position: absolute;
     top: var(--space-4);

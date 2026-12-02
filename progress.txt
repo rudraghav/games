@@ -1,3 +1,11 @@
+## 2026-12-02 — House party: "Asha arrived · Wave" (part of B1)
+
+- Owner claude-ec625a2d, task lounge-party-20261130. The owner said "Keep building". **Local only: not pushed, not deployed. No migration.**
+- **B1 (part)**: `model/arrivals.ts` compares two readings of the server's people list; `LoungeWorld.setPeople` queues newcomers (none on your first reading, never yourself or muted/blocked people, at most 3) and `takeArrivals()` hands each out once. `LoungeApp` shows one card at a time at the top of the map for 6 s: "<name> arrived" with **Wave** (sends `/wave`). Not built yet: the name card, the chime, the "Who's here" sheet.
+- **Checks**: lounge unit tests 53 passed; verify frontend PASSED (`verify-50b9a31c57764ddeb6a1856640889988`, 754 unit tests); `lounge.spec.ts` (Ada sees "Ben arrived" with Wave; Ben sees no card for Ada) 26 passed, 2 skipped on desktop and phone. Local phone screenshot checked (scratch `shots/`).
+- **Cleanup**: temporary screenshot spec and Playwright output deleted.
+- **Next**: release C6 + B1-part with the owner's go-ahead; the rest of B1; Codex's wave A art.
+
 ## 2026-12-02 — House party: tables call for players and Quick seat (C6)
 
 - Owner claude-ec625a2d, task lounge-party-20261130. The owner said "Keep building". **Local only: not pushed, not deployed. No migration.**

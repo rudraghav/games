@@ -49,6 +49,7 @@ import {
   type Insets,
   type ZoomLevel,
 } from './model/camera';
+import { ARRIVAL_MS, type Arrival } from './model/arrivals';
 import { EMOTES, QUICK_LINES, type Emote } from './model/emotes';
 import { HapticTrigger, canVibrate, click, defaultSettings, readSettings, saveSettings, type HapticSettings } from './model/haptics';
 import { nearestSpot, PERSON_DIAMETER, type Point } from './model/layout';
@@ -207,6 +208,8 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   const [draft, setDraft] = useState('');
   const [chatError, setChatError] = useState<string | null>(null);
   const [tray, setTray] = useState(false);
+  // Arrivals: "Asha arrived" with a one-tap wave, one card at a time.
+  const [arrivals, setArrivals] = useState<Arrival[]>([]);
   const [pending, setPending] = useState(false);
   const [level, setLevel] = useState<ZoomLevel>('room');
   const [toast, setToast] = useState<string | null>(null);
@@ -299,6 +302,18 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     }, 500);
     return () => window.clearInterval(timer);
   }, [world]);
+
+  // Someone came in: queue their arrival card (the world hands each one out once).
+  useEffect(() => {
+    const fresh = world.takeArrivals();
+    if (fresh.length) setArrivals((queue) => [...queue, ...fresh].slice(-3));
+  }, [version, world]);
+  const arrival = arrivals[0] ?? null;
+  useEffect(() => {
+    if (!arrival) return;
+    const timer = window.setTimeout(() => setArrivals((queue) => queue.slice(1)), ARRIVAL_MS);
+    return () => window.clearTimeout(timer);
+  }, [arrival]);
 
   // Screen-edge UI the camera keeps your circle and the default framing clear of.
   useEffect(() => {
@@ -923,6 +938,24 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
           <p id="lounge-zoom-level" className="sr-only" role="status" aria-live="polite">
             {levelWords[level]}
           </p>
+          {arrival ? (
+            <div className="lounge-arrival" role="status">
+              <span>
+                <strong>{arrival.name}</strong> arrived
+              </span>
+              <button
+                type="button"
+                className="lounge-arrival-wave"
+                onClick={() => {
+                  setArrivals((queue) => queue.slice(1));
+                  void say('/wave');
+                }}
+              >
+                <Hand size={16} aria-hidden="true" />
+                Wave
+              </button>
+            </div>
+          ) : null}
           {toast ? (
             <p className="lounge-toast" aria-hidden="true">
               {toast}
