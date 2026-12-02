@@ -1,3 +1,10 @@
+## 2026-12-02 — House party release 2: the picture game picker on production (pushed, deployed, live-verified)
+
+- Owner claude-ec625a2d, task lounge-party-20261130. The owner said "Ship the picker". **Pushed, deployed and live-verified** (the picker itself only locally: the lounge is owner-only in production). Record: `docs/evidence/houseparty2-release-2026-12-02/README.md`.
+- Commit `5af59ae`; no migration; one deployment `dpl_E8Y1g66zpxDvBLfdfpxCNggg7n5R`, READY in bom1, inspect all true.
+- Checks: frontend verify and `lounge.spec.ts` (26 passed, 2 skipped) on this tree; other groups and the whole browser suite reused from release 1. Live: HTTP exit 0, `hosted.spec` passed, 0 errors and 0 5xx, test room closed, runtime and owner fingerprints equal.
+- **Cleanup**: Playwright output deleted; `.vercel/houseparty2-*` kept (ignored, owner-only).
+
 ## 2026-12-02 — House party: picture game picker at a lounge table (C1)
 
 - Owner claude-ec625a2d, task lounge-party-20261130. After the release the owner said "then keep building". **Local only: not pushed, not deployed. No migration.**
