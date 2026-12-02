@@ -312,6 +312,15 @@ test('a listed room appears with its seat count; sitting is magnetic and never j
   await expect.poll(() => world<string>(visitor, 'lounge.world.magnet.mode')).toBe('seated');
   await expect(visitor.page.getByRole('button', { name: 'Stand up' })).toBeVisible();
   await expect(visitor.page.getByRole('button', { name: /Join this table/ })).toHaveCount(0);
+  // Standing up away from the tables offers Quick seat: it walks you to an open seat at a
+  // table calling for players, where Join is one tap away.
+  await visitor.page.getByRole('button', { name: 'Stand up' }).click();
+  const quick = visitor.page.getByRole('button', { name: /^Quick seat · / });
+  await expect(quick).toBeVisible();
+  await quick.click();
+  await expect.poll(() => world<string | null>(visitor, 'lounge.world.seatedSpot()'), { timeout: 20000 }).not.toBeNull();
+  await expect(visitor.page.getByRole('button', { name: /^Join this table · / })).toBeVisible();
+  await expect(quick).toHaveCount(0);
   // Join from the list: one tap, with the name you entered the salon with (no dialog).
   await visitor.page.getByRole('button', { name: 'List view' }).click();
   const joined = visitor.page.waitForResponse((response) => response.url().endsWith('/v1/rooms/join'));

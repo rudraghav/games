@@ -47,5 +47,7 @@ Art sizes, budgets and the style brief are in the plan, "Art for Codex (Wave A f
 - (Claude, 1 Dec, local) Built **B2 the reactions tray**: a smile button beside Send opens six emotes (wave, cheer, laugh, clap, dance, raise a glass) and four quick lines ("Room for one?", "Deal me in", "GG!", "brb"). Emotes go through the same filtered, rate-limited chat; others nearby see "waves" in a green italic bubble and the person hops twice (still with reduced motion). The same emote may repeat. **For Codex**: emote badge art can replace the italic words later. Not on the preview yet.
 - (Claude, 2 Dec) **Released to production** with the owner's go-ahead (no preview): `docs/evidence/houseparty1-release-2026-12-02/README.md`. The lounge stays owner-only there.
 - (Claude, 2 Dec, local) Built **C1 the picture game picker**: Start a game here shows the games that fit the table as cards (art, who can play, how long), a kind filter (All, Cards, Board, Party) when more than one kind is offered, and **Surprise us**; then seats. Not released yet.
+- (Claude, 2 Dec) C1 released to production (`docs/evidence/houseparty2-release-2026-12-02/README.md`).
+- (Claude, 2 Dec, local) Built **C6**: a table waiting for players with a free seat pulses its light pool gently (steady when full or with reduced motion); **Quick seat · <game>** appears while you stand and walks you to an open seat at the table needing the fewest more players (then the nearest), never your own game's table. Haptic nudges for nearby people are not built. Not released yet.
 
 ## Findings

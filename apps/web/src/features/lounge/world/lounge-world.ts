@@ -13,6 +13,7 @@ import {
 import { lookAhead, repulsion, step, still, type Motion } from './model/motion';
 import { screenToWorld } from './model/camera';
 import { claims, freeMagnet, giveWay, magnetStep, passPull, type Claim, type MagnetState } from './model/magnet';
+import { quickSeat } from './model/quick-seat';
 import { assignRooms, type ListedRoom } from './model/scene-spec';
 import { createSimulation, SIM_STEP, stepSimulation, type Simulation } from './model/walkers';
 
@@ -353,6 +354,11 @@ export class LoungeWorld {
   roomAt(spot: string | null) {
     if (!spot) return null;
     return assignRooms(this.zone.spots, this.rooms).find((entry) => entry.spot.id === spot)?.room ?? null;
+  }
+
+  /** The best table to sit down and join now ("Quick seat"), never the one whose code is given. */
+  quickSeat(exclude: string | null = null) {
+    return quickSeat(assignRooms(this.zone.spots, this.rooms), this.position, exclude);
   }
 
   /** The table a listed room is drawn at, if it has one. */

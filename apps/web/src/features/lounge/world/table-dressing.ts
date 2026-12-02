@@ -16,7 +16,7 @@ import {
 import { gameById } from '@games/api-client/catalog';
 import type { TableSpot } from './model/layout';
 import type { SpecTable } from './model/scene-spec';
-import { clothFor, poolOpacity, tableLook, type Cloth, type TableLook } from './model/table-look';
+import { callsForPlayers, clothFor, poolOpacity, tableLook, type Cloth, type TableLook } from './model/table-look';
 
 export interface DressingTextures {
   cloths: Record<Cloth, Texture>;
@@ -107,7 +107,7 @@ export class TableDressing {
         dress.pool.visible = look !== 'free';
         this.setCentre(dress.spot.id, look !== 'playing');
       }
-      if (dress.pool.visible) dress.poolMaterial.opacity = poolOpacity(look, seconds, dress.phase, reducedMotion);
+      if (dress.pool.visible) dress.poolMaterial.opacity = poolOpacity(look, seconds, dress.phase, reducedMotion, callsForPlayers(room));
     }
   }
 

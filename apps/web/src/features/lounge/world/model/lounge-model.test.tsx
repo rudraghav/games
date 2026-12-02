@@ -58,7 +58,8 @@ import {
 import { BODY_RADIUS, buildGrid, findPath, isFree, resolveMove } from './navigation';
 import { PresenceThrottle, RemoteTrack, admitPosition, parseState, withinEarshot } from './presence';
 import { buildSceneSpec, cluster, depthOrder, groupLabel, tableLabel, type ListedRoom } from './scene-spec';
-import { clothFor, poolOpacity, tableLook } from './table-look';
+import { callsForPlayers, clothFor, poolOpacity, tableLook } from './table-look';
+import { quickSeat } from './quick-seat';
 import { fittingGames, kindsAvailable, ofKind, seatRange, surprise } from './game-picker';
 import { EMOTES, EMOTE_MS, QUICK_LINES, bubbleText, emoteHop, emoteOf } from './emotes';
 import { backoff, classifyRefusal, needsPeopleRefresh, renewDelay, visiblePeople } from './session-rules';
@@ -712,5 +713,37 @@ describe('the picture game picker', () => {
     expect(surprise([uno, reversi], 'uno', () => 0.99)).toBe('reversi');
     expect(surprise([uno], 'uno')).toBe('uno');
     expect(surprise([], null)).toBeNull();
+  });
+});
+
+describe('tables calling for players and quick seat', () => {
+  const room = (code: string, taken: number, total: number, status: ListedRoom['status'] = 'open'): ListedRoom => ({
+    ...uno,
+    code,
+    gameName: `Game ${code}`,
+    seatsTaken: taken,
+    seatsTotal: total,
+    status,
+  });
+  it('pulses only a waiting table with a free seat, and never with reduced motion', () => {
+    expect(callsForPlayers(room('a', 1, 4))).toBe(true);
+    expect(callsForPlayers(room('b', 4, 4))).toBe(false);
+    expect(callsForPlayers(room('c', 2, 4, 'playing'))).toBe(false);
+    expect(callsForPlayers(null)).toBe(false);
+    const pulse = [0, 0.5, 1, 1.5].map((t) => poolOpacity('waiting', t, 0, false, true));
+    expect(Math.max(...pulse) - Math.min(...pulse)).toBeGreaterThan(0.1);
+    expect(poolOpacity('waiting', 0.5, 0, true, true)).toBe(0.3);
+    expect(poolOpacity('waiting', 0.5, 0, false, false)).toBe(0.3);
+  });
+  it('picks the table that needs the fewest more players, then the nearest, never your own', () => {
+    const tables = [
+      { spot: { id: 'near', x: 1, z: 0 }, room: room('n', 1, 4) },
+      { spot: { id: 'far', x: 9, z: 0 }, room: room('f', 3, 4) },
+      { spot: { id: 'full', x: 0, z: 1 }, room: room('x', 4, 4) },
+      { spot: { id: 'free', x: 0, z: 0 }, room: null },
+    ];
+    expect(quickSeat(tables, { x: 0, z: 0 })?.spot).toBe('far');
+    expect(quickSeat(tables, { x: 0, z: 0 }, 'f')?.spot).toBe('near');
+    expect(quickSeat(tables.slice(2), { x: 0, z: 0 })).toBeNull();
   });
 });

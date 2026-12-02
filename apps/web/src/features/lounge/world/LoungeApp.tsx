@@ -719,7 +719,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   const join = (room: ListedRoom | null) => {
     if (room && !joining) void joinTable(room.code);
   };
-  type ChipAction = 'join-seated' | 'join-near' | 'stand' | 'sit' | 'say-hi' | 'view' | 'mute' | 'block' | 'start' | 'sign-in' | 'watch' | 'game';
+  type ChipAction = 'join-seated' | 'join-near' | 'stand' | 'sit' | 'say-hi' | 'view' | 'mute' | 'block' | 'start' | 'sign-in' | 'watch' | 'game' | 'quick-seat';
   // The game you went to from here: its own table offers it back instead of "Join".
   const yourGame = dock.game;
   const yourTable = (room: ListedRoom | null) => Boolean(room && yourGame && room.code === dock.gameCode);
@@ -764,6 +764,15 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   }
   if (yourGame && !selection && !chips.some((chip) => chip.action === 'game'))
     chips.push({ label: 'Back to your game', action: 'game', primary: !chips.some((chip) => chip.primary) });
+  // Quick seat: walk to the best open seat at a table calling for players (fewest more needed,
+  // then nearest). Offered while you stand away from it, never toward your own game's table.
+  const quick = !selection && !state.seated && !yourGame ? world.quickSeat(dock.gameCode ?? null) : null;
+  if (quick && quick.spot !== state.nearSpot && chips.length < 4)
+    chips.push({
+      label: `Quick seat · ${quick.room.gameName}`,
+      action: 'quick-seat',
+      primary: !chips.some((chip) => chip.primary),
+    });
   function runChip(action: ChipAction) {
     if (action === 'join-seated') join(seatedRoom);
     else if (action === 'join-near') join(nearRoom);
@@ -775,6 +784,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     } else if (action === 'sign-in') router.push(`/sign-in?next=${encodeURIComponent('/lounge')}`);
     else if (action === 'watch' && (state.nearSpot ?? state.seatedSpot)) router.push(`/lounge/watch/${state.nearSpot ?? state.seatedSpot}`);
     else if (action === 'sit' && state.nearSpot) world.approach(state.nearSpot, reducedMotion);
+    else if (action === 'quick-seat' && quick) world.approach(quick.spot, reducedMotion);
     else if (action === 'say-hi') sayHi();
     else if (action === 'view' && nearPerson) setSelection({ kind: 'person', id: nearPerson.id });
     else if (action === 'mute' && nearPerson) {

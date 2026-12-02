@@ -1,3 +1,12 @@
+## 2026-12-02 — House party: tables call for players and Quick seat (C6)
+
+- Owner claude-ec625a2d, task lounge-party-20261130. The owner said "Keep building". **Local only: not pushed, not deployed. No migration.**
+- **C6**: `table-look.ts` `callsForPlayers` (waiting, with a free seat) makes that table's light pool pulse gently every 2.2 s (0.2–0.4; steady when full or with reduced motion). `model/quick-seat.ts` picks the table needing the fewest more players, then the nearest, never your own game's table; `LoungeWorld.quickSeat()`; the chip **Quick seat · <game>** shows while you stand (not seated, no panel open, not already at that table) and walks you to the nearest free cushion there, where Join is one tap. Haptic nudges for nearby people are not built.
+- **Docs**: `docs/APP_FLOW.md`, lounge README, plan progress, wave A log (also notes C1's release).
+- **Checks**: lounge unit tests 52 passed; verify frontend PASSED (`verify-7c57f98d5c304d30818a711aed1687cb`, 753 unit tests); `lounge.spec.ts` (new Quick seat steps in the listed-room test) 26 passed, 2 skipped on desktop and phone. Local phone screenshots of the chip and the arrival checked (scratch `shots/`).
+- **Cleanup**: the temporary screenshot spec and Playwright output deleted.
+- **Next**: B1 arrival moment; Codex's wave A art when it lands.
+
 ## 2026-12-02 — House party release 2: the picture game picker on production (pushed, deployed, live-verified)
 
 - Owner claude-ec625a2d, task lounge-party-20261130. The owner said "Ship the picker". **Pushed, deployed and live-verified** (the picker itself only locally: the lounge is owner-only in production). Record: `docs/evidence/houseparty2-release-2026-12-02/README.md`.
