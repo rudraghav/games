@@ -1,3 +1,10 @@
+## 2026-12-02 — House party release 3: table beacon, Quick seat and the arrival card on production (pushed, deployed, live-verified)
+
+- Owner claude-ec625a2d, task lounge-party-20261130. The owner said "Ship them". **Pushed, deployed and live-verified** (the lounge features themselves only locally: the lounge is owner-only in production). Record: `docs/evidence/houseparty3-release-2026-12-02/README.md`.
+- Commits `2dbb59d` (C6) and `189db4b` (B1 arrival card); no migration; one deployment `dpl_3mq64jyDQwQoEKhvUSo7JbqmP5FV`, READY in bom1, inspect all true.
+- Checks: frontend verify for each commit and `lounge.spec.ts` (26 passed, 2 skipped) on this tree; other groups and the whole browser suite reused from release 1. Live: HTTP exit 0, `hosted.spec` passed, 0 errors and 0 5xx, test room closed, runtime and owner fingerprints equal.
+- **Cleanup**: Playwright output and the HTTP log in scratch deleted; `.vercel/houseparty3-*` kept (ignored, owner-only).
+
 ## 2026-12-02 — House party: "Asha arrived · Wave" (part of B1)
 
 - Owner claude-ec625a2d, task lounge-party-20261130. The owner said "Keep building". **Local only: not pushed, not deployed. No migration.**
