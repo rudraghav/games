@@ -237,6 +237,93 @@
   .action-toast-card[data-family='property'] > .playing-card {
     transform: scale(0.41);
   }
+  /*
+   * Cheers from the rail (lounge watchers): emoji rise in the bottom-left corner, mirroring
+   * the action notifications on the right, and fade. Never interactive, never over a control.
+   */
+  .rail-cheers {
+    position: fixed;
+    left: 20px;
+    bottom: 20px;
+    z-index: 30;
+    display: grid;
+    justify-items: start;
+    width: 132px;
+    pointer-events: none;
+  }
+  .rail-cheers__sky {
+    position: relative;
+    width: 100%;
+    height: 220px;
+    overflow: hidden;
+  }
+  .rail-cheer {
+    position: absolute;
+    bottom: 0;
+    left: calc(var(--lane, 0) * 30px + 4px);
+    font-size: 32px;
+    line-height: 1;
+    filter: drop-shadow(0 2px 4px #12291b40);
+    opacity: 0;
+    animation: rail-cheer-rise 2.6s ease-out forwards;
+  }
+  .rail-cheer[data-lane='1'] {
+    --lane: 1;
+    animation-duration: 2.4s;
+  }
+  .rail-cheer[data-lane='2'] {
+    --lane: 2;
+  }
+  .rail-cheer[data-lane='3'] {
+    --lane: 3;
+    animation-duration: 2.5s;
+  }
+  .rail-cheers__label {
+    padding: 4px 10px;
+    border: 1px solid #ffffffb3;
+    border-radius: 999px;
+    background: var(--color-surface);
+    background: var(--glass-light);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-rest);
+    font-size: 12px;
+    font-weight: 600;
+    backdrop-filter: var(--glass-blur);
+  }
+  @keyframes rail-cheer-rise {
+    0% {
+      opacity: 0;
+      transform: translateY(0) scale(0.7);
+    }
+    12% {
+      opacity: 1;
+      transform: translateY(-16px) scale(1.08);
+    }
+    70% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(var(--rail-rise, -180px)) scale(1);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    /* No rise: each cheer appears in place and fades. */
+    .rail-cheer {
+      bottom: 8px;
+      animation-name: rail-cheer-fade;
+    }
+    @keyframes rail-cheer-fade {
+      0%,
+      100% {
+        opacity: 0;
+      }
+      10%,
+      75% {
+        opacity: 1;
+      }
+    }
+  }
   @media (max-width: 700px) {
     /* Phones keep the bottom edge for the action dock: one notice at a time, up top. */
     .action-toasts {
@@ -247,6 +334,22 @@
     }
     .action-toast:not(:last-child) {
       display: none;
+    }
+    /* Phones keep the bottom edge for the action dock: cheers rise under the header, left. */
+    .rail-cheers {
+      top: 62px;
+      left: 8px;
+      bottom: auto;
+      width: 112px;
+      grid-template-rows: auto auto;
+    }
+    .rail-cheers__sky {
+      --rail-rise: -100px;
+      height: 140px;
+    }
+    .rail-cheer {
+      left: calc(var(--lane, 0) * 26px + 2px);
+      font-size: 28px;
     }
     .action-toast > p {
       font-size: 12px;

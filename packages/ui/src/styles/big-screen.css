@@ -592,6 +592,78 @@
     display: none;
   }
 
+  /* Watching from the lounge: the cheer bar stays at the bottom while the table scrolls. */
+  .watch-cheers {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    display: grid;
+    justify-items: center;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--screen-gutter) max(var(--space-3), env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+  .watch-cheers__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+  }
+  .watch-cheers__title {
+    margin-right: var(--space-2);
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .watch-cheer {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background: var(--color-canvas);
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+    transition: transform 120ms var(--ease-out, ease-out);
+  }
+  .watch-cheer:hover {
+    transform: translateY(-2px);
+  }
+  .watch-cheer:active {
+    transform: scale(0.92);
+  }
+  .watch-cheers__note {
+    margin: 0;
+    color: var(--color-ink-muted);
+    font-size: 14px;
+    text-align: center;
+  }
+  /* Shared screens have no action dock: cheers rise from the bottom-left, above the cheer bar. */
+  .big-screen .rail-cheers {
+    top: auto;
+    bottom: 24px;
+  }
+  .big-screen[data-watching] .rail-cheers {
+    bottom: 132px;
+  }
+  @media (max-width: 720px) {
+    .watch-cheers__title {
+      flex-basis: 100%;
+      margin: 0;
+      text-align: center;
+    }
+    .watch-cheer {
+      width: 44px;
+      height: 44px;
+    }
+    .big-screen[data-watching] .rail-cheers {
+      bottom: 168px;
+    }
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .screen-ball {
       animation: screen-ball-in 320ms var(--ease-out, ease-out);

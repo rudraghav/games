@@ -62,6 +62,15 @@ restarts it; a player stepping back (`ready: false`), a settings change or someo
 stops it. If the host's page never starts (it closed), `starts_in` disappears 5 seconds after
 zero and the lobby returns. Solo games, quick play and "Play with bots" start directly.
 
+## Cheers from the rail (3 December 2026)
+
+People watching a lounge table can cheer it (`POST /v1/lounge/zones/{zone}/tables/{table}/cheers`,
+see `app/lounge/README.md`). A cheer is a `messages` row of kind `cheer`; `Repository.messages`
+leaves cheers out of chat, and `Repository.cheers` returns the recent ones for a viewer without
+anyone in a block with them. `RoomView.cheers` and `ScreenView.cheers` (`{id, emoji}`, the last
+10 seconds, at most 12) are omitted when empty. The six reactions are `schemas.REACTIONS`,
+shared with chat reactions.
+
 ## Rematch by vote (1 December 2026)
 
 After a match every seated player's `ready` is false again (bots stay ready). Each player's

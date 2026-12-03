@@ -8,6 +8,7 @@ import { games, gameById } from '@games/api-client/catalog';
 import { Button, Wordmark } from '@games/ui';
 import { roomPath, screenPath } from '@/shared/game-paths';
 import { groupRoomCode } from '@/shared/room-invite';
+import { RailCheers } from '../RailCheers';
 import { useRoomScreen } from './useRoomScreen';
 import { screenLayout, joinLine } from './screen-layout';
 import { ScreenSeat, plural } from './ScreenParts';
@@ -200,6 +201,7 @@ export function BigScreen({ id }: { id: string }) {
       </header>
       <main className="big-screen__body">
         <ScreenBody room={room} join={join} />
+        <RailCheers cheers={room.cheers} />
       </main>
       {layout !== 'lobby' ? (
         <aside className="big-screen__corner" aria-label="How to join">

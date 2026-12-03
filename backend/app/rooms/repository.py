@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, aliased
 
 from app.models import (
     LoungeBan,
+    LoungeBlock,
     Match,
     Member,
     Message,
@@ -212,13 +213,37 @@ class Repository:
         return self.session.get(TarotReading, match_id)
 
     def messages(self, room_id: str) -> list[Message]:
+        # Cheers from the rail are not chat: they live in the same table but never
+        # push a message out of the hundred a room shows.
         return list(
             reversed(
                 self.session.scalars(
                     select(Message)
-                    .where(Message.room_id == room_id)
+                    .where(Message.room_id == room_id, Message.kind != "cheer")
                     .order_by(Message.created_at.desc())
                     .limit(100)
+                ).all()
+            )
+        )
+
+    def cheers(self, room_id: str, viewer: str, since: float, limit: int) -> list[Message]:
+        """Recent cheers from the rail, oldest first, without any from someone the
+        viewer blocked or who blocked the viewer."""
+        partners = select(LoungeBlock.blocked_id).where(LoungeBlock.blocker_id == viewer).union(
+            select(LoungeBlock.blocker_id).where(LoungeBlock.blocked_id == viewer)
+        )
+        return list(
+            reversed(
+                self.session.scalars(
+                    select(Message)
+                    .where(
+                        Message.room_id == room_id,
+                        Message.kind == "cheer",
+                        Message.created_at >= since,
+                        Message.user_id.not_in(partners),
+                    )
+                    .order_by(Message.created_at.desc())
+                    .limit(limit)
                 ).all()
             )
         )

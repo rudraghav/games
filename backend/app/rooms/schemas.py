@@ -308,6 +308,18 @@ class MessageView(BaseModel):
     created_at: float
 
 
+# The reactions a room offers; watchers cheer from the rail with the same six.
+REACTIONS = ("❤️", "😂", "🔥", "👏", "😮", "🎉")
+CHEERS_SHOWN = 12
+
+
+class CheerView(BaseModel):
+    """A cheer someone watching from the lounge sent the table. It names nobody."""
+
+    id: str
+    emoji: str
+
+
 class PublicActionView(BaseModel):
     version: int = Field(ge=2)
     actor_id: str
@@ -399,6 +411,14 @@ class RoomView(BaseModel):
         exclude_if=lambda value: value is None,
         json_schema_extra=_no_default,
     )
+    # Cheers from people watching from the lounge in the last few seconds, oldest
+    # first (`POST /v1/lounge/zones/{zone}/tables/{table}/cheers`). Omitted when none.
+    cheers: list[CheerView] = Field(
+        default_factory=list,
+        max_length=CHEERS_SHOWN,
+        exclude_if=lambda value: not value,
+        json_schema_extra=_no_default,
+    )
 
 
 class ScreenView(BaseModel):
@@ -431,6 +451,14 @@ class ScreenView(BaseModel):
     # confirmed, `game` carries no adult text.
     adult_confirmation_required: bool = Field(
         default=False,
+        exclude_if=lambda value: not value,
+        json_schema_extra=_no_default,
+    )
+    # Cheers from people watching from the lounge in the last few seconds, oldest
+    # first (`POST /v1/lounge/zones/{zone}/tables/{table}/cheers`). Omitted when none.
+    cheers: list[CheerView] = Field(
+        default_factory=list,
+        max_length=CHEERS_SHOWN,
         exclude_if=lambda value: not value,
         json_schema_extra=_no_default,
     )

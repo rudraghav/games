@@ -971,6 +971,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/lounge/zones/{zone}/tables/{table}/cheers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cheer
+         * @description Cheer from the rail: the players see the emoji rise over their table.
+         */
+        post: operations["cheer_v1_lounge_zones__zone__tables__table__cheers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/lounge/blocks": {
         parameters: {
             query?: never;
@@ -1488,6 +1508,27 @@ export interface components {
              * @enum {string}
              */
             kind: "message" | "reaction";
+        };
+        /**
+         * CheerInput
+         * @description A cheer from the rail: one of the room's six reactions, sent to a lounge table.
+         */
+        CheerInput: {
+            /**
+             * Emoji
+             * @enum {string}
+             */
+            emoji: "❤️" | "😂" | "🔥" | "👏" | "😮" | "🎉";
+        };
+        /**
+         * CheerView
+         * @description A cheer someone watching from the lounge sent the table. It names nobody.
+         */
+        CheerView: {
+            /** Id */
+            id: string;
+            /** Emoji */
+            emoji: string;
         };
         /**
          * CosmeticsInput
@@ -2355,6 +2396,8 @@ export interface components {
             watching_off?: boolean;
             /** Starts In */
             starts_in?: number | null;
+            /** Cheers */
+            cheers?: components["schemas"]["CheerView"][];
         };
         /**
          * SantaLink
@@ -2485,6 +2528,8 @@ export interface components {
             activity?: components["schemas"]["PublicMoveView"][];
             /** Adult Confirmation Required */
             adult_confirmation_required?: boolean;
+            /** Cheers */
+            cheers?: components["schemas"]["CheerView"][];
         };
         /**
          * Section
@@ -4773,6 +4818,42 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ScreenView"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cheer_v1_lounge_zones__zone__tables__table__cheers_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                zone: string;
+                table: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheerInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -22,6 +22,7 @@ from app.lounge.schemas import (
     BlockedView,
     BlockInput,
     BlockList,
+    CheerInput,
     ListingView,
     LoungeMessageView,
     PeopleList,
@@ -54,6 +55,7 @@ from app.models import (
     LoungeMessage,
     LoungeReport,
     LoungeTicket,
+    Message,
     Profile,
     Room,
 )
@@ -91,6 +93,9 @@ TABLE_TAKEN = "Someone just started a game at this table."
 NOBODY_AT_TABLE = "Nobody is playing at this table."
 NO_WATCHING = "The host doesn't allow watching this table."
 ADULT_TABLE = "This table is for adults only."
+AT_THE_TABLE = "You're at this table. Use its chat instead."
+# Enough to keep up with a close game; not enough to bury the table in emoji.
+CHEERS_PER_MINUTE = 20
 
 log = event_logger()
 
@@ -382,19 +387,46 @@ class LoungeService:
         if not lounge_open_to(actor):
             raise HTTPException(403, CLOSED)
         self._rate(actor, "watch", 240)
-        now = time.time()
         with self.session.begin():
-            if self.repo.active_ban("zone", zone.id, actor.id, now):
-                raise HTTPException(403, BANNED)
-            self._live_ticket(actor, zone, now)
-            room = self._table_holder(zone, table_id, now)
-            if room is None:
-                raise HTTPException(404, NOBODY_AT_TABLE)
-            if not room.watchable:
-                raise HTTPException(403, NO_WATCHING)
-            if adult_room(room.game_id, room.settings):
-                raise HTTPException(403, ADULT_TABLE)
-            return screen_view(self.repo, room, actor.id)
+            return screen_view(self.repo, self._watched_room(actor, zone, table_id), actor.id)
+
+    def _watched_room(self, actor: Identity, zone: Zone, table_id: str, lock: bool = False) -> Room:
+        """The room at a table, when this person may watch it from the zone."""
+        now = time.time()
+        if self.repo.active_ban("zone", zone.id, actor.id, now):
+            raise HTTPException(403, BANNED)
+        self._live_ticket(actor, zone, now)
+        room = self._table_holder(zone, table_id, now)
+        if room is None:
+            raise HTTPException(404, NOBODY_AT_TABLE)
+        if not room.watchable:
+            raise HTTPException(403, NO_WATCHING)
+        if adult_room(room.game_id, room.settings):
+            raise HTTPException(403, ADULT_TABLE)
+        if lock:
+            room = self.repo.room(room.id, lock=True) or room
+        return room
+
+    def cheer(self, actor: Identity, zone_id: str, table_id: str, data: CheerInput) -> None:
+        """A cheer from the rail: someone watching sends the table one of six reactions.
+
+        The players see it rise over their table for a moment. It names nobody, and
+        never reaches a player who blocked the sender or whom the sender blocked."""
+        zone = self._zone(zone_id)
+        if zone.table(table_id) is None:
+            raise HTTPException(404, NO_TABLE)
+        if not lounge_open_to(actor):
+            raise HTTPException(403, CLOSED)
+        self._rate(actor, "cheer", CHEERS_PER_MINUTE)
+        with self.session.begin():
+            room = self._watched_room(actor, zone, table_id, lock=True)
+            if self.repo.member(room.id, actor.id) is not None:
+                raise HTTPException(409, AT_THE_TABLE)
+            self.repo.add(
+                Message(id=str(uuid4()), room_id=room.id, user_id=actor.id, body=data.emoji, kind="cheer")
+            )
+            # The revision tells every player's room view to refresh.
+            room.revision += 1
 
     def set_watching(self, actor: Identity, room_id: str, allowed: bool) -> ListingView:
         self._rate(actor, "listing", 20)

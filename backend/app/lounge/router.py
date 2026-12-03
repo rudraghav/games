@@ -8,6 +8,7 @@ from app.db import sessions
 from app.lounge.schemas import (
     BlockInput,
     BlockList,
+    CheerInput,
     ListingInput,
     ListingView,
     PeopleList,
@@ -124,6 +125,13 @@ def start_table(
 def table_screen(zone: str, table: str, actor: Actor, svc: Service) -> ScreenView:
     """The public view of the room at a table: no hands, no controls."""
     return svc.table_screen(actor, zone, table)
+
+
+@router.post("/lounge/zones/{zone}/tables/{table}/cheers", status_code=204)
+def cheer(zone: str, table: str, data: CheerInput, actor: Actor, svc: Service) -> Response:
+    """Cheer from the rail: the players see the emoji rise over their table."""
+    svc.cheer(actor, zone, table, data)
+    return Response(status_code=204)
 
 
 @router.get("/lounge/blocks", response_model=BlockList)

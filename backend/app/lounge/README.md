@@ -190,6 +190,20 @@ zone ban, while watching is allowed (403 "The host doesn't allow watching this
 table."), never for an 18+ room (403 "This table is for adults only."); 404
 when nobody is playing at that table; 240 a minute.
 
+### Cheers from the rail
+
+`POST /v1/lounge/zones/{zone}/tables/{table}/cheers {emoji}` (204) sends the
+table one of the room's six reactions (❤️ 😂 🔥 👏 😮 🎉; anything else is 422).
+The same gates as watching apply (live pass, no zone ban, watching allowed, not
+18+, someone at the table); a member of the room gets 409 "You're at this table.
+Use its chat instead."; 20 a minute. The cheer is stored as a room message of
+kind `cheer` (no migration: `messages.kind` is free text), which raises the
+room's revision, so players refresh at once. `RoomView.cheers` and
+`ScreenView.cheers` carry the cheers of the last 10 seconds, oldest first, at
+most 12, as `{id, emoji}`: a cheer names nobody, and the server leaves out any
+from someone the viewer blocked or who blocked the viewer. Cheers never appear
+in `messages` and never push chat out of the 100 messages a room shows.
+
 ## Blocks
 
 `GET /v1/lounge/blocks`, `POST /v1/lounge/blocks {user_id}` and

@@ -286,3 +286,9 @@ class ZoneKickView(BaseModel):
     zone: str
     user_id: str
     removed: int
+
+
+class CheerInput(Request):
+    """A cheer from the rail: one of the room's six reactions, sent to a lounge table."""
+
+    emoji: Literal["❤️", "😂", "🔥", "👏", "😮", "🎉"]

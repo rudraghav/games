@@ -820,6 +820,33 @@ test('start a game at an empty table, play with the lounge docked, watch it, and
   await expect(host.page.getByRole('button', { name: /Join this table/ })).toHaveCount(0);
   await host.page.getByRole('button', { name: 'Back to your game' }).click();
   await expect(host.page).toHaveURL(roomUrl);
+  await expect(host.page.locator('.room-table-frame')).toBeVisible({ timeout: 20000 });
+  // Cheers from the rail: the watcher taps one, and the players see it rise, with no name.
+  const cheers = watcher.page.getByRole('group', { name: 'Cheer the players on' });
+  await expect(watcher.page.getByText('The players see your cheer, not your name.')).toBeVisible();
+  // A cheer is on screen for under three seconds and each page refreshes on its own clock,
+  // so every page is watched at once. The watcher's own cheer rises on the watch page too.
+  const rises = [host, friend, watcher].map((who) =>
+    who.page.waitForFunction(
+      () => {
+        const layer = document.querySelector('.rail-cheers');
+        return (
+          layer?.querySelector('.rail-cheer')?.textContent === '🎉' &&
+          layer.querySelector('.rail-cheers__label')?.textContent === 'From the rail' &&
+          layer.querySelector('[role="status"]')?.textContent === 'Cheer from the rail: 🎉' &&
+          !layer.textContent?.includes('Wanda')
+        );
+      },
+      undefined,
+      { timeout: 20000, polling: 100 },
+    ),
+  );
+  await cheers.getByRole('button', { name: 'Cheer with 🎉' }).click();
+  await Promise.all(rises);
+  // Each cheer flies once and fades; the next refresh does not replay it.
+  await expect(host.page.locator('.rail-cheer')).toHaveCount(0, { timeout: 10000 });
+  await host.page.waitForTimeout(4500);
+  await expect(host.page.locator('.rail-cheer')).toHaveCount(0);
   // The host turns watching off: the watcher is told, without seeing anything more.
   await host.page.request.post(`/api/backend/v1/rooms/${roomId}/watching`, { data: { allowed: false } });
   await expect(watcher.page.getByText(/The host doesn.t allow watching this table/)).toBeVisible({ timeout: 20000 });

@@ -165,6 +165,9 @@ export function mapRoom(wire: Wire['RoomView']) {
       connected: member.connected,
       lastSeen: member.last_seen,
     })),
+    // Cheers from people watching from the lounge in the last few seconds; each has an id
+    // so a client shows it once.
+    cheers: (wire.cheers || []).map((cheer) => ({ id: cheer.id, emoji: cheer.emoji })),
     messages: wire.messages.map((message) => ({
       id: message.id,
       userId: message.user_id,

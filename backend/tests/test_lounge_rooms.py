@@ -2,6 +2,7 @@
 who is here, chat bubbles, blocks, reports and zone moderation."""
 
 import time
+from typing import get_args
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,9 +10,20 @@ from room_helpers import create, linked_player, player, require_isolated, user_o
 from sqlalchemy import delete, select, update
 
 from app.db import sessions
+from app.lounge.schemas import CheerInput
 from app.lounge.service import LoungeService
 from app.main import app
-from app.models import LoungeBan, LoungeMessage, LoungeReport, LoungeTicket, Member, Profile, Room
+from app.models import (
+    LoungeBan,
+    LoungeMessage,
+    LoungeReport,
+    LoungeTicket,
+    Member,
+    Message,
+    Profile,
+    Room,
+)
+from app.rooms.schemas import REACTIONS
 from app.rooms.service import RoomService
 from app.settings import settings
 
@@ -286,6 +298,55 @@ def test_host_change_and_zone_ban_hide_a_listing(client, flag):
     # A new host starts unlisted.
     assert client.post(f"/v1/rooms/{room['id']}/leave", headers=host).json()["owner_id"] == user_of(friend)
     assert tables(client, viewer) == []
+
+
+def test_cheering_from_the_rail(client, flag, unlimited):
+    host = with_pass(client, visitor(client, "Host", True))
+    friend = visitor(client, "Friend")
+    fan = with_pass(client, visitor(client, "Fan"))
+    room = start(client, host, "t3", capacity=2).json()["room"]
+    assert client.post("/v1/rooms/join", headers=friend, json={"invite": room["code"], "name": "Friend"}).status_code == 200
+    for headers in (host, friend):
+        client.put(f"/v1/rooms/{room['id']}/ready", headers=headers, json={"ready": True})
+    assert client.post(f"/v1/rooms/{room['id']}/start", headers=host).status_code == 200
+    before = client.get(f"/v1/rooms/{room['id']}", headers=host).json()
+    assert "cheers" not in before
+
+    sent = client.post(f"{SALON}/tables/t3/cheers", headers=fan, json={"emoji": "🎉"})
+    assert sent.status_code == 204, sent.text
+    seen = client.get(f"/v1/rooms/{room['id']}", headers=host).json()
+    (cheer,) = seen["cheers"]
+    # It names nobody, bumps the revision so players refresh, and is not chat.
+    assert set(cheer) == {"id", "emoji"} and cheer["emoji"] == "🎉"
+    assert seen["revision"] == before["revision"] + 1
+    assert all(m["kind"] != "cheer" for m in seen["messages"])
+    # The rail sees it too.
+    assert client.get(f"{SALON}/tables/t3/screen", headers=fan).json()["cheers"] == [cheer]
+
+    # Only the six reactions; players use their chat; the same gates as watching.
+    assert client.post(f"{SALON}/tables/t3/cheers", headers=fan, json={"emoji": "💩"}).status_code == 422
+    assert client.post(f"{SALON}/tables/t3/cheers", headers=fan, json={"emoji": "🎉", "x": 1}).status_code == 422
+    playing = client.post(f"{SALON}/tables/t3/cheers", headers=with_pass(client, host), json={"emoji": "👏"})
+    assert playing.status_code == 409 and playing.json()["detail"] == "You're at this table. Use its chat instead."
+    assert client.post(f"{SALON}/tables/t2/cheers", headers=fan, json={"emoji": "👏"}).status_code == 404
+    assert client.post(f"{SALON}/tables/t3/cheers", headers=visitor(client, "Nopass"), json={"emoji": "👏"}).status_code == 409
+
+    # A block either way keeps a fan's cheers from that player.
+    assert client.post("/v1/lounge/blocks", headers=friend, json={"user_id": user_of(fan)}).status_code == 200
+    assert client.post(f"{SALON}/tables/t3/cheers", headers=fan, json={"emoji": "🔥"}).status_code == 204
+    assert "cheers" not in client.get(f"/v1/rooms/{room['id']}", headers=friend).json()
+    assert [c["emoji"] for c in client.get(f"/v1/rooms/{room['id']}", headers=host).json()["cheers"]] == ["🎉", "🔥"]
+
+    # The host's switch stops cheers with the view; cheers fade from the views after a few seconds.
+    client.post(f"/v1/rooms/{room['id']}/watching", headers=host, json={"allowed": False})
+    assert client.post(f"{SALON}/tables/t3/cheers", headers=fan, json={"emoji": "👏"}).status_code == 403
+    with sessions()() as db, db.begin():
+        db.execute(update(Message).where(Message.room_id == room["id"]).values(created_at=time.time() - 60))
+    assert "cheers" not in client.get(f"/v1/rooms/{room['id']}", headers=host).json()
+
+
+def test_cheers_match_the_room_reactions():
+    assert set(get_args(CheerInput.model_fields["emoji"].annotation)) == set(REACTIONS)
 
 
 def test_blocks(client, flag, unlimited):

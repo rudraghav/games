@@ -7,6 +7,10 @@ import { inbox, mapPerson, person, reportReasons, topic, userId, zoneId, type Re
 
 type Wire = components['schemas'];
 
+/** The six cheers someone watching can send a table: the room's own reactions. */
+export type Cheer = Wire['CheerInput']['emoji'];
+export const CHEERS: readonly Cheer[] = ['👏', '🔥', '🎉', '😮', '😂', '❤️'];
+
 /**
  * The live lounge's own API client: tickets, who is here, listed tables, chat, blocks,
  * reports and zone moderation. A separate entry (`@games/api-client/lounge`) so only
@@ -260,6 +264,15 @@ export function createLoungeApi(accessToken?: () => Promise<string | null>) {
       return { zone: started.zone, spot: started.spot, room: mapRoom(started.room) };
     },
     /** The public view of the room at a table (no hands, no controls), while watching is allowed. */
+    /** Cheer from the rail: the players at the table see the emoji rise for a moment. */
+    async cheer(name: string, table: string, emoji: Cheer) {
+      const { error, response } = await client.POST(
+        '/v1/lounge/zones/{zone}/tables/{table}/cheers',
+        { params: { path: { zone: name, table } }, body: { emoji } },
+      );
+      // 204 has no body: `data: null` lets success through and still raises the API's message.
+      unwrap({ data: null, error, response });
+    },
     async tableScreen(name: string, table: string) {
       return mapScreen(
         unwrap(

@@ -30,6 +30,7 @@ import { useRoom } from './useRoom';
 import { Chat } from './Chat';
 import { RoomActivity } from './RoomActivity';
 import { ActionToasts } from './ActionToasts';
+import { RailCheers } from './RailCheers';
 import { Lobby } from './Lobby';
 import { RoomResults } from './RoomResults';
 import { ResultsProgress } from './ResultsProgress';
@@ -824,6 +825,8 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
             </div>
           ) : null}
         </div>
+        {/* Cheers from people watching from the lounge; a solo table has no rail. */}
+        {!solo ? <RailCheers cheers={room.cheers} /> : null}
         {/* A solo table has no one else's moves to report. */}
         {room.game && room.status === 'playing' && !solo ? (
           <ActionToasts room={room} selfId={selfId} />

@@ -12,7 +12,9 @@ from app.rooms.progress import worn_frame
 from app.rooms.public_actions import PUBLIC_ACTIONS
 from app.rooms.repository import Repository
 from app.rooms.schemas import (
+    CHEERS_SHOWN,
     BotLevel,
+    CheerView,
     MemberView,
     MessageView,
     PendingInviteView,
@@ -170,6 +172,7 @@ def room_view(repo: Repository, room: Room, user_id: str, cipher: Fernet) -> Roo
         listed=room.listed_at is not None,
         watching_off=not room.watchable,
         starts_in=countdown_left(room, time.time()),
+        cheers=_cheers(repo, room, user_id, now),
     )
 
 
@@ -181,6 +184,18 @@ def screen_table(game_id: str, state: dict) -> GameView:
     """
     view = ENGINES[game_id].project_view(state, SCREEN_VIEWER)
     return view.model_copy(update={"actions": [], "hand": []})
+
+
+# How long a cheer from the rail stays in the views: long enough for every client's
+# one-second refresh to catch it; each client shows a cheer once, by its id.
+CHEER_SECONDS = 10
+
+
+def _cheers(repo: Repository, room: Room, user_id: str, now: float) -> list[CheerView]:
+    return [
+        CheerView(id=m.id, emoji=m.body)
+        for m in repo.cheers(room.id, user_id, now - CHEER_SECONDS, CHEERS_SHOWN)
+    ]
 
 
 def screen_view(repo: Repository, room: Room, user_id: str) -> ScreenView:
@@ -222,4 +237,5 @@ def screen_view(repo: Repository, room: Room, user_id: str) -> ScreenView:
         last_action=PublicActionView.model_validate(cue) if cue else None,
         activity=_activity(repo, match.id) if match else [],
         adult_confirmation_required=adult_required,
+        cheers=_cheers(repo, room, user_id, now),
     )

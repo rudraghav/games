@@ -75,6 +75,7 @@ from app.rooms.removal import hand_seat, seat_rule
 from app.rooms.repository import CHANCE_GAME_IDS, Repository
 from app.rooms.santa_links import link_token, opens, read_token
 from app.rooms.schemas import (
+    REACTIONS,
     ROOM_MEMBERS,
     AddBots,
     BotSeat,
@@ -868,7 +869,7 @@ class RoomService:
     def chat(self, actor: Identity, room_id: str, data: ChatInput) -> RoomView:
         self._rate(actor, "chat", 20)
         body = data.body.strip()
-        if not body or data.kind == "reaction" and body not in {"❤️", "😂", "🔥", "👏", "😮", "🎉"}:
+        if not body or data.kind == "reaction" and body not in REACTIONS:
             raise HTTPException(422, "Choose a message or a supported reaction.")
         with self.session.begin():
             room = self._room(room_id, actor, lock=True)

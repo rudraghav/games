@@ -60,6 +60,8 @@ const routes: [RegExp, readonly string[]][] = [
   // Start a game at a lounge table, and watch a table's public view.
   [/^v1\/lounge\/zones\/[a-z]{1,32}\/tables\/t\d{1,2}\/start$/, ['POST']],
   [/^v1\/lounge\/zones\/[a-z]{1,32}\/tables\/t\d{1,2}\/screen$/, ['GET']],
+  // Cheer from the rail: one of six reactions to a table you may watch.
+  [/^v1\/lounge\/zones\/[a-z]{1,32}\/tables\/t\d{1,2}\/cheers$/, ['POST']],
   // Moderators lift a zone ban and read reports here too: on a hosted site this proxy is
   // the only way to the API, and the API itself refuses everyone but a moderator (403).
   [/^v1\/lounge\/zones\/[a-z]{1,32}\/bans\/[\da-f-]{36}$/, ['DELETE']],

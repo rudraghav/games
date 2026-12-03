@@ -3526,6 +3526,74 @@
         }
       }
     },
+    "/v1/lounge/zones/{zone}/tables/{table}/cheers": {
+      "post": {
+        "summary": "Cheer",
+        "description": "Cheer from the rail: the players see the emoji rise over their table.",
+        "operationId": "cheer_v1_lounge_zones__zone__tables__table__cheers_post",
+        "parameters": [
+          {
+            "name": "zone",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Zone"
+            }
+          },
+          {
+            "name": "table",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Table"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheerInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/lounge/blocks": {
       "get": {
         "summary": "Blocks",
@@ -4965,6 +5033,48 @@
           "body"
         ],
         "title": "ChatInput"
+      },
+      "CheerInput": {
+        "properties": {
+          "emoji": {
+            "type": "string",
+            "enum": [
+              "\u2764\ufe0f",
+              "\ud83d\ude02",
+              "\ud83d\udd25",
+              "\ud83d\udc4f",
+              "\ud83d\ude2e",
+              "\ud83c\udf89"
+            ],
+            "title": "Emoji"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "emoji"
+        ],
+        "title": "CheerInput",
+        "description": "A cheer from the rail: one of the room's six reactions, sent to a lounge table."
+      },
+      "CheerView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "emoji": {
+            "type": "string",
+            "title": "Emoji"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "emoji"
+        ],
+        "title": "CheerView",
+        "description": "A cheer someone watching from the lounge sent the table. It names nobody."
       },
       "CosmeticsInput": {
         "properties": {
@@ -7289,6 +7399,14 @@
               }
             ],
             "title": "Starts In"
+          },
+          "cheers": {
+            "items": {
+              "$ref": "#/components/schemas/CheerView"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Cheers"
           }
         },
         "type": "object",
@@ -7639,6 +7757,14 @@
           "adult_confirmation_required": {
             "type": "boolean",
             "title": "Adult Confirmation Required"
+          },
+          "cheers": {
+            "items": {
+              "$ref": "#/components/schemas/CheerView"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Cheers"
           }
         },
         "type": "object",

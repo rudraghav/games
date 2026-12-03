@@ -173,6 +173,13 @@ member. The page is its own full-viewport shell, not `RoomScreen`.
   3s without it (15s with it). It sends no heartbeat and drives no bots.
 - `mapScreen` (api-client) maps the `ScreenView` to the `Room` shape with empty
   chat, no invite token and no bot schedule, so table components can draw it.
+- `RailCheers` (room, big screen and the lounge watch page): cheers from people
+  watching from the lounge rise once in a corner (bottom-left; under the header,
+  left, on phones, where the bottom edge belongs to the action dock) with a
+  "From the rail" label, and fade; reduced motion fades them in place. The first
+  view counts as seen, so a reload never replays a cheer. A hidden status line
+  says "Cheer from the rail: 🎉". The watch page adds **Cheer them on**: six
+  48px buttons (44px on phones) and "The players see your cheer, not your name."
 - `screen-layout.ts` chooses `lobby`, `quiz`, `housie`, `party`,
   `truth-or-dare` or `generic` by family and never throws; an unknown game is
   generic. `showsReadOnlyTable` lists the families whose table can draw a

@@ -1,13 +1,15 @@
 'use client';
 import Link from 'next/link';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { ApiError } from '@games/api-client';
-import { createLoungeApi } from '@games/api-client/lounge';
+import { CHEERS, createLoungeApi, type Cheer } from '@games/api-client/lounge';
 import { gameById } from '@games/api-client/catalog';
 import { Wordmark } from '@games/ui';
 import { sessionToken } from '@/lib/session';
 import { groupRoomCode } from '@/shared/room-invite';
+import { RailCheers } from '../RailCheers';
 import { ScreenBody, useOrigin } from './BigScreen';
 import { joinLine } from './screen-layout';
 
@@ -27,6 +29,17 @@ export function WatchTable({ zone, table }: { zone: string; table: string }) {
     refetchIntervalInBackground: false,
     retry: false,
   });
+  const [cheerError, setCheerError] = useState<string | null>(null);
+  async function cheer(emoji: Cheer) {
+    try {
+      await lounge.cheer(zone, table, emoji);
+      setCheerError(null);
+      // Your own cheer rises here too, from the next view.
+      void screen.refetch();
+    } catch (error) {
+      setCheerError(error instanceof Error ? error.message : 'Your cheer did not send. Try again.');
+    }
+  }
   // A refusal (watching switched off, the table emptied, you left the lounge) ends the view
   // at once; only a network hiccup keeps the last table on screen.
   const refused = screen.error instanceof ApiError && screen.error.status < 500;
@@ -68,7 +81,33 @@ export function WatchTable({ zone, table }: { zone: string; table: string }) {
       </header>
       <main className="big-screen__body">
         <ScreenBody room={room} join={joinLine(origin, room.code, groupRoomCode)} />
+        <RailCheers cheers={room.cheers} />
       </main>
+      <footer className="watch-cheers">
+        <div className="watch-cheers__buttons" role="group" aria-label="Cheer the players on">
+          <span className="watch-cheers__title" aria-hidden="true">
+            Cheer them on
+          </span>
+          {CHEERS.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              className="watch-cheer"
+              aria-label={`Cheer with ${emoji}`}
+              onClick={() => void cheer(emoji)}
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+        {cheerError ? (
+          <p className="watch-cheers__note" role="alert">
+            {cheerError}
+          </p>
+        ) : (
+          <p className="watch-cheers__note">The players see your cheer, not your name.</p>
+        )}
+      </footer>
     </div>
   );
 }
