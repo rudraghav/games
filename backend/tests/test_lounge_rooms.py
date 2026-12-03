@@ -21,6 +21,7 @@ from app.models import (
     LoungeMessage,
     LoungeReport,
     LoungeTicket,
+    Match,
     Member,
     Message,
     Profile,
@@ -301,6 +302,44 @@ def test_host_change_and_zone_ban_hide_a_listing(client, flag):
     # A new host starts unlisted.
     assert client.post(f"/v1/rooms/{room['id']}/leave", headers=host).json()["owner_id"] == user_of(friend)
     assert tables(client, viewer) == []
+
+
+def test_a_table_shows_the_match_it_just_finished(client, flag, unlimited, monkeypatch):
+    host = with_pass(client, visitor(client, "Host", True))
+    friend = visitor(client, "Friend")
+    viewer = with_pass(client, visitor(client, "Viewer"))
+    room = start(client, host, "t3", capacity=2).json()["room"]
+    assert client.post("/v1/rooms/join", headers=friend, json={"invite": room["code"], "name": "Friend"}).status_code == 200
+    for headers in (host, friend):
+        client.put(f"/v1/rooms/{room['id']}/ready", headers=headers, json={"ready": True})
+    assert client.post(f"/v1/rooms/{room['id']}/start", headers=host).status_code == 200
+    # While the game is on there is no result.
+    assert "result" not in tables(client, viewer)[0]
+
+    def finish(result):
+        with sessions()() as db, db.begin():
+            match_id = db.get(Room, room["id"]).match_id
+            db.execute(update(Match).where(Match.id == match_id).values(result=result))
+            db.execute(update(Room).where(Room.id == room["id"]).values(status="finished"))
+
+    finish({"winners": [user_of(friend)], "scores": {}})
+    (table,) = tables(client, viewer)
+    assert table["status"] == "open" and table["result"] == {"winners": ["Friend"]}
+    # A match with no winner still says it just finished.
+    finish({"winners": [], "scores": {}})
+    assert tables(client, viewer)[0]["result"] == {"winners": []}
+    # Never for an abandoned match, a table nobody may watch, an 18+ room, or a winner in a block.
+    finish({"abandoned": True, "winners": [], "scores": {}})
+    assert "result" not in tables(client, viewer)[0]
+    finish({"winners": [user_of(friend)], "scores": {}})
+    client.post(f"/v1/rooms/{room['id']}/watching", headers=host, json={"allowed": False})
+    assert "result" not in tables(client, viewer)[0]
+    client.post(f"/v1/rooms/{room['id']}/watching", headers=host, json={"allowed": True})
+    assert client.post("/v1/lounge/blocks", headers=friend, json={"user_id": user_of(viewer)}).status_code == 200
+    assert "result" not in tables(client, viewer)[0]
+    assert tables(client, host)[0]["result"] == {"winners": ["Friend"]}
+    monkeypatch.setattr("app.lounge.service.adult_room", lambda *args: True)
+    assert "result" not in tables(client, host)[0]
 
 
 def test_cheering_from_the_rail(client, flag, unlimited):

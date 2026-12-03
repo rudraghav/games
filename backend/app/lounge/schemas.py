@@ -1,6 +1,6 @@
 """Wire types for `/v1/lounge`. The web client's types are generated from these."""
 
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -72,8 +72,25 @@ class TicketView(BaseModel):
     profile: ProfileView
 
 
+def _omit_default(schema: dict[str, Any]) -> None:
+    """A field left out of responses when empty has no default for clients to assume."""
+    schema.pop("default", None)
+
+
+class TableResult(BaseModel):
+    """The match a listed table just finished, shown until the next round starts.
+
+    Only for a table people may watch (the same names a watcher sees), never for an
+    18+ room, and left out for a viewer who shares a block with a winner.
+    """
+
+    # The winners' display names; empty when the match had no winner.
+    winners: list[str] = Field(default_factory=list, max_length=4)
+
+
 class TableView(BaseModel):
-    """A listed room in a zone's directory. Nothing about any member but the host."""
+    """A listed room in a zone's directory. Nothing about any member but the host,
+    except the winners of a match that just finished there (`result`)."""
 
     code: str
     name: str
@@ -88,6 +105,10 @@ class TableView(BaseModel):
     spot: str | None = None
     # Whether people in the zone may watch this table's public view.
     watchable: bool = True
+    # The match this table just finished, while it waits for the next round. Omitted otherwise.
+    result: TableResult | None = Field(
+        default=None, exclude_if=lambda value: value is None, json_schema_extra=_omit_default
+    )
 
 
 class TableList(BaseModel):

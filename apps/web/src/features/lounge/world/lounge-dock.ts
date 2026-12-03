@@ -19,6 +19,7 @@ export function listedRoom(table: LoungeTable): ListedRoom {
     hostName: table.hostName,
     spot: table.spot,
     watchable: table.watchable,
+    result: table.result,
   };
 }
 

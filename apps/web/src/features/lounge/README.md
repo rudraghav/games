@@ -291,6 +291,11 @@ bundle; the home page and the room only carry an entry link from `shared/lounge-
   while their card is up (a toast's Clink still comes first), and both people then read
   one line at the top: "Your Q♣ beats Ben’s 6♣", "Ben’s K♠ beats your 7♥" or "A tie: …"
   (`model/toys.ts`: `toyOf`, `duelWith`, `duelResult`, `duelLine`).
+- A table that just finished (`ListedRoom.result`) says who won until the next round:
+  its label reads "Uno · Hana won" (`tableLabel`, `resultLine`: "Ada and Ben won",
+  "Just finished" with no winner), its panel opens with a results card (a trophy,
+  "Hana won", "Just finished. The next round starts when the table is ready."), and
+  the list view says the same.
 - `media-transport.ts`: the voice and video seam for the LiveKit phase (a stub).
 
 Browser checks: `tests/browser/lounge.spec.ts` (two or more people, the local transport

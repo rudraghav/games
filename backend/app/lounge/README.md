@@ -162,7 +162,16 @@ live pass to the zone (a host mingling in the lounge keeps the table).
 **Tables** (`tables.py`, pure): a room started at a table keeps it while live; other
 live rooms take the free tables in the zone's order, newest listing first; rooms
 beyond the last table are left out. There is no room id, member list or name other
-than the host's, and nothing about unlisted rooms. Joining uses the normal
+than the host's and, below, a just-finished match's winners, and nothing about
+unlisted rooms.
+
+**The results card** (house-party C7): while a listed room is `finished` (its match
+ended and the next round has not started), its `TableView` carries `result:
+{winners: [names]}`, the winners' display names (at most 4; empty when the match had
+no winner). It is omitted for a table nobody may watch (the same names a watcher sees
+anyway), an 18+ room, an abandoned match, and for a viewer who shares a block with a
+winner. No timestamp is stored: the result lasts exactly as long as the room is
+finished. Joining uses the normal
 `POST /v1/rooms/join {invite: code}` with its seat limits and room bans.
 
 `POST /v1/rooms/{room_id}/listing {listed: bool}` returns `{room_id, listed,

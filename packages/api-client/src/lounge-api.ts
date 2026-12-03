@@ -75,6 +75,7 @@ export function mapTables(wire: Wire['TableList']) {
           listed_at: z.number().finite(),
           spot: z.string().regex(/^t\d{1,2}$/).nullish(),
           watchable: z.boolean().optional(),
+          result: z.object({ winners: z.array(z.string().min(1)).max(4) }).nullish(),
         }),
       ),
     })
@@ -90,6 +91,8 @@ export function mapTables(wire: Wire['TableList']) {
       listedAt: table.listed_at,
       spot: table.spot ?? null,
       watchable: table.watchable ?? true,
+      // The match this table just finished (winners' names), until the next round starts.
+      result: table.result ? { winners: table.result.winners } : null,
     }));
 }
 export type LoungeTable = ReturnType<typeof mapTables>[number];

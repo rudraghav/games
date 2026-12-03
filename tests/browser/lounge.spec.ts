@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page, type Route } from '@playwright/test';
 
 /**
  * The live lounge, locally: two or more signed-in people in separate browser contexts, the
@@ -362,6 +362,23 @@ test('a listed room appears with its seat count; sitting is magnetic and never j
   await expect(join).toBeVisible();
   await expect(visitor.page).toHaveURL(/\/lounge/);
   expect((await api(host.page, `rooms/${created.body.id}`)).body.members).toHaveLength(1);
+  // A table that just finished says who won, on its label and its card, until the next round.
+  // (The server's rule is tested in test_lounge_rooms.py; here the directory reports a result.)
+  const finished = async (route: Route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    for (const table of body.tables) if (table.code === created.body.code) table.result = { winners: ['Hana'] };
+    await route.fulfill({ response, json: body });
+  };
+  await visitor.page.route('**/v1/lounge/zones/salon/tables', finished);
+  await expect(label).toHaveText('Uno · Hana won', { timeout: 20000 });
+  await visitor.page.keyboard.press('Enter');
+  const tablePanel = visitor.page.getByRole('dialog', { name: 'Hana’s table' });
+  await expect(tablePanel.locator('.lounge-table-result')).toHaveText(/^Hana wonJust finished\. The next round starts when the table is ready\.$/);
+  await expect(tablePanel).toContainText('1 of 4 seats taken · Just finished');
+  await tablePanel.getByRole('button', { name: 'Close table' }).click();
+  await visitor.page.unroute('**/v1/lounge/zones/salon/tables', finished);
+  await expect(label).toHaveText('Uno · 1 of 4', { timeout: 20000 });
   // Pushing away lets go (a lighter pulse): still near the table, Sit comes back beside Join.
   if (test.info().project.use.hasTouch) await visitor.page.getByRole('button', { name: 'Stand up' }).click();
   else await walk(visitor, 'ArrowDown', 450);

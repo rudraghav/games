@@ -38,6 +38,14 @@ export interface ListedRoom {
   spot?: string | null;
   /** Whether the host lets people in the lounge watch this table. */
   watchable?: boolean;
+  /** The match this table just finished: its winners' names (none for no winner). */
+  result?: { winners: string[] } | null;
+}
+
+/** A finished match in a few words: "Ada won", "Ada and Ben won", or "Just finished". */
+export function resultLine(result: { winners: readonly string[] }) {
+  const names = groupLabel(result.winners);
+  return names ? `${names} won` : 'Just finished';
 }
 
 export interface SpecTable {
@@ -143,8 +151,10 @@ export function tableLabel(room: ListedRoom | null, level: ZoomLevel) {
   if (!room) return null;
   const seats = `${room.seatsTaken} of ${room.seatsTotal}`;
   if (level === 'far') return seats;
-  if (level === 'close') return `${room.gameName} · ${seats} · ${room.hostName}’s table`;
-  return `${room.gameName} · ${seats}`;
+  // A table that just finished says who won until the next round starts.
+  const middle = room.result ? resultLine(room.result) : seats;
+  if (level === 'close') return `${room.gameName} · ${middle} · ${room.hostName}’s table`;
+  return `${room.gameName} · ${middle}`;
 }
 
 /**

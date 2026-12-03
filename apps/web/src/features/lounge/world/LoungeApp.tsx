@@ -59,7 +59,7 @@ import { HapticTrigger, canVibrate, click, defaultSettings, readSettings, saveSe
 import { nearestSpot, PERSON_DIAMETER, type Point } from './model/layout';
 import { banEnds, banMinutes, reportRequest } from './model/moderation';
 import { pose } from './model/motion';
-import { assignRooms, buildSceneSpec, type ListedRoom } from './model/scene-spec';
+import { assignRooms, buildSceneSpec, resultLine, type ListedRoom } from './model/scene-spec';
 import { visiblePeople } from './model/session-rules';
 import { besideOf, whosHere } from './model/whos-here';
 import type { LoungeSession, SessionStatus } from './lounge-session';
@@ -1129,7 +1129,8 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
                     <div className="lounge-row-text">
                       <strong>{room.name}</strong>
                       <span>
-                        {room.gameName} · {room.seatsTaken} of {room.seatsTotal} seats taken · {room.status === 'playing' ? 'Playing now' : 'Waiting'}
+                        {room.gameName} · {room.seatsTaken} of {room.seatsTotal} seats taken ·{' '}
+                        {room.status === 'playing' ? 'Playing now' : room.result ? resultLine(room.result) : 'Waiting'}
                       </span>
                     </div>
                     <div className="lounge-row-actions">

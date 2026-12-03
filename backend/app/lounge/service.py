@@ -35,6 +35,7 @@ from app.lounge.schemas import (
     SayView,
     StartedTableView,
     TableList,
+    TableResult,
     TableView,
     TicketView,
     ZoneBanEntry,
@@ -327,6 +328,12 @@ class LoungeService:
             if self.repo.active_ban("zone", zone.id, actor.id, now):
                 raise HTTPException(403, BANNED)
             rows = self.repo.listed_tables(zone.games, zone.id, now)
+            hidden = self.repo.block_partners(actor.id)
+            results = {
+                room.id: self._table_result(room, hidden)
+                for room, _, _, _ in rows
+                if room.status == "finished"
+            }
         details = {room.id: (host_name, seated) for room, host_name, seated, _ in rows}
         placed = assign_tables(zone, [(room, live) for room, _, _, live in rows])
         return TableList(zone=zone.id, tables=[
@@ -335,11 +342,28 @@ class LoungeService:
                 seats_taken=min(details[room.id][1], room.capacity), seats_total=room.capacity,
                 status="playing" if room.status == "playing" else "open",
                 host_name=details[room.id][0], listed_at=room.listed_at or 0.0,
-                spot=spot, watchable=room.watchable,
+                spot=spot, watchable=room.watchable, result=results.get(room.id),
             )
             for room, spot in placed
             if spot is not None
         ])
+
+    def _table_result(self, room: Room, hidden: set[str]) -> TableResult | None:
+        """Who won the match a table just finished: names a watcher could already see.
+
+        None for a table nobody may watch, an 18+ room, an abandoned match, or when a
+        winner shares a block with the viewer (the lounge never names them to each other).
+        """
+        if not room.watchable or adult_room(room.game_id, room.settings):
+            return None
+        match = self.repo.match(room.match_id) if room.match_id else None
+        if match is None or not match.result or match.result.get("abandoned"):
+            return None
+        winners = [w for w in match.result.get("winners") or [] if isinstance(w, str)]
+        if any(winner in hidden for winner in winners):
+            return None
+        names = {profile.id: profile.name for _, profile in self.repo.members(room.id)}
+        return TableResult(winners=[names[w] for w in winners if w in names][:4])
 
     def _table_holder(self, zone: Zone, table_id: str, now: float) -> Room | None:
         rows = self.repo.listed_tables(zone.games, zone.id, now)

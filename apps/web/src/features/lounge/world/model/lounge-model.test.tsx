@@ -57,7 +57,7 @@ import {
 } from './motion';
 import { BODY_RADIUS, buildGrid, findPath, isFree, resolveMove } from './navigation';
 import { PresenceThrottle, RemoteTrack, admitPosition, parseState, withinEarshot } from './presence';
-import { buildSceneSpec, cluster, depthOrder, groupLabel, tableLabel, type ListedRoom } from './scene-spec';
+import { buildSceneSpec, cluster, depthOrder, groupLabel, resultLine, tableLabel, type ListedRoom } from './scene-spec';
 import { callsForPlayers, clothFor, poolOpacity, tableLook } from './table-look';
 import { quickSeat } from './quick-seat';
 import { arrivalsBetween } from './arrivals';
@@ -384,6 +384,12 @@ describe('labels and the scene descriptor', () => {
     expect(tableLabel(uno, 'far')).toBe('2 of 6');
     expect(tableLabel(uno, 'room')).toBe('Uno · 2 of 6');
     expect(tableLabel(uno, 'close')).toContain('Ada’s table');
+    // A table that just finished says who won until the next round (C7's results card).
+    expect(tableLabel({ ...uno, result: { winners: ['Ben'] } }, 'room')).toBe('Uno · Ben won');
+    expect(tableLabel({ ...uno, result: { winners: ['Ben'] } }, 'far')).toBe('2 of 6');
+    expect(tableLabel({ ...uno, result: { winners: ['Ben', 'Cy'] } }, 'close')).toBe('Uno · Ben and Cy won · Ada’s table');
+    expect(resultLine({ winners: [] })).toBe('Just finished');
+    expect(resultLine({ winners: ['A', 'B', 'C', 'D'] })).toBe('A, B and 2 more won');
     const seats = salon.anchors.filter((anchor) => anchor.spot === 't3');
     const people = [
       { id: 'me', name: 'Me', x: 14, z: 0, self: true },

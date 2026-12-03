@@ -7971,6 +7971,21 @@
         ],
         "title": "TableList"
       },
+      "TableResult": {
+        "properties": {
+          "winners": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Winners"
+          }
+        },
+        "type": "object",
+        "title": "TableResult",
+        "description": "The match a listed table just finished, shown until the next round starts.\n\nOnly for a table people may watch (the same names a watcher sees), never for an\n18+ room, and left out for a viewer who shares a block with a winner."
+      },
       "TableView": {
         "properties": {
           "code": {
@@ -8024,6 +8039,16 @@
             "type": "boolean",
             "title": "Watchable",
             "default": true
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TableResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -8038,7 +8063,7 @@
           "listed_at"
         ],
         "title": "TableView",
-        "description": "A listed room in a zone's directory. Nothing about any member but the host."
+        "description": "A listed room in a zone's directory. Nothing about any member but the host,\nexcept the winners of a match that just finished there (`result`)."
       },
       "TicketView": {
         "properties": {

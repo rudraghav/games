@@ -1,7 +1,7 @@
 'use client';
 import { useId, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Footprints, Hand, Shuffle, X } from 'lucide-react';
+import { Footprints, Hand, Shuffle, Trophy, X } from 'lucide-react';
 import { Avatar, Button, Modal } from '@games/ui';
 import { reportReasons, type ReportReason } from '@games/api-client/lounge-access';
 import type { Game } from '@games/api-client/catalog';
@@ -9,7 +9,7 @@ import { GameArt } from '@/shared/GameArt';
 import { gamePath } from '@/shared/game-paths';
 import { KIND_LABELS, fittingGames, kindsAvailable, ofKind, seatRange, surprise, type PickKind } from './model/game-picker';
 import { banChoices, NOTE_LIMIT, reasonLabels, reportAccess, type BanChoice } from './model/moderation';
-import type { ListedRoom } from './model/scene-spec';
+import { resultLine, type ListedRoom } from './model/scene-spec';
 import { HERE_GROUP_LABELS, type HereGroup } from './model/whos-here';
 
 /**
@@ -240,8 +240,19 @@ export function TablePanel({
   const id = useId();
   return (
     <Panel title={room.name} titleId={id} onClose={onClose} closeLabel="Close table">
+      {room.result ? (
+        // The match this table just finished (C7), until the next round starts.
+        <div className="lounge-table-result">
+          <Trophy size={22} aria-hidden="true" />
+          <p>
+            <strong>{resultLine(room.result)}</strong>
+            <span>Just finished. The next round starts when the table is ready.</span>
+          </p>
+        </div>
+      ) : null}
       <p className="lounge-panel-meta">
-        {room.gameName} · {room.seatsTaken} of {room.seatsTotal} seats taken · {room.status === 'playing' ? 'Playing now' : 'Waiting to start'} · {room.hostName}’s table
+        {room.gameName} · {room.seatsTaken} of {room.seatsTotal} seats taken ·{' '}
+        {room.status === 'playing' ? 'Playing now' : room.result ? 'Just finished' : 'Waiting to start'} · {room.hostName}’s table
       </p>
       <div className="lounge-panel-actions">
         <Button variant="primary" onClick={onJoin}>

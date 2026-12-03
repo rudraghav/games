@@ -1,3 +1,10 @@
+## 2026-12-03 — House party: the salon table's results card (C7, last piece)
+
+- Owner claude-ec625a2d, task lounge-party-20261130. The owner said "Keep building". **Local only: not pushed, not deployed. No migration.** The API gains one optional field.
+- **Results card**: while a listed room is finished (its match ended, the next round not started), `TableView.result` carries `{winners: [names]}` (at most 4; empty for no winner). It is left out for a table nobody may watch (a watcher already sees these names), an 18+ room, an abandoned match, and a viewer who shares a block with a winner. No timestamp is stored: it lasts as long as the room is finished. In the salon the label reads "Uno · Hana won" (close: "Uno · Hana won · Hana’s table"; far: seats only), the table panel opens with a trophy card ("Hana won", "Just finished. The next round starts when the table is ready.") and "Just finished" in its status line, and the list view says who won.
+- **Checks**: backend lounge tests 24 passed (1 new: winner shown; none while playing, for an abandoned match, with watching off, across a block or for 18+; empty winners for no winner); lounge unit tests 65 passed (label and `resultLine` cases added); verify frontend, backend and contracts PASSED (`verify-d030e3260ebd4d128475a2ccbae195be`); `lounge.spec.ts` on desktop and phone: 26 passed, 2 skipped (the listed-room test now has the directory report a finished match and checks the label, the card and the return to "Uno · 1 of 4"; finishing a real Uno match in the browser would take minutes, so the server rule is covered by the backend test).
+- **Cleanup**: the temporary capture test and Playwright output deleted; phone screenshots stay in session scratch. The local API on 8217 was restarted.
+
 ## 2026-12-03 — House party: drop-in toys (B4)
 
 - Owner claude-ec625a2d, task lounge-party-20261130. The owner said "Keep building". **Local only: not pushed, not deployed. No migration, no API shape change.**

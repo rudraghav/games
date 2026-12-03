@@ -2602,8 +2602,20 @@ export interface components {
             tables: components["schemas"]["TableView"][];
         };
         /**
+         * TableResult
+         * @description The match a listed table just finished, shown until the next round starts.
+         *
+         *     Only for a table people may watch (the same names a watcher sees), never for an
+         *     18+ room, and left out for a viewer who shares a block with a winner.
+         */
+        TableResult: {
+            /** Winners */
+            winners?: string[];
+        };
+        /**
          * TableView
-         * @description A listed room in a zone's directory. Nothing about any member but the host.
+         * @description A listed room in a zone's directory. Nothing about any member but the host,
+         *     except the winners of a match that just finished there (`result`).
          */
         TableView: {
             /** Code */
@@ -2632,6 +2644,7 @@ export interface components {
              * @default true
              */
             watchable: boolean;
+            result?: components["schemas"]["TableResult"] | null;
         };
         /**
          * TicketView
