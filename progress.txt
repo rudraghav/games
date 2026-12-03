@@ -1,3 +1,11 @@
+## 2026-12-03 — House party release 4 (six changes; late arrivals apply to every room)
+
+- Owner claude-ec625a2d, task lounge-party-20261130. The owner said "Ship them". **Pushed, deployed and live-verified.** Record: `docs/evidence/houseparty4-release-2026-12-03/README.md`.
+- Released `87649ae` (`b10f482..87649ae`): Who's here, the toast, cheers from the rail, drop-in toys, the table's results card, late arrivals. No migration (head `c3f1a9d2e4b6`). One deployment, `dpl_6sSsTicjvcvFZzNdv7fheDDQAFWf`, READY in bom1; inspect all true.
+- Live: HTTP check exit 0 (118 × 200, expected 401 and 404s); `hosted.spec.ts` passed (2.5 min); logs 0 errors, 0 5xx; QA room closed; runtime and owner fingerprints equal before and after.
+- **Found after the deploy**: `test_late_arrivals_rooms.py` was in no verify group; now in multiplayer (`scripts/verify.py`); tooling and multiplayer PASSED with it (533 tests). No application change.
+- Lounge features stay owner-only in production and were checked locally; the room page has 0.1 KB of first-load budget left.
+
 ## 2026-12-03 — House party: late arrivals (C9)
 
 - Owner claude-ec625a2d, task lounge-party-20261130. The owner said "Keep building". **Local only: not pushed, not deployed. No migration, no API shape change.** This one changes the room service for every room, not only the lounge.
