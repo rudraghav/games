@@ -50,6 +50,28 @@ export function whosHere(people: readonly HereEntry[], self: { at: Point; spot: 
     .sort((a, b) => ORDER[a.group] - ORDER[b.group] || distances.get(a.id)! - distances.get(b.id)! || a.name.localeCompare(b.name));
 }
 
+/**
+ * What someone is doing, in words that answer "could I play with them now?": the game at
+ * their table and whether it has room, is under way, or just ended. `near` is the game at the
+ * table they stand by, when they are not sitting.
+ */
+export function placeLine(
+  seat: 'table' | 'diwan' | 'other' | null,
+  room: { gameName: string; status: 'open' | 'playing'; seatsTaken: number; seatsTotal: number; result?: unknown } | null,
+  near: { gameName: string } | null = null,
+) {
+  if (seat === 'table' && room) {
+    if (room.status === 'playing') return `Playing ${room.gameName}`;
+    if (room.result) return `Just finished ${room.gameName}`;
+    const free = room.seatsTotal - room.seatsTaken;
+    return free > 0 ? `At ${room.gameName} · ${free} ${free === 1 ? 'seat' : 'seats'} free` : `At ${room.gameName}, about to start`;
+  }
+  if (seat === 'table') return 'At an empty table';
+  if (seat === 'diwan') return 'On a diwan';
+  if (seat) return 'Sitting';
+  return near ? `Near ${near.gameName}` : 'Walking around';
+}
+
 /** Where to walk to stand beside someone: `gap` short of them on the line from you. */
 export function besideOf(from: Point, to: Point, gap = 1.2): Point {
   const dx = from.x - to.x;

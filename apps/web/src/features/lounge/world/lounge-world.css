@@ -253,6 +253,41 @@
     line-height: 1.3;
     overflow-wrap: anywhere;
   }
+  /* The tail points at the speaker, also when the bubble is held inside the screen's edge. */
+  .lounge-bubble-tail {
+    position: absolute;
+    left: calc(50% + var(--tail, 0px));
+    bottom: -5px;
+    z-index: -1;
+    width: 12px;
+    height: 12px;
+    border-radius: 0 0 3px 0;
+    background: inherit;
+    transform: translateX(-50%) rotate(45deg);
+  }
+  .lounge-bubble[data-below='true'] .lounge-bubble-tail {
+    top: -5px;
+    bottom: auto;
+    border-radius: 3px 0 0 0;
+  }
+  .lounge-bubble-text {
+    display: inline-block;
+  }
+  /* A toy's result lands after a beat, with one small pop (none with reduced motion). */
+  .lounge-bubble[data-revealed='true'] .lounge-bubble-text {
+    animation: lounge-reveal 280ms var(--ease-out, ease-out) both;
+  }
+  @keyframes lounge-reveal {
+    0% {
+      transform: scale(0.94);
+    }
+    55% {
+      transform: scale(1.1);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
 
   /* Zoom: a vertical pair with Fit between, on the right edge, clear of the minimap. */
   .lounge-zoom {
@@ -436,10 +471,12 @@
       max(var(--space-4), env(safe-area-inset-left));
   }
   .lounge-world[data-view='map'] .lounge-dock {
+    /* Centred by its auto margins, never by a transform: a transform here would make the
+       wide-screen side panel (position: fixed) hang off the dock instead of the window. */
     position: absolute;
-    left: 50%;
+    left: 0;
+    right: 0;
     bottom: 0;
-    transform: translateX(-50%);
     pointer-events: none;
   }
   .lounge-world[data-view='map'] .lounge-dock > * {
@@ -478,6 +515,37 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
+  }
+  /* Phones: the sheet has a grab handle; drag the heading down, or flick, to close it. */
+  @media (max-width: 899px) {
+    .lounge-world[data-view='map'] .lounge-panel {
+      position: relative;
+      padding-top: var(--space-5);
+      transition: transform 220ms var(--ease-out, ease-out);
+    }
+    .lounge-world[data-view='map'] .lounge-panel[data-dragging] {
+      transition: none;
+    }
+    .lounge-world[data-view='map'] .lounge-panel::before {
+      content: '';
+      position: absolute;
+      top: var(--space-2);
+      left: 50%;
+      width: 36px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--color-border);
+      transform: translateX(-50%);
+    }
+    .lounge-world[data-view='map'] .lounge-panel-heading {
+      touch-action: none;
+      cursor: grab;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lounge-world[data-view='map'] .lounge-panel {
+      transition: none;
+    }
   }
   .lounge-panel-heading h2 {
     display: flex;
@@ -626,8 +694,17 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .lounge-bubble[data-emote]::before,
-    .lounge-bubble[data-emote]::after {
+    .lounge-bubble[data-emote]::after,
+    .lounge-bubble[data-revealed='true'] .lounge-bubble-text {
       animation: none;
+    }
+    .lounge-tray-emote,
+    .lounge-tray-line {
+      transition: none;
+    }
+    .lounge-tray-emote:active,
+    .lounge-tray-line:active {
+      transform: none;
     }
   }
   /* The reactions tray: six emotes, three toys and four quick lines, one tap each, above the chat. */
@@ -696,9 +773,24 @@
     font-size: 14px;
     cursor: pointer;
   }
-  .lounge-tray-emote:hover,
-  .lounge-tray-line:hover {
+  /* Hover only where there is a real pointer: on a phone it would stick after a tap. */
+  @media (hover: hover) and (pointer: fine) {
+    .lounge-tray-emote:hover,
+    .lounge-tray-line:hover {
+      background: var(--color-sage-light);
+    }
+  }
+  .lounge-tray-emote,
+  .lounge-tray-line {
+    transition:
+      transform 120ms var(--ease-out, ease-out),
+      background-color 120ms ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .lounge-tray-emote:active,
+  .lounge-tray-line:active {
     background: var(--color-sage-light);
+    transform: scale(0.97);
   }
   .lounge-tray-emote:focus-visible,
   .lounge-tray-line:focus-visible {
@@ -1125,6 +1217,17 @@
     flex-direction: column;
     gap: var(--space-2);
     width: 100%;
+  }
+  .lounge-name-row {
+    display: flex;
+    gap: var(--space-2);
+  }
+  .lounge-name-row .lounge-input {
+    flex: 1;
+    min-width: 0;
+  }
+  .lounge-welcome {
+    justify-content: center;
   }
 
   @media (max-width: 599px) {

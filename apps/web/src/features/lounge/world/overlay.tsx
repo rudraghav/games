@@ -64,7 +64,12 @@ export const WorldOverlay = memo(function WorldOverlay({
         </span>
       ))}
       {people.map((person) => (
-        <span key={person.id} ref={register(registry.bubbles, person.id)} className="lounge-bubble" data-shown="false" />
+        // The words, and a tail the scene keeps pointing at the speaker when the bubble is
+        // held inside the screen's edge.
+        <span key={person.id} ref={register(registry.bubbles, person.id)} className="lounge-bubble" data-shown="false">
+          <span className="lounge-bubble-text" />
+          <i className="lounge-bubble-tail" />
+        </span>
       ))}
       {Array.from({ length: CLUSTER_POOL }, (_, index) => (
         <span

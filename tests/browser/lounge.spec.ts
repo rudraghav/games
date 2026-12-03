@@ -221,6 +221,67 @@ test('two people see each other move; bubbles reach only those near; a block hid
   await ben.page.getByLabel('Say something to people near you').fill('Anyone for Uno?');
   await ben.page.getByRole('button', { name: 'Say it' }).click();
   await expect.poll(() => world<string | null>(ada, `lounge.world.bubbles.get(${JSON.stringify(ben.id)})?.text ?? null`)).toBe('Anyone for Uno?');
+  // Near someone the chips are friendly: say hi, wave, and their options (mute, block and
+  // report live there, one tap away), never a row of Mute and Block.
+  const adaAt = await selfAt(ada);
+  await ben.page.evaluate((p) => (window as unknown as { __lounge: { world: { walkTo: (p: Point, i: boolean) => void } } }).__lounge.world.walkTo(p, true), { x: adaAt.x - 1.5, z: adaAt.z + 0.3 });
+  const nearby = ada.page.getByRole('group', { name: 'Nearby actions' });
+  await expect(nearby.getByRole('button', { name: 'Wave to Ben' })).toBeVisible({ timeout: 20000 });
+  await expect(nearby.getByRole('button', { name: 'Say hi' })).toBeVisible();
+  await expect(nearby.getByRole('button', { name: /Mute|Block/ })).toHaveCount(0);
+  await nearby.getByRole('button', { name: 'Options for Ben' }).click();
+  const benPanel = ada.page.getByRole('dialog', { name: 'Ben' });
+  await expect(benPanel.getByRole('button', { name: 'Block' })).toBeVisible();
+  if (test.info().project.use.hasTouch) {
+    // On a phone the panel is a sheet: a quick drag down on its heading closes it.
+    const heading = (await benPanel.locator('.lounge-panel-heading h2').boundingBox())!;
+    await ada.page.mouse.move(heading.x + 20, heading.y + 8);
+    await ada.page.mouse.down();
+    await ada.page.mouse.move(heading.x + 20, heading.y + 20, { steps: 2 });
+    await ada.page.mouse.move(heading.x + 20, heading.y + 160, { steps: 4 });
+    await ada.page.mouse.up();
+    await expect(benPanel).toHaveCount(0);
+    // A small slow drag does not: the sheet settles back.
+    await nearby.getByRole('button', { name: 'Options for Ben' }).click();
+    const again = (await benPanel.locator('.lounge-panel-heading h2').boundingBox())!;
+    await ada.page.mouse.move(again.x + 20, again.y + 8);
+    await ada.page.mouse.down();
+    await ada.page.mouse.move(again.x + 20, again.y + 28, { steps: 4 });
+    await ada.page.waitForTimeout(400);
+    await ada.page.mouse.up();
+    await expect(benPanel).toBeVisible();
+    await benPanel.getByRole('button', { name: /^Close/ }).click();
+  } else {
+    // On a wide screen the panel sits at the side, clear of the chat box.
+    const panelBox = (await benPanel.boundingBox())!;
+    const chatBox = (await ada.page.locator('.lounge-chat').boundingBox())!;
+    expect(panelBox.x).toBeGreaterThanOrEqual(chatBox.x + chatBox.width);
+    expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(ada.page.viewportSize()!.height);
+    await benPanel.getByRole('button', { name: /^Close/ }).click();
+  }
+  await expect(benPanel).toHaveCount(0);
+  // One tap waves, and it shows over Ada at once, before the server has answered.
+  await ada.page.route('**/v1/lounge/zones/salon/say', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await nearby.getByRole('button', { name: 'Wave to Ben' }).click();
+  await expect.poll(() => world<string | null>(ada, `lounge.world.bubbles.get(${JSON.stringify(ada.id)})?.text ?? null`), { timeout: 1000, intervals: [50] }).toBe('waves');
+  await expect.poll(() => world<string | null>(ben, `lounge.world.bubbles.get(${JSON.stringify(ada.id)})?.text ?? null`), { timeout: 15000 }).toBe('waves');
+  // Over someone else an action leads with their name, and the bubble has a tail.
+  await expect(ben.page.locator('.lounge-bubble[data-shown="true"] .lounge-bubble-text').filter({ hasText: 'Ada waves' })).toHaveCount(1);
+  await expect(ben.page.locator('.lounge-bubble[data-shown="true"] .lounge-bubble-tail').first()).toBeVisible();
+  await ada.page.unroute('**/v1/lounge/zones/salon/say');
+  // The tray is a light popover: Escape or a tap elsewhere closes it, and it hides the chips.
+  await ada.page.getByRole('button', { name: 'Reactions, toys and quick lines' }).click();
+  await expect(ada.page.getByRole('group', { name: 'Reactions, toys and quick lines' })).toBeVisible();
+  await expect(nearby).toHaveCount(0);
+  await ada.page.keyboard.press('Escape');
+  await expect(ada.page.getByRole('group', { name: 'Reactions, toys and quick lines' })).toHaveCount(0);
+  await ada.page.getByRole('button', { name: 'Reactions, toys and quick lines' }).click();
+  await ada.page.getByRole('heading', { name: 'Persian salon', level: 1 }).click();
+  await expect(ada.page.getByRole('group', { name: 'Reactions, toys and quick lines' })).toHaveCount(0);
+  await expect(nearby).toBeVisible();
   // The reactions tray: Ben waves twice (an emote may repeat) and Ada sees "waves" with a hop.
   for (let wave = 0; wave < 2; wave++) {
     await ben.page.getByRole('button', { name: 'Reactions, toys and quick lines' }).click();
@@ -247,6 +308,9 @@ test('two people see each other move; bubbles reach only those near; a block hid
   // Toys: Ada rolls a die; the server picks the number, and Ben sees the same one she does.
   await ada.page.getByRole('button', { name: 'Reactions, toys and quick lines' }).click();
   await ada.page.getByRole('group', { name: 'Play something' }).getByRole('button', { name: 'Roll a die' }).click();
+  // The die is in the air first: "rolls a die…" at once, the server's number after a beat.
+  await expect(ada.page.locator('.lounge-bubble[data-shown="true"] .lounge-bubble-text').filter({ hasText: /^rolls a die…$/ })).toHaveCount(1);
+  await expect(ada.page.locator('.lounge-bubble[data-revealed="true"] .lounge-bubble-text')).toHaveText(/^rolls a die: [1-6]$/, { timeout: 15000 });
   await expect.poll(() => world<string | null>(ada, `lounge.world.bubbles.get(${JSON.stringify(ada.id)})?.text ?? null`)).toMatch(/^rolls a die: [1-6]$/);
   const rolled = await world<string>(ada, `lounge.world.bubbles.get(${JSON.stringify(ada.id)}).text`);
   await expect.poll(() => world<string | null>(ben, `lounge.world.bubbles.get(${JSON.stringify(ada.id)})?.text ?? null`), { timeout: 15000 }).toBe(rolled);
@@ -323,6 +387,44 @@ test('two people see each other move; bubbles reach only those near; a block hid
   await expect.poll(() => world<boolean>(ada, `lounge.world.blocked.has(${JSON.stringify(ben.id)})`)).toBe(false);
   await expect.poll(() => world<boolean>(ben, `lounge.world.server.has(${JSON.stringify(ada.id)})`), { timeout: 40000 }).toBe(true);
   await close(ada, ben);
+});
+
+test('arriving: a welcome card with a name ready, a room that fills the screen, and a first step when alone', async ({ browser }) => {
+  const context = await browser.newContext({ ...test.info().project.use });
+  const page = await context.newPage();
+  await page.request.post('/api/dev-session');
+  await page.goto(MAP);
+  // No empty box: the card arrives with a two-word name, and offers another.
+  await expect(page.getByRole('heading', { name: 'Welcome to the salon', level: 1 })).toBeVisible({ timeout: 20000 });
+  const name = page.getByLabel('Your name');
+  await expect(name).toHaveValue(/^[A-Z][a-z]+ [A-Z][a-z]+$/);
+  const first = await name.inputValue();
+  await expect
+    .poll(async () => {
+      await page.getByRole('button', { name: 'Another' }).click();
+      return name.inputValue();
+    })
+    .not.toBe(first);
+  await name.fill('Noor');
+  await page.getByRole('button', { name: 'Enter the salon' }).click();
+  await expect(page.getByRole('heading', { name: 'Persian salon', level: 1 })).toBeVisible({ timeout: 20000 });
+  await expect.poll(() => page.evaluate(() => Boolean((window as unknown as { __lounge?: { world?: { selfId?: string } } }).__lounge?.world?.selfId))).toBe(true);
+  const noor = { context, page, id: '', name: 'Noor' };
+  // The camera stops at the walls: standing by the door, the east wall is at the screen's far
+  // edge (the right on a wide screen, the top on a turned phone), not a third of the way in.
+  await page.waitForTimeout(1500);
+  const map = (await page.locator('.lounge-map').boundingBox())!;
+  const wall = await project(noor, { x: 18, z: await world<number>(noor, 'lounge.world.position.z') }, 0);
+  if (test.info().project.use.hasTouch) expect(wall.y).toBeLessThan(map.height * 0.2);
+  else expect(wall.x).toBeGreaterThan(map.width * 0.85);
+  // Alone on the floor there is still a next step: a free table, then a game to start.
+  const chips = page.getByRole('group', { name: 'Nearby actions' });
+  await chips.getByRole('button', { name: 'Take a table' }).click();
+  await expect.poll(() => world<string>(noor, 'lounge.world.magnet.mode'), { timeout: 30000 }).toBe('seated');
+  expect(await world<string | null>(noor, 'lounge.world.seatedTable()')).not.toBeNull();
+  await expect(chips.getByRole('button', { name: /start a game here/i })).toBeVisible();
+  await expect(chips.getByRole('button', { name: 'Take a table' })).toHaveCount(0);
+  await context.close();
 });
 
 test('a listed room appears with its seat count; sitting is magnetic and never joins; Join is explicit', async ({ browser }) => {

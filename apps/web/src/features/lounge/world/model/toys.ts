@@ -21,6 +21,29 @@ export const TOYS: readonly { command: '/roll' | '/flip' | '/draw'; label: strin
   { command: '/draw', label: 'Draw a card' },
 ];
 
+/**
+ * A beat of suspense before a toy's result shows (the die is in the air), in milliseconds.
+ * Your own tap shows the same words at once, while the server draws the result.
+ */
+export const TOY_REVEAL_MS = 500;
+
+const PENDING: Record<Toy['kind'], string> = {
+  roll: 'rolls a die…',
+  flip: 'flips a coin…',
+  draw: 'draws a card…',
+};
+
+/** What a toy's bubble says while its result is still in the air. */
+export function toyPendingText(kind: Toy['kind']) {
+  return PENDING[kind];
+}
+
+/** The toy a bare command starts (`/roll`), or null: what you send, before the server answers. */
+export function toyCommand(body: string): Toy['kind'] | null {
+  const command = body.trim().split(/\s+/)[0]?.toLowerCase();
+  return command === '/roll' ? 'roll' : command === '/flip' ? 'flip' : command === '/draw' ? 'draw' : null;
+}
+
 /** Card ranks, lowest first; an ace is high. */
 export const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'] as const;
 const SUIT_SIGNS: Record<Suit, string> = { S: '♠', H: '♥', D: '♦', C: '♣' };

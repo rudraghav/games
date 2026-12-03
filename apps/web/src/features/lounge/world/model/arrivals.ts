@@ -23,4 +23,4 @@ export function arrivalsBetween(
 }
 
 /** How long one arrival card stays, in milliseconds. */
-export const ARRIVAL_MS = 6000;
+export const ARRIVAL_MS = 4000;

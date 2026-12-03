@@ -1,5 +1,5 @@
 'use client';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Footprints, Hand, Shuffle, Trophy, X } from 'lucide-react';
 import { Avatar, Button, Modal } from '@games/ui';
@@ -10,6 +10,7 @@ import { gamePath } from '@/shared/game-paths';
 import { KIND_LABELS, fittingGames, kindsAvailable, ofKind, seatRange, surprise, type PickKind } from './model/game-picker';
 import { banChoices, NOTE_LIMIT, reasonLabels, reportAccess, type BanChoice } from './model/moderation';
 import { resultLine, type ListedRoom } from './model/scene-spec';
+import { closesOnRelease, sheetOffset } from './model/sheet-drag';
 import { HERE_GROUP_LABELS, type HereGroup } from './model/whos-here';
 
 /**
@@ -33,8 +34,38 @@ export function Panel({
   lead?: ReactNode;
   children: ReactNode;
 }) {
+  const sheet = useRef<HTMLElement | null>(null);
+  const drag = useRef<{ id: number; y: number; at: number } | null>(null);
+  // On a phone the panel is a bottom sheet: drag its heading down, or flick, to close it.
+  // The Close button stays, so the gesture is never the only way.
+  const dragging = (event: PointerEvent<HTMLElement>) => (drag.current?.id === event.pointerId ? drag.current : null);
+  function dragStart(event: PointerEvent<HTMLElement>) {
+    if (window.matchMedia('(min-width: 900px)').matches || (event.target as Element).closest('button, a, input')) return;
+    drag.current = { id: event.pointerId, y: event.clientY, at: performance.now() };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+  function dragMove(event: PointerEvent<HTMLElement>) {
+    const start = dragging(event);
+    if (!start || !sheet.current) return;
+    sheet.current.dataset.dragging = '';
+    sheet.current.style.transform = `translateY(${sheetOffset(event.clientY - start.y)}px)`;
+  }
+  function dragEnd(event: PointerEvent<HTMLElement>) {
+    const start = dragging(event);
+    const element = sheet.current;
+    drag.current = null;
+    if (!start || !element) return;
+    delete element.dataset.dragging;
+    if (event.type !== 'pointercancel' && closesOnRelease(event.clientY - start.y, performance.now() - start.at, element.offsetHeight)) {
+      // Slide the rest of the way out, then close (at once with reduced motion).
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      element.style.transform = 'translateY(110%)';
+      window.setTimeout(onClose, still ? 0 : 180);
+    } else element.style.transform = '';
+  }
   return (
     <section
+      ref={sheet}
       className="lounge-panel"
       role="dialog"
       aria-modal="false"
@@ -46,7 +77,13 @@ export function Panel({
         }
       }}
     >
-      <div className="lounge-panel-heading">
+      <div
+        className="lounge-panel-heading"
+        onPointerDown={dragStart}
+        onPointerMove={dragMove}
+        onPointerUp={dragEnd}
+        onPointerCancel={dragEnd}
+      >
         <div className="lounge-person">
           {lead}
           <h2 id={titleId}>{title}</h2>

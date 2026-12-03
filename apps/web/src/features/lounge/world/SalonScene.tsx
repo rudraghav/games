@@ -38,13 +38,14 @@ import {
   type Material,
 } from 'three';
 import { ATLAS_CELL, ATLAS_CELLS, ATLAS_COLUMNS, AvatarAtlas, DIAMETER, palette } from './avatar-atlas';
-import { declutter, place, type Placement, type TagBox } from './model/declutter';
+import { place, type Placement } from './model/declutter';
 import { FrameGovernor } from './model/frame-governor';
 import {
   CAMERA_TILT,
   FIELD_OF_VIEW,
   clampZoom,
   distanceFor,
+  keepInRoom,
   keepInSafeArea,
   levelBlend,
   levelOf,
@@ -64,6 +65,8 @@ import {
   type Point,
 } from './model/layout';
 import { emoteHop } from './model/emotes';
+import { bubbleSpots, bubbleWords, tailOffset } from './model/bubbles';
+import { TOY_REVEAL_MS } from './model/toys';
 import { idle, joystickInput, joystickKnob } from './model/motion';
 import type { SceneSpec } from './model/scene-spec';
 import type { LoungeWorld } from './lounge-world';
@@ -167,6 +170,22 @@ function gradient(size: number, stops: [number, string][]) {
   for (const [at, colour] of stops) fill.addColorStop(at, colour);
   context.fillStyle = fill;
   context.fillRect(0, 0, size, size);
+  return new CanvasTexture(canvas);
+}
+
+/**
+ * What shows beyond the walls: a warm dusk haze, lighter toward the middle of the screen where
+ * the far wall's top usually sits, so the outside never reads as a black void.
+ */
+function backdrop() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 4;
+  canvas.height = 256;
+  const context = canvas.getContext('2d')!;
+  const fill = context.createLinearGradient(0, 0, 0, 256);
+  for (const [at, colour] of [[0, '#1c1310'], [0.45, '#4a2d1c'], [0.7, '#33211a'], [1, '#21160f']] as const) fill.addColorStop(at, colour);
+  context.fillStyle = fill;
+  context.fillRect(0, 0, 4, 256);
   return new CanvasTexture(canvas);
 }
 
@@ -479,7 +498,7 @@ class SalonRenderer {
     this.renderer.setPixelRatio(this.governor.ratio);
     this.renderer.domElement.className = 'lounge-canvas';
     host.prepend(this.renderer.domElement);
-    this.scene.background = new Color('#241913');
+    this.scene.background = backdrop();
     this.camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.5, 600);
     this.ppu = props.controls.zoom.current;
     // three's lights are physical: a Lambert surface under intensity π shows its texture as painted.
@@ -560,13 +579,18 @@ class SalonRenderer {
     // The medallion stands above your feet: keep its centre (about 0.9 units up) inside.
     const lift = 0.9 / Math.tan(view.tilt);
     const standing = { x: world.position.x - Math.sin(view.yaw) * lift, z: world.position.z - Math.cos(view.yaw) * lift };
+    // Stop at the walls first, so the screen is not spent on the dark outside (a third of a
+    // desktop screen by the door, before); then your circle's safe area still wins.
+    const halfAcross = this.size.width / 2 / this.ppu;
+    const halfDown = this.size.height / 2 / (this.ppu * Math.sin(view.tilt));
+    const turned = Math.abs(Math.sin(view.yaw)) > 0.5;
     const near = keepInSafeArea(
       this.size,
       controls.insets.current,
       standing,
       {
-        x: Math.max(bounds.minX - 2, Math.min(bounds.maxX + 2, centre.x + pan.x)),
-        z: Math.max(bounds.minZ - 2, Math.min(bounds.maxZ + 2, centre.z + pan.z)),
+        x: keepInRoom(centre.x + pan.x, bounds.minX, bounds.maxX, turned ? halfDown : halfAcross),
+        z: keepInRoom(centre.z + pan.z, bounds.minZ, bounds.maxZ, turned ? halfAcross : halfDown),
       },
       this.ppu,
       this.ppu * 0.75 + 16,
@@ -883,16 +907,33 @@ class SalonRenderer {
       boxes.push({ id: entry.id, x: at.x, y: at.y, width: 48, height: 48, priority: 20, ignore: 'none' });
     });
     // Bubbles first (at most six); everything else keeps clear of them.
-    const bubbleBoxes: TagBox[] = [];
+    const names = new Map(spec.people.map((person) => [person.id, person]));
+    const bubbleBoxes: Placement[] = [];
     for (const person of spec.people) {
       const bubble = world.bubbles.get(person.id);
       const place = places.get(person.id);
       if (!bubble || !place || spec.level === 'far') continue;
-      bubbleBoxes.push({ id: `bubble:${person.id}`, x: place.x, y: place.top - 30, width: overlay.bubbles.get(person.id)?.offsetWidth || 180, height: 48, priority: person.self ? -1 : 0 });
+      const element = overlay.bubbles.get(person.id);
+      const width = element?.offsetWidth || 180;
+      const height = element?.offsetHeight || 40;
+      const [first, ...alternatives] = bubbleSpots(place.x, place.top - 10 - height / 2, width, height, this.size.width, place.y + 38 + height / 2);
+      bubbleBoxes.push({ id: `bubble:${person.id}`, ...first, width, height, priority: person.self ? -1 : 0, alternatives, ignore: `circle:${person.id}` });
     }
-    const shownBubbles = declutter(bubbleBoxes, 6);
+    // First the spots that cover nobody's circle and no other bubble; a bubble with no such
+    // spot still shows over its speaker when it overlaps no bubble already placed.
+    const spaced = place([...boxes.filter((box) => box.fixed), ...bubbleBoxes], 6);
+    const settled = bubbleBoxes.filter((box) => spaced.has(box.id)).map((box) => ({ ...box, ...spaced.get(box.id)!, alternatives: undefined, ignore: undefined }));
+    const crowded = place(
+      [...settled.map((box) => ({ ...box, fixed: true })), ...bubbleBoxes.filter((box) => !spaced.has(box.id)).map((box) => ({ ...box, alternatives: undefined, ignore: undefined }))],
+      Math.max(0, 6 - settled.length),
+    );
+    const bubbleAt = new Map([...spaced, ...crowded]);
+    const shownBubbles = new Set(bubbleAt.keys());
     const maxTags = spec.level === 'close' ? 60 : Math.min(24, Math.max(10, Math.floor((this.size.width * this.size.height) / 45000)));
-    const chosen = place([...bubbleBoxes.filter((box) => shownBubbles.has(box.id)).map((box) => ({ ...box, priority: -5 })), ...boxes], maxTags + shownBubbles.size);
+    const chosen = place(
+      [...bubbleBoxes.filter((box) => shownBubbles.has(box.id)).map((box) => ({ ...box, ...bubbleAt.get(box.id)!, alternatives: undefined, ignore: undefined, priority: -5 })), ...boxes],
+      maxTags + shownBubbles.size,
+    );
     const shown = new Set(chosen.keys());
     for (const [id, at] of chosen) if (id.startsWith('table:')) places.set(id, { x: at.x, y: at.y - 15, top: at.y, z: 5 });
     for (const [id, element] of overlay.tags) {
@@ -911,7 +952,29 @@ class SalonRenderer {
       const place = places.get(id);
       const bubble = world.bubbles.get(id);
       const show = Boolean(place && bubble && bubble.until > now && shownBubbles.has(`bubble:${id}`));
-      if (show && element.textContent !== bubble!.text) element.textContent = bubble!.text;
+      const at = bubbleAt.get(`bubble:${id}`);
+      const bubbleX = at?.x ?? place?.x ?? 0;
+      if (show) {
+        const speaker = names.get(id);
+        const words = element.firstElementChild as HTMLElement;
+        const text = bubbleWords(bubble!, speaker && !speaker.self ? speaker.name : null, now);
+        if (words.textContent !== text) words.textContent = text;
+        // A toy's result lands after a beat: mark it so the words can pop once.
+        const revealed = bubble!.toy ? (now - bubble!.at >= TOY_REVEAL_MS ? 'true' : 'false') : null;
+        if ((element.getAttribute('data-revealed') ?? null) !== revealed) {
+          if (revealed) element.setAttribute('data-revealed', revealed);
+          else element.removeAttribute('data-revealed');
+        }
+        // Under the speaker the tail points up.
+        const below = at && place && at.y > place.y ? 'true' : null;
+        if ((element.getAttribute('data-below') ?? null) !== below) {
+          if (below) element.setAttribute('data-below', below);
+          else element.removeAttribute('data-below');
+        }
+        // Wherever the bubble was put, its tail still points at the speaker.
+        const tail = `${Math.round(tailOffset(place!.x, bubbleX, element.offsetWidth || 180))}px`;
+        if (element.style.getPropertyValue('--tail') !== tail) element.style.setProperty('--tail', tail);
+      }
       if (show && (element.getAttribute('data-emote') ?? null) !== bubble!.emote) {
         if (bubble!.emote) element.setAttribute('data-emote', bubble!.emote);
         else element.removeAttribute('data-emote');
@@ -921,7 +984,7 @@ class SalonRenderer {
         if (toy) element.setAttribute('data-toy', toy);
         else element.removeAttribute('data-toy');
       }
-      write(`bubble:${id}`, element, place?.x ?? 0, (place?.top ?? 0) - 4, show, 300, 'bottom');
+      write(`bubble:${id}`, element, bubbleX, at ? at.y + (element.offsetHeight || 40) / 2 : (place?.top ?? 0) - 10, show, 300, 'bottom');
     }
     overlay.clusters.forEach((element, index) => {
       const entry = spec.clusters[index];
@@ -1028,6 +1091,7 @@ class SalonRenderer {
     cancelAnimationFrame(this.frameId);
     this.resizeObserver.disconnect();
     this.room?.dispose();
+    if (this.scene.background instanceof CanvasTexture) this.scene.background.dispose();
     for (const mesh of [this.people, this.bases, this.shadows, this.dots, this.dotRims, this.rings, this.pathDots, this.selfRing]) {
       mesh.geometry.dispose();
       const material = mesh.material as Material & { map?: Texture | null };

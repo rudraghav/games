@@ -296,6 +296,26 @@ bundle; the home page and the room only carry an entry link from `shared/lounge-
   "Just finished" with no winner), its panel opens with a results card (a trophy,
   "Hana won", "Just finished. The next round starts when the table is ready."), and
   the list view says the same.
+- **The feel pass (3 December 2026;** why and sources in `docs/LOUNGE_EXPERIENCE_REVIEW.md`**):**
+  - The camera stops at the walls (`keepInRoom` in `SalonScene.follow`), then keeps your
+    circle in the safe area; beyond the walls is a warm backdrop, not black.
+  - Bubbles (`model/bubbles.ts`): held on screen (`holdInside`), a tail that points at the
+    speaker (`tailOffset`, the `--tail` variable), and spots tried in order so a bubble
+    covers nobody else's circle (`bubbleSpots`: over, slid, a row up, under the speaker,
+    two rows up). An action over someone else leads with their name (`bubbleWords`).
+  - Emotes show on the tap (`world.said` before the request); a toy shows "rolls a die…"
+    at once (`world.pending`) and its result after `TOY_REVEAL_MS` with one pop;
+    `world.unsay` takes either back if the send fails.
+  - Chips near a person are Say hi, Wave to <name> and Options; mute, block and report are
+    in the person's panel. With a Clink or Draw-against chip there are at most two chips.
+    Alone with nothing else offered: **Take a table** (walks to the nearest free table).
+  - The tray closes on Escape or a tap elsewhere and hides the chips while open.
+  - Panels: a side panel from 900 px (the dock is centred by margins, never a transform, or
+    `position: fixed` would hang off it); below that a sheet with a grab handle that drags
+    closed (`model/sheet-drag.ts`: a flick over 0.4 px/ms or a quarter of its height).
+  - The welcome card arrives with a two-word name (`model/fun-names.ts`) and "Another".
+  - Tables are read every 4 s instead of 15 while one is about to change
+    (`tablesChangingSoon`); Who's here says what people are doing (`placeLine`).
 - `media-transport.ts`: the voice and video seam for the LiveKit phase (a stub).
 
 Browser checks: `tests/browser/lounge.spec.ts` (two or more people, the local transport

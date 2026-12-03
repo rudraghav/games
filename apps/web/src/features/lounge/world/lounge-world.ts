@@ -470,6 +470,20 @@ export class LoungeWorld {
     this.version += 1;
   }
 
+  /**
+   * Your toy is in the air: its "rolls a die…" shows at once, until the server's result
+   * arrives (`said`) or the send fails (`unsay`).
+   */
+  pending(text: string, now: number) {
+    this.bubbles.set(this.selfId, { text, until: now + TOY_MS, at: now, emote: null, toy: null });
+    this.version += 1;
+  }
+
+  /** Take back what `said` or `pending` showed over you: the send failed. */
+  unsay() {
+    if (this.bubbles.delete(this.selfId)) this.version += 1;
+  }
+
   /** A bubble arrived: shown only within earshot, never from someone muted or blocked. */
   hear(message: ChatEvent, now: number) {
     if (message.userId === this.selfId || this.muted.has(message.userId) || this.blocked.has(message.userId)) return false;

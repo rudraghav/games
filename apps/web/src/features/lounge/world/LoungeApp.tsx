@@ -19,6 +19,7 @@ import {
   Plus,
   Send,
   Settings,
+  Shuffle,
   Smile,
   Spade,
   Sparkles,
@@ -53,15 +54,16 @@ import {
   type ZoomLevel,
 } from './model/camera';
 import { ARRIVAL_MS, type Arrival } from './model/arrivals';
-import { QUICK_LINES, TRAY_EMOTES, clinkWith, clinksForYou, type Emote } from './model/emotes';
-import { TOYS, duelLine, duelResult, duelWith } from './model/toys';
+import { QUICK_LINES, TRAY_EMOTES, clinkWith, clinksForYou, emoteOf, type Emote } from './model/emotes';
+import { TOYS, duelLine, duelResult, duelWith, toyCommand, toyPendingText } from './model/toys';
 import { HapticTrigger, canVibrate, click, defaultSettings, readSettings, saveSettings, type HapticSettings } from './model/haptics';
 import { nearestSpot, PERSON_DIAMETER, type Point } from './model/layout';
 import { banEnds, banMinutes, reportRequest } from './model/moderation';
 import { pose } from './model/motion';
 import { assignRooms, buildSceneSpec, resultLine, type ListedRoom } from './model/scene-spec';
-import { visiblePeople } from './model/session-rules';
-import { besideOf, whosHere } from './model/whos-here';
+import { TABLES_HURRY_MS, tablesChangingSoon, visiblePeople } from './model/session-rules';
+import { besideOf, placeLine, whosHere } from './model/whos-here';
+import { funName } from './model/fun-names';
 import type { LoungeSession, SessionStatus } from './lounge-session';
 import { leaveDock, openDock } from './lounge-dock';
 import { LoungeWorld, type Direction, type Person } from './lounge-world';
@@ -220,6 +222,23 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   const [draft, setDraft] = useState('');
   const [chatError, setChatError] = useState<string | null>(null);
   const [tray, setTray] = useState(false);
+  // The tray is a light popover: a tap anywhere else or Escape closes it.
+  useEffect(() => {
+    if (!tray) return;
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      if (!target?.closest('#lounge-tray, [aria-controls="lounge-tray"]')) setTray(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setTray(false);
+    };
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [tray]);
   // One wave reaches everyone within earshot, so the sheet's Wave buttons rest together.
   const [waved, setWaved] = useState(false);
   useEffect(() => {
@@ -601,11 +620,18 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   async function say(body: string) {
     if (!body || !session.current) return false;
     setChatError(null);
+    // An emote is a fixed word, so it shows over you on the tap, before the server answers;
+    // a toy shows its "rolls a die…" at once and the server's result when it lands.
+    const emote = emoteOf(body);
+    const toy = emote ? null : toyCommand(body);
+    if (emote) world.said(emote.token, performance.now());
+    else if (toy) world.pending(toyPendingText(toy), performance.now());
     try {
       const message = await session.current.say(body);
-      world.said(message.body, performance.now());
+      if (!emote) world.said(message.body, performance.now());
       return true;
     } catch (error) {
+      if (emote || toy) world.unsay();
       setChatError(error instanceof Error ? error.message : 'That didn’t send. Try again.');
       return false;
     }
@@ -758,17 +784,30 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [version, world],
   );
+  // While a table is about to change (waiting for players, or someone sat down at an empty
+  // one), read the tables every few seconds instead of every fifteen, so a game someone just
+  // started shows up for everyone almost at once.
+  const hurry = useMemo(
+    () =>
+      tablesChangingSoon(
+        world.rooms,
+        [...world.claims().values()].flatMap((claim) => world.zone.anchors.find((anchor) => anchor.id === claim.anchor)?.spot ?? []),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [version, world],
+  );
+  useEffect(() => {
+    if (!hurry) return;
+    const timer = window.setInterval(() => void session.current?.refreshTables(), TABLES_HURRY_MS);
+    return () => window.clearInterval(timer);
+  }, [hurry]);
   const placeOf = (id: string) => {
     const peer = world.peers.get(id);
     const anchor = peer?.seat ? world.zone.anchors.find((entry) => entry.id === peer.seat!.anchor) : null;
     const room = anchor?.spot ? world.roomAt(anchor.spot) : null;
-    if (anchor && room) return `Sitting at ${room.gameName}`;
-    if (anchor?.kind === 'diwan') return 'On a diwan';
-    if (anchor) return 'Sitting';
     const at = peer?.track.latest;
-    const near = at ? nearestSpot(world.zone, at, 3.6) : null;
-    const nearRoom = near ? world.roomAt(near.id) : null;
-    return nearRoom ? `Near ${nearRoom.gameName}` : 'Walking around';
+    const near = !anchor && at ? nearestSpot(world.zone, at, 3.6) : null;
+    return placeLine(anchor ? (anchor.spot ? 'table' : anchor.kind === 'diwan' ? 'diwan' : 'other') : null, room, near ? world.roomAt(near.id) : null);
   };
   const panelPerson = (id: string): PanelPerson | null => {
     const person = world.server.get(id) ?? (world.demo ? state.people.find((entry) => entry.id === id) : null);
@@ -830,7 +869,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   const join = (room: ListedRoom | null) => {
     if (room && !joining) void joinTable(room.code);
   };
-  type ChipAction = 'join-seated' | 'join-near' | 'stand' | 'sit' | 'say-hi' | 'view' | 'mute' | 'block' | 'start' | 'sign-in' | 'watch' | 'game' | 'quick-seat' | 'clink' | 'duel';
+  type ChipAction = 'join-seated' | 'join-near' | 'stand' | 'sit' | 'say-hi' | 'wave' | 'view' | 'take-table' | 'start' | 'sign-in' | 'watch' | 'game' | 'quick-seat' | 'clink' | 'duel';
   // The game you went to from here: its own table offers it back instead of "Join".
   const yourGame = dock.game;
   const yourTable = (room: ListedRoom | null) => Boolean(room && yourGame && room.code === dock.gameCode);
@@ -844,7 +883,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   const hasPlace = (room: ListedRoom) => room.seatsTaken < room.seatsTotal;
   const canWatch = (room: ListedRoom | null) => Boolean(room && room.status === 'playing' && room.watchable !== false);
   const watchable = canWatch(nearRoom) && state.nearSpot !== state.seatedSpot ? nearRoom : null;
-  type Chip = { label: string; action: ChipAction; primary?: boolean; pressed?: boolean };
+  type Chip = { label: string; action: ChipAction; primary?: boolean; pressed?: boolean; hint?: string };
   const chips: Chip[] = [];
   if (!selection) {
     if (state.seated) {
@@ -863,11 +902,10 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
       if (watchable) chips.push({ label: 'Watch', action: 'watch', primary: !hasPlace(nearRoom) });
       if (nearPerson) chips.push({ label: `Say hi to ${nearPerson.name}`, action: 'say-hi' });
     } else if (nearPerson) {
-      const muted = world.muted.has(nearPerson.id);
+      // Friendly things first; mute, block and report are one tap away in their options.
       chips.push({ label: 'Say hi', action: 'say-hi', primary: true });
-      chips.push({ label: 'View', action: 'view' });
-      chips.push({ label: muted ? 'Unmute' : 'Mute', action: 'mute', pressed: muted });
-      chips.push({ label: 'Block', action: 'block' });
+      chips.push({ label: `Wave to ${nearPerson.name}`, action: 'wave' });
+      chips.push({ label: 'Options', action: 'view', hint: `Options for ${nearPerson.name}` });
     } else if (state.nearSpot) {
       if (startChip) chips.push({ ...startChip, primary: true });
       chips.push({ label: 'Sit', action: 'sit' });
@@ -884,15 +922,27 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
       action: 'quick-seat',
       primary: !chips.some((chip) => chip.primary),
     });
+  // Nothing else to offer (you stand alone on the floor): point at a free table, so an empty
+  // salon still has a next step. Sitting there offers "Start a game here".
+  const freeTable =
+    !selection && !state.seated && !chips.length && !yourGame
+      ? (tables
+          .filter((table) => !table.room)
+          .sort((a, b) => Math.hypot(a.x - world.position.x, a.z - world.position.z) - Math.hypot(b.x - world.position.x, b.z - world.position.z))[0] ?? null)
+      : null;
+  if (freeTable) chips.push({ label: 'Take a table', action: 'take-table', primary: true });
   // A toast near you: clinking back comes first while it lasts.
   const clinkPerson = clink && !selection ? panelPerson(clink.id) : null;
   if (clinkPerson) {
+    // The moment leads, with one other choice beside it: never two rows of chips on a phone.
+    chips.splice(1);
     chips.forEach((chip) => (chip.primary = false));
     chips.unshift({ label: `Clink with ${clinkPerson.name}`, action: 'clink', primary: true });
   }
   // A card drawn near you: drawing against it comes first while it lasts (a toast still wins).
   const duelPerson = duel && !selection && !clinkPerson ? panelPerson(duel.id) : null;
   if (duelPerson) {
+    chips.splice(1);
     chips.forEach((chip) => (chip.primary = false));
     chips.unshift({ label: `Draw against ${duelPerson.name}`, action: 'duel', primary: true });
   }
@@ -917,11 +967,9 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
       setDuel(null);
       void say('/draw');
     }
+    else if (action === 'wave') void say('/wave');
+    else if (action === 'take-table' && freeTable) world.approach(freeTable.spot, reducedMotion);
     else if (action === 'view' && nearPerson) setSelection({ kind: 'person', id: nearPerson.id });
-    else if (action === 'mute' && nearPerson) {
-      world.mute(nearPerson.id, !world.muted.has(nearPerson.id));
-      setState(snapshot(world));
-    } else if (action === 'block' && nearPerson) void toggleBlock(nearPerson.id);
   }
 
   const here = visible.length + 1;
@@ -1154,7 +1202,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
                 ))}
               </ul>
             ) : (
-              <p className="lounge-empty">No tables are listed yet. A host can list their room from its Options. Quick join finds you a game now.</p>
+              <p className="lounge-empty">No games at the tables yet. Sit at any table on the map to start one, or use Quick join to play now.</p>
             )}
           </section>
           <section aria-labelledby="lounge-people">
@@ -1258,13 +1306,14 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
               <p className="lounge-panel-meta">{world.zone.portal.label}.</p>
             </section>
           ) : null}
-          {chips.length && view === 'map' ? (
+          {chips.length && view === 'map' && !tray ? (
             <div className="lounge-chips" role="group" aria-label="Nearby actions">
               {chips.map((chip) => (
                 <Button
                   key={chip.label}
                   variant={chip.primary ? 'primary' : 'secondary'}
                   aria-pressed={chip.pressed}
+                  aria-label={chip.hint}
                   pending={joining && (chip.action === 'join-seated' || chip.action === 'join-near')}
                   onClick={() => runChip(chip.action)}
                 >
@@ -1279,9 +1328,6 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
               className="lounge-tray"
               role="group"
               aria-label="Reactions, toys and quick lines"
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') setTray(false);
-              }}
             >
               <div className="lounge-tray-emotes">
                 {TRAY_EMOTES.map((emote) => {
@@ -1436,13 +1482,15 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
 
 /** Entering needs a display name (as at any table); guests choose one here. */
 function NamePrompt({ onDone }: { onDone: () => void }) {
-  const [name, setName] = useState('');
+  // The card arrives with a name already in it, so nobody faces an empty box; change it or
+  // ask for another. (The lounge only ever renders in the browser, so one pick is enough.)
+  const [name, setName] = useState(() => funName(Math.random(), Math.random()));
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   return (
-    <main className="lounge-ended">
-      <h1>Choose a name for the salon</h1>
-      <p>People near you see it above your circle.</p>
+    <main className="lounge-ended lounge-welcome">
+      <h1>Welcome to the salon</h1>
+      <p>People near you see your name above your circle. Here’s one to start with; change it if you like.</p>
       <form
         className="lounge-name-form"
         onSubmit={async (event) => {
@@ -1460,7 +1508,13 @@ function NamePrompt({ onDone }: { onDone: () => void }) {
         <label htmlFor="lounge-name" className="lounge-field-label">
           Your name
         </label>
-        <input id="lounge-name" className="lounge-input" value={name} maxLength={24} autoComplete="nickname" onChange={(event) => setName(event.target.value)} />
+        <div className="lounge-name-row">
+          <input id="lounge-name" className="lounge-input" value={name} maxLength={24} autoComplete="nickname" onChange={(event) => setName(event.target.value)} />
+          <Button type="button" variant="secondary" onClick={() => setName(funName(Math.random(), Math.random()))}>
+            <Shuffle size={16} aria-hidden="true" />
+            Another
+          </Button>
+        </div>
         {error ? (
           <p className="error-note" role="alert">
             {error}

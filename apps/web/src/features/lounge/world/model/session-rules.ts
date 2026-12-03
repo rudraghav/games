@@ -37,6 +37,24 @@ export function needsPeopleRefresh(presenceKeys: Iterable<string>, server: reado
 export const PEOPLE_DEBOUNCE_MS = 1500;
 export const PEOPLE_INTERVAL_MS = 30000;
 export const TABLES_INTERVAL_MS = 15000;
+/** While a table is about to change, read the tables this often instead. */
+export const TABLES_HURRY_MS = 4000;
+
+/**
+ * Whether the table directory is likely to change soon, so it is worth reading more often
+ * than the slow poll: a table waiting for players or just finished (seats fill, a round
+ * starts), or someone sitting at a table with no game yet (they are probably starting one).
+ * `seatedSpots` are the tables people sit at, you included.
+ */
+export function tablesChangingSoon(
+  rooms: readonly { status: 'open' | 'playing'; spot?: string | null }[],
+  seatedSpots: Iterable<string>,
+) {
+  if (rooms.some((room) => room.status === 'open')) return true;
+  const taken = new Set(rooms.map((room) => room.spot));
+  for (const spot of seatedSpots) if (!taken.has(spot)) return true;
+  return false;
+}
 
 /**
  * When to renew: the server's `renew_after` (120 s), but never later than 60 s before the pass
