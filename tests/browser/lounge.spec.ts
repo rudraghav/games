@@ -223,20 +223,20 @@ test('two people see each other move; bubbles reach only those near; a block hid
   await expect.poll(() => world<string | null>(ada, `lounge.world.bubbles.get(${JSON.stringify(ben.id)})?.text ?? null`)).toBe('Anyone for Uno?');
   // The reactions tray: Ben waves twice (an emote may repeat) and Ada sees "waves" with a hop.
   for (let wave = 0; wave < 2; wave++) {
-    await ben.page.getByRole('button', { name: 'Reactions and quick lines' }).click();
-    await ben.page.getByRole('group', { name: 'Reactions and quick lines' }).getByRole('button', { name: 'Wave' }).click();
-    await expect(ben.page.getByRole('group', { name: 'Reactions and quick lines' })).toHaveCount(0);
+    await ben.page.getByRole('button', { name: 'Reactions, toys and quick lines' }).click();
+    await ben.page.getByRole('group', { name: 'Reactions, toys and quick lines' }).getByRole('button', { name: 'Wave' }).click();
+    await expect(ben.page.getByRole('group', { name: 'Reactions, toys and quick lines' })).toHaveCount(0);
   }
   await expect.poll(() => world<string | null>(ada, `lounge.world.bubbles.get(${JSON.stringify(ben.id)})?.text ?? null`)).toBe('waves');
   expect(await world<string | null>(ada, `lounge.world.bubbles.get(${JSON.stringify(ben.id)}).emote`)).toBe('wave');
   await expect(ben.page.locator('.lounge-chat-error')).toHaveCount(0);
   // A quick line is ordinary chat in one tap.
-  await ben.page.getByRole('button', { name: 'Reactions and quick lines' }).click();
+  await ben.page.getByRole('button', { name: 'Reactions, toys and quick lines' }).click();
   await ben.page.getByRole('button', { name: 'Deal me in' }).click();
   await expect.poll(() => world<string | null>(ada, `lounge.world.bubbles.get(${JSON.stringify(ben.id)})?.text ?? null`)).toBe('Deal me in');
   // The toast: Ben raises a glass; Ada gets a moment to clink back, in one tap; it sparkles.
-  await ben.page.getByRole('button', { name: 'Reactions and quick lines' }).click();
-  await expect(ben.page.getByRole('group', { name: 'Reactions and quick lines' }).getByRole('button', { name: 'Clink' })).toHaveCount(0);
+  await ben.page.getByRole('button', { name: 'Reactions, toys and quick lines' }).click();
+  await expect(ben.page.getByRole('group', { name: 'Reactions, toys and quick lines' }).getByRole('button', { name: 'Clink' })).toHaveCount(0);
   await ben.page.getByRole('button', { name: 'Raise a glass' }).click();
   await ada.page.getByRole('button', { name: 'Clink with Ben' }).click();
   await expect(ada.page.getByRole('button', { name: 'Clink with Ben' })).toHaveCount(0);
@@ -244,6 +244,31 @@ test('two people see each other move; bubbles reach only those near; a block hid
   await expect(ben.page.getByRole('status').filter({ hasText: 'Ada clinked your glass' })).toBeVisible();
   await expect(ada.page.locator('.lounge-bubble[data-emote="clink"]')).toHaveCount(1);
   await expect(ada.page.locator('.lounge-chat-error')).toHaveCount(0);
+  // Toys: Ada rolls a die; the server picks the number, and Ben sees the same one she does.
+  await ada.page.getByRole('button', { name: 'Reactions, toys and quick lines' }).click();
+  await ada.page.getByRole('group', { name: 'Play something' }).getByRole('button', { name: 'Roll a die' }).click();
+  await expect.poll(() => world<string | null>(ada, `lounge.world.bubbles.get(${JSON.stringify(ada.id)})?.text ?? null`)).toMatch(/^rolls a die: [1-6]$/);
+  const rolled = await world<string>(ada, `lounge.world.bubbles.get(${JSON.stringify(ada.id)}).text`);
+  await expect.poll(() => world<string | null>(ben, `lounge.world.bubbles.get(${JSON.stringify(ada.id)})?.text ?? null`), { timeout: 15000 }).toBe(rolled);
+  await expect(ada.page.locator('.lounge-bubble[data-toy="roll"]')).toHaveCount(1);
+  // The high-card duel: Ben draws, Ada draws against him in one tap, and both read who won.
+  await expect(ben.page.getByRole('status').filter({ hasText: 'clinked your glass' })).toHaveCount(0, { timeout: 10000 });
+  await ben.page.getByRole('button', { name: 'Reactions, toys and quick lines' }).click();
+  await ben.page.getByRole('button', { name: 'Draw a card' }).click();
+  await ada.page.getByRole('button', { name: 'Draw against Ben' }).click({ timeout: 15000 });
+  await expect(ada.page.getByRole('button', { name: 'Draw against Ben' })).toHaveCount(0);
+  const line = /^(Your (\S+) beats (\w+)’s (\S+)|(\w+)’s (\S+) beats your (\S+)|A tie: your (\S+) and (\w+)’s (\S+))$/;
+  const adaLine = ada.page.locator('p.lounge-arrival[role="status"]');
+  const benLine = ben.page.locator('p.lounge-arrival[role="status"]');
+  await expect(adaLine).toHaveText(line, { timeout: 15000 });
+  await expect(benLine).toHaveText(line, { timeout: 15000 });
+  const [adaSays, benSays] = [await adaLine.textContent(), await benLine.textContent()];
+  // The two lines are the same duel from each side.
+  if (adaSays!.startsWith('Your ')) expect(benSays).toMatch(/^Ada’s \S+ beats your \S+$/);
+  else if (adaSays!.startsWith('A tie')) expect(benSays).toMatch(/^A tie: your \S+ and Ada’s \S+$/);
+  else expect(benSays).toMatch(/^Your \S+ beats Ada’s \S+$/);
+  await expect(ada.page.locator('.lounge-chat-error')).toHaveCount(0);
+  await expect(ben.page.locator('.lounge-chat-error')).toHaveCount(0);
   // Far: Ben walks across the room and says something else; Ada never shows it.
   await ben.page.evaluate(() => (window as unknown as { __lounge: { world: { walkTo: (p: Point, i: boolean) => void } } }).__lounge.world.walkTo({ x: -15.5, z: 9 }, true));
   await expect.poll(async () => (await world<Point>(ada, `lounge.world.peers.get(${JSON.stringify(ben.id)}).track.latest`)).x, { timeout: 15000 }).toBeLessThan(-10);

@@ -1,5 +1,6 @@
 import type { LoungePerson } from '@games/api-client/lounge-access';
 import { EMOTE_MS, emoteOf, type Emote } from './model/emotes';
+import { TOY_MS, toyOf, toyText, type Toy } from './model/toys';
 import { anchorAt, PERSON_DIAMETER, salon, type Point, type Zone } from './model/layout';
 import { buildGrid, findPath, resolveMove, type NavGrid } from './model/navigation';
 import {
@@ -27,13 +28,17 @@ interface Bubble {
   at: number;
   /** The emote it carries, or null for words. */
   emote: Emote['id'] | null;
+  /** The toy result it carries (a roll, a flip, a card), or null. */
+  toy: Toy | null;
 }
 
 function bubbleOf(body: string, now: number): Bubble {
   const emote = emoteOf(body);
-  return emote
-    ? { text: emote.action, until: now + EMOTE_MS + 1200, at: now, emote: emote.id }
-    : { text: body, until: now + BUBBLE_MS, at: now, emote: null };
+  if (emote) return { text: emote.action, until: now + EMOTE_MS + 1200, at: now, emote: emote.id, toy: null };
+  // A toy's result stays up long enough to read, and to draw against.
+  const toy = toyOf(body);
+  if (toy) return { text: toyText(toy), until: now + TOY_MS, at: now, emote: null, toy };
+  return { text: body, until: now + BUBBLE_MS, at: now, emote: null, toy: null };
 }
 const HEARD = 20;
 

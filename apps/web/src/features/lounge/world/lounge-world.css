@@ -602,7 +602,7 @@
       animation: none;
     }
   }
-  /* The reactions tray: six emotes and four quick lines, one tap each, above the chat. */
+  /* The reactions tray: six emotes, three toys and four quick lines, one tap each, above the chat. */
   .lounge-tray {
     display: grid;
     gap: var(--space-2);
@@ -635,6 +635,22 @@
   }
   .lounge-tray-emote > svg {
     color: var(--color-sage);
+  }
+  /* Drop-in toys: three in a row under the emotes, with a hairline between. */
+  .lounge-tray-toys {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-1);
+    padding-top: var(--space-1);
+    border-top: 1px solid var(--color-border);
+  }
+  .lounge-tray-toys .lounge-tray-emote {
+    min-height: 48px;
+    grid-template-columns: auto auto;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    font-size: 12px;
   }
   .lounge-tray-lines {
     display: flex;

@@ -48,6 +48,7 @@ from app.lounge.schemas import (
     ZoneView,
 )
 from app.lounge.tables import assign_tables, holder
+from app.lounge.toys import toy_result
 from app.lounge.zones import ZONE_CAPACITY, ZONES, Zone, choose_instance, inbox, topic, zone_of
 from app.models import (
     LoungeBan,
@@ -282,14 +283,16 @@ class LoungeService:
             ticket = self._live_ticket(actor, zone, now)
             if self.repo.active_ban("zone", zone.id, actor.id, now):
                 raise self._refused(zone.id, "banned", BANNED)
+            # A toy's result is drawn here, at send time; the client sends only the command.
+            toy = toy_result(data.body)
             last = self.repo.last_message(ticket.topic, actor.id)
             if (
-                last and now - last.sent_at < REPEAT_SECONDS and same(last.body, data.body)
-                and data.body.lower() not in EMOTES
+                toy is None and last and now - last.sent_at < REPEAT_SECONDS
+                and same(last.body, data.body) and data.body.lower() not in EMOTES
             ):
                 raise HTTPException(409, "You just said that.")
             message = LoungeMessage(
-                id=str(uuid4()), topic=ticket.topic, user_id=actor.id, body=data.body,
+                id=str(uuid4()), topic=ticket.topic, user_id=actor.id, body=toy or data.body,
                 sent_at=now,
             )
             self.repo.save_message(message, REPORT_MESSAGES, now - BUFFER_SECONDS)

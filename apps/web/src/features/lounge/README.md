@@ -284,7 +284,13 @@ bundle; the home page and the room only carry an entry link from `shared/lounge-
 - `LoungeApp.tsx`, `panels.tsx`, `Minimap.tsx`, `overlay.tsx`: the interface. The smile
   button beside Send opens the reactions tray: six emotes (sent through `say` as `/wave`
   and so on; others see "waves" in a green italic bubble and the person hops twice, still
-  with reduced motion) and four quick lines (plain chat in one tap).
+  with reduced motion), three toys (**Roll a die**, **Flip a coin**, **Draw a card**; the
+  server draws the result, and the bubble reads "rolls a die: 4", "flips a coin: heads" or
+  "draws a card: Q♥" for 10 seconds, with a hop) and four quick lines (plain chat in one
+  tap). When someone within earshot draws a card, **Draw against <name>** leads the chips
+  while their card is up (a toast's Clink still comes first), and both people then read
+  one line at the top: "Your Q♣ beats Ben’s 6♣", "Ben’s K♠ beats your 7♥" or "A tie: …"
+  (`model/toys.ts`: `toyOf`, `duelWith`, `duelResult`, `duelLine`).
 - `media-transport.ts`: the voice and video seam for the LiveKit phase (a stub).
 
 Browser checks: `tests/browser/lounge.spec.ts` (two or more people, the local transport

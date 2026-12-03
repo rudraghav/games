@@ -695,9 +695,9 @@ class SalonRenderer {
       if (cell < 0) continue;
       this.order.push({ id: person.id, x: person.x, z: person.z, self: person.self });
       const settle = person.self && now < this.glowUntil ? 1 - (this.glowUntil - now) / 400 : 1;
-      // An emote (wave, cheer…) makes the person hop twice; nothing with reduced motion.
+      // An emote (wave, cheer…) or a toy makes the person hop twice; nothing with reduced motion.
       const emote = this.props.world.bubbles.get(person.id);
-      const hop = emote?.emote ? emoteHop(now - emote.at, reducedMotion) : 0;
+      const hop = emote?.emote || emote?.toy ? emoteHop(now - emote.at, reducedMotion) : 0;
       const lift = STAND + person.bob + hop + (MEDALLION_PLANE * closeScale) / 2 * Math.cos(MEDALLION_LEAN) - (settle < 1 ? (1 - settle) * 0.08 : 0);
       helper.position.set(person.x, lift, person.z);
       // Lean back toward the camera, turned with the view, then lean into turns.
@@ -915,6 +915,11 @@ class SalonRenderer {
       if (show && (element.getAttribute('data-emote') ?? null) !== bubble!.emote) {
         if (bubble!.emote) element.setAttribute('data-emote', bubble!.emote);
         else element.removeAttribute('data-emote');
+      }
+      const toy = bubble?.toy?.kind ?? null;
+      if (show && (element.getAttribute('data-toy') ?? null) !== toy) {
+        if (toy) element.setAttribute('data-toy', toy);
+        else element.removeAttribute('data-toy');
       }
       write(`bubble:${id}`, element, place?.x ?? 0, (place?.top ?? 0) - 4, show, 300, 'bottom');
     }

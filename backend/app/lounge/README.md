@@ -118,6 +118,17 @@ previous bubble within a minute (409 "You just said that."). The emote tray's fi
 `model/emotes.ts`) is exempt from the repeat rule only, so someone can wave twice; it still
 counts toward 8 in 20 seconds. Any other text starting with `/` is ordinary chat.
 
+Drop-in toys (house-party B4, `app/lounge/toys.py`): a body whose first word is `/roll`,
+`/flip` or `/draw` (any case) becomes a result the server draws with `secrets` at send time:
+`/roll 1`–`/roll 6`, `/flip heads|tails`, or `/draw <rank><suit>` (ranks 2–10, J, Q, K, A;
+suits S, H, D, C). Anything after the command is ignored, so nobody picks their own number,
+and the result exists nowhere before the message is sent. The stored and delivered body is
+the result, so the speaker's own bubble, everyone who hears it and the report buffer all
+read the same thing. Toys skip the repeat rule like emotes and count toward the same limit.
+A high-card duel is two people drawing; both cards are public and each client compares
+them (ace high; suits never break a tie). There is no bar in the salon yet, so toys work
+anywhere in the zone rather than only at standing spots.
+
 Delivery: to everyone in the speaker's instance except the speaker and anyone who
 shares a block with them (either way), each on their own `inbox` topic, as a
 private `say` broadcast `{id, userId, body, sentAt}` with the verified sender id,

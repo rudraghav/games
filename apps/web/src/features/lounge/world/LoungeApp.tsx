@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
+  Coins,
+  Dices,
   DoorOpen,
   Hand,
   Laugh,
@@ -18,6 +20,7 @@ import {
   Send,
   Settings,
   Smile,
+  Spade,
   Sparkles,
   Wine,
   Zap,
@@ -51,6 +54,7 @@ import {
 } from './model/camera';
 import { ARRIVAL_MS, type Arrival } from './model/arrivals';
 import { QUICK_LINES, TRAY_EMOTES, clinkWith, clinksForYou, type Emote } from './model/emotes';
+import { TOYS, duelLine, duelResult, duelWith } from './model/toys';
 import { HapticTrigger, canVibrate, click, defaultSettings, readSettings, saveSettings, type HapticSettings } from './model/haptics';
 import { nearestSpot, PERSON_DIAMETER, type Point } from './model/layout';
 import { banEnds, banMinutes, reportRequest } from './model/moderation';
@@ -116,6 +120,12 @@ const EMOTE_ICONS: Record<Emote['id'], LucideIcon> = {
   dance: Music,
   toast: Wine,
   clink: Wine,
+};
+/** The toy row's icons (the list itself is in `model/toys.ts`). */
+const TOY_ICONS: Record<(typeof TOYS)[number]['command'], LucideIcon> = {
+  '/roll': Dices,
+  '/flip': Coins,
+  '/draw': Spade,
 };
 /** The games a zone plays, as start choices, in catalogue order. */
 function startChoices(ids: readonly string[]) {
@@ -339,6 +349,35 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     const timer = window.setTimeout(() => setClink(null), Math.max(0, clink.until - performance.now()));
     return () => window.clearTimeout(timer);
   }, [clink]);
+
+  // Someone near drew a card: offer to draw against them while their card is up (B4).
+  const [duel, setDuel] = useState<{ id: string; until: number } | null>(null);
+  useEffect(() => {
+    setDuel(duelWith(world.bubbles, world.selfId, performance.now()));
+  }, [version, world]);
+  useEffect(() => {
+    if (!duel) return;
+    const timer = window.setTimeout(() => setDuel(null), Math.max(0, duel.until - performance.now()));
+    return () => window.clearTimeout(timer);
+  }, [duel]);
+  // Two cards are up: say who won, once (each side works it out from the same two cards).
+  const [duelNote, setDuelNote] = useState<string | null>(null);
+  const duelsSeen = useRef(new Set<string>());
+  useEffect(() => {
+    const result = duelResult(world.bubbles, world.selfId);
+    const self = world.bubbles.get(world.selfId);
+    if (!result || !self) return;
+    const key = `${result.id}:${result.at}:${self.at}`;
+    if (duelsSeen.current.has(key)) return;
+    duelsSeen.current.add(key);
+    const name = world.server.get(result.id)?.name;
+    if (name) setDuelNote(duelLine(name, result));
+  }, [version, world]);
+  useEffect(() => {
+    if (!duelNote) return;
+    const timer = window.setTimeout(() => setDuelNote(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [duelNote]);
 
   // Someone came in: queue their arrival card (the world hands each one out once).
   useEffect(() => {
@@ -791,7 +830,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   const join = (room: ListedRoom | null) => {
     if (room && !joining) void joinTable(room.code);
   };
-  type ChipAction = 'join-seated' | 'join-near' | 'stand' | 'sit' | 'say-hi' | 'view' | 'mute' | 'block' | 'start' | 'sign-in' | 'watch' | 'game' | 'quick-seat' | 'clink';
+  type ChipAction = 'join-seated' | 'join-near' | 'stand' | 'sit' | 'say-hi' | 'view' | 'mute' | 'block' | 'start' | 'sign-in' | 'watch' | 'game' | 'quick-seat' | 'clink' | 'duel';
   // The game you went to from here: its own table offers it back instead of "Join".
   const yourGame = dock.game;
   const yourTable = (room: ListedRoom | null) => Boolean(room && yourGame && room.code === dock.gameCode);
@@ -851,6 +890,12 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     chips.forEach((chip) => (chip.primary = false));
     chips.unshift({ label: `Clink with ${clinkPerson.name}`, action: 'clink', primary: true });
   }
+  // A card drawn near you: drawing against it comes first while it lasts (a toast still wins).
+  const duelPerson = duel && !selection && !clinkPerson ? panelPerson(duel.id) : null;
+  if (duelPerson) {
+    chips.forEach((chip) => (chip.primary = false));
+    chips.unshift({ label: `Draw against ${duelPerson.name}`, action: 'duel', primary: true });
+  }
   function runChip(action: ChipAction) {
     if (action === 'join-seated') join(seatedRoom);
     else if (action === 'join-near') join(nearRoom);
@@ -867,6 +912,10 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     else if (action === 'clink') {
       setClink(null);
       void say('/clink');
+    }
+    else if (action === 'duel') {
+      setDuel(null);
+      void say('/draw');
     }
     else if (action === 'view' && nearPerson) setSelection({ kind: 'person', id: nearPerson.id });
     else if (action === 'mute' && nearPerson) {
@@ -1035,6 +1084,10 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
               <span>
                 <strong>{clinked}</strong> clinked your glass
               </span>
+            </p>
+          ) : duelNote ? (
+            <p className="lounge-arrival" role="status">
+              <span>{duelNote}</span>
             </p>
           ) : null}
           {toast ? (
@@ -1224,7 +1277,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
               id="lounge-tray"
               className="lounge-tray"
               role="group"
-              aria-label="Reactions and quick lines"
+              aria-label="Reactions, toys and quick lines"
               onKeyDown={(event) => {
                 if (event.key === 'Escape') setTray(false);
               }}
@@ -1241,6 +1294,22 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
                     >
                       <Icon size={20} aria-hidden="true" />
                       <span>{emote.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="lounge-tray-toys" role="group" aria-label="Play something">
+                {TOYS.map((toy) => {
+                  const Icon = TOY_ICONS[toy.command];
+                  return (
+                    <button
+                      key={toy.command}
+                      type="button"
+                      className="lounge-tray-emote"
+                      onClick={() => void sayFromTray(toy.command)}
+                    >
+                      <Icon size={20} aria-hidden="true" />
+                      <span>{toy.label}</span>
                     </button>
                   );
                 })}
@@ -1272,7 +1341,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
             <button
               type="button"
               className="icon-button"
-              aria-label="Reactions and quick lines"
+              aria-label="Reactions, toys and quick lines"
               aria-expanded={tray}
               aria-controls="lounge-tray"
               onClick={() => setTray((open) => !open)}

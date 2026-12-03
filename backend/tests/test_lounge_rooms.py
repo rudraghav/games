@@ -1,7 +1,9 @@
 """The lounge over HTTP: the flag, tickets and instances, the table directory,
 who is here, chat bubbles, blocks, reports and zone moderation."""
 
+import re
 import time
+from collections import Counter
 from typing import get_args
 
 import pytest
@@ -12,6 +14,7 @@ from sqlalchemy import delete, select, update
 from app.db import sessions
 from app.lounge.schemas import CheerInput
 from app.lounge.service import LoungeService
+from app.lounge.toys import toy_result
 from app.main import app
 from app.models import (
     LoungeBan,
@@ -538,6 +541,34 @@ def test_an_emote_may_repeat_but_still_counts_toward_the_limit(client, flag):
     assert say(client, ada, "/shout").status_code == 409
     codes = [say(client, ada, "/cheer").status_code for _ in range(8)]
     assert 429 in codes
+
+
+def test_toys_draw_their_result_on_the_server(client, flag, unlimited):
+    ada = visitor(client, "Ada")
+    entered(client, ada)
+    rolls = set()
+    for _ in range(60):
+        # Whatever follows the command is ignored: nobody picks their own number.
+        said = say(client, ada, "/roll 6")
+        assert said.status_code == 200, said.text
+        body = said.json()["message"]["body"]
+        assert re.fullmatch(r"/roll [1-6]", body)
+        rolls.add(body)
+    assert len(rolls) > 1
+    assert say(client, ada, "/flip").json()["message"]["body"] in {"/flip heads", "/flip tails"}
+    card = say(client, ada, "/DRAW the ace").json()["message"]["body"]
+    assert re.fullmatch(r"/draw (?:[2-9]|10|[JQKA])[SHDC]", card)
+    # A word that only starts like a toy is ordinary chat.
+    assert say(client, ada, "/rollercoaster").json()["message"]["body"] == "/rollercoaster"
+
+
+def test_toy_results_are_fair_and_well_formed(monkeypatch):
+    assert toy_result("hello") is None and toy_result("") is None
+    faces = Counter(toy_result("/roll") for _ in range(3000))
+    assert set(faces) == {f"/roll {n}" for n in range(1, 7)}
+    assert min(faces.values()) > 350
+    cards = {toy_result("/draw") for _ in range(4000)}
+    assert len(cards) == 52
 
 
 def test_say_broadcasts_to_each_inbox_where_realtime_exists(client, flag, unlimited, monkeypatch):

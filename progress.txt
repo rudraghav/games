@@ -1,3 +1,11 @@
+## 2026-12-03 — House party: drop-in toys (B4)
+
+- Owner claude-ec625a2d, task lounge-party-20261130. The owner said "Keep building". **Local only: not pushed, not deployed. No migration, no API shape change.**
+- **B4 drop-in toys**: the reactions tray gains **Roll a die**, **Flip a coin** and **Draw a card**. The client sends only `/roll`, `/flip` or `/draw`; the lounge `say` replaces it with a result drawn by `secrets` at send time (`app/lounge/toys.py`), ignoring anything after the command, so nobody picks their own number and nobody sees a result early. Bubbles read "rolls a die: 4", "flips a coin: heads" or "draws a card: Q♥" for 10 seconds, with a hop. **High-card duel**: when someone within earshot draws, **Draw against <name>** leads the chips while their card is up (a toast's Clink still comes first); both people then read one line, "Your Q♣ beats Ben’s 6♣" (ace high, suits never break a tie). The tray's label is now "Reactions, toys and quick lines". There is no bar yet, so toys work anywhere; the small props wait for art.
+- **Found on the way**: the root Vitest config collects only `*.test.tsx`, so the new model test is `toys.test.tsx`.
+- **Checks**: backend lounge tests 23 passed (2 new: results drawn on the server, every die face and all 52 cards appear); lounge unit tests 65 passed (5 new); verify frontend, backend and contracts PASSED (`verify-3f22f4605ef44b4a91fc290699957e1c`); `lounge.spec.ts` on desktop and phone: 26 passed, 2 skipped (the two-person test now has Ada roll and Ben see the same number, then Ben draw, Ada draw against him, and both read matching lines).
+- **Cleanup**: the temporary capture test and Playwright output deleted; phone screenshots stay in session scratch. The local API on 8217 was restarted for the toys.
+
 ## 2026-12-03 — House party: cheers from the rail (C10)
 
 - Owner claude-ec625a2d, task lounge-party-20261130. The owner said "Keep building". **Local only: not pushed, not deployed. No migration.**
