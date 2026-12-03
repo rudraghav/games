@@ -17,7 +17,7 @@ request and saved public reveals agree across all seats after refresh.
 
 - `/`: public, server-rendered lounge with 30 multiplayer games, Pop Tarot, Roulette, Slots and Secret Santa; search/category/group-size discovery, create/join and member-only room shortcuts.
 - `/games/[gameId]`: public game introduction, rules and play choices; opening or refreshing it never starts a session.
-- `/games/[gameId]/rooms/[id]`: authenticated membership-only multiplayer lobby, live table, results and room chat.
+- `/games/[gameId]/rooms/[id]`: authenticated membership-only multiplayer lobby, live table, results and room chat. Someone who joins while a match runs sees "You’re next in." with **Save me the next seat** (they sit down when the round ends, in join order, if a seat is free) and **Watch now** (the public table, no one's cards, on the same page).
 - `/games/[gameId]/rooms/[id]/screen`: the room's big screen for a TV or laptop, opened from the room toolbar's **Open big screen** (new tab) by any member. Public table only, live, no game controls.
 - `/games/tarot/play/[id]`: private active Tarot spread, opened directly by Start reading.
 - `/games/secret-santa/play/[id]`: the organiser's private Secret Santa page, opened by Organise a draw.

@@ -61,6 +61,12 @@ import {
 import { usePinnedDock } from './pinned-dock';
 // The host's people tools load with the Options panel, not with the table.
 const RoomPeople = dynamic(() => import('./RoomPeople').then((module) => module.RoomPeople));
+// Only someone who joined mid-match sees this card, so it loads only for them.
+const LateArrival = dynamic(() => import('./LateArrival').then((module) => module.LateArrival));
+// A late arrival's "Watch now" draws the big screen's public table; loaded only when opened.
+const WatchInline = dynamic(() =>
+  import('./screen/WatchInline').then((module) => module.WatchInline),
+);
 import { LOUNGE_PATH, listingControl, loungeAccess, useLoungeOpen } from '@/shared/lounge-access';
 import './room-rules.css';
 
@@ -77,6 +83,8 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
   // On phones the header button can show the toolbar alone, before a tool is chosen.
   const [sheetTools, setSheetTools] = useState(false);
   const [confirmAbandon, setConfirmAbandon] = useState(false);
+  // A late arrival chose "Watch now" (C9).
+  const [watchingLate, setWatchingLate] = useState(false);
   // Elements in state, so pinning starts whenever the table frame mounts.
   const [pageElement, setPageElement] = useState<HTMLDivElement | null>(null);
   const [frameElement, setFrameElement] = useState<HTMLDivElement | null>(null);
@@ -817,12 +825,20 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
               lobby
             )
           ) : !room.game ? (
-            <div className="center-state">
-              <h2 className="heading-md">You’re next in.</h2>
-              <p className="muted">
-                This match is already underway. Chat with the group and join the next round.
-              </p>
-            </div>
+            // Joined while a match runs (C9): save the next seat, and watch while you wait.
+            <>
+              <LateArrival
+                room={room}
+                selfId={selfId}
+                pending={mutation.isPending}
+                watching={watchingLate}
+                onSave={(save) => operate(() => api.ready(id, save))}
+                onWatch={() => setWatchingLate((open) => !open)}
+              />
+              {watchingLate ? (
+                <WatchInline id={id} code={room.code} revision={room.revision} />
+              ) : null}
+            </>
           ) : null}
         </div>
         {/* Cheers from people watching from the lounge; a solo table has no rail. */}

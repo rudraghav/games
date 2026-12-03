@@ -132,6 +132,30 @@
     padding: 30px;
     text-align: center;
   }
+  /* A late arrival (joined mid-match): the card sits on top, the watched table below it. */
+  .late-arrival {
+    min-height: auto;
+    gap: 16px;
+    padding: 40px 20px 24px;
+  }
+  .late-arrival > p {
+    max-width: 46ch;
+    margin: 0;
+  }
+  .late-arrival-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+  }
+  .room-watch {
+    --screen-gutter: 0px;
+    --screen-text: 16px;
+    min-width: 0;
+    padding-bottom: 24px;
+    font-size: var(--screen-text);
+    line-height: 1.35;
+  }
   .text-button {
     background: none;
     border: none;

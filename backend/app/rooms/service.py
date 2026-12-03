@@ -154,6 +154,8 @@ SANTA_NO_LINK = "This link doesn't open a name. Ask the organiser for a new one.
 SANTA_SLOW_DOWN = "Too many links that didn't work. Wait ten minutes, then try again."
 MAX_PENDING_INVITES = 20
 ROOM_BANNED = "You can't join this room."
+# A member seen this recently is "connected", as the room view shows it.
+CONNECTED_SECONDS = 45
 RESERVED_USERNAMES = frozenset(
     {
         "admin",
@@ -397,6 +399,7 @@ class RoomService:
                 "scores": {p.id: p.score for p in view.players},
             }
             room.status = "finished"
+            self._seat_saved(room)
         self.repo.add(
             Receipt(
                 match_id=match.id,
@@ -575,6 +578,25 @@ class RoomService:
         room.revision += 1
         self.repo.flush()
 
+    def _seat_saved(self, room: Room) -> None:
+        """Seat the people who saved the next seat during a match (C9), when it ends.
+
+        A saved seat is a member without a seat who is ready. They sit down in the order
+        they joined while seats are free; only people still here (seen in the last
+        `CONNECTED_SECONDS`) take one, so nobody away blocks the next round. In a finished
+        room they stay ready, which is their vote to play again; anyone left over keeps
+        waiting and can take a seat that frees up later. Inside the room's lock.
+        """
+        members = self.repo.members(room.id)
+        free = room.capacity - sum(member.seated for member, _ in members)
+        now = time.time()
+        for member, _ in members:
+            if free <= 0:
+                break
+            if member.ready and not member.seated and not member.is_bot and now - member.seen_at < CONNECTED_SECONDS:
+                member.seated = True
+                free -= 1
+
     def lookup(self, actor: Identity, invite: str) -> RoomLookup:
         """Where a code leads, only for someone already inside that room."""
         self._rate(actor, "lookup", 30)
@@ -619,9 +641,16 @@ class RoomService:
         self._rate(actor, "ready")
         with self.session.begin():
             room = self._room(room_id, actor, lock=True)
-            if room.status == "playing":
-                raise HTTPException(409, "Wait until the current match finishes.")
             member = self._member(room_id, actor.id)
+            if room.status == "playing":
+                if member.seated:
+                    raise HTTPException(409, "Wait until the current match finishes.")
+                # Late arrivals (C9): "Save me the next seat" while a match runs. A member
+                # without a seat who is ready is seated when the match ends, if a seat is free.
+                member.ready, member.seen_at = ready, time.time()
+                room.revision += 1
+                self.repo.flush()
+                return room_view(self.repo, room, actor.id, self.cipher)
             if not member.seated:
                 if sum(m.seated for m, _ in self.repo.members(room_id)) >= room.capacity:
                     raise HTTPException(409, "Every seat is occupied.")
@@ -1242,6 +1271,7 @@ class RoomService:
                 if match and room.status == "playing":
                     match.result = {"abandoned": True, "winners": [], "scores": {}}
                 room.status, room.match_id = "lobby", None
+                self._seat_saved(room)
                 for member, _ in members:
                     member.ready = member.is_bot and member.seated
             elif action == "leave":
@@ -1351,6 +1381,7 @@ class RoomService:
         if seat_rule(match.game_id) == "end":
             match.result = {"abandoned": True, "winners": [], "scores": {}}
             room.status, room.match_id = "lobby", None
+            self._seat_saved(room)
             for member, _ in self.repo.members(room.id):
                 member.ready = member.is_bot and member.seated
             return "end"

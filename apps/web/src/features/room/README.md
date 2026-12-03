@@ -173,6 +173,13 @@ member. The page is its own full-viewport shell, not `RoomScreen`.
   3s without it (15s with it). It sends no heartbeat and drives no bots.
 - `mapScreen` (api-client) maps the `ScreenView` to the `Room` shape with empty
   chat, no invite token and no bot schedule, so table components can draw it.
+- `LateArrival` (house-party C9): a member without a seat while a match runs sees "You’re
+  next in." with **Save me the next seat** (ready without a seat; "Don’t save my seat"
+  takes it back) and **Watch now**, which opens `screen/WatchInline` below the card: the
+  big screen's public table, loaded on demand, refreshed when the room's revision moves
+  and every 4 seconds, with no second realtime channel. The line says whether a free seat
+  is theirs in join order ("Your seat is saved. You’ll sit down when this round ends.") or
+  every seat is taken or saved.
 - `RailCheers` (room, big screen and the lounge watch page): cheers from people
   watching from the lounge rise once in a corner (bottom-left; under the header,
   left, on phones, where the bottom edge belongs to the action dock) with a

@@ -71,6 +71,19 @@ anyone in a block with them. `RoomView.cheers` and `ScreenView.cheers` (`{id, em
 10 seconds, at most 12) are omitted when empty. The six reactions are `schemas.REACTIONS`,
 shared with chat reactions.
 
+## Late arrivals (3 December 2026)
+
+Someone who joins while a match runs becomes a member without a seat, as before. Their
+`PUT /rooms/{id}/ready {ready: true}` during the match is now **Save me the next seat**: it
+sets `ready` without seating them (a seated player's ready mid-match is still 409 "Wait
+until the current match finishes."), and `false` takes it back. When the match ends (a
+finishing move, the host's abandon, or a removal that ends the game), `_seat_saved` seats
+saved members in the order they joined while seats are free, only if they were seen in the
+last 45 seconds (`CONNECTED_SECONDS`), so nobody away holds up the next round. In a finished
+room they stay ready, which is their vote to play again; after an abandon everyone in the
+lobby is unready as before. Anyone left over keeps waiting and can take a seat that frees up.
+No new column: a saved seat is `ready` on a member without a seat.
+
 ## Rematch by vote (1 December 2026)
 
 After a match every seated player's `ready` is false again (bots stay ready). Each player's
