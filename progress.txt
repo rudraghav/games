@@ -1,3 +1,11 @@
+## 2026-12-04 — House party release 5 (the lounge feel pass)
+
+- Owner claude-ec625a2d, task lounge-party-20261130. The owner said "Ship it". **Pushed, deployed and live-verified.** Record: `docs/evidence/houseparty5-release-2026-12-04/README.md`.
+- Released `f608d1f` (`cb3cd02..f608d1f`), web only: no backend change, no migration (head `c3f1a9d2e4b6`). One deployment, `dpl_CSzH5Ye5Ve6CmRhy2FWFNigJiuwW`, READY in bom1; inspect all true.
+- Live: HTTP check exit 0 (118 × 200, expected 401 and 404s); `hosted.spec.ts` passed (3.2 min); logs 0 errors, 0 5xx; QA room closed; runtime and owner fingerprints equal before and after.
+- **Found on the way**: the first deploy command did not run (`pnpm` not found: the scratch shim had been cleared overnight); nothing reached Vercel; the shim was recreated from the corepack cache and the deploy ran once.
+- The lounge stays owner-only in production, so the changes were checked locally; real-phone checks (keyboard, pinch, finger drag) are on Codex's list.
+
 ## 2026-12-03 — Lounge feel pass: audit, research (YouTube, X, GitHub) and twelve fixes
 
 - Owner claude-ec625a2d, task lounge-party-20261130. The owner asked to improve the built experience as much as possible, using research from YouTube, X and GitHub. **Local only: not pushed, not deployed. No server change, no migration, no new dependency.** Review, sources and the ranked "Next" list: `docs/LOUNGE_EXPERIENCE_REVIEW.md`.
