@@ -222,13 +222,16 @@ export function keepInSafeArea(
   return { x: target.x + shift.x, z: target.z + shift.z };
 }
 
+/** How far past a side wall the camera may look, in floor units. */
+export const WALL_MARGIN = 1.2;
+
 /**
  * Follow the viewer, but stop at the walls so the screen is not spent on the dark outside; a
- * room smaller than the view stays centred.
+ * room smaller than the view stays centred. Each end may allow a different margin: the wall at
+ * the top of the screen is painted and tall, so the camera may look further past it there.
  */
-export function keepInRoom(value: number, min: number, max: number, halfView: number) {
-  const margin = 1.2;
-  const low = min - margin + halfView;
-  const high = max + margin - halfView;
-  return low > high ? (min + max) / 2 : Math.min(high, Math.max(low, value));
+export function keepInRoom(value: number, min: number, max: number, halfView: number, margins: { low: number; high: number } = { low: WALL_MARGIN, high: WALL_MARGIN }) {
+  const low = min - margins.low + halfView;
+  const high = max + margins.high - halfView;
+  return low > high ? (min + max) / 2 + (margins.high - margins.low) / 2 : Math.min(high, Math.max(low, value));
 }

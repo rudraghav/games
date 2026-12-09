@@ -19,11 +19,13 @@
 }
 
 /* Listing in the lounge: the same On/Off switch as the tutorial. */
-.room-listing-switch {
+.room-listing-switch,
+.room-sound-switch {
   justify-content: flex-start;
   gap: 8px;
 }
-.room-listing-switch > span {
+.room-listing-switch > span,
+.room-sound-switch > span {
   margin-left: auto;
   border: 1px solid var(--color-border);
   border-radius: 999px;
@@ -32,7 +34,8 @@
   text-align: center;
   color: var(--color-ink-muted);
 }
-.room-listing-switch[aria-checked='true'] > span {
+.room-listing-switch[aria-checked='true'] > span,
+.room-sound-switch[aria-checked='true'] > span {
   color: var(--color-white);
   background: var(--color-sage);
   border-color: var(--color-sage);

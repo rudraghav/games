@@ -248,6 +248,32 @@ An `organiser` game (Secret Santa) is a solo room whose table states its own
 progress: like Tarot it has no turn banner, results panel or rematch lobby, and
 its saved moves read as plain sentences ("You added a name").
 
+## Game sounds (9 December 2026, house-party plan C12)
+
+- `room-sounds.ts` (`useRoomSounds`, called before `Room.tsx`'s early returns) reads each room
+  snapshot into a `RoomMoment` and asks `shared/sound-moments.ts` (`roomCues`, pure) which
+  sounds the change makes: the deal, your turn, win or lose (players only), taking a seat,
+  ready, and someone sitting down at your table. Nothing plays on the first reading of a room,
+  so a reload never replays a moment; moments that arrive together play 450 ms apart.
+- `StartCountdown` knocks for each number and rises at zero; `RailCheers` pops once per batch.
+- `shared/sound.ts` is the only part on the room page's first load: the saved choice
+  (`games.sounds`, `on` or `off`; the lounge's earlier "Click sound" counts as on),
+  `useSoundChoice`, `setSounds` and `playSound`. The player (`shared/sound-player.ts`, Web
+  Audio, the guard and gains from `shared/sound-cues.ts`) and the offer
+  (`shared/SoundOffer.tsx`) load on demand, so no file under `/sounds` is fetched until
+  someone turns sounds on.
+- The offer, **Turn on game sounds?**, shows on the results of a match you played, under the
+  rematch controls and above the final table, until you answer. It never shows mid-game, where
+  a banner would move a table laid out to fit a phone. Its buttons are secondary and ghost so
+  the rematch stays the one filled button. Options has a **Game sounds** switch
+  (`.room-sound-switch`, styled with the listing switch).
+- A page that states its own progress (a tarot reading, an organiser's draw) makes no game
+  sounds and never offers them. A match that names no winner (a draw, a blackjack round
+  nobody won) plays no result sound.
+- Checks: `tests/browser/sounds.spec.ts` (nothing fetched before the choice; no offer
+  mid-game; the offer on a first finished game, answered either way and kept after a reload;
+  cues recorded through `window.__soundLog`) and `room-moments.test.tsx` (the result sound).
+
 ## Progress line, frames and card backs (23 November 2026)
 
 - **Results**: `ResultsProgress.tsx` sits directly under `RoomResults`, above

@@ -23,7 +23,8 @@ export interface HapticSettings {
 
 /**
  * Defaults: vibration on for touch devices only, and off under reduced motion unless the
- * person turned it on themselves; the click sound always starts off.
+ * person turned it on themselves. `sound` is the lounge's earlier switch; game sounds are now
+ * one site-wide choice (`shared/sound.ts`), which reads this once if it was turned on.
  */
 export function defaultSettings(touch: boolean, reducedMotion: boolean, saved: Partial<HapticSettings> | null) {
   return {
@@ -72,22 +73,4 @@ export function saveSettings(settings: HapticSettings) {
 /** Whether this browser can vibrate at all (iOS Safari cannot). */
 export function canVibrate() {
   return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
-}
-
-let audio: AudioContext | null = null;
-/** A very short, soft click for people who turned the sound on. */
-export function click() {
-  try {
-    audio ??= new AudioContext();
-    const oscillator = audio.createOscillator();
-    const gain = audio.createGain();
-    oscillator.frequency.value = 1800;
-    gain.gain.setValueAtTime(0.04, audio.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.03);
-    oscillator.connect(gain).connect(audio.destination);
-    oscillator.start();
-    oscillator.stop(audio.currentTime + 0.035);
-  } catch {
-    // No audio: the visual cue stands alone.
-  }
 }

@@ -526,8 +526,8 @@ export function SettingsDialog({
         <label className="lounge-switch">
           <input type="checkbox" role="switch" checked={sound} onChange={(event) => onChange({ vibration, sound: event.target.checked })} />
           <span>
-            <strong>Click sound</strong>
-            <small>A soft click when you sit or get up.</small>
+            <strong>Game sounds</strong>
+            <small>Sitting down, arrivals, toys and toasts here; the countdown, your turn and results in every game.</small>
           </span>
         </label>
         {children}

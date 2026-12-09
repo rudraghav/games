@@ -73,7 +73,7 @@ async function playOnce(page: Page, id: string) {
     options.find((option) => option.action.type === 'play')!;
   const action = { ...pick.action };
   if (action.type === 'bet') action.amount = pick.minimum ?? 1;
-  if (action.type === 'play') action.cards = pick.eligible_cards.slice(0, 1);
+  if (action.type === 'play') action.cards = (pick.eligible_cards ?? []).slice(0, 1);
   const response = await requestAs(page, `rooms/${id}/actions`, 'POST', {
     match_id: view!.match_id,
     expected_version: view!.match_version,

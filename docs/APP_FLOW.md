@@ -296,6 +296,24 @@ a big number, then "Dealing…"); the host can press **Wait, not yet**. Someone 
 restarts it; someone stepping back or a settings change stops it. A newcomer's seat pops in
 (no motion with reduced motion).
 
+## Game sounds (9 December 2026)
+
+Sounds are off until a person turns them on, and nothing is downloaded before then. When a
+match they played ends, one quiet line sits on the results, under the rematch controls:
+**Turn on game sounds?** with **Turn on** and **Not now**. It never appears mid-game, where it
+would move the table. Either answer is saved on that device and the line never comes back; a room's Options has a **Game sounds** switch (On/Off)
+and the lounge's settings have the same switch, one choice for the whole site. When on, Codex's
+fifteen original cues play: a soft knock for each number of the 3-2-1 and a rising three at
+zero, paper slips for the deal, a brass pair when it becomes your turn, a ringing chord when you
+win and a quiet cadence when someone else wins a match you played (a draw makes no result
+sound), woodblocks when you take a
+seat, a peg for ready, a chime when someone sits down at your table, a pop for each cheer from
+the rail; in the lounge a cushion thud when you sit, a door chime with each arrival card, a glass
+for a clink, and a die, coin or card for each toy result near you. No two sounds land within
+100 ms, repeats step up and down a semitone, and moments that arrive together play in turn.
+Every sound marks something already shown on screen. A tarot reading and an organiser's draw
+make no game sounds.
+
 ## Room setup, room codes and invitations
 
 Create room keeps Play with (Friends or Bots) and Seats. In Friends mode a Bots

@@ -15,6 +15,7 @@ import {
   History,
   Sofa,
   Eye,
+  Volume2,
   X,
 } from 'lucide-react';
 import { Button, StandardDeckProvider, Wordmark, TurnNotice } from '@games/ui';
@@ -26,6 +27,8 @@ import { tableRegistry } from '@/games/registry';
 import { tableCardBack, tableDeck, tableTheme } from '@/games/table-themes';
 import { optimizeCardArt } from '@/shared/card-art';
 import { turnState } from '@/games/shared/turn-state';
+import { useRoomSounds } from './room-sounds';
+import { setSounds } from '@/shared/sound';
 import { useRoom } from './useRoom';
 import { Chat } from './Chat';
 import { RoomActivity } from './RoomActivity';
@@ -63,6 +66,7 @@ import { usePinnedDock } from './pinned-dock';
 const RoomPeople = dynamic(() => import('./RoomPeople').then((module) => module.RoomPeople));
 // Only someone who joined mid-match sees this card, so it loads only for them.
 const LateArrival = dynamic(() => import('./LateArrival').then((module) => module.LateArrival));
+const SoundOffer = dynamic(() => import('@/shared/SoundOffer').then((module) => module.SoundOffer));
 // A late arrival's "Watch now" draws the big screen's public table; loaded only when opened.
 const WatchInline = dynamic(() =>
   import('./screen/WatchInline').then((module) => module.WatchInline),
@@ -72,6 +76,12 @@ import './room-rules.css';
 
 /** The shortest time a failed-move note stays up once the table has moved on. */
 const ERROR_READ_MS = 6000;
+
+/**
+ * These pages state their own progress and end on their own result (a tarot reading, an
+ * organiser's draw): no turn notice, no results banner and no game sounds.
+ */
+const ownsItsStatus = (family: string) => family === 'tarot' || family === 'organiser';
 
 export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchId?: string }) {
   const cache = useQueryClient();
@@ -188,6 +198,12 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
       });
     shownMatch.current = matchId;
   }, [matchId]);
+  // Game sounds for this room's moments, and their one-time offer after a first game.
+  const sounds = useRoomSounds(
+    room,
+    selfId,
+    Boolean(room && ownsItsStatus(gameById(room.gameId).family)),
+  );
   const playerUnavailable = room && me.isSuccess && !selfId;
   const entryError = query.error || me.error;
   if (!room || !selfId)
@@ -252,8 +268,7 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
   const reading = game.id === 'tarot';
   // One organiser sets up a draw for people who never join the room.
   const organising = game.family === 'organiser';
-  // These pages state their own progress and end on their own result.
-  const ownsStatus = game.family === 'tarot' || organising;
+  const ownsStatus = ownsItsStatus(game.family);
   const optionsLabel = reading
     ? 'Reading options'
     : organising
@@ -531,6 +546,17 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
           Claim hosting if the host is away
         </Button>
       ) : null}
+      <Button
+        variant="secondary"
+        role="switch"
+        aria-checked={sounds.on}
+        className="room-sound-switch"
+        onClick={() => setSounds(!sounds.on)}
+      >
+        <Volume2 size={17} aria-hidden="true" />
+        Game sounds
+        <span aria-hidden="true">{sounds.on ? 'On' : 'Off'}</span>
+      </Button>
       {solo ? (
         <Link href={gamePath(room.gameId)} className="button button--ghost button--md">
           <ArrowLeft size={17} aria-hidden="true" />
@@ -791,6 +817,8 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
                   <RoomResults room={room} game={game} selfId={selfId} />
                   <ResultsProgress key={room.matchId} />
                   {lobby}
+                  {/* Asked at this pause, never mid-game, where it would move the table. */}
+                  {sounds.offer ? <SoundOffer /> : null}
                   <h2 className="final-table-heading">Final table</h2>
                 </>
               ) : null}

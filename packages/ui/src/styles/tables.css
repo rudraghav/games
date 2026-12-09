@@ -244,6 +244,31 @@
     justify-content: space-between;
     gap: 12px;
   }
+  /* The one-time offer of game sounds, at a first game: one quiet line above the table. */
+  .sound-offer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    /* As wide as the turn notice above it. */
+    max-width: 1120px;
+    margin: 0 auto var(--space-3);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    color: var(--color-ink);
+  }
+  .sound-offer > p {
+    margin: 0;
+    font-weight: 600;
+    font-size: 14px;
+    flex: 1 1 auto;
+  }
+  .sound-offer-actions {
+    display: flex;
+    gap: var(--space-2);
+  }
   /* Connection trouble shows on every screen size; a healthy link stays quiet on phones. */
   .room-page .room-toolbar .connection-state[data-state='offline'],
   .room-page .room-toolbar .connection-state[data-state='reconnecting'] {

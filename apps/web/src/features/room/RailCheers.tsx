@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import type { Room } from '@games/api-client';
+import { playSound } from '@/shared/sound';
 
 type Cheer = Room['cheers'][number];
 type Flying = Cheer & { lane: number; until: number };
@@ -47,7 +48,10 @@ export function RailCheers({ cheers }: { cheers: Room['cheers'] }) {
   useEffect(() => {
     const { fresh, known } = takeFresh(seen.current, cheers, performance.now());
     seen.current = known;
-    if (fresh.length) setFlying((current) => [...current, ...fresh].slice(-MAX_FLYING));
+    if (fresh.length) {
+      setFlying((current) => [...current, ...fresh].slice(-MAX_FLYING));
+      playSound('cheer');
+    }
   }, [cheers]);
   const oldest = flying[0];
   useEffect(() => {

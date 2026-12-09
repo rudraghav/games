@@ -173,11 +173,15 @@ export class LoungeWorld {
   /** The server's list replaces who may be drawn. */
   /** People who came in since the last reading, for the arrival card; taken by the interface. */
   arrivals: Arrival[] = [];
+  /** How many people have come in since you did: the doorway's curtains stir for each. */
+  arrived = 0;
   private everyone: Set<string> | null = null;
 
   setPeople(people: readonly LoungePerson[], moderator: boolean) {
     const hidden = new Set([...this.muted, ...this.blocked]);
-    this.arrivals.push(...arrivalsBetween(this.everyone, people, this.selfId, hidden));
+    const came = arrivalsBetween(this.everyone, people, this.selfId, hidden);
+    this.arrived += came.length;
+    this.arrivals.push(...came);
     this.arrivals = this.arrivals.slice(-3);
     this.everyone = new Set(people.map((person) => person.id));
     this.server = new Map(people.filter((person) => person.id !== this.selfId).map((person) => [person.id, person]));

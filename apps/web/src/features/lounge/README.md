@@ -316,6 +316,38 @@ bundle; the home page and the room only carry an entry link from `shared/lounge-
   - The welcome card arrives with a two-word name (`model/fun-names.ts`) and "Another".
   - Tables are read every 4 s instead of 15 while one is about to change
     (`tablesChangingSoon`); Who's here says what people are doing (`placeLine`).
+- **Codex's wave A art (9 December 2026;** files in `apps/web/public/lounge/`, copied unchanged
+  from `design/lounge-assets/wave-a/`, hashes as in their sidecars**):**
+  - Walls (`salon-walls.ts`, laid out by `model/walls.ts`): teak boxes with painted inner faces,
+    as tall as the north wall's art at its own shape painted twice across (4.39 units). The north
+    wall has the five dusk windows (the top of a wide screen); the east wall has the carved
+    doorway at the end of the runner (3 units wide, rising above the wall like a portal) with a
+    woven hanging either side (the top of a turned phone); the west and south walls have woven
+    hangings. The wall nearest the camera is still a low rim. The light behind the doorway is
+    tucked right behind its opening, so from the side it shows only through it. The curtains
+    cross-fade to their second pose for about two seconds when someone arrives (and once as you
+    come in); still under reduced motion. The camera may now look past the top wall far enough
+    to show it whole (`backWallMargin`, `keepInRoom`'s per-end margins); the side walls keep
+    the old 1.2-unit stop.
+  - Light (`lightmap.webp`): one plane over the floor multiplies Codex's painted light into the
+    floor, runner, rugs and shadows (warm pools at tables and lamps, darker corners), drawn
+    before the tables' own light pools. The mood follows the viewer's local hour
+    (`model/room-life.ts` `moodAt`): as painted in the afternoon, amber in the evening, deeper at
+    night with brighter lamps and a stronger shade. `?hour=21` fixes the hour for checks.
+  - Sitting (`model/sitting.ts` `seatPose`): on a cushion the circle has no stand, sinks below the
+    cushion's top and leans a little toward the table, and Codex's painted cushion front
+    (`cushion-lips.webp`, the cushion's own colour) stands just in front of it, facing the camera.
+    Your own seat ring glows as you settle, then goes. A diwan's edge drops the stand; a
+    standing spot keeps it. `__lounge.cushionFronts` counts the fronts drawn, for checks.
+  - Steam (`steam.webp`) rises from each tea tray's pot (`steamSpot`), stepping through its
+    four poses; it steps aside with the tray while cards are out and holds its first pose under
+    reduced motion. The lamps flicker gently on their own rhythms (steady under reduced motion).
+  - Not fitted: `table-rim-front.webp`, painted to tuck far-side sitters behind the table. With
+    this camera (55° down) a far cushion is a full unit beyond the table's edge, so the table
+    never overlaps a sitter and the rim has nothing to cover.
+- **Game sounds:** the lounge's settings switch is now **Game sounds**, the site-wide choice in
+  `shared/sound.ts` (see the room README). Here they mark sitting down, each arrival card, a
+  clink and each toy result near you, as the result pops in.
 - `media-transport.ts`: the voice and video seam for the LiveKit phase (a stub).
 
 Browser checks: `tests/browser/lounge.spec.ts` (two or more people, the local transport

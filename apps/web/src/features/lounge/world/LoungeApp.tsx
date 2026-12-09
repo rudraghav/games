@@ -55,8 +55,9 @@ import {
 } from './model/camera';
 import { ARRIVAL_MS, type Arrival } from './model/arrivals';
 import { QUICK_LINES, TRAY_EMOTES, clinkWith, clinksForYou, emoteOf, type Emote } from './model/emotes';
-import { TOYS, duelLine, duelResult, duelWith, toyCommand, toyPendingText } from './model/toys';
-import { HapticTrigger, canVibrate, click, defaultSettings, readSettings, saveSettings, type HapticSettings } from './model/haptics';
+import { TOYS, TOY_REVEAL_MS, duelLine, duelResult, duelWith, toyCommand, toyPendingText } from './model/toys';
+import { HapticTrigger, canVibrate, defaultSettings, readSettings, saveSettings, type HapticSettings } from './model/haptics';
+import { playSound, setSounds, useSoundsOn } from '@/shared/sound';
 import { nearestSpot, PERSON_DIAMETER, type Point } from './model/layout';
 import { banEnds, banMinutes, reportRequest } from './model/moderation';
 import { pose } from './model/motion';
@@ -64,6 +65,7 @@ import { assignRooms, buildSceneSpec, resultLine, type ListedRoom } from './mode
 import { TABLES_HURRY_MS, tablesChangingSoon, visiblePeople } from './model/session-rules';
 import { besideOf, placeLine, whosHere } from './model/whos-here';
 import { funName } from './model/fun-names';
+import { hourParam } from './model/room-life';
 import type { LoungeSession, SessionStatus } from './lounge-session';
 import { leaveDock, openDock } from './lounge-dock';
 import { LoungeWorld, type Direction, type Person } from './lounge-world';
@@ -217,6 +219,8 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
       readSettings(),
     ),
   );
+  // Game sounds: one choice for the whole site (off until someone turns them on).
+  const soundOn = useSoundsOn();
   // Open on wide screens; a phone keeps the corner for the map itself until asked.
   const [minimapOpen, setMinimapOpen] = useState(() => window.innerWidth >= 900);
   const [draft, setDraft] = useState('');
@@ -302,7 +306,8 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
         const allowed = settingsRef.current.vibration && canVibrate();
         const pattern = haptics.current.fire(event, key, performance.now(), allowed);
         if (pattern !== null) navigator.vibrate(pattern);
-        if (settingsRef.current.sound && event !== 'chip') click();
+        // Sitting down has its own sound in the kit (when game sounds are on).
+        if (event === 'snap') playSound('sit');
       }),
     [world],
   );
@@ -355,7 +360,10 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
       if (clinksSeen.current.has(key)) continue;
       clinksSeen.current.add(key);
       const name = world.server.get(answer.id)?.name;
-      if (name) setClinked(name);
+      if (name) {
+        setClinked(name);
+        playSound('clink');
+      }
     }
   }, [version, world]);
   useEffect(() => {
@@ -398,10 +406,25 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     return () => window.clearTimeout(timer);
   }, [duelNote]);
 
-  // Someone came in: queue their arrival card (the world hands each one out once).
+  // Someone came in: queue their arrival card (the world hands each one out once), with a chime.
   useEffect(() => {
     const fresh = world.takeArrivals();
-    if (fresh.length) setArrivals((queue) => [...queue, ...fresh].slice(-3));
+    if (!fresh.length) return;
+    setArrivals((queue) => [...queue, ...fresh].slice(-3));
+    playSound('arrive');
+  }, [version, world]);
+  // A toy's result lands near you (yours or someone's within earshot): its sound plays as the
+  // result pops in, once per toy.
+  const toysHeard = useRef(new Set<string>());
+  useEffect(() => {
+    for (const [id, bubble] of world.bubbles) {
+      if (!bubble.toy) continue;
+      const key = `${id}:${bubble.at}`;
+      if (toysHeard.current.has(key)) continue;
+      toysHeard.current.add(key);
+      const kind = bubble.toy.kind;
+      window.setTimeout(() => playSound(kind), Math.max(0, bubble.at + TOY_REVEAL_MS - performance.now()));
+    }
   }, [version, world]);
   const arrival = arrivals[0] ?? null;
   useEffect(() => {
@@ -765,6 +788,8 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   function changeSettings(next: HapticSettings) {
     setSettings(next);
     saveSettings(next);
+    // Game sounds are one choice for the whole site, kept apart from the lounge's own settings.
+    if (next.sound !== soundOn) setSounds(next.sound);
   }
 
   function sayHi() {
@@ -859,6 +884,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     try {
       const room = await api.join(roomInvite(code), profile.name, profile.avatar);
       cache.setQueryData(keys.room(room.id), room);
+      playSound('join');
       router.push(roomPath(room));
     } catch {
       setJoinCode(code);
@@ -961,6 +987,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     else if (action === 'say-hi') sayHi();
     else if (action === 'clink') {
       setClink(null);
+      playSound('clink');
       void say('/clink');
     }
     else if (action === 'duel') {
@@ -1069,6 +1096,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
               onJoystick={onJoystick}
               maxDpr={Math.min(window.devicePixelRatio || 1, Number(params.get('dpr')) || 2)}
               adaptive={params.get('adapt') !== 'off'}
+              hour={hourParam(params.get('hour'))}
               onReady={onReady}
             />
           </Suspense>
@@ -1435,7 +1463,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
       <SettingsDialog
         open={settingsOpen}
         vibration={settings.vibration}
-        sound={settings.sound}
+        sound={soundOn}
         canVibrate={canVibrate()}
         onClose={() => setSettingsOpen(false)}
         onChange={(next) => changeSettings(next)}

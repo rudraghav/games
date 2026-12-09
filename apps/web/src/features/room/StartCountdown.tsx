@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Button } from '@games/ui';
+import { playSound } from '@/shared/sound';
 
 /**
  * The shared 3-2-1 before a match. Everyone sees the same count: it follows the server's
@@ -23,13 +24,20 @@ export function StartCountdown({
   const [left, setLeft] = useState(() => Math.ceil(startsIn));
   const deadline = useRef(0);
   const fired = useRef(false);
+  const heard = useRef<number | null>(null);
   const done = useEffectEvent(() => onDone());
   useEffect(() => {
     deadline.current = performance.now() + startsIn * 1000;
     fired.current = false;
     const tick = () => {
       const remaining = (deadline.current - performance.now()) / 1000;
-      setLeft(Math.max(0, Math.ceil(remaining)));
+      const count = Math.max(0, Math.ceil(remaining));
+      // A soft knock for each number, and a rising three at zero (if sounds are on).
+      if (count !== heard.current) {
+        heard.current = count;
+        playSound(count > 0 ? 'tick' : 'go');
+      }
+      setLeft(count);
       if (remaining <= 0 && !fired.current) {
         fired.current = true;
         done();

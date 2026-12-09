@@ -411,12 +411,20 @@ test('arriving: a welcome card with a name ready, a room that fills the screen, 
   await expect.poll(() => page.evaluate(() => Boolean((window as unknown as { __lounge?: { world?: { selfId?: string } } }).__lounge?.world?.selfId))).toBe(true);
   const noor = { context, page, id: '', name: 'Noor' };
   // The camera stops at the walls: standing by the door, the east wall is at the screen's far
-  // edge (the right on a wide screen, the top on a turned phone), not a third of the way in.
+  // edge (the right on a wide screen), not a third of the way in. On a turned phone it is the
+  // painted wall at the top, with the carved doorway: it shows whole, its top at the map's top
+  // edge and its foot well above a third of the way down.
   await page.waitForTimeout(1500);
   const map = (await page.locator('.lounge-map').boundingBox())!;
-  const wall = await project(noor, { x: 18, z: await world<number>(noor, 'lounge.world.position.z') }, 0);
-  if (test.info().project.use.hasTouch) expect(wall.y).toBeLessThan(map.height * 0.2);
-  else expect(wall.x).toBeGreaterThan(map.width * 0.85);
+  const z = await world<number>(noor, 'lounge.world.position.z');
+  const wall = await project(noor, { x: 18, z }, 0);
+  if (test.info().project.use.hasTouch) {
+    const top = await project(noor, { x: 18, z }, 4.39);
+    expect(top.y).toBeGreaterThan(-24);
+    expect(top.y).toBeLessThan(wall.y);
+    expect(wall.y).toBeGreaterThan(map.height * 0.08);
+    expect(wall.y).toBeLessThan(map.height * 0.33);
+  } else expect(wall.x).toBeGreaterThan(map.width * 0.85);
   // Alone on the floor there is still a next step: a free table, then a game to start.
   const chips = page.getByRole('group', { name: 'Nearby actions' });
   await chips.getByRole('button', { name: 'Take a table' }).click();

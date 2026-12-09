@@ -19,6 +19,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
+  MultiplyBlending,
   Object3D,
   PerspectiveCamera,
   Plane,
@@ -34,6 +35,7 @@ import {
   TextureLoader,
   Vector2,
   Vector3,
+  Vector4,
   WebGLRenderer,
   type Material,
 } from 'three';
@@ -43,6 +45,7 @@ import { FrameGovernor } from './model/frame-governor';
 import {
   CAMERA_TILT,
   FIELD_OF_VIEW,
+  WALL_MARGIN,
   clampZoom,
   distanceFor,
   keepInRoom,
@@ -71,6 +74,10 @@ import { idle, joystickInput, joystickKnob } from './model/motion';
 import type { SceneSpec } from './model/scene-spec';
 import type { LoungeWorld } from './lounge-world';
 import { TableDressing } from './table-dressing';
+import { SalonWalls } from './salon-walls';
+import { backWallMargin, type WallSide } from './model/walls';
+import { lampFlicker, localHour, moodAt, type Mood } from './model/room-life';
+import { STAND, lipPlacement, seatPose } from './model/sitting';
 import { CLUSTER_POOL, type OverlayRegistry } from './overlay';
 
 const ART = '/lounge';
@@ -80,10 +87,10 @@ ColorManagement.enabled = false;
 const MEDALLION_LEAN = CAMERA_TILT * 0.6;
 /** The plane carrying a medallion: the atlas cell is wider than the circle inside it. */
 const MEDALLION_PLANE = (PERSON_DIAMETER * ATLAS_CELL) / (DIAMETER + 8);
-const STAND = 0.08;
 const TABLE_HEIGHT = 0.36;
+/** An instance hidden without changing the count: scaled to nothing. */
+const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 const DIWAN_HEIGHT = 0.42;
-const WALL_HEIGHT = 2.2;
 
 export type ScenePick =
   | { kind: 'person'; id: string }
@@ -117,6 +124,8 @@ export interface SalonSceneProps {
   onJoystick: (active: { x: number; y: number; knob: { x: number; z: number } } | null) => void;
   maxDpr: number;
   adaptive: boolean;
+  /** A fixed local hour for the room's mood (checks and screenshots); the clock when absent. */
+  hour?: number | null;
 }
 
 const atlasVertex = /* glsl */ `
@@ -146,12 +155,47 @@ const atlasFragment = /* glsl */ `
   }
 `;
 
-function atlasMaterial(map: Texture, columns: number, rows: number) {
+const plainVertex = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+/** The light map as a multiplier: white leaves the floor as painted, its alpha sets how much. */
+const shadeFragment = /* glsl */ `
+  uniform sampler2D map;
+  uniform vec4 window;
+  uniform float strength;
+  varying vec2 vUv;
+  void main() {
+    vec4 light = texture2D(map, window.xy + vUv * window.zw);
+    float k = clamp(light.a * strength, 0.0, 1.0);
+    gl_FragColor = vec4(mix(vec3(1.0), light.rgb, k), 1.0);
+  }
+`;
+
+/** The same atlas, blended at its painted edges (for overlays such as the cushion fronts). */
+const atlasBlendFragment = /* glsl */ `
+  uniform sampler2D map;
+  uniform float opacity;
+  varying vec2 vUv;
+  varying float vFade;
+  void main() {
+    vec4 colour = texture2D(map, vUv);
+    float alpha = colour.a * opacity * vFade;
+    if (alpha < 0.02) discard;
+    gl_FragColor = vec4(colour.rgb, alpha);
+  }
+`;
+
+function atlasMaterial(map: Texture, columns: number, rows: number, blended = false) {
   return new ShaderMaterial({
     uniforms: { map: { value: map }, grid: { value: new Vector2(columns, rows) }, opacity: { value: 1 } },
     vertexShader: atlasVertex,
-    fragmentShader: atlasFragment,
+    fragmentShader: blended ? atlasBlendFragment : atlasFragment,
     side: DoubleSide,
+    ...(blended ? { transparent: true, depthWrite: false } : {}),
   });
 }
 
@@ -220,13 +264,14 @@ function loadTexture(loader: TextureLoader, name: string) {
 /** Everything static: floor, walls, doorway, rugs, tables, diwans, cushions, props, lamps. */
 async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
   const loader = new TextureLoader();
-  const [floor, rug, runner, straight, corner, props, teak, clothCards, clothBoard, clothParty, cardsInPlay] = await Promise.all(
+  const [floor, rug, runner, straight, corner, props, teak, clothCards, clothBoard, clothParty, cardsInPlay, wallNorth, wallSide, doorway, lightmap, steam] = await Promise.all(
     [
       'floor-teak.webp', 'rug.webp', 'runner.webp', 'diwan-straight.webp', 'diwan-corner.webp', 'props-atlas.webp', 'teak-side.webp',
-      'cloth-cards.webp', 'cloth-board.webp', 'cloth-party.webp', 'cards-in-play.webp',
+      'cloth-cards.webp', 'cloth-board.webp', 'cloth-party.webp', 'cards-in-play.webp', 'wall-north.webp', 'wall-side.webp', 'doorway-arch.webp',
+      'lightmap.webp', 'steam.webp',
     ].map((name) => loadTexture(loader, name)),
   );
-  const textures = [floor, rug, runner, straight, corner, props, teak, clothCards, clothBoard, clothParty, cardsInPlay];
+  const textures = [floor, rug, runner, straight, corner, props, teak, clothCards, clothBoard, clothParty, cardsInPlay, wallNorth, wallSide, doorway, lightmap, steam];
   const anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   for (const texture of textures) texture.anisotropy = anisotropy;
   const { zone } = world;
@@ -268,6 +313,33 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
 
   const rugs = new InstancedMesh(plane, keep(new MeshLambertMaterial({ map: rug, polygonOffset: true, polygonOffsetFactor: -2 })), zone.spots.length);
   zone.spots.forEach((spot, index) => placeFlat(rugs, index, spot.x, 0.004, spot.z, zone.rugSize, zone.rugSize, 0));
+
+  // Codex's painted light over the whole floor: warm pools at the tables and lamps, darker
+  // corners. It multiplies what is under it (floor, runner, rugs, shadows), drawn before the
+  // tables' own light pools so a table calling for players still glows.
+  const shade = keep(
+    new ShaderMaterial({
+      uniforms: {
+        map: { value: lightmap },
+        window: { value: new Vector4(4 / 256, 1 - 172 / 176, 248 / 256, 168 / 176) },
+        strength: { value: 1 },
+      },
+      vertexShader: plainVertex,
+      fragmentShader: shadeFragment,
+      transparent: true,
+      depthWrite: false,
+      blending: MultiplyBlending,
+      premultipliedAlpha: true,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+    }),
+  );
+  const shadeMesh = new Mesh(plane, shade);
+  shadeMesh.rotation.x = -Math.PI / 2;
+  shadeMesh.scale.set(width, depth, 1);
+  shadeMesh.position.set(centreX, 0.02, centreZ);
+  shadeMesh.renderOrder = 2.5;
+  room.add(shadeMesh);
 
   const teakSide = keep(new MeshLambertMaterial({ map: teak, color: new Color('#c9a27a') }));
   // Low teak tables: a short round drum with the painted table on top.
@@ -341,52 +413,13 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
     }),
   );
 
-  // Walls with height on three sides; the near (south) wall is a low rim so it never hides
-  // the room from this camera. The east wall has a doorway with depth and warm light.
-  const wallMaterial = keep(new MeshLambertMaterial({ color: new Color('#6e4a31'), map: teak }));
-  const walls: [number, number, number, number, number][] = [];
-  const t = 0.4;
+  // Painted walls on three sides; the one nearest the camera is a low rim so it never hides
+  // the room. The east wall's carved doorway shows the lit passage beyond.
+  const walls = new SalonWalls(zone, { north: wallNorth, side: wallSide, door: doorway, teak });
+  walls.setNearSide('south');
+  room.add(walls.group);
   const { portal } = zone;
-  walls.push([centreX, WALL_HEIGHT / 2, zone.bounds.minZ - t / 2, width + t * 2, WALL_HEIGHT]);
-  walls.push([zone.bounds.minX - t / 2, WALL_HEIGHT / 2, centreZ, t, WALL_HEIGHT]);
-  walls.push([centreX, 0.15, zone.bounds.maxZ + t / 2, width + t * 2, 0.3]);
-  const doorTop = portal.z - portal.width / 2;
-  const doorBottom = portal.z + portal.width / 2;
-  const sides: Record<'north' | 'west' | 'south' | 'east', Mesh[]> = { north: [], west: [], south: [], east: [] };
-  const addWall = (side: keyof typeof sides, x: number, z: number, sx: number, sz: number, lintel = false) => {
-    const mesh = new Mesh(box, wallMaterial);
-    mesh.position.set(x, 0, z);
-    mesh.scale.set(sx, 1, sz);
-    mesh.userData.lintel = lintel;
-    sides[side].push(mesh);
-    room.add(mesh);
-  };
-  addWall('north', walls[0][0], walls[0][2], walls[0][3], t);
-  addWall('west', walls[1][0], walls[1][2], t, depth + t * 2);
-  addWall('south', walls[2][0], walls[2][2], walls[2][3], t);
-  const eastX = zone.bounds.maxX + t / 2;
-  addWall('east', eastX, (zone.bounds.minZ - t + doorTop) / 2, t, doorTop - zone.bounds.minZ + t);
-  addWall('east', eastX, (doorBottom + zone.bounds.maxZ + t) / 2, t, zone.bounds.maxZ + t - doorBottom);
-  addWall('east', eastX, portal.z, t, portal.width, true);
-  /** The wall nearest the camera is a low rim, so it never hides the room. */
-  const setNearSide = (near: keyof typeof sides) => {
-    for (const [side, meshes] of Object.entries(sides))
-      for (const mesh of meshes) {
-        const low = side === near;
-        const height = low ? 0.3 : mesh.userData.lintel ? 0.4 : WALL_HEIGHT;
-        mesh.visible = !(low && mesh.userData.lintel);
-        mesh.scale.y = height;
-        mesh.position.y = mesh.userData.lintel && !low ? WALL_HEIGHT - 0.2 : height / 2;
-      }
-  };
-  setNearSide('south');
-  // The passage beyond the doorway, lit.
   const glow = keep(gradient(128, [[0, 'rgba(255,214,140,0.9)'], [1, 'rgba(255,214,140,0)']]));
-  const passage = new Mesh(plane, keep(new MeshBasicMaterial({ color: new Color('#e9b871') })));
-  passage.rotation.x = -Math.PI / 2;
-  passage.scale.set(2.4, portal.width, 1);
-  passage.position.set(zone.bounds.maxX + 1.2, -0.001, portal.z);
-  room.add(passage);
   const spill = new Mesh(plane, keep(new MeshBasicMaterial({ map: glow, transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0.5 })));
   spill.rotation.x = -Math.PI / 2;
   spill.scale.set(5, portal.width * 1.4, 1);
@@ -394,19 +427,25 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
   spill.renderOrder = 3;
   room.add(spill);
 
-  // Lamps glow as sprites, not lights.
-  const lampGlow = keep(new SpriteMaterial({ map: glow, color: new Color('#ffc978'), transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.55 }));
-  for (const lamp of zone.lamps) {
-    const sprite = new Sprite(lampGlow);
+  // Lamps glow as sprites, not lights; each its own material, so each flickers on its own.
+  const lamps = zone.lamps.map((lamp) => {
+    const material = keep(new SpriteMaterial({ map: glow, color: new Color('#ffc978'), transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.55 }));
+    const sprite = new Sprite(material);
     sprite.position.set(lamp.x, 0.9, lamp.z);
     sprite.scale.set(2.6, 2.6, 1);
     sprite.renderOrder = 8;
     room.add(sprite);
-  }
+    return material;
+  });
   const tableSize = zone.props.find((prop) => prop.kind === 'table')?.size ?? TABLE_RADIUS * 2.15;
+  // The tea trays (not the dates), for the steam over their pots.
+  const trays = zone.spots.flatMap((spot) => {
+    const tray = zone.props.find((prop) => prop.kind === 'tray' && prop.x === spot.x && prop.z === spot.z);
+    return tray ? [{ spot: spot.id, x: tray.x, z: tray.z, size: tray.size, turn: tray.turn }] : [];
+  });
   const dressing = new TableDressing(
     zone.spots,
-    { cloths: { cards: clothCards, board: clothBoard, party: clothParty }, cards: cardsInPlay, glow },
+    { cloths: { cards: clothCards, board: clothBoard, party: clothParty }, cards: cardsInPlay, glow, steam },
     { table: tableSize, height: TABLE_HEIGHT, rug: zone.rugSize },
     (spot, shown) => {
       const centre = centres.get(spot);
@@ -414,6 +453,7 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
       propMesh.setMatrixAt(centre.index, shown ? centre.matrix : hidden);
       propMesh.instanceMatrix.needsUpdate = true;
     },
+    trays,
   );
   room.add(decals, rugs, tables, diwanBoxes, seatTop(straight, 'straight'), seatTop(corner, 'corner'), puffs, propMesh, dressing.group);
   for (const mesh of [decals, rugs, tables, diwanBoxes, puffs, propMesh]) {
@@ -423,12 +463,16 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
   if (puffs.instanceColor) puffs.instanceColor.needsUpdate = true;
   return {
     room,
-    setNearSide,
+    setNearSide: (near: WallSide) => walls.setNearSide(near),
+    walls,
+    lamps,
+    shade,
     dressing,
     textureBytes: 0,
     dispose() {
       for (const item of disposables) item.dispose();
       dressing.dispose();
+      walls.dispose();
       for (const texture of textures) texture.dispose();
     },
   };
@@ -459,6 +503,9 @@ class SalonRenderer {
   private readonly dotRims: InstancedMesh;
   private readonly rings: InstancedMesh;
   private readonly pathDots: InstancedMesh;
+  /** Codex's painted cushion fronts, drawn over the lower edge of each sitter's circle. */
+  private readonly lips: InstancedMesh;
+  private readonly lipTexture: Texture;
   private readonly selfRing: Mesh;
   private readonly atlas = new AvatarAtlas();
   private readonly atlasTexture: CanvasTexture;
@@ -478,7 +525,14 @@ class SalonRenderer {
   private resizeObserver: ResizeObserver;
   private size = { width: 1, height: 1 };
   private glowUntil = 0;
-  private nearSide = 'south';
+  private nearSide: WallSide = 'south';
+  /** Arrivals already greeted by the doorway's curtains; -1 until the room is built. */
+  private arrivalsSeen = -1;
+  private readonly ambient: AmbientLight;
+  private readonly sun: DirectionalLight;
+  private mood: Mood = moodAt(16);
+  /** When the mood was last read from the clock (it changes over hours, so once a minute). */
+  private moodAt = -Infinity;
   /** People's circles on screen this frame, for labels to keep clear of (and for checks). */
   circles: { id: string; left: number; top: number; right: number; bottom: number }[] = [];
 
@@ -502,10 +556,11 @@ class SalonRenderer {
     this.camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.5, 600);
     this.ppu = props.controls.zoom.current;
     // three's lights are physical: a Lambert surface under intensity π shows its texture as painted.
-    const ambient = new AmbientLight(new Color('#fff1dc'), Math.PI * 0.72);
-    const sun = new DirectionalLight(new Color('#ffd9a8'), Math.PI * 0.42);
-    sun.position.set(-6, 14, 5);
-    this.scene.add(ambient, sun);
+    // The mood (by the viewer's local hour) sets both, the lamps and the floor's shade.
+    this.ambient = new AmbientLight(new Color('#fff1dc'), Math.PI * 0.72);
+    this.sun = new DirectionalLight(new Color('#ffd9a8'), Math.PI * 0.42);
+    this.sun.position.set(-6, 14, 5);
+    this.scene.add(this.ambient, this.sun);
 
     this.atlasTexture = new CanvasTexture(this.atlas.canvas);
     this.atlasTexture.anisotropy = 4;
@@ -520,10 +575,13 @@ class SalonRenderer {
     this.selfRing = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: ringTexture('#4d6550'), transparent: true, depthWrite: false }));
     this.selfRing.rotation.x = -Math.PI / 2;
     this.selfRing.scale.set(1.2, 1.2, 1);
-    for (const mesh of [this.people, this.bases, this.shadows, this.dots, this.dotRims, this.rings, this.pathDots]) {
+    this.lipTexture = new TextureLoader().load(`${ART}/cushion-lips.webp`);
+    this.lips = new InstancedMesh(atlasGeometry(ATLAS_CELLS), atlasMaterial(this.lipTexture, 4, 1, true), ATLAS_CELLS);
+    for (const mesh of [this.people, this.bases, this.shadows, this.dots, this.dotRims, this.rings, this.pathDots, this.lips]) {
       mesh.frustumCulled = false;
       mesh.count = 0;
     }
+    this.scene.add(this.lips);
     this.shadows.renderOrder = 4;
     this.rings.renderOrder = 5;
     this.pathDots.renderOrder = 5;
@@ -584,13 +642,16 @@ class SalonRenderer {
     const halfAcross = this.size.width / 2 / this.ppu;
     const halfDown = this.size.height / 2 / (this.ppu * Math.sin(view.tilt));
     const turned = Math.abs(Math.sin(view.yaw)) > 0.5;
+    // The wall at the top of the screen is painted: the camera may look far enough past it
+    // to show it whole (north on a wide screen, east on a turned phone).
+    const back = backWallMargin(this.room?.walls.height ?? 0, view.tilt);
     const near = keepInSafeArea(
       this.size,
       controls.insets.current,
       standing,
       {
-        x: keepInRoom(centre.x + pan.x, bounds.minX, bounds.maxX, turned ? halfDown : halfAcross),
-        z: keepInRoom(centre.z + pan.z, bounds.minZ, bounds.maxZ, turned ? halfAcross : halfDown),
+        x: keepInRoom(centre.x + pan.x, bounds.minX, bounds.maxX, turned ? halfDown : halfAcross, turned ? { low: WALL_MARGIN, high: back } : undefined),
+        z: keepInRoom(centre.z + pan.z, bounds.minZ, bounds.maxZ, turned ? halfAcross : halfDown, turned ? undefined : { low: back, high: WALL_MARGIN }),
       },
       this.ppu,
       this.ppu * 0.75 + 16,
@@ -624,7 +685,7 @@ class SalonRenderer {
     // The camera sits on the near side: screen down points toward it.
     const direction = new Vector3(Math.sin(yaw) * Math.cos(tilt), Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt));
     this.camera.position.copy(this.target).addScaledVector(direction, distance);
-    const near = Math.abs(yaw) > 0.5 ? (Math.sin(yaw) < 0 ? 'west' : 'east') : 'south';
+    const near: WallSide = Math.abs(yaw) > 0.5 ? (Math.sin(yaw) < 0 ? 'west' : 'east') : 'south';
     if (this.room && this.nearSide !== near) {
       this.room.setNearSide(near);
       this.nearSide = near;
@@ -655,6 +716,8 @@ class SalonRenderer {
       // For measurements and browser checks: the latest descriptor and screen projection.
       stats.spec = this.lastSpec;
       stats.circles = this.circles;
+      // How many sitters show a cushion front, and how many circles stand on a stand.
+      stats.cushionFronts = this.lips.count;
       stats.insets = this.props.controls.insets.current;
       stats.project ??= (x: number, y: number, z: number) => this.project(x, y, z);
     }
@@ -677,9 +740,40 @@ class SalonRenderer {
     this.drawPeople(spec, now);
     this.drawAnchors(spec, now);
     this.room?.dressing.update(spec.tables, now, reducedMotion);
+    if (this.room) {
+      // Someone came in (or you just did): the doorway's curtains stir.
+      if (world.arrived !== this.arrivalsSeen) {
+        this.arrivalsSeen = world.arrived;
+        this.room.walls.sway(now);
+      }
+      this.room.walls.update(now, reducedMotion);
+      this.room.dressing.steam(now, reducedMotion, spec.level !== 'far');
+      this.light(now, reducedMotion);
+    }
     this.drawPath(spec, now);
     this.renderer.render(this.scene, this.camera);
     this.drawOverlay(spec, now);
+  }
+
+  /** The mood of the hour (read once a minute) and the lamps' flicker (every frame). */
+  private light(now: number, reducedMotion: boolean) {
+    const room = this.room!;
+    if (now - this.moodAt > 60000) {
+      this.moodAt = now;
+      const forced = this.props.hour;
+      this.mood = moodAt(forced ?? localHour(new Date()));
+      const { mood } = this;
+      this.ambient.intensity = Math.PI * mood.ambient;
+      this.ambient.color.setRGB(...mood.ambientColour);
+      this.sun.intensity = Math.PI * mood.sun;
+      (room.shade.uniforms.strength as { value: number }).value = mood.shade;
+      // The doorway's painting is not lit by the scene; give it about what the east wall gets.
+      room.walls.setLight(Math.min(1, mood.ambient + mood.sun * 0.37) * 0.98);
+    }
+    const seconds = now / 1000;
+    room.lamps.forEach((material, index) => {
+      material.opacity = this.mood.lamps * lampFlicker(seconds, index, reducedMotion);
+    });
   }
 
   private cellFor(person: SceneSpec['people'][number]) {
@@ -709,9 +803,12 @@ class SalonRenderer {
     const closeScale = 1 + 0.18 * (reducedMotion ? (spec.level === 'close' ? 1 : 0) : spec.blend.close);
     const cellArray = (this.people.geometry.getAttribute('cell') as InstancedBufferAttribute).array as Float32Array;
     const fadeArray = (this.people.geometry.getAttribute('fade') as InstancedBufferAttribute).array as Float32Array;
+    const lipCells = (this.lips.geometry.getAttribute('cell') as InstancedBufferAttribute).array as Float32Array;
+    const lipFades = (this.lips.geometry.getAttribute('fade') as InstancedBufferAttribute).array as Float32Array;
     const seen = new Set<string>();
     let count = 0;
     let dots = 0;
+    let lips = 0;
     this.order = [];
     for (const person of spec.people) {
       seen.add(person.id);
@@ -722,21 +819,42 @@ class SalonRenderer {
       // An emote (wave, cheer…) or a toy makes the person hop twice; nothing with reduced motion.
       const emote = this.props.world.bubbles.get(person.id);
       const hop = emote?.emote || emote?.toy ? emoteHop(now - emote.at, reducedMotion) : 0;
-      const lift = STAND + person.bob + hop + (MEDALLION_PLANE * closeScale) / 2 * Math.cos(MEDALLION_LEAN) - (settle < 1 ? (1 - settle) * 0.08 : 0);
-      helper.position.set(person.x, lift, person.z);
+      // Sitting reads as sitting: on a cushion the circle loses its stand, sinks into the
+      // cushion and leans a little toward the table; the cushion's painted front covers its edge.
+      const yaw = this.props.controls.yaw.current;
+      const pose = seatPose(this.props.world.zone, person, yaw);
+      const lift = pose.bottom + person.bob + hop + (MEDALLION_PLANE * closeScale) / 2 * Math.cos(MEDALLION_LEAN) - (settle < 1 ? (1 - settle) * 0.08 : 0);
+      helper.position.set(person.x + pose.shift.x, lift, person.z + pose.shift.z);
       // Lean back toward the camera, turned with the view, then lean into turns.
       const life = idle(person.id, now / 1000, person.seated, reducedMotion);
-      helper.rotation.set(-MEDALLION_LEAN, this.props.controls.yaw.current, person.lean + life.sway, 'YXZ');
+      helper.rotation.set(-MEDALLION_LEAN, yaw, person.lean + life.sway + pose.roll, 'YXZ');
       helper.scale.setScalar(MEDALLION_PLANE * closeScale * life.breath);
       helper.updateMatrix();
       this.people.setMatrixAt(count, helper.matrix);
       cellArray[count] = cell;
       fadeArray[count] = person.clustered ? 0 : far;
-      helper.position.set(person.x, STAND / 2, person.z);
-      helper.rotation.set(0, 0, 0);
-      helper.scale.set(closeScale, 1, closeScale);
-      helper.updateMatrix();
-      this.bases.setMatrixAt(count, helper.matrix);
+      if (pose.stand) {
+        helper.position.set(person.x, STAND / 2, person.z);
+        helper.rotation.set(0, 0, 0);
+        helper.scale.set(closeScale, 1, closeScale);
+        helper.updateMatrix();
+        this.bases.setMatrixAt(count, helper.matrix);
+      } else this.bases.setMatrixAt(count, HIDDEN);
+      if (pose.cushion && pose.lip !== null && !person.clustered) {
+        const lip = lipPlacement(pose.cushion, yaw);
+        // The sheet's cells keep a 4 px gutter around the painted 120 × 56 px front. It leans
+        // back like the circles, standing on its lower edge.
+        const height = lip.height * (64 / 56);
+        const back = (height / 2) * Math.sin(MEDALLION_LEAN);
+        helper.position.set(lip.x - Math.sin(yaw) * back, lip.y + (height / 2) * Math.cos(MEDALLION_LEAN), lip.z - Math.cos(yaw) * back);
+        helper.rotation.set(-MEDALLION_LEAN, yaw, 0, 'YXZ');
+        helper.scale.set(lip.width * (128 / 120), height, 1);
+        helper.updateMatrix();
+        this.lips.setMatrixAt(lips, helper.matrix);
+        lipCells[lips] = pose.lip;
+        lipFades[lips] = far;
+        lips += 1;
+      }
       placeFlat(this.shadows, count, person.x, 0.014, person.z + 0.05, 1.1, 0.9, 0);
       if (far < 1 && !person.clustered) {
         // A light disc with a dark rim: the reverse of a cushion (dark, saturated), so people
@@ -755,6 +873,10 @@ class SalonRenderer {
     }
     this.people.count = far > 0.02 ? count : 0;
     this.bases.count = far > 0.02 ? count : 0;
+    this.lips.count = far > 0.02 ? lips : 0;
+    this.lips.instanceMatrix.needsUpdate = true;
+    this.lips.geometry.getAttribute('cell').needsUpdate = true;
+    this.lips.geometry.getAttribute('fade').needsUpdate = true;
     this.shadows.count = count;
     this.dots.count = dots;
     this.dotRims.count = dots;
@@ -780,6 +902,8 @@ class SalonRenderer {
     const glowing = now < this.glowUntil;
     for (const entry of spec.anchors) {
       if (!(entry.mine || entry.open) || count >= 96) continue;
+      // On a cushion your pose shows you are seated: your ring glows as you settle, then goes.
+      if (entry.mine && !glowing && entry.anchor.kind === 'seat') continue;
       const size = entry.mine ? (glowing ? 1.35 + (this.glowUntil - now) / 1000 : 1.3) : 1.1;
       placeFlat(this.rings, count, entry.anchor.x, 0.3, entry.anchor.z, size, size, 0);
       // Yours glows; a free seat at a waiting table is warm gold, an invitation to sit.
@@ -1092,13 +1216,14 @@ class SalonRenderer {
     this.resizeObserver.disconnect();
     this.room?.dispose();
     if (this.scene.background instanceof CanvasTexture) this.scene.background.dispose();
-    for (const mesh of [this.people, this.bases, this.shadows, this.dots, this.dotRims, this.rings, this.pathDots, this.selfRing]) {
+    for (const mesh of [this.people, this.bases, this.shadows, this.dots, this.dotRims, this.rings, this.pathDots, this.selfRing, this.lips]) {
       mesh.geometry.dispose();
       const material = mesh.material as Material & { map?: Texture | null };
       material.map?.dispose();
       material.dispose();
     }
     this.atlasTexture.dispose();
+    this.lipTexture.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }

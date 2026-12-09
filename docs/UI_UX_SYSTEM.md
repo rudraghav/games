@@ -838,8 +838,8 @@ Code: `apps/web/src/features/lounge/world/`; design and measurements: `docs/LOUN
 - **Motion.** Camera easing, look-ahead, lean, bob, tag fades and the marching path dots all
   stop under reduced motion; tap-to-walk then arrives at once.
 - **Feedback.** Settling on a seat glows the cushion ring and settles the circle; with
-  Vibration on (Settings; on by default on touch devices only) it also pulses. A click sound
-  is optional and off by default.
+  Vibration on (Settings; on by default on touch devices only) it also pulses. Game sounds
+  (one site-wide choice, off by default and offered once, after a first game) add a cushion thud.
 - **The list view** is a peer of the map with the same actions (Join, Sit, Play now, a
   person's Options with Mute, Block, Report and moderation, Quick join, chat), and where the
   page goes without WebGL or when the map is too slow.
