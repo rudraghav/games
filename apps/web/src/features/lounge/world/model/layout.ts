@@ -79,10 +79,10 @@ export interface Diwan {
   turn: number;
 }
 
-/** A place the magnet can seat or stand you on. */
+/** A place the magnet can seat or stand you on. A hearth seat is the fireplace's cushion. */
 export interface Anchor {
   id: string;
-  kind: 'seat' | 'diwan' | 'stand';
+  kind: 'seat' | 'diwan' | 'stand' | 'hearth';
   x: number;
   z: number;
   /** The direction you face there, in radians (atan2 of z, x). */
@@ -105,7 +105,20 @@ export interface Zone {
   runner: Rect;
   portal: { x: number; z: number; width: number; label: string };
   spawn: Point;
+  /**
+   * The fireplace nook (house-party B5), painted flat against the north wall facing into the
+   * room: its centre `x` along the wall and its painting's width (it is as tall as it is wide).
+   * The house cat's bed lies on the hearth between its two cushions.
+   */
+  nook: { x: number; width: number; bed: Point };
+  /** The jukebox (B6) against the east wall, facing west: its centre `z` and its size. */
+  jukebox: { z: number; width: number; height: number };
 }
+
+/** The fireplace painting's width, in world units: it fits between the two north diwans. */
+export const NOOK_WIDTH = 5.4;
+/** How far the hearth stands out from the north wall. */
+export const HEARTH_DEPTH = 1;
 
 /** A person's medallion, in world units across. */
 export const PERSON_DIAMETER = 1;
@@ -123,7 +136,7 @@ function spot(id: string, x: number, z: number, count: number): TableSpot {
 }
 
 /** The footprint a diwan blocks: the whole straight seat, or the two arms of a corner seat. */
-function diwanObstacles(diwan: Diwan): Obstacle[] {
+export function diwanObstacles(diwan: Diwan): Obstacle[] {
   const halfW = diwan.width / 2;
   const halfD = diwan.depth / 2;
   const flip = Math.abs(diwan.turn) > 1 ? -1 : 1;
@@ -227,20 +240,34 @@ function buildSalon(): Zone {
     });
   });
   diwans.forEach((diwan, index) => anchors.push(...diwanAnchors(diwan, index)));
+  // The fireplace nook between the two north diwans: its painted hearth cushions are two seats
+  // facing into the room, with the cat's bed between them. The fire lights this end of the
+  // room, so it has no lamp of its own.
+  const nook = { x: 0, width: NOOK_WIDTH, bed: { x: 0, z: -10.55 } };
+  [-1.6, 1.6].forEach((offset, index) =>
+    anchors.push({
+      id: `hearth:${index}`,
+      kind: 'hearth',
+      x: nook.x + offset,
+      z: -10.5,
+      facing: Math.PI / 2,
+      spot: null,
+    }),
+  );
+  const jukebox = { z: -4.6, width: 1.5, height: 2.25 };
   const lamps: Point[] = [
     { x: -17.3, z: -11.3 },
     { x: -17.3, z: 0.5 },
     { x: 17.3, z: 11.3 },
-    { x: 0, z: -11.2 },
     { x: 0, z: 11.2 },
   ];
   for (const lamp of lamps) props.push({ kind: 'lamp', x: lamp.x, z: lamp.z, size: 0.95, turn: 0 });
   props.push({ kind: 'dates', x: -6, z: -11.1, size: 0.7, turn: 0.3 });
   props.push({ kind: 'dates', x: 6, z: 11.1, size: 0.7, turn: 1.2 });
-  // Standing spots by the lamps and the doorway, for chatting without sitting.
+  // Standing spots by the lamps, the fire and the doorway, for chatting without sitting.
   const stands: Point[] = [
     { x: -16.2, z: 0.5 },
-    { x: 1.4, z: -9.6 },
+    { x: 2.95, z: -9.25 },
     { x: -1.4, z: 9.6 },
     { x: 16.4, z: -1.6 },
   ];
@@ -258,6 +285,9 @@ function buildSalon(): Zone {
     ...spots.map((entry): Obstacle => ({ kind: 'circle', x: entry.x, z: entry.z, r: TABLE_RADIUS })),
     ...diwans.flatMap(diwanObstacles),
     ...lamps.map((lamp): Obstacle => ({ kind: 'circle', x: lamp.x, z: lamp.z, r: 0.35 })),
+    // The hearth's slab, and the jukebox's cabinet against the east wall.
+    { kind: 'rect', rect: { minX: nook.x - 2.65, maxX: nook.x + 2.65, minZ: -12, maxZ: -12 + HEARTH_DEPTH } },
+    { kind: 'rect', rect: { minX: 17.3, maxX: 18, minZ: jukebox.z - 0.75, maxZ: jukebox.z + 0.75 } },
   ];
   return {
     id: 'salon',
@@ -273,6 +303,8 @@ function buildSalon(): Zone {
     runner: { minX: -18, minZ: -0.9, maxX: 18, maxZ: 1.9 },
     portal: { x: 18, z: 0.5, width: 3.6, label: 'The tarot tent, quiz hall and party pit open here later' },
     spawn: { x: 14.6, z: 0.5 },
+    nook,
+    jukebox,
   };
 }
 

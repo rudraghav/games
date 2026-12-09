@@ -243,9 +243,10 @@ test('a host seats a renamed Easy bot beside a friend, edits bots in the lobby a
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(room.code);
   await panel.getByRole('button', { name: 'Copy link', exact: true }).click();
   await expect(panel.getByRole('status').filter({ hasText: 'Link copied.' })).toBeVisible();
-  // The copied link is the short one, never the long invite token.
+  // The host copies the secret link (C11): it can't be guessed, so its preview shows the
+  // game, the host and the seats left. The short link stays on show for reading and typing.
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    `${origin}/r/${room.code}`,
+    `${origin}/join/${room.invite_token}`,
   );
   // Share appears only where the browser can open a share sheet.
   const canShare = await page.evaluate(() => typeof navigator.share === 'function');
@@ -646,7 +647,8 @@ test.describe('Lobby states from mocked responses', () => {
       {
         title: 'Friday game night',
         text: 'Join my Uno room, code 482 913',
-        url: `${new URL(baseURL!).origin}/r/482913`,
+        // The host shares the secret link, whose preview shows the card (C11).
+        url: `${new URL(baseURL!).origin}/join/A_private_invite_token_1234567890`,
       },
     ]);
     await expectTouchTargets(page, '.invite-panel');

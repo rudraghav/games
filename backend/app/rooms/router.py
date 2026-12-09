@@ -22,6 +22,7 @@ from app.rooms.schemas import (
     Countdown,
     CreateRoom,
     DriveBots,
+    InviteCard,
     JoinRoom,
     MeView,
     Move,
@@ -132,6 +133,13 @@ def quick_play(game_id: str, data: QuickPlay, actor: Actor, svc: Service) -> Roo
 @router.post("/rooms/join", response_model=RoomView)
 def join(data: JoinRoom, actor: Actor, svc: Service) -> RoomView:
     return svc.join(actor, data)
+
+
+@router.get("/invites/{token}/card", response_model=InviteCard)
+def invite_card(token: str, svc: Service) -> InviteCard:
+    """A secret invite link's preview card. Nobody signs in: only the web server asks, for a
+    chat app's link fetcher (the browser proxy does not pass this route on)."""
+    return svc.invite_card(token)
 
 
 @router.get("/rooms/lookup/{invite}", response_model=RoomLookup)

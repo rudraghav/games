@@ -395,7 +395,7 @@ describe('labels and the scene descriptor', () => {
       { id: 'me', name: 'Me', x: 14, z: 0, self: true },
       ...['Kofi', 'Nia', 'Ada'].map((name, index) => ({ id: name, name, x: seats[index].x, z: seats[index].z, self: false })),
       { id: 'far-away', name: 'Faraway', x: -16, z: 10, self: false },
-    ].map((person) => ({ ...person, avatar: 0, frame: null, seated: !person.self && person.id !== 'far-away', lean: 0, bob: 0, speaking: false }));
+    ].map((person) => ({ ...person, avatar: 0, frame: null, seated: !person.self && person.id !== 'far-away', lean: 0, bob: 0, speaking: false, held: null }));
     const taken = new Map(['Kofi', 'Nia', 'Ada'].map((id, index) => [seats[index].id, { id, anchor: seats[index].id, since: index }]));
     const input = { zone: salon, selfId: 'me', people, rooms: [uno], claims: taken, selectedId: null, hoverId: null, path: [] };
     const room = buildSceneSpec({ ...input, ppu: 50 });
@@ -420,7 +420,7 @@ describe('labels and the scene descriptor', () => {
 describe('presence', () => {
   it('sends at most 5 a second while moving, nothing while still, and once more on request', () => {
     const throttle = new PresenceThrottle();
-    const state = (x: number) => ({ x, z: 0, seat: null });
+    const state = (x: number) => ({ x, z: 0, seat: null, held: null });
     expect(throttle.offer(state(1), 0)).not.toBeNull();
     expect(throttle.offer(state(2), 100)).toBeNull();
     expect(throttle.offer(state(2), 200)).not.toBeNull();
@@ -431,7 +431,10 @@ describe('presence', () => {
     throttle.force();
     expect(throttle.offer(state(2), 60_100)?.x).toBe(2);
     expect(throttle.offer(state(2), 61_000)).toBeNull();
-    expect(throttle.offer({ x: 2, z: 0, seat: { anchor: 'seat:t1:0', since: 1 } }, 61_300)?.seat?.anchor).toBe('seat:t1:0');
+    expect(throttle.offer({ x: 2, z: 0, seat: { anchor: 'seat:t1:0', since: 1 }, held: null }, 61_300)?.seat?.anchor).toBe('seat:t1:0');
+    // Picking up a drink sends once, even standing still.
+    expect(throttle.offer({ x: 2, z: 0, seat: { anchor: 'seat:t1:0', since: 1 }, held: 'chai' }, 61_600)?.held).toBe('chai');
+    expect(throttle.offer({ x: 2, z: 0, seat: { anchor: 'seat:t1:0', since: 1 }, held: 'chai' }, 62_000)).toBeNull();
     // The local transport keeps a heartbeat (it costs nothing there).
     const local = new PresenceThrottle(undefined, 2000);
     expect(local.offer(state(1), 0)).not.toBeNull();

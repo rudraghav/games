@@ -41,6 +41,19 @@ the caller to a room.
 A solo table (Tarot, the wheel and reel games, Secret Santa) cannot be joined,
 so it is given an eight-character code from the start and takes no six-digit number.
 
+## Invite cards (9 December 2026, house-party C11)
+
+`GET /v1/invites/{token}/card` returns `{game_id, host_name, seats_left,
+seats_total, playing}` for a host's secret invite link, with nobody signed in.
+Only the web server calls it (the browser proxy does not pass it on), to draw
+the link preview a chat app shows for `/join/<token>`. It answers only for the
+long secret token (32 or more URL-safe characters, matched by its hash): a
+six-digit or eight-character code, a malformed, unknown or rotated token, a
+closed room and an 18+ room (`adult_room`) all get the same 404 "No preview
+for that link.", so the card tells a guesser nothing. Short links never have a
+card because a million codes can be scanned. Tests:
+`backend/tests/test_invite_cards_rooms.py` (in the multiplayer group).
+
 ## Ready by default (1 December 2026)
 
 Taking a seat is saying "I'm in": the host who creates a room, anyone who joins a free seat

@@ -209,6 +209,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/invites/{token}/card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Invite Card
+         * @description A secret invite link's preview card. Nobody signs in: only the web server asks, for a
+         *     chat app's link fetcher (the browser proxy does not pass this route on).
+         */
+        get: operations["invite_card_v1_invites__token__card_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rooms/lookup/{invite}": {
         parameters: {
             query?: never;
@@ -1714,6 +1735,25 @@ export interface components {
             capacity: number;
             /** Created At */
             created_at: number;
+        };
+        /**
+         * InviteCard
+         * @description What a host's secret invite link shows in a chat app's link preview (house-party C11).
+         *
+         *     Only the long link answers, never a room code (a million codes can be scanned), and never
+         *     for a closed or 18+ room: the web server draws the card from these and nothing else.
+         */
+        InviteCard: {
+            /** Game Id */
+            game_id: string;
+            /** Host Name */
+            host_name: string;
+            /** Seats Left */
+            seats_left: number;
+            /** Seats Total */
+            seats_total: number;
+            /** Playing */
+            playing: boolean;
         };
         /** JoinRoom */
         JoinRoom: {
@@ -3235,6 +3275,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoomView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    invite_card_v1_invites__token__card_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteCard"];
                 };
             };
             /** @description Validation Error */

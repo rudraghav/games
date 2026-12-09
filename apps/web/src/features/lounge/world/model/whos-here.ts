@@ -56,7 +56,7 @@ export function whosHere(people: readonly HereEntry[], self: { at: Point; spot: 
  * table they stand by, when they are not sitting.
  */
 export function placeLine(
-  seat: 'table' | 'diwan' | 'other' | null,
+  seat: 'table' | 'diwan' | 'hearth' | 'other' | null,
   room: { gameName: string; status: 'open' | 'playing'; seatsTaken: number; seatsTotal: number; result?: unknown } | null,
   near: { gameName: string } | null = null,
 ) {
@@ -68,6 +68,7 @@ export function placeLine(
   }
   if (seat === 'table') return 'At an empty table';
   if (seat === 'diwan') return 'On a diwan';
+  if (seat === 'hearth') return 'By the fire';
   if (seat) return 'Sitting';
   return near ? `Near ${near.gameName}` : 'Walking around';
 }

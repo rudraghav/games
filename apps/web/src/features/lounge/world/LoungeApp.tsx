@@ -5,27 +5,18 @@ import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
-  Coins,
-  Dices,
   DoorOpen,
   Hand,
-  Laugh,
   LayoutList,
   Map as MapIcon,
   Maximize,
   Minus,
-  Music,
-  PartyPopper,
   Plus,
   Send,
   Settings,
   Shuffle,
   Smile,
-  Spade,
-  Sparkles,
-  Wine,
   Zap,
-  type LucideIcon,
 } from 'lucide-react';
 import { loungeApi } from './lounge-api';
 import { games as catalogue } from '@games/api-client/catalog';
@@ -54,8 +45,9 @@ import {
   type ZoomLevel,
 } from './model/camera';
 import { ARRIVAL_MS, type Arrival } from './model/arrivals';
-import { QUICK_LINES, TRAY_EMOTES, clinkWith, clinksForYou, emoteOf, type Emote } from './model/emotes';
+import { QUICK_LINES, TRAY_EMOTES, clinkWith, clinksForYou, emoteOf } from './model/emotes';
 import { TOYS, TOY_REVEAL_MS, duelLine, duelResult, duelWith, toyCommand, toyPendingText } from './model/toys';
+import { DRINKS, holdingLine, type Drink } from './model/drinks';
 import { HapticTrigger, canVibrate, defaultSettings, readSettings, saveSettings, type HapticSettings } from './model/haptics';
 import { playSound, setSounds, useSoundsOn } from '@/shared/sound';
 import { nearestSpot, PERSON_DIAMETER, type Point } from './model/layout';
@@ -115,21 +107,11 @@ function typingInto(target: EventTarget | null) {
 }
 
 
-/** The emote tray's icons (the list itself is in `model/emotes.ts`). */
-const EMOTE_ICONS: Record<Emote['id'], LucideIcon> = {
-  wave: Hand,
-  cheer: PartyPopper,
-  laugh: Laugh,
-  clap: Sparkles,
-  dance: Music,
-  toast: Wine,
-  clink: Wine,
-};
-/** The toy row's icons (the list itself is in `model/toys.ts`). */
-const TOY_ICONS: Record<(typeof TOYS)[number]['command'], LucideIcon> = {
-  '/roll': Dices,
-  '/flip': Coins,
-  '/draw': Spade,
+/** The toy row's painted props, by command (the list itself is in `model/toys.ts`). */
+const TOY_PROPS: Record<(typeof TOYS)[number]['command'], 'roll' | 'flip' | 'draw'> = {
+  '/roll': 'roll',
+  '/flip': 'flip',
+  '/draw': 'draw',
 };
 /** The games a zone plays, as start choices, in catalogue order. */
 function startChoices(ids: readonly string[]) {
@@ -173,6 +155,8 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   // The stay in the salon outlives this page (a game joined from a table keeps you here).
   const [dock] = useState(() => openDock(ZONE, () => new LoungeWorld(undefined, { demo })));
   const world = dock.world;
+  // What you hold from the tray (B7); the world sends it with your presence.
+  const [held, setHeld] = useState<Drink | null>(() => world.held);
   useState(() => world.setYaw(yawFor(window.innerWidth, window.innerHeight)));
   const [registry] = useState(createOverlayRegistry);
   const [canMap] = useState(() => params.get('webgl') !== '0' && webglAvailable());
@@ -596,6 +580,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
           lean: body.lean,
           bob: body.bob,
           speaking: world.bubbles.has(person.id),
+          held: person.held,
         };
       }),
       rooms: world.rooms,
@@ -832,7 +817,10 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     const room = anchor?.spot ? world.roomAt(anchor.spot) : null;
     const at = peer?.track.latest;
     const near = !anchor && at ? nearestSpot(world.zone, at, 3.6) : null;
-    return placeLine(anchor ? (anchor.spot ? 'table' : anchor.kind === 'diwan' ? 'diwan' : 'other') : null, room, near ? world.roomAt(near.id) : null);
+    const seat = anchor ? (anchor.spot ? 'table' : anchor.kind === 'diwan' || anchor.kind === 'hearth' ? anchor.kind : 'other') : null;
+    const place = placeLine(seat, room, near ? world.roomAt(near.id) : null);
+    // What they hold, in words for the list and screen readers (the map shows it at their side).
+    return peer?.held ? `${place} · ${holdingLine(peer.held)}` : place;
   };
   const panelPerson = (id: string): PanelPerson | null => {
     const person = world.server.get(id) ?? (world.demo ? state.people.find((entry) => entry.id === id) : null);
@@ -1358,36 +1346,49 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
               aria-label="Reactions, toys and quick lines"
             >
               <div className="lounge-tray-emotes">
-                {TRAY_EMOTES.map((emote) => {
-                  const Icon = EMOTE_ICONS[emote.id];
-                  return (
-                    <button
-                      key={emote.id}
-                      type="button"
-                      className="lounge-tray-emote"
-                      onClick={() => void sayFromTray(emote.token)}
-                    >
-                      <Icon size={20} aria-hidden="true" />
-                      <span>{emote.label}</span>
-                    </button>
-                  );
-                })}
+                {TRAY_EMOTES.map((emote) => (
+                  <button
+                    key={emote.id}
+                    type="button"
+                    className="lounge-tray-emote"
+                    onClick={() => void sayFromTray(emote.token)}
+                  >
+                    <span className="lounge-sprite" data-badge={emote.id} aria-hidden="true" />
+                    <span>{emote.label}</span>
+                  </button>
+                ))}
               </div>
               <div className="lounge-tray-toys" role="group" aria-label="Play something">
-                {TOYS.map((toy) => {
-                  const Icon = TOY_ICONS[toy.command];
-                  return (
-                    <button
-                      key={toy.command}
-                      type="button"
-                      className="lounge-tray-emote"
-                      onClick={() => void sayFromTray(toy.command)}
-                    >
-                      <Icon size={20} aria-hidden="true" />
-                      <span>{toy.label}</span>
-                    </button>
-                  );
-                })}
+                {TOYS.map((toy) => (
+                  <button
+                    key={toy.command}
+                    type="button"
+                    className="lounge-tray-emote"
+                    onClick={() => void sayFromTray(toy.command)}
+                  >
+                    <span className="lounge-sprite" data-prop={TOY_PROPS[toy.command]} aria-hidden="true" />
+                    <span>{toy.label}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="lounge-tray-toys lounge-tray-drinks" role="group" aria-label="Something to hold">
+                {DRINKS.map((drink) => (
+                  <button
+                    key={drink.id}
+                    type="button"
+                    className="lounge-tray-emote"
+                    aria-pressed={held === drink.id}
+                    onClick={() => {
+                      // Tap what you hold to put it down.
+                      const next = held === drink.id ? null : drink.id;
+                      world.hold(next);
+                      setHeld(next);
+                    }}
+                  >
+                    <span className="lounge-sprite" data-drink={drink.id} aria-hidden="true" />
+                    <span>{drink.label}</span>
+                  </button>
+                ))}
               </div>
               <div className="lounge-tray-lines">
                 {QUICK_LINES.map((line) => (

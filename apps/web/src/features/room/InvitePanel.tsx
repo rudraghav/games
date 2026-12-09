@@ -7,7 +7,7 @@ import { gameById } from '@games/api-client/catalog';
 import { Button, Ticket } from '@games/ui';
 import { api } from '@/lib/session';
 import { keys } from '@/shared/query-keys';
-import { groupRoomCode, roomShareText, roomShortPath } from '@/shared/room-invite';
+import { groupRoomCode, roomJoinPath, roomShareText, roomShortPath } from '@/shared/room-invite';
 import { UsernameField } from '@/shared/UsernameField';
 import { InviteByUsername } from './InviteByUsername';
 
@@ -53,8 +53,11 @@ export function InvitePanel({
   const [status, setStatus] = useState('');
   const [choosing, setChoosing] = useState(false);
   const game = gameById(room.gameId);
+  // Everyone reads and types the short link. The host's Share and Copy link send the secret
+  // one instead: it can't be guessed, so its preview shows the game, the host and the seats
+  // left (house-party C11). Others share the short link, which previews only the site.
   const path = roomShortPath(room.code);
-  const link = `${origin}${path}`;
+  const link = `${origin}${host && room.inviteToken ? roomJoinPath(room.inviteToken) : path}`;
   const username = me.data?.profile?.username ?? null;
   async function copy(kind: 'link' | 'code') {
     try {

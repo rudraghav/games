@@ -1,7 +1,7 @@
 import { readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CUES, CueGuard, REPEAT_MS, SOUND_GAP_MS } from './sound-cues';
+import { CUES, CueGuard, MAX_WAIT_MS, REPEAT_MS, SOUND_GAP_MS } from './sound-cues';
 import { roomCues, type RoomMoment } from './sound-moments';
 import { onSoundChoice, setSounds, soundChoice, soundsOn } from './sound';
 
@@ -23,24 +23,35 @@ describe('the sound kit', () => {
 });
 
 describe('the sound guard', () => {
-  it('never lets two sounds land within 100 ms', () => {
+  it('never lets two sounds land within 100 ms: a burst of one plays once, another waits its turn', () => {
     const guard = new CueGuard();
-    expect(guard.take('deal', 1000)).toBe(1);
-    expect(guard.take('turn', 1000 + SOUND_GAP_MS - 1)).toBeNull();
-    expect(guard.take('turn', 1000 + SOUND_GAP_MS)).toBe(1);
+    expect(guard.take('go', 1000)).toEqual({ delay: 0, rate: 1 });
+    // The deal arrives with the countdown's last note: it plays, just after.
+    expect(guard.take('deal', 1000 + 10)).toEqual({ delay: SOUND_GAP_MS - 10, rate: 1 });
+    // The same cue again inside the gap is one burst: silent.
+    expect(guard.take('deal', 1000 + SOUND_GAP_MS + 50)).toBeNull();
+    expect(guard.take('turn', 1000 + 2 * SOUND_GAP_MS)).toEqual({ delay: 0, rate: 1 });
+  });
+
+  it('lets nothing wait so long that it plays late', () => {
+    const guard = new CueGuard();
+    const cues = ['tick', 'go', 'deal', 'turn', 'ready', 'join', 'arrive', 'sit', 'clink', 'cheer', 'win', 'lose'] as const;
+    const slots = cues.map((cue) => guard.take(cue, 0));
+    expect(slots.filter(Boolean).every((slot) => slot!.delay <= MAX_WAIT_MS)).toBe(true);
+    expect(slots.some((slot) => slot === null)).toBe(true);
   });
 
   it('steps repeats of one cue up and down a semitone, and starts again after a pause', () => {
     const guard = new CueGuard();
     const semitone = 2 ** (1 / 12);
-    const rates = [0, 200, 400, 600].map((at) => guard.take('cheer', at));
+    const rates = [0, 200, 400, 600].map((at) => guard.take('cheer', at)?.rate);
     expect(rates[0]).toBe(1);
     expect(rates[1]).toBeCloseTo(semitone, 6);
     expect(rates[2]).toBeCloseTo(1 / semitone, 6);
     expect(rates[3]).toBeCloseTo(semitone, 6);
-    expect(guard.take('cheer', 600 + REPEAT_MS)).toBe(1);
+    expect(guard.take('cheer', 600 + REPEAT_MS)?.rate).toBe(1);
     // Another cue is not a repeat.
-    expect(guard.take('clink', 600 + REPEAT_MS + 200)).toBe(1);
+    expect(guard.take('clink', 600 + REPEAT_MS + 200)?.rate).toBe(1);
   });
 });
 

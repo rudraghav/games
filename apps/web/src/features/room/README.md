@@ -219,8 +219,11 @@ choice, unknown games, every game's real watcher projection from
   "Copy link" and "Copy code" with a status line. All three are secondary
   buttons: the lobby's one filled button is "I’m ready" until you are ready,
   then "Start game" for the host once it can start (a disabled Start is never
-  filled). The copied link is `<origin>/r/<code>`; the long invite token is no
-  longer copied.
+  filled). The panel shows the short link `<origin>/r/<code>` for reading and
+  typing. The host's Share and "Copy link" send the secret link
+  `<origin>/join/<token>` instead (house-party C11, the owner's choice of 9
+  December): it can't be guessed, so its preview shows a card; everyone else
+  shares the short link, which previews only the site.
 - `InviteByUsername`: searchbox "Find a friend by username" (2+ characters,
   250ms debounce, `api.searchPlayers`), results with "Invite <name> (@username)",
   and the "Invited" list from `room.pendingInvites` with "Cancel invitation to
@@ -235,12 +238,25 @@ choice, unknown games, every game's real watcher projection from
   up at all. Otherwise it calls `passiveApi.lookup` once per page open (a ref
   guards React's development remount; there is no retry or refetch), then
   `router.replace(roomPath(...))` for a member or `Join` with the code filled
-  in. `/join/[token]` is unchanged. Solo tables have no invite panel, so nothing
-  here assumes their code is six digits.
+  in. Solo tables have no invite panel, so nothing here assumes their code is
+  six digits.
+- `/join/[token]` sets its link preview from `invite-card.tsx` (server only):
+  `generateMetadata` asks the backend's card (`GET /v1/invites/{token}/card`
+  through `fetchInviteCard` in `@games/api-client/invite-card`, which refuses
+  anything but a secret token) and, when there is one, gives Open Graph and
+  Twitter tags whose picture is `/join/<token>/card` on the host the chat app
+  asked for. That route draws the 1200 × 630 card with `ImageResponse` on
+  Codex's frame (`apps/web/assets/invite-card-frame.png`, reduced to 128
+  colours so the card stays about 280 KB): the game's name and players in the
+  turquoise inset over a glow in its catalogue colour, then "Join Mira for Uno"
+  (two lines at most; a host name over 16 characters is shortened first) and
+  the seats left, in Codex's measured cream (17:1) and warm cream (13:1). It
+  answers 404 for a link with no card and is cached for five minutes. The text
+  uses Next's bundled Geist until the brand fonts' files are added.
 - A Cancel the server refuses (a guest who did not send that invitation) shows
   the server's sentence and leaves the invitation listed.
 
-Unit coverage: `apps/web/src/tests/room-setup-invites.test.tsx`. Browser
+Unit coverage: `apps/web/src/tests/room-setup-invites.test.tsx` and `invite-card.test.tsx`. Browser
 coverage: `tests/browser/room-setup-invites.spec.ts` (two real multi-guest
 flows per device, plus mocked lobby states for sharing and search errors).
 

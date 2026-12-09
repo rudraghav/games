@@ -53,6 +53,7 @@ import {
   levelBlend,
   levelOf,
   safeCentreTarget,
+  screenAxes,
   tiltFor,
   zoomAround,
   type Insets,
@@ -63,6 +64,7 @@ import {
   TABLE_RADIUS,
   anchorAt,
   cushionColour,
+  diwanObstacles,
   propCell,
   spotAt,
   type Point,
@@ -75,6 +77,9 @@ import type { SceneSpec } from './model/scene-spec';
 import type { LoungeWorld } from './lounge-world';
 import { TableDressing } from './table-dressing';
 import { SalonWalls } from './salon-walls';
+import { SalonNook } from './salon-nook';
+import { catAt, type CatPaths, type CatPose } from './model/cat';
+import { DRINK_CELL } from './model/drinks';
 import { backWallMargin, type WallSide } from './model/walls';
 import { lampFlicker, localHour, moodAt, type Mood } from './model/room-life';
 import { STAND, lipPlacement, seatPose } from './model/sitting';
@@ -91,6 +96,10 @@ const TABLE_HEIGHT = 0.36;
 /** An instance hidden without changing the count: scaled to nothing. */
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 const DIWAN_HEIGHT = 0.42;
+/** The house cat's 128 px cell in world units: curled up, a little wider than a cushion. */
+const CAT_SIZE = 1.5;
+/** A held drink's 96 px cell in world units. */
+const DRINK_SIZE = 0.5;
 
 export type ScenePick =
   | { kind: 'person'; id: string }
@@ -264,14 +273,14 @@ function loadTexture(loader: TextureLoader, name: string) {
 /** Everything static: floor, walls, doorway, rugs, tables, diwans, cushions, props, lamps. */
 async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
   const loader = new TextureLoader();
-  const [floor, rug, runner, straight, corner, props, teak, clothCards, clothBoard, clothParty, cardsInPlay, wallNorth, wallSide, doorway, lightmap, steam] = await Promise.all(
+  const [floor, rug, runner, straight, corner, props, teak, clothCards, clothBoard, clothParty, cardsInPlay, wallNorth, wallSide, doorway, lightmap, steam, nookArt, fire, jukebox] = await Promise.all(
     [
       'floor-teak.webp', 'rug.webp', 'runner.webp', 'diwan-straight.webp', 'diwan-corner.webp', 'props-atlas.webp', 'teak-side.webp',
       'cloth-cards.webp', 'cloth-board.webp', 'cloth-party.webp', 'cards-in-play.webp', 'wall-north.webp', 'wall-side.webp', 'doorway-arch.webp',
-      'lightmap.webp', 'steam.webp',
+      'lightmap.webp', 'steam.webp', 'fireplace-nook.webp', 'fire.webp', 'jukebox.webp',
     ].map((name) => loadTexture(loader, name)),
   );
-  const textures = [floor, rug, runner, straight, corner, props, teak, clothCards, clothBoard, clothParty, cardsInPlay, wallNorth, wallSide, doorway, lightmap, steam];
+  const textures = [floor, rug, runner, straight, corner, props, teak, clothCards, clothBoard, clothParty, cardsInPlay, wallNorth, wallSide, doorway, lightmap, steam, nookArt, fire, jukebox];
   const anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   for (const texture of textures) texture.anisotropy = anisotropy;
   const { zone } = world;
@@ -354,7 +363,8 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
   });
 
   // Diwans: shallow boxes over their footprints, teak sides, the painted seat on top.
-  const rects = zone.obstacles.filter((obstacle) => obstacle.kind === 'rect');
+  // Only the diwans' footprints: the hearth and the jukebox are painted, with no box under them.
+  const rects = zone.diwans.flatMap(diwanObstacles).filter((obstacle) => obstacle.kind === 'rect');
   const box = keep(new BoxGeometry(1, 1, 1));
   const diwanBoxes = new InstancedMesh(box, keep(new MeshLambertMaterial({ color: new Color('#5b3a24'), map: teak })), rects.length);
   rects.forEach((obstacle, index) => {
@@ -427,6 +437,10 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
   spill.renderOrder = 3;
   room.add(spill);
 
+  // The fireplace nook at the north wall and the jukebox by the east door (house-party B5, B6).
+  const nook = new SalonNook(zone, { nook: nookArt, fire, jukebox, glow });
+  room.add(nook.group);
+
   // Lamps glow as sprites, not lights; each its own material, so each flickers on its own.
   const lamps = zone.lamps.map((lamp) => {
     const material = keep(new SpriteMaterial({ map: glow, color: new Color('#ffc978'), transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.55 }));
@@ -465,6 +479,7 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
     room,
     setNearSide: (near: WallSide) => walls.setNearSide(near),
     walls,
+    nook,
     lamps,
     shade,
     dressing,
@@ -473,6 +488,7 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
       for (const item of disposables) item.dispose();
       dressing.dispose();
       walls.dispose();
+      nook.dispose();
       for (const texture of textures) texture.dispose();
     },
   };
@@ -506,6 +522,14 @@ class SalonRenderer {
   /** Codex's painted cushion fronts, drawn over the lower edge of each sitter's circle. */
   private readonly lips: InstancedMesh;
   private readonly lipTexture: Texture;
+  /** The house cat (B5): one painted sprite, wherever the clock says it is. */
+  private readonly cat: InstancedMesh;
+  private readonly catTexture: Texture;
+  private readonly catPaths: CatPaths = new Map();
+  private catPose: CatPose | null = null;
+  /** What people hold from the tray (B7), drawn at their side. */
+  private readonly drinks: InstancedMesh;
+  private readonly drinksTexture: Texture;
   private readonly selfRing: Mesh;
   private readonly atlas = new AvatarAtlas();
   private readonly atlasTexture: CanvasTexture;
@@ -577,11 +601,15 @@ class SalonRenderer {
     this.selfRing.scale.set(1.2, 1.2, 1);
     this.lipTexture = new TextureLoader().load(`${ART}/cushion-lips.webp`);
     this.lips = new InstancedMesh(atlasGeometry(ATLAS_CELLS), atlasMaterial(this.lipTexture, 4, 1, true), ATLAS_CELLS);
-    for (const mesh of [this.people, this.bases, this.shadows, this.dots, this.dotRims, this.rings, this.pathDots, this.lips]) {
+    this.catTexture = new TextureLoader().load(`${ART}/cat.webp`);
+    this.cat = new InstancedMesh(atlasGeometry(1), atlasMaterial(this.catTexture, 3, 2, true), 1);
+    this.drinksTexture = new TextureLoader().load(`${ART}/drinks.webp`);
+    this.drinks = new InstancedMesh(atlasGeometry(ATLAS_CELLS), atlasMaterial(this.drinksTexture, 4, 1, true), ATLAS_CELLS);
+    for (const mesh of [this.people, this.bases, this.shadows, this.dots, this.dotRims, this.rings, this.pathDots, this.lips, this.cat, this.drinks]) {
       mesh.frustumCulled = false;
       mesh.count = 0;
     }
-    this.scene.add(this.lips);
+    this.scene.add(this.lips, this.cat, this.drinks);
     this.shadows.renderOrder = 4;
     this.rings.renderOrder = 5;
     this.pathDots.renderOrder = 5;
@@ -718,6 +746,11 @@ class SalonRenderer {
       stats.circles = this.circles;
       // How many sitters show a cushion front, and how many circles stand on a stand.
       stats.cushionFronts = this.lips.count;
+      stats.cat = this.catPose;
+      // Where the cat is at any moment, for checks (pure: the clock and the room).
+      stats.catAt ??= (time: number) =>
+        catAt(time, this.props.world.zone, this.props.world.grid, { reducedMotion: false, occupied: new Set(), paths: new Map() });
+      stats.drinksHeld = this.drinks.count;
       stats.insets = this.props.controls.insets.current;
       stats.project ??= (x: number, y: number, z: number) => this.project(x, y, z);
     }
@@ -738,6 +771,7 @@ class SalonRenderer {
     const spec = this.props.spec();
     this.lastSpec = spec;
     this.drawPeople(spec, now);
+    this.drawCat(spec);
     this.drawAnchors(spec, now);
     this.room?.dressing.update(spec.tables, now, reducedMotion);
     if (this.room) {
@@ -748,6 +782,7 @@ class SalonRenderer {
       }
       this.room.walls.update(now, reducedMotion);
       this.room.dressing.steam(now, reducedMotion, spec.level !== 'far');
+      this.room.nook.update(now, reducedMotion, this.mood.lamps);
       this.light(now, reducedMotion);
     }
     this.drawPath(spec, now);
@@ -797,6 +832,40 @@ class SalonRenderer {
     return cell;
   }
 
+  /**
+   * The house cat where the clock puts it (`model/cat.ts`): asleep on a cushion or in its bed,
+   * or walking, facing the way it goes on screen. Leans back like the circles; hidden far out.
+   */
+  private drawCat(spec: SceneSpec) {
+    const { world, reducedMotion } = this.props;
+    const far = reducedMotion ? (spec.level === 'far' ? 0 : 1) : spec.blend.room;
+    const occupied = new Set(spec.anchors.filter((entry) => entry.taken).map((entry) => entry.anchor.id));
+    const cat = catAt(Date.now(), world.zone, world.grid, { reducedMotion, occupied, paths: this.catPaths });
+    this.catPose = cat;
+    const yaw = this.props.controls.yaw.current;
+    const { right } = screenAxes(yaw);
+    // Codex painted it walking right; going left on screen, it is mirrored about its pin.
+    const facing = cat.mode === 'walk' && cat.dx * right.x + cat.dz * right.z < 0 ? -1 : 1;
+    // Its pin is 8 px above the lower edge of its 128 px cell; on a table's cushion it lies on top.
+    const rise = CAT_SIZE / 2 - (8 / 128) * CAT_SIZE;
+    const floor = cat.mode === 'sleep' && cat.spot.startsWith('seat:') ? 0.16 : 0.01;
+    helper.position.set(
+      cat.x - Math.sin(yaw) * rise * Math.sin(MEDALLION_LEAN),
+      floor + rise * Math.cos(MEDALLION_LEAN),
+      cat.z - Math.cos(yaw) * rise * Math.sin(MEDALLION_LEAN),
+    );
+    helper.rotation.set(-MEDALLION_LEAN, yaw, 0, 'YXZ');
+    helper.scale.set(CAT_SIZE * facing, CAT_SIZE, 1);
+    helper.updateMatrix();
+    this.cat.setMatrixAt(0, helper.matrix);
+    ((this.cat.geometry.getAttribute('cell') as InstancedBufferAttribute).array as Float32Array)[0] = cat.frame;
+    ((this.cat.geometry.getAttribute('fade') as InstancedBufferAttribute).array as Float32Array)[0] = far;
+    this.cat.count = far > 0.02 ? 1 : 0;
+    this.cat.instanceMatrix.needsUpdate = true;
+    this.cat.geometry.getAttribute('cell').needsUpdate = true;
+    this.cat.geometry.getAttribute('fade').needsUpdate = true;
+  }
+
   private drawPeople(spec: SceneSpec, now: number) {
     const { reducedMotion } = this.props;
     const far = reducedMotion ? (spec.level === 'far' ? 0 : 1) : spec.blend.room;
@@ -805,10 +874,13 @@ class SalonRenderer {
     const fadeArray = (this.people.geometry.getAttribute('fade') as InstancedBufferAttribute).array as Float32Array;
     const lipCells = (this.lips.geometry.getAttribute('cell') as InstancedBufferAttribute).array as Float32Array;
     const lipFades = (this.lips.geometry.getAttribute('fade') as InstancedBufferAttribute).array as Float32Array;
+    const drinkCells = (this.drinks.geometry.getAttribute('cell') as InstancedBufferAttribute).array as Float32Array;
+    const drinkFades = (this.drinks.geometry.getAttribute('fade') as InstancedBufferAttribute).array as Float32Array;
     const seen = new Set<string>();
     let count = 0;
     let dots = 0;
     let lips = 0;
+    let drinks = 0;
     this.order = [];
     for (const person of spec.people) {
       seen.add(person.id);
@@ -855,6 +927,24 @@ class SalonRenderer {
         lipFades[lips] = far;
         lips += 1;
       }
+      // Something from the tray in hand (B7): at the circle's right, a little low, leaning back
+      // like the circle and just in front of it.
+      if (person.held && !person.clustered) {
+        const { right, down } = screenAxes(yaw);
+        const size = DRINK_SIZE * closeScale;
+        helper.position.set(
+          person.x + pose.shift.x + right.x * 0.62 + down.x * 0.08,
+          lift - 0.2,
+          person.z + pose.shift.z + right.z * 0.62 + down.z * 0.08,
+        );
+        helper.rotation.set(-MEDALLION_LEAN, yaw, 0, 'YXZ');
+        helper.scale.set(size, size, 1);
+        helper.updateMatrix();
+        this.drinks.setMatrixAt(drinks, helper.matrix);
+        drinkCells[drinks] = DRINK_CELL[person.held];
+        drinkFades[drinks] = far;
+        drinks += 1;
+      }
       placeFlat(this.shadows, count, person.x, 0.014, person.z + 0.05, 1.1, 0.9, 0);
       if (far < 1 && !person.clustered) {
         // A light disc with a dark rim: the reverse of a cushion (dark, saturated), so people
@@ -877,6 +967,10 @@ class SalonRenderer {
     this.lips.instanceMatrix.needsUpdate = true;
     this.lips.geometry.getAttribute('cell').needsUpdate = true;
     this.lips.geometry.getAttribute('fade').needsUpdate = true;
+    this.drinks.count = far > 0.02 ? drinks : 0;
+    this.drinks.instanceMatrix.needsUpdate = true;
+    this.drinks.geometry.getAttribute('cell').needsUpdate = true;
+    this.drinks.geometry.getAttribute('fade').needsUpdate = true;
     this.shadows.count = count;
     this.dots.count = dots;
     this.dotRims.count = dots;
@@ -1108,6 +1202,12 @@ class SalonRenderer {
         if (toy) element.setAttribute('data-toy', toy);
         else element.removeAttribute('data-toy');
       }
+      // The painted coin shows the side it landed on once the result is revealed.
+      const face = bubble?.toy?.kind === 'flip' ? bubble.toy.side : null;
+      if (show && (element.getAttribute('data-toy-face') ?? null) !== face) {
+        if (face) element.setAttribute('data-toy-face', face);
+        else element.removeAttribute('data-toy-face');
+      }
       write(`bubble:${id}`, element, bubbleX, at ? at.y + (element.offsetHeight || 40) / 2 : (place?.top ?? 0) - 10, show, 300, 'bottom');
     }
     overlay.clusters.forEach((element, index) => {
@@ -1216,7 +1316,7 @@ class SalonRenderer {
     this.resizeObserver.disconnect();
     this.room?.dispose();
     if (this.scene.background instanceof CanvasTexture) this.scene.background.dispose();
-    for (const mesh of [this.people, this.bases, this.shadows, this.dots, this.dotRims, this.rings, this.pathDots, this.selfRing, this.lips]) {
+    for (const mesh of [this.people, this.bases, this.shadows, this.dots, this.dotRims, this.rings, this.pathDots, this.selfRing, this.lips, this.cat, this.drinks]) {
       mesh.geometry.dispose();
       const material = mesh.material as Material & { map?: Texture | null };
       material.map?.dispose();
@@ -1224,6 +1324,8 @@ class SalonRenderer {
     }
     this.atlasTexture.dispose();
     this.lipTexture.dispose();
+    this.catTexture.dispose();
+    this.drinksTexture.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }

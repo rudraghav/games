@@ -46,6 +46,15 @@ export function roomShortPath(code: string) {
   return `/r/${encodeURIComponent(code)}`;
 }
 
+/**
+ * The host's secret invite link: `<origin>/join/<token>`. It can't be guessed, so its link
+ * preview shows the game, the host and the seats left (house-party C11); the short link never
+ * does, since six digits can be scanned.
+ */
+export function roomJoinPath(token: string) {
+  return `/join/${encodeURIComponent(token)}`;
+}
+
 /** What a friend reads in a shared message. */
 export function roomShareText(gameName: string, code: string) {
   return `Join my ${gameName} room, code ${groupRoomCode(code)}`;

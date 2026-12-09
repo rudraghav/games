@@ -1,6 +1,7 @@
 import type { LoungePerson } from '@games/api-client/lounge-access';
 import { EMOTE_MS, emoteOf, type Emote } from './model/emotes';
 import { TOY_MS, toyOf, toyText, type Toy } from './model/toys';
+import type { Drink } from './model/drinks';
 import { anchorAt, PERSON_DIAMETER, salon, type Point, type Zone } from './model/layout';
 import { buildGrid, findPath, resolveMove, type NavGrid } from './model/navigation';
 import {
@@ -54,12 +55,15 @@ export interface Person {
   z: number;
   velocity: Point;
   seated: boolean;
+  /** What they hold from the tray (B7), if anything. */
+  held: Drink | null;
   kind: 'self' | 'remote' | 'demo';
 }
 
 interface Peer {
   track: RemoteTrack;
   seat: PresenceState['seat'];
+  held: Drink | null;
   lastSeen: number;
   accepted: { x: number; z: number; at: number } | null;
 }
@@ -109,6 +113,8 @@ export class LoungeWorld {
   demo: Simulation | null = null;
   /** Bumped whenever something the list view or panels show has changed. */
   version = 0;
+  /** What you hold from the tray (B7), sent with your presence. */
+  held: Drink | null = null;
   private carry = 0;
   private chipSpot: string | null = null;
   private readonly listeners = new Set<(event: WorldEvent, key: string) => void>();
@@ -201,12 +207,17 @@ export class LoungeWorld {
     if (userId === this.selfId) return;
     let peer = this.peers.get(userId);
     if (!peer) {
-      peer = { track: new RemoteTrack(), seat: null, lastSeen: now, accepted: null };
+      peer = { track: new RemoteTrack(), seat: null, held: null, lastSeen: now, accepted: null };
       this.peers.set(userId, peer);
       this.presenceKeys.add(userId);
       this.version += 1;
     }
     peer.lastSeen = now;
+    // What they hold changes with or without a believable position.
+    if (peer.held !== state.held) {
+      peer.held = state.held;
+      this.version += 1;
+    }
     const at = admitPosition(this.zone.bounds, peer.accepted, state, now);
     if (!at) return;
     peer.accepted = { ...at, at: now };
@@ -234,7 +245,15 @@ export class LoungeWorld {
       x: this.position.x,
       z: this.position.z,
       seat: anchor ? { anchor, since: this.magnet.since } : null,
+      held: this.held,
     };
+  }
+
+  /** Pick something up from the tray, or put it down (null). Others see it with your presence. */
+  hold(drink: Drink | null) {
+    if (this.held === drink) return;
+    this.held = drink;
+    this.version += 1;
   }
 
   /** Claims on anchors: other people's (shown ones only) and yours, the race decided. */
@@ -530,6 +549,7 @@ export class LoungeWorld {
         z: this.position.z,
         velocity: this.motion.velocity,
         seated: this.magnet.mode === 'seated',
+        held: this.held,
         kind: 'self',
       },
     ];
@@ -545,6 +565,7 @@ export class LoungeWorld {
         z: at.z,
         velocity: peer.track.velocity(now),
         seated: Boolean(peer.seat),
+        held: peer.held,
         kind: 'remote',
       });
     }
@@ -560,6 +581,7 @@ export class LoungeWorld {
           z: walker.z,
           velocity: { x: 0, z: 0 },
           seated: walker.state === 'sitting',
+          held: null,
           kind: 'demo',
         });
       }

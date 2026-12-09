@@ -1,4 +1,5 @@
 import type { Point, Rect } from './layout';
+import { isDrink, type Drink } from './drinks';
 
 /**
  * Presence in a zone instance: who is here and where they stand. Positions are ephemeral:
@@ -16,6 +17,8 @@ export interface PresenceState {
   z: number;
   /** The anchor this person sits or stands on, with when they took it (their own clock). */
   seat: { anchor: string; since: number } | null;
+  /** What they hold from the tray (house-party B7): sent once when it changes. */
+  held: Drink | null;
 }
 
 export interface ChatEvent {
@@ -94,13 +97,15 @@ export class PresenceThrottle {
       !this.last ||
       Math.abs(state.x - this.last.x) > this.epsilon ||
       Math.abs(state.z - this.last.z) > this.epsilon ||
-      state.seat?.anchor !== this.last.seat?.anchor;
+      state.seat?.anchor !== this.last.seat?.anchor ||
+      state.held !== this.last.held;
     if (!changed && (this.heartbeatMs === null || elapsed < this.heartbeatMs)) return null;
     this.forced = false;
     this.last = {
       x: roundPosition(state.x),
       z: roundPosition(state.z),
       seat: state.seat ? { ...state.seat } : null,
+      held: state.held,
     };
     this.lastAt = now;
     return this.last;
@@ -181,7 +186,7 @@ export function withinEarshot(a: Point, b: Point, radius = EARSHOT) {
   return (a.x - b.x) ** 2 + (a.z - b.z) ** 2 <= radius * radius;
 }
 
-const anchorId = /^(?:seat:t\d{1,2}:\d{1,2}|diwan:\d{1,2}:\d|stand:\d{1,2})$/;
+const anchorId = /^(?:seat:t\d{1,2}:\d{1,2}|diwan:\d{1,2}:\d|stand:\d{1,2}|hearth:\d)$/;
 
 /** A state message from the wire, or null when it is not well formed. */
 export function parseState(data: unknown): PresenceState | null {
@@ -199,5 +204,6 @@ export function parseState(data: unknown): PresenceState | null {
     Number.isFinite(seat.since)
       ? { anchor: seat.anchor, since: seat.since }
       : null;
-  return { x: message.x, z: message.z, seat: parsedSeat };
+  // Only a drink the tray offers; anything else reads as empty hands.
+  return { x: message.x, z: message.z, seat: parsedSeat, held: isDrink(message.held) ? message.held : null };
 }

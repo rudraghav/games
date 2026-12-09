@@ -348,6 +348,30 @@ bundle; the home page and the room only carry an entry link from `shared/lounge-
 - **Game sounds:** the lounge's settings switch is now **Game sounds**, the site-wide choice in
   `shared/sound.ts` (see the room README). Here they mark sitting down, each arrival card, a
   clink and each toy result near you, as the result pops in.
+- **Codex's wave B art (9 December 2026,** files in `apps/web/public/lounge/` copied unchanged
+  after checking Codex's hashes; placements from its JSON sidecars):
+  - Emote badges, toy props and drinks are cut from their sheets in CSS (`.lounge-sprite`, one
+    rule driven by `--atlas`, `--col` and `--row`): the tray's buttons, and each reaction or toy
+    bubble's picture (`data-emote`, `data-toy`; the coin's `data-toy-face` shows heads or tails
+    once revealed, the card its back, then its face). The open tray sits above the map's labels.
+  - The fireplace nook (`salon-nook.ts`, B5) stands at the north wall between the diwans, where
+    the north lamp was: the wide screen's far wall, as the doorway is the turned phone's. Its
+    painted firebox is empty and the fire burns in it (`fire.webp`, four poses at 125 ms; the
+    first, held, under reduced motion), with a glow flat on the painting and a warm pool on the
+    floor that waver like the lamps. Its two cushions are `hearth:0` and `hearth:1` (anchor kind
+    `hearth`: low and soft like a diwan; "By the fire" in Who's here). The hearth and the
+    jukebox are obstacles; only diwans get teak boxes.
+  - The house cat (`model/cat.ts`, drawn in `SalonScene`): each 80-second cycle a walk and a nap,
+    the nap spot from the cycle's number (north and south of the runner by turns, its bed on the
+    hearth every third north nap), the path from `findPath`. It comes from the clock alone, so
+    every browser shows it in the same place with no messages; a cushion someone sits on sends
+    it to its bed; under reduced motion it only sleeps, in its bed. `__lounge.cat` and
+    `__lounge.catAt(time)` are for checks.
+  - The jukebox (B6) stands against the east wall by the door, unlit until there is music.
+  - Drinks (`model/drinks.ts`, B7): the tray's "Something to hold" row (chai, coffee, a soda, a
+    sweet; tap the one you hold to put it down). What you hold travels in your presence
+    (`held`, checked against the four on arrival, one send when it changes), is drawn at your
+    circle's right (`__lounge.drinksHeld`) and reads "Holding a chai" in Who's here.
 - `media-transport.ts`: the voice and video seam for the LiveKit phase (a stub).
 
 Browser checks: `tests/browser/lounge.spec.ts` (two or more people, the local transport

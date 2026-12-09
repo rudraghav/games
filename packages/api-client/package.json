@@ -11,7 +11,8 @@
     "./lounge-access": "./src/lounge.ts",
     "./wire": "./src/generated/schema.d.ts",
     "./characters": "./src/tarot-characters.ts",
-    "./card-guide": "./src/tarot-card-guide.ts"
+    "./card-guide": "./src/tarot-card-guide.ts",
+    "./invite-card": "./src/invite-card.ts"
   },
   "scripts": {
     "type-check": "tsc --noEmit"

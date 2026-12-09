@@ -70,7 +70,7 @@ Code: `apps/web/src/features/lounge/world/` (see its README section). Route `app
 | Walking | 3.2 units a second; acceleration 11, deceleration 16; turn damping 10; lean up to 6°, a 0.06-unit bob; personal space 1.1 units |
 | Seats (magnet) | capture within 1.2 units below 1.1 units a second; pull closes the gap at rate 7; release after 150 ms of input over 0.35 pushing away; release radius 1.7, and the anchor just left can't recapture until you are past it |
 | Pass-by pull | toward an open seat at a listed table within 1.9 units, while walking 0.3–2.2 units a second, at most 0.28 of full input |
-| Anchors | every cushion (31 at six tables), three spots on each straight diwan and two on each corner one, four standing spots |
+| Anchors | every cushion (31 at six tables), three spots on each straight diwan and two on each corner one, the fireplace's two hearth cushions ("By the fire"), four standing spots (one by the fire) |
 | Claims | the earlier `since` (Unix ms) keeps a seat, ties by id; the loser slides to the nearest free seat at the same table. Walking to a cushion that someone else takes (on the way, or within 1.5 s of arriving) leads to the nearest free cushion at that table instead |
 | Joystick | appears under the thumb on press-and-drag; 104px base, 48px knob, 12% dead zone |
 | Look-ahead | up to 1.4 units in the walking direction, eased back when you stop; none under reduced motion |

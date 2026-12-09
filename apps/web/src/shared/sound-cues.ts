@@ -48,22 +48,38 @@ export const SOUND_GAP_MS = 100;
 export const REPEAT_MS = 1500;
 const SEMITONE = 2 ** (1 / 12);
 
+/** The longest a cue waits for its turn; past this it is stale and stays silent. */
+export const MAX_WAIT_MS = 1000;
+
+/** When a cue plays (milliseconds from now) and at what pitch. */
+export interface CueSlot {
+  delay: number;
+  rate: number;
+}
+
 /**
- * Decides whether a cue may play now and at what pitch. A cue within `SOUND_GAP_MS` of the
- * last sound is dropped; repeats of one cue step up and down a semitone in turn
- * (as written, up, down, up…), so ten cheers never sound like one cheer ten times.
+ * Decides when a cue plays and at what pitch. No two sounds land within `SOUND_GAP_MS`: the
+ * same cue again that soon is one burst and stays silent, while a different cue waits for the
+ * gap (the countdown's rising "go" and the deal can arrive together; both play, in turn).
+ * Repeats of one cue step up and down a semitone in turn (as written, up, down, up…), so ten
+ * cheers never sound like one cheer ten times.
  */
 export class CueGuard {
   private last = Number.NEGATIVE_INFINITY;
+  private lastCue: Cue | null = null;
   private readonly recent = new Map<Cue, { at: number; count: number }>();
 
-  /** The playback rate for this cue now, or null when it should stay silent. */
-  take(cue: Cue, now: number): number | null {
-    if (now - this.last < SOUND_GAP_MS) return null;
-    this.last = now;
+  /** When and at what pitch this cue plays, or null when it should stay silent. */
+  take(cue: Cue, now: number): CueSlot | null {
+    const soonest = this.last + SOUND_GAP_MS;
+    if (now < soonest && cue === this.lastCue) return null;
+    const at = Math.max(now, soonest);
+    if (at - now > MAX_WAIT_MS) return null;
+    this.last = at;
+    this.lastCue = cue;
     const previous = this.recent.get(cue);
-    const count = previous && now - previous.at < REPEAT_MS ? previous.count + 1 : 0;
-    this.recent.set(cue, { at: now, count });
-    return count === 0 ? 1 : count % 2 ? SEMITONE : 1 / SEMITONE;
+    const count = previous && at - previous.at < REPEAT_MS ? previous.count + 1 : 0;
+    this.recent.set(cue, { at, count });
+    return { delay: at - now, rate: count === 0 ? 1 : count % 2 ? SEMITONE : 1 / SEMITONE };
   }
 }

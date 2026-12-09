@@ -1,3 +1,4 @@
+import type { Drink } from './drinks';
 import type { Anchor, Point, TableSpot, Zone } from './layout';
 import { levelBlend, levelOf, type ZoomLevel } from './camera';
 import type { Claim } from './magnet';
@@ -21,6 +22,8 @@ export interface SpecPerson {
   lean: number;
   bob: number;
   speaking: boolean;
+  /** What they hold from the tray (B7), drawn at their side. */
+  held: Drink | null;
   /** At far zoom: hidden inside a cluster bubble. */
   clustered: boolean;
 }

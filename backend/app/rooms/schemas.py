@@ -293,6 +293,20 @@ class SantaReveal(BaseModel):
     recipient_name: str
 
 
+class InviteCard(BaseModel):
+    """What a host's secret invite link shows in a chat app's link preview (house-party C11).
+
+    Only the long link answers, never a room code (a million codes can be scanned), and never
+    for a closed or 18+ room: the web server draws the card from these and nothing else.
+    """
+
+    game_id: str
+    host_name: str
+    seats_left: int
+    seats_total: int
+    playing: bool
+
+
 class RoomLookup(BaseModel):
     """Where a room code or invite leads for a player who is already in that room."""
 

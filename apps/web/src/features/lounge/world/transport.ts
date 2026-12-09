@@ -45,7 +45,7 @@ type LocalWire =
 export class BroadcastPresence implements PresenceChannel {
   private channel: BroadcastChannel | null = null;
   private self = '';
-  private state: PresenceState = { x: 0, z: 0, seat: null };
+  private state: PresenceState = { x: 0, z: 0, seat: null, held: null };
   // Local delivery is free: keep a heartbeat so a crashed tab still times out.
   private readonly throttle = new PresenceThrottle(undefined, 2000);
   private readonly listeners = new Listeners();

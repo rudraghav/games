@@ -744,6 +744,46 @@
         }
       }
     },
+    "/v1/invites/{token}/card": {
+      "get": {
+        "summary": "Invite Card",
+        "description": "A secret invite link's preview card. Nobody signs in: only the web server asks, for a\nchat app's link fetcher (the browser proxy does not pass this route on).",
+        "operationId": "invite_card_v1_invites__token__card_get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteCard"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/rooms/lookup/{invite}": {
       "get": {
         "summary": "Lookup",
@@ -5501,6 +5541,40 @@
         ],
         "title": "InvitationView",
         "description": "An invitation waiting for the signed-in player."
+      },
+      "InviteCard": {
+        "properties": {
+          "game_id": {
+            "type": "string",
+            "title": "Game Id"
+          },
+          "host_name": {
+            "type": "string",
+            "title": "Host Name"
+          },
+          "seats_left": {
+            "type": "integer",
+            "title": "Seats Left"
+          },
+          "seats_total": {
+            "type": "integer",
+            "title": "Seats Total"
+          },
+          "playing": {
+            "type": "boolean",
+            "title": "Playing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "game_id",
+          "host_name",
+          "seats_left",
+          "seats_total",
+          "playing"
+        ],
+        "title": "InviteCard",
+        "description": "What a host's secret invite link shows in a chat app's link preview (house-party C11).\n\nOnly the long link answers, never a room code (a million codes can be scanned), and never\nfor a closed or 18+ room: the web server draws the card from these and nothing else."
       },
       "JoinRoom": {
         "properties": {

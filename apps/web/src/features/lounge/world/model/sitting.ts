@@ -52,7 +52,8 @@ export function seatPose(zone: Zone, point: { x: number; z: number; seated: bool
   if (!point.seated) return standing;
   const anchor = anchorAt(zone, point, 0.3);
   if (!anchor || anchor.kind === 'stand') return standing;
-  if (anchor.kind === 'diwan') return { ...standing, sitting: 'diwan', bottom: 0.02, stand: false };
+  // A diwan or the hearth's cushion: low and soft, with no stand and no table to lean to.
+  if (anchor.kind === 'diwan' || anchor.kind === 'hearth') return { ...standing, sitting: 'diwan', bottom: 0.02, stand: false };
   const table = zone.spots.find((spot) => spot.id === anchor.spot);
   const cushion = zone.props.find((prop) => prop.kind.startsWith('cushion') && Math.hypot(prop.x - anchor.x, prop.z - anchor.z) < 0.05);
   let shift = { x: 0, z: 0 };

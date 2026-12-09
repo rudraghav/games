@@ -36,7 +36,7 @@ export interface WallTextures {
 }
 
 /** A painted cell, as a texture window: its crop inside the file, which keeps a 4 px gutter. */
-function crop(texture: Texture, file: { width: number; height: number }, cell: { x: number; y: number; w: number; h: number }) {
+export function crop(texture: Texture, file: { width: number; height: number }, cell: { x: number; y: number; w: number; h: number }) {
   texture.offset.set(cell.x / file.width, 1 - (cell.y + cell.h) / file.height);
   texture.repeat.set(cell.w / file.width, cell.h / file.height);
   return texture;

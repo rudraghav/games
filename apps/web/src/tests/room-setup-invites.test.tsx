@@ -17,6 +17,7 @@ import {
   formatInviteInput,
   groupRoomCode,
   roomInvite,
+  roomJoinPath,
   roomShareText,
   roomShortPath,
 } from '@/shared/room-invite';
@@ -212,6 +213,10 @@ describe('Room setup, bot levels and invitations', () => {
     );
     expect(roomShortPath('482913')).toBe('/r/482913');
     expect(roomShareText('Uno', '482913')).toBe('Join my Uno room, code 482 913');
+    // The host's secret link (C11): the one whose preview shows a card.
+    expect(roomJoinPath('A_private_invite_token_1234567890')).toBe('/join/A_private_invite_token_1234567890');
+    // Browsers never reach the card itself: only the web server reads it from the backend.
+    expect(isBackendRoute('v1/invites/A_private_invite_token_1234567890/card', 'GET')).toBe(false);
   });
 
   it('builds the create request: plain friends, all bots, and a mixed table with a renamed Easy bot', () => {

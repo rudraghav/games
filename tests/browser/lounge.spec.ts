@@ -524,6 +524,63 @@ test('a listed room appears with its seat count; sitting is magnetic and never j
   await close(host, visitor);
 });
 
+test('wave B: the painted tray, a drink others see, the fire’s hearth seats, and one house cat for everyone', async ({ browser }) => {
+  const ada = await person(browser, 'Ada');
+  const ben = await person(browser, 'Ben');
+  await bridge([ada, ben]);
+  await enter(ada);
+  await enter(ben);
+  // Codex's painted badges, toy props and drinks, each cut from its sheet.
+  await ada.page.locator('[aria-controls="lounge-tray"]').click();
+  const tray = ada.page.locator('#lounge-tray');
+  await expect(tray.locator('.lounge-sprite')).toHaveCount(6 + 3 + 4);
+  const sheet = (selector: string) => tray.locator(selector).evaluate((element) => getComputedStyle(element).backgroundImage);
+  expect(await sheet('[data-badge="wave"]')).toContain('emote-badges.webp');
+  expect(await sheet('[data-prop="flip"]')).toContain('toy-props.webp');
+  expect(await sheet('[data-drink="chai"]')).toContain('drinks.webp');
+  // A chai in hand: Ben's salon draws it at Ada's side and says so in words; one tap puts it down.
+  const chai = tray.getByRole('button', { name: 'Chai' });
+  await chai.click();
+  await expect(chai).toHaveAttribute('aria-pressed', 'true');
+  const held = () => world<string | null>(ben, `lounge.world.peers.get(${JSON.stringify(ada.id)})?.held ?? null`);
+  await expect.poll(held, { timeout: 15000 }).toBe('chai');
+  await expect.poll(() => world<number>(ben, 'lounge.drinksHeld')).toBe(1);
+  await ben.page.getByRole('button', { name: /2 here/ }).click();
+  const here = ben.page.getByRole('dialog', { name: 'Who’s here' });
+  await expect(here.getByText(/Holding a chai/)).toBeVisible();
+  await here.getByRole('button', { name: 'Close' }).click();
+  await chai.click();
+  await expect(chai).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(held, { timeout: 15000 }).toBeNull();
+  await ada.page.keyboard.press('Escape');
+  // The fireplace's cushion seats Ada low, with no stand; Ben reads it as "By the fire".
+  const hearth = await world<Point>(ada, "lounge.world.zone.anchors.find((a) => a.id === 'hearth:0')");
+  await ada.page.evaluate((p) => (window as unknown as { __lounge: { world: { walkTo: (p: Point, i: boolean) => void } } }).__lounge.world.walkTo(p, true), hearth);
+  await expect.poll(() => world<string | null>(ada, 'lounge.world.magnet.anchor')).toBe('hearth:0');
+  await expect.poll(() => world<string | null>(ben, `lounge.world.peers.get(${JSON.stringify(ada.id)})?.seat?.anchor ?? null`), { timeout: 15000 }).toBe('hearth:0');
+  await ben.page.getByRole('button', { name: /2 here/ }).click();
+  await expect(here.getByText('By the fire')).toBeVisible();
+  await here.getByRole('button', { name: 'Close' }).click();
+  // The cat comes from the clock alone: both browsers put it in the same place, now and later.
+  type Cat = { x: number; z: number; mode: string; frame: number; spot: string };
+  const catAt = (who: Person, time: number) =>
+    who.page.evaluate((t) => (window as unknown as { __lounge: { catAt: (t: number) => Cat } }).__lounge.catAt(t), time);
+  const moment = Date.now();
+  for (const offset of [0, 20_000, 61_000]) expect(await catAt(ada, moment + offset)).toEqual(await catAt(ben, moment + offset));
+  const [mine, theirs] = await Promise.all([world<Cat>(ada, 'lounge.cat'), world<Cat>(ben, 'lounge.cat')]);
+  expect(Math.hypot(mine.x - theirs.x, mine.z - theirs.z)).toBeLessThan(1.5);
+  await close(ada, ben);
+});
+
+test('reduced motion: the cat stays asleep in its bed, breathing still', async ({ browser }) => {
+  const calm = await person(browser, 'Calm', { reduced: true });
+  await enter(calm);
+  await expect.poll(() => world<{ spot: string; frame: number; mode: string } | null>(calm, 'lounge.cat')).toMatchObject({ spot: 'bed', frame: 0, mode: 'sleep' });
+  await calm.page.waitForTimeout(1200);
+  expect(await world<{ frame: number }>(calm, 'lounge.cat')).toMatchObject({ frame: 0 });
+  await close(calm);
+});
+
 test('two people race to one cushion: one keeps it, the other walks to the next free one at that table', async ({ browser }) => {
   const ada = await person(browser, 'Ada');
   const ben = await person(browser, 'Ben');

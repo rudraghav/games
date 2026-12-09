@@ -4,6 +4,7 @@ import base64
 import hashlib
 import json
 import logging
+import re
 import secrets
 import time
 from typing import Literal
@@ -84,6 +85,7 @@ from app.rooms.schemas import (
     CreateRoom,
     DriveBots,
     InvitationView,
+    InviteCard,
     JoinRoom,
     MatchSummary,
     MeView,
@@ -110,6 +112,10 @@ from app.rooms.schemas import (
 )
 from app.rooms.views import COUNTDOWN_SECONDS, bot_level, room_view, screen_view
 from app.settings import settings
+
+# A host's secret invite link: `secrets.token_urlsafe(24)`, 32 URL-safe characters.
+INVITE_TOKEN = re.compile(r"[A-Za-z0-9_-]{32,128}")
+NO_CARD = "No preview for that link."
 
 
 def invite() -> tuple[str, str]:
@@ -596,6 +602,29 @@ class RoomService:
             if member.ready and not member.seated and not member.is_bot and now - member.seen_at < CONNECTED_SECONDS:
                 member.seated = True
                 free -= 1
+
+    def invite_card(self, token: str) -> InviteCard:
+        """Where a host's secret invite link leads, for its link preview (C11).
+
+        Asked by the web server for a chat app's link fetcher, so nobody is signed in. Only
+        the long secret link answers: a room code, a malformed or rotated link, a closed room
+        and an 18+ room all get the same 404, so the card tells a guesser nothing.
+        """
+        if not INVITE_TOKEN.fullmatch(token):
+            raise HTTPException(404, NO_CARD)
+        with self.session.begin():
+            room = self.repo.invite(token, lock=False)
+            if room is None or room.status == "closed" or adult_room(room.game_id, room.settings):
+                raise HTTPException(404, NO_CARD)
+            host = self.repo.profile(room.owner_id)
+            seated = sum(member.seated for member, _ in self.repo.members(room.id))
+            return InviteCard(
+                game_id=room.game_id,
+                host_name=host.name if host else "A friend",
+                seats_left=max(0, room.capacity - seated),
+                seats_total=room.capacity,
+                playing=room.status == "playing",
+            )
 
     def lookup(self, actor: Identity, invite: str) -> RoomLookup:
         """Where a code leads, only for someone already inside that room."""
