@@ -2,8 +2,8 @@
 
 These are house-party C11's two leftovers. They were built at the owner's word ("Card fonts and QR"),
 after the owner approved each download on 10 December: two font files and their licences from
-Google Fonts, and `qrcode.react` 4.2.0 from npm. Task `card-fonts-qr-20261210`. Committed for
-house party release 8 at the owner's word ("Ship it"); the release record says where it stands.
+Google Fonts, and `qrcode.react` 4.2.0 from npm. Task `card-fonts-qr-20261210`. Released on 10
+December in house party release 8 (`docs/evidence/houseparty8-release-2026-12-10/README.md`).
 
 ## What changed
 
