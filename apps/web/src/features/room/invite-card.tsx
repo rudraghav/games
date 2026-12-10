@@ -81,6 +81,10 @@ export async function inviteCardImage(token: string): Promise<Response> {
     game.minPlayers === game.maxPlayers ? `${game.minPlayers} players` : `${game.minPlayers}–${game.maxPlayers} players`;
   // The game's name fills the inset; a long one steps down a size or two.
   const nameSize = game.name.length > 18 ? 44 : game.name.length > 11 ? 54 : 68;
+  // A name that wraps gets balanced lines ("Two truths / and a lie"). Not a one-word name: Satori
+  // narrows a balanced box to half the width of a word it cannot break, which drew "Uno" right of
+  // the inset's centre (seen live in release 8).
+  const nameWrap = /\s/.test(game.name) ? 'balance' : 'wrap';
   // The title keeps to two lines (Codex's field fits two): longer ones are set smaller. The
   // steps were measured in Fraunces for every game with a 16-character host name, the longest.
   const titleSize = title.length <= 27 ? 50 : title.length <= 35 ? 42 : title.length <= 47 ? 38 : 34;
@@ -109,7 +113,7 @@ export async function inviteCardImage(token: string): Promise<Response> {
           }}
         >
           <div
-            style={{ display: 'flex', textAlign: 'center', textWrap: 'balance', fontFamily: 'Fraunces', fontSize: nameSize, lineHeight: 1.1, color: CREAM }}
+            style={{ display: 'flex', textAlign: 'center', textWrap: nameWrap, fontFamily: 'Fraunces', fontSize: nameSize, lineHeight: 1.1, color: CREAM }}
           >
             {game.name}
           </div>

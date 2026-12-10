@@ -35,18 +35,23 @@ describe('the invite card picture', () => {
     vi.restoreAllMocks();
   });
 
-  it('draws a 1200 × 630 PNG in Fraunces and DM Sans, small enough for chat apps', async () => {
+  /** Draws the card for one backend answer, as the route does. */
+  async function draw(wire: Record<string, unknown>) {
     vi.spyOn(process, 'cwd').mockReturnValue(web);
     const realFetch = globalThis.fetch;
     // Only the backend's card is answered here; the drawing library loads its own parts as usual.
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) =>
       String(input instanceof Request ? input.url : input).includes('/v1/invites/')
-        ? Response.json({ game_id: 'deal-no-mercy', host_name: 'Alexandra Konstantinopoulou', seats_left: 0, seats_total: 5, playing: false })
+        ? Response.json(wire)
         : realFetch(input, init),
     );
     // Imported after cwd is set: the module reads the frame and the fonts once, when it loads.
     const { inviteCardImage } = await import('@/features/room/invite-card');
-    const response = await inviteCardImage('A_private_invite_token_1234567890');
+    return inviteCardImage('A_private_invite_token_1234567890');
+  }
+
+  it('draws a 1200 × 630 PNG in Fraunces and DM Sans, small enough for chat apps', async () => {
+    const response = await draw({ game_id: 'deal-no-mercy', host_name: 'Alexandra Konstantinopoulou', seats_left: 0, seats_total: 5, playing: false });
     const png = Buffer.from(await response.arrayBuffer());
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('image/png');
@@ -54,5 +59,29 @@ describe('the invite card picture', () => {
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
     // Chat apps leave out a preview picture that is too large; the Geist card was 262–283 KB.
     expect(png.length).toBeLessThan(300_000);
+  });
+
+  it('centres the game name in its inset, a one-word name too', async () => {
+    const { default: sharp } = await import('sharp');
+    for (const game of ['uno', 'two-truths']) {
+      const response = await draw({ game_id: game, host_name: 'Mira', seats_left: 2, seats_total: 4, playing: false });
+      const { data, info } = await sharp(Buffer.from(await response.arrayBuffer()))
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      // The name is the only cream (#fffcf7) ink in the inset, away from its carved corners.
+      let left = Infinity;
+      let right = -Infinity;
+      for (let y = 170; y < 470; y++)
+        for (let x = 140; x < 512; x++) {
+          const at = (y * info.width + x) * info.channels;
+          if (data[at] > 240 && data[at + 1] > 235 && data[at + 2] > 225) {
+            left = Math.min(left, x);
+            right = Math.max(right, x);
+          }
+        }
+      // Codex's inset runs from x 86 to 566, so its centre is 326. "Uno" was drawn 34 px right of it.
+      expect(right, game).toBeGreaterThan(left);
+      expect(Math.abs((left + right) / 2 - 326), game).toBeLessThanOrEqual(6);
+    }
   });
 });
