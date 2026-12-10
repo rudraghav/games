@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { QRCodeSVG } from 'qrcode.react';
 import { mapScreen } from '@games/api-client/mappers';
 import type { Room } from '@games/api-client';
 import type { components } from '@games/api-client/wire';
@@ -7,6 +8,7 @@ import { games } from '@games/api-client/catalog';
 import { fixtures } from '@/stories/generated/rooms';
 import { screens } from '@/stories/generated/screens';
 import { ScreenBody } from '@/features/room/screen/BigScreen';
+import { JoinQr } from '@/features/room/screen/JoinQr';
 import {
   familyOf,
   joinLine,
@@ -18,7 +20,7 @@ import { isBackendRoute } from '@/lib/backend-routes';
 import { groupRoomCode } from '@/shared/room-invite';
 
 type Wire = components['schemas']['RoomView'];
-const join = { link: 'games.example/r/482913', code: '482 913' };
+const join = { link: 'games.example/r/482913', code: '482 913', url: 'https://games.example/r/482913' };
 
 /**
  * A fixture as the screen endpoint sends it: the room without chat, invite or
@@ -113,6 +115,8 @@ describe('big screen: route and layout choice', () => {
 
   it('writes the join line with the grouped code and no scheme', () => {
     expect(joinLine('https://games.example', '482913', groupRoomCode)).toEqual(join);
+    // Before the page knows its own address there is no whole link to put in a QR code.
+    expect(joinLine('', '482913', groupRoomCode).url).toBe('');
   });
 });
 
@@ -193,5 +197,25 @@ describe('big screen: layouts', () => {
     expect(html).toContain('screen-join__link');
     expect(html).toContain('482 913');
     expect(html.match(/class="screen-seat"/g)?.length).toBe(room.members.length);
+  });
+
+  it('draws the short link as a QR code on the big screen, and only there', () => {
+    // The code: the library's own drawing of exactly the short link (never a secret /join/
+    // link), so a phone that scans the screen opens the room's short link.
+    const drawn = renderToStaticMarkup(<JoinQr url={join.url} link={join.link} />);
+    expect(drawn).toContain('aria-label="QR code for games.example/r/482913"');
+    const expected = renderToStaticMarkup(
+      <QRCodeSVG value="https://games.example/r/482913" level="M" marginSize={4} size={256} />,
+    );
+    const modules = (svg: string) => [...svg.matchAll(/ d="([^"]+)"/g)].map((match) => match[1]);
+    expect(modules(drawn)).toEqual(modules(expected));
+    // The lobby holds its place (the library loads on demand) on the big screen only: a watch
+    // page is on the viewer's own device, and a page that does not know its address yet waits.
+    const room = asScreen(fixture('Quiz night · maximum seats'));
+    const lobby = { ...room, status: 'lobby', game: null };
+    const slot = (markup: string) => markup.includes('class="screen-join__qr"');
+    expect(slot(renderToStaticMarkup(<ScreenBody room={lobby} join={join} qr />))).toBe(true);
+    expect(slot(renderToStaticMarkup(<ScreenBody room={lobby} join={join} />))).toBe(false);
+    expect(slot(renderToStaticMarkup(<ScreenBody room={lobby} join={{ ...join, url: '' }} qr />))).toBe(false);
   });
 });

@@ -122,14 +122,20 @@ test('the big screen follows a Quiz night table live and shows no private answer
   const screen = await openBigScreen(page);
   await expect(screen.locator('.screen-join__link')).toHaveText(new RegExp(`/r/${view.code}$`));
   await expect(screen.locator('.screen-join__code')).toContainText(grouped);
+  // The same short link as a QR code to scan from the sofa (never the host's secret link).
+  const host = new URL(screen.url()).host;
+  const qr = screen.getByRole('img', { name: `QR code for ${host}/r/${view.code}` });
+  await expect(qr).toBeVisible();
   await expect(screen.locator('.screen-seat')).toHaveCount(3);
   await expect(screen.getByText('Friend Ben', { exact: true })).toBeVisible();
   for (const [width, height] of [
     [1280, 800],
     [1920, 1080],
     [768, 1024],
+    [390, 844],
   ] as const) {
     await readable(screen, width, height);
+    expect((await qr.boundingBox())!.width).toBeGreaterThanOrEqual(176);
     await shot(screen, `screen-lobby-${width}-${test.info().project.name}`);
   }
   await screen.setViewportSize({ width: 1280, height: 800 });

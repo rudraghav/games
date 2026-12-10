@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Maximize2, Minimize2, X } from 'lucide-react';
@@ -10,7 +11,7 @@ import { roomPath, screenPath } from '@/shared/game-paths';
 import { groupRoomCode } from '@/shared/room-invite';
 import { RailCheers } from '../RailCheers';
 import { useRoomScreen } from './useRoomScreen';
-import { screenLayout, joinLine } from './screen-layout';
+import { screenLayout, joinLine, type JoinLine } from './screen-layout';
 import { ScreenSeat, plural } from './ScreenParts';
 import { QuizScreen } from './QuizScreen';
 import { HousieScreen } from './HousieScreen';
@@ -19,6 +20,11 @@ import { GenericScreen } from './GenericScreen';
 import { TwoTruthsScreen, WouldYouRatherScreen } from './IcebreakerScreen';
 
 const never = () => () => undefined;
+// The QR library loads only when a lobby draws its code; until then an empty tile of the same
+// size holds its place, so nothing moves.
+const JoinQr = dynamic(() => import('./JoinQr').then((module) => module.JoinQr), {
+  loading: () => <span className="screen-join__qr" aria-hidden="true" />,
+});
 
 export function useOrigin() {
   return useSyncExternalStore(
@@ -63,26 +69,32 @@ function Board({ room, match }: { room: Room; match: Match }) {
   return <GenericScreen room={room} match={match} />;
 }
 
-/** The lobby on a TV: how to join, very large, and the seats filling up. */
-export function LobbyScreen({ room, join }: { room: Room; join: { link: string; code: string } }) {
+/**
+ * The lobby on a TV: how to join, very large, and the seats filling up. With `qr` (the big screen
+ * itself, not a watch page on the viewer's own device) the short link is also a QR code to scan.
+ */
+export function LobbyScreen({ room, join, qr = false }: { room: Room; join: JoinLine; qr?: boolean }) {
   const seated = room.members.filter((member) => member.seated);
   const waiting = room.members.filter((member) => !member.seated);
   return (
     <div className="screen-lobby">
       <section className="screen-join" aria-label="How to join">
-        <p className="screen-eyebrow">Join on your phone</p>
-        <p className="screen-join__link">
-          {join.link.split('/').map((part, index) => (
-            <span key={index}>
-              {index ? '/' : ''}
-              {index ? <wbr /> : null}
-              {part}
-            </span>
-          ))}
-        </p>
-        <p className="screen-join__code">
-          <span>code</span> {join.code}
-        </p>
+        <div className="screen-join__text">
+          <p className="screen-eyebrow">Join on your phone</p>
+          <p className="screen-join__link">
+            {join.link.split('/').map((part, index) => (
+              <span key={index}>
+                {index ? '/' : ''}
+                {index ? <wbr /> : null}
+                {part}
+              </span>
+            ))}
+          </p>
+          <p className="screen-join__code">
+            <span>code</span> {join.code}
+          </p>
+        </div>
+        {qr && join.url ? <JoinQr url={join.url} link={join.link} /> : null}
       </section>
       <section className="screen-lobby__seats" aria-label="Seats">
         <h2>
@@ -111,9 +123,9 @@ export function LobbyScreen({ room, join }: { room: Room; join: { link: string; 
   );
 }
 
-/** What the body of the screen shows for this room. */
-export function ScreenBody({ room, join }: { room: Room; join: { link: string; code: string } }) {
-  if (screenLayout(room) === 'lobby' || !room.game) return <LobbyScreen room={room} join={join} />;
+/** What the body of the screen shows for this room; `qr` adds the join QR code to the lobby. */
+export function ScreenBody({ room, join, qr = false }: { room: Room; join: JoinLine; qr?: boolean }) {
+  if (screenLayout(room) === 'lobby' || !room.game) return <LobbyScreen room={room} join={join} qr={qr} />;
   if (room.adultConfirmationRequired)
     // The server sent no prompt text; say why instead of drawing an empty table.
     return (
@@ -200,7 +212,7 @@ export function BigScreen({ id }: { id: string }) {
         </div>
       </header>
       <main className="big-screen__body">
-        <ScreenBody room={room} join={join} />
+        <ScreenBody room={room} join={join} qr />
         <RailCheers cheers={room.cheers} />
       </main>
       {layout !== 'lobby' ? (

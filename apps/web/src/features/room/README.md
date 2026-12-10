@@ -197,12 +197,19 @@ member. The page is its own full-viewport shell, not `RoomScreen`.
 - Header: room and game names, Live/Updating, **Full screen** (only where the
   Fullscreen API exists) and **Exit big screen**. The join line is in the lobby
   body, then small in the bottom corner.
+- The lobby also draws the short link (`joinLine(...).url`, `<origin>/r/<code>`,
+  never the secret `/join/` link) as a QR code (house-party C11): `qrcode.react`,
+  level M, the standard four-module margin, ink on the ivory surface, 176–360px
+  wide, left of the link from 721px and under the code on a phone. Only
+  `BigScreen` passes `qr`; the watch pages (`WatchTable`, `WatchInline`) reuse
+  `ScreenBody` on the viewer's own device and draw none.
 - An 18+ room the member has not confirmed shows a line to confirm in the room.
 
 Unit coverage: `tests/big-screen.test.tsx` (routing, proxy allowlist, layout
 choice, unknown games, every game's real watcher projection from
-`stories/generated/screens.ts`, quiz/housie/lobby content). Browser:
-`tests/browser/big-screen.spec.ts`. Regenerate the screen fixtures with
+`stories/generated/screens.ts`, quiz/housie/lobby content, and the QR code being
+the library's drawing of exactly the short link). Browser:
+`tests/browser/big-screen.spec.ts` (the lobby's QR code at 390–1920px). Regenerate the screen fixtures with
 `scripts/export_screen_fixtures.py`; `check_contracts.py` checks them.
 
 ## Lobby: bots, invite panel and short links
@@ -251,8 +258,11 @@ choice, unknown games, every game's real watcher projection from
   turquoise inset over a glow in its catalogue colour, then "Join Mira for Uno"
   (two lines at most; a host name over 16 characters is shortened first) and
   the seats left, in Codex's measured cream (17:1) and warm cream (13:1). It
-  answers 404 for a link with no card and is cached for five minutes. The text
-  uses Next's bundled Geist until the brand fonts' files are added.
+  answers 404 for a link with no card and is cached for five minutes. The game
+  and the title are set in Fraunces and the players and seats in DM Sans, from
+  static cuts in `apps/web/assets/fonts` (see its README). The title steps from
+  50 to 42, 38 and 34px by length, measured so every catalogue game keeps to two
+  balanced lines; a long seats line is 28px so it keeps to one.
 - A Cancel the server refuses (a guest who did not send that invitation) shows
   the server's sentence and leaves the invitation listed.
 

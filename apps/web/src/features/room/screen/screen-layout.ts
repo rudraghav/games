@@ -77,8 +77,14 @@ export function showsReadOnlyTable(gameId: string) {
   return Boolean(family && readOnlyTables.has(family));
 }
 
-/** "482 913" read aloud, and the short link without its scheme. */
+/**
+ * "482 913" read aloud, the short link without its scheme for reading, and the whole short link
+ * for the big screen's QR code (empty until the page knows its own address). Never the host's
+ * secret /join/ link: a screen on a TV shows only what anyone in the room may already read.
+ */
 export function joinLine(origin: string, code: string, group: (code: string) => string) {
   const host = origin.replace(/^https?:\/\//, '');
-  return { link: `${host}/r/${code}`, code: group(code) };
+  return { link: `${host}/r/${code}`, code: group(code), url: origin ? `${origin}/r/${code}` : '' };
 }
+
+export type JoinLine = ReturnType<typeof joinLine>;

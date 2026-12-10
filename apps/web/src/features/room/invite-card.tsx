@@ -21,6 +21,19 @@ const BACKEND = process.env.BACKEND_INTERNAL_URL || 'http://127.0.0.1:8217';
 const frame = readFile(join(process.cwd(), 'assets/invite-card-frame.png'), 'base64').then(
   (data) => `data:image/png;base64,${data}`,
 );
+/**
+ * The site's two fonts, read once: Fraunces for the game and the title, DM Sans for the lines
+ * under them. ImageResponse reads only static TTF, OTF or WOFF files, so these are fixed cuts of
+ * the fonts the site loads through next/font (see `assets/fonts/README.md`). One array for
+ * every card, so the fonts are parsed once.
+ */
+const fonts = Promise.all([
+  readFile(join(process.cwd(), 'assets/fonts/Fraunces-Medium.ttf')),
+  readFile(join(process.cwd(), 'assets/fonts/DMSans-Medium.ttf')),
+]).then(([fraunces, dmSans]) => [
+  { name: 'Fraunces', data: fraunces, weight: 500 as const, style: 'normal' as const },
+  { name: 'DM Sans', data: dmSans, weight: 500 as const, style: 'normal' as const },
+]);
 /** The catalogue's game colours (the theme's tokens), for the glow behind the game. */
 const COLOURS: Record<string, [number, number, number]> = {
   coral: [219, 101, 77],
@@ -68,11 +81,14 @@ export async function inviteCardImage(token: string): Promise<Response> {
     game.minPlayers === game.maxPlayers ? `${game.minPlayers} players` : `${game.minPlayers}–${game.maxPlayers} players`;
   // The game's name fills the inset; a long one steps down a size or two.
   const nameSize = game.name.length > 18 ? 44 : game.name.length > 11 ? 54 : 68;
-  // The title keeps to two lines (Codex's field fits two): longer ones are set smaller.
-  const titleSize = title.length <= 22 ? 50 : title.length <= 40 ? 44 : 38;
+  // The title keeps to two lines (Codex's field fits two): longer ones are set smaller. The
+  // steps were measured in Fraunces for every game with a 16-character host name, the longest.
+  const titleSize = title.length <= 27 ? 50 : title.length <= 35 ? 42 : title.length <= 47 ? 38 : 34;
+  // The seats line keeps to one line: "Table full · ask for the next round" is set smaller.
+  const detailsSize = details.length <= 27 ? 34 : 28;
   return new ImageResponse(
     (
-      <div style={{ width: 1200, height: 630, display: 'flex', position: 'relative', backgroundColor: '#1c1310' }}>
+      <div style={{ width: 1200, height: 630, display: 'flex', position: 'relative', backgroundColor: '#1c1310', fontFamily: 'DM Sans' }}>
         {/* Satori draws plain images only; next/image does not apply here. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={await frame} alt="" width={1200} height={630} style={{ position: 'absolute', left: 0, top: 0 }} />
@@ -92,7 +108,11 @@ export async function inviteCardImage(token: string): Promise<Response> {
             backgroundImage: `radial-gradient(ellipse closest-side at 50% 50%, rgba(${r}, ${g}, ${b}, 0.8) 0%, rgba(${r}, ${g}, ${b}, 0) 100%)`,
           }}
         >
-          <div style={{ display: 'flex', textAlign: 'center', fontSize: nameSize, lineHeight: 1.1, color: CREAM }}>{game.name}</div>
+          <div
+            style={{ display: 'flex', textAlign: 'center', textWrap: 'balance', fontFamily: 'Fraunces', fontSize: nameSize, lineHeight: 1.1, color: CREAM }}
+          >
+            {game.name}
+          </div>
           <div style={{ display: 'flex', marginTop: 18, fontSize: 28, color: WARM }}>{players}</div>
         </div>
         <div
@@ -104,7 +124,9 @@ export async function inviteCardImage(token: string): Promise<Response> {
             height: 146,
             display: 'flex',
             alignItems: 'flex-end',
+            fontFamily: 'Fraunces',
             fontSize: titleSize,
+            textWrap: 'balance',
             lineHeight: 1.12,
             color: CREAM,
           }}
@@ -112,13 +134,13 @@ export async function inviteCardImage(token: string): Promise<Response> {
           {title}
         </div>
         <div
-          style={{ position: 'absolute', left: 640, top: 362, width: 470, height: 65, display: 'flex', alignItems: 'center', fontSize: 34, color: WARM }}
+          style={{ position: 'absolute', left: 640, top: 362, width: 470, height: 65, display: 'flex', alignItems: 'center', fontSize: detailsSize, color: WARM }}
         >
           {details}
         </div>
       </div>
     ),
     // Chat apps fetch a card once; the seats it shows may be five minutes old.
-    { width: 1200, height: 630, headers: { 'cache-control': 'public, max-age=300, s-maxage=300' } },
+    { width: 1200, height: 630, fonts: await fonts, headers: { 'cache-control': 'public, max-age=300, s-maxage=300' } },
   );
 }

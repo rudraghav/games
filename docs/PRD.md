@@ -181,8 +181,8 @@ acceptance are retained in `evidence/audit-fixes-2026-11-02/README.md`.
 
 Any member of a multiplayer room can open **Open big screen** (Room options, new
 tab) to put the game on a TV or laptop while everyone plays on their phones. The
-screen shows the join link and code very large in the lobby and small in a
-corner during play, follows the table live, has no game controls, and carries
+screen shows the join link and code very large in the lobby, beside a QR code of
+the short link to scan, and small in a corner during play, follows the table live, has no game controls, and carries
 only what a non-seated watcher may see (never the opener's own hand, ticket,
 dice or answer; the 18+ hold applies). Dedicated layouts: Quiz night, Housie,
 the prompt games (Most Likely, Hot Seat, Spill or Chill, Truth or Dare), Would you

@@ -21,6 +21,7 @@
     "lucide-react": "catalog:",
     "motion": "catalog:",
     "next": "catalog:",
+    "qrcode.react": "4.2.0",
     "react": "catalog:",
     "react-dom": "catalog:",
     "three": "catalog:",

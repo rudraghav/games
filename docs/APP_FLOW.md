@@ -531,7 +531,9 @@ bots. It has no game controls: only **Full screen** / **Leave full screen** and
 **Exit big screen** (back to the room).
 
 - Lobby: "Join on your phone", the short link and "code 482 913" very large,
-  then the seats filling up ("3 of 8 seats taken", Ready ticks, open seats).
+  beside a QR code of the short link to scan (under them on a phone; never the
+  host's secret invite link), then the seats filling up ("3 of 8 seats taken",
+  Ready ticks, open seats).
 - During play the link and code sit small in the bottom corner.
 - Quiz night: the question and four lettered answers, "N of M answered" with a
   tick per seat (never a pick), then the reveal (each answer's tally, the right
