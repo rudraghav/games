@@ -1,5 +1,6 @@
 """Wire types for `/v1/lounge`. The web client's types are generated from these."""
 
+from datetime import date
 from typing import Any, Literal
 from uuid import UUID
 
@@ -12,6 +13,10 @@ ReportReason = Literal["harassment", "hate", "sexual", "spam", "cheating", "othe
 REPORT_MESSAGES = 20
 # The longest chat bubble, in characters after spaces are collapsed.
 SAY_LENGTH = 140
+# The longest guestbook line, in characters after spaces are collapsed.
+GUESTBOOK_LENGTH = 80
+# How many days the guestbook counts visits for, today included.
+GUESTBOOK_DAYS = 7
 
 
 class Request(BaseModel):
@@ -313,3 +318,64 @@ class CheerInput(Request):
     """A cheer from the rail: one of the room's six reactions, sent to a lounge table."""
 
     emoji: Literal["❤️", "😂", "🔥", "👏", "😮", "🎉"]
+
+
+class EnterInput(Request):
+    """Entering a zone. `day` is the visitor's own calendar day, for the guestbook's counts."""
+
+    day: date | None = None
+
+
+class GuestbookInput(Request):
+    """One line in a zone's guestbook, signed on the signer's own calendar day."""
+
+    body: str = Field(min_length=1, max_length=400)
+    day: date
+
+    @field_validator("body")
+    @classmethod
+    def plain(cls, value: str) -> str:
+        # The same rules as a chat bubble, shorter.
+        if has_hidden_characters(value):
+            raise ValueError("A line can't contain line breaks or control characters.")
+        value = collapse(value)
+        if not value:
+            raise ValueError("Write something to sign.")
+        if len(value) > GUESTBOOK_LENGTH:
+            raise ValueError(f"Sign in {GUESTBOOK_LENGTH} characters or fewer.")
+        if has_link(value):
+            raise ValueError("A line can't contain a link.")
+        return value
+
+
+class GuestbookEntryView(BaseModel):
+    """A signed line, with the signer's lounge name as it is now."""
+
+    id: str
+    user_id: str
+    name: str
+    avatar: int
+    frame: str | None = None
+    body: str
+    day: date
+    mine: bool
+
+
+class GuestbookDayView(BaseModel):
+    """How many people came on one day: a count, never who."""
+
+    day: date
+    visitors: int
+
+
+class GuestbookView(BaseModel):
+    zone: str
+    # The last seven days, today first, each with how many people came.
+    days: list[GuestbookDayView]
+    # The newest lines from those days, newest first; never from someone who shares a block
+    # with the reader.
+    entries: list[GuestbookEntryView]
+    # The reader's own line for today, if they signed it.
+    own: GuestbookEntryView | None = None
+    # A lounge moderator may remove any line; everyone else only their own.
+    moderator: bool

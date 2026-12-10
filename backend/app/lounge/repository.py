@@ -2,16 +2,20 @@ from __future__ import annotations
 
 import hashlib
 import json
+from datetime import date
 
 from sqlalchemy import delete, func, or_, select, text
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import aliased
 
 from app.models import (
     LoungeBan,
     LoungeBlock,
+    LoungeGuestbookEntry,
     LoungeMessage,
     LoungeReport,
     LoungeTicket,
+    LoungeVisit,
     Member,
     Message,
     Profile,
@@ -291,3 +295,75 @@ class LoungeRepository(Repository):
                 .limit(limit)
             )
         ]
+
+    # The guestbook (house-party B8)
+    def record_visit(self, zone: str, day: date, user_id: str) -> None:
+        """Count someone once for a zone and day; a second entry that day changes nothing."""
+        self.session.execute(
+            insert(LoungeVisit).values(zone=zone, day=day, user_id=user_id)
+            .on_conflict_do_nothing(index_elements=["zone", "day", "user_id"])
+        )
+
+    def drop_visits_before(self, day: date) -> None:
+        self.session.execute(delete(LoungeVisit).where(LoungeVisit.day < day))
+
+    def visit_counts(self, zone: str, days: list[date]) -> dict[date, int]:
+        return {
+            day: int(count)
+            for day, count in self.session.execute(
+                select(LoungeVisit.day, func.count())
+                .where(LoungeVisit.zone == zone, LoungeVisit.day.in_(days))
+                .group_by(LoungeVisit.day)
+            )
+        }
+
+    def guestbook(
+        self, zone: str, since: date, hidden: set[str], limit: int
+    ) -> list[tuple[LoungeGuestbookEntry, Profile]]:
+        """The newest lines signed in a zone on `since` or later, leaving out `hidden` people."""
+        query = (
+            select(LoungeGuestbookEntry, Profile)
+            .join(Profile, Profile.id == LoungeGuestbookEntry.user_id)
+            .where(LoungeGuestbookEntry.zone == zone, LoungeGuestbookEntry.day >= since)
+            .order_by(LoungeGuestbookEntry.signed_at.desc(), LoungeGuestbookEntry.id)
+            .limit(limit)
+        )
+        if hidden:
+            query = query.where(LoungeGuestbookEntry.user_id.not_in(sorted(hidden)))
+        return [(entry, profile) for entry, profile in self.session.execute(query)]
+
+    def own_entry(self, zone: str, user_id: str, day: date) -> LoungeGuestbookEntry | None:
+        return self.session.scalar(
+            select(LoungeGuestbookEntry).where(
+                LoungeGuestbookEntry.zone == zone, LoungeGuestbookEntry.user_id == user_id,
+                LoungeGuestbookEntry.day == day,
+            )
+        )
+
+    def guestbook_entry(self, entry_id: str) -> LoungeGuestbookEntry | None:
+        return self.session.get(LoungeGuestbookEntry, entry_id)
+
+    def sign(self, entry: LoungeGuestbookEntry) -> str:
+        """Save a line, replacing the signer's line for the same zone and day; its id."""
+        return str(self.session.scalar(
+            insert(LoungeGuestbookEntry)
+            .values(
+                id=entry.id, zone=entry.zone, user_id=entry.user_id, day=entry.day,
+                body=entry.body, signed_at=entry.signed_at,
+            )
+            .on_conflict_do_update(
+                constraint="lounge_guestbook_one_a_day",
+                set_={"body": entry.body, "signed_at": entry.signed_at},
+            )
+            .returning(LoungeGuestbookEntry.id)
+        ))
+
+    def delete_entry(self, entry: LoungeGuestbookEntry) -> None:
+        self.session.execute(
+            delete(LoungeGuestbookEntry).where(LoungeGuestbookEntry.id == entry.id)
+        )
+
+    def drop_entries_before(self, signed_at: float) -> None:
+        self.session.execute(
+            delete(LoungeGuestbookEntry).where(LoungeGuestbookEntry.signed_at < signed_at)
+        )

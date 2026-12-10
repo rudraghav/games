@@ -65,6 +65,9 @@ const routes: [RegExp, readonly string[]][] = [
   // Moderators lift a zone ban and read reports here too: on a hosted site this proxy is
   // the only way to the API, and the API itself refuses everyone but a moderator (403).
   [/^v1\/lounge\/zones\/[a-z]{1,32}\/bans\/[\da-f-]{36}$/, ['DELETE']],
+  // The salon's guestbook (house-party B8): read and sign it; remove a line by its id.
+  [/^v1\/lounge\/zones\/[a-z]{1,32}\/guestbook$/, ['GET', 'PUT']],
+  [/^v1\/lounge\/zones\/[a-z]{1,32}\/guestbook\/[\da-f-]{36}$/, ['DELETE']],
   [/^v1\/lounge\/blocks$/, ['GET', 'POST']],
   [/^v1\/lounge\/blocks\/[\da-f-]{36}$/, ['DELETE']],
   [/^v1\/lounge\/reports$/, ['GET', 'POST']],

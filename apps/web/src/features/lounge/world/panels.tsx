@@ -4,10 +4,12 @@ import Link from 'next/link';
 import { Footprints, Hand, Shuffle, Trophy, X } from 'lucide-react';
 import { Avatar, Button, Modal } from '@games/ui';
 import { reportReasons, type ReportReason } from '@games/api-client/lounge-access';
+import type { Guestbook } from '@games/api-client/lounge';
 import type { Game } from '@games/api-client/catalog';
 import { GameArt } from '@/shared/GameArt';
 import { gamePath } from '@/shared/game-paths';
 import { KIND_LABELS, fittingGames, kindsAvailable, ofKind, seatRange, surprise, type PickKind } from './model/game-picker';
+import { dayName, LINE_LENGTH, visitLines } from './model/guestbook';
 import { banChoices, NOTE_LIMIT, reasonLabels, reportAccess, type BanChoice } from './model/moderation';
 import { resultLine, type ListedRoom } from './model/scene-spec';
 import { closesOnRelease, sheetOffset } from './model/sheet-drag';
@@ -844,3 +846,202 @@ export function StartTableDialog({
     </Modal>
   );
 }
+
+/**
+ * The salon's guestbook (house-party B8), in the doorway's panel and the list view: how many
+ * people came on each recent day, your own line for today, and the newest lines. Signing
+ * resolves true once the line is saved, so a draft survives a refusal.
+ */
+export function GuestbookSection({
+  book,
+  today,
+  loading,
+  error,
+  pending,
+  emphasis = 'primary',
+  level = 3,
+  onSign,
+  onRemove,
+}: {
+  book: Guestbook | null;
+  today: string;
+  loading: boolean;
+  error: string | null;
+  pending: boolean;
+  emphasis?: 'primary' | 'secondary';
+  // A section of its own in the list view (h2); part of the doorway's panel (h3).
+  level?: 2 | 3;
+  onSign: (body: string) => Promise<boolean>;
+  onRemove: (id: string) => void;
+}) {
+  const id = useId();
+  // null: showing your signed line; a string: writing (always, until you have signed today).
+  const [draft, setDraft] = useState<string | null>(null);
+  const own = book?.own ?? null;
+  const writing = draft !== null || !own;
+  const visits = book ? visitLines(book.days, today) : [];
+  // Your line for today is shown (or being changed) above, so the list leaves it out.
+  const others = book ? book.entries.filter((line) => line.id !== own?.id) : [];
+  const when = (day: string) => {
+    const name = dayName(day, today);
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  };
+  const Heading = level === 2 ? 'h2' : 'h3';
+  return (
+    <section className="lounge-guestbook" aria-labelledby={`${id}-title`}>
+      <Heading id={`${id}-title`} className={level === 3 ? 'lounge-here-group' : undefined}>
+        Guestbook
+      </Heading>
+      {!book ? <p className="lounge-panel-meta">{loading ? 'Opening the guestbook…' : 'The guestbook can’t be opened right now.'}</p> : null}
+      {visits.length ? (
+        <ul className="lounge-guestbook-visits">
+          {visits.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      ) : null}
+      {book && !writing && own ? (
+        <div className="lounge-guestbook-own">
+          <p>
+            You signed today: <q>{own.body}</q>
+          </p>
+          <div className="lounge-panel-actions">
+            <Button variant="secondary" onClick={() => setDraft(own.body)}>
+              Change your line
+            </Button>
+            <Button variant="ghost" disabled={pending} onClick={() => onRemove(own.id)}>
+              Remove your line
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {book && writing ? (
+        <form
+          className="lounge-guestbook-sign"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const body = (draft ?? '').trim();
+            if (body) void onSign(body).then((saved) => saved && setDraft(null));
+          }}
+        >
+          <label htmlFor={`${id}-line`} className="lounge-field-label">
+            {own ? 'Your line for today' : 'Sign the guestbook'}
+          </label>
+          <input
+            id={`${id}-line`}
+            className="lounge-input"
+            maxLength={LINE_LENGTH}
+            value={draft ?? ''}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+          <div className="lounge-panel-actions">
+            <Button type="submit" variant={emphasis} pending={pending} disabled={!(draft ?? '').trim()}>
+              {own ? 'Save your line' : 'Sign'}
+            </Button>
+            {own ? (
+              <Button type="button" variant="ghost" onClick={() => setDraft(null)}>
+                Cancel
+              </Button>
+            ) : null}
+          </div>
+        </form>
+      ) : null}
+      {error ? (
+        <p className="error-note" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {book ? (
+        others.length ? (
+          <ul className="lounge-guestbook-lines">
+            {others.map((line) => (
+              <li key={line.id} className="lounge-guestbook-line">
+                <Avatar name={line.person.name} seed={line.person.avatar} frame={line.person.frame} size="sm" />
+                <div className="lounge-guestbook-text">
+                  <strong>
+                    {line.person.name}
+                    {line.mine ? ' (you)' : ''}
+                  </strong>
+                  <span>{line.body}</span>
+                  <span className="lounge-guestbook-when">{when(line.day)}</span>
+                </div>
+                {line.mine || book.moderator ? (
+                  <Button
+                    variant="ghost"
+                    disabled={pending}
+                    aria-label={line.mine ? 'Remove your line' : `Remove ${line.person.name}’s line`}
+                    onClick={() => onRemove(line.id)}
+                  >
+                    Remove
+                  </Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="lounge-panel-meta">{own ? 'Nobody else has signed this week yet.' : 'Nobody has signed this week yet.'}</p>
+        )
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * Leaving the salon asks once a day, and never stands in the way: one line to sign, or just
+ * leave. Closing the dialog stays in the salon.
+ */
+export function LeaveGuestbookDialog({
+  open,
+  pending,
+  error,
+  onSign,
+  onLeave,
+  onClose,
+}: {
+  open: boolean;
+  pending: boolean;
+  error: string | null;
+  onSign: (body: string) => void;
+  onLeave: () => void;
+  onClose: () => void;
+}) {
+  const [body, setBody] = useState('');
+  const id = useId();
+  return (
+    <Modal
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+      title="Sign the guestbook before you go?"
+      description="Everyone who comes to the salon this week can read your line."
+    >
+      <form
+        className="lounge-dialog-body"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (body.trim()) onSign(body.trim());
+        }}
+      >
+        <label htmlFor={id} className="lounge-field-label">
+          Your line
+        </label>
+        <input id={id} className="lounge-input" maxLength={LINE_LENGTH} value={body} onChange={(event) => setBody(event.target.value)} />
+        {error ? (
+          <p className="error-note" role="alert">
+            {error}
+          </p>
+        ) : null}
+        <div className="lounge-panel-actions">
+          <Button type="submit" variant="primary" pending={pending} disabled={!body.trim()}>
+            Sign and leave
+          </Button>
+          <Button type="button" variant="secondary" onClick={onLeave}>
+            Just leave
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+

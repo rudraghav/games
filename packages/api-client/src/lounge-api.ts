@@ -4,6 +4,7 @@ import type { components, paths } from './generated/schema';
 import { unwrap } from './index';
 import { mapRoom, mapScreen } from './mappers';
 import { inbox, mapPerson, person, reportReasons, topic, userId, zoneId, type ReportInput } from './lounge';
+import { cosmeticId } from './progress';
 
 type Wire = components['schemas'];
 
@@ -211,6 +212,56 @@ export function mapReports(wire: Wire['ReportList']) {
 export type LoungeReport = ReturnType<typeof mapReports>[number];
 
 
+/** A calendar day as the API writes it, `YYYY-MM-DD`. */
+const calendarDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const guestbookLine = z.object({
+  id: z.string().uuid(),
+  user_id: userId,
+  name: z.string().min(1).max(40),
+  avatar: z.number().int().min(0),
+  frame: cosmeticId,
+  body: z.string().min(1).max(80),
+  day: calendarDay,
+  mine: z.boolean(),
+});
+
+/** One signed line in the guestbook, with its signer as the lounge shows people. */
+export function mapGuestbookLine(wire: Wire['GuestbookEntryView']) {
+  const line = guestbookLine.parse(wire);
+  return {
+    id: line.id,
+    person: mapPerson({ id: line.user_id, name: line.name, avatar: line.avatar, frame: line.frame }),
+    body: line.body,
+    day: line.day,
+    mine: line.mine,
+  };
+}
+export type GuestbookLine = ReturnType<typeof mapGuestbookLine>;
+
+/**
+ * The salon's guestbook (house-party B8): how many people came on each of the last seven days,
+ * today first (counts only), the newest lines, the reader's own line for today and whether the
+ * reader may remove anyone's line.
+ */
+export function mapGuestbook(wire: Wire['GuestbookView']) {
+  const book = z
+    .object({
+      zone: zoneId,
+      days: z.array(z.object({ day: calendarDay, visitors: z.number().int().nonnegative() })).length(7),
+      entries: z.array(guestbookLine).max(20),
+      own: guestbookLine.nullish(),
+      moderator: z.boolean(),
+    })
+    .parse(wire);
+  return {
+    days: book.days.map((each) => ({ day: each.day, visitors: each.visitors })),
+    entries: book.entries.map(mapGuestbookLine),
+    own: book.own ? mapGuestbookLine(book.own) : null,
+    moderator: book.moderator,
+  };
+}
+export type Guestbook = ReturnType<typeof mapGuestbook>;
+
 export {
   reportReasons,
   type LoungePerson,
@@ -230,8 +281,11 @@ export function createLoungeApi(accessToken?: () => Promise<string | null>) {
   });
   const zone = (name: string) => ({ params: { path: { zone: name } } });
   return {
-    async enterZone(name: string) {
-      return mapTicket(unwrap(await client.POST('/v1/lounge/zones/{zone}/enter', zone(name))));
+    /** `day` is the visitor's own date (`YYYY-MM-DD`): the guestbook counts the visit on it. */
+    async enterZone(name: string, day?: string) {
+      return mapTicket(
+        unwrap(await client.POST('/v1/lounge/zones/{zone}/enter', { ...zone(name), body: day ? { day } : undefined })),
+      );
     },
     async renewZone(name: string) {
       return mapTicket(unwrap(await client.POST('/v1/lounge/zones/{zone}/renew', zone(name))));
@@ -289,6 +343,30 @@ export function createLoungeApi(accessToken?: () => Promise<string | null>) {
       return mapSay(
         unwrap(await client.POST('/v1/lounge/zones/{zone}/say', { ...zone(name), body: { body } })),
       );
+    },
+    /** The guestbook as of `today`, the reader's own date (`YYYY-MM-DD`). */
+    async guestbook(name: string, today: string) {
+      return mapGuestbook(
+        unwrap(
+          await client.GET('/v1/lounge/zones/{zone}/guestbook', {
+            params: { path: { zone: name }, query: { today } },
+          }),
+        ),
+      );
+    },
+    /** Sign for your own `day`; signing again that day replaces your line. */
+    async sign(name: string, body: string, day: string) {
+      return mapGuestbookLine(
+        unwrap(await client.PUT('/v1/lounge/zones/{zone}/guestbook', { ...zone(name), body: { body, day } })),
+      );
+    },
+    /** Remove your own line, or any line as a lounge moderator. */
+    async unsign(name: string, id: string) {
+      const { error, response } = await client.DELETE('/v1/lounge/zones/{zone}/guestbook/{entry_id}', {
+        params: { path: { zone: name, entry_id: id } },
+      });
+      // 204 has no body: `data: null` lets success through and still raises the API's message.
+      unwrap({ data: null, error, response });
     },
     async blocks() {
       return mapBlocks(unwrap(await client.GET('/v1/lounge/blocks')));

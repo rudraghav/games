@@ -147,6 +147,32 @@ invented (it keeps the target's bubbles even after the reporter blocked them; th
 owner alone reads reports). Without a live ticket the client's copy is stored as
 before.
 
+## The guestbook (house-party B8)
+
+Entering counts a visit. `POST /v1/lounge/zones/{zone}/enter` takes an optional
+`{day}`: the visitor's own date (`YYYY-MM-DD`). A day within one day of the server's
+UTC date (every time zone is) is used as sent; anything else, or none, counts on the
+server's date, and the person still enters. `lounge_visits` keeps one row per person,
+zone and day for eight days (older rows go on the next entry), read only as counts.
+
+`GET /v1/lounge/zones/{zone}/guestbook?today=YYYY-MM-DD` returns:
+
+- `days`: the reader's seven days, today first, each with `visitors` (a count, never who);
+- `entries`: the newest 20 lines from those days, newest first, each with the signer's
+  lounge name, avatar and frame as they are now, the line's `day` and `mine`;
+- `own`: the reader's line for today, if any; `moderator`: may they remove any line.
+
+Lines from anyone who shares a block with the reader are left out, both ways.
+`PUT .../guestbook {body, day}` signs for the signer's own day (422 when the day is more
+than a day from the server's). The body follows the chat bubble rules
+(`app.core.plain_text`: no links, no hidden characters, spaces collapsed), 1 to 80
+characters. Signing again the same day replaces the line and keeps its id; 5 in 60
+seconds (429); lines older than 30 days go on the next signing.
+`DELETE .../guestbook/{entry_id}` (204) removes the signer's own line, or any line for a
+lounge moderator (403 otherwise; 404 for an unknown or malformed id). All three need the
+lounge open to the reader (403), a live ticket for the zone (409, as renew) and no zone
+ban (403). Nothing is broadcast: the guestbook is read when it is opened.
+
 ## The table directory and listing
 
 `GET /v1/lounge/zones/{zone}/tables` (flag and zone ban as for entering; no
@@ -277,7 +303,9 @@ All moderator-only (403 "Only a lounge moderator can do that."), 60 a minute:
 `lounge_tickets` (one row per person, minutes long), `lounge_bans` (scope `zone`
 or `room`, shared with room bans), `lounge_blocks`, `lounge_reports`,
 `lounge_messages` (at most 20 bubbles per instance, at most an hour old; report
-context only) and `rooms.listed_at`. Every table has RLS, no policy and no grant to `anon` or
+context only), `lounge_visits` (one row per person, zone and day, eight days, read as
+counts only), `lounge_guestbook` (one line per person, zone and day, 30 days; migration
+`63889283cab3`) and `rooms.listed_at`. Every table has RLS, no policy and no grant to `anon` or
 `authenticated`; `scripts/cloud_preview.py migrate` enforces that. The channel
 policy reads tickets only through `games.lounge_ticket_holder(text)`, a
 SECURITY DEFINER function with an empty search path that answers true or false
@@ -291,7 +319,8 @@ warnings to stderr, so they reach Vercel's logs, where uvicorn's own loggers are
 set up), with counts and reasons only (no message text, names or ids): `games.lounge.enter zone=…`,
 `games.lounge.refused zone=… reason=closed|banned|no-profile`,
 `games.lounge.kick zone=… removed=…`, `games.lounge.ban zone=… timed=…`,
-`games.lounge.unban zone=…`, `games.lounge.report place=zone|room reason=…`, and
+`games.lounge.unban zone=…`, `games.lounge.report place=zone|room reason=…`,
+`games.lounge.guestbook zone=… action=sign|remove|remove-moderator`, and
 from rooms `games.room.removed during_match=… seat=none|bot|end banned=…` and
 `games.room.unbanned`. Chat bubbles are not logged at all.
 
@@ -314,6 +343,9 @@ flag modes over HTTP, filling copies and capacity, expiry, renew and leave, kick
 and bans, listing and the directory, who is here, chat delivery around blocks,
 chat rules and limits, the inbox broadcast, the bounded buffer and zone report
 context, blocks, reports, rate limits, log lines),
+`tests/test_lounge_guestbook_rooms.py` (multiplayer group: visits counted once a day on
+the visitor's day, eight days kept, one plain line a day, newest first and never across
+a block, who removes a line, ticket and ban, the rate limit and the 30-day drop),
 `tests/test_lounge_realtime_policy.py` and `tests/test_migrations.py`
 (migrations group: the ticket and inbox check with a stand-in `auth.uid()`, the
 Realtime policy where Realtime exists, privacy, both migrations' downgrade and

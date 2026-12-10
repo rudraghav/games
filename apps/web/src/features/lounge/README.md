@@ -372,6 +372,20 @@ bundle; the home page and the room only carry an entry link from `shared/lounge-
     sweet; tap the one you hold to put it down). What you hold travels in your presence
     (`held`, checked against the four on arrival, one send when it changes), is drawn at your
     circle's right (`__lounge.drinksHeld`) and reads "Holding a chai" in Who's here.
+- **The guestbook (house-party B8, 10 December 2026).** Tap the floor inside the east door:
+  the Doorway panel holds the guestbook (`GuestbookSection` in `panels.tsx`, read fresh by
+  `GuestbookHere` each time it opens). It says how many people came on each of the last seven
+  days ("14 people came Friday"; a quiet day says nothing), your line for today with
+  **Change your line** and **Remove your line**, or a field to sign (80 characters), then the
+  newest lines with names and "Today", "Yesterday" or the weekday (your own line for today is
+  shown once, above). **Remove** shows on your own lines, and on every line for a moderator.
+  The list view has the same guestbook as its last section. Leaving by **Back to games**
+  offers "Sign the guestbook before you go?" (**Sign and leave**, **Just leave**) once a day,
+  never when you signed today; closing it stays in the salon (`deviceStorage`,
+  `offeredToday`, `markOffered`; without storage it never asks). Days are the device's own
+  (`model/guestbook.ts`: `localDay`, `dayName`, `visitLine`), sent on entering
+  (`enterZone(zone, day)`) and with each read and signature. Tests: `model/guestbook.test.tsx`
+  and the guestbook test in `tests/browser/lounge.spec.ts`.
 - `media-transport.ts`: the voice and video seam for the LiveKit phase (a stub).
 
 Browser checks: `tests/browser/lounge.spec.ts` (two or more people, the local transport

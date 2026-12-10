@@ -1,9 +1,21 @@
 from __future__ import annotations
 
 import time
+from datetime import date
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, Float, ForeignKey, Index, Integer, String
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    Date,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -211,6 +223,41 @@ class LoungeBlock(Base):
     blocker_id: Mapped[str] = mapped_column(ForeignKey("games.profiles.id"), primary_key=True)
     blocked_id: Mapped[str] = mapped_column(ForeignKey("games.profiles.id"), primary_key=True)
     created_at: Mapped[float] = mapped_column(Float, default=time.time)
+
+
+class LoungeVisit(Base):
+    """Someone came to a lounge zone on a day: their own calendar day, as their device said.
+
+    One row per person, zone and day, kept eight days and read only as counts (the
+    guestbook's "14 people came Friday"), never as who came.
+    """
+
+    __tablename__ = "lounge_visits"
+    __table_args__ = (Index("ix_games_lounge_visits_day", "day"), {"schema": "games"})
+    zone: Mapped[str] = mapped_column(String(32), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("games.profiles.id"), primary_key=True, index=True
+    )
+
+
+class LoungeGuestbookEntry(Base):
+    """One line someone signed in a zone's guestbook: one a day per person, kept 30 days."""
+
+    __tablename__ = "lounge_guestbook"
+    __table_args__ = (
+        UniqueConstraint("zone", "user_id", "day", name="lounge_guestbook_one_a_day"),
+        Index("ix_games_lounge_guestbook_zone_signed", "zone", "signed_at"),
+        CheckConstraint("char_length(body) BETWEEN 1 AND 80", name="lounge_guestbook_body"),
+        {"schema": "games"},
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    zone: Mapped[str] = mapped_column(String(32))
+    user_id: Mapped[str] = mapped_column(ForeignKey("games.profiles.id"), index=True)
+    # The signer's own calendar day, as their device said (within a day of the server's).
+    day: Mapped[date] = mapped_column(Date)
+    body: Mapped[str] = mapped_column(String(80))
+    signed_at: Mapped[float] = mapped_column(Float, index=True)
 
 
 class LoungeReport(Base):

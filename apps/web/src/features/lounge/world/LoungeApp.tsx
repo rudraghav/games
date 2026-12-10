@@ -57,18 +57,66 @@ import { assignRooms, buildSceneSpec, resultLine, type ListedRoom } from './mode
 import { TABLES_HURRY_MS, tablesChangingSoon, visiblePeople } from './model/session-rules';
 import { besideOf, placeLine, whosHere } from './model/whos-here';
 import { funName } from './model/fun-names';
+import { deviceStorage, localDay, markOffered, offeredToday } from './model/guestbook';
+import type { Guestbook } from '@games/api-client/lounge';
 import { hourParam } from './model/room-life';
 import type { LoungeSession, SessionStatus } from './lounge-session';
 import { leaveDock, openDock } from './lounge-dock';
 import { LoungeWorld, type Direction, type Person } from './lounge-world';
 import { Minimap } from './Minimap';
 import { createOverlayRegistry, WorldOverlay } from './overlay';
-import { BanDialog, BlockedPeople, ModerationSection, PersonPanel, ReportDialog, SettingsDialog, StartTableDialog, TablePanel, WhosHerePanel, type HerePerson, type PanelPerson } from './panels';
+import { BanDialog, BlockedPeople, GuestbookSection, LeaveGuestbookDialog, ModerationSection, PersonPanel, ReportDialog, SettingsDialog, StartTableDialog, TablePanel, WhosHerePanel, type HerePerson, type PanelPerson } from './panels';
 import type { SceneHandle, ScenePick } from './SalonScene';
 import './lounge-world.css';
 
 const SalonScene = lazy(() => import('./SalonScene'));
 const ZONE = 'salon';
+
+/** The guestbook's cache: one entry per reader's day; without a day, all of them. */
+function guestbookKey(day?: string) {
+  return day ? ['lounge', 'guestbook', ZONE, day] : ['lounge', 'guestbook', ZONE];
+}
+
+/**
+ * The guestbook where it is shown (the doorway's panel, the list view): read fresh each time it
+ * opens, for this device's day as it is then.
+ */
+function GuestbookHere({
+  live,
+  state,
+  emphasis,
+  level,
+  onSign,
+  onRemove,
+}: {
+  live: boolean;
+  state: { pending: boolean; error: string | null };
+  emphasis?: 'primary' | 'secondary';
+  level?: 2 | 3;
+  onSign: (body: string, day: string) => Promise<boolean>;
+  onRemove: (id: string) => void;
+}) {
+  const [day] = useState(() => localDay());
+  const book = useQuery({
+    queryKey: guestbookKey(day),
+    queryFn: () => loungeApi.guestbook(ZONE, day),
+    enabled: live,
+    staleTime: 0,
+  });
+  return (
+    <GuestbookSection
+      book={book.data ?? null}
+      today={day}
+      loading={!live || book.isPending}
+      error={state.error}
+      pending={state.pending}
+      emphasis={emphasis}
+      level={level}
+      onSign={(body) => onSign(body, day)}
+      onRemove={onRemove}
+    />
+  );
+}
 const CHAT_LIMIT = 140;
 
 type Selection = { kind: 'table'; spot: string } | { kind: 'person'; id: string } | { kind: 'portal' } | { kind: 'here' } | null;
@@ -175,6 +223,18 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   const [quickJoin, setQuickJoin] = useState(false);
   const [joinCode, setJoinCode] = useState<string | null>(null);
   const router = useRouter();
+  // The guestbook (house-party B8): read once you are in the salon, so leaving knows whether you
+  // signed today; the doorway and the list read it again when they open (`GuestbookHere`).
+  const [today] = useState(() => localDay());
+  useQuery({
+    queryKey: guestbookKey(today),
+    queryFn: () => loungeApi.guestbook(ZONE, today),
+    enabled: status === 'live',
+    staleTime: 30_000,
+  });
+  const [bookState, setBookState] = useState<{ pending: boolean; error: string | null }>({ pending: false, error: null });
+  // The day the leave offer opened on (null: not offered).
+  const [leaving, setLeaving] = useState<string | null>(null);
   // The zone's tables and games come with the zone list the entry page already read.
   const zoneInfo = useQuery({
     queryKey: keys.loungeZones,
@@ -688,6 +748,36 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     }
   }
 
+  async function signGuestbook(body: string, day: string): Promise<boolean> {
+    setBookState({ pending: true, error: null });
+    try {
+      await loungeApi.sign(ZONE, body, day);
+      await cache.invalidateQueries({ queryKey: guestbookKey() });
+      setBookState({ pending: false, error: null });
+      return true;
+    } catch (error) {
+      setBookState({ pending: false, error: error instanceof Error ? error.message : 'That line didn’t save. Try again.' });
+      return false;
+    }
+  }
+
+  async function removeLine(id: string) {
+    setBookState({ pending: true, error: null });
+    try {
+      await loungeApi.unsign(ZONE, id);
+      await cache.invalidateQueries({ queryKey: guestbookKey() });
+      setBookState({ pending: false, error: null });
+    } catch (error) {
+      setBookState({ pending: false, error: error instanceof Error ? error.message : 'That line wasn’t removed. Try again.' });
+    }
+  }
+
+  function leaveSalon() {
+    setLeaving(null);
+    leaveDock();
+    router.push('/');
+  }
+
   async function sendReport(id: string, reason: Parameters<typeof loungeApi.report>[0]['reason'], note: string) {
     const built = reportRequest({ reason, note }, id, { zone: ZONE }, world.heard);
     if ('error' in built) {
@@ -995,7 +1085,24 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   return (
     <div className="lounge-world" data-view={view} data-level={level} data-reduced={reducedMotion || undefined}>
       <header className="lounge-bar">
-        <Link href="/" className="lounge-back" aria-label="Back to games" onClick={() => leaveDock()}>
+        <Link
+          href="/"
+          className="lounge-back"
+          aria-label="Back to games"
+          onClick={(event) => {
+            // Leaving offers the guestbook once a day, unless you signed today; never more.
+            const day = localDay();
+            const storage = deviceStorage();
+            if (status === 'live' && !cache.getQueryData<Guestbook>(guestbookKey(day))?.own && !offeredToday(storage, day)) {
+              event.preventDefault();
+              markOffered(storage, day);
+              setBookState({ pending: false, error: null });
+              setLeaving(day);
+              return;
+            }
+            leaveDock();
+          }}
+        >
           <ArrowLeft size={18} aria-hidden="true" />
           <span className="lounge-back-text">Games</span>
         </Link>
@@ -1256,6 +1363,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
               ))}
             </ul>
           </section>
+          <GuestbookHere live={status === 'live'} state={bookState} emphasis="secondary" level={2} onSign={signGuestbook} onRemove={(id) => void removeLine(id)} />
         </main>
       )}
 
@@ -1320,6 +1428,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
                 </Button>
               </div>
               <p className="lounge-panel-meta">{world.zone.portal.label}.</p>
+              <GuestbookHere live={status === 'live'} state={bookState} onSign={signGuestbook} onRemove={(id) => void removeLine(id)} />
             </section>
           ) : null}
           {chips.length && view === 'map' && !tray ? (
@@ -1439,6 +1548,16 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
       <Modal open={quickJoin} onOpenChange={setQuickJoin} title="Quick join" wide>
         <GameLibrary />
       </Modal>
+      {leaving !== null ? (
+        <LeaveGuestbookDialog
+          open
+          pending={bookState.pending}
+          error={bookState.error}
+          onSign={(body) => void signGuestbook(body, leaving).then((saved) => saved && leaveSalon())}
+          onLeave={leaveSalon}
+          onClose={() => setLeaving(null)}
+        />
+      ) : null}
       {reported ? (
         <ReportDialog
           open

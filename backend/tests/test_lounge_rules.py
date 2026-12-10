@@ -1,5 +1,7 @@
 """Pure lounge rules: the zone registry, channel names and the feature flag modes."""
 
+from datetime import UTC, date, datetime
+
 import pytest
 from pydantic import ValidationError
 
@@ -7,6 +9,7 @@ from app.auth import Identity
 from app.games.registry import ENGINES
 from app.lounge.access import is_lounge_moderator, lounge_open_to
 from app.lounge.schemas import ReportInput, SayInput, ZoneBanInput
+from app.lounge.service import near_today, server_day
 from app.lounge.zones import (
     SOFT_CAPACITY,
     ZONE_CAPACITY,
@@ -119,3 +122,15 @@ def test_chat_bubbles_are_short_plain_text():
             SayInput.model_validate({"body": bad})
     with pytest.raises(ValidationError):
         SayInput.model_validate({"body": "hi", "user_id": OWNER})
+
+
+def test_a_device_day_counts_only_within_a_day_of_the_servers():
+    # Late evening on the server's clock: Kiribati is already a day ahead, Samoa a day behind.
+    now = datetime(2026, 12, 10, 23, 30, tzinfo=UTC).timestamp()
+    assert server_day(now) == date(2026, 12, 10)
+    for day in (date(2026, 12, 9), date(2026, 12, 10), date(2026, 12, 11)):
+        assert near_today(day, now) == day
+    # Further off is a wrong clock, not a time zone.
+    assert near_today(date(2026, 12, 12), now) is None
+    assert near_today(date(2026, 12, 8), now) is None
+    assert near_today(None, now) is None

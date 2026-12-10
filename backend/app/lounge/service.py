@@ -6,7 +6,8 @@ Logs carry counts and reasons only: never message text, names or user ids.
 from __future__ import annotations
 
 import time
-from uuid import uuid4
+from datetime import UTC, date, datetime, timedelta
+from uuid import UUID, uuid4
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -18,11 +19,16 @@ from app.games.registry import ENGINES
 from app.lounge.access import is_lounge_moderator, lounge_open_to
 from app.lounge.repository import LoungeRepository
 from app.lounge.schemas import (
+    GUESTBOOK_DAYS,
     REPORT_MESSAGES,
     BlockedView,
     BlockInput,
     BlockList,
     CheerInput,
+    GuestbookDayView,
+    GuestbookEntryView,
+    GuestbookInput,
+    GuestbookView,
     ListingView,
     LoungeMessageView,
     PeopleList,
@@ -54,6 +60,7 @@ from app.lounge.zones import ZONE_CAPACITY, ZONES, Zone, choose_instance, inbox,
 from app.models import (
     LoungeBan,
     LoungeBlock,
+    LoungeGuestbookEntry,
     LoungeMessage,
     LoungeReport,
     LoungeTicket,
@@ -98,8 +105,28 @@ ADULT_TABLE = "This table is for adults only."
 AT_THE_TABLE = "You're at this table. Use its chat instead."
 # Enough to keep up with a close game; not enough to bury the table in emoji.
 CHEERS_PER_MINUTE = 20
+# The guestbook (house-party B8): visits are counted once a day per person and kept eight
+# days; a signed line is kept 30 days; the newest 20 lines from the last seven days are shown.
+VISIT_KEEP_DAYS = 8
+GUESTBOOK_KEEP_SECONDS = 30 * 86400
+GUESTBOOK_LINES = 20
+SIGN_LIMIT, SIGN_WINDOW = 5, 60
+OFF_DAY = "Your device's date is more than a day away from today. Check its clock."
+NO_LINE = "That line isn't in this guestbook."
+NOT_YOUR_LINE = "Only the person who signed a line, or a lounge moderator, can remove it."
 
 log = event_logger()
+
+
+def server_day(now: float) -> date:
+    return datetime.fromtimestamp(now, UTC).date()
+
+
+def near_today(day: date | None, now: float) -> date | None:
+    """Someone's own calendar day, if it is within a day of the server's (every time zone is)."""
+    if day is None or abs((day - server_day(now)).days) > 1:
+        return None
+    return day
 
 
 class LoungeService:
@@ -167,10 +194,12 @@ class LoungeService:
             for zone in ZONES.values()
         ])
 
-    def enter(self, actor: Identity, zone_id: str) -> TicketView:
+    def enter(self, actor: Identity, zone_id: str, day: date | None = None) -> TicketView:
         """A ticket for the fullest instance below the soft cap, or a new instance.
 
-        Someone who already holds a live ticket for this zone keeps their instance.
+        Someone who already holds a live ticket for this zone keeps their instance. The
+        visit counts toward the guestbook once a day, on `day` (the visitor's own calendar
+        day) when it is within a day of the server's, else on the server's day.
         """
         self._rate(actor, "lounge-enter", 30)
         zone = self._zone(zone_id)
@@ -196,6 +225,8 @@ class LoungeService:
                 topic=topic(zone.id, instance), expires_at=now + TICKET_SECONDS, created_at=now,
             )
             self.repo.save_ticket(ticket)
+            self.repo.record_visit(zone.id, near_today(day, now) or server_day(now), actor.id)
+            self.repo.drop_visits_before(server_day(now) - timedelta(days=VISIT_KEEP_DAYS))
             view = self._ticket_view(ticket, profile)
         log.info("games.lounge.enter zone=%s", zone.id)
         return view
@@ -317,6 +348,100 @@ class LoungeService:
                 # Plain Postgres has no Realtime: the local transport relays it.
                 relay = recipients
         return SayView(message=view, relay_to=relay)
+
+    # The guestbook (house-party B8)
+    @staticmethod
+    def _line(entry: LoungeGuestbookEntry, profile: Profile, reader: str) -> GuestbookEntryView:
+        return GuestbookEntryView(
+            id=entry.id, user_id=entry.user_id, name=profile.name, avatar=profile.avatar,
+            frame=worn_frame(profile.cosmetics), body=entry.body, day=entry.day,
+            mine=entry.user_id == reader,
+        )
+
+    def _in_salon(self, actor: Identity, zone: Zone, now: float) -> None:
+        """The guestbook is read and signed in the zone: a live ticket and no zone ban."""
+        self._live_ticket(actor, zone, now)
+        if self.repo.active_ban("zone", zone.id, actor.id, now):
+            raise self._refused(zone.id, "banned", BANNED)
+
+    def guestbook(self, actor: Identity, zone_id: str, today: date | None) -> GuestbookView:
+        """How many people came on each of the last seven days, and the newest lines.
+
+        `today` is the reader's own calendar day. Counts are counts only; lines leave out
+        anyone who shares a block with the reader, both ways.
+        """
+        self._rate(actor, "lounge-guestbook", 30)
+        zone = self._zone(zone_id)
+        if not lounge_open_to(actor):
+            raise self._refused(zone.id, "closed", CLOSED)
+        now = time.time()
+        day = near_today(today, now) or server_day(now)
+        days = [day - timedelta(days=back) for back in range(GUESTBOOK_DAYS)]
+        with self.session.begin():
+            self._in_salon(actor, zone, now)
+            counts = self.repo.visit_counts(zone.id, days)
+            hidden = self.repo.block_partners(actor.id)
+            lines = [
+                self._line(entry, profile, actor.id)
+                for entry, profile in self.repo.guestbook(zone.id, days[-1], hidden, GUESTBOOK_LINES)
+            ]
+            own_entry = self.repo.own_entry(zone.id, actor.id, day)
+            profile = self.repo.profile(actor.id)
+            own = self._line(own_entry, profile, actor.id) if own_entry and profile else None
+        return GuestbookView(
+            zone=zone.id,
+            days=[GuestbookDayView(day=each, visitors=counts.get(each, 0)) for each in days],
+            entries=lines, own=own, moderator=is_lounge_moderator(actor),
+        )
+
+    def sign(self, actor: Identity, zone_id: str, data: GuestbookInput) -> GuestbookEntryView:
+        """Sign the guestbook for the signer's own day; signing again that day replaces the line."""
+        self._rate(actor, "lounge-sign", SIGN_LIMIT, SIGN_WINDOW)
+        zone = self._zone(zone_id)
+        if not lounge_open_to(actor):
+            raise self._refused(zone.id, "closed", CLOSED)
+        now = time.time()
+        day = near_today(data.day, now)
+        if day is None:
+            raise HTTPException(422, OFF_DAY)
+        with self.session.begin():
+            self._in_salon(actor, zone, now)
+            self.repo.drop_entries_before(now - GUESTBOOK_KEEP_SECONDS)
+            entry = LoungeGuestbookEntry(
+                id=str(uuid4()), zone=zone.id, user_id=actor.id, day=day, body=data.body,
+                signed_at=now,
+            )
+            entry.id = self.repo.sign(entry)
+            profile = self.repo.profile(actor.id)
+            assert profile is not None  # A live ticket's foreign key keeps its profile.
+            view = self._line(entry, profile, actor.id)
+        log.info("games.lounge.guestbook zone=%s action=sign", zone.id)
+        return view
+
+    def unsign(self, actor: Identity, zone_id: str, entry_id: str) -> None:
+        """Remove a line: the signer's own, or any line for a lounge moderator."""
+        self._rate(actor, "lounge-sign", SIGN_LIMIT, SIGN_WINDOW)
+        zone = self._zone(zone_id)
+        if not lounge_open_to(actor):
+            raise self._refused(zone.id, "closed", CLOSED)
+        try:
+            entry_id = str(UUID(entry_id))
+        except ValueError:
+            raise HTTPException(404, NO_LINE) from None
+        now = time.time()
+        with self.session.begin():
+            self._in_salon(actor, zone, now)
+            entry = self.repo.guestbook_entry(entry_id)
+            if entry is None or entry.zone != zone.id:
+                raise HTTPException(404, NO_LINE)
+            moderating = entry.user_id != actor.id
+            if moderating and not is_lounge_moderator(actor):
+                raise HTTPException(403, NOT_YOUR_LINE)
+            self.repo.delete_entry(entry)
+        log.info(
+            "games.lounge.guestbook zone=%s action=%s", zone.id,
+            "remove-moderator" if moderating else "remove",
+        )
 
     # The table directory
     def tables(self, actor: Identity, zone_id: str) -> TableList:

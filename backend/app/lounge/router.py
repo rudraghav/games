@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response
@@ -9,6 +10,10 @@ from app.lounge.schemas import (
     BlockInput,
     BlockList,
     CheerInput,
+    EnterInput,
+    GuestbookEntryView,
+    GuestbookInput,
+    GuestbookView,
     ListingInput,
     ListingView,
     PeopleList,
@@ -49,8 +54,9 @@ def zones(actor: Actor, svc: Service) -> ZoneList:
 
 
 @router.post("/lounge/zones/{zone}/enter", response_model=TicketView)
-def enter(zone: str, actor: Actor, svc: Service) -> TicketView:
-    return svc.enter(actor, zone)
+def enter(zone: str, actor: Actor, svc: Service, data: EnterInput | None = None) -> TicketView:
+    """A ticket to the zone. `day`, the visitor's own date, counts the visit for the guestbook."""
+    return svc.enter(actor, zone, data.day if data else None)
 
 
 @router.post("/lounge/zones/{zone}/renew", response_model=TicketView)
@@ -72,6 +78,25 @@ def people(zone: str, actor: Actor, svc: Service) -> PeopleList:
 @router.post("/lounge/zones/{zone}/say", response_model=SayView)
 def say(zone: str, data: SayInput, actor: Actor, svc: Service) -> SayView:
     return svc.say(actor, zone, data)
+
+
+@router.get("/lounge/zones/{zone}/guestbook", response_model=GuestbookView)
+def guestbook(zone: str, actor: Actor, svc: Service, today: date | None = None) -> GuestbookView:
+    """How many people came on each of the last seven days, and the newest signed lines."""
+    return svc.guestbook(actor, zone, today)
+
+
+@router.put("/lounge/zones/{zone}/guestbook", response_model=GuestbookEntryView)
+def sign(zone: str, data: GuestbookInput, actor: Actor, svc: Service) -> GuestbookEntryView:
+    """Sign the guestbook for your own day; signing again that day replaces your line."""
+    return svc.sign(actor, zone, data)
+
+
+@router.delete("/lounge/zones/{zone}/guestbook/{entry_id}", status_code=204)
+def unsign(zone: str, entry_id: str, actor: Actor, svc: Service) -> Response:
+    """Remove your own line, or any line as a lounge moderator."""
+    svc.unsign(actor, zone, entry_id)
+    return Response(status_code=204)
 
 
 @router.get("/lounge/zones/{zone}/tables", response_model=TableList)

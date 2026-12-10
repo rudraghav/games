@@ -16,7 +16,8 @@ def test_all_private_tables_have_rls_and_no_public_grants():
             FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
             WHERE n.nspname='games' AND c.relkind='r'""")
         ).all()
-        assert len(tables) == 14
+        # 16 since house-party B8 added lounge_visits and lounge_guestbook (63889283cab3).
+        assert len(tables) == 16
         assert all(rls for _, rls in tables)
         assert not session.execute(
             text("""SELECT 1 FROM information_schema.table_privileges
@@ -61,7 +62,11 @@ def test_member_adult_confirmation_downgrades_and_upgrades():
     assert nullable == "YES"
 
 
-LOUNGE_TABLES = {"lounge_tickets", "lounge_bans", "lounge_blocks", "lounge_reports", "lounge_messages"}
+LOUNGE_TABLES = {
+    "lounge_tickets", "lounge_bans", "lounge_blocks", "lounge_reports", "lounge_messages",
+    "lounge_visits", "lounge_guestbook",
+}
+GUESTBOOK_TABLES = {"lounge_visits", "lounge_guestbook"}
 
 
 def _games_tables() -> set[str]:
@@ -136,6 +141,30 @@ def test_lounge_migration_downgrades_and_upgrades():
     assert {"lounge_ticket_holder", "notify_lounge"} <= _functions()
 
 
+
+def test_guestbook_migration_downgrades_and_upgrades():
+    """63889283cab3 adds the guestbook's two private tables; its downgrade removes only those."""
+    require_isolated()
+    backend = Path(__file__).resolve().parents[1]
+
+    def alembic(*args: str) -> None:
+        subprocess.run([sys.executable, "-m", "alembic", *args], cwd=backend, check=True)
+
+    alembic("downgrade", "c3f1a9d2e4b6")
+    try:
+        tables = _games_tables()
+        assert not GUESTBOOK_TABLES & tables and (LOUNGE_TABLES - GUESTBOOK_TABLES) <= tables
+    finally:
+        alembic("upgrade", "head")
+    assert GUESTBOOK_TABLES <= _games_tables()
+    with sessions()() as session:
+        rls = dict(session.execute(text("""SELECT c.relname, c.relrowsecurity FROM pg_class c
+            JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='games'""")).all())
+        assert all(rls[table] for table in GUESTBOOK_TABLES)
+        assert not session.execute(text("""SELECT 1 FROM information_schema.table_privileges
+            WHERE table_schema='games' AND table_name IN ('lounge_visits', 'lounge_guestbook')
+            AND grantee IN ('PUBLIC', 'anon', 'authenticated')""")).all()
+
 def _ticket_holder() -> str:
     with sessions()() as session:
         return session.execute(
@@ -156,7 +185,8 @@ def test_lounge_chat_migration_downgrades_and_upgrades():
     alembic("downgrade", "c2055535c88c")
     try:
         assert "lounge_messages" not in _games_tables()
-        assert LOUNGE_TABLES - {"lounge_messages"} <= _games_tables()
+        # The guestbook's tables come later (63889283cab3), so they are gone here too.
+        assert LOUNGE_TABLES - {"lounge_messages"} - GUESTBOOK_TABLES <= _games_tables()
         holder = _ticket_holder()
         assert "':to:'" not in holder and "t.topic = channel" in holder
     finally:

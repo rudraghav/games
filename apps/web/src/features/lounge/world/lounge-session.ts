@@ -4,6 +4,7 @@ import type { LoungePeople, LoungeTable, LoungeTicket } from '@games/api-client/
 import { loungeApi } from './lounge-api';
 import { supabase } from '@/lib/session';
 import { loungeAccess } from '@/shared/lounge-access';
+import { localDay } from './model/guestbook';
 import { banNotice } from './model/moderation';
 import type { PresenceChannel, PresenceEvent, PresenceState } from './model/presence';
 import {
@@ -154,7 +155,8 @@ export class LoungeSession {
     this.handlers.status(this.ticket ? 'reconnecting' : 'entering');
     let ticket: LoungeTicket;
     try {
-      ticket = await loungeApi.enterZone(this.zone);
+      // The guestbook counts this visit once today, on this device's own calendar day.
+      ticket = await loungeApi.enterZone(this.zone, localDay());
     } catch (error) {
       if (!this.stopped) this.handleRefusal(error, true);
       return;

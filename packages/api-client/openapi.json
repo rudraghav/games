@@ -2725,6 +2725,7 @@
     "/v1/lounge/zones/{zone}/enter": {
       "post": {
         "summary": "Enter",
+        "description": "A ticket to the zone. `day`, the visitor's own date, counts the visit for the guestbook.",
         "operationId": "enter_v1_lounge_zones__zone__enter_post",
         "parameters": [
           {
@@ -2753,6 +2754,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/EnterInput"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Data"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2986,6 +3004,201 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/lounge/zones/{zone}/guestbook": {
+      "get": {
+        "summary": "Guestbook",
+        "description": "How many people came on each of the last seven days, and the newest signed lines.",
+        "operationId": "guestbook_v1_lounge_zones__zone__guestbook_get",
+        "parameters": [
+          {
+            "name": "zone",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Zone"
+            }
+          },
+          {
+            "name": "today",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Today"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestbookView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Sign",
+        "description": "Sign the guestbook for your own day; signing again that day replaces your line.",
+        "operationId": "sign_v1_lounge_zones__zone__guestbook_put",
+        "parameters": [
+          {
+            "name": "zone",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Zone"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuestbookInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestbookEntryView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/lounge/zones/{zone}/guestbook/{entry_id}": {
+      "delete": {
+        "summary": "Unsign",
+        "description": "Remove your own line, or any line as a lounge moderator.",
+        "operationId": "unsign_v1_lounge_zones__zone__guestbook__entry_id__delete",
+        "parameters": [
+          {
+            "name": "zone",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Zone"
+            }
+          },
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Entry Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -5252,6 +5465,26 @@
         ],
         "title": "DriveBots"
       },
+      "EnterInput": {
+        "properties": {
+          "day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "EnterInput",
+        "description": "Entering a zone. `day` is the visitor's own calendar day, for the guestbook's counts."
+      },
       "GameManifest": {
         "properties": {
           "id": {
@@ -5466,6 +5699,149 @@
           "hand"
         ],
         "title": "GameView"
+      },
+      "GuestbookDayView": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "visitors": {
+            "type": "integer",
+            "title": "Visitors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "visitors"
+        ],
+        "title": "GuestbookDayView",
+        "description": "How many people came on one day: a count, never who."
+      },
+      "GuestbookEntryView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "avatar": {
+            "type": "integer",
+            "title": "Avatar"
+          },
+          "frame": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frame"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "mine": {
+            "type": "boolean",
+            "title": "Mine"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "name",
+          "avatar",
+          "body",
+          "day",
+          "mine"
+        ],
+        "title": "GuestbookEntryView",
+        "description": "A signed line, with the signer's lounge name as it is now."
+      },
+      "GuestbookInput": {
+        "properties": {
+          "body": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Body"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "body",
+          "day"
+        ],
+        "title": "GuestbookInput",
+        "description": "One line in a zone's guestbook, signed on the signer's own calendar day."
+      },
+      "GuestbookView": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/GuestbookDayView"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/GuestbookEntryView"
+            },
+            "type": "array",
+            "title": "Entries"
+          },
+          "own": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GuestbookEntryView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "moderator": {
+            "type": "boolean",
+            "title": "Moderator"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zone",
+          "days",
+          "entries",
+          "moderator"
+        ],
+        "title": "GuestbookView"
       },
       "HTTPValidationError": {
         "properties": {

@@ -770,7 +770,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Enter */
+        /**
+         * Enter
+         * @description A ticket to the zone. `day`, the visitor's own date, counts the visit for the guestbook.
+         */
         post: operations["enter_v1_lounge_zones__zone__enter_post"];
         delete?: never;
         options?: never;
@@ -841,6 +844,50 @@ export interface paths {
         /** Say */
         post: operations["say_v1_lounge_zones__zone__say_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lounge/zones/{zone}/guestbook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Guestbook
+         * @description How many people came on each of the last seven days, and the newest signed lines.
+         */
+        get: operations["guestbook_v1_lounge_zones__zone__guestbook_get"];
+        /**
+         * Sign
+         * @description Sign the guestbook for your own day; signing again that day replaces your line.
+         */
+        put: operations["sign_v1_lounge_zones__zone__guestbook_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lounge/zones/{zone}/guestbook/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unsign
+         * @description Remove your own line, or any line as a lounge moderator.
+         */
+        delete: operations["unsign_v1_lounge_zones__zone__guestbook__entry_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1612,6 +1659,14 @@ export interface components {
             /** Expected Version */
             expected_version: number;
         };
+        /**
+         * EnterInput
+         * @description Entering a zone. `day` is the visitor's own calendar day, for the guestbook's counts.
+         */
+        EnterInput: {
+            /** Day */
+            day?: string | null;
+        };
         /** GameManifest */
         GameManifest: {
             /** Id */
@@ -1703,6 +1758,69 @@ export interface components {
             detail?: {
                 [key: string]: components["schemas"]["JsonValue"];
             };
+        };
+        /**
+         * GuestbookDayView
+         * @description How many people came on one day: a count, never who.
+         */
+        GuestbookDayView: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Visitors */
+            visitors: number;
+        };
+        /**
+         * GuestbookEntryView
+         * @description A signed line, with the signer's lounge name as it is now.
+         */
+        GuestbookEntryView: {
+            /** Id */
+            id: string;
+            /** User Id */
+            user_id: string;
+            /** Name */
+            name: string;
+            /** Avatar */
+            avatar: number;
+            /** Frame */
+            frame?: string | null;
+            /** Body */
+            body: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Mine */
+            mine: boolean;
+        };
+        /**
+         * GuestbookInput
+         * @description One line in a zone's guestbook, signed on the signer's own calendar day.
+         */
+        GuestbookInput: {
+            /** Body */
+            body: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+        };
+        /** GuestbookView */
+        GuestbookView: {
+            /** Zone */
+            zone: string;
+            /** Days */
+            days: components["schemas"]["GuestbookDayView"][];
+            /** Entries */
+            entries: components["schemas"]["GuestbookEntryView"][];
+            own?: components["schemas"]["GuestbookEntryView"] | null;
+            /** Moderator */
+            moderator: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -4440,7 +4558,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EnterInput"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -4584,6 +4706,110 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SayView"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guestbook_v1_lounge_zones__zone__guestbook_get: {
+        parameters: {
+            query?: {
+                today?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                zone: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestbookView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_v1_lounge_zones__zone__guestbook_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                zone: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuestbookInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestbookEntryView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unsign_v1_lounge_zones__zone__guestbook__entry_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                zone: string;
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

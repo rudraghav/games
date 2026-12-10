@@ -1062,3 +1062,49 @@ test('start a game at an empty table, play with the lounge docked, watch it, and
   for (const cleanup of cleanups.splice(0)) await cleanup();
   await close(host, friend, watcher);
 });
+
+test('the guestbook: sign at the doorway, read it in the list, and leaving asks once a day', async ({ browser }) => {
+  const ada = await person(browser, 'Guestbook Ada');
+  const ben = await person(browser, 'Guestbook Ben');
+  await bridge([ada, ben]);
+  await enter(ada);
+  await enter(ben);
+  // Earlier runs share this database's day, so the line is new and the counts are at least ours.
+  const line = `What a night ${Math.random().toString(36).slice(2, 7)}`;
+  // Ada taps the floor inside the east door: the doorway's panel holds the guestbook.
+  await tapWorld(ada, { x: 17, z: 0.5 });
+  const door = ada.page.getByRole('dialog', { name: 'Doorway' });
+  await expect(door).toBeVisible();
+  await expect(door.getByRole('listitem').filter({ hasText: /people came today/ }).first()).toBeVisible();
+  await door.getByLabel('Sign the guestbook').fill(`  ${line}  `);
+  await door.getByRole('button', { name: 'Sign', exact: true }).click();
+  await expect(door).toContainText(`You signed today: ${line}`);
+  await expect(door.getByRole('button', { name: 'Remove your line' }).first()).toBeVisible();
+  // Ben reads it in the list view, with Ada's name; he may not remove it.
+  await ben.page.getByRole('button', { name: 'List view' }).click();
+  const book = ben.page.getByRole('main', { name: 'Persian salon as a list' }).getByRole('region', { name: 'Guestbook' });
+  const ours = book.getByRole('listitem').filter({ hasText: line });
+  await expect(ours).toContainText('Guestbook Ada');
+  await expect(ours).toContainText('Today');
+  await expect(ours.getByRole('button')).toHaveCount(0);
+  const visitors = Number((await book.getByRole('listitem').filter({ hasText: /came today$/ }).first().innerText()).split(' ')[0]);
+  expect(visitors).toBeGreaterThanOrEqual(2);
+  expect(await ben.page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  // Ben leaves: asked once, and "Just leave" leaves in one tap.
+  await ben.page.getByRole('link', { name: 'Back to games' }).click();
+  const offer = ben.page.getByRole('dialog', { name: 'Sign the guestbook before you go?' });
+  await expect(offer).toBeVisible();
+  await offer.getByRole('button', { name: 'Just leave' }).click();
+  await expect(ben.page).toHaveURL(/:\d+\/$/);
+  // Back the same day and leaving again: no second offer.
+  await enter(ben);
+  await ben.page.getByRole('link', { name: 'Back to games' }).click();
+  await expect(ben.page).toHaveURL(/:\d+\/$/);
+  await expect(offer).toBeHidden();
+  // Ada signed today, so leaving never asks her.
+  await ada.page.keyboard.press('Escape');
+  await ada.page.getByRole('link', { name: 'Back to games' }).click();
+  await expect(ada.page).toHaveURL(/:\d+\/$/);
+  await expect(ada.page.getByRole('dialog', { name: 'Sign the guestbook before you go?' })).toBeHidden();
+  await close(ada, ben);
+});
