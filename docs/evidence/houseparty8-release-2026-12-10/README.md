@@ -66,7 +66,8 @@ the owner only).
   to half the width of a word it cannot break. This affects the 16 one-word games (Uno, 29,
   Blackjack and others); names of two or more words and the titles are drawn as intended. The
   local review missed it.
-- **A fix is ready locally, not committed or released.** Only names with more than one word are
+- **Fixed in house party release 9** (`d820c0c`, `docs/evidence/houseparty9-release-2026-12-10/README.md`).
+  At the time of this release the fix was ready locally, not committed or released. Only names with more than one word are
   balanced now. A new unit test finds the name's ink and checks it is within 6 px of the inset's
   centre for "Uno" and "Two truths and a lie". It fails on release 8's code ("Uno" 32 px off) and
   passes with the fix. Verify frontend PASSED with the fix
