@@ -116,7 +116,7 @@ the GPU, so a real mid-range phone's GPU remains the open risk, as in the protot
   fitted. The photo booth's frame (68 KB, `apps/web/public/photo-booth/frame.webp`) is not a room texture: it is
   fetched only when a picture is drawn, so it stays outside `public/lounge`, which the texture budget counts.
   Later that day Codex's camera filled the emote sheet's last cell; the re-saved sheet is 194 bytes smaller,
-  so room textures are 1,001.3 KB (local, not released).
+  so room textures are 1,001.3 KB (released in house party release 12).
 
 Not measured: a real phone, Safari or Firefox, Realtime over a real network, battery.
 
