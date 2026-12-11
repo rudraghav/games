@@ -158,6 +158,32 @@ async function salonReport(page: Page) {
   }, PERSIAN);
 }
 
+/**
+ * Bluff's face-down pile, once one is on the table. A bot may already have called the
+ * viewer's play, so its cards are face up, or every bot passed and the pile was set aside.
+ * Then the table can wait on the viewer: press Continue after the reveal, or play one card
+ * to start the next round.
+ */
+async function faceDownPile(page: Page, id: string) {
+  const started = Date.now();
+  for (;;) {
+    const { backs } = await salonReport(page);
+    if (backs.length) return backs;
+    expect(Date.now() - started, 'A face-down pile within 45 seconds').toBeLessThan(45000);
+    const view = await roomAs(page, id);
+    if (!view.game?.actions.length) {
+      await page.waitForTimeout(400);
+      continue;
+    }
+    if (view.game.actions.some((option) => option.action.type === 'continue'))
+      await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    else await playOnce(page, id);
+    await expect
+      .poll(async () => (await roomAs(page, id)).match_version, { timeout: 15000 })
+      .not.toBe(view.match_version);
+  }
+}
+
 for (const { game, bots } of salon) {
   test(`${game} sits in the Persian salon at phone and desktop widths`, async ({ page }) => {
     test.setTimeout(150000);
@@ -216,11 +242,9 @@ for (const { game, bots } of salon) {
         }
       }
       if (!sawBacks) {
-        // Bluff: wait for a face-down pile, then check it wears the Persian back.
-        await expect
-          .poll(async () => (await salonReport(page)).backs.length, { timeout: 45000 })
-          .toBeGreaterThan(0);
-        expect((await salonReport(page)).backs.every(Boolean)).toBe(true);
+        // Bluff showed no face-down pile at any size: get one, then check its backs.
+        const backs = await faceDownPile(page, room.id);
+        expect(backs.every(Boolean), 'Persian backs on the pile').toBe(true);
       }
     } finally {
       await close(page, room);

@@ -43,6 +43,9 @@ can see the camera for now.
   up and the game waited for the player to press **Continue**, which the test never does. It passed
   when run again on its own (6.1 seconds). This release does not touch room tables; the test should
   press **Continue** after a reveal.
+- Follow-up the same day, after this release: the test now presses **Continue** when a called
+  bluff waits on its player, and plays one card when the next round waits on it. See the
+  `progress.txt` entry "the Bluff salon test presses Continue after a called bluff".
 - The local API on port 8217 runs older code without the guestbook, so the guestbook test and the
   stand test ran on a second local API with this code (port 8218) and a production build on 3218:
   desktop and phone, 4 passed (16.5 seconds).
