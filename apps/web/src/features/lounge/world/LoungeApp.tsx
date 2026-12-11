@@ -6,7 +6,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   BookOpen,
-  Camera,
   DoorOpen,
   Hand,
   LayoutList,
@@ -1561,7 +1560,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
                     void photo.call();
                   }}
                 >
-                  <Camera className="lounge-tray-icon" size={22} aria-hidden="true" />
+                  <span className="lounge-sprite" data-badge="photo" aria-hidden="true" />
                   <span>Group photo</span>
                 </button>
               </div>

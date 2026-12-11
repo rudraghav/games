@@ -394,8 +394,9 @@ bundle; the home page and the room only carry an entry link from `shared/lounge-
   an obstacle); a tap there opens a **Guestbook** panel with the same guestbook. Its page shows a
   warm glint (the second cell, `SalonNook.lightGuestbook`) once someone you can see signed today
   (`SceneSpec.guestbookLit`; `__lounge.guestbookLit` for checks).
-- **The photo booth (house-party B9, 11 December 2026).** The tray's **Group photo** (a drawn camera until Codex
-  paints one) calls a photo: "is taking a group photo" over you, and a countdown card at the top, "Photo in 12 ·
+- **The photo booth (house-party B9, 11 December 2026).** The tray's **Group photo** (Codex's painted camera, the
+  last cell of `emote-badges.webp`, `[data-badge='photo']`, which also leads the call's bubble) calls a photo: "is
+  taking a group photo" over you, and a countdown card at the top, "Photo in 12 ·
   just you", with **Cancel**. Everyone within earshot who heard it gets **Get in <name>’s photo** as the first chip
   (in the list view, a line at the top) until 0.8 seconds before the shutter; once in, the card counts them and
   offers **Step out**. Twelve seconds after the call comes a flash (none under reduced motion), then each person in

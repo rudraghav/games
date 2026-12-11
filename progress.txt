@@ -1,3 +1,12 @@
+## 2026-12-11 — Lounge: Codex's painted camera on the Group photo button
+
+- Owner claude-0df05415-71ad-41b1-83f8-ce40ca8ecb4d, task lounge-party-20261130, at the owner's word ("check now, gpt did some stuff and no need to check on phones for now"). **Committed for house party release 12 at the owner's word ("Ship it"); the release entry records where it stands.** Log: `docs/evidence/lounge-house-party-wave-a/README.md`.
+- Codex's work since release 11: a painted camera in the empty last cell of `design/lounge-assets/wave-b/emote-badges.webp`, with its sidecar, provenance and evidence notes; its real-phone checks were blocked at access, and the owner set them aside for now. Checked before fitting: SHA-256 and 21,828 bytes as recorded; 512 × 256 sRGB; all gutter pixels clear; the seven older badges keep the same shapes, their colours moved by about 5 of 255 by the re-save, not visible at twice their size.
+- Fitted: the sheet copied unchanged to `apps/web/public/lounge/`; the tray's **Group photo** shows the painted camera in place of the drawn icon, and the call's bubble leads with it like the other emotes (`[data-badge='photo']`, the sheet's column 4, row 2). The countdown card and list view keep their 16 px line icon.
+- Checks: verify frontend and tooling PASSED (`verify-7fbdf7a924984e06b6ebc12c6a3e5cf3`: 862 unit tests in 92 files, the build, lounge JavaScript 175.1 KB of 260, textures 1,001.3 KB of 1,024). Browser on a local production build and the second local API: the wave B tray test and the photo booth test, both now checking the camera's cell, passed on desktop and phone (4 of 4, 2.1 min). At 320 px nothing scrolls sideways; **Group photo** is 65 × 66 px. Screenshots: `2026-12-11-b9-camera-badge-*.jpg` in the log's folder.
+- Not done: the photo booth's real-phone checks (Save picture, Share, the crackle), set aside by the owner; B6 music (the owner's pick).
+- **Cleanup**: deleted this task's scratch scripts, previews, screenshots not kept, logs, test output and the pnpm shim; stopped the second local API and web server and removed their launch entries. Kept the three screenshots above and the verify reports in `.git/codex-workflow/reports`.
+
 ## 2026-12-11 — House party release 11 (the photo booth, the guestbook stand and the fire's crackle)
 
 - Owner claude-0df05415-71ad-41b1-83f8-ce40ca8ecb4d, task lounge-party-20261130. The owner said "Ship them now". **Pushed, deployed and live-verified.** Record: `docs/evidence/houseparty11-release-2026-12-11/README.md`.

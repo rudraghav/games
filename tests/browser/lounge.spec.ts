@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type BrowserContext, type Page, type Route } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Locator, type Page, type Route } from '@playwright/test';
 
 /**
  * The live lounge, locally: two or more signed-in people in separate browser contexts, the
@@ -150,6 +150,19 @@ async function roomOptions(page: Page) {
 
 async function close(...people: Person[]) {
   for (const who of people) await who.context.close().catch(() => undefined);
+}
+
+/**
+ * The sheet a painted sprite (or a bubble's leading one, `::before`) is cut from, and the
+ * top-left of its 120 px cell in the sheet's pixels, read back from its drawn size and offset.
+ */
+function paintedCell(locator: Locator, pseudo: '::before' | null = null) {
+  return locator.evaluate((element, pseudo) => {
+    const style = getComputedStyle(element, pseudo);
+    const scale = 120 / parseFloat(style.width);
+    const [x, y] = style.backgroundPosition.split(' ').map((value) => Math.round(-parseFloat(value) * scale));
+    return { sheet: style.backgroundImage, x, y };
+  }, pseudo);
 }
 
 test('with the flag off, /lounge says it is not open yet and the lounge is not offered', async ({ browser }) => {
@@ -530,12 +543,15 @@ test('wave B: the painted tray, a drink others see, the fire’s hearth seats, a
   await bridge([ada, ben]);
   await enter(ada);
   await enter(ben);
-  // Codex's painted badges, toy props and drinks, each cut from its sheet.
+  // Codex's painted badges (the six emotes and the group photo's camera), toy props and drinks,
+  // each cut from its sheet.
   await ada.page.locator('[aria-controls="lounge-tray"]').click();
   const tray = ada.page.locator('#lounge-tray');
-  await expect(tray.locator('.lounge-sprite')).toHaveCount(6 + 3 + 4);
+  await expect(tray.locator('.lounge-sprite')).toHaveCount(6 + 1 + 3 + 4);
   const sheet = (selector: string) => tray.locator(selector).evaluate((element) => getComputedStyle(element).backgroundImage);
   expect(await sheet('[data-badge="wave"]')).toContain('emote-badges.webp');
+  // The camera is the badge sheet's last cell: fourth column, second row.
+  expect(await paintedCell(tray.locator('[data-badge="photo"]'))).toEqual({ sheet: expect.stringContaining('emote-badges.webp'), x: 388, y: 132 });
   expect(await sheet('[data-prop="flip"]')).toContain('toy-props.webp');
   expect(await sheet('[data-drink="chai"]')).toContain('drinks.webp');
   // A chai in hand: Ben's salon draws it at Ada's side and says so in words; one tap puts it down.
@@ -1171,6 +1187,10 @@ test('the photo booth: only those who get in are in it, each device draws its ow
     await who.page.locator('[aria-controls="lounge-tray"]').click();
     await who.page.locator('#lounge-tray').getByRole('button', { name: 'Group photo' }).click();
     await expect(status(who)).toContainText(/Photo in \d+ · just you/);
+    // The call's bubble over the caller leads with the same painted camera.
+    const bubble = who.page.locator('.lounge-bubble[data-shown="true"][data-emote="photo"] .lounge-bubble-text').first();
+    await expect(bubble).toBeAttached();
+    expect(await paintedCell(bubble, '::before')).toEqual({ sheet: expect.stringContaining('emote-badges.webp'), x: 388, y: 132 });
   }
   async function getIn(who: Person, host: Person) {
     const chip = who.page.getByRole('button', { name: `Get in ${host.name}’s photo` });

@@ -814,6 +814,12 @@
     --col: 2;
     --row: 1;
   }
+  /* The group photo's camera: the sheet's last cell (named `camera` in its sidecar). */
+  [data-badge='photo'],
+  .lounge-bubble[data-emote='photo'] {
+    --col: 3;
+    --row: 1;
+  }
   [data-prop],
   .lounge-bubble[data-toy] {
     --atlas: url('/lounge/toy-props.webp');
@@ -1336,20 +1342,11 @@
     flex: none;
   }
 
-  /* The photo booth (house-party B9). The tray's camera is drawn until Codex paints one. */
-  .lounge-tray-icon {
-    flex: none;
-    width: 28px;
-    height: 22px;
-    color: var(--color-sage);
-  }
+  /* The photo booth (house-party B9). Its tray button and its call's bubble lead with Codex's
+     painted camera, like the emotes'. */
   .lounge-tray-emote:disabled {
     opacity: 0.5;
     cursor: default;
-  }
-  /* A group photo's bubbles have no painted badge yet. */
-  .lounge-bubble[data-emote='photo'] .lounge-bubble-text::before {
-    content: none;
   }
   /* The countdown is the arrival card's shape, its number steady as it counts. Stepping out
      is the quiet choice: the filled button on screen stays the chips' own. */

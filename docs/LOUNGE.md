@@ -115,6 +115,8 @@ the GPU, so a real mid-range phone's GPU remains the open risk, as in the protot
 - **11 December 2026:** lounge JavaScript 175.1 KB gzip and room textures 1,001.5 KB, with the house-party art
   fitted. The photo booth's frame (68 KB, `apps/web/public/photo-booth/frame.webp`) is not a room texture: it is
   fetched only when a picture is drawn, so it stays outside `public/lounge`, which the texture budget counts.
+  Later that day Codex's camera filled the emote sheet's last cell; the re-saved sheet is 194 bytes smaller,
+  so room textures are 1,001.3 KB (local, not released).
 
 Not measured: a real phone, Safari or Firefox, Realtime over a real network, battery.
 
