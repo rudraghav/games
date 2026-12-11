@@ -106,6 +106,7 @@ export type ScenePick =
   | { kind: 'table'; spot: string }
   | { kind: 'anchor'; anchor: string }
   | { kind: 'portal' }
+  | { kind: 'guestbook' }
   | { kind: 'floor'; point: Point };
 
 export interface SceneControls {
@@ -273,14 +274,14 @@ function loadTexture(loader: TextureLoader, name: string) {
 /** Everything static: floor, walls, doorway, rugs, tables, diwans, cushions, props, lamps. */
 async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
   const loader = new TextureLoader();
-  const [floor, rug, runner, straight, corner, props, teak, clothCards, clothBoard, clothParty, cardsInPlay, wallNorth, wallSide, doorway, lightmap, steam, nookArt, fire, jukebox] = await Promise.all(
+  const [floor, rug, runner, straight, corner, props, teak, clothCards, clothBoard, clothParty, cardsInPlay, wallNorth, wallSide, doorway, lightmap, steam, nookArt, fire, jukebox, guestbook] = await Promise.all(
     [
       'floor-teak.webp', 'rug.webp', 'runner.webp', 'diwan-straight.webp', 'diwan-corner.webp', 'props-atlas.webp', 'teak-side.webp',
       'cloth-cards.webp', 'cloth-board.webp', 'cloth-party.webp', 'cards-in-play.webp', 'wall-north.webp', 'wall-side.webp', 'doorway-arch.webp',
-      'lightmap.webp', 'steam.webp', 'fireplace-nook.webp', 'fire.webp', 'jukebox.webp',
+      'lightmap.webp', 'steam.webp', 'fireplace-nook.webp', 'fire.webp', 'jukebox.webp', 'guestbook-stand.webp',
     ].map((name) => loadTexture(loader, name)),
   );
-  const textures = [floor, rug, runner, straight, corner, props, teak, clothCards, clothBoard, clothParty, cardsInPlay, wallNorth, wallSide, doorway, lightmap, steam, nookArt, fire, jukebox];
+  const textures = [floor, rug, runner, straight, corner, props, teak, clothCards, clothBoard, clothParty, cardsInPlay, wallNorth, wallSide, doorway, lightmap, steam, nookArt, fire, jukebox, guestbook];
   const anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   for (const texture of textures) texture.anisotropy = anisotropy;
   const { zone } = world;
@@ -437,8 +438,9 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
   spill.renderOrder = 3;
   room.add(spill);
 
-  // The fireplace nook at the north wall and the jukebox by the east door (house-party B5, B6).
-  const nook = new SalonNook(zone, { nook: nookArt, fire, jukebox, glow });
+  // The fireplace nook at the north wall, and the jukebox and the guestbook's stand on either side
+  // of the east door (house-party B5, B6, B8).
+  const nook = new SalonNook(zone, { nook: nookArt, fire, jukebox, guestbook, glow });
   room.add(nook.group);
 
   // Lamps glow as sprites, not lights; each its own material, so each flickers on its own.
@@ -747,6 +749,8 @@ class SalonRenderer {
       // How many sitters show a cushion front, and how many circles stand on a stand.
       stats.cushionFronts = this.lips.count;
       stats.cat = this.catPose;
+      // Whether the guestbook's stand shows its lit page (B8).
+      stats.guestbookLit = this.room?.nook.guestbookLit ?? null;
       // Where the cat is at any moment, for checks (pure: the clock and the room).
       stats.catAt ??= (time: number) =>
         catAt(time, this.props.world.zone, this.props.world.grid, { reducedMotion: false, occupied: new Set(), paths: new Map() });
@@ -783,6 +787,7 @@ class SalonRenderer {
       this.room.walls.update(now, reducedMotion);
       this.room.dressing.steam(now, reducedMotion, spec.level !== 'far');
       this.room.nook.update(now, reducedMotion, this.mood.lamps);
+      this.room.nook.lightGuestbook(spec.guestbookLit);
       this.light(now, reducedMotion);
     }
     this.drawPath(spec, now);
@@ -1281,6 +1286,8 @@ class SalonRenderer {
     if (anchor) return { kind: 'anchor', anchor: anchor.id };
     const spot = spotAt(zone, point);
     if (spot && Math.hypot(point.x - spot.x, point.z - spot.z) < TABLE_RADIUS + 0.3) return { kind: 'table', spot: spot.id };
+    // The guestbook's stand, just south of the door; a tap on its painting lands behind it.
+    if (point.x > zone.bounds.maxX - 1.4 && Math.abs(point.z - zone.guestbook.z) < 0.9) return { kind: 'guestbook' };
     const { portal } = zone;
     if (point.x > portal.x - 2.2 && Math.abs(point.z - portal.z) < portal.width / 2) return { kind: 'portal' };
     return { kind: 'floor', point };

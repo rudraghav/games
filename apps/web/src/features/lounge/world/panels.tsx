@@ -860,6 +860,7 @@ export function GuestbookSection({
   pending,
   emphasis = 'primary',
   level = 3,
+  heading = true,
   onSign,
   onRemove,
 }: {
@@ -871,6 +872,8 @@ export function GuestbookSection({
   emphasis?: 'primary' | 'secondary';
   // A section of its own in the list view (h2); part of the doorway's panel (h3).
   level?: 2 | 3;
+  // The stand's own panel is already titled "Guestbook".
+  heading?: boolean;
   onSign: (body: string) => Promise<boolean>;
   onRemove: (id: string) => void;
 }) {
@@ -888,10 +891,12 @@ export function GuestbookSection({
   };
   const Heading = level === 2 ? 'h2' : 'h3';
   return (
-    <section className="lounge-guestbook" aria-labelledby={`${id}-title`}>
-      <Heading id={`${id}-title`} className={level === 3 ? 'lounge-here-group' : undefined}>
-        Guestbook
-      </Heading>
+    <section className="lounge-guestbook" {...(heading ? { 'aria-labelledby': `${id}-title` } : { 'aria-label': 'Guestbook' })}>
+      {heading ? (
+        <Heading id={`${id}-title`} className={level === 3 ? 'lounge-here-group' : undefined}>
+          Guestbook
+        </Heading>
+      ) : null}
       {!book ? <p className="lounge-panel-meta">{loading ? 'Opening the guestbook…' : 'The guestbook can’t be opened right now.'}</p> : null}
       {visits.length ? (
         <ul className="lounge-guestbook-visits">

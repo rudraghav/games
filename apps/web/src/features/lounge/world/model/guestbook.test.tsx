@@ -90,6 +90,12 @@ describe('the guestbook', () => {
     expect(fresh).not.toContain('You signed today');
     expect(draw({ ...book, own: null, entries: [] })).toContain('Nobody has signed this week yet.');
     expect(draw({ ...book, entries: book.entries.filter((entry) => entry.mine) })).toContain('Nobody else has signed this week yet.');
+    // The stand's own panel is titled "Guestbook" already: no second heading, still a named region.
+    const inPanel = renderToStaticMarkup(
+      <GuestbookSection book={book} today={TODAY} loading={false} error={null} pending={false} heading={false} onSign={async () => true} onRemove={() => undefined} />,
+    );
+    expect(inPanel).not.toMatch(/<h[23]/);
+    expect(inPanel).toContain('aria-label="Guestbook"');
   });
 
   it('refuses a guestbook that is not what the server promises', () => {

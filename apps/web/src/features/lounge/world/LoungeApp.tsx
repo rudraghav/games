@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
+  BookOpen,
+  Camera,
   DoorOpen,
   Hand,
   LayoutList,
@@ -49,7 +51,7 @@ import { QUICK_LINES, TRAY_EMOTES, clinkWith, clinksForYou, emoteOf } from './mo
 import { TOYS, TOY_REVEAL_MS, duelLine, duelResult, duelWith, toyCommand, toyPendingText } from './model/toys';
 import { DRINKS, holdingLine, type Drink } from './model/drinks';
 import { HapticTrigger, canVibrate, defaultSettings, readSettings, saveSettings, type HapticSettings } from './model/haptics';
-import { playSound, setSounds, useSoundsOn } from '@/shared/sound';
+import { playSound, setFireLevel, setSounds, useSoundsOn } from '@/shared/sound';
 import { nearestSpot, PERSON_DIAMETER, type Point } from './model/layout';
 import { banEnds, banMinutes, reportRequest } from './model/moderation';
 import { pose } from './model/motion';
@@ -58,14 +60,16 @@ import { TABLES_HURRY_MS, tablesChangingSoon, visiblePeople } from './model/sess
 import { besideOf, placeLine, whosHere } from './model/whos-here';
 import { funName } from './model/fun-names';
 import { deviceStorage, localDay, markOffered, offeredToday } from './model/guestbook';
+import { crackleAt } from './model/fireside';
 import type { Guestbook } from '@games/api-client/lounge';
 import { hourParam } from './model/room-life';
 import type { LoungeSession, SessionStatus } from './lounge-session';
 import { leaveDock, openDock } from './lounge-dock';
 import { LoungeWorld, type Direction, type Person } from './lounge-world';
 import { Minimap } from './Minimap';
+import { PhotoDialog, PhotoListLine, PhotoStatus, usePhotoBooth, type SentMessage } from './PhotoBooth';
 import { createOverlayRegistry, WorldOverlay } from './overlay';
-import { BanDialog, BlockedPeople, GuestbookSection, LeaveGuestbookDialog, ModerationSection, PersonPanel, ReportDialog, SettingsDialog, StartTableDialog, TablePanel, WhosHerePanel, type HerePerson, type PanelPerson } from './panels';
+import { BanDialog, BlockedPeople, GuestbookSection, LeaveGuestbookDialog, ModerationSection, Panel, PersonPanel, ReportDialog, SettingsDialog, StartTableDialog, TablePanel, WhosHerePanel, type HerePerson, type PanelPerson } from './panels';
 import type { SceneHandle, ScenePick } from './SalonScene';
 import './lounge-world.css';
 
@@ -86,6 +90,7 @@ function GuestbookHere({
   state,
   emphasis,
   level,
+  heading,
   onSign,
   onRemove,
 }: {
@@ -93,6 +98,7 @@ function GuestbookHere({
   state: { pending: boolean; error: string | null };
   emphasis?: 'primary' | 'secondary';
   level?: 2 | 3;
+  heading?: boolean;
   onSign: (body: string, day: string) => Promise<boolean>;
   onRemove: (id: string) => void;
 }) {
@@ -112,6 +118,7 @@ function GuestbookHere({
       pending={state.pending}
       emphasis={emphasis}
       level={level}
+      heading={heading}
       onSign={(body) => onSign(body, day)}
       onRemove={onRemove}
     />
@@ -119,7 +126,7 @@ function GuestbookHere({
 }
 const CHAT_LIMIT = 140;
 
-type Selection = { kind: 'table'; spot: string } | { kind: 'person'; id: string } | { kind: 'portal' } | { kind: 'here' } | null;
+type Selection = { kind: 'table'; spot: string } | { kind: 'person'; id: string } | { kind: 'portal' } | { kind: 'guestbook' } | { kind: 'here' } | null;
 
 const keyDirections: Record<string, Direction> = {
   ArrowUp: 'up',
@@ -226,12 +233,14 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   // The guestbook (house-party B8): read once you are in the salon, so leaving knows whether you
   // signed today; the doorway and the list read it again when they open (`GuestbookHere`).
   const [today] = useState(() => localDay());
-  useQuery({
+  const guestbookNow = useQuery({
     queryKey: guestbookKey(today),
     queryFn: () => loungeApi.guestbook(ZONE, today),
     enabled: status === 'live',
     staleTime: 30_000,
   });
+  // The stand by the door shows its lit page once someone you can see signed today.
+  const guestbookLit = Boolean(guestbookNow.data?.own || guestbookNow.data?.entries.some((line) => line.day === today));
   const [bookState, setBookState] = useState<{ pending: boolean; error: string | null }>({ pending: false, error: null });
   // The day the leave offer opened on (null: not offered).
   const [leaving, setLeaving] = useState<string | null>(null);
@@ -318,6 +327,31 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   const haptics = useRef(new HapticTrigger());
   const settingsRef = useRef(settings);
   const selectionRef = useRef<{ id: string | null; hover: string | null }>({ id: null, hover: null });
+  const guestbookLitRef = useRef(false);
+  useEffect(() => {
+    guestbookLitRef.current = guestbookLit;
+  }, [guestbookLit]);
+  // The fire's crackle (B5): only while sounds are on and you are in the salon, as loud as you
+  // are close to the hearth (`model/fireside.ts`); silent when the tab is hidden, stopped on leaving.
+  useEffect(() => {
+    if (!soundOn || status !== 'live') {
+      setFireLevel(0);
+      return;
+    }
+    let sent = -1;
+    const listen = () => {
+      const level = crackleAt(world.zone, world.position, document.hidden);
+      if (Math.abs(level - sent) < 0.02 && !(level === 0 && sent > 0)) return;
+      sent = level;
+      setFireLevel(level);
+    };
+    listen();
+    const timer = window.setInterval(listen, 250);
+    return () => {
+      window.clearInterval(timer);
+      setFireLevel(0);
+    };
+  }, [soundOn, status, world]);
   useEffect(() => {
     settingsRef.current = settings;
     selectionRef.current.id = selection?.kind === 'person' ? selection.id : null;
@@ -449,6 +483,8 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     const timer = window.setTimeout(() => setDuelNote(null), 5000);
     return () => window.clearTimeout(timer);
   }, [duelNote]);
+  // The photo booth (B9): a photo near you to get in, the one you are in, and its picture.
+  const photo = usePhotoBooth(world, say, reducedMotion);
 
   // Someone came in: queue their arrival card (the world hands each one out once), with a chime.
   useEffect(() => {
@@ -648,6 +684,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
       ppu: zoom.current,
       selectedId: selectionRef.current.id,
       hoverId: selectionRef.current.hover,
+      guestbookLit: guestbookLitRef.current,
       path: world.path,
     });
   }, [world, reducedMotion]);
@@ -670,6 +707,10 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
         setSelection(world.roomAt(pick.spot) ? { kind: 'table', spot: pick.spot } : null);
         return;
       }
+      if (pick.kind === 'guestbook') {
+        setSelection({ kind: 'guestbook' });
+        return;
+      }
       setSelection(pick.kind === 'portal' ? { kind: 'portal' } : { kind: 'person', id: pick.id });
     },
     [world, reducedMotion],
@@ -684,9 +725,9 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     scene.current = handle;
   }, []);
 
-  /** Say something nearby: typed words, a quick line or an emote (`/wave`). */
-  async function say(body: string) {
-    if (!body || !session.current) return false;
+  /** Say something nearby: typed words, a quick line or an emote (`/wave`): the server's copy, or null. */
+  async function say(body: string): Promise<SentMessage | null> {
+    if (!body || !session.current) return null;
     setChatError(null);
     // An emote is a fixed word, so it shows over you on the tap, before the server answers;
     // a toy shows its "rolls a die…" at once and the server's result when it lands.
@@ -697,11 +738,11 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     try {
       const message = await session.current.say(body);
       if (!emote) world.said(message.body, performance.now());
-      return true;
+      return message;
     } catch (error) {
       if (emote || toy) world.unsay();
       setChatError(error instanceof Error ? error.message : 'That didn’t send. Try again.');
-      return false;
+      return null;
     }
   }
 
@@ -973,7 +1014,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   const join = (room: ListedRoom | null) => {
     if (room && !joining) void joinTable(room.code);
   };
-  type ChipAction = 'join-seated' | 'join-near' | 'stand' | 'sit' | 'say-hi' | 'wave' | 'view' | 'take-table' | 'start' | 'sign-in' | 'watch' | 'game' | 'quick-seat' | 'clink' | 'duel';
+  type ChipAction = 'join-seated' | 'join-near' | 'stand' | 'sit' | 'say-hi' | 'wave' | 'view' | 'take-table' | 'start' | 'sign-in' | 'watch' | 'game' | 'quick-seat' | 'clink' | 'duel' | 'photo';
   // The game you went to from here: its own table offers it back instead of "Join".
   const yourGame = dock.game;
   const yourTable = (room: ListedRoom | null) => Boolean(room && yourGame && room.code === dock.gameCode);
@@ -1050,6 +1091,13 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     chips.forEach((chip) => (chip.primary = false));
     chips.unshift({ label: `Draw against ${duelPerson.name}`, action: 'duel', primary: true });
   }
+  // A group photo called near you: getting in leads while it counts down (B9).
+  const photoHost = photo.offer && !selection ? photo.offer.name : null;
+  if (photoHost) {
+    chips.splice(1);
+    chips.forEach((chip) => (chip.primary = false));
+    chips.unshift({ label: `Get in ${photoHost}’s photo`, action: 'photo', primary: true });
+  }
   function runChip(action: ChipAction) {
     if (action === 'join-seated') join(seatedRoom);
     else if (action === 'join-near') join(nearRoom);
@@ -1073,6 +1121,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
       void say('/draw');
     }
     else if (action === 'wave') void say('/wave');
+    else if (action === 'photo') void photo.join();
     else if (action === 'take-table' && freeTable) world.approach(freeTable.spot, reducedMotion);
     else if (action === 'view' && nearPerson) setSelection({ kind: 'person', id: nearPerson.id });
   }
@@ -1084,6 +1133,10 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
 
   return (
     <div className="lounge-world" data-view={view} data-level={level} data-reduced={reducedMotion || undefined}>
+      {photo.flash ? <div className="lounge-photo-flash" aria-hidden="true" /> : null}
+      <p className="sr-only" role="status" aria-live="polite">
+        {photo.announce}
+      </p>
       <header className="lounge-bar">
         <Link
           href="/"
@@ -1233,7 +1286,13 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
           <p id="lounge-zoom-level" className="sr-only" role="status" aria-live="polite">
             {levelWords[level]}
           </p>
-          {arrival ? (
+          {photo.mine || photo.developing ? (
+            <PhotoStatus booth={photo} />
+          ) : photo.note ? (
+            <p className="lounge-arrival" role="status">
+              <span>{photo.note}</span>
+            </p>
+          ) : arrival ? (
             <div className="lounge-arrival" role="status">
               <span>
                 <strong>{arrival.name}</strong> arrived
@@ -1274,6 +1333,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
         </div>
       ) : (
         <main className="lounge-list" aria-label="Persian salon as a list">
+          <PhotoListLine booth={photo} />
           {notice ? (
             <p className="lounge-notice" role="status">
               {notice}
@@ -1431,6 +1491,19 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
               <GuestbookHere live={status === 'live'} state={bookState} onSign={signGuestbook} onRemove={(id) => void removeLine(id)} />
             </section>
           ) : null}
+          {selection?.kind === 'guestbook' ? (
+            <Panel
+              title={
+                <>
+                  <BookOpen size={18} aria-hidden="true" /> Guestbook
+                </>
+              }
+              titleId="lounge-guestbook-title"
+              onClose={() => setSelection(null)}
+            >
+              <GuestbookHere live={status === 'live'} state={bookState} heading={false} onSign={signGuestbook} onRemove={(id) => void removeLine(id)} />
+            </Panel>
+          ) : null}
           {chips.length && view === 'map' && !tray ? (
             <div className="lounge-chips" role="group" aria-label="Nearby actions">
               {chips.map((chip) => (
@@ -1479,6 +1552,18 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
                     <span>{toy.label}</span>
                   </button>
                 ))}
+                <button
+                  type="button"
+                  className="lounge-tray-emote"
+                  disabled={Boolean(photo.mine) || photo.pending}
+                  onClick={() => {
+                    setTray(false);
+                    void photo.call();
+                  }}
+                >
+                  <Camera className="lounge-tray-icon" size={22} aria-hidden="true" />
+                  <span>Group photo</span>
+                </button>
               </div>
               <div className="lounge-tray-toys lounge-tray-drinks" role="group" aria-label="Something to hold">
                 {DRINKS.map((drink) => (
@@ -1545,6 +1630,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
         </div>
       )}
 
+      <PhotoDialog booth={photo} />
       <Modal open={quickJoin} onOpenChange={setQuickJoin} title="Quick join" wide>
         <GameLibrary />
       </Modal>

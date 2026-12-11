@@ -48,6 +48,15 @@ function loadImage(src: string) {
   });
 }
 
+/** The earned frames a circle can wear (`Avatar`'s `frame`). */
+const FRAME_KINDS = ['frame-gold', 'frame-laurel', 'frame-flame', 'frame-confetti', 'frame-crown'];
+
+/** A font stack from one of the site's font variables (`--font-body`, `--font-heading`). */
+export function cssFont(variable: string, fallback: string) {
+  const family = getComputedStyle(document.documentElement).getPropertyValue(variable).trim();
+  return family ? `${family}, ${fallback}` : fallback;
+}
+
 /**
  * Draw the shared `Avatar` frame once per kind, by rendering the real component off-screen and
  * turning its SVG into an image, so the world shows the same earned frames as the rest of Games.
@@ -74,6 +83,63 @@ async function frameImages(kinds: string[]) {
   return images;
 }
 
+/** What painting a circle needs: the earned frames, the portraits sheet (if any) and the font. */
+export interface CircleArt {
+  frames: Map<string, HTMLImageElement>;
+  portraits: HTMLImageElement | null;
+  font: string;
+}
+
+/** The earned frames and the body font, for painting circles outside the room (the photo booth). */
+export async function loadCircleArt(): Promise<CircleArt> {
+  const [frames] = await Promise.all([frameImages(FRAME_KINDS), document.fonts?.ready]);
+  return { frames, portraits: null, font: cssFont('--font-body', 'sans-serif') };
+}
+
+/**
+ * Paint one person's circle centred on (cx, cy): an ivory edge, their colour and initials (or
+ * portrait), and the frame they earned. Everything scales with `diameter`; the room's circles
+ * are `DIAMETER` across, and the photo booth paints the same circle larger.
+ */
+export function paintCircle(
+  context: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  diameter: number,
+  person: AtlasPerson,
+  art: CircleArt,
+) {
+  const k = diameter / DIAMETER;
+  const radius = diameter / 2;
+  const [ground, ink] = palette[person.avatar % 4] ?? palette[0];
+  // The ivory edge keeps a circle readable on red carpet and dark teak alike.
+  context.beginPath();
+  context.arc(cx, cy, radius + 4 * k, 0, Math.PI * 2);
+  context.fillStyle = '#fffcf7';
+  context.fill();
+  context.save();
+  context.beginPath();
+  context.arc(cx, cy, radius, 0, Math.PI * 2);
+  context.clip();
+  context.fillStyle = person.picture === null ? ground : '#f6f3ed';
+  context.fillRect(cx - radius, cy - radius, diameter, diameter);
+  if (person.picture !== null && art.portraits) {
+    context.drawImage(art.portraits, person.picture * 128, 0, 128, 128, cx - radius - 2 * k, cy - radius, diameter + 4 * k, diameter + 4 * k);
+  } else {
+    context.fillStyle = ink;
+    context.font = `600 ${30 * k}px ${art.font}`;
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText(initials(person.name), cx, cy + k);
+  }
+  context.restore();
+  const frame = person.frame ? art.frames.get(person.frame) : null;
+  if (frame) {
+    const box = diameter * 1.36 * 1.24;
+    context.drawImage(frame, cx - box / 2, cy - box / 2, box, box);
+  }
+}
+
 export class AvatarAtlas {
   readonly canvas: HTMLCanvasElement;
   private readonly context: CanvasRenderingContext2D;
@@ -90,14 +156,13 @@ export class AvatarAtlas {
 
   async load(portraitUrl: string) {
     const [frames, portraits] = await Promise.all([
-      frameImages(['frame-gold', 'frame-laurel', 'frame-flame', 'frame-confetti', 'frame-crown']),
+      frameImages(FRAME_KINDS),
       loadImage(portraitUrl).catch(() => null),
       document.fonts?.ready,
     ]);
     this.frames = frames;
     this.portraits = portraits;
-    const body = getComputedStyle(document.documentElement).getPropertyValue('--font-body').trim();
-    this.font = body ? `${body}, sans-serif` : 'sans-serif';
+    this.font = cssFont('--font-body', 'sans-serif');
   }
 
   /** Paint one person into a cell. Cheap enough to call when someone new arrives. */
@@ -105,36 +170,11 @@ export class AvatarAtlas {
     const context = this.context;
     const left = (cell % ATLAS_COLUMNS) * ATLAS_CELL;
     const top = Math.floor(cell / ATLAS_COLUMNS) * ATLAS_CELL;
-    const cx = left + ATLAS_CELL / 2;
-    const cy = top + CENTRE_Y;
-    const radius = DIAMETER / 2;
     context.clearRect(left, top, ATLAS_CELL, ATLAS_CELL);
-    const [ground, ink] = palette[person.avatar % 4] ?? palette[0];
-    // The ivory edge keeps a circle readable on red carpet and dark teak alike.
-    context.beginPath();
-    context.arc(cx, cy, radius + 4, 0, Math.PI * 2);
-    context.fillStyle = '#fffcf7';
-    context.fill();
-    context.save();
-    context.beginPath();
-    context.arc(cx, cy, radius, 0, Math.PI * 2);
-    context.clip();
-    context.fillStyle = person.picture === null ? ground : '#f6f3ed';
-    context.fillRect(cx - radius, cy - radius, DIAMETER, DIAMETER);
-    if (person.picture !== null && this.portraits) {
-      context.drawImage(this.portraits, person.picture * 128, 0, 128, 128, cx - radius - 2, cy - radius, DIAMETER + 4, DIAMETER + 4);
-    } else {
-      context.fillStyle = ink;
-      context.font = `600 30px ${this.font}`;
-      context.textAlign = 'center';
-      context.textBaseline = 'middle';
-      context.fillText(initials(person.name), cx, cy + 1);
-    }
-    context.restore();
-    const frame = person.frame ? this.frames.get(person.frame) : null;
-    if (frame) {
-      const box = DIAMETER * 1.36 * 1.24;
-      context.drawImage(frame, cx - box / 2, cy - box / 2, box, box);
-    }
+    paintCircle(context, left + ATLAS_CELL / 2, top + CENTRE_Y, DIAMETER, person, {
+      frames: this.frames,
+      portraits: this.portraits,
+      font: this.font,
+    });
   }
 }

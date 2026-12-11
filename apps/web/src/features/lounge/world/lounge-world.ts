@@ -2,6 +2,7 @@ import type { LoungePerson } from '@games/api-client/lounge-access';
 import { EMOTE_MS, emoteOf, type Emote } from './model/emotes';
 import { TOY_MS, toyOf, toyText, type Toy } from './model/toys';
 import type { Drink } from './model/drinks';
+import { PhotoBook, photoAction, photoOf } from './model/photo';
 import { anchorAt, PERSON_DIAMETER, salon, type Point, type Zone } from './model/layout';
 import { buildGrid, findPath, resolveMove, type NavGrid } from './model/navigation';
 import {
@@ -36,6 +37,10 @@ interface Bubble {
 function bubbleOf(body: string, now: number): Bubble {
   const emote = emoteOf(body);
   if (emote) return { text: emote.action, until: now + EMOTE_MS + 1200, at: now, emote: emote.id, toy: null };
+  // Getting in (or stepping out of) a group photo reads as an action too (B9).
+  const photo = photoOf(body);
+  if (photo && photo.kind !== 'call')
+    return { text: photoAction(photo.kind), until: now + EMOTE_MS + 1200, at: now, emote: 'photo', toy: null };
   // A toy's result stays up long enough to read, and to draw against.
   const toy = toyOf(body);
   if (toy) return { text: toyText(toy), until: now + TOY_MS, at: now, emote: null, toy };
@@ -107,6 +112,10 @@ export class LoungeWorld {
   readonly bubbles = new Map<string, Bubble>();
   /** The last bubbles you heard, oldest first: the report dialog's fallback context. */
   readonly heard: ChatEvent[] = [];
+  /** Group photo calls and answers heard (B9): who is in each picture. */
+  readonly photos = new PhotoBook();
+  /** When the last of them arrived (this device's clock), so the countdown reads a fresh time. */
+  photoClock = 0;
   rooms: ListedRoom[] = [];
   look: Point = { x: 0, z: 0 };
   yaw = 0;
@@ -238,6 +247,9 @@ export class LoungeWorld {
   shown(id: string) {
     return this.server.has(id) && this.peers.has(id) && !this.blocked.has(id);
   }
+
+  /** May this person be in your pictures (B9): you, or someone shown and not muted. */
+  readonly inPictures = (id: string) => id === this.selfId || (this.shown(id) && !this.muted.has(id));
 
   presenceState(): PresenceState {
     const anchor = this.magnet.mode === 'seated' ? this.magnet.anchor : null;
@@ -387,6 +399,7 @@ export class LoungeWorld {
       }
     }
     for (const [id, bubble] of this.bubbles) if (bubble.until < now) this.bubbles.delete(id);
+    this.photos.prune(now);
   }
 
   private listedSpot(spot: string | null) {
@@ -487,6 +500,20 @@ export class LoungeWorld {
     return this.walkTo({ x: table.x + Math.cos(angle) * 3.3, z: table.z + Math.sin(angle) * 3.3 }, instant);
   }
 
+  /** Your own photo call or answer, as the server stamped it (B9). */
+  photoSent(message: ChatEvent, now: number) {
+    if (this.notePhoto(message, this.selfId, now, true)) this.version += 1;
+  }
+
+  private notePhoto(message: ChatEvent, from: string, now: number, near: boolean) {
+    const photo = photoOf(message.body);
+    if (!photo) return false;
+    this.photoClock = Math.max(this.photoClock, now);
+    if (photo.kind === 'call') this.photos.hearCall({ id: message.id, host: from, sentAt: message.sentAt, heardAt: now, near });
+    else this.photos.hearAnswer({ call: photo.call, user: from, kind: photo.kind, sentAt: message.sentAt, heardAt: now });
+    return true;
+  }
+
   /** You said something; it shows over your circle at once. */
   said(text: string, now: number) {
     this.bubbles.set(this.selfId, bubbleOf(text, now));
@@ -510,9 +537,17 @@ export class LoungeWorld {
   /** A bubble arrived: shown only within earshot, never from someone muted or blocked. */
   hear(message: ChatEvent, now: number) {
     if (message.userId === this.selfId || this.muted.has(message.userId) || this.blocked.has(message.userId)) return false;
-    if (!this.server.has(message.userId)) return false;
     const speaker = this.peers.get(message.userId)?.track.sample(now);
-    if (!speaker || !withinEarshot(this.position, speaker)) return false;
+    const near = Boolean(speaker && withinEarshot(this.position, speaker));
+    // A group photo's call and answers count wherever the speaker stands (the picture is of
+    // everyone in it), even from someone who arrived a moment ago and is not on the people list
+    // yet: who may be in a picture is decided when it is drawn (B9). Only a call heard within
+    // earshot is offered.
+    const photo = this.notePhoto(message, message.userId, now, near);
+    if (!this.server.has(message.userId) || !near) {
+      if (photo) this.version += 1;
+      return false;
+    }
     this.bubbles.set(message.userId, bubbleOf(message.body, now));
     this.heard.push(message);
     if (this.heard.length > HEARD) this.heard.shift();

@@ -5,6 +5,7 @@ Logs carry counts and reasons only: never message text, names or user ids.
 
 from __future__ import annotations
 
+import re
 import time
 from datetime import UTC, date, datetime, timedelta
 from uuid import UUID, uuid4
@@ -85,7 +86,14 @@ SAY_LIMIT, SAY_WINDOW = 8, 20
 REPEAT_SECONDS = 60
 # The emote tray's fixed set (web `model/emotes.ts`): a bubble whose whole body is one of
 # these is an emote, and the same emote may repeat (waving twice is fine). Rate limits apply.
-EMOTES = frozenset({"/wave", "/cheer", "/laugh", "/clap", "/dance", "/toast", "/clink"})
+# `/photo` calls a group photo (house-party B9).
+EMOTES = frozenset({"/wave", "/cheer", "/laugh", "/clap", "/dance", "/toast", "/clink", "/photo"})
+# An answer to one photo call, naming the call's message id (web `model/photo.ts`). Each
+# answers a different call, so the same words may follow each other (two photos in a row).
+# Each person's device draws its own picture; the server only passes these on, like any bubble.
+PHOTO_ANSWER = re.compile(
+    r"/(?:join|leave)-photo [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+)
 BUFFER_SECONDS = 3600
 SAY_EVENT = "say"
 
@@ -127,6 +135,11 @@ def near_today(day: date | None, now: float) -> date | None:
     if day is None or abs((day - server_day(now)).days) > 1:
         return None
     return day
+
+
+def may_repeat(body: str) -> bool:
+    """An emote or a photo answer: not refused for repeating the last words."""
+    return body.lower() in EMOTES or PHOTO_ANSWER.fullmatch(body.lower()) is not None
 
 
 class LoungeService:
@@ -320,7 +333,7 @@ class LoungeService:
             last = self.repo.last_message(ticket.topic, actor.id)
             if (
                 toy is None and last and now - last.sent_at < REPEAT_SECONDS
-                and same(last.body, data.body) and data.body.lower() not in EMOTES
+                and same(last.body, data.body) and not may_repeat(data.body)
             ):
                 raise HTTPException(409, "You just said that.")
             message = LoungeMessage(

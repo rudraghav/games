@@ -13,7 +13,8 @@ import { lampFlicker } from './model/room-life';
 import { crop } from './salon-walls';
 
 /**
- * The fireplace nook and the jukebox (house-party plan B5, B6), from Codex's sheets.
+ * The fireplace nook, the jukebox and the guestbook's stand (house-party plan B5, B6, B8), from
+ * Codex's sheets.
  *
  * The nook is a painting standing against the north wall, facing the wide-screen camera head
  * on, as the doorway faces the turned phone's. Its firebox is painted empty so the fire can
@@ -31,6 +32,8 @@ export interface NookTextures {
   nook: Texture;
   fire: Texture;
   jukebox: Texture;
+  /** The guestbook's stand (B8): two 256 px cells, plain and with a glint on the page. */
+  guestbook: Texture;
   /** The soft radial glow the lamps use. */
   glow: Texture;
 }
@@ -44,6 +47,8 @@ const FIRE_FLICKER = 7;
 export class SalonNook {
   readonly group = new Group();
   private readonly fire: Texture;
+  private readonly stand: Texture;
+  private lit = false;
   private readonly glow: MeshBasicMaterial;
   private readonly pool: MeshBasicMaterial;
   private readonly disposables: { dispose(): void }[] = [];
@@ -51,7 +56,7 @@ export class SalonNook {
 
   constructor(zone: Zone, textures: NookTextures) {
     const plane = this.keep(new PlaneGeometry(1, 1));
-    const { nook, jukebox, bounds } = zone;
+    const { nook, jukebox, guestbook, bounds } = zone;
     // Pixels on the 512 px painting to world units.
     const unit = nook.width / 512;
     const wall = bounds.minZ + FACE;
@@ -104,12 +109,35 @@ export class SalonNook {
     cabinet.rotation.y = -Math.PI / 2;
     cabinet.renderOrder = 2;
 
-    this.group.add(painting, flames, halo, pool, cabinet);
+    // The guestbook's stand (B8), facing west from the east wall just south of the door, on its
+    // floor pin (124, 237) in each 256 px cell (Codex's sidecar).
+    this.stand = textures.guestbook;
+    crop(this.stand, { width: 512, height: 256 }, { x: 4, y: 4, w: 248, h: 248 });
+    const standUnit = guestbook.height / 256;
+    const lectern = new Mesh(plane, this.keep(new MeshLambertMaterial({ map: this.stand, transparent: true, alphaTest: 0.5 })));
+    lectern.scale.set(248 * standUnit, 248 * standUnit, 1);
+    lectern.position.set(bounds.maxX - 0.3, (248 / 2 - (252 - 237)) * standUnit, guestbook.z);
+    lectern.rotation.y = -Math.PI / 2;
+    lectern.renderOrder = 2;
+
+    this.group.add(painting, flames, halo, pool, cabinet, lectern);
   }
 
   private keep<T extends { dispose(): void }>(item: T) {
     this.disposables.push(item);
     return item;
+  }
+
+  /** Whether the stand shows its lit page now (for checks). */
+  get guestbookLit() {
+    return this.lit;
+  }
+
+  /** The stand's page glints (its second cell) once someone has signed the guestbook today. */
+  lightGuestbook(lit: boolean) {
+    if (lit === this.lit) return;
+    this.lit = lit;
+    this.stand.offset.x = (lit ? 260 : 4) / 512;
   }
 
   /** The fire's pose and light for this frame: still (its first pose) under reduced motion. */

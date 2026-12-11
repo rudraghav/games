@@ -582,6 +582,23 @@ def test_an_emote_may_repeat_but_still_counts_toward_the_limit(client, flag):
     assert 429 in codes
 
 
+def test_a_photo_call_and_its_answers_may_repeat(client, flag, unlimited):
+    """The photo booth (house-party B9): two photos in a row send the same words twice."""
+    ada = visitor(client, "Ada")
+    entered(client, ada)
+    first = say(client, ada, "/photo")
+    assert first.status_code == 200 and first.json()["message"]["body"] == "/photo"
+    assert say(client, ada, "/photo").status_code == 200
+    call = first.json()["message"]["id"]
+    for answer in (f"/join-photo {call}", f"/leave-photo {call}"):
+        assert say(client, ada, answer).status_code == 200
+        again = say(client, ada, answer)
+        assert again.status_code == 200 and again.json()["message"]["body"] == answer
+    # Only an exact answer is exempt: other words that start the same keep the repeat rule.
+    assert say(client, ada, "/join-photo now").status_code == 200
+    assert say(client, ada, "/join-photo now").status_code == 409
+
+
 def test_toys_draw_their_result_on_the_server(client, flag, unlimited):
     ada = visitor(client, "Ada")
     entered(client, ada)

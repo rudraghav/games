@@ -97,6 +97,8 @@ export interface SceneSpec {
   clusters: SpecCluster[];
   tags: SpecTag[];
   path: Point[];
+  /** The guestbook's stand shows its lit page: someone signed today (B8). */
+  guestbookLit: boolean;
 }
 
 export interface SpecInput {
@@ -109,6 +111,8 @@ export interface SpecInput {
   selectedId: string | null;
   hoverId: string | null;
   path: readonly Point[];
+  /** Someone the viewer can see signed the guestbook today. */
+  guestbookLit?: boolean;
 }
 
 /** People nearer than this to you get a name tag at the room level. */
@@ -254,5 +258,6 @@ export function buildSceneSpec(input: SpecInput): SceneSpec {
     clusters: clusters.map(({ id, x, z, count }) => ({ id, x, z, count })),
     tags,
     path: [...input.path],
+    guestbookLit: input.guestbookLit ?? false,
   };
 }

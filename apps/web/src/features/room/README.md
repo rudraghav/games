@@ -287,7 +287,10 @@ its saved moves read as plain sentences ("You added a name").
   `useSoundChoice`, `setSounds` and `playSound`. The player (`shared/sound-player.ts`, Web
   Audio, the guard and gains from `shared/sound-cues.ts`) and the offer
   (`shared/SoundOffer.tsx`) load on demand, so no file under `/sounds` is fetched until
-  someone turns sounds on.
+  someone turns sounds on. `setFireLevel` (the lounge's fire, house-party B5) sends a level
+  from 0 to 1 only while sounds are on; the player loops Codex's `fire-crackle.mp3` (7.2 s,
+  about −30 LUFS) through one gain that eases to each new level, and level 0 fades it out and
+  stops it. Silence never loads the player.
 - The offer, **Turn on game sounds?**, shows on the results of a match you played, under the
   rematch controls and above the final table, until you answer. It never shows mid-game, where
   a banner would move a table laid out to fit a phone. Its buttons are secondary and ghost so

@@ -113,6 +113,11 @@ export interface Zone {
   nook: { x: number; width: number; bed: Point };
   /** The jukebox (B6) against the east wall, facing west: its centre `z` and its size. */
   jukebox: { z: number; width: number; height: number };
+  /**
+   * The guestbook's stand (B8) against the east wall just south of the door, facing west: its
+   * centre `z` and its size. Tapping it opens the guestbook.
+   */
+  guestbook: { z: number; width: number; height: number };
 }
 
 /** The fireplace painting's width, in world units: it fits between the two north diwans. */
@@ -255,6 +260,7 @@ function buildSalon(): Zone {
     }),
   );
   const jukebox = { z: -4.6, width: 1.5, height: 2.25 };
+  const guestbook = { z: 3.4, width: 1.35, height: 1.35 };
   const lamps: Point[] = [
     { x: -17.3, z: -11.3 },
     { x: -17.3, z: 0.5 },
@@ -288,6 +294,8 @@ function buildSalon(): Zone {
     // The hearth's slab, and the jukebox's cabinet against the east wall.
     { kind: 'rect', rect: { minX: nook.x - 2.65, maxX: nook.x + 2.65, minZ: -12, maxZ: -12 + HEARTH_DEPTH } },
     { kind: 'rect', rect: { minX: 17.3, maxX: 18, minZ: jukebox.z - 0.75, maxZ: jukebox.z + 0.75 } },
+    // The guestbook's stand, just south of the door.
+    { kind: 'rect', rect: { minX: 17.3, maxX: 18, minZ: guestbook.z - 0.55, maxZ: guestbook.z + 0.55 } },
   ];
   return {
     id: 'salon',
@@ -305,6 +313,7 @@ function buildSalon(): Zone {
     spawn: { x: 14.6, z: 0.5 },
     nook,
     jukebox,
+    guestbook,
   };
 }
 

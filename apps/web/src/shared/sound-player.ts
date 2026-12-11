@@ -60,3 +60,60 @@ export async function play(cue: Cue) {
     // A sound that cannot play is skipped; the moment is still shown.
   }
 }
+
+/**
+ * The fire's crackle (house-party B5): one looping source whose level follows how close the
+ * listener is (`level` 0 to 1). Level 0 fades it out and stops it; the file is fetched the first
+ * time it is needed. Already quiet in itself (about −30 LUFS), so it sits under every cue.
+ */
+const FIRE_FILE = 'fire-crackle.mp3';
+const FIRE_GAIN = 0.8;
+let fireBuffer: Promise<AudioBuffer | null> | null = null;
+let fire: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+let fireStarting: Promise<void> | null = null;
+let fireWanted = 0;
+
+function loadFire() {
+  fireBuffer ??= fetch(`${SOUNDS_PATH}/${FIRE_FILE}`)
+    .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error(String(response.status)))))
+    .then((data) => audio().decodeAudioData(data))
+    .catch(() => null);
+  return fireBuffer;
+}
+
+export async function fireLevel(level: number) {
+  fireWanted = Math.max(0, Math.min(1, level));
+  try {
+    const output = audio();
+    if (fireWanted === 0) {
+      if (!fire) return;
+      const { source, gain } = fire;
+      fire = null;
+      gain.gain.setTargetAtTime(0, output.currentTime, 0.2);
+      source.stop(output.currentTime + 1);
+      return;
+    }
+    if (!fire) {
+      fireStarting ??= loadFire().then((buffer) => {
+        fireStarting = null;
+        // Silenced while the file loaded, or no file: nothing to start.
+        if (!buffer || fire || fireWanted === 0) return;
+        const source = output.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        const gain = output.createGain();
+        gain.gain.value = 0;
+        source.connect(gain).connect(output.destination);
+        source.start();
+        fire = { source, gain };
+      });
+      await fireStarting;
+      if (!fire) return;
+    }
+    // Ease to the new level, so walking past the hearth never steps the sound.
+    fire.gain.gain.setTargetAtTime(fireWanted * FIRE_GAIN, output.currentTime, 0.3);
+  } catch {
+    // No Web Audio here: the fire is still seen burning.
+  }
+}
+

@@ -692,7 +692,7 @@ describe('emotes and quick lines', () => {
     expect(bubbleText('Deal me in')).toBe('Deal me in');
   });
   it('keeps the set small and matching the server', () => {
-    expect(EMOTES.map((emote) => emote.token)).toEqual(['/wave', '/cheer', '/laugh', '/clap', '/dance', '/toast', '/clink']);
+    expect(EMOTES.map((emote) => emote.token)).toEqual(['/wave', '/cheer', '/laugh', '/clap', '/dance', '/toast', '/clink', '/photo']);
     expect(QUICK_LINES.every((line) => line.length <= 40 && !line.startsWith('/'))).toBe(true);
   });
   it('hops twice and settles, and never under reduced motion', () => {

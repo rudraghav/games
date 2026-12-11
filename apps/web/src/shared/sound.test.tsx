@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CUES, CueGuard, MAX_WAIT_MS, REPEAT_MS, SOUND_GAP_MS } from './sound-cues';
 import { roomCues, type RoomMoment } from './sound-moments';
-import { onSoundChoice, setSounds, soundChoice, soundsOn } from './sound';
+import { onSoundChoice, setFireLevel, setSounds, soundChoice, soundsOn } from './sound';
 
 const SOUNDS = fileURLToPath(new URL('../../public/sounds/', import.meta.url));
 
@@ -147,6 +147,26 @@ describe('the sound choice', () => {
     stop();
     setSounds(false);
     expect(heard).toBe(1);
+  });
+
+  it('crackles the fire only while sounds are on, and sends nothing for silence', () => {
+    const log: number[] = [];
+    (window as unknown as { __fireLog: number[] }).__fireLog = log;
+    // Never asked, so off: by the fire or not, nothing is sent and the player never loads.
+    setFireLevel(0.8);
+    expect(log).toEqual([]);
+    stored.set('games.sounds', 'on');
+    setFireLevel(0.8);
+    setFireLevel(0.5);
+    setFireLevel(0);
+    // Already silent: nothing more to send.
+    setFireLevel(0);
+    expect(log).toEqual([0.8, 0.5, 0]);
+    // Sounds turned off while it plays: the next level is silence.
+    setFireLevel(0.6);
+    stored.set('games.sounds', 'off');
+    setFireLevel(0.6);
+    expect(log.slice(-2)).toEqual([0.6, 0]);
   });
 
   it('reads as unasked, never broken, when storage is blocked', () => {

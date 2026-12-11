@@ -347,7 +347,11 @@ bundle; the home page and the room only carry an entry link from `shared/lounge-
     never overlaps a sitter and the rim has nothing to cover.
 - **Game sounds:** the lounge's settings switch is now **Game sounds**, the site-wide choice in
   `shared/sound.ts` (see the room README). Here they mark sitting down, each arrival card, a
-  clink and each toy result near you, as the result pops in.
+  clink and each toy result near you, as the result pops in. With sounds on, the fire crackles
+  (house-party B5, Codex's `fire-crackle.mp3`): full on the hearth cushions, fading with the
+  square of the distance and silent 10 units away (`model/fireside.ts`: `crackleLevel`,
+  `crackleAt`), checked four times a second, silent in a hidden tab, and stopped on leaving the
+  salon or turning sounds off.
 - **Codex's wave B art (9 December 2026,** files in `apps/web/public/lounge/` copied unchanged
   after checking Codex's hashes; placements from its JSON sidecars):
   - Emote badges, toy props and drinks are cut from their sheets in CSS (`.lounge-sprite`, one
@@ -385,7 +389,29 @@ bundle; the home page and the room only carry an entry link from `shared/lounge-
   `offeredToday`, `markOffered`; without storage it never asks). Days are the device's own
   (`model/guestbook.ts`: `localDay`, `dayName`, `visitLine`), sent on entering
   (`enterZone(zone, day)`) and with each read and signature. Tests: `model/guestbook.test.tsx`
-  and the guestbook test in `tests/browser/lounge.spec.ts`.
+  and the guestbook test in `tests/browser/lounge.spec.ts`. Codex's stand (`guestbook-stand.webp`,
+  two 256 px cells) stands against the east wall just south of the door (`zone.guestbook`, with
+  an obstacle); a tap there opens a **Guestbook** panel with the same guestbook. Its page shows a
+  warm glint (the second cell, `SalonNook.lightGuestbook`) once someone you can see signed today
+  (`SceneSpec.guestbookLit`; `__lounge.guestbookLit` for checks).
+- **The photo booth (house-party B9, 11 December 2026).** The tray's **Group photo** (a drawn camera until Codex
+  paints one) calls a photo: "is taking a group photo" over you, and a countdown card at the top, "Photo in 12 ·
+  just you", with **Cancel**. Everyone within earshot who heard it gets **Get in <name>’s photo** as the first chip
+  (in the list view, a line at the top) until 0.8 seconds before the shutter; once in, the card counts them and
+  offers **Step out**. Twelve seconds after the call comes a flash (none under reduced motion), then each person in
+  it gets a **Group photo** dialog with the picture, **Save picture** (a JPEG) and **Share** where the device can
+  share files. The call, each join and each step-out are chat messages through `say` (`/photo`, `/join-photo
+  <call id>`, `/leave-photo <call id>`; the call id is the call's message id). `model/photo.ts` decides who is in
+  each picture from what this device heard (`PhotoBook`, `photoPeople`, `yourPhoto`, `photoOffer`): the caller, then
+  everyone who got in by the server's clock, at most eight, and never anyone the device's owner blocked, was
+  blocked by or muted (`world.inPictures`). So a third person may get two people who blocked each other in their
+  picture, as the salon shows them both. An answer counts even from someone who arrived a moment ago and is not on
+  the people list yet; it is checked when the picture is drawn. `photo-picture.ts` draws it on a canvas, on the
+  device, never uploaded: Codex's frame (`public/photo-booth/frame.webp`, fetched only then, so it is not one of the
+  room's textures), the circles round the frame's ring (`ringSpots`, painted by `avatar-atlas`'s `paintCircle`, as
+  in the room), the names (shrunk, then "and 3 more": `fitNames`) and the date. `PhotoBooth.tsx` holds the hook
+  (`usePhotoBooth`: its own clock ticks only while a photo is near), the countdown card, the list line and the
+  dialog. Tests: `model/photo.test.tsx` and the photo booth test in `tests/browser/lounge.spec.ts`.
 - `media-transport.ts`: the voice and video seam for the LiveKit phase (a stub).
 
 Browser checks: `tests/browser/lounge.spec.ts` (two or more people, the local transport

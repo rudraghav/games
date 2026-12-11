@@ -1,3 +1,5 @@
+import { photoAction, photoOf } from './photo';
+
 /**
  * The lounge's emote tray and quick lines (house-party plan B2/B3).
  *
@@ -9,16 +11,19 @@
  *
  * The toast (B3): when someone within earshot raises a glass, you get a short chance to clink
  * back (`/clink`, not in the tray). Both bubbles sparkle.
+ *
+ * The photo booth (B9) calls a group photo with `/photo`, an emote with its own tray button;
+ * answers to it are in `photo.ts`.
  */
 export interface Emote {
-  id: 'wave' | 'cheer' | 'laugh' | 'clap' | 'dance' | 'toast' | 'clink';
+  id: 'wave' | 'cheer' | 'laugh' | 'clap' | 'dance' | 'toast' | 'clink' | 'photo';
   /** The chat body that carries it. Must match the server's `EMOTES`. */
   token: string;
   /** The tray button's label. */
   label: string;
   /** What the bubble says over the person. */
   action: string;
-  /** Offered in the tray; the clink is only ever a reply to a toast. */
+  /** Among the tray's reactions; the clink is only ever a reply to a toast, and the photo has its own button. */
   inTray: boolean;
 }
 
@@ -30,6 +35,7 @@ export const EMOTES: readonly Emote[] = [
   { id: 'dance', token: '/dance', label: 'Dance', action: 'dances', inTray: true },
   { id: 'toast', token: '/toast', label: 'Raise a glass', action: 'raises a glass', inTray: true },
   { id: 'clink', token: '/clink', label: 'Clink', action: 'clinks a glass', inTray: false },
+  { id: 'photo', token: '/photo', label: 'Group photo', action: 'is taking a group photo', inTray: false },
 ];
 
 export const TRAY_EMOTES: readonly Emote[] = EMOTES.filter((emote) => emote.inTray);
@@ -45,9 +51,12 @@ export function emoteOf(body: string): Emote | null {
   return EMOTES.find((emote) => emote.token === token) ?? null;
 }
 
-/** What a bubble shows: an emote's action, or the words as said. */
+/** What a bubble shows: an emote's action (getting in a photo is one), or the words as said. */
 export function bubbleText(body: string): string {
-  return emoteOf(body)?.action ?? body;
+  const emote = emoteOf(body);
+  if (emote) return emote.action;
+  const photo = photoOf(body);
+  return photo && photo.kind !== 'call' ? photoAction(photo.kind) : body;
 }
 
 /**

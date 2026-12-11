@@ -1108,3 +1108,118 @@ test('the guestbook: sign at the doorway, read it in the list, and leaving asks 
   await expect(ada.page.getByRole('dialog', { name: 'Sign the guestbook before you go?' })).toBeHidden();
   await close(ada, ben);
 });
+
+test('the stand by the door opens the guestbook and lights up; the fire crackles by the hearth with sounds on', async ({ browser }) => {
+  const ada = await person(browser, 'Stand Ada');
+  await ada.context.addInitScript(() => {
+    window.localStorage.setItem('games.sounds', 'on');
+    (window as unknown as { __fireLog: number[] }).__fireLog = [];
+  });
+  await enter(ada);
+  const fireLog = () => ada.page.evaluate(() => (window as unknown as { __fireLog: number[] }).__fireLog);
+  // By the door the fire is too far to hear: nothing is sent, and no sound file loads for it.
+  expect(await fireLog()).toEqual([]);
+  // On a hearth cushion it crackles; back by the door it stops. (The level follows only where
+  // you stand, so the walk uses the world's own instant walk: a turned phone's camera faces the
+  // doorway, with the hearth off to one side.)
+  const walk = (to: Point) =>
+    ada.page.evaluate((point) => (window as unknown as { __lounge: { world: { walkTo: (p: Point, instant: boolean) => boolean } } }).__lounge.world.walkTo(point, true), to);
+  const hearth = await world<Point[]>(ada, "lounge.world.zone.anchors.filter((a) => a.kind === 'hearth').map((a) => ({ x: a.x, z: a.z }))");
+  expect(await walk(hearth[0])).toBe(true);
+  await expect.poll(async () => Math.max(0, ...(await fireLog())), { timeout: 30000 }).toBeGreaterThan(0.6);
+  expect(await walk({ x: 14.6, z: 0.5 })).toBe(true);
+  await expect.poll(async () => (await fireLog()).at(-1), { timeout: 30000 }).toBe(0);
+  // The stand just south of the door opens the guestbook in its own panel.
+  await tapWorld(ada, { x: 17, z: 3.4 });
+  const panel = ada.page.getByRole('dialog', { name: 'Guestbook' });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('region', { name: 'Guestbook' })).toBeVisible();
+  await panel.getByLabel('Sign the guestbook').fill(`Stand check ${Math.random().toString(36).slice(2, 7)}`);
+  await panel.getByRole('button', { name: 'Sign', exact: true }).click();
+  await expect(panel).toContainText('You signed today');
+  // Someone signed today, so its page is lit.
+  await expect.poll(() => world<boolean | null>(ada, 'lounge.guestbookLit'), { timeout: 15000 }).toBe(true);
+  await close(ada);
+});
+
+test('the photo booth: only those who get in are in it, each device draws its own picture, and stepping out or cancelling counts', async ({ browser }) => {
+  // Ada prefers reduced motion: her shutter has no flash; Ben's does.
+  const ada = await person(browser, 'Photo Ada', { reduced: true });
+  const ben = await person(browser, 'Photo Ben');
+  await bridge([ada, ben]);
+  await enter(ada);
+  await enter(ben);
+  for (const who of [ada, ben])
+    await who.page.evaluate(() => {
+      const counter = window as unknown as { __flashes: number };
+      counter.__flashes = 0;
+      new MutationObserver((records) => {
+        for (const record of records)
+          for (const node of record.addedNodes) if (node instanceof HTMLElement && node.classList.contains('lounge-photo-flash')) counter.__flashes += 1;
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+  const flashes = (who: Person) => who.page.evaluate(() => (window as unknown as { __flashes: number }).__flashes);
+  // Everything a photo sends goes through `say`: no picture, and nothing else, reaches the server.
+  const sent: string[] = [];
+  for (const who of [ada, ben])
+    who.page.on('request', (request) => {
+      if (request.url().includes('/api/backend/v1/') && request.method() !== 'GET') sent.push(`${new URL(request.url()).pathname} ${request.postData() ?? ''}`);
+    });
+  const status = (who: Person) => who.page.locator('.lounge-photo-status');
+  const pictureOf = (who: Person) => who.page.getByRole('dialog', { name: 'Group photo' });
+  async function callPhoto(who: Person) {
+    await who.page.locator('[aria-controls="lounge-tray"]').click();
+    await who.page.locator('#lounge-tray').getByRole('button', { name: 'Group photo' }).click();
+    await expect(status(who)).toContainText(/Photo in \d+ · just you/);
+  }
+  async function getIn(who: Person, host: Person) {
+    const chip = who.page.getByRole('button', { name: `Get in ${host.name}’s photo` });
+    await expect(chip).toBeVisible({ timeout: 10000 });
+    await chip.click();
+    await expect(status(who)).toContainText('2 in it');
+  }
+
+  // Ada calls a photo; Ben, standing near, gets in. Both count two.
+  await callPhoto(ada);
+  await getIn(ben, ada);
+  await expect(status(ada)).toContainText('2 in it', { timeout: 10000 });
+  // When the countdown ends, each device draws its own picture of both, named and dated.
+  for (const who of [ada, ben]) {
+    const dialog = pictureOf(who);
+    await expect(dialog).toBeVisible({ timeout: 20000 });
+    const picture = dialog.getByRole('img');
+    await expect(picture).toHaveAttribute('alt', /^Group photo in the salon of Photo Ada and Photo Ben, \w+day \d{1,2} \w+ \d{4}$/);
+    expect(await picture.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight])).toEqual([1080, 1080]);
+    await expect(dialog.getByRole('link', { name: 'Save picture' })).toHaveAttribute('download', /^salon-photo-\d{4}-\d{2}-\d{2}-\d{4}\.jpg$/);
+    await dialog.getByRole('button', { name: 'Close dialog' }).click();
+    await expect(dialog).toBeHidden();
+  }
+  expect(await flashes(ada)).toBe(0);
+  expect(await flashes(ben)).toBe(1);
+
+  // Ben calls the next one; Ada gets in, then steps out. Ben's picture is of Ben alone; Ada gets none.
+  await callPhoto(ben);
+  await getIn(ada, ben);
+  await status(ada).getByRole('button', { name: 'Step out of the photo' }).click();
+  await expect(status(ada)).toBeHidden();
+  await expect(status(ben)).toContainText('just you', { timeout: 10000 });
+  await expect(pictureOf(ben)).toBeVisible({ timeout: 20000 });
+  await expect(pictureOf(ben).getByRole('img')).toHaveAttribute('alt', /^Group photo in the salon of Photo Ben, /);
+  await ada.page.waitForTimeout(2000);
+  await expect(pictureOf(ada)).toBeHidden();
+  await pictureOf(ben).getByRole('button', { name: 'Close dialog' }).click();
+
+  // Ada calls again, Ben gets in, and Ada cancels: nobody gets a picture.
+  await callPhoto(ada);
+  await getIn(ben, ada);
+  await status(ada).getByRole('button', { name: 'Cancel the photo' }).click();
+  await expect(status(ada)).toBeHidden();
+  await expect(status(ben)).toBeHidden({ timeout: 10000 });
+  await ada.page.waitForTimeout(14000);
+  for (const who of [ada, ben]) await expect(pictureOf(who)).toBeHidden();
+
+  // The server only ever passed on the photo's chat messages.
+  expect(sent.length).toBeGreaterThanOrEqual(8);
+  for (const request of sent) expect(request).toMatch(/\/lounge\/zones\/salon\/say \{"body":"\/(?:photo|(?:join|leave)-photo [0-9a-f-]{36})"\}$/);
+  await close(ada, ben);
+});

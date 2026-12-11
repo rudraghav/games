@@ -45,7 +45,9 @@ Code: `apps/web/src/features/lounge/world/` (see its README section). Route `app
 - **Chat.** Bubbles go through `POST …/say` (plain text, 140 characters, Two truths' rules),
   so the server verifies the sender and leaves out anyone who shares a block with them.
   Receivers show a bubble only within earshot (7 units) and never from someone muted or
-  blocked.
+  blocked. A group photo (house-party B9) is bubbles too: `/photo` calls it, and `/join-photo <call id>` and
+  `/leave-photo <call id>` answer it. Each device draws its own picture from what it heard, so a picture never
+  shows someone in a block with its owner, and the picture itself never reaches the server.
 - **Scene descriptor.** A pure function (`model/scene-spec.ts`) turns the world into a
   `SceneSpec` (people back to front, tables with real rooms, open seats, clusters, tag
   priorities); `SalonScene.tsx` renders only that, with plain three.js (no fiber).
@@ -110,6 +112,9 @@ the GPU, so a real mid-range phone's GPU remains the open risk, as in the protot
   shared chunks.
 - **Textures:** eight WebP files, 648.9 KB (budget 1 MB), from the owner's masters by
   `node scripts/prepare_lounge_art.mjs <output folder>`, now with teak side faces.
+- **11 December 2026:** lounge JavaScript 175.1 KB gzip and room textures 1,001.5 KB, with the house-party art
+  fitted. The photo booth's frame (68 KB, `apps/web/public/photo-booth/frame.webp`) is not a room texture: it is
+  fetched only when a picture is drawn, so it stays outside `public/lounge`, which the texture budget counts.
 
 Not measured: a real phone, Safari or Firefox, Realtime over a real network, battery.
 

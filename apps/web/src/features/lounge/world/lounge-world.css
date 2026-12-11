@@ -707,7 +707,8 @@
       transform: none;
     }
   }
-  /* The reactions tray: six emotes, three toys and four quick lines, one tap each, above the chat. */
+  /* The reactions tray: six emotes, three toys and a group photo, four things to hold and four
+     quick lines, one tap each, above the chat. */
   /* Above the map's name tags and bubbles, which would otherwise draw over its buttons. */
   .lounge-tray {
     position: relative;
@@ -861,18 +862,15 @@
   [data-drink='sweet'] {
     --col: 3;
   }
-  /* Something to hold: four in a row; the one in your hand reads as pressed (tap to put it down). */
-  .lounge-tray-toys.lounge-tray-drinks {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+  /* Something to hold: the one in your hand reads as pressed (tap to put it down). */
   .lounge-tray-emote[aria-pressed='true'] {
     background: var(--color-sage-light);
     box-shadow: inset 0 0 0 1px var(--color-sage);
   }
-  /* Drop-in toys: three in a row under the emotes, with a hairline between. */
+  /* Drop-in toys and the group photo, then things to hold: four in a row, a hairline above each. */
   .lounge-tray-toys {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--space-1);
     padding-top: var(--space-1);
     border-top: 1px solid var(--color-border);
@@ -884,6 +882,14 @@
     justify-content: center;
     gap: var(--space-1);
     font-size: 12px;
+  }
+  /* Four to a row leaves a phone too little room beside each picture: stack it over its label,
+     as the reactions row does. */
+  @media (max-width: 479px) {
+    .lounge-tray-toys .lounge-tray-emote {
+      grid-template-columns: auto;
+      gap: 2px;
+    }
   }
   .lounge-tray-lines {
     display: flex;
@@ -1328,6 +1334,85 @@
   }
   .lounge-guestbook-line .button {
     flex: none;
+  }
+
+  /* The photo booth (house-party B9). The tray's camera is drawn until Codex paints one. */
+  .lounge-tray-icon {
+    flex: none;
+    width: 28px;
+    height: 22px;
+    color: var(--color-sage);
+  }
+  .lounge-tray-emote:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  /* A group photo's bubbles have no painted badge yet. */
+  .lounge-bubble[data-emote='photo'] .lounge-bubble-text::before {
+    content: none;
+  }
+  /* The countdown is the arrival card's shape, its number steady as it counts. Stepping out
+     is the quiet choice: the filled button on screen stays the chips' own. */
+  .lounge-arrival-wave.lounge-arrival-quiet {
+    min-height: 44px;
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--color-border);
+    color: var(--color-sage);
+  }
+  .lounge-photo-status,
+  .lounge-photo-line {
+    font-variant-numeric: tabular-nums;
+  }
+  .lounge-photo-status > svg,
+  .lounge-photo-line > svg {
+    flex: none;
+    color: var(--color-sage);
+  }
+  /* The shutter: a warm white flash over everything, gone in under half a second. */
+  .lounge-photo-flash {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: var(--color-surface);
+    pointer-events: none;
+    animation: lounge-photo-flash 450ms ease-out both;
+  }
+  @keyframes lounge-photo-flash {
+    from {
+      opacity: 0.9;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lounge-photo-flash {
+      display: none;
+    }
+  }
+  .lounge-photo {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .lounge-photo-picture {
+    display: block;
+    width: 100%;
+    max-width: 480px;
+    height: auto;
+    margin: 0 auto;
+    border-radius: var(--radius-control);
+  }
+  .lounge-photo-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2);
+  }
+  .lounge-photo-error {
+    margin: 0;
+    color: var(--color-danger);
+    font-size: 14px;
+    text-align: center;
   }
 
   .lounge-rows {

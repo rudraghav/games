@@ -61,3 +61,18 @@ export function playSound(cue: Cue) {
   if (!soundsOn()) return;
   void player().then((module) => module.play(cue), () => undefined);
 }
+
+let fireOn = false;
+/**
+ * The fire's crackle in the lounge (house-party B5) at `level` (0 to 1; 0 stops it), only while
+ * sounds are on. Silence never loads the player: nothing is fetched for a crackle nobody hears.
+ */
+export function setFireLevel(level: number) {
+  const next = soundsOn() ? level : 0;
+  if (next <= 0 && !fireOn) return;
+  fireOn = next > 0;
+  // Browser checks read the levels sent (a test sets this list; nobody else does).
+  (window as unknown as { __fireLog?: number[] }).__fireLog?.push(next);
+  void player().then((module) => module.fireLevel(next), () => undefined);
+}
+
