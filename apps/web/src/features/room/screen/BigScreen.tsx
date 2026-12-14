@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Maximize2, Minimize2, X } from 'lucide-react';
 import type { Match, Room } from '@games/api-client';
+import { roomAccessLost } from '../room-snapshot';
 import { games, gameById } from '@games/api-client/catalog';
 import { Button, Wordmark } from '@games/ui';
 import { roomPath, screenPath } from '@/shared/game-paths';
@@ -78,24 +79,28 @@ export function LobbyScreen({ room, join, qr = false }: { room: Room; join: Join
   const waiting = room.members.filter((member) => !member.seated);
   return (
     <div className="screen-lobby">
-      <section className="screen-join" aria-label="How to join">
-        <div className="screen-join__text">
-          <p className="screen-eyebrow">Join on your phone</p>
-          <p className="screen-join__link">
-            {join.link.split('/').map((part, index) => (
-              <span key={index}>
-                {index ? '/' : ''}
-                {index ? <wbr /> : null}
-                {part}
-              </span>
-            ))}
-          </p>
-          <p className="screen-join__code">
-            <span>code</span> {join.code}
-          </p>
-        </div>
-        {qr && join.url ? <JoinQr url={join.url} link={join.link} /> : null}
-      </section>
+      {room.code ? (
+        <section className="screen-join" aria-label="How to join">
+          <div className="screen-join__text">
+            <p className="screen-eyebrow">Join on your phone</p>
+            <p className="screen-join__link">
+              {join.link.split('/').map((part, index) => (
+                <span key={index}>
+                  {index ? '/' : ''}
+                  {index ? <wbr /> : null}
+                  {part}
+                </span>
+              ))}
+            </p>
+            <p className="screen-join__code">
+              <span>code</span> {join.code}
+            </p>
+          </div>
+          {qr && join.url ? <JoinQr url={join.url} link={join.link} /> : null}
+        </section>
+      ) : (
+        <p className="screen-muted">Guests join this table from the private party.</p>
+      )}
       <section className="screen-lobby__seats" aria-label="Seats">
         <h2>
           {seated.length} of {plural(room.capacity, 'seat')} taken
@@ -146,7 +151,7 @@ export function ScreenBody({ room, join, qr = false }: { room: Room; join: JoinL
  */
 export function BigScreen({ id }: { id: string }) {
   const { screen: query, live } = useRoomScreen(id);
-  const room = query.data;
+  const room = roomAccessLost(query.error) ? undefined : query.data;
   const origin = useOrigin();
   const fullscreen = useFullscreen();
   const router = useRouter();
@@ -215,7 +220,7 @@ export function BigScreen({ id }: { id: string }) {
         <ScreenBody room={room} join={join} qr />
         <RailCheers cheers={room.cheers} />
       </main>
-      {layout !== 'lobby' ? (
+      {room.code && layout !== 'lobby' ? (
         <aside className="big-screen__corner" aria-label="How to join">
           Join at <b>{join.link}</b> · code <b>{join.code}</b>
         </aside>

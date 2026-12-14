@@ -3,9 +3,10 @@
 The live lounge is a shared space people walk around in, seeing each other on a
 private Supabase Realtime channel. This module owns who may be where: zones and
 their instances, short-lived tickets the channel policy checks, the directory of
-listed rooms, blocks, reports and zone moderation. Positions, presence and chat
-text travel on Realtime only and are never stored here. The design is
-`docs/LOUNGE_ARCHITECTURE.md`; room remove-and-ban is in `app/rooms/README.md`.
+listed rooms, blocks, reports and zone moderation. Positions and presence travel
+on Realtime only. Text passes through the server for sender verification, blocks
+and a brief report buffer. See `docs/LOUNGE_ARCHITECTURE.md` for the design and
+`app/rooms/README.md` for room removal and bans.
 
 Files: `zones.py` (the one zone registry), `access.py` (the feature flag and
 `is_lounge_moderator`), `schemas.py`, `router.py`, `service.py` (authorization and
@@ -37,9 +38,20 @@ lifted). Only someone the flag admits learns of their ban, and nobody learns of
 another person's.
 Each zone also lists `tables` (`[{id, cushions}]`, in the order listed rooms take
 them) and `games` (the game ids played there).
-Today there is one zone, `salon`, for card games, with six tables t3 6, t6 4, t2 6,
-t5 5, t1 6, t4 4 (`zones.py`; `tests/test_lounge_tables_match_layout.py` keeps them
-equal to the web layout); a game belongs to at most one zone.
+
+Each multiplayer game belongs to exactly one zone in `zones.py`. Solo games,
+including Pop Tarot, stay private. Each destination has its own passes, guestbook,
+moderation, table directory and chat. They share the same initial table layout.
+In directory order, t3, t6, t2, t5, t1 and t4 have 6, 4, 6, 5, 6 and 4 cushions.
+`tests/test_lounge_tables_match_layout.py` checks every zone against the web map.
+
+| Zone | Destination | Games | Local emote |
+| --- | --- | --- | --- |
+| `salon` | Persian salon | 17 card games | — |
+| `terrace` | Monsoon terrace | Six party games | `/lanterns` |
+| `garden` | Moonlit garden | Five two-player games | `/koi` |
+| `reef` | Coral club | Azul, Gem Market, Liar's Dice | `/bubbles` |
+| `stars` | Starlight observatory | Word Agents, Housie, Quiz Night | `/planets` |
 
 ## Tickets and the Realtime channel
 
@@ -56,12 +68,16 @@ equal to the web layout); a game belongs to at most one zone.
   new copy (the lowest unused number) opens only when every copy has reached 40.
   The hard cap per copy stays 50; the room above 40 is for people who already hold
   a ticket there. Someone already holding a live ticket for the zone keeps their
-  instance. One ticket per person: entering another zone replaces it.
+  instance. Each person has one ticket. Entering another zone replaces both the
+  topic and inbox and sends `member_removed` to the previous topic. Ticket changes
+  are serialized per person. A late leave for the previous zone is harmless.
 - `POST .../renew` extends the ticket by 300 seconds and returns the same shape.
   409 "Your lounge pass has expired. Enter the zone again." when there is no live
-  ticket for that zone (kicked, banned, expired or never entered); then call
-  `enter` again (a ban answers 403 there). 403 when the flag no longer admits you
-  or a ban holds; the ticket is deleted before answering. 30 a minute.
+  ticket (kicked, banned, expired or never entered). Call `enter` again.
+  If the flag closed or a ban holds, the server deletes the pass and returns 403.
+  All operations requiring a live pass also return 403 for a pass now held in
+  another zone. The old tab should close the channel without automatic re-entry.
+  The newer pass stays valid. 30 a minute.
 - `POST .../leave` deletes your ticket for that zone: 204, idempotent. 30 a minute.
 
 How the client uses a ticket with Supabase Realtime:
@@ -114,9 +130,10 @@ no zone ban (403). `body` is plain text: the control-character, invisible-charac
 and link rules of Two truths' statements (`app.core.plain_text`), spaces collapsed,
 1 to 140 characters (422 with the reason), and not the same words as your own
 previous bubble within a minute (409 "You just said that."). The emote tray's fixed set
-(`EMOTES`: `/wave`, `/cheer`, `/laugh`, `/clap`, `/dance`, `/toast`, `/clink`, matching the web's
-`model/emotes.ts`) is exempt from the repeat rule only, so someone can wave twice; it still
-counts toward 8 in 20 seconds. Any other text starting with `/` is ordinary chat.
+(`/wave`, `/cheer`, `/laugh`, `/clap`, `/dance`, `/toast`, `/clink`, `/photo`) and
+answers to photo calls can repeat. The local emote in the zone table above can
+repeat only in its own zone. In any other zone it is ordinary chat. All count
+toward the same limit of eight per 20 seconds.
 
 Drop-in toys (house-party B4, `app/lounge/toys.py`): a body whose first word is `/roll`,
 `/flip` or `/draw` (any case) becomes a result the server draws with `secrets` at send time:
@@ -180,7 +197,8 @@ ticket needed; no limit) returns `{zone, tables: [TableView]}`, newest listing
 first, at most 100: `code` (the room's join code), `name`, `game_id`,
 `seats_taken` (seated humans and bots), `seats_total` (capacity), `status`
 (`open` for a lobby or between matches, `playing`), `host_name`, `listed_at`,
-`spot` (the table it is drawn at) and `watchable` (the host's "Allow watching").
+`spot` (the table it is drawn at) and `watchable` (the host's "Allow watching",
+always false for an 18+ room).
 Only listed, not-closed, **live** rooms of the zone's games appear, and not those
 whose host is banned from the zone. A room is live while a human member was seen
 in the last 10 minutes, the room is younger than that, or a human member holds a
@@ -208,8 +226,17 @@ account (403 "Link a Google account to list a room in the lounge."), the flag
 a zone (422 "This game has no table in the lounge yet.") and no zone ban (403).
 Unlisting always works. A listing bumps the room revision; `RoomView.listed` is
 `true` for every member while listed and omitted otherwise. A room stops being
-listed when it closes or its host changes (claim or leave): the new host lists
-again if they wish. Rooms are private by default and existing rooms stay so.
+listed when it closes, its host changes or a new game would move it into a
+different zone. The host can explicitly list it again in the new destination.
+Changing games in the same zone keeps the table.
+
+Stored table keys in `rooms.lounge_spot` distinguish the audience the host chose.
+The salon keeps its original table IDs or NULL for any free table. New zones use a
+short stable prefix, e.g. `gard:t3` for garden table t3, or `gard:` for any free
+garden table. A room switched away from a card game before these zones existed
+could have a dormant salon listing. The directory and room view require both a
+matching zone key and a listing timestamp, so a dormant listing stays private.
+Clients only see public table IDs like `t3`.
 
 ### Starting a game at a table
 
@@ -261,6 +288,13 @@ not blocked change nothing. Only the blocker ever sees their list. The server
 stores blocks; the client hides a blocked person locally at once (their circle,
 bubbles and voice).
 
+Private-party voice also rechecks these relationships on the server.
+A block within a shared room removes one voice connection to break the pair.
+If either party is the host, the guest loses access. Between two guests the
+blocker’s own connection ends and their next authorized roster excludes
+the other person. Zone moderation evicts affected voice sessions after
+commit. See `docs/PARTY_VOICE.md`.
+
 ## Reports
 
 `POST /v1/lounge/reports {user_id, zone | room_id, reason, note, messages}`
@@ -271,9 +305,10 @@ a refused attempt counts too). `reason` is one of `harassment`, `hate`,
 of `zone` and `room_id` (422 otherwise); reporting yourself 422; an unknown
 person or zone 404.
 
-- A zone report stores up to 20 `messages` the client saw nearby, oldest first:
-  `{user_id, body (≤300), sent_at}` (21 or more is 422). Lounge chat is never
-  stored, so this is the reporter's own copy.
+- A zone report uses the server buffer for the reporter’s current instance.
+  A report naming another zone while a pass is active receives 403. After the
+  pass expires or the reporter leaves, the server accepts their own copy of
+  up to 20 recent `messages`, oldest first (21 or more is 422).
 - A room report ignores `messages` and stores the room's own last 20 text
   messages (no reactions), so it cannot be invented. The reporter must be an
   active member (404) and the target must have been a member (404).
@@ -338,11 +373,13 @@ browser checks can list a room and send a report.
 ## Tests
 
 `tests/test_lounge_rules.py` (backend group: registry, copy filling, flag modes,
-input bounds, chat text rules), `tests/test_lounge_rooms.py` (multiplayer group:
+input bounds, local emotes, legal seat counts and public views),
+`tests/test_lounge_rooms.py` (multiplayer group:
 flag modes over HTTP, filling copies and capacity, expiry, renew and leave, kicks
 and bans, listing and the directory, who is here, chat delivery around blocks,
 chat rules and limits, the inbox broadcast, the bounded buffer and zone report
-context, blocks, reports, rate limits, log lines),
+context, blocks, reports, rate limits, log lines, concurrent destination
+changes, isolation of tickets, listings and guestbooks, and game changes),
 `tests/test_lounge_guestbook_rooms.py` (multiplayer group: visits counted once a day on
 the visitor's day, eight days kept, one plain line a day, newest first and never across
 a block, who removes a line, ticket and ban, the rate limit and the 30-day drop),

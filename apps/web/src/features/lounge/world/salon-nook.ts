@@ -120,7 +120,8 @@ export class SalonNook {
     lectern.rotation.y = -Math.PI / 2;
     lectern.renderOrder = 2;
 
-    this.group.add(painting, flames, halo, pool, cabinet, lectern);
+    if (zone.id === 'salon') this.group.add(painting, flames, halo, pool);
+    this.group.add(cabinet, lectern);
   }
 
   private keep<T extends { dispose(): void }>(item: T) {

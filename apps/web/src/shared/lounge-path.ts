@@ -1,0 +1,27 @@
+/** A destination link identifies a public place, never a pass, account or room code. */
+export const destinations = ['salon', 'terrace', 'garden', 'reef', 'stars'] as const;
+export type Destination = (typeof destinations)[number];
+
+export function destinationOf(value: unknown): Destination {
+  return destinations.find((id) => id === value) ?? 'salon';
+}
+
+export function loungePath(id: string, table?: string) {
+  const zone = destinationOf(id);
+  const path = table ? `/lounge/watch/${encodeURIComponent(table)}` : '/lounge';
+  return zone === 'salon' ? path : `${path}?zone=${zone}`;
+}
+
+/** This URL identifies an existing members-only visit. It cannot admit a new guest. */
+export function partyPath(roomId: string) {
+  if (!roomId || roomId === '.' || roomId === '..') throw new Error('Invalid party link.');
+  return '/party/' + encodeURIComponent(roomId);
+}
+
+export const partyPlaces = [
+  { id: 'salon', name: 'Persian salon', activity: 'Raise a glass by the fire' },
+  { id: 'terrace', name: 'Monsoon terrace', activity: 'Release lanterns in the rain' },
+  { id: 'garden', name: 'Moonlit garden', activity: 'Feed the koi together' },
+  { id: 'reef', name: 'Coral club', activity: 'Blow bubbles from the shell' },
+  { id: 'stars', name: 'Starlight observatory', activity: 'Align the planets' },
+] as const satisfies readonly { id: Destination; name: string; activity: string }[];

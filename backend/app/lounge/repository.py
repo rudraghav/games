@@ -8,6 +8,7 @@ from sqlalchemy import delete, func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import aliased
 
+from app.lounge.zones import Zone
 from app.models import (
     LoungeBan,
     LoungeBlock,
@@ -30,10 +31,17 @@ QUIET_SECONDS = 600
 class LoungeRepository(Repository):
     """Lounge SQL. Profiles, rooms, members and rate buckets come from the room repository."""
 
+    def _lock(self, name: str) -> None:
+        key = int.from_bytes(hashlib.sha256(name.encode()).digest()[:8], signed=True)
+        self.session.execute(select(func.pg_advisory_xact_lock(key)))
+
     def lock_zone(self, zone: str) -> None:
         """Serialize instance assignment within one zone until the transaction ends."""
-        key = int.from_bytes(hashlib.sha256(("lounge-zone:" + zone).encode()).digest()[:8], signed=True)
-        self.session.execute(select(func.pg_advisory_xact_lock(key)))
+        self._lock("lounge-zone:" + zone)
+
+    def lock_ticket(self, user_id: str) -> None:
+        """Two zones may be entered at once from two tabs, even before a first ticket."""
+        self._lock("lounge-ticket:" + user_id)
 
     # Tickets
     def ticket(self, user_id: str) -> LoungeTicket | None:
@@ -240,7 +248,7 @@ class LoungeRepository(Repository):
 
     # Rooms
     def listed_tables(
-        self, games: frozenset[str], zone: str, now: float, limit: int = 100
+        self, zone: Zone, now: float, limit: int = 100
     ) -> list[tuple[Room, str, int, bool]]:
         """Listed, open rooms of these games: the host's name, seats taken and liveness.
 
@@ -248,6 +256,10 @@ class LoungeRepository(Repository):
         holds a live pass to this zone (a host mingling in the lounge keeps the
         table). A room whose host is banned from this zone is left out with them.
         """
+        # Filter before LIMIT so stale listings cannot crowd out the selected zone.
+        placements = zone.placements
+        marked = Room.lounge_spot.in_([spot for spot in placements if spot is not None])
+        in_zone_spot = or_(Room.lounge_spot.is_(None), marked) if None in placements else marked
         host = aliased(Profile)
         seated = (
             select(func.count())
@@ -258,7 +270,7 @@ class LoungeRepository(Repository):
         in_zone = (
             select(LoungeTicket.user_id)
             .where(
-                LoungeTicket.user_id == Member.user_id, LoungeTicket.zone == zone,
+                LoungeTicket.user_id == Member.user_id, LoungeTicket.zone == zone.id,
                 LoungeTicket.expires_at > now,
             )
             .exists()
@@ -275,7 +287,7 @@ class LoungeRepository(Repository):
         banned = (
             select(LoungeBan.id)
             .where(
-                LoungeBan.scope == "zone", LoungeBan.scope_id == zone,
+                LoungeBan.scope == "zone", LoungeBan.scope_id == zone.id,
                 LoungeBan.user_id == Room.owner_id,
                 or_(LoungeBan.expires_at.is_(None), LoungeBan.expires_at > now),
             )
@@ -289,7 +301,7 @@ class LoungeRepository(Repository):
                 .join(host, host.id == Room.owner_id)
                 .where(
                     Room.listed_at.is_not(None), Room.status != "closed",
-                    Room.game_id.in_(sorted(games)), ~banned,
+                    Room.game_id.in_(sorted(zone.games)), in_zone_spot, ~banned,
                 )
                 .order_by(Room.listed_at.desc(), Room.id)
                 .limit(limit)

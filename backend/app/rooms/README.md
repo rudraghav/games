@@ -6,6 +6,66 @@ commit atomically. Repository methods own SQL; the projection owns visibility.
 
 Tarot generation reserves the selected Classic/Fun style as private match metadata with the request. The current and saved reading endpoints return it as `reading_style`. Fresh spreads use Fun. Older submitted readings without a recorded choice retain Classic. Reopening the archive reads the original result without another provider call.
 
+## Private house parties
+
+A party uses one unlisted multiplayer room. Its game, players, invite code,
+invitation rotation, seat limits, host transfer and removals stay with that
+room even when the host changes the game or the destination. Any of the
+five destinations may host any of the 34 multiplayer games. No party member
+gets a public lounge ticket from these calls.
+
+- `POST /v1/rooms` may include `party_zone` to create the room and its
+  party together. Only a linked host with access to the requested lounge
+  may start a party or change its space. The initial door is unlocked.
+- `PUT /v1/rooms/{room_id}/party` takes `zone` and `locked` and returns
+  the updated room. A null zone ends the party and reopens the door. It
+  leaves the room and its game intact. An inherited guest host may manage
+  the door or end the party. A locked door stops new joins by code, link
+  and pending invitation. Current members can reconnect. Locking does
+  not rotate the invite. Use the room's invite reset to retire an old link.
+  Ending a party never lists it. The host must explicitly list it later.
+- `POST /v1/rooms/{room_id}/party/pulse` takes a zone, position, optional
+  held item, dance step and cue. Send at most one update per second in the
+  foreground, with a six-request margin per minute. The response contains
+  the zone, current host ID, revision and visible guests, including the
+  caller. Cues are fixed actions. Only the host can call everyone over.
+  Each new cue gets an ID that stays constant for five seconds while the
+  caller moves. Send no cue on subsequent position updates.
+- `dance` is a pose. Send `sway`, `bounce` or `spin` on every update while
+  dancing. Omit the step or send null to stop. This leaves the cue intact.
+  The response includes each visible guest’s step and the current `beat_ms`
+  phase from 0 to 7999 for a shared 16-beat cycle at 120 BPM. The server
+  computes the phase at response time. No start time or history is stored.
+  Apply migration `68d72a83c610` after `d4bc157f409e`. Existing poses start
+  with a null step. A rollback discards only this optional field.
+- A shared lock on the room lets pulses run together while serializing
+  against changes to the door and membership. A pulse checks active human
+  membership, current zone, lounge access, room and zone bans, the host's
+  blocks and any required adult confirmation. Each guest sees only the
+  active, eligible visitors outside their own blocks in both directions.
+  The service never reads game state or publishes positions to Realtime.
+- Movement never advances the game or room revision. A position disappears
+  after ten seconds without an update. Each pulse sweeps expired positions
+  in that room. An idle party may retain one last row per guest until the
+  next update. A room departure or removal clears that guest's row. Moving
+  spaces, ending a party or closing the room clears all its rows.
+
+Voice is disabled by default. The extra migration `c83adf7015bf` is required
+even then. `POST /v1/rooms/{room_id}/party/voice` takes a zone and adult
+confirmation and returns a short-lived, private Cloud grant. An optional
+`voice_id` on a pulse renews only the current voice tab. A null
+`voice_peers` ends a session. An empty list keeps it open without peers.
+The matching `POST /v1/rooms/{room_id}/party/voice/leave` is idempotent.
+`voice.py` signs mic-only grants and removes identities after service commits.
+The lounge service also queues evictions for blocks and zone moderation.
+See `backend/tests/test_party_voice.py` and `docs/PARTY_VOICE.md`.
+
+Migration `89b6d8abae21` adds the private presence table and the room's two
+settings, protects the table with RLS and revokes direct client grants. A
+database check prevents simultaneous public listing and party activation.
+End all active parties before downgrading to preserve locked admission.
+See `backend/tests/test_private_party.py` and `backend/tests/test_migrations.py`.
+
 ## Room codes, links and the wrong-code limit
 
 A new room, a quick-play room and a rotated invite (`POST .../invite`) get a
@@ -608,3 +668,35 @@ old membership row. Reopening one creates no moves or receipts. The isolated
 `test_chance_archive.py` suite checks these paths against both games.
 
 The private profile summary uses each game’s completed-match score for the requesting participant. Deal recalculates their distinct completed colours from the final public properties, because older results could retain the previous owner’s score after a winning transfer. Other games keep their saved score. This read preserves the archive and stored winners; abandoned matches stay out of player history.
+
+## Parallel games in a private party
+
+See [Party tables](../../../docs/PARTY_TABLES.md) for the routes and lifecycle.
+The service checks the parent, destination and membership, then locks side
+rooms in a stable order for table changes. One transaction releases an old
+waiting seat and joins the requested room. A running turn prevents switching.
+The party host and the side host can close an idle side table. Membership
+removal, departure and deactivation clean up side seats. Side rooms have no
+public listing, recent-room entry, code access or invitation. Coverage lives
+in `backend/tests/test_party_tables.py` and `backend/tests/test_migrations.py`.
+
+## Conversation circles
+
+`POST /v1/rooms/{room_id}/party/circle` accepts a zone and one action.
+Invite with a target, accept or decline with the current offer ID, cancel
+a pending invitation, send a note or leave. Include the current circle ID
+for an active group. A stale group or offer returns 409. The response and
+the viewer's next pulse project the same `PartyCircleView`. Never attach
+that view to room or game broadcasts. Use the same circle ID for voice.
+
+See [eligibility, encryption and rollout](../../../docs/PARTY_CIRCLES.md)
+and `backend/tests/test_party_circles.py`. Migration `7c93f0b21e46` follows
+`68d72a83c610` and refuses to downgrade while a circle remains.
+
+## End-to-end party check
+
+`backend/tests/test_party_integration.py` follows four signed guests and
+an outsider through dance, voice, circles and table play in five spaces.
+The [local preview](../../../docs/PARTY_INTEGRATION.md) also exercises the
+compiled Next gateway with the real API. Its four linked development
+identities and disposable database are confined to the launcher.

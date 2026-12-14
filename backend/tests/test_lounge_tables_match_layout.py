@@ -8,10 +8,10 @@ from app.lounge.zones import ZONES
 LAYOUT = Path(__file__).resolve().parents[2] / "apps/web/src/features/lounge/world/model/layout.ts"
 
 
-def test_salon_tables_match_the_web_layout():
+def test_all_zones_share_the_web_table_layout():
     source = LAYOUT.read_text()
     spots = re.findall(r"spot\('(t\d+)',\s*-?[\d.]+,\s*-?[\d.]+,\s*(\d+)\)", source)
     assert spots, "no table spots found in the web layout"
-    assert [(table.id, table.cushions) for table in ZONES["salon"].tables] == [
-        (spot, int(cushions)) for spot, cushions in spots
-    ]
+    layout = [(spot, int(cushions)) for spot, cushions in spots]
+    for zone in ZONES.values():
+        assert [(table.id, table.cushions) for table in zone.tables] == layout, zone.id

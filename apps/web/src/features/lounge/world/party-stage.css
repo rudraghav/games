@@ -1,0 +1,77 @@
+@layer components {
+  .lounge-map.party-stage {
+    position: absolute;
+    inset: 0;
+    container-type: size;
+  }
+
+  .party-stage .party-table-pin {
+    border: none;
+    cursor: pointer;
+    pointer-events: none;
+    min-width: 44px;
+    max-width: 100%;
+  }
+
+  /* Keep the visual label compact but allow a full finger target. */
+  .party-stage .party-table-pin::after {
+    content: '';
+    position: absolute;
+    inset: 50% 0 auto;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+
+  .party-stage .party-table-pin[data-shown='true'] {
+    pointer-events: auto;
+  }
+
+  .party-stage .party-table-pin:hover,
+  .party-stage .party-table-pin:focus-visible {
+    background: var(--color-pine);
+  }
+
+  .party-stage .party-table-pin:focus-visible {
+    outline: 3px solid var(--color-surface);
+    outline-offset: 2px;
+  }
+
+  .party-stage .party-table-pin:active {
+    background: var(--color-sage);
+  }
+
+  .party-stage-zoom {
+    position: absolute;
+    display: flex;
+    gap: var(--space-2);
+    right: max(var(--space-3), env(safe-area-inset-right));
+    top: var(--space-3);
+  }
+
+  .party-stage-zoom .button {
+    background: var(--color-surface);
+    box-shadow: var(--shadow-soft);
+  }
+
+  .party-stage-zoom .button:not(:disabled):hover {
+    background: var(--color-surface-muted);
+  }
+
+  .party-stage-zoom .button:not(:disabled):active {
+    transform: scale(0.96);
+  }
+
+  @container (min-width: 600px) and (min-height: 200px) {
+    .party-stage-zoom {
+      flex-direction: column;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .party-stage-zoom .button {
+      transition: none;
+    }
+  }
+}

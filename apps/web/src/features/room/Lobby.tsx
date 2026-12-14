@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, ArrowRight, Settings2, Bot } from 'lucide-react';
 import { Avatar, Button, Seat } from '@games/ui';
 import type { BotLevel, Room } from '@games/api-client';
@@ -16,6 +16,7 @@ import { useMediaQuery } from '@/shared/use-media-query';
 interface LobbyProps {
   room: Room;
   selfId: string;
+  party?: ReactNode;
   ready: () => void;
   start: () => void;
   /** Host: stop the shared countdown. */
@@ -55,6 +56,7 @@ function useArrivals(ids: string[]) {
 export function Lobby({
   room,
   selfId,
+  party,
   ready,
   start,
   cancelStart,
@@ -235,6 +237,7 @@ export function Lobby({
             </Button>
           ) : null}
         </div>
+        {party}
         <div
           className="lobby-seats"
           data-crowded={crowded || undefined}
@@ -291,7 +294,7 @@ export function Lobby({
         {room.members.some((member) => member.isBot) && game.family === 'party' ? (
           <p className="small muted">Bots use simulated answers and votes.</p>
         ) : null}
-        {!solo ? (
+        {!solo && !room.parentPartyId ? (
           <InvitePanel room={room} host={host} openSeats={room.capacity - seated.length} />
         ) : null}
         <div className="lobby-rules">
@@ -309,7 +312,7 @@ export function Lobby({
         {controlsFirst ? null : startControls}
         {room.members.some((member) => !member.seated) ? (
           <p className="small muted">
-            Waiting for the next seat:{' '}
+            {room.partyZone ? 'Also at the party ·' : 'Waiting for the next seat:'}{' '}
             {room.members
               .filter((m) => !m.seated)
               .map((m) => m.name)

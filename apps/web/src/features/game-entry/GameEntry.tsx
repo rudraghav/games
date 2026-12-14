@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -10,6 +10,7 @@ import {
   Clock3,
   Gift,
   Link2,
+  Search,
   Sparkles,
   UsersRound,
 } from 'lucide-react';
@@ -21,14 +22,20 @@ import { RoomDialog } from '@/shared/RoomDialog';
 import { GameRulebook } from '@/shared/tutorial/RulesIllustrations';
 import { useQuickPlay } from './useQuickPlay';
 
+const PartyFinder = lazy(() => import('./PartyFinder'));
+
 export function GameEntry({
   game,
   preferredMode = 'friends',
+  initialCapacity,
 }: {
   game: Game;
   preferredMode?: 'friends' | 'bots';
+  initialCapacity?: number;
 }) {
-  const [dialog, setDialog] = useState<'create' | 'join' | 'bots' | null>(null);
+  const [dialog, setDialog] = useState<'create' | 'join' | 'bots' | 'finder' | null>(null);
+  const [chosenSeats, setChosenSeats] = useState<number>();
+  const seats = chosenSeats ?? initialCapacity;
   const [chosenBotCount, setChosenBotCount] = useState<number | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
   const learningActions = useRef<HTMLDivElement>(null);
@@ -125,11 +132,13 @@ export function GameEntry({
               <p className="game-entry-meta">
                 <span>
                   <UsersRound size={15} aria-hidden="true" />
-                  {game.minPlayers === game.maxPlayers
-                    ? game.maxPlayers === 1
-                      ? '1 player'
-                      : `${game.minPlayers} players`
-                    : `${game.minPlayers}–${game.maxPlayers} players`}
+                  {seats
+                    ? `${seats} players selected`
+                    : game.minPlayers === game.maxPlayers
+                      ? game.maxPlayers === 1
+                        ? '1 player'
+                        : `${game.minPlayers} players`
+                      : `${game.minPlayers}–${game.maxPlayers} players`}
                 </span>
                 <span>
                   <Clock3 size={15} aria-hidden="true" /> {game.minutes} min
@@ -176,6 +185,18 @@ export function GameEntry({
                 </Button>
               )}
             </div>
+            {!solo ? (
+              <Button
+                variant="ghost"
+                className="party-finder-open"
+                disabled={launch.pending !== null}
+                onClick={() => setDialog('finder')}
+                aria-haspopup="dialog"
+              >
+                <Search size={16} aria-hidden="true" />
+                Find a game for your group
+              </Button>
+            ) : null}
           </div>
         </section>
         <div className="game-entry-rules" id="game-entry-rulebook" hidden={!rulesOpen}>
@@ -260,6 +281,26 @@ export function GameEntry({
             </div>
           </form>
         </Modal>
+      ) : dialog === 'finder' ? (
+        <Modal
+          open
+          title="Games for your group"
+          stickyHeader
+          onOpenChange={(open) => {
+            if (!open) setDialog(null);
+          }}
+        >
+          <Suspense fallback={<p role="status">Finding games…</p>}>
+            <PartyFinder
+              game={game}
+              initialCapacity={seats}
+              onSetup={(count) => {
+                setChosenSeats(count);
+                setDialog('create');
+              }}
+            />
+          </Suspense>
+        </Modal>
       ) : dialog ? (
         <RoomDialog
           open
@@ -267,6 +308,7 @@ export function GameEntry({
           gameId={game.id}
           fixedGame
           friendsOnly
+          initialCapacity={seats}
           onOpenChange={(open) => {
             if (!open) setDialog(null);
           }}

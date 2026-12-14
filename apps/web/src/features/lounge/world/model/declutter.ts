@@ -55,3 +55,21 @@ export function place(boxes: readonly Placement[], max: number, gap = TAG_GAP) {
 export function declutter(boxes: readonly TagBox[], max: number, gap = TAG_GAP): Set<string> {
   return new Set(place(boxes, max, gap).keys());
 }
+
+
+/** A private table sign is also a button. Allow a full finger target without
+ * moving an off-screen table's label onto a different rug. */
+export const TABLE_TARGET = 44;
+export function fitTableButton(
+  at: { x: number; y: number },
+  width: number,
+  size: { width: number; height: number },
+  insets: { left: number; right: number; top: number; bottom: number },
+) {
+  const left = insets.left + width / 2;
+  const right = size.width - insets.right - width / 2;
+  if (left > right || at.x < 0 || at.x > size.width ||
+      at.y - TABLE_TARGET / 2 < insets.top ||
+      at.y + TABLE_TARGET / 2 > size.height - insets.bottom) return null;
+  return { x: Math.min(right, Math.max(left, at.x)), y: at.y };
+}

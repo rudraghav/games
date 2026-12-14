@@ -65,10 +65,10 @@ export function bubbleSpots(speakerX: number, y: number, width: number, height: 
  * owner; your own needs none. A toy holds its result back for a beat ("rolls a die…").
  */
 export function bubbleWords(
-  bubble: { text: string; at: number; emote: string | null; toy: Toy | null },
+  bubble: { text: string; at: number; emote: string | null; toy: Toy | null; landmark?: boolean },
   name: string | null,
   now: number,
 ) {
   const words = bubble.toy && now - bubble.at < TOY_REVEAL_MS ? toyPendingText(bubble.toy.kind) : bubble.text;
-  return name && (bubble.emote || bubble.toy) ? `${name} ${words}` : words;
+  return name && (bubble.emote || bubble.toy || bubble.landmark) ? `${name} ${words}` : words;
 }

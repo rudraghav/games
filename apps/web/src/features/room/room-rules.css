@@ -110,3 +110,16 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* Keep room tools reachable when a seventh tool (Lounge or Party) appears.
+   Narrow phones need two rows to retain full-size touch targets. */
+@media (max-width: 399px) {
+  .room-tools[data-layout='sheet'] .room-toolbar:has([data-tool='party'], [data-tool='lounge']) {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .room-tools[data-layout='sheet'] .room-toolbar:has([data-tool='party'], [data-tool='lounge']) .room-tool {
+    flex: 0 1 calc((100% - var(--space-5)) / 4);
+  }
+}

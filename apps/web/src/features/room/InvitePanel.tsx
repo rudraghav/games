@@ -52,6 +52,8 @@ export function InvitePanel({
   const [copied, setCopied] = useState<'link' | 'code' | ''>('');
   const [status, setStatus] = useState('');
   const [choosing, setChoosing] = useState(false);
+  // Side tables have no code. Never compose a share link for them.
+  if (room.parentPartyId) return null;
   const game = gameById(room.gameId);
   // Everyone reads and types the short link. The host's Share and Copy link send the secret
   // one instead: it can't be guessed, so its preview shows the game, the host and the seats
@@ -78,7 +80,9 @@ export function InvitePanel({
     try {
       await navigator.share({
         title: room.name,
-        text: roomShareText(game.name, room.code),
+        text: room.partyZone
+          ? `Join our house party for ${game.name}. Room code ${groupRoomCode(room.code)}.`
+          : roomShareText(game.name, room.code),
         url: link,
       });
       setStatus('Invite shared.');
@@ -87,6 +91,14 @@ export function InvitePanel({
       if (failure instanceof DOMException && failure.name === 'AbortError') return;
       setStatus('Sharing didn’t open. Copy the link instead.');
     }
+  }
+  if (room.partyZone && room.partyLocked) {
+    return (
+      <p className="small muted" role="status">
+        The door is locked. Existing guests can return.{' '}
+        {host ? 'Unlock it in Party settings to invite friends.' : 'Only the host can admit new guests.'}
+      </p>
+    );
   }
   return (
     <div

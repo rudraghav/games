@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Wordmark } from '@games/ui';
 import { api } from '@/lib/session';
-import { loungeAccess, LOUNGE_PATH } from '@/shared/lounge-access';
+import { loungePath, type Destination } from '@/shared/lounge-path';
+import { loungeAccess } from '@/shared/lounge-access';
 import { keys } from '@/shared/query-keys';
 import { banNotice } from './model/moderation';
 
@@ -18,7 +19,7 @@ const LoungeApp = dynamic(() => import('./LoungeApp'), {
   ssr: false,
   loading: () => (
     <p className="page-width lounge-opening" role="status">
-      Opening the salon…
+      Opening the lounge…
     </p>
   ),
 });
@@ -30,15 +31,15 @@ function demoCount() {
   return Number.isFinite(value) ? Math.max(0, Math.min(63, Math.floor(value))) : 0;
 }
 
-export function LoungeEntry() {
+export function LoungeEntry({ zone = 'salon' }: { zone?: Destination }) {
   const zones = useQuery({ queryKey: keys.loungeZones, queryFn: async () => (await loungeAccess()).loungeZones(), retry: 1, staleTime: 0 });
-  const salonClosed = zones.isSuccess && !zones.data.find((zone) => zone.id === 'salon')?.mayEnter;
+  const closed = zones.isSuccess && !zones.data.find((entry) => entry.id === zone)?.mayEnter;
   // Access follows the account, so a guest who was invited needs a way to sign in here.
-  const me = useQuery({ queryKey: keys.me, queryFn: () => api.me(), enabled: salonClosed });
+  const me = useQuery({ queryKey: keys.me, queryFn: () => api.me(), enabled: closed });
   if (zones.isPending)
     return (
       <p className="page-width lounge-opening" role="status">
-        Checking the salon…
+        Checking the lounge…
       </p>
     );
   if (zones.isError)
@@ -54,34 +55,38 @@ export function LoungeEntry() {
         </Button>
       </main>
     );
-  const salon = zones.data.find((zone) => zone.id === 'salon');
-  if (salon?.banned)
+  const selected = zones.data.find((entry) => entry.id === zone);
+  const other = zones.data.find((entry) => entry.mayEnter);
+  const alternative = other ? <Link className="button button--secondary button--md" href={loungePath(other.id)}>Visit {other.name}</Link> : null;
+  if (selected?.banned)
     return (
       <main className="center-state lounge-closed">
         <Link href="/" aria-label="Games home" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>
           <Wordmark />
         </Link>
-        <h1 className="heading-md">You can’t enter the salon right now</h1>
-        <p className="muted">{banNotice(salon.bannedUntil)} Your games and rooms are not affected.</p>
+        <h1 className="heading-md">You can’t enter {zone === 'salon' ? 'the salon' : selected.name} right now</h1>
+        <p className="muted">{banNotice(selected.bannedUntil, undefined, undefined, zone)} Your games and rooms are not affected.</p>
+        {alternative}
         <Link href="/" className="button button--secondary button--md">
           Back to games
         </Link>
       </main>
     );
-  if (!salon?.mayEnter)
+  if (!selected?.mayEnter)
     return (
       <main className="center-state lounge-closed">
         <Link href="/" aria-label="Games home" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>
           <Wordmark />
         </Link>
-        <h1 className="heading-md">The lounge isn’t open yet</h1>
+        <h1 className="heading-md">{other ? 'This space isn’t open yet' : 'The lounge isn’t open yet'}</h1>
         <p className="muted">
           It’s a shared room where you can walk up to a table and join a game. We’re trying it with a few people first.
           {me.data?.anonymous ? ' If you were invited, sign in with the account you were invited with.' : ''}
         </p>
         <div className="hero-actions">
+          {alternative}
           {me.data?.anonymous ? (
-            <Link href={`/sign-in?next=${encodeURIComponent(LOUNGE_PATH)}`} className="button button--secondary button--md">
+            <Link href={`/sign-in?next=${encodeURIComponent(loungePath(zone))}`} className="button button--secondary button--md">
               Sign in
             </Link>
           ) : null}
@@ -91,5 +96,5 @@ export function LoungeEntry() {
         </div>
       </main>
     );
-  return <LoungeApp demo={demoCount()} />;
+  return <LoungeApp key={zone} zone={zone} demo={demoCount()} />;
 }

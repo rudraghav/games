@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
+import { loungePath } from '@/shared/lounge-path';
 import { Minimize2, Sofa, X } from 'lucide-react';
 import { dockablePath } from '@/shared/lounge-dock-signal';
 import { currentDock, leaveDock } from './lounge-dock';
@@ -100,13 +101,13 @@ export default function LoungePip({ path }: { path: string }) {
     >
       <div className="lounge-pip-head">
         <Sofa size={16} aria-hidden="true" />
-        <strong>Persian salon</strong>
+        <strong>{dock.world.zone.name}</strong>
         <span className="lounge-pip-summary">{summary}</span>
         <button type="button" className="lounge-pip-icon" onClick={() => choose(false)} aria-label="Make the lounge small">
           <Minimize2 size={16} aria-hidden="true" />
         </button>
       </div>
-      <Link href="/lounge" className="lounge-pip-map" aria-label="Back to the lounge">
+      <Link href={loungePath(dock.zone)} className="lounge-pip-map" aria-label="Back to the lounge">
         <svg viewBox={`${bounds.minX} ${bounds.minZ} ${width} ${depth}`} role="img" aria-hidden="true">
           <rect x={bounds.minX} y={bounds.minZ} width={width} height={depth} className="lounge-pip-floor" />
           {view.tables.map((table) => (
@@ -124,7 +125,7 @@ export default function LoungePip({ path }: { path: string }) {
         </svg>
       </Link>
       <div className="lounge-pip-actions">
-        <Link href="/lounge" className="button button--secondary button--md">
+        <Link href={loungePath(dock.zone)} className="button button--secondary button--md">
           Back to the lounge
         </Link>
         <button type="button" className="lounge-pip-icon" onClick={() => leaveDock()} aria-label="Leave the lounge">

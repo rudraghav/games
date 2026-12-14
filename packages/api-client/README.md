@@ -65,3 +65,42 @@ and `cardBack`; a missing value is `null`, an id the UI cannot draw passes
 through for the UI to ignore, and a value of the wrong shape reads as `null`
 rather than failing the room. `frameIds` and `cardBackIds` list what the UI
 can draw.
+
+## Private parties
+
+The optional `partyZone` on `create` creates a private space with its first
+table. `configureParty` changes the space and door or ends the visit. Room
+snapshots map both optional fields without changing older responses.
+`pulseParty` accepts a generated `PartyPulse` and an abort signal. The
+`house-party.ts` boundary validates room revision, place, coordinates, cues
+and guest IDs, rejects duplicate identities and projects only the fields
+used for presence. Never serialize a Room or Match into a movement update.
+
+`joinPartyVoice` validates the Cloud origin, opaque ID and admission token.
+Keep this result in memory only. `leavePartyVoice` accepts the provider ID
+for the current visit and expects a 204. `mapParty` also maps eligibility
+and the optional voice roster separately from map people. It rejects
+duplicate identities and references to absent people. A previous server
+without voice fields keeps the client in silent mode.
+
+## Party tables
+
+`house-party.ts` validates the pulse directory against the generated wire
+schema and game catalogue. Each summary exposes only counts, status,
+location and the viewer's own permissions. The room mapper requires the
+parent and extra slot together and rejects invitation material on side
+rooms. Opening and joining use the usual room boundary. Closing returns
+no body. See [Party tables](../../docs/PARTY_TABLES.md).
+
+A pulse can carry the requesting guest's current dance step. The mapper
+validates the three known steps and a bounded phase. Missing phase data
+from older servers maps to an unavailable dance floor. See
+[Dance together](../../docs/PARTY_DANCE.md).
+
+## Conversation circles
+
+`changePartyCircle` maps a `CircleCommand` and expected circle ID onto
+the generated request. It validates the response with the same mapper as
+the private pulse. A missing circle on an older server hides the control.
+The active membership, invitation and empty states are distinct. Voice
+requests include the expected audience ID. See [Conversation circles](../../docs/PARTY_CIRCLES.md).

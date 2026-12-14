@@ -6,6 +6,41 @@ private match. Two-player games show their single bot and start directly.
 Friends use game → setup → invite lobby →
 ready → play → results → rematch/change game. The catalogue now contains 38 entries: 37 games and Secret Santa, a name draw run by one organiser (29 November 2026: 29, Would you rather and Two truths and a lie, each with its own table).
 
+## House parties
+
+A linked host with lounge access can open a private space for an unlisted
+multiplayer room. Any of the five spaces can host any multiplayer title.
+The host's current invitation and the room's membership carry across visits
+and changes of game. Locking entry preserves members. Ending the party keeps
+the unlisted game. Guest movement is voluntary. Solo games, readings, hands
+and decks stay out of party presence. [Private parties](PRIVATE_PARTIES.md)
+defines the local scope, release checks and proposed pilot.
+
+[Game tables](PARTY_TABLES.md) let one party run up to four games at once.
+Guests can walk to any rug, host an extra table or watch a full game. Each
+guest has one current table. Returning to the floor preserves the seat.
+Only the party can admit new members. A side game cannot invite outsiders.
+
+[Dance together](PARTY_DANCE.md) lets guests start a step or join a
+friend from the map or list. The server shares a beat. Percussion is
+optional for each listener. Dancing preserves table seats and requires
+no microphone. Reduced motion keeps the same controls.
+
+[Conversation circles](PARTY_CIRCLES.md) let two to four guests exchange
+short notes while moving around a private party. Joining takes consent.
+Membership changes clear previous notes and require a fresh voice choice.
+The party host sees only conversations they have joined.
+
+[Proximity voice](PARTY_VOICE.md) is optional for Google-linked adults at
+a private party. Joining starts with listening. Microphone capture requires
+a separate choice. The guest holds a button to talk and can silence an
+individual or leave voice while staying at the party. The pilot defaults off.
+
+The [integrated preview](PARTY_INTEGRATION.md) checks one uninterrupted
+party across all five spaces. Changing the room preserves game seats and
+in-progress matches. A new audience requires fresh consent. The local
+walkthrough uses shared lobby puzzles and simulated audio.
+
 ## Learn through play
 
 All 38 game pages keep normal play as the default. **Rules & tutorial** opens a

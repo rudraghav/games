@@ -70,7 +70,14 @@ is not part of the first paint; the gallery preloads it when it opens).
 - **A drawn card** (`TarotCardDetail`): the dialog is named after the card, its
   description says the position, what it asks and "Drawn upright." or "Drawn
   reversed.", and the page opens on the drawn side with "Drawn as <position>". The
-  other side stays one tap away.
+  other side stays one tap away. Once two cards have been revealed, a row of
+  thumbnails lets the reader compare those positions without closing the dialog.
+  Tap a thumbnail or use the arrow keys, Home or End. Changing cards returns the
+  guide to the top and opens the new card on its drawn side. Closing returns
+  focus to the original spread card or reading thumbnail.
+  The active table uses only `match.community`. Both live and archived readings
+  match their saved sections to the drawn cards by ID. Switching cards never
+  submits a draw or requests a reading.
 - **The gallery** (`TarotDeckGallery`, "Explore the deck"): all 78 cards in printed
   order behind the pinned suit filter. Every card is a button; the grid is one Tab
   stop with arrow keys, Home and End. Opening a card shows its page in the same

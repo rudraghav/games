@@ -78,6 +78,8 @@ export class LoungeDock {
   /** Join the zone; safe to call again (the lounge page calls it on every visit). */
   start() {
     if (this.started) return;
+    // A render can be discarded by React. Only change live sessions after commit.
+    activateDock(this);
     this.started = true;
     void this.session.start();
     window.addEventListener('pagehide', this.onPageHide);
@@ -112,19 +114,24 @@ export class LoungeDock {
     window.clearInterval(this.mover);
     window.removeEventListener('pagehide', this.onPageHide);
     if (leave) void this.session.stop();
-    if (current === this) current = null;
-    setLoungeDocked(false);
+    if (current === this) {
+      current = null;
+      setLoungeDocked(false);
+    }
   }
 }
 
 let current: LoungeDock | null = null;
 
+function activateDock(dock: LoungeDock) {
+  current?.leave();
+  current = dock;
+}
+
 /** The stay in this zone (a new one when there is none, or the last one ended); `start()` joins. */
 export function openDock(zone: string, create: () => LoungeWorld) {
   if (current && current.zone === zone && !current.state.ended) return current;
-  current?.leave();
-  current = new LoungeDock(zone, create());
-  return current;
+  return new LoungeDock(zone, create());
 }
 
 export function currentDock() {

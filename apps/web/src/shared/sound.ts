@@ -57,9 +57,9 @@ export function setSounds(on: boolean) {
 }
 
 /** Play a cue if sounds are on; silent otherwise, and never an error. */
-export function playSound(cue: Cue) {
-  if (!soundsOn()) return;
-  void player().then((module) => module.play(cue), () => undefined);
+export function playSound(cue: Cue, mix?: { level: number; pan: number }) {
+  if (!soundsOn() || (mix && mix.level <= 0)) return;
+  void player().then((module) => module.play(cue, mix), () => undefined);
 }
 
 let fireOn = false;

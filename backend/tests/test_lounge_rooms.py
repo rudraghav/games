@@ -4,6 +4,7 @@ who is here, chat bubbles, blocks, reports and zone moderation."""
 import re
 import time
 from collections import Counter
+from datetime import UTC, datetime
 from typing import get_args
 
 import pytest
@@ -252,7 +253,9 @@ def test_listing_and_the_table_directory(client, flag):
     assert listing(client, friend, listed).status_code == 403
     assert listing(client, viewer, listed).status_code == 404
     assert listing(client, host, solo).status_code == 409
-    assert listing(client, host, off_zone).status_code == 422
+    assert listing(client, host, off_zone).json()["zone"] == "garden"
+    garden = client.get(ZONES + "/garden/tables", headers=viewer).json()["tables"]
+    assert [t["code"] for t in garden] == [off_zone["code"]]
     done = listing(client, host, listed)
     assert done.status_code == 200 and done.json() == {"room_id": listed["id"], "listed": True, "zone": "salon", "watchable": True}
     # Members can see their room is listed; the field is absent when it is not.
@@ -582,6 +585,17 @@ def test_an_emote_may_repeat_but_still_counts_toward_the_limit(client, flag):
     assert 429 in codes
 
 
+def test_local_emotes_repeat_only_in_their_destination(client, flag):
+    who = with_pass(client, visitor(client))
+    assert say(client, who, "/koi").status_code == 200
+    assert say(client, who, "/koi").status_code == 409
+    path = ZONES + "/garden"
+    assert client.post(path + "/enter", headers=who).status_code == 200
+    for _ in range(2):
+        result = client.post(path + "/say", headers=who, json={"body": "/koi"})
+        assert result.status_code == 200 and result.json()["message"]["body"] == "/koi"
+
+
 def test_a_photo_call_and_its_answers_may_repeat(client, flag, unlimited):
     """The photo booth (house-party B9): two photos in a row send the same words twice."""
     ada = visitor(client, "Ada")
@@ -787,3 +801,148 @@ def test_watching_a_table(client, flag, unlimited, monkeypatch):
     monkeypatch.setattr("app.lounge.service.adult_room", lambda *args: True)
     adult = client.get(f"{SALON}/tables/t3/screen", headers=watcher)
     assert adult.status_code == 403 and adult.json()["detail"] == "This table is for adults only."
+
+
+def test_switching_zones_moves_the_pass_and_separates_chat_reports_and_guestbooks(client, flag):
+    garden = ZONES + "/garden"
+    host, ben, cy = visitor(client, "Host", True), visitor(client, "Ben"), visitor(client, "Cy")
+    for headers in (host, ben):
+        with_pass(client, headers)
+    today = datetime.now(UTC).date().isoformat()
+    line = {"body": "The salon", "day": today}
+    signed = client.put(SALON + "/guestbook", headers=host, json=line).json()
+    assert say(client, ben, "In the salon").json()["relay_to"] == [user_of(host)]
+    assert client.post(garden + "/enter", headers=cy).status_code == 200
+    moved = client.post(garden + "/enter", headers=host).json()
+    assert moved["topic"] == "lounge:garden:1"
+    assert moved["inbox"] == f"lounge:garden:1:to:{user_of(host)}"
+    # A late leave must not destroy a newer pass. A stale tab must not auto-reenter.
+    assert client.post(SALON + "/leave", headers=host).status_code == 204
+    assert client.post(SALON + "/renew", headers=host).status_code == 403
+    assert client.get(SALON + "/people", headers=host).status_code == 403
+    assert client.get(SALON + "/guestbook", headers=host).status_code == 403
+    assert say(client, host, "Old tab").status_code == 403
+    assert report(client, host, user_id=user_of(ben), zone="salon").status_code == 403
+    assert client.post(garden + "/renew", headers=host).status_code == 200
+    assert names(client, ben) == ["Ben"]
+    assert say(client, ben, "Anyone there?").json()["relay_to"] == []
+    assert client.get(garden + "/guestbook", headers=host).json()["own"] is None
+    assert client.delete(f"{garden}/guestbook/{signed['id']}", headers=host).status_code == 404
+    response = client.post(garden + "/say", headers=cy, json={"body": "In the garden"})
+    assert response.json()["relay_to"] == [user_of(host)]
+    sent = report(client, host, user_id=user_of(cy), zone="garden")
+    with sessions()() as db:
+        saved = db.get(LoungeReport, sent.json()["id"])
+        assert saved.zone == "garden"
+        assert [m["body"] for m in saved.context] == ["In the garden"]
+    counts = {z["id"]: z["people"] for z in client.get(ZONES, headers=host).json()["zones"]}
+    assert counts == {"salon": 1, "garden": 2, "terrace": 0, "reef": 0, "stars": 0}
+
+
+def test_concurrent_first_visits_keep_exactly_one_destination(client, flag):
+    from concurrent.futures import ThreadPoolExecutor
+
+    who = visitor(client)
+    paths = [ZONES + "/reef", ZONES + "/stars"]
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(lambda path: client.post(path + "/enter", headers=who), paths))
+    assert [r.status_code for r in results] == [200, 200]
+    assert sorted(client.post(path + "/renew", headers=who).status_code for path in paths) == [200, 403]
+
+
+def test_zone_bans_do_not_cancel_other_passes(client, flag):
+    owner = visitor(client, "Owner", True)
+    flag("everyone", user_of(owner))
+    who = with_pass(client, visitor(client, "Guest"))
+    path = ZONES + "/stars"
+    banned = client.post(path + "/bans", headers=owner, json={"user_id": user_of(who)})
+    assert banned.json()["removed"] == 0
+    assert client.post(path + "/enter", headers=who).status_code == 403
+    assert client.post(SALON + "/renew", headers=who).status_code == 200
+    zones = client.get(ZONES, headers=who).json()["zones"]
+    assert [z["id"] for z in zones if not z["may_enter"]] == ["stars"]
+
+
+@pytest.mark.parametrize(("zone", "game", "count"), [
+    ("garden", "four-in-a-row", 2),
+    ("terrace", "two-truths", 3),
+    ("reef", "gem-market", 3),
+    ("stars", "word-agents", 5),
+])
+def test_start_join_and_watch_in_each_destination(client, flag, zone, game, count):
+    # Each table has its own audience even when the public id t5 is the same.
+    host = visitor(client, "Host", True)
+    watcher = with_pass(client, visitor(client, "Watcher"))
+    salon_room = start(client, with_pass(client, visitor(client, "Ada", True)), "t5").json()["room"]
+    path = f"{ZONES}/{zone}"
+    assert client.post(path + "/enter", headers=host).status_code == 200
+    payload = {"game_id": game, "capacity": count, "name": "Host"}
+    started = client.post(f"{path}/tables/t5/start", headers=host, json=payload)
+    assert started.status_code == 201, started.text
+    room = started.json()["room"]
+    assert room["listed"] and room["capacity"] == count
+    assert [t["code"] for t in tables(client, watcher)] == [salon_room["code"]]
+    seen = client.get(path + "/tables", headers=watcher).json()["tables"]
+    assert [(t["spot"], t["code"]) for t in seen] == [("t5", room["code"])]
+    assert client.get(path + "/tables/t5/screen", headers=watcher).status_code == 403
+    assert client.post(path + "/enter", headers=watcher).status_code == 200
+    for seat in range(1, count):
+        joined = client.post("/v1/rooms/join", headers=player(client),
+                             json={"invite": room["code"], "name": f"Friend {seat}"})
+        assert joined.status_code == 200
+    assert client.post(f"/v1/rooms/{room['id']}/start", headers=host).status_code == 200
+    screen = client.get(path + "/tables/t5/screen", headers=watcher)
+    assert screen.status_code == 200
+    assert screen.json()["game_id"] == game and screen.json()["status"] == "playing"
+    assert screen.json()["game"] == client.get(
+        f"/v1/rooms/{room['id']}/screen", headers=host
+    ).json()["game"]
+
+
+def test_adult_edition_on_the_terrace_never_offers_watching(client, flag):
+    path = ZONES + "/terrace"
+    host = visitor(client, "Host", True)
+    watcher = visitor(client, "Watcher")
+    for who in (host, watcher):
+        assert client.post(path + "/enter", headers=who).status_code == 200
+    started = client.post(f"{path}/tables/t3/start", headers=host, json={
+        "game_id": "truth-or-dare", "capacity": 3, "name": "Host",
+        "settings": {"adults_only": True},
+    })
+    assert started.status_code == 201
+    (table,) = client.get(path + "/tables", headers=watcher).json()["tables"]
+    assert table["watchable"] is False
+    assert client.get(path + "/tables/t3/screen", headers=watcher).status_code == 403
+
+
+def test_switching_games_keeps_a_table_only_for_the_same_audience(client, flag):
+    host = with_pass(client, visitor(client, "Host", True))
+    room = start(client, host, "t6").json()["room"]
+    path = f"/v1/rooms/{room['id']}/settings"
+    same = client.put(path, headers=host, json={"game_id": "bluff", "capacity": 4})
+    assert same.json()["listed"] is True
+    assert tables(client, host)[0]["spot"] == "t6"
+    moved = client.put(path, headers=host, json={"game_id": "mancala", "capacity": 2})
+    assert moved.status_code == 200 and "listed" not in moved.json()
+    with sessions()() as db:
+        stored = db.get(Room, room["id"])
+        assert stored.listed_at is None and stored.lounge_spot is None
+    assert tables(client, host) == []
+    assert client.get(ZONES + "/garden/tables", headers=host).json()["tables"] == []
+    assert listing(client, host, room).json()["zone"] == "garden"
+    assert client.get(ZONES + "/garden/tables", headers=host).json()["tables"][0]["spot"] == "t3"
+
+
+@pytest.mark.parametrize("old_spot", [None, "t3"])
+def test_legacy_salon_listing_cannot_grant_an_unrequested_audience(client, flag, old_spot):
+    host = linked_player(client)
+    room = create(client, host, "mancala", 2)
+    # Before destinations, changing from a listed card game could leave these dormant fields.
+    with sessions()() as db, db.begin():
+        db.execute(update(Room).where(Room.id == room["id"])
+                   .values(listed_at=time.time(), lounge_spot=old_spot))
+    path = ZONES + "/garden/tables"
+    assert client.get(path, headers=host).json()["tables"] == []
+    assert "listed" not in client.get(f"/v1/rooms/{room['id']}", headers=host).json()
+    assert listing(client, host, room).json()["listed"]
+    assert client.get(path, headers=host).json()["tables"][0]["code"] == room["code"]

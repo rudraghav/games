@@ -254,15 +254,38 @@ that person as having looked, under the room lock, without a receipt or an
 activity entry. No schema migration was needed. See
 `backend/app/games/secret_santa/README.md` and `backend/app/rooms/README.md`.
 
+## Private parties
+
+`app/rooms` owns party setup and movement. The room is the authorization
+boundary. The public lounge registry supplies destinations, access and bans.
+An exclusive room lock serializes admission changes. Pulses use a shared lock,
+recheck membership and write only the latest pose. The party is incompatible
+with a public listing. See the [room module](../backend/app/rooms/README.md)
+for the API, expiry and migration `89b6d8abae21`. No public Realtime topic
+carries these positions.
+
+Migration `c83adf7015bf` adds nullable voice identity and renewal time to
+that same private row. A room service transaction computes the caller's
+authorized voice roster. Only the active voice tab can move the speaker.
+`app/rooms/voice.py` signs a private grant and handles provider evictions
+after commit. No game engine, public listing or Realtime topic handles
+media. See [private voice](PARTY_VOICE.md).
+
 ## Lounge (server foundations)
 
 `app/lounge` (Router → Service → Repository; the repository extends the room
 repository) owns the live lounge's server side: the zone registry
-(`zones.py`, one zone `salon` for card games, 50 people per instance), the
+(`zones.py`, five destinations with distinct sets of games, 50 people per instance), the
 feature flag `LOUNGE_ACCESS` (`off` by default, `owner`, `allow-list`,
 `everyone`; `access.py`, with the single `is_lounge_moderator` check), tickets,
 the directory of listed rooms, blocks, reports and zone kicks and bans. Every
 write uses the shared per-actor limiter (`spend_rate`, `rate_buckets`).
+
+Zone membership comes from the game registry. Listing also requires the matching
+placement in `lounge_spot`. The salon keeps its original unprefixed values. The other
+four destinations use short prefixes even for automatic placement. A room that
+changes audience loses its listing until the host lists it again. This also keeps
+old dormant flags from publishing rooms when a game joins the directory.
 
 A ticket (`lounge_tickets`, one per person, 5 minutes, renewed every 2) admits
 its holder to the private Realtime topic `lounge:{zone}:{instance}`. The policies
@@ -308,3 +331,32 @@ Proxy failure diagnostics include only normalized route, method, HTTP status,
 duration and allowlisted failure class; request bodies, identifiers, URLs and
 credentials are excluded. HTTP failures are measured separately from transport
 retries and no game mutation gains an automatic retry.
+
+## Private party tables
+
+[Party tables](PARTY_TABLES.md) reuse room projections, game engines and bot
+policies. The original unlisted room owns the invitation and membership.
+A side room has a paired parent ID and slot. Migration `d4bc157f409e` adds
+a self-reference and one-open-room-per-slot index. The service locks the
+party before changing its child seats, checks parent access on child reads
+and actions, and keeps the parent membership while the guest plays elsewhere.
+The repository batches counts and viewer flags for the floor. Only the
+individual room projection can disclose that viewer's game information.
+
+## Shared dance phase
+
+[Private dances](PARTY_DANCE.md) use the existing membership-checked
+presence upsert. Migration `68d72a83c610` adds one nullable step with a
+closed set of values. A pulse replaces the current step even without a
+reaction. The response computes one phase for all visible guests. No
+playlist, event stream, new grants or microphone data are stored.
+
+## Private conversation circles
+
+The room service locks the party and the ordered user set, builds an
+eligible floor and applies the rules in `rooms/circles.py`. Migration
+`7c93f0b21e46` adds nullable audience IDs and host state to party presence.
+Each audience change discards the previous notes and voice leases. The
+repository retains the old relay scope for post-commit removals. The pulse
+includes only the requesting guest's projection. No additional game event,
+public subscription or table is required. See [Conversation circles](PARTY_CIRCLES.md).

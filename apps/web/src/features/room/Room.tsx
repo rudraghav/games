@@ -30,6 +30,7 @@ import { turnState } from '@/games/shared/turn-state';
 import { useRoomSounds } from './room-sounds';
 import { setSounds } from '@/shared/sound';
 import { useRoom } from './useRoom';
+import { roomAccessLost } from './room-snapshot';
 import { Chat } from './Chat';
 import { RoomActivity } from './RoomActivity';
 import { ActionToasts } from './ActionToasts';
@@ -62,7 +63,9 @@ import {
   type RoomToolsState,
 } from './room-tools-state';
 import { usePinnedDock } from './pinned-dock';
-// The host's people tools load with the Options panel, not with the table.
+// Load party setup only for eligible rooms. Keep the 3D scene on the party route.
+const RoomParty = dynamic(() => import('./RoomParty'));
+// The host’s people tools load with the Options panel.
 const RoomPeople = dynamic(() => import('./RoomPeople').then((module) => module.RoomPeople));
 // Only someone who joined mid-match sees this card, so it loads only for them.
 const LateArrival = dynamic(() => import('./LateArrival').then((module) => module.LateArrival));
@@ -71,7 +74,8 @@ const SoundOffer = dynamic(() => import('@/shared/SoundOffer').then((module) => 
 const WatchInline = dynamic(() =>
   import('./screen/WatchInline').then((module) => module.WatchInline),
 );
-import { LOUNGE_PATH, listingControl, loungeAccess, useLoungeOpen } from '@/shared/lounge-access';
+import { LOUNGE_PATH, listingControl, loungeAccess, useLoungeZones } from '@/shared/lounge-access';
+import { partyPath } from '@/shared/lounge-path';
 import './room-rules.css';
 
 /** The shortest time a failed-move note stays up once the table has moved on. */
@@ -93,6 +97,7 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
   // On phones the header button can show the toolbar alone, before a tool is chosen.
   const [sheetTools, setSheetTools] = useState(false);
   const [confirmAbandon, setConfirmAbandon] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState<string | null>(null);
   // A late arrival chose "Watch now" (C9).
   const [watchingLate, setWatchingLate] = useState(false);
   // Elements in state, so pinning starts whenever the table frame mounts.
@@ -113,9 +118,12 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
   const router = useRouter();
   const pathname = usePathname();
   const room = query.data;
+  // Only an authorized room projection can provide a party return path.
+  const parentPartyHref = room?.parentPartyId ? partyPath(room.parentPartyId) : undefined;
   const selfId = me.data?.profile?.id || '';
   // The lounge's entry point and listing appear only once the server's flag admits you.
-  const loungeOpen = useLoungeOpen(Boolean(selfId));
+  const zones = useLoungeZones(Boolean(selfId));
+  const loungeOpen = Boolean(zones?.some((zone) => zone.mayEnter));
   const guidePreference = useGuideEnabled(room?.matchId, selfId);
   // Others' messages since the chat last showed; nothing counts as unread on arrival.
   const latestMessage = room?.messages.at(-1)?.createdAt ?? 0;
@@ -204,6 +212,21 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
     selfId,
     Boolean(room && ownsItsStatus(gameById(room.gameId).family)),
   );
+  // A stale side-table snapshot must not show a hand after a switch, removal or closure.
+  // A temporary network error can still use the offline table.
+  if (parentPartyHref && (room?.status === 'closed' || roomAccessLost(query.error))) {
+    return (
+      <main className="center-state">
+        <h1 className="heading-md">This table is no longer available.</h1>
+        {room?.status !== 'closed' ? (
+          <p className="muted">If you still have a seat, open the table in the party to leave it.</p>
+        ) : null}
+        <Link href={parentPartyHref} className="button button--secondary button--md">
+          Go to party
+        </Link>
+      </main>
+    );
+  }
   const playerUnavailable = room && me.isSuccess && !selfId;
   const entryError = query.error || me.error;
   if (!room || !selfId)
@@ -258,7 +281,8 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
           mutation.mutate(() => api.leave(id), {
             onSuccess: async () => {
               await forgetRoomMembership(cache, id);
-              router.push('/');
+              if (parentPartyHref) router.replace(parentPartyHref);
+              else router.push('/');
             },
           });
         }}
@@ -329,6 +353,28 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
       }}
     />
   );
+  // The room stays private through rematches and game changes. If access changes,
+  // a host can still end the party and reopen the door from room options.
+  const partyOpen = Boolean(
+    room.partyZone && zones?.some((zone) => zone.id === room.partyZone && zone.mayEnter),
+  );
+  const party = (options: boolean) =>
+    !solo &&
+    !room.listed &&
+    room.status !== 'closed' &&
+    (parentPartyHref || (host ? loungeOpen || Boolean(room.partyZone) : !options && partyOpen)) ? (
+      <RoomParty
+        room={room}
+        host={host}
+        anonymous={me.data?.anonymous ?? true}
+        zones={zones ?? []}
+        options={options}
+        disabled={offline || query.isError || mutation.isPending || room.startsIn !== null}
+        configure={(zone, locked) =>
+          mutation.mutateAsync(() => api.configureParty(id, zone, locked))
+        }
+      />
+    ) : null;
   const lobby = solo ? (
     <section className="center-state">
       <h2 className="heading-md">{reading ? 'Your next spread' : game.name}</h2>
@@ -354,6 +400,7 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
     <Lobby
       room={room}
       selfId={selfId}
+      party={party(false)}
       ready={() => operate(() => api.ready(id, !self?.ready))}
       // Start runs everyone's shared 3-2-1 first; at zero this page starts the match.
       start={() => operate(() => api.countdown(id))}
@@ -410,6 +457,10 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
   };
   // The lobby already shows the invite ticket; the toolbar offers it once play starts.
   const inviteInLobby = room.status !== 'playing';
+  const leavingSeat = Boolean(
+    parentPartyHref && room.status === 'playing' && self?.seated && room.matchId,
+  );
+  const confirmingLeave = leavingSeat && confirmLeave === room.matchId;
   const listing = listingControl({
     host,
     anonymous: me.data?.anonymous ?? true,
@@ -426,6 +477,7 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
           {reading ? 'Saved readings' : 'Past games'}
         </Link>
       ) : null}
+      {parentPartyHref ? party(true) : null}
       {!solo && host ? (
         <section className="room-options-group" aria-label="Host controls">
           <Button
@@ -436,7 +488,7 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
             <Settings2 size={17} aria-hidden="true" />
             Change game
           </Button>
-          {!solo ? (
+          {!parentPartyHref ? (
             <Button
               variant="secondary"
               pending={mutation.isPending}
@@ -470,7 +522,8 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
               ) : null}
             </>
           ) : null}
-          {listing.shown ? (
+          {!parentPartyHref ? party(true) : null}
+          {listing.shown && !room.partyZone && !parentPartyHref ? (
             <>
               <Button
                 variant="secondary"
@@ -497,7 +550,7 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
               ) : (
                 <p className="small muted" id="room-listing-note">
                   {room.listed
-                    ? 'People in the lounge see this table, its game and seats, and can join with its code.'
+                    ? 'People in the lounge can join this table. Turn listing off to host a private party.'
                     : 'Private: only people with the code or a link can find it.'}
                 </p>
               )}
@@ -563,21 +616,44 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
           Back to {game.name === 'Pop Tarot' ? 'Tarot' : game.name}
         </Link>
       ) : (
-        <Button
-          variant="ghost"
-          pending={mutation.isPending}
-          onClick={() => {
-            mutation.mutate(() => api.leave(id), {
-              onSuccess: async () => {
-                await forgetRoomMembership(cache, id);
-                router.push('/');
-              },
-            });
-          }}
-        >
-          <LogOut size={17} aria-hidden="true" />
-          Leave room
-        </Button>
+        <>
+          <Button
+            variant={confirmingLeave ? 'danger' : 'ghost'}
+            pending={mutation.isPending}
+            aria-describedby={confirmingLeave ? 'leave-seat-note' : undefined}
+            onClick={() => {
+              if (leavingSeat && !confirmingLeave) {
+                setConfirmLeave(room.matchId);
+                return;
+              }
+              setConfirmLeave(null);
+              mutation.mutate(() => api.leave(id), {
+                onSuccess: async () => {
+                  await forgetRoomMembership(cache, id);
+                  if (parentPartyHref) router.replace(parentPartyHref);
+                  else router.push('/');
+                },
+              });
+            }}
+          >
+            <LogOut size={17} aria-hidden="true" />
+            {confirmingLeave
+              ? 'Yes, leave this table'
+              : parentPartyHref
+                ? 'Leave this table'
+                : 'Leave room'}
+          </Button>
+          {confirmingLeave ? (
+            <>
+              <p id="leave-seat-note" className="small muted">
+                A bot takes your seat if possible. Otherwise this round ends. You stay in the party.
+              </p>
+              <Button variant="ghost" onClick={() => setConfirmLeave(null)}>
+                Keep my seat
+              </Button>
+            </>
+          ) : null}
+        </>
       )}
     </div>
   );
@@ -630,7 +706,7 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
             title: 'Game activity',
             content: <RoomActivity key={room.matchId} room={room} showHeading={false} />,
           },
-          ...(!inviteInLobby
+          ...(!inviteInLobby && !parentPartyHref
             ? ([
                 {
                   id: 'invite',
@@ -671,8 +747,8 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
     >
       <header className="room-header">
         <Link
-          href={gamePath(room.gameId)}
-          aria-label={`Back to ${game.name}`}
+          href={parentPartyHref ?? gamePath(room.gameId)}
+          aria-label={parentPartyHref ? 'Back to party' : `Back to ${game.name}`}
           className="room-brand"
         >
           <ArrowLeft size={17} />
@@ -882,6 +958,7 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
         state={tools}
         onChange={(next) => {
           if (next.panel !== 'options') setConfirmAbandon(false);
+          if (next.panel !== 'options' || next.minimised) setConfirmLeave(null);
           // A tool chosen, folded or closed replaces the toolbar-only sheet.
           setSheetTools(false);
           updateTools(next);
@@ -891,8 +968,13 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
           setSheetTools(false);
           document.getElementById('room-tools-toggle')?.focus();
         }}
-        bigScreen={solo ? undefined : screenPath(room)}
-        lounge={loungeOpen && !solo ? LOUNGE_PATH : undefined}
+        bigScreen={solo || parentPartyHref ? undefined : screenPath(room)}
+        lounge={loungeOpen && !solo && !parentPartyHref ? LOUNGE_PATH : undefined}
+        party={
+          !solo && room.status === 'playing'
+            ? (parentPartyHref ?? (partyOpen ? partyPath(room.id) : undefined))
+            : undefined
+        }
         status={desktop ? status : undefined}
       />
       {configuring ? (
@@ -900,6 +982,7 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
           key={room.gameId}
           open
           mode="configure"
+          partyTable={Boolean(room.partyZone || room.parentPartyId)}
           roomId={id}
           gameId={room.gameId}
           onOpenChange={(open) => {

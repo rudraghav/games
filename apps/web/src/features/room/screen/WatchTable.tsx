@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { loungePath } from '@/shared/lounge-path';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
@@ -56,7 +57,7 @@ export function WatchTable({ zone, table }: { zone: string; table: string }) {
               : screen.error.message
             : 'Watching shows the table everyone can see, never anyone’s cards.'}
         </p>
-        <Link href="/lounge" className="button button--secondary button--lg">
+        <Link href={loungePath(zone)} className="button button--secondary button--lg">
           Back to the lounge
         </Link>
       </main>
@@ -73,7 +74,7 @@ export function WatchTable({ zone, table }: { zone: string; table: string }) {
         </div>
         <div className="big-screen__tools">
           <span id="lounge-dock-anchor" className="lounge-dock-anchor" />
-          <Link href="/lounge" className="button button--ghost button--md">
+          <Link href={loungePath(zone)} className="button button--ghost button--md">
             <ArrowLeft size={18} aria-hidden="true" />
             Back to the lounge
           </Link>

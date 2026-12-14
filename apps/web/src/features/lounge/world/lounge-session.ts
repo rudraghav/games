@@ -68,6 +68,7 @@ export class LoungeSession {
     this.stopped = false;
     window.addEventListener('online', this.onOnline);
     await this.enter();
+    if (this.stopped) return;
     this.tablesTimer = window.setInterval(() => void this.refreshTables(), TABLES_INTERVAL_MS);
     this.peopleTimer = window.setInterval(() => void this.refreshPeople(true), PEOPLE_INTERVAL_MS);
   }
@@ -168,6 +169,7 @@ export class LoungeSession {
     this.handlers.ticket(ticket);
     if (changed) {
       await this.closeChannel();
+      if (this.stopped) return;
       const presence = createPresence(ticket, supabase, accessToken);
       this.unsubscribe = presence.subscribe((event) => this.onPresence(event));
       this.presence = presence;
@@ -178,6 +180,7 @@ export class LoungeSession {
         return;
       }
     }
+    if (this.stopped) return;
     this.attempt = 0;
     this.handlers.status('live');
     this.scheduleRenew();
@@ -197,7 +200,7 @@ export class LoungeSession {
 
   private scheduleRenew() {
     window.clearTimeout(this.renewTimer);
-    if (!this.ticket) return;
+    if (this.stopped || !this.ticket) return;
     const delay = renewDelay(this.ticket.renewAfter, this.ticket.expiresAt, Date.now() / 1000);
     this.renewTimer = window.setTimeout(() => void this.renew(), delay);
   }
@@ -215,10 +218,12 @@ export class LoungeSession {
   }
 
   private handleRefusal(error: unknown, entering = false) {
+    if (this.stopped) return;
     const status = error instanceof ApiError ? error.status : null;
     const kind = classifyRefusal(status);
     if (kind === 'leave') {
       this.stopped = true;
+      window.removeEventListener('online', this.onOnline);
       this.clearTimers();
       void this.closeChannel();
       this.handlers.status('ended');
@@ -236,11 +241,12 @@ export class LoungeSession {
     }
     if (kind === 'reenter' && this.removed) {
       this.stopped = true;
+      window.removeEventListener('online', this.onOnline);
       this.clearTimers();
       void this.closeChannel();
       this.handlers.status('ended');
       // Removed, perhaps banned too: the zone list says which (only to this person).
-      void this.refusalMessage('A moderator removed you from the salon. You can come back later.').then(
+      void this.refusalMessage(this.zone === 'salon' ? 'A moderator removed you from the salon. You can come back later.' : 'A moderator removed you from this space. You can come back later.').then(
         (message) => this.handlers.ended(message),
       );
       return;
@@ -252,6 +258,7 @@ export class LoungeSession {
     }
     if (kind === 'reenter' && entering) {
       this.stopped = true;
+      window.removeEventListener('online', this.onOnline);
       this.clearTimers();
       this.handlers.status('ended');
       this.handlers.ended(error instanceof ApiError ? error.message : 'The lounge isn’t available right now.');
@@ -264,7 +271,7 @@ export class LoungeSession {
   private async refusalMessage(fallback: string) {
     try {
       const zone = (await (await loungeAccess()).loungeZones()).find((entry) => entry.id === this.zone);
-      if (zone?.banned) return banNotice(zone.bannedUntil);
+      if (zone?.banned) return banNotice(zone.bannedUntil, undefined, undefined, this.zone);
     } catch {
       // Unreachable for now: say what is known.
     }

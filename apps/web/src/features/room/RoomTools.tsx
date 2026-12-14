@@ -119,9 +119,12 @@ export function RoomTools({
   toolsOpen = false,
   onCloseTools,
   lounge,
+  party,
 }: {
   /** The lounge's path, when it is open to this player. */
   lounge?: string;
+  /** The room's own party takes the same toolbar slot during play. */
+  party?: string;
   layout: 'rail' | 'sheet';
   tools: RoomTool[];
   state: RoomToolsState;
@@ -203,6 +206,8 @@ export function RoomTools({
   };
   // One tool is reachable by Tab: the open one, else the first.
   const tabStop = active && showing ? active.id : tools[0]?.id;
+  const visit = party ?? lounge;
+  const visitLabel = party ? 'Go to party' : 'Open the lounge';
 
   return (
     <aside
@@ -260,20 +265,20 @@ export function RoomTools({
             </button>
           );
         })}
-        {lounge ? (
-          // The live lounge, shown only while the server's flag admits this player.
+        {visit ? (
           <Link
-            href={lounge}
-            data-tool="lounge"
+            href={visit}
+            prefetch={false}
+            data-tool={party ? 'party' : 'lounge'}
             className="room-tool"
-            aria-label="Open the lounge"
-            data-tip={layout === 'rail' ? 'Open the lounge' : undefined}
+            aria-label={visitLabel}
+            data-tip={layout === 'rail' ? visitLabel : undefined}
             data-tip-side={layout === 'rail' ? 'left' : undefined}
             tabIndex={-1}
           >
             <Sofa size={19} aria-hidden="true" />
             <span className="room-tool-label" aria-hidden="true">
-              Lounge
+              {party ? 'Party' : 'Lounge'}
             </span>
           </Link>
         ) : null}

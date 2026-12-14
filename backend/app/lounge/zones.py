@@ -20,14 +20,33 @@ class Table:
     cushions: int
 
 
+# Every destination starts with the same six tables, in directory order.
+# The layout test checks the positions' seat counts against the web map.
+TABLES = (
+    Table("t3", 6), Table("t6", 4), Table("t2", 6),
+    Table("t5", 5), Table("t1", 6), Table("t4", 4),
+)
+
+
 @dataclass(frozen=True)
 class Zone:
     id: str
     name: str
     games: frozenset[str]
-    # In the order listed rooms take them (nearest the doorway first). Must match
-    # the web layout (`apps/web/src/features/lounge/world/model/layout.ts`); a test checks.
-    tables: tuple[Table, ...] = ()
+    # A stable storage prefix, never sent to clients. Old salon listings use t3 or NULL.
+    # In other zones both a reserved table and automatic placement carry the zone mark.
+    prefix: str
+    emote: str | None = None
+    tables: tuple[Table, ...] = TABLES
+
+    def spot_key(self, table_id: str = "") -> str | None:
+        """The stored lounge_spot for a table, or for any free table if omitted."""
+        return self.prefix + table_id or None
+
+    @property
+    def placements(self) -> dict[str | None, str | None]:
+        """Only these stored spots authorize a listing in this zone."""
+        return {self.spot_key(): None, **{self.spot_key(t.id): t.id for t in self.tables}}
 
     def table(self, table_id: str) -> Table | None:
         return next((table for table in self.tables if table.id == table_id), None)
@@ -39,16 +58,43 @@ ZONES: dict[str, Zone] = {
         Zone(
             "salon",
             "Salon",
-            # Card games. Other zones (tarot tent, quiz hall, party pit, stage) come later.
             frozenset({
                 "uno", "uno-no-mercy", "deal", "deal-no-mercy", "holdem", "rummy",
                 "teen-patti", "blackjack", "skyjo", "flip-7", "trio", "the-gang",
                 "six-nimmt", "sea-salt-paper", "shithead", "bluff", "twenty-nine",
             }),
-            tables=(
-                Table("t3", 6), Table("t6", 4), Table("t2", 6),
-                Table("t5", 5), Table("t1", 6), Table("t4", 4),
-            ),
+            prefix="",
+        ),
+        Zone(
+            "terrace",
+            "Monsoon terrace",
+            frozenset({
+                "spill-or-chill", "most-likely", "hot-seat", "would-you-rather",
+                "two-truths", "truth-or-dare",
+            }),
+            prefix="terr:",
+            emote="/lanterns",
+        ),
+        Zone(
+            "garden",
+            "Moonlit garden",
+            frozenset({"four-in-a-row", "boop", "mancala", "checkers", "reversi"}),
+            prefix="gard:",
+            emote="/koi",
+        ),
+        Zone(
+            "reef",
+            "Coral club",
+            frozenset({"azul", "gem-market", "liars-dice"}),
+            prefix="reef:",
+            emote="/bubbles",
+        ),
+        Zone(
+            "stars",
+            "Starlight observatory",
+            frozenset({"word-agents", "housie", "quiz-night"}),
+            prefix="star:",
+            emote="/planets",
         ),
     )
 }
@@ -57,6 +103,12 @@ ZONES: dict[str, Zone] = {
 def zone_of(game_id: str) -> Zone | None:
     """The zone whose directory shows this game's listed tables, if any."""
     return next((zone for zone in ZONES.values() if game_id in zone.games), None)
+
+
+def is_listed(game_id: str, listed_at: float | None, spot: str | None) -> bool:
+    """A dormant salon listing on an old, reconfigured room grants no new audience."""
+    zone = zone_of(game_id)
+    return listed_at is not None and zone is not None and spot in zone.placements
 
 
 def topic(zone: str, instance: int) -> str:

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import type { components } from './generated/schema';
+import { partyZone } from './house-party';
+export { mapParty, mapPartyCircle, mapPartyVoice } from './house-party';
 import { cardSchema } from './card-schema';
 import { cosmeticId } from './progress';
 
@@ -37,6 +39,10 @@ const roomGate = z.object({
   revision: z.number().int(),
   owner_id: z.string().uuid(),
   members: z.array(memberGate),
+  party_zone: partyZone.nullish(),
+  parent_party_id: z.string().uuid().nullish(),
+  party_slot: z.number().int().min(1).max(3).nullish(),
+  party_locked: z.boolean().optional(),
   pending_invites: z.array(playerHit).default([]),
 });
 const invitationGate = z.object({
@@ -105,12 +111,31 @@ export function mapGame(game: Wire['GameView']) {
 
 export function mapRoom(wire: Wire['RoomView']) {
   const gate = roomGate.parse(wire);
+  if (
+    Boolean(gate.parent_party_id) !== Boolean(gate.party_slot) ||
+    (gate.parent_party_id &&
+      (gate.parent_party_id === gate.id ||
+        gate.party_zone ||
+        gate.party_locked ||
+        wire.listed ||
+        wire.code ||
+        wire.invite_token ||
+        gate.pending_invites.length))
+  ) {
+    throw new Error('Invalid party table.');
+  }
   return {
     id: wire.id,
     name: wire.name,
     code: wire.code,
     gameId: wire.game_id,
     ownerId: wire.owner_id,
+    ...(gate.parent_party_id && gate.party_slot
+      ? { parentPartyId: gate.parent_party_id, partySlot: gate.party_slot }
+      : {}),
+    ...(gate.party_zone
+      ? { partyZone: gate.party_zone, partyLocked: gate.party_locked === true }
+      : {}),
     capacity: wire.capacity,
     settings: wire.settings,
     status: wire.status,

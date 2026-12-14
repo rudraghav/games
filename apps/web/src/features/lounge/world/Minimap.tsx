@@ -51,7 +51,7 @@ export function Minimap({
   return (
     <div className="lounge-minimap" id={id} data-rotated={rotated || undefined}>
       <div className="lounge-minimap-heading">
-        <span>Salon map</span>
+        <span>{zone.id === 'salon' ? 'Salon map' : 'Space map'}</span>
         <button type="button" className="icon-button" aria-label="Hide the small map" aria-expanded aria-controls={id} onClick={onToggle}>
           <Minimize2 size={16} aria-hidden="true" />
         </button>
@@ -59,7 +59,7 @@ export function Minimap({
       <svg
         viewBox={`${box.u} ${box.v} ${box.w} ${box.h}`}
         role="img"
-        aria-label="Map of the salon. Tap a place to walk there."
+        aria-label={`Map of ${zone.id === 'salon' ? 'the salon' : zone.name}. Tap a place to walk there.`}
         onClick={(event) => {
           const rect = event.currentTarget.getBoundingClientRect();
           const u = box.u + ((event.clientX - rect.left) / rect.width) * box.w;
@@ -69,6 +69,7 @@ export function Minimap({
       >
         <rect x={box.u} y={box.v} width={box.w} height={box.h} className="lounge-minimap-floor" />
         <rect x={runner.u} y={runner.v} width={runner.w} height={runner.h} className="lounge-minimap-runner" />
+        {zone.id !== 'salon' ? <circle cx={toMap(0, 0.5).u} cy={toMap(0, 0.5).v} r={1.35} fill="var(--color-canvas)" stroke="var(--color-ink)" strokeWidth={0.35} /> : null}
         {tables.map((table) => {
           const at = toMap(table.x, table.z);
           return (

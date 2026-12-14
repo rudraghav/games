@@ -23,6 +23,7 @@ __pycache__/
 *.db-shm
 *.db-wal
 coverage/
+apps/web/public/vendor/livekit-client-*/
 htmlcov/
 .vercel
 .env*

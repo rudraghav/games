@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, type Action, type Room } from '@games/api-client';
 import { api, ensureSession, supabase } from '@/lib/session';
 import { keys } from '@/shared/query-keys';
-import { acceptRoomSnapshot } from './room-snapshot';
+import { acceptRoomSnapshot, roomAccessLost } from './room-snapshot';
 
 function subscribeToNetwork(notify: () => void) {
   window.addEventListener('online', notify);
@@ -119,7 +119,9 @@ export function useRoom(id: string) {
     retryDelay: 1500,
   });
   const selfId = me.data?.profile?.id;
-  const { botPending, paused, matchId, matchVersion, botDueAt } = room.data || {};
+  // A late tick cannot drive bots on a former table after a party switch.
+  const denied = roomAccessLost(room.error);
+  const { botPending, paused, matchId, matchVersion, botDueAt } = denied ? {} : room.data || {};
   useEffect(() => {
     if (botFailed && driven && (driven.matchId !== matchId || driven.version !== matchVersion))
       retryBots();
@@ -158,6 +160,7 @@ export function useRoom(id: string) {
     if (
       !online ||
       !navigator.onLine ||
+      denied ||
       !current?.matchId ||
       current.matchVersion == null ||
       mutation.isPending

@@ -19,7 +19,7 @@ import type { TableProps } from '../types';
 import { useTableDraft } from '../shared/table-draft';
 import { readingPath } from '@/shared/game-paths';
 import { ReadingSkeleton, TarotReading } from './TarotReading';
-import { TarotCardDetail, type DetailCard } from './TarotCardDetail';
+import { TarotCardDetail } from './TarotCardDetail';
 import { TarotCardPreview } from './TarotCardPreview';
 import { spreadPositions } from './spread';
 import { ReadingStyleSwitch } from './ReadingStyleSwitch';
@@ -68,7 +68,7 @@ export function TarotTable({ match, room, selfId, onAction, pending, imageLoader
   const [astrologyChoice, setAstrologyChoice] = useState<'auto' | 'off' | 'new'>('auto');
   const [chart, setChart] = useState<ChartData | null>(null);
   const [exploreDeck, setExploreDeck] = useState(false);
-  const [detail, setDetail] = useState<DetailCard | null>(null);
+  const [detail, setDetail] = useState<string | null>(null);
   const offline = useSyncExternalStore(
     subscribeToNetwork,
     () => !navigator.onLine,
@@ -219,7 +219,14 @@ export function TarotTable({ match, room, selfId, onAction, pending, imageLoader
     (!failure && !clientRetryable) ||
     room.paused ||
     (!!astrology && !chart);
-  const drawn = match.community.length;
+  const spread = match.community.map((card, index) => ({
+    id: card.id,
+    label: card.label,
+    subtitle: card.subtitle ?? undefined,
+    position: positions[index],
+    orientation: orientationOf(card),
+  }));
+  const drawn = spread.length;
   // A finished room's saved reading is on its way: show its shape, not the question form.
   const openingReading = room.status === 'finished' && !saved.data && !saved.isError;
   // What the table itself says while there is no reading to show yet.
@@ -402,8 +409,8 @@ export function TarotTable({ match, room, selfId, onAction, pending, imageLoader
       ) : null}
       <div className="tarot-spread">
         {positions.map((position, i) => {
-          const card = match.community[i];
-          const orientation = orientationOf(card);
+          const card = spread[i];
+          const orientation = card?.orientation;
           const next = match.phase === 'choosing' && i === drawn;
           return (
             <div
@@ -429,13 +436,7 @@ export function TarotTable({ match, room, selfId, onAction, pending, imageLoader
                 // A drawn card opens its full page in every phase, and previews it on hover.
                 <TarotCardPreview
                   className="tarot-flip"
-                  card={{
-                    id: card.id,
-                    label: card.label,
-                    subtitle: card.subtitle ?? undefined,
-                    position,
-                    orientation,
-                  }}
+                  card={card}
                   paused={detail !== null}
                   imageLoader={imageLoader}
                 >
@@ -449,15 +450,7 @@ export function TarotTable({ match, room, selfId, onAction, pending, imageLoader
                         imageLoader={imageLoader}
                         label={`View ${card.label} card`}
                         describedBy={describedBy}
-                        onClick={() =>
-                          setDetail({
-                            id: card.id,
-                            label: card.label,
-                            subtitle: card.subtitle ?? undefined,
-                            position,
-                            orientation,
-                          })
-                        }
+                        onClick={() => setDetail(card.id)}
                       />
                       {/* The viewer's own pick turns over from the back they chose. */}
                       {fresh === i ? <span className="tarot-flip-back" aria-hidden="true" /> : null}
@@ -658,7 +651,12 @@ export function TarotTable({ match, room, selfId, onAction, pending, imageLoader
       <p className="tarot-footnote">
         A playful reflection, not a prediction. You’re the one writing your story.
       </p>
-      <TarotCardDetail card={detail} onClose={() => setDetail(null)} imageLoader={imageLoader} />
+      <TarotCardDetail
+        spread={spread}
+        selectedId={detail}
+        onChange={setDetail}
+        imageLoader={imageLoader}
+      />
       <TarotDeckGallery
         open={exploreDeck}
         onOpenChange={setExploreDeck}

@@ -6,7 +6,7 @@ import type { ReadingStyle } from '@games/api-client';
 import { tarotCharacter } from '@games/api-client/characters';
 import { TarotCharacterImage } from './TarotCharacterImage';
 import { AstrologyReading } from './AstrologyReading';
-import { TarotCardDetail, type DetailCard } from './TarotCardDetail';
+import { TarotCardDetail } from './TarotCardDetail';
 import { TarotCardPreview } from './TarotCardPreview';
 import { ReadingShare } from './ReadingShare';
 import { asksOnly, readingAsText } from './reading-text';
@@ -227,7 +227,7 @@ export function TarotReading({
   /** Where this viewer's private saved copy lives. */
   savedHref?: string;
 }) {
-  const [detail, setDetail] = useState<DetailCard | null>(null);
+  const [detail, setDetail] = useState<string | null>(null);
   const summaryId = useId();
   const fun = readingStyle === 'fun';
   const asked = !!question?.trim();
@@ -235,6 +235,10 @@ export function TarotReading({
   // The orientation saved with the reading; an older section falls back to the drawn card.
   const drawnAs = (section: Reading['cards'][number]): Orientation =>
     section.orientation ?? orientationOf(deckCards.get(section.card_id));
+  const spread = reading.cards.flatMap((section) => {
+    const card = deckCards.get(section.card_id);
+    return card ? [{ ...card, position: section.position, orientation: drawnAs(section) }] : [];
+  });
   const portraits = [
     ...new Map(
       reading.cards
@@ -280,15 +284,7 @@ export function TarotReading({
           <TarotCardPreview
             as="header"
             className="tarot-reading-card-heading"
-            card={
-              deckCards.has(card.card_id)
-                ? {
-                    ...deckCards.get(card.card_id)!,
-                    position: card.position,
-                    orientation: drawnAs(card),
-                  }
-                : undefined
-            }
+            card={spread.find((item) => item.id === card.card_id)}
             paused={detail !== null}
             imageLoader={imageLoader}
           >
@@ -303,13 +299,7 @@ export function TarotReading({
                     reversed={drawnAs(card) === 'reversed'}
                     describedBy={describedBy}
                     imageLoader={imageLoader}
-                    onClick={() =>
-                      setDetail({
-                        ...deckCards.get(card.card_id)!,
-                        position: card.position,
-                        orientation: drawnAs(card),
-                      })
-                    }
+                    onClick={() => setDetail(card.card_id)}
                   />
                 ) : null}
                 <div>
@@ -389,7 +379,12 @@ export function TarotReading({
           </ul>
         </details>
       ) : null}
-      <TarotCardDetail card={detail} onClose={() => setDetail(null)} imageLoader={imageLoader} />
+      <TarotCardDetail
+        spread={spread}
+        selectedId={detail}
+        onChange={setDetail}
+        imageLoader={imageLoader}
+      />
     </div>
   );
 }

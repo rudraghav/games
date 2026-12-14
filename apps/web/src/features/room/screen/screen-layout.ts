@@ -83,6 +83,8 @@ export function showsReadOnlyTable(gameId: string) {
  * secret /join/ link: a screen on a TV shows only what anyone in the room may already read.
  */
 export function joinLine(origin: string, code: string, group: (code: string) => string) {
+  // A private party table has no independent join link or QR code.
+  if (!code) return { link: '', code: '', url: '' };
   const host = origin.replace(/^https?:\/\//, '');
   return { link: `${host}/r/${code}`, code: group(code), url: origin ? `${origin}/r/${code}` : '' };
 }

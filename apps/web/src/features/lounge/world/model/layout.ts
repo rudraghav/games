@@ -309,7 +309,7 @@ function buildSalon(): Zone {
     lamps,
     rugSize: 6.4,
     runner: { minX: -18, minZ: -0.9, maxX: 18, maxZ: 1.9 },
-    portal: { x: 18, z: 0.5, width: 3.6, label: 'The tarot tent, quiz hall and party pit open here later' },
+    portal: { x: 18, z: 0.5, width: 3.6, label: 'Explore the other lounges' },
     spawn: { x: 14.6, z: 0.5 },
     nook,
     jukebox,

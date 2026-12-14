@@ -4,6 +4,7 @@ import {
   AdditiveBlending,
   AmbientLight,
   BoxGeometry,
+  BufferGeometry,
   CanvasTexture,
   CircleGeometry,
   Color,
@@ -11,6 +12,7 @@ import {
   CylinderGeometry,
   DirectionalLight,
   DoubleSide,
+  Float32BufferAttribute,
   Group,
   Matrix4,
   InstancedBufferAttribute,
@@ -39,8 +41,8 @@ import {
   WebGLRenderer,
   type Material,
 } from 'three';
-import { ATLAS_CELL, ATLAS_CELLS, ATLAS_COLUMNS, AvatarAtlas, DIAMETER, palette } from './avatar-atlas';
-import { place, type Placement } from './model/declutter';
+import { ATLAS_CELL, ATLAS_CELLS, ATLAS_COLUMNS, AvatarAtlas, CENTRE_Y, DIAMETER, palette } from './avatar-atlas';
+import { fitTableButton, place, TABLE_TARGET, type Placement } from './model/declutter';
 import { FrameGovernor } from './model/frame-governor';
 import {
   CAMERA_TILT,
@@ -69,6 +71,7 @@ import {
   spotAt,
   type Point,
 } from './model/layout';
+import { dancePose } from './model/dance-pose';
 import { emoteHop } from './model/emotes';
 import { bubbleSpots, bubbleWords, tailOffset } from './model/bubbles';
 import { TOY_REVEAL_MS } from './model/toys';
@@ -77,6 +80,9 @@ import type { SceneSpec } from './model/scene-spec';
 import type { LoungeWorld } from './lounge-world';
 import { TableDressing } from './table-dressing';
 import { SalonWalls } from './salon-walls';
+import { Landmark } from './landmarks';
+import { destinationOf } from '@/shared/lounge-path';
+import { surfaceFor, skies } from './scenery';
 import { SalonNook } from './salon-nook';
 import { catAt, type CatPaths, type CatPose } from './model/cat';
 import { DRINK_CELL } from './model/drinks';
@@ -107,6 +113,7 @@ export type ScenePick =
   | { kind: 'anchor'; anchor: string }
   | { kind: 'portal' }
   | { kind: 'guestbook' }
+  | { kind: 'landmark' }
   | { kind: 'floor'; point: Point };
 
 export interface SceneControls {
@@ -231,14 +238,21 @@ function gradient(size: number, stops: [number, string][]) {
  * What shows beyond the walls: a warm dusk haze, lighter toward the middle of the screen where
  * the far wall's top usually sits, so the outside never reads as a black void.
  */
-function backdrop() {
+function backdrop(id: string) {
   const canvas = document.createElement('canvas');
   canvas.width = 4;
   canvas.height = 256;
   const context = canvas.getContext('2d')!;
   const fill = context.createLinearGradient(0, 0, 0, 256);
   for (const [at, colour] of [[0, '#1c1310'], [0.45, '#4a2d1c'], [0.7, '#33211a'], [1, '#21160f']] as const) fill.addColorStop(at, colour);
-  context.fillStyle = fill;
+  if (id !== 'salon') {
+    const [top, edge] = skies[destinationOf(id)];
+    const sky = context.createLinearGradient(0, 0, 0, 256);
+    sky.addColorStop(0, top);
+    sky.addColorStop(0.5, edge);
+    sky.addColorStop(1, top);
+    context.fillStyle = sky;
+  } else context.fillStyle = fill;
   context.fillRect(0, 0, 4, 256);
   return new CanvasTexture(canvas);
 }
@@ -256,6 +270,47 @@ function ringTexture(colour: string) {
   context.lineWidth = 6;
   context.stroke();
   return new CanvasTexture(canvas);
+}
+
+/** Two tapered brass trails, each ending in a four-point glint. A single
+ * instanced draw for the whole dance floor, created only on the first step. */
+function danceGlints() {
+  const vertices: number[] = [];
+  const colours: number[] = [];
+  const brass = new Color('#e7c27a');
+  const light = new Color('#fff1c9');
+  function vertex(angle: number, radius: number, colour: Color) {
+    vertices.push(Math.cos(angle) * radius, Math.sin(angle) * radius, 0);
+    colours.push(colour.r, colour.g, colour.b);
+  }
+  for (const end of [0, Math.PI]) {
+    for (let i = 0; i < 12; i++) {
+      const a = end + 0.21 + i * 0.092;
+      const b = a + 0.092;
+      const width = 0.036 * (1 - i / 12);
+      const next = 0.036 * (1 - (i + 1) / 12);
+      vertex(a, 0.64 - width, brass);
+      vertex(a, 0.64 + width, light);
+      vertex(b, 0.64 - next, brass);
+      vertex(b, 0.64 - next, brass);
+      vertex(a, 0.64 + width, light);
+      vertex(b, 0.64 + next, light);
+    }
+    for (let i = 0; i < 8; i++) {
+      vertex(end, 0.64, light);
+      for (const j of [i, i + 1]) {
+        const angle = (j * Math.PI) / 4;
+        const length = j % 2 === 0 ? 0.13 : 0.053;
+        vertex(end + Math.sin(angle) * length * 1.5, 0.64 + Math.cos(angle) * length, brass);
+      }
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute('color', new Float32BufferAttribute(colours, 3));
+  const mesh = new InstancedMesh(geometry, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }), ATLAS_CELLS);
+  mesh.frustumCulled = false;
+  return mesh;
 }
 
 const helper = new Object3D();
@@ -279,7 +334,10 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
       'floor-teak.webp', 'rug.webp', 'runner.webp', 'diwan-straight.webp', 'diwan-corner.webp', 'props-atlas.webp', 'teak-side.webp',
       'cloth-cards.webp', 'cloth-board.webp', 'cloth-party.webp', 'cards-in-play.webp', 'wall-north.webp', 'wall-side.webp', 'doorway-arch.webp',
       'lightmap.webp', 'steam.webp', 'fireplace-nook.webp', 'fire.webp', 'jukebox.webp', 'guestbook-stand.webp',
-    ].map((name) => loadTexture(loader, name)),
+    ].map((name) => {
+      const surface = surfaceFor(name, destinationOf(world.zone.id));
+      return surface ? new CanvasTexture(surface) : loadTexture(loader, name);
+    }),
   );
   const textures = [floor, rug, runner, straight, corner, props, teak, clothCards, clothBoard, clothParty, cardsInPlay, wallNorth, wallSide, doorway, lightmap, steam, nookArt, fire, jukebox, guestbook];
   const anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
@@ -514,6 +572,7 @@ class SalonRenderer {
   readonly scene = new Scene();
   readonly camera: PerspectiveCamera;
   private readonly people: InstancedMesh;
+  private glints?: ReturnType<typeof danceGlints>;
   private readonly bases: InstancedMesh;
   private readonly shadows: InstancedMesh;
   private readonly dots: InstancedMesh;
@@ -525,6 +584,7 @@ class SalonRenderer {
   private readonly lips: InstancedMesh;
   private readonly lipTexture: Texture;
   /** The house cat (B5): one painted sprite, wherever the clock says it is. */
+  private readonly landmark: Landmark | null;
   private readonly cat: InstancedMesh;
   private readonly catTexture: Texture;
   private readonly catPaths: CatPaths = new Map();
@@ -578,7 +638,9 @@ class SalonRenderer {
     this.renderer.setPixelRatio(this.governor.ratio);
     this.renderer.domElement.className = 'lounge-canvas';
     host.prepend(this.renderer.domElement);
-    this.scene.background = backdrop();
+    const id = props.world.zone.id;
+    this.scene.background = backdrop(id);
+    this.landmark = id === 'salon' ? null : new Landmark(this.scene, id);
     this.camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.5, 600);
     this.ppu = props.controls.zoom.current;
     // three's lights are physical: a Lambert surface under intensity π shows its texture as painted.
@@ -611,6 +673,7 @@ class SalonRenderer {
       mesh.frustumCulled = false;
       mesh.count = 0;
     }
+    this.cat.visible = !this.landmark;
     this.scene.add(this.lips, this.cat, this.drinks);
     this.shadows.renderOrder = 4;
     this.rings.renderOrder = 5;
@@ -775,7 +838,8 @@ class SalonRenderer {
     const spec = this.props.spec();
     this.lastSpec = spec;
     this.drawPeople(spec, now);
-    this.drawCat(spec);
+    if (this.landmark) this.landmark.update(now / 1000, reducedMotion, spec.landmarkActive);
+    else this.drawCat(spec);
     this.drawAnchors(spec, now);
     this.room?.dressing.update(spec.tables, now, reducedMotion);
     if (this.room) {
@@ -886,6 +950,10 @@ class SalonRenderer {
     let dots = 0;
     let lips = 0;
     let drinks = 0;
+    let glints = 0;
+    const beat = reducedMotion ? 0 : this.props.world.danceBeat(now);
+    const yaw = this.props.controls.yaw.current;
+    const { right, down } = screenAxes(yaw);
     this.order = [];
     for (const person of spec.people) {
       seen.add(person.id);
@@ -898,18 +966,36 @@ class SalonRenderer {
       const hop = emote?.emote || emote?.toy ? emoteHop(now - emote.at, reducedMotion) : 0;
       // Sitting reads as sitting: on a cushion the circle loses its stand, sinks into the
       // cushion and leans a little toward the table; the cushion's painted front covers its edge.
-      const yaw = this.props.controls.yaw.current;
       const pose = seatPose(this.props.world.zone, person, yaw);
-      const lift = pose.bottom + person.bob + hop + (MEDALLION_PLANE * closeScale) / 2 * Math.cos(MEDALLION_LEAN) - (settle < 1 ? (1 - settle) * 0.08 : 0);
-      helper.position.set(person.x + pose.shift.x, lift, person.z + pose.shift.z);
+      const step = !person.clustered && this.props.world.danceStep(person.id);
+      const dance = step ? dancePose(step, beat, person.seated, reducedMotion) : null;
+      const x = person.x + pose.shift.x + right.x * (dance?.side ?? 0);
+      const z = person.z + pose.shift.z + right.z * (dance?.side ?? 0);
+      const lift = pose.bottom + person.bob + hop + (dance?.rise ?? 0) + (MEDALLION_PLANE * closeScale) / 2 * Math.cos(MEDALLION_LEAN) - (settle < 1 ? (1 - settle) * 0.08 : 0);
+      helper.position.set(x, lift, z);
       // Lean back toward the camera, turned with the view, then lean into turns.
       const life = idle(person.id, now / 1000, person.seated, reducedMotion);
-      helper.rotation.set(-MEDALLION_LEAN, yaw, person.lean + life.sway + pose.roll, 'YXZ');
+      helper.rotation.set(-MEDALLION_LEAN, yaw + (dance?.turn ?? 0), person.lean + life.sway + pose.roll + (dance?.lean ?? 0), 'YXZ');
       helper.scale.setScalar(MEDALLION_PLANE * closeScale * life.breath);
       helper.updateMatrix();
       this.people.setMatrixAt(count, helper.matrix);
       cellArray[count] = cell;
       fadeArray[count] = person.clustered ? 0 : far;
+      if (dance) {
+        if (!this.glints) {
+          this.glints = danceGlints();
+          this.scene.add(this.glints);
+        }
+        // Centre on the portrait inside the atlas cell. At far zoom mark the
+        // floor dot instead. The glints move independently of the guest's face.
+        const dot = far < 0.5;
+        if (dot) helper.position.set(person.x, 0.034, person.z);
+        else helper.translateY(((ATLAS_CELL / 2 - CENTRE_Y) / ATLAS_CELL) * helper.scale.y);
+        helper.rotation.set(dot ? -Math.PI / 2 : -MEDALLION_LEAN, yaw, dance.ornament, 'YXZ');
+        helper.scale.setScalar((dot ? 1 : closeScale * (person.frame ? 1.12 : 1)) * dance.size);
+        helper.updateMatrix();
+        this.glints.setMatrixAt(glints++, helper.matrix);
+      }
       if (pose.stand) {
         helper.position.set(person.x, STAND / 2, person.z);
         helper.rotation.set(0, 0, 0);
@@ -935,12 +1021,11 @@ class SalonRenderer {
       // Something from the tray in hand (B7): at the circle's right, a little low, leaning back
       // like the circle and just in front of it.
       if (person.held && !person.clustered) {
-        const { right, down } = screenAxes(yaw);
         const size = DRINK_SIZE * closeScale;
         helper.position.set(
-          person.x + pose.shift.x + right.x * 0.62 + down.x * 0.08,
+          x + right.x * 0.62 + down.x * 0.08,
           lift - 0.2,
-          person.z + pose.shift.z + right.z * 0.62 + down.z * 0.08,
+          z + right.z * 0.62 + down.z * 0.08,
         );
         helper.rotation.set(-MEDALLION_LEAN, yaw, 0, 'YXZ');
         helper.scale.set(size, size, 1);
@@ -950,7 +1035,8 @@ class SalonRenderer {
         drinkFades[drinks] = far;
         drinks += 1;
       }
-      placeFlat(this.shadows, count, person.x, 0.014, person.z + 0.05, 1.1, 0.9, 0);
+      const shadow = 1 - (dance?.rise ?? 0) * 0.8;
+      placeFlat(this.shadows, count, person.x, 0.014, person.z + 0.05, 1.1 * shadow, 0.9 * shadow, 0);
       if (far < 1 && !person.clustered) {
         // A light disc with a dark rim: the reverse of a cushion (dark, saturated), so people
         // read as people at a glance. Yours has a sage rim and a white middle.
@@ -965,6 +1051,10 @@ class SalonRenderer {
     for (const id of [...this.cells.keys()]) if (!seen.has(id)) {
       this.cells.delete(id);
       this.drawn.delete(id);
+    }
+    if (this.glints) {
+      this.glints.count = glints;
+      if (glints) this.glints.instanceMatrix.needsUpdate = true;
     }
     this.people.count = far > 0.02 ? count : 0;
     this.bases.count = far > 0.02 ? count : 0;
@@ -1052,7 +1142,8 @@ class SalonRenderer {
     const { overlay, world } = this.props;
     const write = (key: string, element: HTMLElement, x: number, y: number, shown: boolean, z: number, anchor: 'top' | 'bottom' = 'top') => {
       const transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0) translate(-50%, ${anchor === 'bottom' ? '-100%' : '0'})`;
-      const previous = this.tagState.get(key);
+      // A roster refresh can replace a button at the same spot.
+      const previous = shown && !element.style.transform ? undefined : this.tagState.get(key);
       if (!previous || previous.shown !== shown) element.dataset.shown = shown ? 'true' : 'false';
       if (shown && previous?.transform !== transform) element.style.transform = transform;
       if (shown && previous?.z !== z) element.style.zIndex = String(z);
@@ -1099,6 +1190,8 @@ class SalonRenderer {
         // Under the rug first (its near side on screen), then above it, then beside it: a
         // label moves before it hides a person.
         const half = world.zone.rugSize / 2 - 0.2;
+        const interactive = element.tagName === 'BUTTON';
+        const width = element.offsetWidth || 120;
         const edges = [
           { x: table.spot.x, z: table.spot.z + half },
           { x: table.spot.x, z: table.spot.z - half },
@@ -1106,17 +1199,21 @@ class SalonRenderer {
           { x: table.spot.x - half, z: table.spot.z },
         ]
           .map((edge) => this.project(edge.x, TABLE_HEIGHT, edge.z))
-          .filter((at) => at.visible && this.clear(at.x, at.y, 30) && at.y > 20);
+          .flatMap((at) => {
+            if (!at.visible) return [];
+            if (!interactive) return this.clear(at.x, at.y, 30) && at.y > 20 ? [at] : [];
+            const safe = fitTableButton(at, width, this.size, this.props.controls.insets.current);
+            return safe ? [safe] : [];
+          });
         const bySide = [...edges].sort((a, b) => b.y - a.y);
         const order = [bySide[0], bySide[bySide.length - 1], ...bySide.slice(1, -1)].filter(Boolean);
         if (!order.length) continue;
-        const width = element.offsetWidth || 120;
         boxes.push({
           id: tag.id,
           x: order[0].x,
           y: order[0].y,
           width,
-          height: 30,
+          height: interactive ? TABLE_TARGET : 30,
           priority: tag.priority,
           alternatives: order.slice(1).map((at) => ({ x: at.x, y: at.y })),
         });
@@ -1279,6 +1376,11 @@ class SalonRenderer {
       if (distance < reach && (!best || distance < best.distance)) best = { id: person.id, distance };
     }
     if (best) return { kind: 'person', id: best.id };
+    if (this.landmark) {
+      const ray = new Raycaster();
+      ray.setFromCamera(new Vector2((x / this.size.width) * 2 - 1, 1 - (y / this.size.height) * 2), this.camera);
+      if (this.landmark.hit(ray)) return { kind: 'landmark' };
+    }
     const point = this.floorPoint(x, y);
     if (!point) return null;
     const { zone } = this.props.world;
@@ -1321,6 +1423,7 @@ class SalonRenderer {
     this.disposed = true;
     cancelAnimationFrame(this.frameId);
     this.resizeObserver.disconnect();
+    this.landmark?.dispose();
     this.room?.dispose();
     if (this.scene.background instanceof CanvasTexture) this.scene.background.dispose();
     for (const mesh of [this.people, this.bases, this.shadows, this.dots, this.dotRims, this.rings, this.pathDots, this.selfRing, this.lips, this.cat, this.drinks]) {
@@ -1329,6 +1432,9 @@ class SalonRenderer {
       material.map?.dispose();
       material.dispose();
     }
+    this.glints?.geometry.dispose();
+    this.glints?.material.dispose();
+    this.glints?.dispose();
     this.atlasTexture.dispose();
     this.lipTexture.dispose();
     this.catTexture.dispose();

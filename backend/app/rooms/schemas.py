@@ -1,11 +1,12 @@
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core.contracts import Action, CardView, GameView
 from app.games.tarot.reading import Reading
 from app.games.tarot.style import ReadingStyle
+from app.rooms.party_types import PartyCue, PartyDance, PartyHeld, PartyZone
 
 
 class Request(BaseModel):
@@ -70,6 +71,7 @@ class BotSeat(Request):
 
 
 class CreateRoom(ProfileInput):
+    party_zone: PartyZone | None = None
     game_id: str
     room_name: str = Field(default="Game night", min_length=1, max_length=60)
     capacity: int = Field(default=4, ge=1, le=ROOM_SEATS)
@@ -92,6 +94,115 @@ class RoomSettings(Request):
     game_id: str
     capacity: int = Field(ge=1, le=ROOM_SEATS)
     settings: dict[str, bool] = Field(default_factory=dict)
+
+
+class PartySettings(Request):
+    """A null destination ends the private party and unlocks the door."""
+
+    zone: PartyZone | None
+    locked: bool = Field(strict=True)
+
+
+class PartyTableVisit(Request):
+    zone: PartyZone
+
+
+class PartyTableOpen(PartyTableVisit):
+    slot: int = Field(ge=1, le=3, strict=True)
+    game_id: str = Field(pattern=r"^[a-z][a-z0-9-]{0,31}$")
+    capacity: int = Field(ge=2, le=ROOM_SEATS, strict=True)
+
+
+class PartyPulse(Request):
+    zone: PartyZone
+    x: float = Field(ge=-18, le=18, allow_inf_nan=False, strict=True)
+    z: float = Field(ge=-12, le=12, allow_inf_nan=False, strict=True)
+    held: PartyHeld | None = None
+    dance: PartyDance | None = None
+    cue: PartyCue | None = None
+    voice_id: UUID | None = None
+
+
+class PartyCircleAction(Request):
+    zone: PartyZone
+    action: Literal["invite", "accept", "decline", "cancel", "leave", "send"]
+    circle_id: UUID | None = None
+    target_id: UUID | None = None
+    offer_id: UUID | None = None
+    text: str | None = Field(default=None, min_length=1, max_length=160, repr=False)
+
+    @field_validator("text")
+    @classmethod
+    def readable(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = " ".join(value.split())
+        if not value or any(ord(c) < 32 or 0x202A <= ord(c) <= 0x202E for c in value):
+            raise ValueError("Enter a short message.")
+        return value
+
+    @model_validator(mode="after")
+    def fields_for_action(self) -> "PartyCircleAction":
+        if (
+            (self.action == "send") != (self.text is not None)
+            or (self.action in ("accept", "decline")) != (self.offer_id is not None)
+            or (self.action == "invite" and self.target_id is None)
+            or (self.action not in ("invite", "cancel") and self.target_id is not None)
+            or (self.action in ("accept", "decline") and self.circle_id is not None)
+            or (self.action in ("send", "leave", "cancel") and self.circle_id is None)
+        ):
+            raise ValueError("Check your circle and try again.")
+        return self
+
+
+class PartyCircleNote(BaseModel):
+    id: str
+    user_id: str
+    text: str = Field(max_length=160, repr=False)
+
+
+class PartyCircleOffer(BaseModel):
+    id: str
+    host_id: str
+    member_ids: list[str] = Field(min_length=1, max_length=3)
+
+
+class PartyCircleView(BaseModel):
+    id: str | None = None
+    host_id: str | None = None
+    member_ids: list[str] = Field(default_factory=list, max_length=4)
+    pending_id: str | None = None
+    offer: PartyCircleOffer | None = None
+    notes: list[PartyCircleNote] = Field(default_factory=list, max_length=8, repr=False)
+
+
+class PartyVoiceJoin(Request):
+    circle_id: UUID | None = None
+    zone: PartyZone
+    confirmed_adult: bool = Field(strict=True)
+
+    @field_validator("confirmed_adult")
+    @classmethod
+    def confirmed(cls, value: bool) -> bool:
+        if not value:
+            raise ValueError("Voice is for adults who confirm they are 18 or older.")
+        return value
+
+
+class PartyVoiceLeave(Request):
+    zone: PartyZone
+    voice_id: UUID
+
+
+class PartyVoiceGrant(BaseModel):
+    url: str
+    token: str = Field(repr=False)
+    voice_id: str
+
+
+class PartyVoicePeer(BaseModel):
+    user_id: str
+    voice_id: str
 
 
 class Ready(Request):
@@ -157,6 +268,42 @@ class ProfileView(BaseModel):
     avatar: int
     # An avatar frame the player earned and chose to wear. Everyone at the table sees it.
     frame: str | None = None
+
+
+class PartyGuest(ProfileView):
+    x: float
+    z: float
+    held: PartyHeld | None
+    dance: PartyDance | None = None
+    cue: PartyCue | None
+    cue_id: str | None
+
+
+class PartyTableView(BaseModel):
+    """Admission summary for one rug. No names, invitation, chat or match data."""
+
+    id: str
+    slot: int = Field(ge=0, le=3)
+    game_id: str
+    capacity: int = Field(ge=1, le=ROOM_SEATS)
+    seated: int = Field(ge=0, le=ROOM_SEATS)
+    status: str = Field(pattern=r"^(lobby|playing|finished)$")
+    joined: bool
+    my_seat: bool
+    can_close: bool
+
+
+class PartyView(BaseModel):
+    circle: PartyCircleView | None = None
+    beat_ms: int | None = Field(default=None, ge=0, lt=8000)
+    tables: list[PartyTableView] = Field(default_factory=list, max_length=4)
+    zone: PartyZone
+    owner_id: str
+    revision: int
+    people: list[PartyGuest] = Field(max_length=ROOM_MEMBERS)
+    voice_available: bool
+    # None with no current voice consent. [] means connected but alone.
+    voice_peers: list[PartyVoicePeer] | None
 
 
 class OwnProfileView(ProfileView):
@@ -403,6 +550,21 @@ class RoomView(BaseModel):
         default=False,
         exclude_if=lambda value: not value,
         json_schema_extra=_no_default,
+    )
+    # A side table returns to the shared floor. It has no door of its own.
+    parent_party_id: str | None = Field(
+        default=None, exclude_if=lambda value: value is None, json_schema_extra=_no_default,
+    )
+    party_slot: int | None = Field(
+        default=None, ge=1, le=3, exclude_if=lambda value: value is None,
+        json_schema_extra=_no_default,
+    )
+    # Only room members learn about the private party. Never included on ScreenView.
+    party_zone: PartyZone | None = Field(
+        default=None, exclude_if=lambda value: value is None, json_schema_extra=_no_default,
+    )
+    party_locked: bool = Field(
+        default=False, exclude_if=lambda value: not value, json_schema_extra=_no_default,
     )
     # True while the host lists this room in the lounge's table directory
     # (`POST /v1/rooms/{id}/listing`). Omitted when false, like the field above.

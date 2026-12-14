@@ -1,0 +1,387 @@
+@layer components {
+  .house-floor {
+    position: relative;
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: var(--house-height, 100dvh);
+    min-height: 340px;
+    isolation: isolate;
+  }
+  .house-floor :is(h1, h2, p, ul) {
+    margin: 0;
+  }
+  .house-top,
+  .house-switches,
+  .house-top p,
+  .house-count,
+  .house-table,
+  .house-guest,
+  .house-list li,
+  .house-control-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .house-top {
+    padding: max(var(--space-3), env(safe-area-inset-top))
+      max(var(--space-4), env(safe-area-inset-right)) var(--space-3)
+      max(var(--space-4), env(safe-area-inset-left));
+    justify-content: space-between;
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .house-heading,
+  .house-list li > div,
+  .house-table > div {
+    min-width: 0;
+  }
+  .house-heading h1,
+  .house-group h2,
+  .house-list h2 {
+    font: 500 clamp(21px, 2.4vw, 30px)/1.15 var(--font-display);
+    letter-spacing: -0.025em;
+  }
+  .house-heading p,
+  .house-group p,
+  .house-list small,
+  .house-table small,
+  .house-control-row small {
+    color: var(--color-ink-muted);
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .house-heading p {
+    gap: var(--space-1);
+    margin-bottom: var(--space-1);
+    font-weight: 600;
+  }
+  .house-switches .button,
+  .house-floor .icon-button,
+  .house-actions .button,
+  .house-count {
+    min-height: 44px;
+  }
+  .house-floor .icon-button {
+    min-width: 44px;
+    flex-shrink: 0;
+  }
+  .house-switches button[aria-pressed='true'],
+  .house-actions button[aria-pressed='true'] {
+    color: var(--color-pine);
+    background: var(--color-sage-light);
+  }
+  .house-body {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+  }
+  .house-scene {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .house-loading {
+    display: grid;
+    place-items: center;
+    height: 100%;
+  }
+  .house-count {
+    position: absolute;
+    top: var(--space-3);
+    left: max(var(--space-3), env(safe-area-inset-left));
+    background: var(--color-surface);
+    color: var(--color-ink);
+    border-radius: 999px;
+    box-shadow: var(--shadow-soft);
+    padding: 0 var(--space-4);
+    border: 0;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    transition: transform 140ms ease-out;
+  }
+  .house-count:hover {
+    background: var(--color-sage-light);
+  }
+  .house-count:active {
+    transform: scale(0.97);
+  }
+  .house-count:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 4px;
+  }
+  .house-console {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-5);
+    background: var(--color-surface);
+    border-left: 1px solid var(--color-border);
+    padding: var(--space-5);
+    width: clamp(260px, 24vw, 336px);
+    overflow-y: auto;
+  }
+  .house-actions {
+    display: grid;
+    gap: var(--space-2);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .house-actions .button:first-child {
+    background: var(--color-sage-light);
+    color: var(--color-pine);
+    border-color: transparent;
+  }
+  .house-actions .button:first-child:not(:disabled):hover {
+    background: var(--color-surface-muted);
+  }
+  .house-group h2,
+  .house-list h2 {
+    margin-block: var(--space-1);
+  }
+  .house-table {
+    flex-direction: column;
+    align-items: stretch;
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border);
+  }
+  .house-table :is(small, strong),
+  .house-list li :is(small, strong) {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+  .house-table small[data-active] {
+    color: var(--color-pine);
+    font-weight: 700;
+  }
+  .house-table small[data-active]::before {
+    content: '';
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-coral);
+    margin-right: var(--space-2);
+  }
+  .house-table strong {
+    font-size: 16px;
+  }
+  .house-table .button {
+    flex-shrink: 0;
+  }
+  .house-list {
+    height: 100%;
+    overflow: auto;
+    padding: var(--space-5) max(var(--space-4), calc(50% - 320px)) 96px;
+  }
+  .house-list ul {
+    padding: 0;
+    list-style: none;
+    margin-top: var(--space-4);
+  }
+  .house-list li {
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--color-border);
+    gap: var(--space-3);
+  }
+  .house-list li .button {
+    margin-left: auto;
+    flex-shrink: 0;
+    min-height: 44px;
+  }
+  .house-announcement {
+    position: absolute;
+    left: var(--space-3);
+    right: var(--space-3);
+    bottom: var(--space-4);
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .house-announcement > div {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    max-width: 100%;
+    gap: var(--space-2);
+    background: var(--color-pine-dark);
+    color: var(--color-surface);
+    border-radius: var(--radius-control);
+    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+    font-size: 14px;
+    line-height: 1.3;
+    min-height: 46px;
+    box-shadow: var(--shadow-card);
+  }
+  .house-announcement span {
+    overflow-wrap: anywhere;
+  }
+  .house-announcement .icon-button {
+    color: var(--color-surface);
+  }
+  .house-announcement .icon-button:hover {
+    color: var(--color-ink);
+  }
+  .house-announcement .button {
+    min-height: 44px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .house-control-stack {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .house-control-stack .input {
+    width: 100%;
+    min-width: 0;
+  }
+  .house-control-row {
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .house-control-row small {
+    max-width: 30ch;
+  }
+  .house-control-stack label {
+    display: grid;
+    gap: var(--space-2);
+    font-weight: 600;
+  }
+  .house-control-stack .button {
+    min-height: 44px;
+  }
+  .house-control-stack p {
+    margin: 0;
+  }
+  @media (min-width: 761px) {
+    .house-announcement {
+      right: calc(clamp(260px, 24vw, 336px) + var(--space-3));
+    }
+  }
+  @media (max-width: 760px) {
+    .house-top {
+      padding-inline: var(--space-3);
+    }
+    .house-heading p {
+      font-size: 12px;
+    }
+    .house-heading h1 {
+      font-size: clamp(18px, 5vw, 22px);
+    }
+    .house-switches .button span,
+    .house-group {
+      display: none;
+    }
+    .house-switches .button {
+      padding: 0;
+      width: 44px;
+    }
+    .house-body {
+      flex-direction: column;
+    }
+    .house-console {
+      width: 100%;
+      padding: var(--space-3) max(var(--space-3), env(safe-area-inset-right))
+        max(var(--space-3), env(safe-area-inset-bottom))
+        max(var(--space-3), env(safe-area-inset-left));
+      border-left: 0;
+      border-top: 1px solid var(--color-border);
+      gap: var(--space-3);
+      flex-shrink: 0;
+    }
+    .house-table {
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 0;
+      border-top: 0;
+    }
+    .house-table strong {
+      font-size: 14px;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      overflow: hidden;
+    }
+    .house-actions {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .house-actions .button {
+      font-size: 13px;
+      white-space: normal;
+      line-height: 1.1;
+      padding: var(--space-1);
+      min-height: 44px;
+    }
+    .house-announcement {
+      bottom: calc(178px + max(var(--space-3), env(safe-area-inset-bottom)));
+    }
+    .house-announcement > div {
+      font-size: 13px;
+    }
+  }
+  @media (max-width: 380px) {
+    .house-top {
+      gap: var(--space-1);
+      padding-inline: var(--space-2);
+    }
+    .house-switches {
+      gap: var(--space-2);
+    }
+    .house-heading p svg,
+    .house-actions .button svg {
+      display: none;
+    }
+    .house-announcement > div {
+      padding-inline: var(--space-2);
+      gap: var(--space-1);
+    }
+    .house-announcement .button {
+      padding-inline: var(--space-2);
+    }
+  }
+  @media (max-height: 500px) and (min-width: 530px) {
+    .house-top {
+      padding-block: var(--space-1);
+    }
+    .house-heading p {
+      margin-bottom: 0;
+    }
+    .house-body {
+      flex-direction: row;
+    }
+    .house-console {
+      width: 200px;
+      justify-content: flex-start;
+      gap: var(--space-2);
+      padding: var(--space-2);
+    }
+    .house-group,
+    .house-table div strong,
+    .house-table div small:not([data-active]) {
+      display: none;
+    }
+    .house-actions {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .house-table {
+      padding-top: 0;
+      border: 0;
+      display: grid;
+    }
+    .house-announcement {
+      right: 208px;
+      bottom: var(--space-2);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .house-count {
+      transition: none;
+    }
+  }
+}

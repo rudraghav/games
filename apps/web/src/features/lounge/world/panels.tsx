@@ -167,7 +167,7 @@ export function PersonPanel({
       {moderator ? (
         <div className="lounge-panel-actions" role="group" aria-label="Moderator">
           <Button variant="secondary" pending={pending} onClick={onRemove}>
-            Remove from salon
+            Remove from this space
           </Button>
           <Button variant="danger" aria-haspopup="dialog" onClick={onBan}>
             Ban…
@@ -193,6 +193,7 @@ export interface HerePerson {
  * wave at those a wave reaches or walk over to those it does not.
  */
 export function WhosHerePanel({
+  salon = true,
   people,
   waved,
   onClose,
@@ -200,6 +201,7 @@ export function WhosHerePanel({
   onGoTo,
   onOptions,
 }: {
+  salon?: boolean;
   people: readonly HerePerson[];
   waved: boolean;
   onClose: () => void;
@@ -218,7 +220,7 @@ export function WhosHerePanel({
           {groups.map(({ group, people: members }) => (
             <section key={group} aria-labelledby={`${id}-${group}`}>
               <h3 id={`${id}-${group}`} className="lounge-here-group">
-                {HERE_GROUP_LABELS[group]}
+                {!salon && group === 'room' ? 'In this space' : HERE_GROUP_LABELS[group]}
               </h3>
               <ul className="lounge-here-rows">
                 {members.map((person) => (
@@ -443,8 +445,8 @@ export function BanDialog({
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
-      title={`Ban ${name} from the salon`}
-      description="They leave the salon now and can’t come back until the ban ends. Their rooms stay as they are."
+      title={`Ban ${name} from this space`}
+      description="They leave this space now and can’t come back until the ban ends. Their rooms stay as they are."
     >
       <form
         className="lounge-dialog-body"
@@ -633,7 +635,7 @@ export function ModerationSection({
           {error}
         </p>
       ) : null}
-      <h4 className="lounge-settings-subheading">Banned from the salon</h4>
+      <h4 className="lounge-settings-subheading">Banned from this space</h4>
       {bans === null ? (
         <p className="lounge-panel-note">Loading…</p>
       ) : bans.length === 0 ? (
@@ -676,7 +678,7 @@ export function ModerationSection({
                 <strong>{report.targetName ?? 'Someone'}</strong>, reported by {report.reporterName ?? 'someone'}
               </p>
               <p className="lounge-panel-note">
-                {reasonLabels[report.reason]} · {report.place === 'zone' ? 'in the salon' : 'in a room'} · {when(report.createdAt)}
+                {reasonLabels[report.reason]} · {report.place === 'zone' ? 'in the lounge' : 'in a room'} · {when(report.createdAt)}
               </p>
               {report.note ? <p>“{report.note}”</p> : null}
               {report.context.length ? (
@@ -1019,7 +1021,7 @@ export function LeaveGuestbookDialog({
         if (!next) onClose();
       }}
       title="Sign the guestbook before you go?"
-      description="Everyone who comes to the salon this week can read your line."
+      description="Everyone who comes to this space this week can read your line."
     >
       <form
         className="lounge-dialog-body"

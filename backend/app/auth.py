@@ -14,6 +14,7 @@ from app.settings import settings
 class Identity:
     id: str
     anonymous: bool
+    google_linked: bool = False
 
 
 @lru_cache
@@ -29,11 +30,12 @@ def identity(authorization: str | None = Header(default=None)) -> Identity:
     token = authorization[7:]
     config = settings()
     try:
-        if (
+        local = (
             config.dev_auth_enabled
             and config.app_env == "development"
             and not os.environ.get("VERCEL")
-        ):
+        )
+        if local:
             claims = jwt.decode(
                 token,
                 config.app_secret,
@@ -51,7 +53,16 @@ def identity(authorization: str | None = Header(default=None)) -> Identity:
                 issuer=config.supabase_url.rstrip("/") + "/auth/v1",
             )
         user_id = str(UUID(claims["sub"]))
-        return Identity(user_id, bool(claims.get("is_anonymous", False)))
+        # Only server-managed provider metadata counts. User-editable profile
+        # fields, a local email and the absence of an anonymous flag do not.
+        meta = claims.get("app_metadata")
+        providers = meta.get("providers") if isinstance(meta, dict) else None
+        google = claims.get("is_anonymous") is False and (
+            local
+            or (isinstance(meta, dict) and meta.get("provider") == "google")
+            or (isinstance(providers, list) and "google" in providers)
+        )
+        return Identity(user_id, bool(claims.get("is_anonymous", False)), google)
     except (jwt.PyJWTError, ValueError, KeyError) as error:
         raise HTTPException(401, "Your session expired. Please reconnect.") from error
 

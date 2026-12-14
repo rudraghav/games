@@ -4,7 +4,7 @@ import hashlib
 import time
 from typing import Any, TypeVar
 
-from sqlalchemy import Select, and_, delete, func, or_, select
+from sqlalchemy import Select, SQLColumnExpression, and_, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased
 
@@ -14,6 +14,7 @@ from app.models import (
     Match,
     Member,
     Message,
+    PartyPresence,
     Profile,
     RateBucket,
     Receipt,
@@ -21,6 +22,7 @@ from app.models import (
     RoomInvite,
     TarotReading,
 )
+from app.rooms.party_types import VoiceRemoval
 
 CHANCE_GAME_IDS = ("roulette", "slots")
 _Query = TypeVar("_Query", bound="Select[Any]")
@@ -96,6 +98,9 @@ class Repository:
             stmt = select(Room).where(
                 Room.invite_hash == hashlib.sha256(value.encode()).hexdigest()
             )
+        # Every public entrance, including an unauthenticated link preview,
+        # must go through the party's original door.
+        stmt = stmt.where(Room.parent_party_id.is_(None))
         return self.session.scalar(stmt.with_for_update() if lock else stmt)
 
     def claim_code(self, code: str) -> bool:
@@ -184,7 +189,8 @@ class Repository:
                 select(RoomInvite, Room, inviter, seated)
                 .join(Room, Room.id == RoomInvite.room_id)
                 .join(inviter, inviter.id == RoomInvite.invited_by)
-                .where(RoomInvite.user_id == user_id, Room.status != "closed")
+                .where(RoomInvite.user_id == user_id, Room.status != "closed",
+                       Room.parent_party_id.is_(None))
                 .order_by(RoomInvite.created_at.desc(), RoomInvite.room_id)
                 .limit(limit)
             )
@@ -202,6 +208,271 @@ class Repository:
 
     def member(self, room_id: str, user_id: str) -> Member | None:
         return self.session.get(Member, (room_id, user_id))
+
+    def table_parent(self, room_id: str) -> str | None:
+        # Immutable after creation. Discover the lock order without first
+        # locking a child against a concurrent party-wide removal.
+        return self.session.scalar(select(Room.parent_party_id).where(Room.id == room_id))
+
+    def party_tables(self, parent_id: str, lock: bool = False) -> list[Room]:
+        """Open extra tables only. Acquire the parent lock before locking children."""
+        stmt = select(Room).where(
+            Room.parent_party_id == parent_id, Room.status != "closed",
+        ).order_by(Room.id)
+        if lock:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
+        return list(self.session.scalars(stmt))
+
+    def party_table_guests(self, parent_id: str) -> set[str]:
+        """People at open extra tables, including those waiting for a seat."""
+        return set(self.session.scalars(
+            select(Member.user_id)
+            .join(Room, Room.id == Member.room_id)
+            .where(Room.parent_party_id == parent_id, Room.status != "closed",
+                   Member.active.is_(True), Member.is_bot.is_(False))
+        ))
+
+    def party_table_counts(
+        self, parent_id: str, user_id: str,
+    ) -> list[tuple[Room, int, bool, bool]]:
+        """One query for the main table and at most three open extra tables.
+
+        Count active seats, including bots. Membership includes waiting guests.
+        No match, profile, chat, invitation or spectator data is joined.
+        """
+        active = and_(Member.room_id == Room.id, Member.active.is_(True))
+        seats = select(func.count()).where(
+            active, Member.seated.is_(True),
+        ).correlate(Room).scalar_subquery()
+        # Non-nullable seated distinguishes the waiting viewer (false) from
+        # someone with no active membership (a scalar subquery returning null).
+        viewer = select(Member.seated).where(
+            active, Member.user_id == user_id, Member.is_bot.is_(False),
+        ).correlate(Room).scalar_subquery()
+        return [
+            (room, int(count), seated is not None, bool(seated))
+            for room, count, seated in self.session.execute(
+                select(Room, seats, viewer)
+                .where(or_(Room.id == parent_id, Room.parent_party_id == parent_id),
+                       Room.status != "closed")
+                .order_by(Room.party_slot.asc().nulls_first())
+            )
+        ]
+
+    def party_room(self, room_id: str) -> Room | None:
+        # Simultaneous guests may move in parallel. Changes to membership,
+        # ownership or party settings take the room's exclusive lock instead.
+        return self.session.scalar(
+            select(Room).where(Room.id == room_id).with_for_update(read=True)
+        )
+
+    def party_exclusions(
+        self, room: Room, zone: str, viewer: str, now: float
+    ) -> set[str]:
+        """Current bans and the union of both directions of host and viewer blocks."""
+        ids = (room.owner_id, viewer)
+        banned = select(LoungeBan.user_id).where(
+            or_(
+                and_(LoungeBan.scope == "room", LoungeBan.scope_id == room.id),
+                and_(LoungeBan.scope == "zone", LoungeBan.scope_id == zone),
+            ),
+            or_(LoungeBan.expires_at.is_(None), LoungeBan.expires_at > now),
+        )
+        return set(self.session.scalars(banned.union(
+            select(LoungeBlock.blocked_id).where(LoungeBlock.blocker_id.in_(ids)),
+            select(LoungeBlock.blocker_id).where(LoungeBlock.blocked_id.in_(ids)),
+        )))
+
+    def circle_blocks(self, users: list[str]) -> set[tuple[str, str]]:
+        """All directed block edges within this party, including guest pairs."""
+        if len(users) < 2:
+            return set()
+        return {
+            (a, b) for a, b in self.session.execute(
+                select(LoungeBlock.blocker_id, LoungeBlock.blocked_id)
+                .where(LoungeBlock.blocker_id.in_(users), LoungeBlock.blocked_id.in_(users))
+            )
+        }
+
+    def lock_voice(self, *users: str) -> None:
+        # Serialize consent with blocks and zone moderation, even when no
+        # voice session exists yet. Acquire every user lock in the same order.
+        for user_id in sorted(set(users)):
+            key = hashlib.sha256(("party-voice:" + user_id).encode()).digest()[:8]
+            self.session.execute(select(func.pg_advisory_xact_lock(
+                int.from_bytes(key, signed=True)
+            )))
+
+    def party_position(self, room_id: str, user_id: str) -> PartyPresence | None:
+        return self.session.get(PartyPresence, (room_id, user_id), with_for_update=True)
+
+    def _evict_voice(self, *criteria: SQLColumnExpression[bool]) -> list[VoiceRemoval]:
+        """Clear the lease now; the service contacts the relay after commit."""
+        rows = self.session.execute(
+            select(PartyPresence, Room.party_zone)
+            .join(Room, Room.id == PartyPresence.room_id)
+            .where(PartyPresence.voice_id.is_not(None), *criteria)
+            .order_by(PartyPresence.room_id, PartyPresence.user_id)
+            .with_for_update(of=PartyPresence)
+        )
+        removals = []
+        for entry, zone in rows:
+            if zone and entry.voice_id:
+                removals.append(VoiceRemoval(entry.room_id, zone, entry.voice_id, entry.circle_id))
+            entry.voice_id = entry.voice_seen_at = None
+        return removals
+
+    def evict_party_voice(
+        self, room_id: str, *, expired_by: float | None = None, users: list[str] | None = None,
+    ) -> list[VoiceRemoval]:
+        criteria = [PartyPresence.room_id == room_id]
+        if expired_by is not None:
+            criteria.append(PartyPresence.voice_seen_at <= expired_by)
+        if users is not None:
+            criteria.append(PartyPresence.user_id.in_(users))
+        return self._evict_voice(*criteria)
+
+    def _withdraw_access(
+        self, scope: SQLColumnExpression[bool], target: str,
+        *, blocker: str | None = None, ban: bool = False,
+    ) -> list[VoiceRemoval]:
+        """A silent member or a later unblock must not resurrect a private audience."""
+        users = {target} if blocker is None else {target, blocker}
+        relevant = or_(
+            PartyPresence.circle_id.is_not(None),
+            and_(PartyPresence.voice_id.is_not(None), PartyPresence.user_id.in_(users)),
+        )
+        if ban:
+            relevant = or_(relevant, Room.owner_id == target)
+        rows = self.session.execute(
+            select(PartyPresence, Room.owner_id, Room.party_zone)
+            .join(Room, Room.id == PartyPresence.room_id)
+            .where(scope, relevant)
+            .order_by(PartyPresence.room_id, PartyPresence.user_id)
+            .with_for_update(of=PartyPresence)
+            .execution_options(populate_existing=True)
+        ).all()
+
+        # A block involving the host excludes the other person from the whole
+        # party. Two guests' block only breaks conversations they share.
+        audiences: dict[tuple[str, str], set[str]] = {}
+        for entry, _, _ in rows:
+            if entry.circle_id:
+                # Also cover stale rosters where the leader or a guest has
+                # already timed out and their row was swept by another tab.
+                group = audiences.setdefault((entry.room_id, entry.circle_id), set())
+                group.add(entry.user_id)
+                if entry.circle_state:
+                    group.update(entry.circle_state["members"])
+
+        dissolved: set[tuple[str, str]] = set()
+        for entry, owner, _ in rows:
+            if not entry.circle_id:
+                continue
+            key = (entry.room_id, entry.circle_id)
+            members = audiences[key]
+            required = users - {owner} if blocker is not None else users
+            if (ban and target == owner) or required <= members:
+                dissolved.add(key)
+            elif entry.circle_state and (offer := entry.circle_state.get("offer")):
+                if required <= members | {offer["to"]}:
+                    entry.circle_state = {**entry.circle_state, "offer": None}
+
+        removals = []
+        for entry, owner, zone in rows:
+            if entry.circle_id:
+                if (entry.room_id, entry.circle_id) not in dissolved:
+                    continue
+            else:
+                # On the open floor, only disconnect the blocking guest, or
+                # the other guest if the party owner initiated the block.
+                withdraw = target if blocker is None or blocker == owner else blocker
+                if entry.user_id != withdraw and not (ban and target == owner):
+                    continue
+            if zone and entry.voice_id:
+                removals.append(VoiceRemoval(entry.room_id, zone, entry.voice_id, entry.circle_id))
+            entry.voice_id = entry.voice_seen_at = None
+            entry.circle_id = entry.circle_state = None
+        return removals
+
+    def evict_zone_voice(
+        self, zone: str, target: str, *, ban: bool,
+    ) -> list[VoiceRemoval]:
+        rooms = select(Member.room_id).where(Member.user_id == target, Member.active.is_(True))
+        affected: SQLColumnExpression[bool] = PartyPresence.room_id.in_(rooms)
+        if ban:
+            affected = or_(affected, Room.owner_id == target)
+        return self._withdraw_access(and_(Room.party_zone == zone, affected), target, ban=ban)
+
+    def evict_blocked_voice(self, blocker: str, blocked: str) -> list[VoiceRemoval]:
+        shared = (
+            select(Member.room_id)
+            .where(Member.user_id.in_((blocker, blocked)), Member.active.is_(True))
+            .group_by(Member.room_id).having(func.count() == 2)
+        )
+        return self._withdraw_access(PartyPresence.room_id.in_(shared), blocked, blocker=blocker)
+
+    def clear_party(self, room: Room, user_id: str | None = None) -> list[VoiceRemoval]:
+        stmt = delete(PartyPresence).where(PartyPresence.room_id == room.id)
+        removals = []
+        if user_id is not None:
+            removals.extend(self._withdraw_access(PartyPresence.room_id == room.id, user_id))
+            self.session.flush()
+            stmt = stmt.where(PartyPresence.user_id == user_id)
+        rows = self.session.execute(stmt.returning(PartyPresence.voice_id, PartyPresence.circle_id))
+        removals.extend(
+            VoiceRemoval(room.id, room.party_zone, vid, scope)
+            for vid, scope in rows if vid and room.party_zone
+        )
+        return removals
+
+    def record_party_position(
+        self, entry: PartyPresence, cutoff: float, *, voice_id: str | None, voice_cutoff: float,
+    ) -> None:
+        # The room's composite key bounds cleanup to this party. Expired cues
+        # are never projected, even when no other guest is around to sweep.
+        self.session.execute(delete(PartyPresence).where(
+            PartyPresence.room_id == entry.room_id, PartyPresence.seen_at <= cutoff,
+        ))
+        stmt = insert(PartyPresence).values(
+            room_id=entry.room_id, user_id=entry.user_id, x=entry.x, z=entry.z,
+            held=entry.held, dance=entry.dance, seen_at=entry.seen_at,
+            cue=entry.cue, cue_id=entry.cue_id, cue_at=entry.cue_at,
+        )
+        changes = {"x": stmt.excluded.x, "z": stmt.excluded.z, "held": stmt.excluded.held,
+                   "dance": stmt.excluded.dance, "seen_at": stmt.excluded.seen_at}
+        # Ordinary position updates do not cancel a wave that another guest hasn't seen yet.
+        if entry.cue is not None:
+            changes.update(cue=stmt.excluded.cue, cue_id=stmt.excluded.cue_id,
+                           cue_at=stmt.excluded.cue_at)
+        # Only the tab with the live grant can move this speaker. Check the
+        # locked row at write time so late requests cannot shift the audience
+        # after another tab takes over. No pulse can *set* an identity here.
+        may_move = or_(
+            PartyPresence.voice_id.is_(None), PartyPresence.voice_seen_at <= voice_cutoff,
+        )
+        if voice_id is not None:
+            may_move = or_(may_move, PartyPresence.voice_id == voice_id)
+        self.session.execute(stmt.on_conflict_do_update(
+            index_elements=[PartyPresence.room_id, PartyPresence.user_id],
+            set_=changes, where=may_move,
+        ))
+
+    def party_people(
+        self, room_id: str, cutoff: float
+    ) -> list[tuple[Member, Profile, PartyPresence]]:
+        rows = self.session.execute(
+            select(Member, Profile, PartyPresence)
+            .join_from(Member, Profile, Profile.id == Member.user_id)
+            .join_from(Member, PartyPresence)
+            .where(
+                Member.room_id == room_id, Member.active.is_(True), Member.is_bot.is_(False),
+                PartyPresence.seen_at > cutoff,
+            )
+            .order_by(Member.joined_at, Member.user_id)
+            .execution_options(populate_existing=True)
+        )
+        return [(member, profile, entry) for member, profile, entry in rows]
 
     def match(self, match_id: str | None) -> Match | None:
         return self.session.get(Match, match_id) if match_id else None
@@ -260,7 +531,9 @@ class Repository:
                 select(Room, counts.c.n)
                 .join(Member, Member.room_id == Room.id)
                 .join(counts, counts.c.room_id == Room.id)
-                .where(Member.user_id == user_id, Member.active.is_(True))
+                # Only the original room has an independent entry point.
+                .where(Member.user_id == user_id, Member.active.is_(True),
+                       Room.parent_party_id.is_(None))
                 .order_by(Room.created_at.desc())
                 .limit(12)
             ).tuples()
@@ -330,7 +603,8 @@ class Repository:
                 .join(Member, Member.room_id == Room.id)
                 .where(Member.user_id == user_id, Member.active.is_(True),
                        Room.status != "closed")
-                .order_by(Room.id)
+                # A party operation locks its parent before its extra tables.
+                .order_by(Room.parent_party_id.is_not(None), Room.id)
                 .with_for_update(of=Room)
             ).all()
         )

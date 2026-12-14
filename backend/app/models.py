@@ -11,12 +11,16 @@ from sqlalchemy import (
     Date,
     Float,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     String,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from app.rooms.party_types import PartyCue, PartyDance, PartyHeld, PartyZone
 
 
 class Base(DeclarativeBase):
@@ -40,6 +44,23 @@ class Profile(Base):
 
 class Room(Base):
     __tablename__ = "rooms"
+    __table_args__ = (
+        CheckConstraint("party_zone IS NULL OR listed_at IS NULL", name="party_not_listed"),
+        CheckConstraint("party_zone IS NOT NULL OR NOT party_locked", name="party_lock_active"),
+        CheckConstraint(
+            "(parent_party_id IS NULL AND party_slot IS NULL) OR "
+            "(parent_party_id IS NOT NULL AND parent_party_id <> id AND party_slot IS NOT NULL "
+            "AND party_slot BETWEEN 1 AND 3 AND party_zone IS NULL "
+            "AND listed_at IS NULL AND lounge_spot IS NULL)",
+            name="party_table_private",
+        ),
+        Index(
+            "uq_open_party_slot", "parent_party_id", "party_slot", unique=True,
+            postgresql_where=text("parent_party_id IS NOT NULL AND status <> 'closed'"),
+            sqlite_where=text("parent_party_id IS NOT NULL AND status <> 'closed'"),
+        ),
+        {"schema": "games"},
+    )
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     code: Mapped[str] = mapped_column(String(8), unique=True)
     name: Mapped[str] = mapped_column(String(60))
@@ -57,10 +78,19 @@ class Room(Base):
     # When the host listed this room in the lounge; NULL means private (the default).
     # Only listed rooms appear in a zone's table directory.
     listed_at: Mapped[float | None] = mapped_column(Float, nullable=True)
-    # The lounge table this room was started at (e.g. "t3"); NULL takes any free table.
+    # Zone and table (e.g. "gard:t3"); prefix alone takes any free table. Salon: "t3"/NULL.
     lounge_spot: Mapped[str | None] = mapped_column(String(8), nullable=True)
     # The host's "Allow watching": people in the lounge zone may read the public view.
     watchable: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    # A private party uses this room's membership, never a public lounge instance.
+    party_zone: Mapped[PartyZone | None] = mapped_column(String(32), nullable=True)
+    party_locked: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # The main table is the original room. Extra rooms keep their parent even
+    # after closing, so their internal code can never become an invitation.
+    parent_party_id: Mapped[str | None] = mapped_column(
+        ForeignKey("games.rooms.id", name="fk_rooms_parent_party"), nullable=True,
+    )
+    party_slot: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # When the host's shared start countdown ends (server seconds); NULL when none runs.
     starting_at: Mapped[float | None] = mapped_column(Float, nullable=True)
 
@@ -82,6 +112,49 @@ class Member(Base):
     # When this person said they are 18 or older for this room's adult edition.
     # NULL until then; the room view holds adult text back from them while NULL.
     adult_confirmed_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class PartyPresence(Base):
+    """One replaceable position per member. Never projected onto game or watch channels."""
+
+    __tablename__ = "party_presence"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["room_id", "user_id"], ["games.room_members.room_id", "games.room_members.user_id"],
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            "(voice_id IS NULL) = (voice_seen_at IS NULL)", name="party_voice_active",
+        ),
+        CheckConstraint(
+            "dance IS NULL OR dance IN ('sway', 'bounce', 'spin')", name="party_dance_step",
+        ),
+        CheckConstraint(
+            "circle_state IS NULL OR circle_id IS NOT NULL", name="party_circle_has_id",
+        ),
+        Index(
+            "ix_party_voice_user", "user_id", postgresql_where=text("voice_id IS NOT NULL"),
+        ),
+        {"schema": "games"},
+    )
+    room_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    x: Mapped[float] = mapped_column(Float)
+    z: Mapped[float] = mapped_column(Float)
+    held: Mapped[PartyHeld | None] = mapped_column(String(12), nullable=True)
+    seen_at: Mapped[float] = mapped_column(Float)
+    dance: Mapped[PartyDance | None] = mapped_column(String(6), nullable=True)
+    cue: Mapped[PartyCue | None] = mapped_column(String(12), nullable=True)
+    cue_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    cue_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+    voice_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    voice_seen_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # All members carry the current relay scope. Only the leader holds the
+    # ephemeral roster and notes. Replace the JSON value on each change.
+    circle_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    circle_state: Mapped[dict[str, Any] | None] = mapped_column(
+        JSON(none_as_null=True), nullable=True,
+    )
 
 
 class RoomInvite(Base):

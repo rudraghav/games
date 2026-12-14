@@ -1,0 +1,231 @@
+@layer components {
+  .dance-panel {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+  /* The portraits share the map's clock, with a tiny stage for list mode. */
+  .dance-stage {
+    --spot: var(--color-ochre-light);
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: var(--radius-control);
+    color: var(--color-surface);
+    background:
+      radial-gradient(
+        ellipse at 50% 90%,
+        color-mix(in srgb, var(--spot) 16%, transparent),
+        transparent 72%
+      ),
+      var(--color-pine-dark);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-5) var(--space-2) var(--space-3);
+    gap: var(--space-1);
+  }
+  .dance-stage[data-zone='stars'] {
+    background-color: var(--color-plum);
+  }
+  .dance-stage[data-zone='garden'] {
+    --spot: var(--color-coral-light);
+  }
+  .dance-stage[data-zone='reef'] {
+    --spot: var(--color-sage-light);
+  }
+  .dance-stage[data-zone='terrace'] {
+    background-color: var(--color-pine);
+  }
+  .dance-stage::before,
+  .dance-stage::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: 37%;
+    left: -10%;
+    width: 120%;
+    aspect-ratio: 5 / 1;
+    border-radius: 50%;
+    border: 1px solid var(--spot);
+    opacity: 0.18;
+  }
+  .dance-stage::after {
+    left: 4%;
+    width: 92%;
+    top: 41%;
+    border-style: dashed;
+  }
+  .dance-guest {
+    flex: 0 1 88px;
+    min-width: 0;
+    padding-top: var(--space-3);
+    text-align: center;
+  }
+  .dance-face {
+    position: relative;
+    display: grid;
+    justify-content: center;
+    margin: 0 auto var(--space-3);
+    width: fit-content;
+  }
+  .dance-guest[data-active='true'] .dance-face > span:first-child {
+    position: absolute;
+    inset: calc(-1 * var(--space-1));
+    border-radius: 50%;
+    border: 1px solid var(--spot);
+  }
+  .dance-guest[data-active='true'] .dance-face > span:first-child::before,
+  .dance-guest[data-active='true'] .dance-face > span:first-child::after {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 0;
+    width: 7px;
+    height: 7px;
+    transform: translate(-50%, -50%) rotate(45deg);
+    background: var(--spot);
+  }
+  .dance-guest[data-active='true'] .dance-face > span:first-child::after {
+    left: 100%;
+  }
+  .dance-guest strong,
+  .dance-guest small {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .dance-guest small {
+    color: var(--spot);
+  }
+  .dance-panel .button {
+    min-height: 44px;
+    padding-inline: var(--space-3);
+    white-space: normal;
+    gap: var(--space-1);
+    line-height: 1.25;
+  }
+  .dance-choices {
+    display: grid;
+    gap: var(--space-2);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .dance-panel .button[aria-pressed='true'] {
+    color: var(--color-pine);
+    background: var(--color-sage-light);
+    border-color: var(--color-sage);
+  }
+  .dance-panel :is(small, p),
+  .dance-status {
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .dance-panel :is(h3, p, ul) {
+    margin: 0;
+  }
+  .dance-panel h3 {
+    font-size: 16px;
+  }
+  .dance-panel :is(.dance-partners p, .dance-status, .dance-sound small, .dance-partners small) {
+    color: var(--color-ink-muted);
+  }
+  .dance-status,
+  .dance-cheer,
+  .dance-sound {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+  .dance-status {
+    min-height: 44px;
+  }
+  .dance-sound {
+    border-top: 1px solid var(--color-border);
+    padding-top: var(--space-3);
+    gap: var(--space-3);
+  }
+  .dance-sound small {
+    flex: 1 0 148px;
+  }
+  .dance-partners ul {
+    list-style: none;
+    padding: 0;
+  }
+  .dance-partners li {
+    margin-top: var(--space-2);
+  }
+  .dance-partners button:not(.button) {
+    width: 100%;
+    min-height: 48px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--space-2);
+    border: none;
+    background: transparent;
+    border-radius: var(--radius-control);
+    padding: var(--space-2);
+    text-align: left;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-pine);
+    cursor: pointer;
+    transition: background-color 140ms ease;
+  }
+  .dance-partners button:not(.button):hover {
+    background: var(--color-surface-muted);
+  }
+  .dance-partners button:not(.button):active {
+    background: var(--color-sage-light);
+  }
+  .dance-partners button:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: var(--space-1);
+  }
+  .dance-partners strong {
+    display: block;
+    color: var(--color-ink);
+    overflow-wrap: anywhere;
+  }
+  .dance-partners small {
+    display: block;
+    font-weight: 400;
+  }
+  .house-console:has([data-dance]) {
+    justify-content: safe center;
+  }
+  @media (max-width: 760px) and (min-height: 501px), (max-width: 529px) {
+    .house-actions[data-dance] {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .house-actions[data-dance] > .button {
+      grid-column: span 2;
+    }
+    .house-actions[data-dance] > .button:nth-child(-n + 2) {
+      grid-column: span 3;
+    }
+  }
+  @media (max-width: 440px) {
+    .dance-choices .button {
+      padding: var(--space-1);
+      flex-direction: column;
+      font-size: 13px;
+    }
+    .dance-sound .button {
+      width: 100%;
+    }
+    .house-actions[data-dance] .button svg {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dance-partners button:not(.button) {
+      transition: none;
+    }
+  }
+}

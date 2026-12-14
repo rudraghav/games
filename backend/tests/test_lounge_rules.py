@@ -9,16 +9,18 @@ from app.auth import Identity
 from app.games.registry import ENGINES
 from app.lounge.access import is_lounge_moderator, lounge_open_to
 from app.lounge.schemas import ReportInput, SayInput, ZoneBanInput
-from app.lounge.service import near_today, server_day
+from app.lounge.service import may_repeat, near_today, server_day
 from app.lounge.zones import (
     SOFT_CAPACITY,
     ZONE_CAPACITY,
     ZONES,
     choose_instance,
     inbox,
+    is_listed,
     topic,
     zone_of,
 )
+from app.rooms.views import screen_table
 from app.settings import settings
 
 OWNER = "0b1f5a8e-3c2d-4e6f-8a9b-0c1d2e3f4a5b"
@@ -28,7 +30,7 @@ STRANGER = "2d3f7ca0-5e4f-4a81-8cbd-2e3f4a5b6c7d"
 
 def test_zones_list_registered_multiplayer_games_once():
     assert ZONE_CAPACITY == 50
-    assert set(ZONES) == {"salon"}
+    assert set(ZONES) == {"salon", "terrace", "garden", "reef", "stars"}
     seen: set[str] = set()
     for zone in ZONES.values():
         assert zone.id.isalpha() and zone.id.islower()
@@ -38,8 +40,57 @@ def test_zones_list_registered_multiplayer_games_once():
             assert game_id not in seen, game_id
             seen.add(game_id)
     assert zone_of("uno") is ZONES["salon"] and zone_of("twenty-nine") is ZONES["salon"]
-    assert zone_of("four-in-a-row") is None and zone_of("tarot") is None
+    assert zone_of("four-in-a-row") is ZONES["garden"] and zone_of("tarot") is None
+    assert seen == {
+        game_id for game_id, engine in ENGINES.items() if engine.manifest.play_mode != "solo"
+    }
     assert topic("salon", 3) == "lounge:salon:3"
+
+
+def test_zone_table_keys_fit_storage_and_never_share_an_audience():
+    keys = set()
+    for zone in ZONES.values():
+        assert len(zone.placements) == len(zone.tables) + 1
+        for key in zone.placements:
+            assert key is None or len(key) <= 8
+            assert key not in keys
+            keys.add(key)
+        for game_id in zone.games:
+            game = ENGINES[game_id].manifest
+            assert any(game.min_players <= t.cushions for t in zone.tables)
+    assert ZONES["salon"].spot_key("t3") == "t3"
+    assert ZONES["salon"].spot_key() is None
+
+
+@pytest.mark.parametrize(("zone", "command"), [
+    ("terrace", "/lanterns"), ("garden", "/koi"), ("reef", "/bubbles"), ("stars", "/planets"),
+])
+def test_only_the_local_object_can_repeat(zone, command):
+    assert [z.id for z in ZONES.values() if may_repeat(command, z)] == [zone]
+    assert not may_repeat(command + " later", ZONES[zone])
+    assert may_repeat("/wave", ZONES[zone])
+
+
+def test_every_zone_game_starts_and_can_be_watched_at_each_offered_capacity():
+    for zone in ZONES.values():
+        for game_id in sorted(zone.games):
+            engine = ENGINES[game_id]
+            rules = {s.key: s.default for s in engine.manifest.settings}
+            for count in range(engine.manifest.min_players, min(engine.manifest.max_players, 6) + 1):
+                players = [f"visitor-{seat}" for seat in range(count)]
+                state = engine.setup(players, rules, seed=29)
+                view = screen_table(game_id, state)
+                assert not view.hand and not view.actions, (game_id, count)
+
+
+def test_a_listing_requires_the_game_and_the_host_choice_to_share_a_zone():
+    for zone in ZONES.values():
+        for game_id in zone.games:
+            for other in ZONES.values():
+                for key in other.placements:
+                    assert is_listed(game_id, 1, key) is (zone == other)
+                    assert not is_listed(game_id, None, key)
+    assert not is_listed("tarot", 1, None)
 
 
 @pytest.fixture

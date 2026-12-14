@@ -11,7 +11,40 @@ Written 1 December 2026 by Claude, from a look at the lounge today and three res
 > interaction and experience starting with finding a game, starting a game, joining a game,
 > etc should all be superlative and fun experiences"
 
-## Where the lounge stands today
+## Five spaces to try locally · 12 December 2026
+
+The current brief brings the additional spaces forward. The salon stays the
+default. Each room gives a small group something to do immediately, followed
+by a set of games that fits the occasion. The directory shows occupancy so
+people can find company even when the group spreads out.
+
+| Space | Try together | Sound near the object | Games |
+| --- | --- | --- | --- |
+| Persian salon | Sit by the fire and raise a glass | Fire crackle | 17 card games |
+| Monsoon terrace | Release three lanterns | Rooftop rain | Six icebreakers |
+| Moonlit garden | Feed the koi | Water and bamboo chimes | Five two-player games |
+| Coral club | Blow bubbles from the pearl shell | Underwater currents | Three strategy and dice games |
+| Starlight observatory | Align the planets | Star chimes | Three team and quiz games, plus a private Tarot link |
+
+Each room uses the same table positions for familiar navigation, with its own
+horizon, flooring, rugs and social object. A link to a space is public. If an
+instance fills up, arrivals can land in different copies of the same space.
+
+### Private house parties · local implementation
+
+From Spaces or an unlisted multiplayer lobby, a linked host can open a
+private copy for room members. The same room carries invitations, access,
+game membership and rematches. Hosts can call the group over, control
+admission, replace an invitation, switch destinations and end a party.
+Guests decide whether to walk over. The full flow, private access rules and
+pilot sequence are in [Private parties](PRIVATE_PARTIES.md). The next work is
+an actual group trial, smoother remote movement and a consent-based voice pilot.
+
+Implementation references include MDN on [stereo panning](https://developer.mozilla.org/en-US/docs/Web/API/StereoPannerNode)
+and [smooth gain changes](https://developer.mozilla.org/en-US/docs/Web/API/AudioParam/setTargetAtTime).
+For the proposed voice work see [LiveKit track subscriptions](https://docs.livekit.io/home/client/tracks/subscribe/).
+
+## Original assessment · 1 December 2026
 
 What works: one coherent painted salon (teak, rugs, brass, jewel cushions), cheap baked
 shadows and lamp glows, a frame-rate governor, decluttered name tags, a mini map, magnetic
@@ -147,8 +180,7 @@ celebration into a fade; screen readers hear the countdown, "your turn" and the 
 - **Party nights**: a weekly night with seasonal decor and a free souvenir frame for who came
   (earned by showing up, never sold).
 - **Voice by distance** (phase 4), push-to-talk, after groups feel right.
-- **More rooms** (courtyard, rooftop) only once one room is regularly busy; until then a
-  smaller, livelier room beats a bigger one.
+- **More rooms** moved forward in the 12 December brief. Track occupancy before adding further spaces.
 
 ## Who does what
 

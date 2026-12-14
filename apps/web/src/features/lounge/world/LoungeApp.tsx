@@ -23,11 +23,11 @@ import { loungeApi } from './lounge-api';
 import { games as catalogue } from '@games/api-client/catalog';
 import { Avatar, Button, Modal } from '@games/ui';
 import { api } from '@/lib/session';
-import { RoomDialog } from '@/shared/RoomDialog';
 import { roomInvite } from '@/shared/room-invite';
 import { gamePath, roomPath } from '@/shared/game-paths';
 import { loungeAccess } from '@/shared/lounge-access';
 import { keys } from '@/shared/query-keys';
+import { RoomDialog } from '@/shared/RoomDialog';
 import { useMediaQuery } from '@/shared/use-media-query';
 import { GameLibrary } from '../GameLibrary';
 import {
@@ -70,14 +70,19 @@ import { PhotoDialog, PhotoListLine, PhotoStatus, usePhotoBooth, type SentMessag
 import { createOverlayRegistry, WorldOverlay } from './overlay';
 import { BanDialog, BlockedPeople, GuestbookSection, LeaveGuestbookDialog, ModerationSection, Panel, PersonPanel, ReportDialog, SettingsDialog, StartTableDialog, TablePanel, WhosHerePanel, type HerePerson, type PanelPerson } from './panels';
 import type { SceneHandle, ScenePick } from './SalonScene';
+import { loungePath, type Destination } from '@/shared/lounge-path';
+import { nearbyMix } from './model/destination-audio';
+import { createDestinationAudio } from './destination-audio';
+import { besideLandmark, layoutFor, nearLandmark, places } from './model/destinations';
+import { Spaces, SpaceTools } from './Spaces';
 import './lounge-world.css';
 
 const SalonScene = lazy(() => import('./SalonScene'));
-const ZONE = 'salon';
+
 
 /** The guestbook's cache: one entry per reader's day; without a day, all of them. */
-function guestbookKey(day?: string) {
-  return day ? ['lounge', 'guestbook', ZONE, day] : ['lounge', 'guestbook', ZONE];
+function guestbookKey(zone: string, day?: string) {
+  return day ? ['lounge', 'guestbook', zone, day] : ['lounge', 'guestbook', zone];
 }
 
 /**
@@ -85,6 +90,7 @@ function guestbookKey(day?: string) {
  * opens, for this device's day as it is then.
  */
 function GuestbookHere({
+  zone,
   live,
   state,
   emphasis,
@@ -93,6 +99,7 @@ function GuestbookHere({
   onSign,
   onRemove,
 }: {
+  zone: string;
   live: boolean;
   state: { pending: boolean; error: string | null };
   emphasis?: 'primary' | 'secondary';
@@ -103,8 +110,8 @@ function GuestbookHere({
 }) {
   const [day] = useState(() => localDay());
   const book = useQuery({
-    queryKey: guestbookKey(day),
-    queryFn: () => loungeApi.guestbook(ZONE, day),
+    queryKey: guestbookKey(zone, day),
+    queryFn: () => loungeApi.guestbook(zone, day),
     enabled: live,
     staleTime: 0,
   });
@@ -174,6 +181,7 @@ function startChoices(ids: readonly string[]) {
 }
 
 interface Snapshot {
+  landmark: string;
   people: Person[];
   nearSpot: string | null;
   nearPerson: string | null;
@@ -186,6 +194,7 @@ interface Snapshot {
 function snapshot(world: LoungeWorld): Snapshot {
   const now = performance.now();
   return {
+    landmark: world.landmarkActive(now) ? world.landmarkLine : '',
     people: world.people(now),
     nearSpot: nearestSpot(world.zone, world.position, 4.2)?.id ?? null,
     nearPerson: world.nearestPerson(now)?.id ?? null,
@@ -202,12 +211,17 @@ function snapshot(world: LoungeWorld): Snapshot {
  * magnetic seats, chat bubbles within earshot, mute, block, report and moderation, and a list
  * view with the same actions. See docs/LOUNGE.md.
  */
-export default function LoungeApp({ demo = 0 }: { demo?: number }) {
+export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?: number }) {
+  const place = places[zone];
+  const salon = zone === 'salon';
+  const [exploring, setExploring] = useState(false);
+  const [hostingParty, setHostingParty] = useState(false);
+  const [acting, setActing] = useState(false);
   const cache = useQueryClient();
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   // The stay in the salon outlives this page (a game joined from a table keeps you here).
-  const [dock] = useState(() => openDock(ZONE, () => new LoungeWorld(undefined, { demo })));
+  const [dock] = useState(() => openDock(zone, () => new LoungeWorld(layoutFor(zone), { demo })));
   const world = dock.world;
   // What you hold from the tray (B7); the world sends it with your presence.
   const [held, setHeld] = useState<Drink | null>(() => world.held);
@@ -215,7 +229,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   const [registry] = useState(createOverlayRegistry);
   const [canMap] = useState(() => params.get('webgl') !== '0' && webglAvailable());
   const [view, setView] = useState<'map' | 'list'>(canMap && params.get('view') !== 'list' ? 'map' : 'list');
-  const [notice, setNotice] = useState<string | null>(canMap ? null : 'This device can’t draw the map, so the salon is shown as a list.');
+  const [notice, setNotice] = useState<string | null>(canMap ? null : 'This device can’t draw the map, so the lounge is shown as a list.');
   const [state, setState] = useState(() => snapshot(world));
   const [version, setVersion] = useState(0);
   const [status, setStatus] = useState<SessionStatus>(dock.state.status);
@@ -233,8 +247,8 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   // signed today; the doorway and the list read it again when they open (`GuestbookHere`).
   const [today] = useState(() => localDay());
   const guestbookNow = useQuery({
-    queryKey: guestbookKey(today),
-    queryFn: () => loungeApi.guestbook(ZONE, today),
+    queryKey: guestbookKey(zone, today),
+    queryFn: () => loungeApi.guestbook(zone, today),
     enabled: status === 'live',
     staleTime: 30_000,
   });
@@ -244,11 +258,18 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   // The day the leave offer opened on (null: not offered).
   const [leaving, setLeaving] = useState<string | null>(null);
   // The zone's tables and games come with the zone list the entry page already read.
-  const zoneInfo = useQuery({
+  const directory = useQuery({
     queryKey: keys.loungeZones,
     queryFn: async () => (await loungeAccess()).loungeZones(),
     staleTime: 60_000,
-  }).data?.find((entry) => entry.id === ZONE);
+    refetchInterval: exploring ? 15000 : false,
+  });
+  const zoneInfo = directory.data?.find((entry) => entry.id === zone);
+  function explore() {
+    setExploring(true);
+    setSelection(null);
+    void directory.refetch();
+  }
   const [startAt, setStartAt] = useState<string | null>(null);
   const [startState, setStartState] = useState<{ pending: boolean; error: string | null }>({ pending: false, error: null });
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -333,6 +354,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   // The fire's crackle (B5): only while sounds are on and you are in the salon, as loud as you
   // are close to the hearth (`model/fireside.ts`); silent when the tab is hidden, stopped on leaving.
   useEffect(() => {
+    if (!salon) return;
     if (!soundOn || status !== 'live') {
       setFireLevel(0);
       return;
@@ -350,7 +372,25 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
       window.clearInterval(timer);
       setFireLevel(0);
     };
-  }, [soundOn, status, world]);
+  }, [salon, soundOn, status, world]);
+  useEffect(() => {
+    if (salon || !soundOn || status !== 'live') return;
+    const audio = createDestinationAudio(zone);
+    let heard = world.landmarkAt;
+    const listen = () => {
+      audio.update(world.position, yaw.current);
+      if (world.landmarkAt !== heard) {
+        heard = world.landmarkAt;
+        audio.accent();
+      }
+    };
+    listen();
+    const timer = window.setInterval(listen, 120);
+    return () => {
+      window.clearInterval(timer);
+      audio.dispose();
+    };
+  }, [salon, soundOn, status, world, zone]);
   useEffect(() => {
     settingsRef.current = settings;
     selectionRef.current.id = selection?.kind === 'person' ? selection.id : null;
@@ -371,6 +411,8 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     void api.me().then((me) => setAnonymous(me.anonymous)).catch(() => undefined);
     return () => {
       stop();
+      const debug = window as unknown as { __lounge?: { world?: LoungeWorld } };
+      if (debug.__lounge?.world === world) delete debug.__lounge;
       session.current = null;
     };
   }, [dock, world]);
@@ -408,6 +450,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
       const next = snapshot(world);
       setState((previous) =>
         world.version === seen &&
+        previous.landmark === next.landmark &&
         previous.nearSpot === next.nearSpot &&
         previous.nearPerson === next.nearPerson &&
         previous.seated === next.seated &&
@@ -421,6 +464,13 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
       }
     }, 500);
     return () => window.clearInterval(timer);
+  }, [world]);
+
+  const playNearby = useCallback((cue: 'clink' | 'roll' | 'flip' | 'draw', who: string) => {
+    if (document.hidden || world.blocked.has(who) || world.muted.has(who)) return;
+    if (who === world.selfId) return playSound(cue);
+    const speaker = world.peers.get(who)?.track.sample(performance.now());
+    if (speaker && world.shown(who)) playSound(cue, nearbyMix(world.position, speaker, yaw.current));
   }, [world]);
 
   // Someone near raised a glass: offer a clink until the moment passes.
@@ -439,10 +489,10 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
       const name = world.server.get(answer.id)?.name;
       if (name) {
         setClinked(name);
-        playSound('clink');
+        playNearby('clink', answer.id);
       }
     }
-  }, [version, world]);
+  }, [version, world, playNearby]);
   useEffect(() => {
     if (!clinked) return;
     const timer = window.setTimeout(() => setClinked(null), 3000);
@@ -482,6 +532,27 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     const timer = window.setTimeout(() => setDuelNote(null), 5000);
     return () => window.clearTimeout(timer);
   }, [duelNote]);
+  /** Say something nearby: typed words, a quick line or an emote (`/wave`): the server's copy, or null. */
+  const say = useCallback(async (body: string): Promise<SentMessage | null> => {
+    if (!body || !session.current) return null;
+    setChatError(null);
+    // An emote is a fixed word, so it shows over you on the tap, before the server answers;
+    // a toy shows its "rolls a die…" at once and the server's result when it lands.
+    const emote = emoteOf(body);
+    const toy = emote ? null : toyCommand(body);
+    if (emote) world.said(emote.token, performance.now());
+    else if (toy) world.pending(toyPendingText(toy), performance.now());
+    try {
+      const message = await session.current.say(body);
+      if (!emote) world.said(message.body, performance.now());
+      return message;
+    } catch (error) {
+      if (emote || toy) world.unsay();
+      setChatError(error instanceof Error ? error.message : 'That didn’t send. Try again.');
+      return null;
+    }
+  }, [world]);
+
   // The photo booth (B9): a photo near you to get in, the one you are in, and its picture.
   const photo = usePhotoBooth(world, say, reducedMotion);
 
@@ -495,6 +566,14 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   // A toy's result lands near you (yours or someone's within earshot): its sound plays as the
   // result pops in, once per toy.
   const toysHeard = useRef(new Set<string>());
+  const toyTimers = useRef(new Set<number>());
+  useEffect(() => {
+    const timers = toyTimers.current;
+    return () => {
+      for (const timer of timers) window.clearTimeout(timer);
+      timers.clear();
+    };
+  }, []);
   useEffect(() => {
     for (const [id, bubble] of world.bubbles) {
       if (!bubble.toy) continue;
@@ -502,9 +581,13 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
       if (toysHeard.current.has(key)) continue;
       toysHeard.current.add(key);
       const kind = bubble.toy.kind;
-      window.setTimeout(() => playSound(kind), Math.max(0, bubble.at + TOY_REVEAL_MS - performance.now()));
+      const timer = window.setTimeout(() => {
+        toyTimers.current.delete(timer);
+        playNearby(kind, id);
+      }, Math.max(0, bubble.at + TOY_REVEAL_MS - performance.now()));
+      toyTimers.current.add(timer);
     }
-  }, [version, world]);
+  }, [version, world, playNearby]);
   const arrival = arrivals[0] ?? null;
   useEffect(() => {
     if (!arrival) return;
@@ -587,10 +670,10 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   const announceZoom = useCallback(() => {
     const next = levelOf(zoom.current);
     setLevel((previous) => {
-      if (previous !== next) setToast(levelWords[next]);
+      if (previous !== next) setToast(!salon && next === 'far' ? 'Zoomed out: whole space' : levelWords[next]);
       return next;
     });
-  }, []);
+  }, [salon]);
   useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(null), 1500);
@@ -684,12 +767,41 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
       selectedId: selectionRef.current.id,
       hoverId: selectionRef.current.hover,
       guestbookLit: guestbookLitRef.current,
+      landmarkActive: world.landmarkActive(now),
       path: world.path,
     });
   }, [world, reducedMotion]);
 
+  const visitLandmark = useCallback(() => {
+    setExploring(false);
+    setSelection(null);
+    if (salon) world.walkTo(world.zone.anchors.find((anchor) => anchor.kind === 'hearth')!, reducedMotion || view === 'list');
+    else if (!nearLandmark(world.position)) world.walkTo(besideLandmark(world.position), reducedMotion || view === 'list');
+  }, [world, reducedMotion, salon, view]);
+
+
+  const act = useCallback(async () => {
+    if (acting || status !== 'live' || !nearLandmark(world.position)) return;
+    setActing(true);
+    try {
+      await say(place.token);
+    } finally {
+      setActing(false);
+    }
+  }, [acting, status, world, place.token, say]);
+  const openLandmark = useCallback(() => {
+      if (nearLandmark(world.position)) {
+        setSelection(null);
+        void act();
+      } else visitLandmark();
+  }, [act, visitLandmark, world]);
+
   const onPick = useCallback(
     (pick: ScenePick) => {
+      if (pick.kind === 'landmark') {
+        openLandmark();
+        return;
+      }
       if (pick.kind === 'floor') {
         setSelection(null);
         world.walkTo(pick.point, reducedMotion);
@@ -712,38 +824,17 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
       }
       setSelection(pick.kind === 'portal' ? { kind: 'portal' } : { kind: 'person', id: pick.id });
     },
-    [world, reducedMotion],
+    [world, reducedMotion, openLandmark],
   );
   const onSlow = useCallback(() => {
     if (params.get('fallback') === 'off') return;
-    setNotice('The map was running slowly on this device, so the salon is shown as a list.');
+    setNotice('The map was running slowly on this device, so the lounge is shown as a list.');
     setView('list');
   }, [params]);
   const onJoystick = useCallback((next: typeof joystick) => setJoystick(next), []);
   const onReady = useCallback((handle: SceneHandle | null) => {
     scene.current = handle;
   }, []);
-
-  /** Say something nearby: typed words, a quick line or an emote (`/wave`): the server's copy, or null. */
-  async function say(body: string): Promise<SentMessage | null> {
-    if (!body || !session.current) return null;
-    setChatError(null);
-    // An emote is a fixed word, so it shows over you on the tap, before the server answers;
-    // a toy shows its "rolls a die…" at once and the server's result when it lands.
-    const emote = emoteOf(body);
-    const toy = emote ? null : toyCommand(body);
-    if (emote) world.said(emote.token, performance.now());
-    else if (toy) world.pending(toyPendingText(toy), performance.now());
-    try {
-      const message = await session.current.say(body);
-      if (!emote) world.said(message.body, performance.now());
-      return message;
-    } catch (error) {
-      if (emote || toy) world.unsay();
-      setChatError(error instanceof Error ? error.message : 'That didn’t send. Try again.');
-      return null;
-    }
-  }
 
   async function submitChat(event: FormEvent) {
     event.preventDefault();
@@ -777,7 +868,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     if (!me) return;
     setStartState({ pending: true, error: null });
     try {
-      const started = await loungeApi.startTable(ZONE, spot, { gameId, capacity: seats, name: me.name, avatar: me.avatar });
+      const started = await loungeApi.startTable(zone, spot, { gameId, capacity: seats, name: me.name, avatar: me.avatar });
       setStartAt(null);
       dock.gameCode = started.room.code;
       router.push(roomPath(started.room));
@@ -791,8 +882,8 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   async function signGuestbook(body: string, day: string): Promise<boolean> {
     setBookState({ pending: true, error: null });
     try {
-      await loungeApi.sign(ZONE, body, day);
-      await cache.invalidateQueries({ queryKey: guestbookKey() });
+      await loungeApi.sign(zone, body, day);
+      await cache.invalidateQueries({ queryKey: guestbookKey(zone) });
       setBookState({ pending: false, error: null });
       return true;
     } catch (error) {
@@ -804,8 +895,8 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   async function removeLine(id: string) {
     setBookState({ pending: true, error: null });
     try {
-      await loungeApi.unsign(ZONE, id);
-      await cache.invalidateQueries({ queryKey: guestbookKey() });
+      await loungeApi.unsign(zone, id);
+      await cache.invalidateQueries({ queryKey: guestbookKey(zone) });
       setBookState({ pending: false, error: null });
     } catch (error) {
       setBookState({ pending: false, error: error instanceof Error ? error.message : 'That line wasn’t removed. Try again.' });
@@ -819,7 +910,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   }
 
   async function sendReport(id: string, reason: Parameters<typeof loungeApi.report>[0]['reason'], note: string) {
-    const built = reportRequest({ reason, note }, id, { zone: ZONE }, world.heard);
+    const built = reportRequest({ reason, note }, id, { zone }, world.heard);
     if ('error' in built) {
       setReportState({ pending: false, error: built.error ?? null, sent: false });
       return;
@@ -836,7 +927,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   async function removeFromZone(id: string) {
     setPending(true);
     try {
-      await loungeApi.kickFromZone(ZONE, id);
+      await loungeApi.kickFromZone(zone, id);
       world.forget(id);
       setSelection(null);
     } finally {
@@ -847,7 +938,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   async function ban(id: string, choice: Parameters<typeof banMinutes>[0], reason: string) {
     setBanState({ pending: true, error: null });
     try {
-      await loungeApi.banFromZone(ZONE, id, banMinutes(choice), reason || undefined);
+      await loungeApi.banFromZone(zone, id, banMinutes(choice), reason || undefined);
       world.forget(id);
       setBanFor(null);
       setSelection(null);
@@ -869,7 +960,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     }
     if (!moderator) return;
     try {
-      const [bans, reports] = await Promise.all([loungeApi.zoneBans(ZONE), loungeApi.reports()]);
+      const [bans, reports] = await Promise.all([loungeApi.zoneBans(zone), loungeApi.reports()]);
       setLists((current) => ({ ...current, bans, reports }));
     } catch (error) {
       setLists((current) => ({ ...current, moderationError: failed(error) }));
@@ -892,8 +983,8 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   async function liftBan(id: string) {
     setLists((current) => ({ ...current, pending: id }));
     try {
-      await loungeApi.liftZoneBan(ZONE, id);
-      const bans = await loungeApi.zoneBans(ZONE);
+      await loungeApi.liftZoneBan(zone, id);
+      const bans = await loungeApi.zoneBans(zone);
       setLists((current) => ({ ...current, bans, pending: null }));
     } catch (error) {
       setLists((current) => ({ ...current, moderationError: failed(error), pending: null }));
@@ -1013,7 +1104,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   const join = (room: ListedRoom | null) => {
     if (room && !joining) void joinTable(room.code);
   };
-  type ChipAction = 'join-seated' | 'join-near' | 'stand' | 'sit' | 'say-hi' | 'wave' | 'view' | 'take-table' | 'start' | 'sign-in' | 'watch' | 'game' | 'quick-seat' | 'clink' | 'duel' | 'photo';
+  type ChipAction = 'landmark' | 'tarot' | 'join-seated' | 'join-near' | 'stand' | 'sit' | 'say-hi' | 'wave' | 'view' | 'take-table' | 'start' | 'sign-in' | 'watch' | 'game' | 'quick-seat' | 'clink' | 'duel' | 'photo';
   // The game you went to from here: its own table offers it back instead of "Join".
   const yourGame = dock.game;
   const yourTable = (room: ListedRoom | null) => Boolean(room && yourGame && room.code === dock.gameCode);
@@ -1075,6 +1166,15 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
           .sort((a, b) => Math.hypot(a.x - world.position.x, a.z - world.position.z) - Math.hypot(b.x - world.position.x, b.z - world.position.z))[0] ?? null)
       : null;
   if (freeTable) chips.push({ label: 'Take a table', action: 'take-table', primary: true });
+  const byLandmark = !salon && !state.seated && nearLandmark(state.self);
+  if (!selection && !state.seated && !salon && chips.length < 4) {
+    const first = byLandmark && !chips.some((chip) => chip.primary && chip.action !== 'take-table');
+    if (first) for (const chip of chips) chip.primary = false;
+    const option: Chip = { label: byLandmark ? place.act : place.walk, action: 'landmark', primary: first };
+    if (first) chips.unshift(option);
+    else chips.push(option);
+    if (zone === 'stars' && byLandmark && chips.length < 4) chips.push({ label: 'Private Tarot', action: 'tarot' });
+  }
   // A toast near you: clinking back comes first while it lasts.
   const clinkPerson = clink && !selection ? panelPerson(clink.id) : null;
   if (clinkPerson) {
@@ -1098,15 +1198,17 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
     chips.unshift({ label: `Get in ${photoHost}’s photo`, action: 'photo', primary: true });
   }
   function runChip(action: ChipAction) {
-    if (action === 'join-seated') join(seatedRoom);
+    if (action === 'landmark') openLandmark();
+    else if (action === 'tarot') router.push(gamePath('tarot'));
+    else if (action === 'join-seated') join(seatedRoom);
     else if (action === 'join-near') join(nearRoom);
     else if (action === 'stand') world.standUp();
     else if (action === 'game' && yourGame) router.push(yourGame);
     else if (action === 'start' && emptySpot) {
       setStartState({ pending: false, error: null });
       setStartAt(emptySpot);
-    } else if (action === 'sign-in') router.push(`/sign-in?next=${encodeURIComponent('/lounge')}`);
-    else if (action === 'watch' && (state.nearSpot ?? state.seatedSpot)) router.push(`/lounge/watch/${state.nearSpot ?? state.seatedSpot}`);
+    } else if (action === 'sign-in') router.push(`/sign-in?next=${encodeURIComponent(loungePath(zone))}`);
+    else if (action === 'watch' && (state.nearSpot ?? state.seatedSpot)) router.push(loungePath(zone, (state.nearSpot ?? state.seatedSpot)!));
     else if (action === 'sit' && state.nearSpot) world.approach(state.nearSpot, reducedMotion);
     else if (action === 'quick-seat' && quick) world.approach(quick.spot, reducedMotion);
     else if (action === 'say-hi') sayHi();
@@ -1126,9 +1228,12 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
   }
 
   const here = visible.length + 1;
+  const tools = <SpaceTools open={explore} sound={soundOn} />;
+  const free = tables.find((table) => !table.room);
+  const title = salon ? 'the salon' : place.name;
 
   if (needsName)
-    return <NamePrompt onDone={() => window.location.reload()} />;
+    return <NamePrompt title={title} onDone={() => window.location.reload()} />;
 
   return (
     <div className="lounge-world" data-view={view} data-level={level} data-reduced={reducedMotion || undefined}>
@@ -1145,7 +1250,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
             // Leaving offers the guestbook once a day, unless you signed today; never more.
             const day = localDay();
             const storage = deviceStorage();
-            if (status === 'live' && !cache.getQueryData<Guestbook>(guestbookKey(day))?.own && !offeredToday(storage, day)) {
+            if (status === 'live' && !cache.getQueryData<Guestbook>(guestbookKey(zone, day))?.own && !offeredToday(storage, day)) {
               event.preventDefault();
               markOffered(storage, day);
               setBookState({ pending: false, error: null });
@@ -1159,7 +1264,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
           <span className="lounge-back-text">Games</span>
         </Link>
         <div className="lounge-title">
-          <h1>Persian salon</h1>
+          <h1>{place.name}</h1>
           <p>
             <button
               type="button"
@@ -1209,7 +1314,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
 
       {ended ? (
         <main className="lounge-ended">
-          <h2>You’ve left the salon</h2>
+          <h2>You’ve left {title}</h2>
           <p role="alert">{ended}</p>
           <Link className="button button--primary button--md" href="/">
             Back to games
@@ -1223,7 +1328,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
           tabIndex={0}
           role="application"
           aria-roledescription="map"
-          aria-label="Salon map. Arrow keys or W A S D walk; Enter opens the table you are next to; plus and minus zoom, 0 fits the view."
+          aria-label={`${salon ? 'Salon' : place.name} map. Arrow keys or W A S D walk; Enter opens the table you are next to; plus and minus zoom, 0 fits the view.`}
           aria-describedby="lounge-zoom-level"
           onKeyDown={(event) => {
             if (event.key === 'Enter' && state.nearSpot && world.roomAt(state.nearSpot)) setSelection({ kind: 'table', spot: state.nearSpot });
@@ -1249,6 +1354,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
           </Suspense>
           <WorldOverlay registry={registry} people={overlayPeople} tables={overlayTables} />
           <div className="lounge-vignette" aria-hidden="true" />
+          {tools}
           {level !== 'far' ? (
             <div ref={minimapRef} className="lounge-minimap-slot">
               <Minimap
@@ -1283,7 +1389,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
             </button>
           </div>
           <p id="lounge-zoom-level" className="sr-only" role="status" aria-live="polite">
-            {levelWords[level]}
+            {!salon && level === 'far' ? 'Zoomed out: whole space' : levelWords[level]}
           </p>
           {photo.mine || photo.developing ? (
             <PhotoStatus booth={photo} />
@@ -1331,7 +1437,24 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
           ) : null}
         </div>
       ) : (
-        <main className="lounge-list" aria-label="Persian salon as a list">
+        <main className="lounge-list" aria-label={`${place.name} as a list`}>
+          {tools}
+          <div className="space-visits">
+            {!salon ? (
+              <Button variant="secondary" pending={acting} onClick={openLandmark}>
+                {byLandmark ? place.act : place.walk}
+              </Button>
+            ) : null}
+            {zone === 'stars' ? <Link className="button button--ghost button--md" href={gamePath('tarot')}>Private Tarot</Link> : null}
+            {free && status === 'live' ? (
+              anonymous ? <Link className="button button--secondary button--md" href={`/sign-in?next=${encodeURIComponent(loungePath(zone))}`}>Sign in to host a game</Link> :
+              <Button variant="secondary" onClick={() => {
+                setStartState({ pending: false, error: null });
+                setStartAt(free.spot);
+              }}>Start a game here</Button>
+            ) : null}
+            {!salon ? <span role="status">{state.landmark}</span> : null}
+          </div>
           <PhotoListLine booth={photo} />
           {notice ? (
             <p className="lounge-notice" role="status">
@@ -1422,7 +1545,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
               ))}
             </ul>
           </section>
-          <GuestbookHere live={status === 'live'} state={bookState} emphasis="secondary" level={2} onSign={signGuestbook} onRemove={(id) => void removeLine(id)} />
+          <GuestbookHere zone={zone} live={status === 'live'} state={bookState} emphasis="secondary" level={2} onSign={signGuestbook} onRemove={(id) => void removeLine(id)} />
         </main>
       )}
 
@@ -1435,7 +1558,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
               onClose={() => setSelection(null)}
               onJoin={() => void joinTable(selectedTable.code)}
               onSit={() => world.approach(selection.spot, reducedMotion)}
-              watchHref={selectedTable.status === 'playing' && selectedTable.watchable !== false ? `/lounge/watch/${selection.spot}` : null}
+              watchHref={selectedTable.status === 'playing' && selectedTable.watchable !== false ? loungePath(zone, selection.spot) : null}
             />
           ) : null}
           {selectedPerson ? (
@@ -1464,7 +1587,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
             />
           ) : null}
           {selection?.kind === 'here' ? (
-            <WhosHerePanel
+            <WhosHerePanel salon={salon}
               people={herePeople()}
               waved={waved}
               onClose={() => setSelection(null)}
@@ -1486,8 +1609,8 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
                   Close
                 </Button>
               </div>
-              <p className="lounge-panel-meta">{world.zone.portal.label}.</p>
-              <GuestbookHere live={status === 'live'} state={bookState} onSign={signGuestbook} onRemove={(id) => void removeLine(id)} />
+              <Button variant="secondary" onClick={explore} aria-haspopup="dialog">{world.zone.portal.label}</Button>
+              <GuestbookHere zone={zone} live={status === 'live'} state={bookState} onSign={signGuestbook} onRemove={(id) => void removeLine(id)} />
             </section>
           ) : null}
           {selection?.kind === 'guestbook' ? (
@@ -1500,7 +1623,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
               titleId="lounge-guestbook-title"
               onClose={() => setSelection(null)}
             >
-              <GuestbookHere live={status === 'live'} state={bookState} heading={false} onSign={signGuestbook} onRemove={(id) => void removeLine(id)} />
+              <GuestbookHere zone={zone} live={status === 'live'} state={bookState} heading={false} onSign={signGuestbook} onRemove={(id) => void removeLine(id)} />
             </Panel>
           ) : null}
           {chips.length && view === 'map' && !tray ? (
@@ -1511,7 +1634,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
                   variant={chip.primary ? 'primary' : 'secondary'}
                   aria-pressed={chip.pressed}
                   aria-label={chip.hint}
-                  pending={joining && (chip.action === 'join-seated' || chip.action === 'join-near')}
+                  pending={chip.action === 'landmark' ? acting : joining && (chip.action === 'join-seated' || chip.action === 'join-near')}
                   onClick={() => runChip(chip.action)}
                 >
                   {chip.label}
@@ -1630,6 +1753,11 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
       )}
 
       <PhotoDialog booth={photo} />
+      {hostingParty ? (
+        <RoomDialog open friendsOnly partyZone={zone} onOpenChange={setHostingParty}
+          gameId={{salon:'uno', terrace:'would-you-rather', garden:'four-in-a-row', reef:'gem-market', stars:'quiz-night'}[zone]} />
+      ) : null}
+      {exploring ? <Spaces current={zone} host={anonymous ? null : () => { setExploring(false); setHostingParty(true); }} zones={directory.data ?? []} list={view === 'list'} close={() => setExploring(false)} visit={visitLandmark} game={Boolean(dock.game)} /> : null}
       <Modal open={quickJoin} onOpenChange={setQuickJoin} title="Quick join" wide>
         <GameLibrary />
       </Modal>
@@ -1714,7 +1842,7 @@ export default function LoungeApp({ demo = 0 }: { demo?: number }) {
 }
 
 /** Entering needs a display name (as at any table); guests choose one here. */
-function NamePrompt({ onDone }: { onDone: () => void }) {
+function NamePrompt({ title, onDone }: { title: string; onDone: () => void }) {
   // The card arrives with a name already in it, so nobody faces an empty box; change it or
   // ask for another. (The lounge only ever renders in the browser, so one pick is enough.)
   const [name, setName] = useState(() => funName(Math.random(), Math.random()));
@@ -1722,7 +1850,7 @@ function NamePrompt({ onDone }: { onDone: () => void }) {
   const [pending, setPending] = useState(false);
   return (
     <main className="lounge-ended lounge-welcome">
-      <h1>Welcome to the salon</h1>
+      <h1>Welcome to {title}</h1>
       <p>People near you see your name above your circle. Here’s one to start with; change it if you like.</p>
       <form
         className="lounge-name-form"
@@ -1754,7 +1882,7 @@ function NamePrompt({ onDone }: { onDone: () => void }) {
           </p>
         ) : null}
         <Button type="submit" pending={pending} disabled={!name.trim()}>
-          Enter the salon
+          Enter {title}
         </Button>
       </form>
     </main>

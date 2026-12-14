@@ -9,12 +9,14 @@
  * - the lounge's textures in `apps/web/public/lounge` are at most 1 MB delivered.
  *
  * Usage: node scripts/check_lounge_budget.mjs [--update]  (--update rewrites the baseline from
- * the current build; do that only for an intended change, and say so in progress.txt).
+ * the current Turbopack build; do that only for an intended change, and say so in progress.txt).
+ * Webpack emits different chunks. Estimate its route loads for diagnosis only, never write
+ * its sizes into the Turbopack baseline, and return 2 if the standard comparison is pending.
  */
 import { readFileSync, readdirSync, statSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const next = path.join(root, 'apps/web/.next');
@@ -28,18 +30,19 @@ const TEXTURE_LIMIT = 1024 * 1024;
  * switch; the host's people tools load on demand). Anything more is real growth and fails.
  */
 const ALLOWANCE = { default: 2048 };
-// Text only lounge-specific code contains: the scene, the lounge UI, three.js's renderer.
-const MARKERS = ['lounge-canvas', 'Setting out the cushions', 'WebGLRenderer', 'Persian salon as a list'];
+// The public lounge, its renderer and the private party's lazy controls.
+const MARKERS = [
+  'lounge-canvas', 'Setting out the cushions', 'WebGLRenderer', 'Persian salon as a list',
+  'Private house party', 'Conversation circle', 'Join circle voice', 'Dance together', 'Game tables',
+];
 
-if (!existsSync(path.join(next, 'build-manifest.json'))) {
-  console.error('No production build in apps/web/.next; run `pnpm build` first.');
-  process.exit(1);
+export function loungeMarker(body) {
+  return MARKERS.find((marker) => body.includes(marker));
 }
+
 const gzip = (file) => gzipSync(readFileSync(path.join(next, file))).length;
 const text = (file) => readFileSync(path.join(next, file), 'utf8');
 const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
-
-const rootFiles = JSON.parse(text('build-manifest.json')).rootMainFiles ?? [];
 
 function manifests(dir, found = []) {
   for (const entry of readdirSync(dir)) {
@@ -50,84 +53,155 @@ function manifests(dir, found = []) {
   return found;
 }
 
-/** Each app route and the JavaScript files its first load needs. */
-const routes = new Map();
-for (const file of manifests(path.join(next, 'server/app'))) {
-  const source = readFileSync(file, 'utf8');
-  const json = JSON.parse(source.slice(source.indexOf('= {') + 2, source.lastIndexOf('}') + 1));
-  const route = '/' + path.relative(path.join(next, 'server/app'), path.dirname(file)).split(path.sep).join('/');
-  const entries = json.entryJSFiles ?? {};
+export function webpackBuild(rootFiles, update) {
+  if (!Array.isArray(rootFiles) || !rootFiles.length) throw new Error('Missing build entry chunks.');
+  const webpack = rootFiles.some((name) => name.startsWith('static/chunks/webpack-'));
+  if (webpack && update) throw new Error('Cannot update the Turbopack baseline from Webpack.');
+  return webpack;
+}
+
+// Webpack lists alternating IDs and URL-encoded filenames by client module.
+// Groups can include parent pages. Count only this page and its ancestor
+// boundaries, including shared layout, error and not-found dependencies.
+function webpackFiles(manifest, route, files) {
+  const page = (route === '/' ? '' : route) + '/page';
+  let found = false;
+  for (const { chunks } of Object.values(manifest.clientModules)) {
+    if (!Array.isArray(chunks) || chunks.length % 2) {
+      throw new Error(`Unexpected Webpack chunk group for ${route}.`);
+    }
+    if (!chunks.length) continue;
+    const group = chunks.filter((_, i) => i % 2).map(decodeURIComponent);
+    const entry = /^static\/chunks\/app(\/.*)-[0-9a-f]+\.js$/.exec(group.at(-1))?.[1];
+    if (!entry) throw new Error(`Unrecognized Webpack page group for ${route}.`);
+    if (entry === page) found = true;
+    else {
+      const boundary = /^(.*)\/(layout|error|not-found)$/.exec(entry);
+      if (!boundary || !page.startsWith(boundary[1] + '/')) continue;
+    }
+    for (const name of group) files.add(name);
+  }
+  if (!found && route !== '/_global-error' && route !== '/_not-found') {
+    throw new Error(`No Webpack page entry for ${route}.`);
+  }
+}
+
+export function firstLoadFiles(source, route, rootFiles, webpack) {
+  // Extract the JSON assignment without running build output as JavaScript.
+  const match = /globalThis\.__RSC_MANIFEST\["[^"]+"\]\s*=\s*/.exec(source);
+  if (!match) throw new Error(`Missing client reference manifest for ${route}.`);
+  const manifest = JSON.parse(source.slice(match.index + match[0].length).trim().replace(/;$/, ''));
   const files = new Set(rootFiles);
-  const own = route === '/' ? '' : route;
-  for (const [key, list] of Object.entries(entries)) {
-    const at = key.indexOf('/apps/web/src/app');
-    if (at < 0) continue;
-    const segment = key.slice(at + '/apps/web/src/app'.length);
-    // The route's page and every layout above it.
-    const layout = segment.endsWith('/layout') && own.startsWith(segment.slice(0, -'/layout'.length));
-    if (layout || segment === `${own}/page`) for (const item of list) files.add(item);
+  if (webpack) {
+    if (manifest.entryJSFiles) throw new Error(`Mixed bundler manifests for ${route}.`);
+    webpackFiles(manifest, route, files);
+  } else {
+    if (!manifest.entryJSFiles) throw new Error(`Missing Turbopack page entries for ${route}.`);
+    const own = route === '/' ? '' : route;
+    for (const [key, list] of Object.entries(manifest.entryJSFiles)) {
+      const at = key.indexOf('/apps/web/src/app');
+      if (at < 0) continue;
+      const segment = key.slice(at + '/apps/web/src/app'.length);
+      const layout = segment.endsWith('/layout') && own.startsWith(segment.slice(0, -'/layout'.length));
+      if (layout || segment === `${own}/page`) for (const item of list) files.add(item);
+    }
   }
-  routes.set(route.replace(/\/$/, '') || '/', [...files]);
-}
-
-const sizes = {};
-const failures = [];
-const loungeRoute = '/lounge';
-for (const [route, files] of [...routes].sort()) {
-  sizes[route] = files.reduce((sum, file) => sum + gzip(file), 0);
-  if (route === loungeRoute) continue;
-  for (const file of files) {
-    const body = text(file);
-    const hit = MARKERS.find((marker) => body.includes(marker));
-    if (hit) failures.push(`${route} loads lounge code on first load (${file} has "${hit}")`);
+  for (const name of files) {
+    if (!name.startsWith('static/chunks/') || !name.endsWith('.js') || path.posix.normalize(name) !== name || name.includes('\\')) {
+      throw new Error(`Invalid client chunk path for ${route}.`);
+    }
   }
+  return [...files];
 }
 
-// The lounge's own chunks: every static chunk with lounge or three.js code in it that no
-// route loads on first load (they arrive lazily on /lounge only).
-const firstLoad = new Set([...routes].filter(([route]) => route !== loungeRoute).flatMap(([, files]) => files));
-const chunksDir = path.join(next, 'static/chunks');
-let lounge = 0;
-const loungeFiles = [];
-for (const entry of readdirSync(chunksDir)) {
-  if (!entry.endsWith('.js')) continue;
-  const file = `static/chunks/${entry}`;
-  if (firstLoad.has(file)) continue;
-  if (!MARKERS.some((marker) => text(file).includes(marker))) continue;
-  const size = gzip(file);
-  lounge += size;
-  loungeFiles.push(`${entry} ${kb(size)}`);
-}
-if (!loungeFiles.length) failures.push('Found no lounge chunk: has /lounge moved or been renamed?');
-if (lounge > LOUNGE_LIMIT) failures.push(`The lounge's lazy JavaScript is ${kb(lounge)} gzip; the budget is ${kb(LOUNGE_LIMIT)}.`);
+function run() {
+  if (!existsSync(path.join(next, 'build-manifest.json'))) {
+    console.error('No production build in apps/web/.next; run `pnpm build` first.');
+    return 1;
+  }
 
-const textureDir = path.join(root, 'apps/web/public/lounge');
-const textures = (existsSync(textureDir) ? readdirSync(textureDir) : []).reduce((sum, entry) => sum + statSync(path.join(textureDir, entry)).size, 0);
-if (textures > TEXTURE_LIMIT) failures.push(`Lounge textures are ${kb(textures)}; the budget is ${kb(TEXTURE_LIMIT)}.`);
+  const rootFiles = JSON.parse(text('build-manifest.json')).rootMainFiles;
+  const update = process.argv.includes('--update');
+  const webpack = webpackBuild(rootFiles, update);
+  if (webpack) console.log('Webpack diagnostics only. The Turbopack growth comparison is pending.');
 
-if (process.argv.includes('--update')) {
-  const { [loungeRoute]: _ignored, ...others } = sizes;
-  writeFileSync(baselineFile, JSON.stringify({ note: 'First-load JavaScript per route, gzip bytes, from scripts/check_lounge_budget.mjs --update.', routes: others }, null, 2) + '\n');
-  console.log(`Baseline written for ${Object.keys(others).length} routes.`);
-}
-const baseline = existsSync(baselineFile) ? JSON.parse(readFileSync(baselineFile, 'utf8')).routes : {};
-for (const [route, size] of Object.entries(sizes)) {
-  if (route === loungeRoute || baseline[route] === undefined) continue;
-  const allowed = ALLOWANCE[route] ?? ALLOWANCE.default;
-  if (size - baseline[route] > allowed)
-    failures.push(`${route} first-load grew ${kb(size - baseline[route])} gzip over the baseline (allowed ${kb(allowed)}).`);
-}
+  const routes = new Map();
+  for (const file of manifests(path.join(next, 'server/app'))) {
+    const source = readFileSync(file, 'utf8');
+    const route = '/' + path.relative(path.join(next, 'server/app'), path.dirname(file)).split(path.sep).join('/');
+    routes.set(route, firstLoadFiles(source, route, rootFiles, webpack));
+  }
+  if (!routes.has('/lounge')) throw new Error('Missing /lounge manifest.');
 
-console.log(`Lounge lazy JavaScript: ${kb(lounge)} gzip (budget ${kb(LOUNGE_LIMIT)})`);
-for (const line of loungeFiles) console.log(`  ${line}`);
-console.log(`/lounge first load: ${kb(sizes[loungeRoute] ?? 0)} gzip`);
-for (const route of ['/', '/games/[gameId]/rooms/[id]', '/games/[gameId]']) {
-  if (sizes[route] !== undefined)
-    console.log(`${route} first load: ${kb(sizes[route])} gzip (baseline ${baseline[route] !== undefined ? kb(baseline[route]) : 'none'})`);
+  const sizes = {};
+  const failures = [];
+  const loungeRoute = '/lounge';
+  for (const [route, files] of [...routes].sort()) {
+    sizes[route] = files.reduce((sum, file) => sum + gzip(file), 0);
+    if (route === loungeRoute) continue;
+    for (const file of files) {
+      const body = text(file);
+      const hit = loungeMarker(body);
+      if (hit) failures.push(`${route} loads lounge code on first load (${file} has "${hit}")`);
+    }
+  }
+
+  // The lounge's own chunks: every static chunk with lounge or three.js code in it that no
+  // other route loads on first load. The two destinations share a single budget.
+  const firstLoad = new Set([...routes].filter(([route]) => route !== loungeRoute).flatMap(([, files]) => files));
+  const chunksDir = path.join(next, 'static/chunks');
+  let lounge = 0;
+  const loungeFiles = [];
+  for (const entry of readdirSync(chunksDir)) {
+    if (!entry.endsWith('.js')) continue;
+    const file = `static/chunks/${entry}`;
+    if (firstLoad.has(file)) continue;
+    if (!loungeMarker(text(file))) continue;
+    const size = gzip(file);
+    lounge += size;
+    loungeFiles.push(`${entry} ${kb(size)}`);
+  }
+  if (!loungeFiles.length) failures.push('Found no lounge chunk: has /lounge moved or been renamed?');
+  if (lounge > LOUNGE_LIMIT) failures.push(`The lounge's lazy JavaScript is ${kb(lounge)} gzip; the budget is ${kb(LOUNGE_LIMIT)}.`);
+
+  const textureDir = path.join(root, 'apps/web/public/lounge');
+  const textures = (existsSync(textureDir) ? readdirSync(textureDir) : []).reduce((sum, entry) => sum + statSync(path.join(textureDir, entry)).size, 0);
+  if (textures > TEXTURE_LIMIT) failures.push(`Lounge textures are ${kb(textures)}; the budget is ${kb(TEXTURE_LIMIT)}.`);
+
+  if (update) {
+    const { [loungeRoute]: _ignored, ...others } = sizes;
+    writeFileSync(baselineFile, JSON.stringify({ note: 'First-load JavaScript per route, gzip bytes, from scripts/check_lounge_budget.mjs --update.', routes: others }, null, 2) + '\n');
+    console.log(`Baseline written for ${Object.keys(others).length} routes.`);
+  }
+  const baseline = !webpack && existsSync(baselineFile) ? JSON.parse(readFileSync(baselineFile, 'utf8')).routes : {};
+  for (const [route, size] of Object.entries(sizes)) {
+    if (route === loungeRoute || baseline[route] === undefined) continue;
+    const allowed = ALLOWANCE[route] ?? ALLOWANCE.default;
+    if (size - baseline[route] > allowed)
+      failures.push(`${route} first-load grew ${kb(size - baseline[route])} gzip over the baseline (allowed ${kb(allowed)}).`);
+  }
+
+  console.log(`Lounge lazy JavaScript: ${kb(lounge)} gzip (budget ${kb(LOUNGE_LIMIT)})`);
+  for (const line of loungeFiles) console.log(`  ${line}`);
+  console.log(`/lounge first load: ${kb(sizes[loungeRoute])} gzip${webpack ? ' (estimate)' : ''}`);
+  for (const route of ['/', '/games/[gameId]/rooms/[id]', '/games/[gameId]', '/party/[id]']) {
+    if (sizes[route] === undefined) continue;
+    const prior = baseline[route] !== undefined ? kb(baseline[route]) : 'none';
+    const note = webpack ? 'estimate' : `baseline ${prior}`;
+    console.log(`${route} first load: ${kb(sizes[route])} gzip (${note})`);
+  }
+  console.log(`Lounge textures: ${kb(textures)} (budget ${kb(TEXTURE_LIMIT)})`);
+  if (failures.length) {
+    console.error(failures.join('\n'));
+    return 1;
+  }
+  if (webpack) {
+    console.error('Incomplete budget check. Run pnpm build with Turbopack for the route growth comparison.');
+    return 2;
+  }
+  console.log('Lounge budgets pass.');
+  return 0;
 }
-console.log(`Lounge textures: ${kb(textures)} (budget ${kb(TEXTURE_LIMIT)})`);
-if (failures.length) {
-  console.error(failures.join('\n'));
-  process.exit(1);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.exitCode = run();
 }
-console.log('Lounge budgets pass.');

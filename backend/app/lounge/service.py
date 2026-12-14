@@ -57,7 +57,16 @@ from app.lounge.schemas import (
 )
 from app.lounge.tables import assign_tables, holder
 from app.lounge.toys import toy_result
-from app.lounge.zones import ZONE_CAPACITY, ZONES, Zone, choose_instance, inbox, topic, zone_of
+from app.lounge.zones import (
+    ZONE_CAPACITY,
+    ZONES,
+    Zone,
+    choose_instance,
+    inbox,
+    is_listed,
+    topic,
+    zone_of,
+)
 from app.models import (
     LoungeBan,
     LoungeBlock,
@@ -74,6 +83,7 @@ from app.rooms.progress import worn_frame
 from app.rooms.schemas import CreateRoom, ProfileView, ScreenView
 from app.rooms.service import RoomService, spend_rate
 from app.rooms.views import screen_view
+from app.rooms.voice import revocations
 
 # A ticket lasts five minutes; a client renews every two while it stays, so one
 # missed renewal is survivable and a ban or kick bites within minutes at worst.
@@ -102,6 +112,7 @@ BANNED = "You can't enter this zone."
 NO_ZONE = "There is no lounge zone with that name."
 NO_PROFILE = "Choose a display name before entering the lounge."
 EXPIRED = "Your lounge pass has expired. Enter the zone again."
+MOVED = "You entered another lounge. Return here to rejoin."
 LINK_GOOGLE = "Link a Google account to do that."
 NOT_MODERATOR = "Only a lounge moderator can do that."
 REMOVED_EVENT = "member_removed"
@@ -137,9 +148,10 @@ def near_today(day: date | None, now: float) -> date | None:
     return day
 
 
-def may_repeat(body: str) -> bool:
-    """An emote or a photo answer: not refused for repeating the last words."""
-    return body.lower() in EMOTES or PHOTO_ANSWER.fullmatch(body.lower()) is not None
+def may_repeat(body: str, zone: Zone) -> bool:
+    """A local object, common emote or photo answer may repeat, within the rate limit."""
+    command = body.lower()
+    return command == zone.emote or command in EMOTES or PHOTO_ANSWER.fullmatch(command) is not None
 
 
 class LoungeService:
@@ -220,6 +232,7 @@ class LoungeService:
             raise self._refused(zone.id, "closed", CLOSED)
         now = time.time()
         with self.session.begin():
+            self.repo.lock_ticket(actor.id)
             profile = self.repo.profile(actor.id)
             if profile is None:
                 log.info("games.lounge.refused zone=%s reason=no-profile", zone.id)
@@ -232,6 +245,8 @@ class LoungeService:
             if current and current.zone == zone.id and current.expires_at > now:
                 instance = current.instance
             else:
+                if current and current.expires_at > now:
+                    self.repo.notify(current.topic, REMOVED_EVENT, actor.id)
                 instance = choose_instance(self.repo.instance_counts(zone.id, now, actor.id))
             ticket = LoungeTicket(
                 user_id=actor.id, zone=zone.id, instance=instance,
@@ -250,9 +265,8 @@ class LoungeService:
         now = time.time()
         refusal: HTTPException | None = None
         with self.session.begin():
-            ticket = self.repo.ticket(actor.id)
-            if ticket is None or ticket.zone != zone.id or ticket.expires_at <= now:
-                raise HTTPException(409, EXPIRED)
+            self.repo.lock_ticket(actor.id)
+            ticket = self._live_ticket(actor, zone, now)
             if not lounge_open_to(actor):
                 refusal = self._refused(zone.id, "closed", CLOSED)
             elif self.repo.active_ban("zone", zone.id, actor.id, now):
@@ -275,13 +289,18 @@ class LoungeService:
         self._rate(actor, "lounge-leave", 30)
         zone = self._zone(zone_id)
         with self.session.begin():
+            self.repo.lock_ticket(actor.id)
             self.repo.delete_tickets(actor.id, zone.id)
 
     def _live_ticket(self, actor: Identity, zone: Zone, now: float) -> LoungeTicket:
         """The caller's unexpired ticket for this zone; inside a transaction."""
         ticket = self.repo.ticket(actor.id)
-        if ticket is None or ticket.zone != zone.id or ticket.expires_at <= now:
+        if ticket is None or ticket.expires_at <= now:
             raise HTTPException(409, EXPIRED)
+        # A 409 tells clients to re-enter automatically. A stale tab must stop here,
+        # otherwise two tabs in different destinations steal the pass back and forth.
+        if ticket.zone != zone.id:
+            raise HTTPException(403, MOVED)
         return ticket
 
     # Who is here, and chat
@@ -333,7 +352,7 @@ class LoungeService:
             last = self.repo.last_message(ticket.topic, actor.id)
             if (
                 toy is None and last and now - last.sent_at < REPEAT_SECONDS
-                and same(last.body, data.body) and not may_repeat(data.body)
+                and same(last.body, data.body) and not may_repeat(data.body, zone)
             ):
                 raise HTTPException(409, "You just said that.")
             message = LoungeMessage(
@@ -371,7 +390,7 @@ class LoungeService:
             mine=entry.user_id == reader,
         )
 
-    def _in_salon(self, actor: Identity, zone: Zone, now: float) -> None:
+    def _in_zone(self, actor: Identity, zone: Zone, now: float) -> None:
         """The guestbook is read and signed in the zone: a live ticket and no zone ban."""
         self._live_ticket(actor, zone, now)
         if self.repo.active_ban("zone", zone.id, actor.id, now):
@@ -391,7 +410,7 @@ class LoungeService:
         day = near_today(today, now) or server_day(now)
         days = [day - timedelta(days=back) for back in range(GUESTBOOK_DAYS)]
         with self.session.begin():
-            self._in_salon(actor, zone, now)
+            self._in_zone(actor, zone, now)
             counts = self.repo.visit_counts(zone.id, days)
             hidden = self.repo.block_partners(actor.id)
             lines = [
@@ -418,7 +437,7 @@ class LoungeService:
         if day is None:
             raise HTTPException(422, OFF_DAY)
         with self.session.begin():
-            self._in_salon(actor, zone, now)
+            self._in_zone(actor, zone, now)
             self.repo.drop_entries_before(now - GUESTBOOK_KEEP_SECONDS)
             entry = LoungeGuestbookEntry(
                 id=str(uuid4()), zone=zone.id, user_id=actor.id, day=day, body=data.body,
@@ -443,7 +462,7 @@ class LoungeService:
             raise HTTPException(404, NO_LINE) from None
         now = time.time()
         with self.session.begin():
-            self._in_salon(actor, zone, now)
+            self._in_zone(actor, zone, now)
             entry = self.repo.guestbook_entry(entry_id)
             if entry is None or entry.zone != zone.id:
                 raise HTTPException(404, NO_LINE)
@@ -465,7 +484,7 @@ class LoungeService:
         with self.session.begin():
             if self.repo.active_ban("zone", zone.id, actor.id, now):
                 raise HTTPException(403, BANNED)
-            rows = self.repo.listed_tables(zone.games, zone.id, now)
+            rows = self.repo.listed_tables(zone, now)
             hidden = self.repo.block_partners(actor.id)
             results = {
                 room.id: self._table_result(room, hidden)
@@ -480,7 +499,8 @@ class LoungeService:
                 seats_taken=min(details[room.id][1], room.capacity), seats_total=room.capacity,
                 status="playing" if room.status == "playing" else "open",
                 host_name=details[room.id][0], listed_at=room.listed_at or 0.0,
-                spot=spot, watchable=room.watchable, result=results.get(room.id),
+                spot=spot, watchable=room.watchable and not adult_room(room.game_id, room.settings),
+                result=results.get(room.id),
             )
             for room, spot in placed
             if spot is not None
@@ -504,13 +524,15 @@ class LoungeService:
         return TableResult(winners=[names[w] for w in winners if w in names][:4])
 
     def _table_holder(self, zone: Zone, table_id: str, now: float) -> Room | None:
-        rows = self.repo.listed_tables(zone.games, zone.id, now)
+        rows = self.repo.listed_tables(zone, now)
         return holder(zone, [(room, live) for room, _, _, live in rows], table_id)
 
     def start_table(
         self, actor: Identity, zone_id: str, table_id: str, data: CreateRoom
     ) -> StartedTableView:
         """Create a room at a free lounge table and list it there, in one transaction."""
+        if data.party_zone is not None:
+            raise HTTPException(409, "A private party cannot be listed at a public table.")
         zone = self._zone(zone_id)
         table = zone.table(table_id)
         if table is None:
@@ -539,7 +561,7 @@ class LoungeService:
                 raise HTTPException(409, TABLE_TAKEN)
             room = rooms.create_in_transaction(actor, data)
             room.listed_at = now
-            room.lounge_spot = table.id
+            room.lounge_spot = zone.spot_key(table.id)
             self.repo.flush()
             log.info("games.lounge.table_start zone=%s game=%s", zone.id, data.game_id)
             return StartedTableView(zone=zone.id, spot=table.id, room=rooms.view(room, actor.id))
@@ -602,13 +624,15 @@ class LoungeService:
                 raise HTTPException(404, "This room is unavailable to your player session.")
             if room.owner_id != actor.id:
                 raise HTTPException(403, "Only the host can do that.")
+            if room.parent_party_id:
+                raise HTTPException(409, "This table belongs to a private party.")
             if room.watchable != allowed:
                 room.watchable = allowed
                 room.revision += 1
             self.repo.flush()
             zone = zone_of(room.game_id)
             return ListingView(
-                room_id=room.id, listed=room.listed_at is not None,
+                room_id=room.id, listed=is_listed(room.game_id, room.listed_at, room.lounge_spot),
                 zone=zone.id if zone else None, watchable=room.watchable,
             )
 
@@ -625,8 +649,10 @@ class LoungeService:
             zone = zone_of(room.game_id)
             if listed:
                 self._may_list(actor, room, zone, now)
-                if room.listed_at is None:
+                assert zone is not None  # _may_list rejects a game without a zone.
+                if not is_listed(room.game_id, room.listed_at, room.lounge_spot):
                     room.listed_at = now
+                    room.lounge_spot = zone.spot_key()
                     room.revision += 1
             elif room.listed_at is not None:
                 room.listed_at = None
@@ -635,11 +661,13 @@ class LoungeService:
                 room.revision += 1
             self.repo.flush()
             return ListingView(
-                room_id=room.id, listed=room.listed_at is not None,
+                room_id=room.id, listed=is_listed(room.game_id, room.listed_at, room.lounge_spot),
                 zone=zone.id if zone else None, watchable=room.watchable,
             )
 
     def _may_list(self, actor: Identity, room: Room, zone: Zone | None, now: float) -> None:
+        if room.party_zone is not None or room.parent_party_id is not None:
+            raise HTTPException(409, "End the private party before listing this room.")
         if actor.anonymous:
             raise HTTPException(403, "Link a Google account to list a room in the lounge.")
         if not lounge_open_to(actor):
@@ -671,16 +699,18 @@ class LoungeService:
         self._rate(actor, "lounge-block", 30)
         if data.user_id == actor.id:
             raise HTTPException(422, "You can't block yourself.")
-        with self.session.begin():
+        with revocations() as revoked, self.session.begin():
             if self.repo.profile(actor.id) is None:
                 raise HTTPException(409, NO_PROFILE)
             if self.repo.profile(data.user_id) is None:
                 raise HTTPException(404, "No player found.")
+            self.repo.lock_voice(actor.id, data.user_id)
             if self.repo.block(actor.id, data.user_id) is None:
                 if self.repo.block_count(actor.id) >= MAX_BLOCKS:
                     raise HTTPException(409, f"You can block at most {MAX_BLOCKS} people.")
                 self.repo.add(LoungeBlock(blocker_id=actor.id, blocked_id=data.user_id))
                 self.repo.flush()
+                revoked.extend(self.repo.evict_blocked_voice(actor.id, data.user_id))
             return self._blocks(actor)
 
     def unblock(self, actor: Identity, user_id: str) -> BlockList:
@@ -729,8 +759,10 @@ class LoungeService:
         ticket (they already left) the reporter's own copy is kept, as before."""
         now = time.time()
         ticket = self.repo.ticket(actor.id)
-        if ticket is None or ticket.zone != zone.id or ticket.expires_at <= now:
+        if ticket is None or ticket.expires_at <= now:
             return [message.model_dump() for message in data.messages]
+        if ticket.zone != zone.id:
+            raise HTTPException(403, MOVED)
         return [
             {"user_id": message.user_id, "body": message.body, "sent_at": message.sent_at}
             for message in self.repo.recent_messages(
@@ -772,8 +804,11 @@ class LoungeService:
         self._moderator(actor)
         self._rate(actor, "lounge-moderate", 60)
         zone = self._zone(zone_id)
-        with self.session.begin():
+        with revocations() as revoked, self.session.begin():
+            self.repo.lock_ticket(data.user_id)
             removed = self._remove_from_zone(data.user_id, zone.id)
+            self.repo.lock_voice(data.user_id)
+            revoked.extend(self.repo.evict_zone_voice(zone.id, data.user_id, ban=False))
         log.info("games.lounge.kick zone=%s removed=%d", zone.id, removed)
         return ZoneKickView(zone=zone.id, user_id=data.user_id, removed=removed)
 
@@ -785,7 +820,8 @@ class LoungeService:
             raise HTTPException(422, "You can't ban yourself.")
         now = time.time()
         expires_at = now + data.minutes * 60 if data.minutes else None
-        with self.session.begin():
+        with revocations() as revoked, self.session.begin():
+            self.repo.lock_ticket(data.user_id)
             if self.repo.profile(actor.id) is None:
                 raise HTTPException(409, "Choose a display name before moderating.")
             if self.repo.profile(data.user_id) is None:
@@ -798,6 +834,8 @@ class LoungeService:
             ban.created_at, ban.expires_at = now, expires_at
             self.repo.flush()
             removed = self._remove_from_zone(data.user_id, zone.id)
+            self.repo.lock_voice(data.user_id)
+            revoked.extend(self.repo.evict_zone_voice(zone.id, data.user_id, ban=True))
         log.info("games.lounge.ban zone=%s timed=%s", zone.id, expires_at is not None)
         return ZoneBanView(zone=zone.id, user_id=data.user_id, expires_at=expires_at, removed=removed)
 

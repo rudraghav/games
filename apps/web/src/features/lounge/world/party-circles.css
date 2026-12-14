@@ -1,0 +1,237 @@
+@layer components {
+  .circle-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    font-size: 14px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .circle-content :is(p, h3, ul) {
+    margin: 0;
+  }
+  .circle-content ul {
+    list-style: none;
+    padding: 0;
+  }
+  .circle-content .button {
+    min-height: 44px;
+    padding-inline: var(--space-3);
+    white-space: normal;
+    line-height: 1.2;
+    gap: var(--space-2);
+  }
+  .circle-content .button:focus-visible,
+  .circle-content .input:focus-visible,
+  .circle-thread:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: var(--space-1);
+  }
+  .circle-content .button:not(:disabled):active {
+    transform: scale(0.97);
+  }
+  .circle-content :is(.button--ghost, .button--secondary):not(:disabled):hover {
+    background: var(--color-surface-muted);
+  }
+  .circle-content [role='alert'] {
+    color: var(--color-danger);
+  }
+  .circle-intro,
+  .circle-intro h3,
+  .circle-decide,
+  .circle-pending {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .circle-intro,
+  .circle-pending {
+    justify-content: space-between;
+  }
+  .circle-intro h3 {
+    color: var(--color-pine);
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .circle-intro h3:has(bdi) {
+    display: block;
+  }
+  .circle-intro .button {
+    color: var(--color-danger);
+  }
+  .circle-content .circle-gathering {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    isolation: isolate;
+    position: relative;
+    background: radial-gradient(
+      ellipse at 50% 30%,
+      var(--color-sage),
+      var(--color-pine) 60%,
+      var(--color-pine-dark)
+    );
+    color: var(--color-surface);
+    border-radius: var(--radius-control);
+    padding: var(--space-4) var(--space-2);
+    gap: var(--space-2);
+    overflow: hidden;
+  }
+  /* A pair of fine concentric rails around the group. */
+  .circle-gathering::before,
+  .circle-gathering::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    width: 122%;
+    height: 138%;
+    top: -19%;
+    border: 1px solid var(--color-ochre-light);
+    border-radius: 50%;
+    opacity: 0.26;
+  }
+  .circle-gathering::after {
+    width: 115%;
+    height: 124%;
+    top: -12%;
+    border-style: dashed;
+  }
+  .circle-gathering li {
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    min-width: 0;
+    flex: 0 1 110px;
+    text-align: center;
+    font-size: 13px;
+  }
+  .circle-gathering strong {
+    max-width: 100%;
+    margin-top: var(--space-2);
+  }
+  .circle-gathering small {
+    font-size: 12px;
+    color: var(--color-ochre-light);
+  }
+  .circle-decide .button {
+    flex: 1 1 auto;
+  }
+  .circle-pending,
+  .circle-picker {
+    border-top: 1px solid var(--color-border);
+    padding-top: var(--space-3);
+  }
+  .circle-pending p {
+    flex: 1 0 148px;
+  }
+  .circle-picker > .button {
+    width: 100%;
+  }
+  .circle-picker > .button + :is(ul, p) {
+    margin-top: var(--space-3);
+  }
+  .circle-picker li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .circle-picker li + li {
+    margin-top: var(--space-2);
+  }
+  .circle-thread {
+    display: grid;
+    gap: var(--space-2);
+    max-height: min(26dvh, 240px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-inline: var(--space-1);
+    scrollbar-width: thin;
+  }
+  .circle-thread p[data-mine] {
+    width: fit-content;
+    max-width: 88%;
+    display: grid;
+    justify-self: start;
+    background: var(--color-canvas);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-control) var(--radius-control) var(--radius-control) 0;
+  }
+  .circle-thread p[data-mine='true'] {
+    justify-self: end;
+    border-radius: var(--radius-control) var(--radius-control) 0 var(--radius-control);
+    background: var(--color-sage-light);
+  }
+  .circle-thread strong {
+    color: var(--color-pine);
+    font-size: 12px;
+  }
+  .circle-compose {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: stretch;
+    gap: var(--space-2);
+  }
+  .circle-compose .input {
+    min-width: 0;
+    font-size: 16px;
+    padding-inline: var(--space-3);
+  }
+  .circle-compose small {
+    display: flex;
+    grid-column: 1 / -1;
+    gap: var(--space-2);
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--color-ink-muted);
+  }
+  .circle-compose small span:last-child {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  @media (max-width: 389px) {
+    .circle-content .button {
+      padding-inline: var(--space-2);
+    }
+    .circle-compose .button svg:not(.spin),
+    .circle-intro svg:not(.spin) {
+      display: none;
+    }
+    .circle-picker li {
+      gap: var(--space-2);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .circle-content .button,
+    .circle-content .button:not(:disabled):is(:active, :hover) {
+      transition: none;
+      transform: none;
+    }
+  }
+}
+
+@layer components {
+  .house-actions .house-circle-trigger[data-circle-active='true'] {
+    color: var(--color-pine);
+    border-color: var(--color-sage);
+    background: var(--color-sage-light);
+  }
+  .house-actions .house-circle-trigger[data-circle-update='true'] {
+    background: var(--color-ochre-light);
+    color: var(--color-ink);
+    border-color: var(--color-ochre);
+  }
+  .house-actions .house-circle-trigger:not(:disabled):hover {
+    background: var(--color-surface-muted);
+  }
+  @media (max-width: 760px) and (min-height: 501px), (max-width: 529px) {
+    .house-actions[data-circle][data-dance] > .button:nth-child(n) {
+      grid-column: span 2;
+      overflow-wrap: anywhere;
+    }
+    .house-actions[data-circle][data-dance] > .button svg {
+      display: none;
+    }
+  }
+}

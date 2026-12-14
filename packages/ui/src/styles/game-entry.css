@@ -282,3 +282,69 @@
     scale: 0.84;
   }
 }
+
+@layer components {
+  .game-entry-content .party-finder-open {
+    margin-top: var(--space-2);
+    width: 100%;
+    color: var(--color-pine);
+    white-space: normal;
+  }
+  .party-finder,
+  .party-finder > div:not([hidden]) {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .party-finder .party-finder-fields {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    margin-bottom: var(--space-1);
+  }
+  .party-finder-fields .field {
+    min-width: 0;
+    margin: 0;
+  }
+  .party-finder-fields .input {
+    min-width: 0;
+    font-size: 16px;
+    padding-inline: var(--space-2);
+  }
+  .party-finder .muted {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .party-finder .party-finder-setup {
+    white-space: normal;
+  }
+  .party-finder-choice {
+    display: grid;
+    grid-template-columns: clamp(56px, 19vw, 88px) minmax(0, 1fr) 16px;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    padding-block: var(--space-2);
+    border-radius: var(--radius-control);
+    color: var(--color-ink);
+    font-size: 14px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    scroll-margin-block-start: 88px;
+  }
+  .party-finder-choice .game-poster {
+    height: 60px;
+  }
+  .party-finder-choice .game-art,
+  .party-finder-choice .party-art {
+    zoom: 0.32;
+  }
+  .party-finder-choice:hover {
+    background: var(--color-sage-light);
+  }
+  .party-finder-choice:active {
+    background: var(--color-surface-muted);
+  }
+  .party-finder-choice:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: var(--space-1);
+  }
+}

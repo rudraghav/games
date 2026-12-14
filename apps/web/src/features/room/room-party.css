@@ -1,0 +1,139 @@
+@layer components {
+  .room-party,
+  .room-party-actions,
+  .room-party-location,
+  .room-party-door {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .room-party,
+  .room-party-actions {
+    flex-wrap: wrap;
+  }
+
+  .lobby-body > .room-party {
+    margin-block-end: var(--space-4);
+  }
+
+  .room-party-location {
+    margin-inline-end: auto;
+    font-size: 14px;
+  }
+
+  .room-party-location svg,
+  .room-party-place svg {
+    flex: none;
+    color: var(--color-sage);
+  }
+
+  .room-party .button,
+  .room-party-actions .button {
+    flex-shrink: 1;
+    white-space: normal;
+  }
+
+  .room-options-group .room-party {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .room-options-group .room-party .button {
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  .room-party-settings {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .room-party-settings fieldset {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .room-party-place,
+  .room-party-door {
+    min-height: 44px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  .room-party-place {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+  }
+
+  .room-party-settings .small {
+    display: block;
+    line-height: 1.45;
+  }
+
+  .room-party-settings input {
+    margin: 0;
+    width: 18px;
+    height: 18px;
+    flex: none;
+    cursor: inherit;
+    accent-color: var(--color-sage);
+  }
+
+  .room-party-place:has(:checked) {
+    border-color: var(--color-sage);
+    background: var(--color-sage-light);
+  }
+
+  .room-party-place:has(:disabled),
+  .room-party-door:has(:disabled) {
+    cursor: not-allowed;
+    color: var(--color-ink-muted);
+  }
+
+  .room-party-place:hover:has(:enabled) {
+    border-color: var(--color-sage);
+  }
+
+  .room-party-door {
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+
+  .room-party-door:hover:has(:enabled) strong {
+    text-decoration: underline;
+  }
+
+  .room-party-settings label:active:has(:enabled) {
+    color: var(--color-pine);
+  }
+
+  .room-party-actions {
+    justify-content: flex-end;
+  }
+
+  .room-party-error {
+    color: var(--color-danger);
+    margin-block-start: var(--space-3);
+  }
+
+  @media (max-width: 480px) {
+    .room-party-location {
+      flex-basis: 100%;
+    }
+    .room-party .button,
+    .room-party-actions .button {
+      flex: 1 1 auto;
+      padding-inline: var(--space-3);
+    }
+  }
+}

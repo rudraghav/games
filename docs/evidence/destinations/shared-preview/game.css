@@ -1,0 +1,118 @@
+.shared-pairs {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: var(--house-height, 100dvh);
+  background: var(--color-canvas);
+  padding: var(--space-4) var(--space-3) max(var(--space-4), env(safe-area-inset-bottom));
+  overflow: auto;
+}
+.shared-pairs section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  width: min(100%, 460px);
+  color: var(--color-ink);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.shared-pairs section > .button:first-child {
+  justify-self: start;
+}
+.shared-pairs header {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--color-ink-muted);
+}
+.shared-pairs h1 {
+  font: 500 clamp(24px, 5.6vw, 34px)/1.15 var(--font-display);
+  color: var(--color-ink);
+}
+.shared-pairs h1:focus {
+  outline: none;
+}
+.shared-pairs-guests {
+  font-size: 13px;
+  display: grid;
+  gap: var(--space-1);
+}
+.shared-pairs-guests strong {
+  margin-right: var(--space-1);
+}
+.shared-pairs-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.shared-pairs-tiles button {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-1);
+  height: clamp(104px, 24vw, 130px);
+  padding: var(--space-1);
+  background: var(--color-pine);
+  border-radius: var(--radius-control);
+  color: var(--color-surface);
+  font: 500 20px/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  box-shadow:
+    inset 0 0 0 4px var(--color-pine),
+    inset 0 0 0 5px var(--color-ochre);
+  touch-action: manipulation;
+}
+.shared-pairs-tiles button[aria-disabled='true'] {
+  cursor: default;
+}
+.shared-pairs-tiles button[aria-disabled='false']:is(:hover, :active) {
+  background: var(--color-pine-dark);
+}
+.shared-pairs-tiles button[aria-disabled='false']:active {
+  transform: translateY(1px);
+}
+.shared-pairs-tiles button[data-face] {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 34px;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  padding: 0 0 var(--space-1);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: none;
+  border: 1px solid var(--color-border);
+  font: 600 12px/1.2 var(--font-sans);
+}
+.shared-pairs-tiles button[data-matched] {
+  background: var(--color-sage-light);
+  border-color: var(--color-sage);
+}
+.shared-pairs-tiles button[data-face] span {
+  padding-inline: var(--space-1);
+}
+.shared-pairs-tiles canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.shared-pairs-tiles button[data-matched] svg {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  padding: 2px;
+  background: var(--color-surface);
+  color: var(--color-pine);
+  border-radius: 50%;
+}
+.shared-pairs [role='status'] {
+  display: grid;
+  gap: var(--space-1);
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shared-pairs-tiles button[aria-disabled='false']:active {
+    transform: none;
+  }
+}

@@ -80,9 +80,19 @@ def test_ticket_holder_answers_only_for_the_caller_and_the_exact_topic():
         assert not holds(outsider, f"{TOPIC}:to:{outsider}")
         assert not holds(lapsed, f"{TOPIC}:to:{lapsed}")
         assert not holds(live, f"lounge:salon:2:to:{live}")
-        connection.execute(text("DELETE FROM games.lounge_tickets WHERE user_id = :id"), {"id": live})
-        assert not holds(live, TOPIC)  # A kick or ban deletes the ticket.
+        # Switching destinations replaces both permissions, including a personal inbox.
+        new_topic = "lounge:garden:1"
+        assert not holds(live, new_topic)
+        connection.execute(text(
+            "UPDATE games.lounge_tickets SET zone='garden', topic=:topic WHERE user_id=:id"
+        ), {"topic": new_topic, "id": live})
+        assert not holds(live, TOPIC)
         assert not holds(live, f"{TOPIC}:to:{live}")
+        assert holds(live, new_topic)
+        assert holds(live, f"{new_topic}:to:{live}")
+        connection.execute(text("DELETE FROM games.lounge_tickets WHERE user_id = :id"), {"id": live})
+        assert not holds(live, new_topic)  # A kick or ban deletes the ticket.
+        assert not holds(live, f"{new_topic}:to:{live}")
 
 
 def test_realtime_policy_admits_only_live_ticket_holders():

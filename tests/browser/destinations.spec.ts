@@ -1,0 +1,86 @@
+import { expect, test, type Page } from '@playwright/test';
+
+test.use({
+  launchOptions: { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] },
+});
+
+// Requires a local, empty lounge with LOUNGE_ACCESS=everyone.
+async function arrive(page: Page, path: string) {
+  expect((await page.request.post('/api/dev-session?linked=1')).ok()).toBe(true);
+  const named = await page.request.put('/api/backend/v1/profile', {
+    data: { name: 'Mira', avatar: 1 },
+  });
+  expect(named.ok()).toBe(true);
+  await page.goto(path);
+}
+
+test('switching spaces in the list changes the audience, activity and game shelf', async ({
+  page,
+}) => {
+  await arrive(page, '/lounge?view=list');
+  await expect(page.getByRole('heading', { name: 'Persian salon', level: 1 })).toBeVisible();
+  for (const [zone, name, action, effect, games] of [
+    ['terrace', 'Monsoon terrace', 'Release lanterns', 'releases three lanterns', 6],
+    ['garden', 'Moonlit garden', 'Feed the koi', 'feeds the koi', 5],
+    ['reef', 'Coral club', 'Blow bubbles', 'blows a trail of bubbles', 3],
+    ['stars', 'Starlight observatory', 'Align the planets', 'lines up the planets', 3],
+  ] as const) {
+    await page.getByRole('button', { name: 'Spaces', exact: true }).click();
+    const spaces = page.getByRole('dialog', { name: 'Explore the lounges' });
+    const link = spaces.getByRole('link', { name: new RegExp(name) });
+    await expect(link).toHaveAttribute('href', '/lounge?zone=' + zone + '&view=list');
+    await link.click();
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+    const host = page.getByRole('button', { name: 'Start a game here', exact: true });
+    await expect(host).toBeVisible();
+    const sent = page.waitForResponse((r) => r.url().endsWith('/v1/lounge/zones/' + zone + '/say'));
+    await page.getByRole('button', { name: action, exact: true }).click();
+    expect((await sent).ok()).toBe(true);
+    await expect(page.locator('.space-visits [role=status]')).toHaveText('Mira ' + effect);
+    await host.click();
+    const sheet = page.getByRole('dialog', { name: 'Start a game at this table' });
+    await expect(sheet.locator('.lounge-picker input[type=radio]')).toHaveCount(games);
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(page.getByRole('link', { name: 'Private Tarot' })).toHaveCount(
+      zone === 'stars' ? 1 : 0,
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  }
+});
+
+test.describe('map controls', () => {
+  test('walk and zoom controls stay clear of Spaces', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await arrive(page, '/lounge?zone=garden&fallback=off&dpr=1');
+    await expect(page.locator('.lounge-canvas')).toBeVisible();
+    for (const width of [320, 362, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 820 });
+      const spaces = page.getByRole('button', { name: 'Spaces', exact: true });
+      await expect(spaces).toBeInViewport();
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const tools = document
+              .querySelector('.lounge-map .space-tools')!
+              .getBoundingClientRect();
+            const zoom = document.querySelector('.lounge-zoom')!.getBoundingClientRect();
+            return (
+              tools.right <= zoom.left ||
+              zoom.right <= tools.left ||
+              tools.bottom <= zoom.top ||
+              zoom.bottom <= tools.top
+            );
+          }),
+        )
+        .toBe(true);
+      await spaces.click();
+      await expect(page.getByRole('dialog', { name: 'Explore the lounges' })).toBeVisible();
+      await page.keyboard.press('Escape');
+    }
+    await page.getByRole('button', { name: 'List view' }).click();
+    await expect(page.getByRole('button', { name: 'Feed the koi' })).toBeVisible();
+  });
+});

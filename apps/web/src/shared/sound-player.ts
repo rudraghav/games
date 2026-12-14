@@ -10,7 +10,7 @@ let context: AudioContext | null = null;
 const buffers = new Map<Cue, Promise<AudioBuffer | null>>();
 const guard = new CueGuard();
 
-function audio() {
+export function audio() {
   context ??= new AudioContext();
   if (context.state === 'suspended') void context.resume().catch(() => undefined);
   return context;
@@ -38,7 +38,7 @@ export function warm() {
   }
 }
 
-export async function play(cue: Cue) {
+export async function play(cue: Cue, mix?: { level: number; pan: number }) {
   const now = performance.now();
   const slot = guard.take(cue, now);
   if (!slot) return;
@@ -52,8 +52,13 @@ export async function play(cue: Cue) {
     source.buffer = buffer;
     source.playbackRate.value = slot.rate;
     const gain = output.createGain();
-    gain.gain.value = CUES[cue].gain;
-    source.connect(gain).connect(output.destination);
+    gain.gain.value = CUES[cue].gain * (mix?.level ?? 1);
+    source.connect(gain);
+    if (mix && output.createStereoPanner) {
+      const stereo = output.createStereoPanner();
+      stereo.pan.value = mix.pan;
+      gain.connect(stereo).connect(output.destination);
+    } else gain.connect(output.destination);
     // Its turn, counted from the call (the first play of a cue also waited for its file).
     source.start(output.currentTime + Math.max(0, now + slot.delay - performance.now()) / 1000);
   } catch {

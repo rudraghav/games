@@ -112,6 +112,7 @@ export function usePhotoBooth(
       takePicture(
         people.map((id) => personFor(world, id)),
         call.sentAt,
+        world.zone,
       )
         .then((taken) =>
           setPicture((previous) => {
@@ -280,7 +281,7 @@ export function PhotoDialog({ booth }: { booth: PhotoBooth }) {
     if (!file) return;
     setShareError(null);
     try {
-      await navigator.share({ files: [file], title: 'Group photo from the salon' });
+      await navigator.share({ files: [file], title: 'Group photo from the lounge' });
     } catch (error) {
       // Closing the share sheet is not a failure.
       if (!(error instanceof DOMException && error.name === 'AbortError')) setShareError('That didn’t share. Save the picture instead.');

@@ -3,7 +3,7 @@
  * (a cloth on, a soft warm pool of light), or a game in play (cards on the cloth, the light
  * breathing slowly). Pure, so the scene and the tests share it.
  */
-import type { ListedRoom } from './scene-spec';
+import type { TableActivity } from './scene-spec';
 
 export type TableLook = 'free' | 'waiting' | 'playing';
 export type Cloth = 'cards' | 'board' | 'party';
@@ -11,7 +11,7 @@ export type Cloth = 'cards' | 'board' | 'party';
 const BOARD_FAMILIES = new Set(['board', 'mancala', 'azul', 'boop', 'gems']);
 const PARTY_FAMILIES = new Set(['party', 'truth-dare', 'quiz', 'housie', 'words', 'dice']);
 
-export function tableLook(room: ListedRoom | null): TableLook {
+export function tableLook(room: TableActivity | null): TableLook {
   if (!room) return 'free';
   return room.status === 'playing' ? 'playing' : 'waiting';
 }
@@ -24,7 +24,7 @@ export function clothFor(family: string | null | undefined): Cloth {
 }
 
 /** A table calling for players: waiting for its game to start, with a free seat (plan C6). */
-export function callsForPlayers(room: ListedRoom | null) {
+export function callsForPlayers(room: TableActivity | null) {
   return Boolean(room && room.status !== 'playing' && room.seatsTaken < room.seatsTotal);
 }
 

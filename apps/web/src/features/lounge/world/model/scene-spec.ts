@@ -51,9 +51,19 @@ export function resultLine(result: { winners: readonly string[] }) {
   return names ? `${names} won` : 'Just finished';
 }
 
+// Only the facts needed to light and dress a table. Private parties supply
+// these directly, without constructing a public listing or sharing a code.
+export type TableActivity = Pick<ListedRoom, 'gameId' | 'status' | 'seatsTaken' | 'seatsTotal'>;
+
+export interface TableSign {
+  spot: string;
+  label: string;
+  activity: TableActivity | null;
+}
+
 export interface SpecTable {
   spot: TableSpot;
-  room: ListedRoom | null;
+  room: TableActivity | null;
   /** People on this table's cushions right now (from presence). */
   seatedNames: string[];
   /** "Uno · 2 of 6", or at far zoom just "2 of 6". Null for an unused spot. */
@@ -99,6 +109,7 @@ export interface SceneSpec {
   path: Point[];
   /** The guestbook's stand shows its lit page: someone signed today (B8). */
   guestbookLit: boolean;
+  landmarkActive: boolean;
 }
 
 export interface SpecInput {
@@ -106,6 +117,7 @@ export interface SpecInput {
   selfId: string;
   people: Omit<SpecPerson, 'clustered'>[];
   rooms: readonly ListedRoom[];
+  signs?: readonly TableSign[];
   claims: ReadonlyMap<string, Claim>;
   ppu: number;
   selectedId: string | null;
@@ -113,6 +125,7 @@ export interface SpecInput {
   path: readonly Point[];
   /** Someone the viewer can see signed the guestbook today. */
   guestbookLit?: boolean;
+  landmarkActive?: boolean;
 }
 
 /** People nearer than this to you get a name tag at the room level. */
@@ -193,13 +206,15 @@ export function buildSceneSpec(input: SpecInput): SceneSpec {
   }
   const tables: SpecTable[] = assignRooms(input.zone.spots, input.rooms).map(({ spot, room }) => {
     const names = seatedAt.get(spot.id) ?? [];
+    const sign = input.signs?.find((entry) => entry.spot === spot.id);
+    const activity = sign ? sign.activity : room;
     return {
       spot,
-      room,
+      room: activity,
       seatedNames: names,
-      label: tableLabel(room, level),
-      group: level === 'room' && names.length >= 3 ? groupLabel(names) : null,
-      busy: Boolean(room && (room.status === 'playing' || room.seatsTaken > 0)),
+      label: sign ? sign.label : tableLabel(room, level),
+      group: !sign && level === 'room' && names.length >= 3 ? groupLabel(names) : null,
+      busy: Boolean(activity && (activity.status === 'playing' || activity.seatsTaken > 0)),
     };
   });
   // Only a table whose game still has a free place invites you to sit (gold rings, the magnet).
@@ -259,5 +274,6 @@ export function buildSceneSpec(input: SpecInput): SceneSpec {
     tags,
     path: [...input.path],
     guestbookLit: input.guestbookLit ?? false,
+    landmarkActive: input.landmarkActive ?? false,
   };
 }

@@ -22,12 +22,12 @@ def assign_tables[R: Placed](
     zone: Zone, rooms: Sequence[tuple[R, bool]]
 ) -> list[tuple[R, str | None]]:
     """(room, is live) in directory order → (room, its table or None), same order."""
-    known = {table.id for table in zone.tables}
+    placements = zone.placements
     held: dict[int, str] = {}
     taken: set[str] = set()
     for index, (room, live) in enumerate(rooms):
-        spot = room.lounge_spot
-        if live and spot in known and spot not in taken:
+        spot = placements.get(room.lounge_spot)
+        if live and spot is not None and spot not in taken:
             held[index] = spot
             taken.add(spot)
     free = [table.id for table in zone.tables if table.id not in taken]

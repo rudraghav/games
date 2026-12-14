@@ -16,8 +16,8 @@ def test_all_private_tables_have_rls_and_no_public_grants():
             FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
             WHERE n.nspname='games' AND c.relkind='r'""")
         ).all()
-        # 16 since house-party B8 added lounge_visits and lounge_guestbook (63889283cab3).
-        assert len(tables) == 16
+        # The private party adds a single latest-position table (89b6d8abae21).
+        assert len(tables) == 17
         assert all(rls for _, rls in tables)
         assert not session.execute(
             text("""SELECT 1 FROM information_schema.table_privileges
@@ -164,6 +164,115 @@ def test_guestbook_migration_downgrades_and_upgrades():
         assert not session.execute(text("""SELECT 1 FROM information_schema.table_privileges
             WHERE table_schema='games' AND table_name IN ('lounge_visits', 'lounge_guestbook')
             AND grantee IN ('PUBLIC', 'anon', 'authenticated')""")).all()
+
+
+def test_private_party_migration_keeps_existing_columns_and_presence_private():
+    require_isolated()
+    backend = Path(__file__).resolve().parents[1]
+    columns = {"party_zone", "party_locked", "parent_party_id", "party_slot"}
+    previous = _room_columns() - columns
+    tables = _games_tables() - {"party_presence"}
+
+    def alembic(*args: str) -> None:
+        subprocess.run([sys.executable, "-m", "alembic", *args], cwd=backend, check=True)
+
+    alembic("downgrade", "63889283cab3")
+    try:
+        assert _room_columns() == previous
+        assert _games_tables() == tables
+    finally:
+        alembic("upgrade", "head")
+    assert _room_columns() == previous | columns
+    assert _games_tables() == tables | {"party_presence"}
+    with sessions()() as session:
+        assert session.scalar(text("""SELECT relrowsecurity FROM pg_class
+            WHERE oid='games.party_presence'::regclass""")) is True
+        assert not session.execute(text("""SELECT 1 FROM pg_policies
+            WHERE schemaname='games' AND tablename='party_presence'""")).all()
+        assert not session.execute(text("""SELECT 1 FROM information_schema.table_privileges
+            WHERE table_schema='games' AND table_name='party_presence'
+            AND grantee IN ('PUBLIC', 'anon', 'authenticated')""")).all()
+        constraints = session.scalars(text("""SELECT conname FROM pg_constraint
+            WHERE conrelid='games.rooms'::regclass AND contype='c'"""))
+        assert {"party_lock_active", "party_not_listed"} <= set(constraints)
+
+
+def test_circle_dance_and_voice_downgrades_remove_only_their_ephemeral_fields():
+    require_isolated()
+    backend = Path(__file__).resolve().parents[1]
+
+    def alembic(*args: str) -> None:
+        subprocess.run([sys.executable, "-m", "alembic", *args], cwd=backend, check=True)
+
+    def columns():
+        with sessions()() as session:
+            return dict(session.execute(text("""SELECT column_name, is_nullable
+                FROM information_schema.columns WHERE table_schema='games'
+                AND table_name='party_presence'""")).all())
+
+    initial = columns()
+    circles = {"circle_id": "YES", "circle_state": "YES"}
+    assert circles.items() <= initial.items()
+    before_circles = {k: v for k, v in initial.items() if k not in circles}
+    assert initial["dance"] == "YES"
+    before_dance = {k: v for k, v in before_circles.items() if k != "dance"}
+    voice = {"voice_id": "YES", "voice_seen_at": "YES"}
+    assert voice.items() <= initial.items()
+    alembic("downgrade", "68d72a83c610")
+    try:
+        assert columns() == before_circles
+        alembic("downgrade", "d4bc157f409e")
+        assert columns() == before_dance
+        alembic("downgrade", "89b6d8abae21")
+        assert columns() == {k: v for k, v in before_dance.items() if k not in voice}
+    finally:
+        alembic("upgrade", "head")
+    assert columns() == initial
+    with sessions()() as session:
+        assert session.scalar(text("""SELECT 1 FROM pg_constraint
+            WHERE conrelid='games.party_presence'::regclass AND conname='party_circle_has_id'"""))
+        assert not session.execute(text("""SELECT 1 FROM information_schema.column_privileges
+            WHERE table_schema='games' AND table_name='party_presence'
+            AND column_name IN ('circle_id', 'circle_state')
+            AND grantee IN ('PUBLIC', 'anon', 'authenticated')""")).all()
+        assert session.scalar(text("""SELECT 1 FROM pg_constraint
+            WHERE conrelid='games.party_presence'::regclass AND conname='party_dance_step'"""))
+        assert session.scalar(text("""SELECT 1 FROM pg_constraint
+            WHERE conrelid='games.party_presence'::regclass AND conname='party_voice_active'"""))
+        assert session.scalar(text("""SELECT 1 FROM pg_indexes WHERE schemaname='games'
+            AND tablename='party_presence' AND indexname='ix_party_voice_user'"""))
+
+
+def test_extra_party_table_migration_preserves_existing_rooms_and_indexes_open_slots():
+    require_isolated()
+    backend = Path(__file__).resolve().parents[1]
+    columns = {"parent_party_id", "party_slot"}
+    initial = _room_columns()
+    assert columns <= initial
+
+    def alembic(*args: str) -> None:
+        subprocess.run([sys.executable, "-m", "alembic", *args], cwd=backend, check=True)
+
+    alembic("downgrade", "c83adf7015bf")
+    try:
+        assert _room_columns() == initial - columns
+    finally:
+        alembic("upgrade", "head")
+    assert _room_columns() == initial
+    with sessions()() as session:
+        assert columns <= set(session.scalars(text("""SELECT column_name
+            FROM information_schema.columns WHERE table_schema='games' AND table_name='rooms'
+            AND is_nullable='YES'""")))
+        constraints = dict(session.execute(text("""SELECT conname, contype FROM pg_constraint
+            WHERE conrelid='games.rooms'::regclass""")).all())
+        assert constraints["party_table_private"] == "c"
+        assert constraints["fk_rooms_parent_party"] == "f"
+        index = session.execute(text("""SELECT indexdef FROM pg_indexes
+            WHERE schemaname='games' AND tablename='rooms'
+            AND indexname='uq_open_party_slot'""")).scalar_one()
+        assert "UNIQUE INDEX" in index and "(parent_party_id, party_slot)" in index
+        assert "WHERE" in index and "closed" in index
+
 
 def _ticket_holder() -> str:
     with sessions()() as session:

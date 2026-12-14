@@ -90,7 +90,11 @@ export function RoomPeople({
               </li>
             ))}
           </ul>
-          <p className="small muted">Bans end when the room closes. Someone unbanned can join again with the code.</p>
+          <p className="small muted">
+            {room.parentPartyId
+              ? 'After you unban someone, they can join this table again from the party.'
+              : 'Bans end when the room closes. Someone unbanned can join again with the code.'}
+          </p>
         </>
       ) : null}
       <Modal
@@ -99,7 +103,13 @@ export function RoomPeople({
           if (!open) setTarget(null);
         }}
         title={chosen ? `Remove ${chosen.name}?` : 'Remove'}
-        description={chosen ? removalEffect(game, playing, chosen.seated) : undefined}
+        description={
+          chosen
+            ? room.partyZone && !chosen.seated
+              ? 'They leave the party and any other table they joined. A live seat there may pass to a bot or end the round.'
+              : removalEffect(game, playing, chosen.seated)
+            : undefined
+        }
       >
         {chosen ? (
           <form
@@ -114,8 +124,12 @@ export function RoomPeople({
             <label className="room-people-ban" htmlFor={banId}>
               <input id={banId} type="checkbox" checked={ban} onChange={(event) => setBan(event.target.checked)} />
               <span>
-                <strong>Ban from this room</strong>
-                <small>They can’t come back with the code or a link until you unban them or the room closes.</small>
+                <strong>{room.parentPartyId ? 'Ban from this table' : 'Ban from this room'}</strong>
+                <small>
+                  {room.parentPartyId
+                    ? 'They stay in the party. They can’t rejoin this table until you unban them.'
+                    : 'They can’t come back with the code or a link until you unban them or the room closes.'}
+                </small>
               </span>
             </label>
             <div className="room-people-actions">

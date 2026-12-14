@@ -382,6 +382,79 @@ test('each card previews the side it was drawn on, and the preview fits a narrow
   });
 });
 
+test('compare only revealed cards without leaving the guide or drawing again', async ({
+  page,
+  isMobile,
+}) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 740 });
+  await soloRoom(page, async () => {
+    const dialog = page.getByRole('dialog');
+    const row = dialog.getByRole('group', { name: 'Drawn cards' });
+    const buttons = row.getByRole('button');
+    const slots = page.locator('.tarot-spread-slot');
+    const select = (locator: Locator) => (isMobile ? locator.tap() : locator.click());
+
+    await drawTarotCard(page);
+    await settled(page);
+    await select(slotCard(page, 0));
+    await expect(dialog.locator('.tarot-guide')).toBeVisible();
+    await expect(row).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Close dialog' }).click();
+
+    await drawTarotCard(page);
+    await settled(page);
+    const opener = slotCard(page, 0);
+    const names = await slots.locator('.tarot-name').allTextContents();
+    const side = (await slots.nth(1).getAttribute('data-orientation')) as Orientation;
+    await select(opener);
+    await expect(buttons).toHaveCount(2);
+    await expect(buttons.first()).toHaveAttribute('aria-pressed', 'true');
+    await expect(buttons.last()).toHaveAccessibleName(`What is shifting, ${names[1]}, ${side}`);
+    await dialog.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    await expect(buttons.last()).toBeInViewport();
+    await select(buttons.last());
+    await expect(dialog).toHaveAccessibleName(names[1]);
+    await expect(dialog.locator('.tarot-guide-position')).toHaveText('Drawn as What is shifting');
+    await expect(dialog.locator('.tarot-guide')).toHaveAttribute('data-orientation', side);
+    await expect(buttons.last()).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => dialog.evaluate((element) => element.scrollTop)).toBe(0);
+    await dialog.getByRole('tab', { name: side === 'upright' ? 'Reversed' : 'Upright' }).click();
+    await select(buttons.first());
+    await expect(dialog).toHaveAccessibleName(names[0]);
+    if (isMobile) {
+      await select(buttons.last());
+    } else {
+      await page.keyboard.press('ArrowRight');
+      await expect(buttons.last()).toBeFocused();
+    }
+    await expect(dialog).toHaveAccessibleName(names[1]);
+    await expect(dialog.locator('.tarot-guide')).toHaveAttribute('data-orientation', side);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    if (!isMobile) await expect(opener).toBeFocused();
+    await expect(slots.locator('.tarot-card')).toHaveCount(2);
+    await expect(page.locator('.tarot-table')).toHaveAttribute('data-phase', 'choosing');
+
+    await drawTarotCard(page);
+    await settled(page);
+    await select(slotCard(page, 2));
+    await expect(buttons).toHaveCount(3);
+    await expect(buttons.last()).toHaveAttribute('aria-pressed', 'true');
+    for (const button of await buttons.all()) {
+      const box = (await button.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(
+      true,
+    );
+    await shot(page, isMobile ? 'drawn-cards-phone' : 'drawn-cards-desktop');
+    await dialog.getByRole('button', { name: 'Close dialog' }).click();
+  });
+});
+
 test('the thumbnails beside a finished reading preview their cards too', async ({
   page,
   isMobile,
@@ -483,8 +556,20 @@ test('the thumbnails beside a finished reading preview their cards too', async (
       const dialog = page.getByRole('dialog', { name: cards[index].label, exact: true });
       await expect(dialog).toBeVisible();
       await expect(preview(page)).toHaveCount(0);
+      const row = dialog.getByRole('group', { name: 'Drawn cards' });
+      await expect(row.getByRole('button')).toHaveCount(3);
+      const next = 1 - index;
+      await row.getByRole('button').nth(next).click();
+      const switched = page.getByRole('dialog', { name: cards[next].label, exact: true });
+      await expect(switched.locator('.tarot-guide')).toHaveAttribute(
+        'data-orientation',
+        cards[next].orientation,
+      );
+      await expect(switched.locator('.tarot-guide-position')).toHaveText(
+        `Drawn as ${positions[next]}`,
+      );
       await page.keyboard.press('Escape');
-      await expect(dialog).toHaveCount(0);
+      await expect(switched).toHaveCount(0);
       await expect(thumbnail).toBeFocused();
       await page.waitForTimeout(400);
       await expect(preview(page)).toHaveCount(0);

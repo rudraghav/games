@@ -266,13 +266,13 @@ export function photoDate(sentAt: number) {
 }
 
 /** What a screen reader hears for the picture. */
-export function photoAlt(names: readonly string[], date: string) {
-  return `Group photo in the salon of ${nameList(names)}, ${date}`;
+export function photoAlt(names: readonly string[], date: string, place = 'the salon') {
+  return `Group photo in ${place} of ${nameList(names)}, ${date}`;
 }
 
-/** `salon-photo-2026-12-11-2135.jpg`, by the viewer's own clock. */
-export function photoFileName(sentAt: number) {
+/** `${zone}-photo-2026-12-11-2135.jpg`, by the viewer's own clock. */
+export function photoFileName(sentAt: number, zone = 'salon') {
   const at = new Date(sentAt * 1000);
   const two = (value: number) => String(value).padStart(2, '0');
-  return `salon-photo-${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}-${two(at.getHours())}${two(at.getMinutes())}.jpg`;
+  return `${zone}-photo-${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}-${two(at.getHours())}${two(at.getMinutes())}.jpg`;
 }

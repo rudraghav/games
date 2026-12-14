@@ -27,6 +27,16 @@ from app.rooms.schemas import (
     MeView,
     Move,
     OwnProfileView,
+    PartyCircleAction,
+    PartyCircleView,
+    PartyPulse,
+    PartySettings,
+    PartyTableOpen,
+    PartyTableVisit,
+    PartyView,
+    PartyVoiceGrant,
+    PartyVoiceJoin,
+    PartyVoiceLeave,
     PlayerSearch,
     ProfileInput,
     ProgressView,
@@ -133,6 +143,56 @@ def quick_play(game_id: str, data: QuickPlay, actor: Actor, svc: Service) -> Roo
 @router.post("/rooms/join", response_model=RoomView)
 def join(data: JoinRoom, actor: Actor, svc: Service) -> RoomView:
     return svc.join(actor, data)
+
+
+@router.put("/rooms/{room_id}/party", response_model=RoomView)
+def set_party(room_id: str, data: PartySettings, actor: Actor, svc: Service) -> RoomView:
+    return svc.set_party(actor, room_id, data)
+
+
+@router.post("/rooms/{room_id}/party/tables", response_model=RoomView, status_code=201)
+def open_party_table(
+    room_id: UUID, data: PartyTableOpen, actor: Actor, svc: Service,
+) -> RoomView:
+    return svc.open_party_table(actor, str(room_id), data)
+
+
+@router.post("/rooms/{room_id}/party/tables/{table_id}/join", response_model=RoomView)
+def join_party_table(
+    room_id: UUID, table_id: UUID, data: PartyTableVisit, actor: Actor, svc: Service,
+) -> RoomView:
+    return svc.join_party_table(actor, str(room_id), str(table_id), data)
+
+
+@router.post("/rooms/{room_id}/party/tables/{table_id}/close", status_code=204)
+def close_party_table(
+    room_id: UUID, table_id: UUID, data: PartyTableVisit, actor: Actor, svc: Service,
+) -> None:
+    svc.close_party_table(actor, str(room_id), str(table_id), data)
+
+
+@router.post("/rooms/{room_id}/party/pulse", response_model=PartyView)
+def party_pulse(room_id: str, data: PartyPulse, actor: Actor, svc: Service) -> PartyView:
+    return svc.party_pulse(actor, room_id, data)
+
+
+@router.post("/rooms/{room_id}/party/circle", response_model=PartyCircleView)
+def party_circle(
+    room_id: UUID, data: PartyCircleAction, actor: Actor, svc: Service,
+) -> PartyCircleView:
+    return svc.party_circle(actor, str(room_id), data)
+
+
+@router.post("/rooms/{room_id}/party/voice", response_model=PartyVoiceGrant)
+def join_party_voice(
+    room_id: str, data: PartyVoiceJoin, actor: Actor, svc: Service,
+) -> PartyVoiceGrant:
+    return svc.join_party_voice(actor, room_id, data)
+
+
+@router.post("/rooms/{room_id}/party/voice/leave", status_code=204)
+def leave_party_voice(room_id: str, data: PartyVoiceLeave, actor: Actor, svc: Service) -> None:
+    svc.leave_party_voice(actor, room_id, data)
 
 
 @router.get("/invites/{token}/card", response_model=InviteCard)

@@ -122,7 +122,11 @@ Not measured: a real phone, Safari or Firefox, Realtime over a real network, bat
 
 ## Voice and video: the LiveKit phase
 
-Not in phase 2; nothing captures, sends or plays media. `media-transport.ts` is the seam.
+The public lounge remains silent for voice and video. Its future media
+interface is in `media-transport.ts`. The separate [private voice pilot](PARTY_VOICE.md)
+implements adult opt-in, microphone-only push to talk, per-publisher
+permissions and proximity subscriptions. It defaults off and requires
+hosted verification. The original public-lounge design follows.
 
 - **Token from the server.** A new endpoint mints a LiveKit token for the caller's zone
   instance: identity from the authenticated user, one LiveKit room per instance, a short TTL

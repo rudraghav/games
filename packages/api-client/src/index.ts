@@ -1,3 +1,20 @@
+import {
+  mapParty,
+  mapPartyCircle,
+  mapPartyVoice,
+  type CircleCommand,
+  type PartyPulse,
+  type PartyZone,
+} from './house-party';
+export type {
+  Party,
+  PartyCircle,
+  CircleCommand,
+  PartyPulse,
+  PartyZone,
+  PartyVoiceGrant,
+  PartyTable,
+} from './house-party';
 import createClient from 'openapi-fetch';
 import { z } from 'zod';
 import type { paths } from './generated/schema';
@@ -260,6 +277,7 @@ export function createApi(accessToken?: () => Promise<string | null>) {
       roomName: string;
       capacity: number;
       settings: Record<string, boolean>;
+      partyZone?: PartyZone;
       bots?: number;
       /** One entry per bot. When present it replaces the plain `bots` count. */
       botSeats?: readonly BotSeat[];
@@ -272,6 +290,7 @@ export function createApi(accessToken?: () => Promise<string | null>) {
               avatar: input.avatar,
               game_id: input.gameId,
               room_name: input.roomName,
+              ...(input.partyZone ? { party_zone: input.partyZone } : {}),
               capacity: input.capacity,
               settings: input.settings,
               bots: input.botSeats?.length ?? input.bots ?? 0,
@@ -293,6 +312,123 @@ export function createApi(accessToken?: () => Promise<string | null>) {
       return mapRoomLookup(
         unwrap(await client.GET('/v1/rooms/lookup/{invite}', { params: { path: { invite } } })),
       );
+    },
+    async configureParty(id: string, zone: PartyZone, locked: boolean) {
+      return mapRoom(
+        unwrap(
+          await client.PUT('/v1/rooms/{room_id}/party', {
+            params: params(id),
+            body: { zone, locked },
+          }),
+        ),
+      );
+    },
+    async pulseParty(id: string, body: PartyPulse, signal?: AbortSignal) {
+      return mapParty(
+        unwrap(
+          await client.POST('/v1/rooms/{room_id}/party/pulse', {
+            params: params(id),
+            body,
+            signal,
+          }),
+        ),
+      );
+    },
+    async changePartyCircle(
+      id: string,
+      zone: NonNullable<PartyZone>,
+      command: CircleCommand,
+      circleId: string | null,
+      signal: AbortSignal,
+    ) {
+      return mapPartyCircle(
+        unwrap(
+          await client.POST('/v1/rooms/{room_id}/party/circle', {
+            params: params(id),
+            body: {
+              zone,
+              action: command.action,
+              circle_id: circleId,
+              ...('offerId' in command ? { offer_id: command.offerId } : {}),
+              ...('targetId' in command ? { target_id: command.targetId } : {}),
+              ...(command.action === 'send' ? { text: command.text } : {}),
+            },
+            signal,
+          }),
+        ),
+      );
+    },
+    async openPartyTable(
+      id: string,
+      zone: NonNullable<PartyZone>,
+      slot: number,
+      gameId: string,
+      capacity: number,
+    ) {
+      const next = mapRoom(
+        unwrap(
+          await client.POST('/v1/rooms/{room_id}/party/tables', {
+            params: params(id),
+            body: { zone, slot, game_id: gameId, capacity },
+          }),
+        ),
+      );
+      if (next.parentPartyId !== id || next.partySlot !== slot || next.gameId !== gameId)
+        throw new Error('Unexpected party table.');
+      return next;
+    },
+    async joinPartyTable(id: string, zone: NonNullable<PartyZone>, tableId: string) {
+      const next = mapRoom(
+        unwrap(
+          await client.POST('/v1/rooms/{room_id}/party/tables/{table_id}/join', {
+            params: { path: { room_id: id, table_id: tableId } },
+            body: { zone },
+          }),
+        ),
+      );
+      if (
+        next.id !== tableId ||
+        (id === tableId ? next.partyZone !== zone : next.parentPartyId !== id)
+      )
+        throw new Error('Unexpected party table.');
+      return next;
+    },
+    async closePartyTable(id: string, zone: NonNullable<PartyZone>, tableId: string) {
+      const result = await client.POST('/v1/rooms/{room_id}/party/tables/{table_id}/close', {
+        params: { path: { room_id: id, table_id: tableId } },
+        body: { zone },
+      });
+      if (result.response.status !== 204) unwrap({ ...result, data: false });
+    },
+    async joinPartyVoice(
+      id: string,
+      zone: NonNullable<PartyZone>,
+      confirmedAdult: boolean,
+      signal: AbortSignal,
+      circleId?: string | null,
+    ) {
+      return mapPartyVoice(
+        unwrap(
+          await client.POST('/v1/rooms/{room_id}/party/voice', {
+            params: params(id),
+            body: {
+              zone,
+              confirmed_adult: confirmedAdult,
+              ...(circleId ? { circle_id: circleId } : {}),
+            },
+            signal,
+          }),
+        ),
+      );
+    },
+    async leavePartyVoice(id: string, zone: NonNullable<PartyZone>, voiceId: string) {
+      const result = await client.POST('/v1/rooms/{room_id}/party/voice/leave', {
+        params: params(id),
+        body: { zone, voice_id: voiceId },
+        keepalive: true,
+      });
+      if (result.response.status !== 204)
+        throw new ApiError(result.response.status, 'Voice has disconnected.');
     },
     async room(id: string) {
       return mapRoom(unwrap(await client.GET('/v1/rooms/{room_id}', { params: params(id) })));
@@ -414,7 +550,10 @@ export function createApi(accessToken?: () => Promise<string | null>) {
     async countdown(id: string, cancel = false) {
       return mapRoom(
         unwrap(
-          await client.POST('/v1/rooms/{room_id}/countdown', { params: params(id), body: { cancel } }),
+          await client.POST('/v1/rooms/{room_id}/countdown', {
+            params: params(id),
+            body: { cancel },
+          }),
         ),
       );
     },

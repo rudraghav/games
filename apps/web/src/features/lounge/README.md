@@ -1,5 +1,34 @@
 # Lounge and catalogue
 
+## Five destinations
+
+`shared/lounge-path.ts` owns public URL parsing. The flag and the directory
+response control access. The space ID keys `LoungeApp` and the live dock.
+Only a committed visit changes the active session. Room and watch routes keep
+the current dock. Leaving the lounge for a new destination releases its pass.
+The directory shares a public URL without a ticket or room credential.
+
+`world/model/destinations.ts` reuses the six table IDs, adds a solid central
+landmark and keeps entrances, chairs and paths walkable. `scenery.ts` paints
+the new floors, rugs and skylines at load. `landmarks.ts` builds the objects
+and their reduced-motion poses. Both list and map send the same zone-specific
+action through moderated chat. Receivers check the sender's visible position,
+distance and mute/block state. This is a social effect with no game authority.
+The server chooses the games for a table, its room and every match result.
+
+With game sounds enabled, `destination-audio.ts` plays a synthesized room loop
+and one-shot replies. `model/destination-audio.ts` calculates distance gain
+and pan relative to camera yaw. Nearby toys and clinks use the guest as their
+source. The landmark is quiet at 18 units, the guest cues stop at earshot,
+and a hidden tab silences the loop. The salon keeps its hearth and cat.
+No microphone or streaming provider is required.
+
+See `tests/browser/destinations.spec.ts` for the full list transition and map
+control checks. Geometry, action visibility, URL and sound checks live in
+`world/model/destinations.test.tsx` and `world/model/destination-audio.test.tsx`.
+
+## Catalogue
+
 The home page opens on the games: one heading, one search box, one row of
 occasions and one grid in which every game appears once, with Pop Tarot
 featured at its head. Joining with a code is a header button; Create room and
@@ -418,3 +447,68 @@ bundle; the home page and the room only carry an entry link from `shared/lounge-
 Browser checks: `tests/browser/lounge.spec.ts` (two or more people, the local transport
 bridged between browser contexts) and `tests/browser/lounge-performance.spec.ts`
 (`GAMES_LOUNGE_PERF=1`). Budgets: `node scripts/check_lounge_budget.mjs` after `pnpm build`.
+
+## Private parties
+
+`PrivateParty.tsx` confirms a fresh room membership, owns the invitation and
+door controls and refreshes the authorized room snapshot after a revision
+change. `PartyFloor.tsx` gets the local profile, title and table link. The
+`Visit` in `model/party-visit.ts` projects only current guests into a separate
+world. It deduplicates cue IDs and forgets departed peers. The server checks
+membership on every pulse. The client has one update in flight at a time and
+backs off on failure. Hidden tabs abort requests, clear guests and stop polling.
+`PartyStage.tsx` lazy-loads the same renderer and five places with a private
+overlay. List mode works without WebGL. Public tickets are never used here.
+
+The host can call guests over. Guests choose whether to move. Each table tap
+opens the same active room. Returning does not require another invitation.
+The game continues while a player visits. See `docs/PRIVATE_PARTIES.md`.
+
+## Private voice
+
+The door is present only with a configured browser integrity hash and a
+positive server eligibility check. `PartyVoice.tsx` owns consent and the
+hold control. `model/party-mic.ts` handles permission, local metering and
+capture. `model/party-voice.ts` binds the session lifetime to a single floor
+visit and removes stale grants. `model/party-voice-transport.ts` loads the
+provider on demand, manages exact publisher grants and plays permitted
+remote mics through audio elements. The scene receives speaking IDs only.
+See `docs/PARTY_VOICE.md` for opt-in setup, rehearsal and limits.
+
+## Game tables in a private party
+
+The four fixed rug locations and list directory share pulse summaries.
+`world/PartyFloor.tsx` uses the joined table for **Go to game**. Walking
+does not join. `world/PartyTables.tsx` handles seat warnings, accessible
+selection, game setup and explicit leave and close choices. Changes to the
+selected game or room ID invalidate the previous selection. Only
+`world/PrivateParty.tsx` performs requests and routes to the returned room.
+See [Party tables](../../../../../docs/PARTY_TABLES.md) for the walkthrough.
+
+## Private party dancing
+
+[Dance together](../../../../../docs/PARTY_DANCE.md) works in the 3D and
+list views. `model/party-dance.ts` maps the server phase to a local beat
+and owns the current step, expiry and listening lifetime. `PartyDance.tsx`
+loads on demand. Its portraits and the batched 3D renderer share
+`model/dance-pose.ts`. Reduced motion keeps both still. `dance-audio.ts`
+synthesizes short local drum, rim and shaker hits, with one directional mix
+across the audible group. It starts only after a tap. Leaving stops it.
+
+## Conversation circles
+
+The private map and list share the lazy `PartyCircles` dialog. The floor's
+`CircleSession` accepts only fresh pulses from this visit and discards late
+responses across mutations. A new group resets the composer and disconnects
+voice. Text works without a microphone or voice SDK. Keep note bodies out
+of persistent caches and error reporting. See [the walkthrough and rollout
+checks](../../../../../docs/PARTY_CIRCLES.md).
+
+## Integrated preview
+
+[Play the four-guest preview](../../../../../docs/PARTY_INTEGRATION.md).
+PartyEntry keeps the private controls lazy. PrivateParty checks the room
+and profile before requesting the floor. The standalone shared walkthrough
+embeds separate PartyFloor instances with their own dialogs and audio.
+Only its in-memory host coordinates those views. The app sends commands
+to Games and never imports demonstration data.

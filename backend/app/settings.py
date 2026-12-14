@@ -42,6 +42,12 @@ class Settings(BaseSettings):
     lounge_owner_id: str = Field(default="", pattern=r"^(?:[0-9a-f-]{36})?$")
     lounge_allow_list: list[str] = Field(default=[], max_length=500)
 
+    # Optional. A disabled or incomplete provider keeps the party silent.
+    party_voice_enabled: bool = False
+    livekit_url: str = ""
+    livekit_api_key: str = Field(default="", repr=False)
+    livekit_api_secret: str = Field(default="", repr=False)
+
     def check(self) -> None:
         if not self.database_url or len(self.app_secret) < 32:
             raise RuntimeError("DATABASE_URL and APP_SECRET must be configured.")

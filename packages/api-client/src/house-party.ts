@@ -1,0 +1,203 @@
+import { z } from 'zod';
+import type { components } from './generated/schema';
+import { games } from './catalog';
+import { cosmeticId } from './progress';
+
+type Wire = components['schemas'];
+export type PartyPulse = Wire['PartyPulse'];
+export type PartyZone = Wire['PartySettings']['zone'];
+export const partyZone = z.enum(['salon', 'terrace', 'garden', 'reef', 'stars']);
+const guest = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1).max(80),
+  avatar: z.number().int().nonnegative(),
+  frame: cosmeticId,
+  x: z.number().finite().min(-18).max(18),
+  z: z.number().finite().min(-12).max(12),
+  held: z.enum(['chai', 'coffee', 'soda', 'sweet']).nullable(),
+  cue: z.enum(['wave', 'cheer', 'landmark', 'gather']).nullable(),
+  dance: z.enum(['sway', 'bounce', 'spin']).nullable().default(null),
+  cue_id: z.string().min(1).max(80).nullable(),
+});
+const partyTable = z
+  .object({
+    id: z.string().uuid(),
+    slot: z.number().int().min(0).max(3),
+    game_id: z.string(),
+    capacity: z.number().int().min(1).max(20),
+    seated: z.number().int().min(0).max(20),
+    status: z.enum(['lobby', 'playing', 'finished']),
+    joined: z.boolean(),
+    my_seat: z.boolean(),
+    can_close: z.boolean(),
+  })
+  .refine((t) => {
+    const game = games.find((g) => g.id === t.game_id);
+    return (
+      game &&
+      game.playMode !== 'solo' &&
+      t.capacity >= game.minPlayers &&
+      t.capacity <= game.maxPlayers &&
+      t.seated <= t.capacity &&
+      (!t.my_seat || (t.joined && t.seated > 0)) &&
+      (!t.can_close || (t.slot !== 0 && t.status !== 'playing'))
+    );
+  })
+  .transform(({ game_id, can_close, my_seat, ...table }) => ({
+    ...table,
+    gameId: game_id,
+    canClose: can_close,
+    mySeat: my_seat,
+  }));
+export type PartyTable = z.output<typeof partyTable>;
+
+export type CircleCommand =
+  | { action: 'invite'; targetId: string }
+  | { action: 'accept' | 'decline'; offerId: string }
+  | { action: 'cancel'; targetId?: string }
+  | { action: 'leave' }
+  | { action: 'send'; text: string };
+
+const identity = z.string().uuid();
+const membership = z
+  .array(identity)
+  .max(4)
+  .refine((ids) => ids.length === new Set(ids).size);
+const circleView = z.object({
+  id: identity.nullable(),
+  host_id: identity.nullable(),
+  member_ids: membership,
+  pending_id: identity.nullable(),
+  offer: z
+    .object({
+      id: identity,
+      host_id: identity,
+      member_ids: membership,
+    })
+    .nullable(),
+  notes: z
+    .array(z.object({ id: identity, user_id: identity, text: z.string().min(1).max(160) }))
+    .max(8),
+});
+
+/** Keep response errors free of personal messages and unrecognized properties. */
+export function mapPartyCircle(wire: Wire['PartyCircleView']) {
+  const value = circleView.safeParse(wire);
+  if (!value.success) throw new Error('Invalid conversation.');
+  const {
+    id,
+    host_id: hostId,
+    member_ids: memberIds,
+    pending_id: pendingId,
+    offer,
+    notes,
+  } = value.data;
+  if (
+    (id
+      ? !hostId || memberIds[0] !== hostId || offer !== null
+      : hostId || memberIds.length || pendingId || notes.length) ||
+    (pendingId && (memberIds.includes(pendingId) || memberIds.length >= 4)) ||
+    (offer && (offer.member_ids[0] !== offer.host_id || offer.member_ids.length >= 4)) ||
+    notes.some((n) => !memberIds.includes(n.user_id) || memberIds.length < 2) ||
+    new Set(notes.map((n) => n.id)).size !== notes.length
+  )
+    throw new Error('Invalid circle audience.');
+  return {
+    id,
+    hostId,
+    memberIds,
+    pendingId,
+    offer: offer && { id: offer.id, hostId: offer.host_id, memberIds: offer.member_ids },
+    notes: notes.map(({ id, user_id, text }) => ({ id, userId: user_id, text })),
+  };
+}
+export type PartyCircle = ReturnType<typeof mapPartyCircle>;
+
+const projection = z.object({
+  beat_ms: z.number().int().min(0).max(7999).nullable().default(null),
+  tables: z.array(partyTable).max(4).default([]),
+  zone: partyZone,
+  owner_id: z.string().uuid(),
+  revision: z.number().int().nonnegative(),
+  people: z.array(guest).max(30),
+  // An older server is silent during a rolling upgrade.
+  voice_available: z.boolean().default(false),
+  voice_peers: z
+    .array(z.object({ user_id: z.string().uuid(), voice_id: z.string().uuid() }))
+    .max(29)
+    .nullable()
+    .default(null),
+});
+
+const grant = z.object({
+  voice_id: z.string().uuid(),
+  url: z.string().regex(/^wss:\/\/[a-z0-9-]+\.livekit\.cloud\/?$/),
+  token: z.string().min(1).max(8192),
+});
+
+export function mapPartyVoice(wire: Wire['PartyVoiceGrant']) {
+  const result = grant.safeParse(wire);
+  // Do not include the credential or the validation input in an error.
+  if (!result.success) throw new Error('Voice is unavailable.');
+  const { voice_id: voiceId, url, token } = result.data;
+  return { voiceId, url, token };
+}
+export type PartyVoiceGrant = ReturnType<typeof mapPartyVoice>;
+
+/** Explicitly project the facts the stage needs. Never forward a room snapshot to the renderer. */
+export function mapParty(wire: Wire['PartyView']) {
+  const data = projection.parse(wire);
+  const tables = data.tables.sort((a, b) => a.slot - b.slot);
+  if (
+    tables.length &&
+    (tables[0].slot !== 0 ||
+      new Set(tables.map((t) => t.id)).size !== tables.length ||
+      new Set(tables.map((t) => t.slot)).size !== tables.length ||
+      tables.filter((t) => t.joined).length !== 1)
+  )
+    throw new Error('Invalid party tables.');
+  const present = new Set(data.people.map((person) => person.id));
+  if (present.size !== data.people.length) throw new Error('Duplicate party guest.');
+  const circle = wire.circle ? mapPartyCircle(wire.circle) : null;
+  const audience = circle?.offer?.memberIds ?? circle?.memberIds ?? [];
+  if (
+    audience.some((id) => !present.has(id)) ||
+    (circle?.pendingId && !present.has(circle.pendingId))
+  )
+    throw new Error('The circle changed.');
+  const peers = data.voice_peers;
+  if (
+    peers &&
+    (!data.voice_available ||
+      peers.some(
+        (p) => !present.has(p.user_id) || (circle?.id && !circle.memberIds.includes(p.user_id)),
+      ) ||
+      new Set(peers.map((p) => p.user_id)).size !== peers.length ||
+      new Set(peers.map((p) => p.voice_id)).size !== peers.length)
+  )
+    throw new Error('Invalid voice roster.');
+  return {
+    zone: data.zone,
+    circle,
+    tables,
+    ownerId: data.owner_id,
+    beatMs: data.beat_ms,
+    revision: data.revision,
+    voiceAvailable: data.voice_available,
+    voicePeers:
+      peers?.map(({ user_id, voice_id }) => ({ userId: user_id, voiceId: voice_id })) ?? null,
+    people: data.people.map(({ id, name, avatar, frame, x, z, held, dance, cue, cue_id }) => ({
+      id,
+      name,
+      avatar,
+      frame: frame ?? null,
+      x,
+      z,
+      held,
+      dance: data.beat_ms === null ? null : dance,
+      cue: cue_id && (cue !== 'gather' || id === data.owner_id) ? cue : null,
+      cueId: cue_id,
+    })),
+  };
+}
+export type Party = ReturnType<typeof mapParty>;

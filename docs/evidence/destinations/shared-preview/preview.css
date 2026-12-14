@@ -1,0 +1,219 @@
+:root {
+  --house-height: 100dvh;
+}
+.whole-party {
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  color: var(--color-ink);
+  background: var(--color-canvas);
+}
+.party-strip,
+.party-strip nav,
+.local-title,
+.preview-tools,
+.local-hint,
+.seat-label,
+.local-places span,
+.local-hint button,
+.party-strip button {
+  display: flex;
+  align-items: center;
+}
+.party-strip {
+  justify-content: space-between;
+  background: var(--color-pine-dark);
+  color: var(--color-surface);
+  padding: max(env(safe-area-inset-top), 8px) max(14px, env(safe-area-inset-right)) 8px
+    max(14px, env(safe-area-inset-left));
+  gap: 8px;
+}
+.local-title {
+  gap: 10px;
+  line-height: 1.22;
+}
+.local-title strong {
+  font: 500 21px var(--font-display);
+}
+.local-title small,
+.seat-label small {
+  display: block;
+  font-size: 12px;
+}
+.local-title small {
+  color: var(--color-border);
+}
+.party-strip nav,
+.preview-tools {
+  gap: 4px;
+}
+.party-strip button,
+.local-hint button {
+  cursor: pointer;
+  gap: 7px;
+  min-height: 44px;
+  justify-content: center;
+  padding: 5px 12px;
+  border-radius: 24px;
+  font-size: 14px;
+}
+.party-strip button:hover,
+.party-strip button:active {
+  background: var(--color-pine);
+}
+.party-strip nav button[aria-pressed='true'] {
+  color: var(--color-pine-dark);
+  background: var(--color-surface);
+}
+.party-strip button:focus-visible {
+  outline: 2px solid var(--color-surface);
+  outline-offset: 2px;
+}
+.party-strip nav button > :first-child {
+  width: 29px;
+  height: 29px;
+}
+.party-views {
+  display: flex;
+  position: relative;
+  gap: 2px;
+  overflow: hidden;
+  background: var(--color-border);
+}
+.seat-frame {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  background: var(--color-surface);
+}
+.seat-frame[data-visible='false'] {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.seat-label {
+  justify-content: space-between;
+  color: var(--color-pine);
+  font-size: 14px;
+  padding: 4px 16px;
+  background: var(--color-surface-muted);
+  border-bottom: 1px solid var(--color-border);
+}
+.seat-label small {
+  color: var(--color-ink-muted);
+}
+.seat-frame iframe {
+  border: none;
+  display: block;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+.local-hint {
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 14px env(safe-area-inset-bottom);
+  font-size: 14px;
+  color: var(--color-ink-muted);
+  border-top: 1px solid var(--color-border);
+}
+.local-hint button {
+  color: var(--color-pine);
+  white-space: nowrap;
+}
+.local-hint button:hover,
+.local-hint button:active {
+  background: var(--color-surface-muted);
+}
+.local-guide {
+  display: grid;
+  gap: 12px;
+}
+.local-guide p {
+  font-size: 15px;
+  color: var(--color-ink-muted);
+}
+.local-guide h3 {
+  margin-top: 6px;
+  font: 500 20px var(--font-display);
+}
+.local-places {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.local-places button {
+  cursor: pointer;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  overflow: hidden;
+  text-align: left;
+}
+.local-places button:hover,
+.local-places button:active,
+.local-places button[aria-pressed='true'] {
+  border-color: var(--color-pine);
+  background: var(--color-surface-muted);
+}
+.local-places canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.local-places span {
+  display: flex;
+  gap: 4px;
+  justify-content: space-between;
+  padding: 8px;
+  font-size: 14px;
+}
+@media (max-width: 919px) {
+  .seat-label {
+    display: none;
+  }
+  .local-title {
+    display: none;
+  }
+  .local-hint {
+    font-size: 13px;
+  }
+}
+@media (max-width: 560px) {
+  .preview-tools span,
+  .local-hint {
+    display: none;
+  }
+  .preview-tools button,
+  .party-strip nav button {
+    padding: 4px;
+    min-width: 44px;
+  }
+  .party-strip {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  .party-strip nav {
+    flex: 1;
+    justify-content: space-around;
+    gap: 2px;
+  }
+  .party-strip nav button {
+    flex-direction: column;
+    gap: 1px;
+    flex: 1;
+    font-size: 12px;
+    border-radius: 14px;
+  }
+  .party-strip nav button > :first-child {
+    width: 24px;
+    height: 24px;
+  }
+}
+@media (max-height: 620px) {
+  .local-hint,
+  .seat-label {
+    display: none;
+  }
+}

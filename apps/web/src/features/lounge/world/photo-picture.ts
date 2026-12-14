@@ -93,7 +93,7 @@ function pictureArt() {
 }
 
 /** Draw the picture of these people, called at `sentAt` (the server's clock, in seconds). */
-export async function takePicture(people: readonly AtlasPerson[], sentAt: number): Promise<Picture> {
+export async function takePicture(people: readonly AtlasPerson[], sentAt: number, zone: { id: string; name: string }): Promise<Picture> {
   const loaded = await pictureArt();
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = PICTURE_SIZE;
@@ -104,5 +104,5 @@ export async function takePicture(people: readonly AtlasPerson[], sentAt: number
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
   if (!blob) throw new Error('This browser can’t save the picture.');
   const names = people.map((person) => person.name);
-  return { blob, url: URL.createObjectURL(blob), alt: photoAlt(names, date), fileName: photoFileName(sentAt), names, date };
+  return { blob, url: URL.createObjectURL(blob), alt: photoAlt(names, date, zone.id === 'salon' ? undefined : zone.name), fileName: photoFileName(sentAt, zone.id), names, date };
 }

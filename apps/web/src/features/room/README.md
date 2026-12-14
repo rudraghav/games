@@ -14,6 +14,46 @@ Tarot. Multiplayer invite, host and chat controls are omitted. Going back
 does not abandon the spread; home's Your games can resume it. A legacy solo
 lobby still offers Start reading for recovery, without a multiplayer setup form.
 
+## Private house parties
+
+A linked host can choose **Host a house party** in an unlisted multiplayer
+lobby or in **Room options**. The existing room link and code admit friends
+to this game. The party uses those same memberships. Its own route carries
+only the room ID. Public listing stays hidden until the host ends the party.
+The lounge directory controls which of the five spaces a player may enter.
+The room's normal adult confirmation still comes first.
+
+**Go to party** appears above the seats in the lobby and between rounds. In
+a running game the same link takes the lounge slot in the room toolbar. A
+host uses **Party settings** to move the group, lock the door, or end the
+party. Locking hides the invitation actions and keeps new guests out of
+both the game and the party. Members can return. Replacing the link and
+code in **Room options** retires the previous ones. Ending the party keeps
+the game and reopens the current invitation. A guest who inherits hosting
+can manage the door and end the party but must sign in to change spaces.
+
+`RoomParty.tsx` loads only for eligible rooms. The regular room mutation
+handles setup, reusing revision checks and the authorized room snapshot.
+`room-party.test.tsx` checks host and guest controls, unavailable spaces,
+locked invites and the toolbar on both layouts.
+
+### Games at separate tables
+
+The first table uses the party room. Additional tables have an authorized
+`parentPartyId` and a `partySlot` from 1 through 3, shown as Table 2, 3 or 4.
+Their own hosts still have the game settings, bot and people controls. Guests
+join those tables from the private party. They cannot admit friends by code,
+QR, username or a public lounge listing. Late arrivals can still watch the
+member-only screen while waiting. A blank screen code produces no share link.
+
+The lobby and results show **Go to party**. During play that shortcut is in
+the room tools. The header and **See party tables** in options point to the
+same parent. Those links preserve the seat. **Leave this table** releases it
+and returns to the party. Leaving a live seat requires a second press that
+explains the possible bot takeover or end of the round. A refusal after a
+table switch, closure or removal hides the old game. Ordinary connectivity
+failures keep the offline view. See `room-party.test.tsx`.
+
 ## Room tools and the pinned dock
 
 `RoomTools.tsx` groups Rules & tutorial (Game rules with people), Chat (unread

@@ -11,7 +11,7 @@ import { keys } from './query-keys';
  * who has not played sees no lounge link at all. Shared by the home page, the room and
  * `/lounge`; nothing here loads the lounge itself.
  */
-export function useLoungeOpen(enabled: boolean) {
+export function useLoungeZones(enabled: boolean) {
   const zones = useQuery({
     queryKey: keys.loungeZones,
     // Never creates a guest: only a player this browser already knows is asked.
@@ -20,7 +20,11 @@ export function useLoungeOpen(enabled: boolean) {
     staleTime: 60000,
     retry: false,
   });
-  return Boolean(zones.data?.some((zone) => zone.mayEnter));
+  return zones.data;
+}
+
+export function useLoungeOpen(enabled: boolean) {
+  return Boolean(useLoungeZones(enabled)?.some((zone) => zone.mayEnter));
 }
 
 type LoungeAccess = ReturnType<typeof createLoungeAccessApi>;

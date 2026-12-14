@@ -1,0 +1,228 @@
+@layer base {
+  :root {
+    --font-body: DMSans;
+    --font-heading: Fraunces;
+    --house-height: calc(100dvh - 44px - env(safe-area-inset-top));
+  }
+  *,
+  ::before,
+  ::after {
+    border-width: 0;
+    border-style: solid;
+  }
+  body {
+    line-height: 1.45;
+  }
+  button {
+    color: inherit;
+    background: transparent;
+    padding: 0;
+  }
+  a {
+    text-decoration: none;
+  }
+  h1,
+  h2,
+  h3,
+  p,
+  ul {
+    margin: 0;
+    padding: 0;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+.demo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--color-surface);
+  background: var(--color-pine-dark);
+  height: calc(44px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) max(14px, env(safe-area-inset-right)) 0
+    max(14px, env(safe-area-inset-left));
+  font-size: 13px;
+}
+.demo-bar strong {
+  font-weight: 600;
+}
+.demo-bar button {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 4px;
+  color: inherit;
+}
+.demo-bar button:hover {
+  text-decoration: underline;
+}
+.demo-bar button:focus-visible {
+  outline-offset: -3px;
+}
+.demo-options,
+.demo-content {
+  display: grid;
+  gap: var(--space-3);
+}
+.demo-options h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.demo-options h3:not(:first-child) {
+  margin-top: var(--space-1);
+}
+.demo-options p {
+  font-size: 15px;
+}
+.demo-options :is(.button, small),
+.demo-content :is(.button, small) {
+  line-height: 1.4;
+}
+.demo-content small,
+.demo-options small {
+  display: block;
+  font-size: 13px;
+  color: var(--color-ink-muted);
+}
+.demo-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.demo-row .button {
+  flex: 1 0 auto;
+}
+.demo-places {
+  display: grid;
+  gap: var(--space-2);
+}
+.demo-places button,
+.demo-content > button {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-canvas);
+  border-radius: var(--radius-control);
+  font-size: 14px;
+  min-height: 46px;
+  transition:
+    background 140ms,
+    transform 140ms;
+}
+.demo-places button {
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+}
+.demo-places button:hover,
+.demo-content > button:hover {
+  background: var(--color-surface-muted);
+}
+.demo-options button:active,
+.demo-content button:active {
+  transform: scale(0.98);
+}
+.demo-places button[aria-pressed='true'],
+.demo-content > button[aria-pressed='true'] {
+  background: var(--color-sage-light);
+  color: var(--color-pine);
+}
+.demo-places canvas {
+  display: block;
+  width: 23%;
+  height: 46px;
+  object-fit: cover;
+  border-radius: var(--radius-small);
+}
+.demo-places svg {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.demo-table {
+  display: grid;
+  min-height: var(--house-height);
+  place-items: center;
+  padding: var(--space-4);
+}
+.demo-table article {
+  background: var(--color-surface);
+  width: min(100%, 490px);
+  margin: auto;
+  overflow: hidden;
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-card);
+}
+.demo-table canvas {
+  display: block;
+  width: 100%;
+  height: clamp(88px, 22dvh, 190px);
+  object-fit: cover;
+}
+.demo-content {
+  padding: clamp(16px, 4vw, 32px);
+}
+.demo-content h1 {
+  font: 500 clamp(26px, 5vw, 36px)/1.1 var(--font-display);
+  margin-bottom: var(--space-1);
+}
+.demo-content > button span {
+  width: 28px;
+  height: 28px;
+  border-radius: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--color-surface);
+  background: var(--color-pine);
+  flex-shrink: 0;
+}
+.demo-content .demo-row {
+  margin-top: var(--space-3);
+}
+@media (max-width: 840px) {
+  .demo-bar > span {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .demo-bar {
+    font-size: 12px;
+  }
+  .demo-bar button span {
+    display: none;
+  }
+  .demo-row .button {
+    padding-inline: var(--space-2);
+    font-size: 13px;
+  }
+  .demo-places button {
+    gap: 8px;
+  }
+  .demo-places small {
+    font-size: 12px;
+  }
+}
+@media (max-width: 370px) {
+  .demo-options .demo-row {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .demo-places button {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

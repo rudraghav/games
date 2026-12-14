@@ -1,6 +1,7 @@
 import type { LoungePerson } from '@games/api-client/lounge-access';
 import { EMOTE_MS, emoteOf, type Emote } from './model/emotes';
 import { TOY_MS, toyOf, toyText, type Toy } from './model/toys';
+import type { DanceStep } from './model/party-dance';
 import type { Drink } from './model/drinks';
 import { PhotoBook, photoAction, photoOf } from './model/photo';
 import { anchorAt, PERSON_DIAMETER, salon, type Point, type Zone } from './model/layout';
@@ -21,6 +22,9 @@ import { quickSeat } from './model/quick-seat';
 import { assignRooms, type ListedRoom } from './model/scene-spec';
 import { createSimulation, SIM_STEP, stepSimulation, type Simulation } from './model/walkers';
 
+import { destinationOf } from '@/shared/lounge-path';
+import { nearLandmark, places } from './model/destinations';
+
 export const BUBBLE_MS = 6000;
 
 /** A bubble for these words; an emote shows its action for a shorter time. */
@@ -30,6 +34,7 @@ interface Bubble {
   at: number;
   /** The emote it carries, or null for words. */
   emote: Emote['id'] | null;
+  landmark?: boolean;
   /** The toy result it carries (a roll, a flip, a card), or null. */
   toy: Toy | null;
 }
@@ -108,6 +113,8 @@ export class LoungeWorld {
   moderator = false;
   readonly blocked = new Set<string>();
   readonly muted = new Set<string>();
+  private dancers = new Map<string, DanceStep>();
+  private beat: ((now: number) => number) | null = null;
   /** Bubbles over people: words as said, or an emote's action ("waves") with when it began. */
   readonly bubbles = new Map<string, Bubble>();
   /** The last bubbles you heard, oldest first: the report dialog's fallback context. */
@@ -201,12 +208,14 @@ export class LoungeWorld {
     this.everyone = new Set(people.map((person) => person.id));
     this.server = new Map(people.filter((person) => person.id !== this.selfId).map((person) => [person.id, person]));
     this.moderator = moderator;
+    for (const id of this.dancers.keys()) if (id !== this.selfId && !this.server.has(id)) this.dancers.delete(id);
     for (const id of [...this.peers.keys()]) if (!this.server.has(id) && !this.presenceKeys.has(id)) this.peers.delete(id);
     this.version += 1;
   }
 
   setPresenceKeys(ids: readonly string[]) {
     this.presenceKeys = new Set(ids);
+    for (const id of this.dancers.keys()) if (id !== this.selfId && !this.presenceKeys.has(id)) this.dancers.delete(id);
     for (const id of [...this.peers.keys()]) if (!this.presenceKeys.has(id)) this.peers.delete(id);
     this.version += 1;
   }
@@ -235,10 +244,26 @@ export class LoungeWorld {
     peer.seat = state.seat;
   }
 
+  /** Replace the private snapshot in one step. The scene samples one clock per frame. */
+  setDancers(steps: ReadonlyMap<string, DanceStep>, beat: (now: number) => number) {
+    this.dancers = new Map(steps);
+    this.beat = steps.size ? beat : null;
+  }
+
+  danceBeat(now: number) {
+    return this.beat?.(now) ?? 0;
+  }
+
+  danceStep(id: string) {
+    if (!this.dancers.size || this.muted.has(id) || (id !== this.selfId && !this.shown(id))) return;
+    return this.dancers.get(id);
+  }
+
   /** A moderator removed someone (confirmed by the server's list or a refused renewal). */
   forget(userId: string) {
     this.peers.delete(userId);
     this.server.delete(userId);
+    this.dancers.delete(userId);
     this.bubbles.delete(userId);
     this.version += 1;
   }
@@ -395,6 +420,7 @@ export class LoungeWorld {
       // Quiet is not gone: a still person sends nothing, but stays while present.
       if (now - peer.lastSeen > PEER_TIMEOUT_MS && !this.presenceKeys.has(id)) {
         this.peers.delete(id);
+        this.dancers.delete(id);
         this.version += 1;
       }
     }
@@ -514,9 +540,32 @@ export class LoungeWorld {
     return true;
   }
 
+  // The animation only reacts to accepted bubbles, after earshot and moderation filters.
+  // It is a visual reply, with no score, reward or trusted position attached.
+  landmarkAt = -Infinity;
+  private landmarkUser = '';
+  get landmarkLine() {
+    const actor = this.landmarkUser === this.selfId ? this.profile : this.server.get(this.landmarkUser);
+    return actor ? actor.name + ' ' + places[destinationOf(this.zone.id)].result : '';
+  }
+  landmarkActive(now: number) {
+    return now - this.landmarkAt < BUBBLE_MS &&
+      !this.muted.has(this.landmarkUser) && !this.blocked.has(this.landmarkUser) &&
+      (this.landmarkUser === this.selfId || this.shown(this.landmarkUser));
+  }
+  private showBubble(user: string, body: string, now: number, position: Point) {
+    const id = destinationOf(this.zone.id);
+    const place = places[id];
+    if (id !== 'salon' && body === place.token && nearLandmark(position)) {
+      this.landmarkAt = now;
+      this.landmarkUser = user;
+      this.bubbles.set(user, { text: place.result, until: now + BUBBLE_MS, at: now, emote: null, toy: null, landmark: true });
+    } else this.bubbles.set(user, bubbleOf(body, now));
+  }
+
   /** You said something; it shows over your circle at once. */
   said(text: string, now: number) {
-    this.bubbles.set(this.selfId, bubbleOf(text, now));
+    this.showBubble(this.selfId, text, now, this.position);
     this.version += 1;
   }
 
@@ -548,7 +597,7 @@ export class LoungeWorld {
       if (photo) this.version += 1;
       return false;
     }
-    this.bubbles.set(message.userId, bubbleOf(message.body, now));
+    this.showBubble(message.userId, message.body, now, speaker!);
     this.heard.push(message);
     if (this.heard.length > HEARD) this.heard.shift();
     this.version += 1;

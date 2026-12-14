@@ -81,6 +81,6 @@ export function banEnds(until: number | null, now = Date.now(), locale?: string)
 }
 
 /** What a banned person reads: the ban and when it ends, never "not open yet". */
-export function banNotice(until: number | null, now = Date.now(), locale?: string) {
-  return `A moderator banned you from the salon ${banEnds(until, now, locale)}.`;
+export function banNotice(until: number | null, now = Date.now(), locale?: string, zone = 'salon') {
+  return `A moderator banned you from ${zone === 'salon' ? 'the salon' : 'this space'} ${banEnds(until, now, locale)}.`;
 }

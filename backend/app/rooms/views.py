@@ -5,6 +5,7 @@ from pydantic import ValidationError
 
 from app.core.contracts import GameView
 from app.games.registry import ENGINES
+from app.lounge.zones import is_listed
 from app.models import Match, Room
 from app.rooms.adult_content import held_back, redact
 from app.rooms.bots import next_bot_view
@@ -133,10 +134,12 @@ def room_view(repo: Repository, room: Room, user_id: str, cipher: Fernet) -> Roo
         if match and participant and match.game_id in PUBLIC_ACTIONS and match.version > 1 else None
     )
     activity = _activity(repo, match.id) if match and participant else []
+    # The leave response is a last snapshot, no longer a pass to the party.
+    still_here = any(member.user_id == user_id and not member.is_bot for member, _ in members)
     return RoomView(
         id=room.id,
         name=room.name,
-        code=room.code,
+        code="" if room.parent_party_id else room.code,
         game_id=room.game_id,
         owner_id=room.owner_id,
         capacity=room.capacity,
@@ -156,7 +159,7 @@ def room_view(repo: Repository, room: Room, user_id: str, cipher: Fernet) -> Roo
         paused=bool(missing),
         missing_players=missing,
         invite_token=cipher.decrypt(room.invite_ciphertext.encode()).decode()
-        if room.owner_id == user_id
+        if room.owner_id == user_id and not room.parent_party_id
         else None,
         # Only members receive a room view, so only they see who has been asked.
         pending_invites=[
@@ -169,7 +172,11 @@ def room_view(repo: Repository, room: Room, user_id: str, cipher: Fernet) -> Roo
         last_action=PublicActionView.model_validate(cue) if cue else None,
         activity=activity,
         adult_confirmation_required=adult_required,
-        listed=room.listed_at is not None,
+        parent_party_id=room.parent_party_id,
+        party_slot=room.party_slot,
+        party_zone=room.party_zone if still_here else None,
+        party_locked=room.party_locked if still_here else False,
+        listed=is_listed(room.game_id, room.listed_at, room.lounge_spot),
         watching_off=not room.watchable,
         starts_in=countdown_left(room, time.time()),
         cheers=_cheers(repo, room, user_id, now),
@@ -221,7 +228,7 @@ def screen_view(repo: Repository, room: Room, user_id: str) -> ScreenView:
     return ScreenView(
         id=room.id,
         name=room.name,
-        code=room.code,
+        code="" if room.parent_party_id else room.code,
         game_id=room.game_id,
         owner_id=room.owner_id,
         capacity=room.capacity,

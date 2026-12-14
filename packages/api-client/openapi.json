@@ -744,6 +744,536 @@
         }
       }
     },
+    "/v1/rooms/{room_id}/party": {
+      "put": {
+        "summary": "Set Party",
+        "operationId": "set_party_v1_rooms__room_id__party_put",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartySettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rooms/{room_id}/party/tables": {
+      "post": {
+        "summary": "Open Party Table",
+        "operationId": "open_party_table_v1_rooms__room_id__party_tables_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyTableOpen"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rooms/{room_id}/party/tables/{table_id}/join": {
+      "post": {
+        "summary": "Join Party Table",
+        "operationId": "join_party_table_v1_rooms__room_id__party_tables__table_id__join_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "table_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Table Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyTableVisit"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rooms/{room_id}/party/tables/{table_id}/close": {
+      "post": {
+        "summary": "Close Party Table",
+        "operationId": "close_party_table_v1_rooms__room_id__party_tables__table_id__close_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "table_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Table Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyTableVisit"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rooms/{room_id}/party/pulse": {
+      "post": {
+        "summary": "Party Pulse",
+        "operationId": "party_pulse_v1_rooms__room_id__party_pulse_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyPulse"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rooms/{room_id}/party/circle": {
+      "post": {
+        "summary": "Party Circle",
+        "operationId": "party_circle_v1_rooms__room_id__party_circle_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyCircleAction"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyCircleView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rooms/{room_id}/party/voice": {
+      "post": {
+        "summary": "Join Party Voice",
+        "operationId": "join_party_voice_v1_rooms__room_id__party_voice_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyVoiceJoin"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyVoiceGrant"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rooms/{room_id}/party/voice/leave": {
+      "post": {
+        "summary": "Leave Party Voice",
+        "operationId": "leave_party_voice_v1_rooms__room_id__party_voice_leave_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyVoiceLeave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/invites/{token}/card": {
       "get": {
         "summary": "Invite Card",
@@ -5388,6 +5918,24 @@
             "title": "Avatar",
             "default": 0
           },
+          "party_zone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "salon",
+                  "terrace",
+                  "garden",
+                  "reef",
+                  "stars"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party Zone"
+          },
           "game_id": {
             "type": "string",
             "title": "Game Id"
@@ -6423,6 +6971,764 @@
         ],
         "title": "OwnProfileView",
         "description": "A player's own profile. The username is never part of another player's view of them."
+      },
+      "PartyCircleAction": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "enum": [
+              "salon",
+              "terrace",
+              "garden",
+              "reef",
+              "stars"
+            ],
+            "title": "Zone"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "invite",
+              "accept",
+              "decline",
+              "cancel",
+              "leave",
+              "send"
+            ],
+            "title": "Action"
+          },
+          "circle_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Circle Id"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          },
+          "offer_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Id"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "zone",
+          "action"
+        ],
+        "title": "PartyCircleAction"
+      },
+      "PartyCircleNote": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 160,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "text"
+        ],
+        "title": "PartyCircleNote"
+      },
+      "PartyCircleOffer": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "host_id": {
+            "type": "string",
+            "title": "Host Id"
+          },
+          "member_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Member Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "host_id",
+          "member_ids"
+        ],
+        "title": "PartyCircleOffer"
+      },
+      "PartyCircleView": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "host_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Host Id"
+          },
+          "member_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Member Ids"
+          },
+          "pending_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Id"
+          },
+          "offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartyCircleOffer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/PartyCircleNote"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "title": "PartyCircleView"
+      },
+      "PartyGuest": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "avatar": {
+            "type": "integer",
+            "title": "Avatar"
+          },
+          "frame": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frame"
+          },
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "z": {
+            "type": "number",
+            "title": "Z"
+          },
+          "held": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "chai",
+                  "coffee",
+                  "soda",
+                  "sweet"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held"
+          },
+          "dance": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "sway",
+                  "bounce",
+                  "spin"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dance"
+          },
+          "cue": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "wave",
+                  "cheer",
+                  "landmark",
+                  "gather"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cue"
+          },
+          "cue_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cue Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "avatar",
+          "x",
+          "z",
+          "held",
+          "cue",
+          "cue_id"
+        ],
+        "title": "PartyGuest"
+      },
+      "PartyPulse": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "enum": [
+              "salon",
+              "terrace",
+              "garden",
+              "reef",
+              "stars"
+            ],
+            "title": "Zone"
+          },
+          "x": {
+            "type": "number",
+            "maximum": 18.0,
+            "minimum": -18.0,
+            "title": "X"
+          },
+          "z": {
+            "type": "number",
+            "maximum": 12.0,
+            "minimum": -12.0,
+            "title": "Z"
+          },
+          "held": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "chai",
+                  "coffee",
+                  "soda",
+                  "sweet"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held"
+          },
+          "dance": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "sway",
+                  "bounce",
+                  "spin"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dance"
+          },
+          "cue": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "wave",
+                  "cheer",
+                  "landmark",
+                  "gather"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cue"
+          },
+          "voice_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "zone",
+          "x",
+          "z"
+        ],
+        "title": "PartyPulse"
+      },
+      "PartySettings": {
+        "properties": {
+          "zone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "salon",
+                  "terrace",
+                  "garden",
+                  "reef",
+                  "stars"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone"
+          },
+          "locked": {
+            "type": "boolean",
+            "title": "Locked"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "zone",
+          "locked"
+        ],
+        "title": "PartySettings",
+        "description": "A null destination ends the private party and unlocks the door."
+      },
+      "PartyTableOpen": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "enum": [
+              "salon",
+              "terrace",
+              "garden",
+              "reef",
+              "stars"
+            ],
+            "title": "Zone"
+          },
+          "slot": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Slot"
+          },
+          "game_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$",
+            "title": "Game Id"
+          },
+          "capacity": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 2.0,
+            "title": "Capacity"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "zone",
+          "slot",
+          "game_id",
+          "capacity"
+        ],
+        "title": "PartyTableOpen"
+      },
+      "PartyTableView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "slot": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Slot"
+          },
+          "game_id": {
+            "type": "string",
+            "title": "Game Id"
+          },
+          "capacity": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Capacity"
+          },
+          "seated": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Seated"
+          },
+          "status": {
+            "type": "string",
+            "pattern": "^(lobby|playing|finished)$",
+            "title": "Status"
+          },
+          "joined": {
+            "type": "boolean",
+            "title": "Joined"
+          },
+          "my_seat": {
+            "type": "boolean",
+            "title": "My Seat"
+          },
+          "can_close": {
+            "type": "boolean",
+            "title": "Can Close"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "slot",
+          "game_id",
+          "capacity",
+          "seated",
+          "status",
+          "joined",
+          "my_seat",
+          "can_close"
+        ],
+        "title": "PartyTableView",
+        "description": "Admission summary for one rug. No names, invitation, chat or match data."
+      },
+      "PartyTableVisit": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "enum": [
+              "salon",
+              "terrace",
+              "garden",
+              "reef",
+              "stars"
+            ],
+            "title": "Zone"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "zone"
+        ],
+        "title": "PartyTableVisit"
+      },
+      "PartyView": {
+        "properties": {
+          "circle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartyCircleView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "beat_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMaximum": 8000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beat Ms"
+          },
+          "tables": {
+            "items": {
+              "$ref": "#/components/schemas/PartyTableView"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Tables"
+          },
+          "zone": {
+            "type": "string",
+            "enum": [
+              "salon",
+              "terrace",
+              "garden",
+              "reef",
+              "stars"
+            ],
+            "title": "Zone"
+          },
+          "owner_id": {
+            "type": "string",
+            "title": "Owner Id"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PartyGuest"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "People"
+          },
+          "voice_available": {
+            "type": "boolean",
+            "title": "Voice Available"
+          },
+          "voice_peers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PartyVoicePeer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Peers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zone",
+          "owner_id",
+          "revision",
+          "people",
+          "voice_available",
+          "voice_peers"
+        ],
+        "title": "PartyView"
+      },
+      "PartyVoiceGrant": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "voice_id": {
+            "type": "string",
+            "title": "Voice Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "token",
+          "voice_id"
+        ],
+        "title": "PartyVoiceGrant"
+      },
+      "PartyVoiceJoin": {
+        "properties": {
+          "circle_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Circle Id"
+          },
+          "zone": {
+            "type": "string",
+            "enum": [
+              "salon",
+              "terrace",
+              "garden",
+              "reef",
+              "stars"
+            ],
+            "title": "Zone"
+          },
+          "confirmed_adult": {
+            "type": "boolean",
+            "title": "Confirmed Adult"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "zone",
+          "confirmed_adult"
+        ],
+        "title": "PartyVoiceJoin"
+      },
+      "PartyVoiceLeave": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "enum": [
+              "salon",
+              "terrace",
+              "garden",
+              "reef",
+              "stars"
+            ],
+            "title": "Zone"
+          },
+          "voice_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Voice Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "zone",
+          "voice_id"
+        ],
+        "title": "PartyVoiceLeave"
+      },
+      "PartyVoicePeer": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "voice_id": {
+            "type": "string",
+            "title": "Voice Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "voice_id"
+        ],
+        "title": "PartyVoicePeer"
       },
       "PendingInviteView": {
         "properties": {
@@ -7830,6 +9136,52 @@
           "adult_confirmation_required": {
             "type": "boolean",
             "title": "Adult Confirmation Required"
+          },
+          "parent_party_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Party Id"
+          },
+          "party_slot": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 3.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party Slot"
+          },
+          "party_zone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "salon",
+                  "terrace",
+                  "garden",
+                  "reef",
+                  "stars"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party Zone"
+          },
+          "party_locked": {
+            "type": "boolean",
+            "title": "Party Locked"
           },
           "listed": {
             "type": "boolean",

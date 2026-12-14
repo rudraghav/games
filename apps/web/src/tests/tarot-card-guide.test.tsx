@@ -10,6 +10,7 @@ import {
 } from '@games/api-client/card-guide';
 import { tarotArtwork } from '@games/ui';
 import { TarotCardGuide } from '@/games/tarot/TarotCardGuide';
+import { DrawnCards } from '@/games/tarot/TarotCardDetail';
 
 const generated = JSON.parse(
   readFileSync(resolve('packages/api-client/src/generated/tarot-card-guide.json'), 'utf8'),
@@ -199,5 +200,44 @@ describe('Tarot card guide page', () => {
     expect(html).toBe(
       '<p class="tarot-guide-missing" role="status">There is no guide entry for this card yet.</p>',
     );
+  });
+});
+
+describe('Drawn Tarot card navigator', () => {
+  const spread = [
+    { id: 'cups-05', label: 'Five of Cups', position: 'Where you are', orientation: 'upright' },
+    { id: 'major-13', label: 'Death', position: 'What is shifting', orientation: 'reversed' },
+  ] as const;
+  function row(count: number) {
+    return renderToStaticMarkup(
+      <DrawnCards
+        spread={spread.slice(0, count)}
+        selectedId={spread[0].id}
+        onChange={() => undefined}
+        imageLoader={(path) => `/cdn${path}`}
+      />,
+    );
+  }
+
+  it('leaves the single-card guide unchanged', () => {
+    expect(row(0)).toBe('');
+    expect(row(1)).toBe('');
+  });
+
+  it('includes only revealed cards, in draw order and on their saved sides', () => {
+    const html = row(2);
+    expect(html).toContain('role="group" aria-label="Drawn cards"');
+    const buttons = html.match(/<button.+?<\/button>/g)!;
+    expect(buttons).toHaveLength(2);
+    for (const [index, card] of spread.entries()) {
+      expect(buttons[index]).toContain(
+        `aria-label="${card.position}, ${card.label}, ${card.orientation}"`,
+      );
+      expect(buttons[index]).toContain(`aria-pressed="${index === 0}"`);
+      expect(buttons[index]).toContain(`<image href="/cdn${tarotArtwork[card.id].path}"`);
+    }
+    expect(buttons[0]).not.toContain('tarot-card--reversed');
+    expect(buttons[1]).toContain('tarot-card--reversed');
+    expect(visibleText(html)).toContain('What is shifting Reversed');
   });
 });

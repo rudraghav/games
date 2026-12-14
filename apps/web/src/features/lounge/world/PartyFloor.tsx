@@ -1,0 +1,758 @@
+'use client';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import {
+  ArrowRight,
+  Coffee,
+  Footprints,
+  Hand,
+  LayoutGrid,
+  LayoutList,
+  Lock,
+  Map as MapIcon,
+  Music2,
+  MessageCircle,
+  Radio,
+  Settings2,
+  Unlock,
+  Users,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import { gameById } from '@games/api-client/catalog';
+import type { Party, PartyPulse, PartyTable } from '@games/api-client';
+import { Avatar, Button } from '@games/ui';
+import { setSounds, useSoundsOn } from '@/shared/sound';
+import { useMediaQuery } from '@/shared/use-media-query';
+import type { Destination } from '@/shared/lounge-path';
+import { places } from './model/destinations';
+import {
+  Visit,
+  actionText,
+  byObject,
+  goToObject,
+  meet,
+  partyWorld,
+  position,
+  words,
+  type Cue,
+  type Guest,
+  type Self,
+} from './model/party-visit';
+import { PartyVoiceSession, type VoiceDoor } from './model/party-voice';
+import { approachPartyTable } from './model/party-stage';
+import { chooseTable, titleFor, type Selection, type TableActions } from './model/party-tables';
+import { DanceSession, moving } from './model/party-dance';
+import { CircleSession, type CircleDoor } from './model/party-circles';
+import './party-floor.css';
+import './party-circles.css';
+import './party-dance.css';
+import './party-tables.css';
+
+const Circles = lazy(() => import('./PartyCircles'));
+const Dance = lazy(() => import('./PartyDance'));
+const Tables = lazy(() => import('./PartyTables'));
+
+const VoiceControls = lazy(() =>
+  import('./PartyVoice').then(({ PartyVoice }) => ({ default: PartyVoice })),
+);
+const Stage = lazy(() => import('./PartyStage'));
+interface Props {
+  zone: Destination;
+  self: Self;
+  index: number;
+  ownerId: string;
+  locked: boolean;
+  gameName: string;
+  tableStatus?: string;
+  gameHref: string;
+  danceEnabled?: boolean;
+  circleAction?: CircleDoor;
+  voice?: VoiceDoor;
+  tableActions?: TableActions;
+  pulse: (body: PartyPulse, signal: AbortSignal) => Promise<Party>;
+  onFailure: (error: unknown) => void;
+  onControls: () => void;
+  onRevision: (revision: number) => void;
+}
+
+type Notice = { message: string; who?: string; dancer?: string };
+
+function canDraw() {
+  try {
+    return (
+      typeof window !== 'undefined' &&
+      Boolean(document.createElement('canvas').getContext('webgl2'))
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** The party scene only sees the current occupants. Invitations, table chat and game data stay outside. */
+export default function PartyFloor({
+  zone,
+  self,
+  index,
+  ownerId,
+  locked,
+  gameName,
+  tableStatus = 'Your game',
+  gameHref,
+  pulse,
+  danceEnabled = false,
+  circleAction,
+  voice,
+  tableActions,
+  onFailure,
+  onControls,
+  onRevision,
+}: Props) {
+  const [visit] = useState(() => new Visit(partyWorld(zone, self, index), zone));
+  const { world } = visit;
+  const [session] = useState(() => new PartyVoiceSession(world, voice));
+  const [circles] = useState(() => new CircleSession(self.id, circleAction, session.leave));
+  const { circle, unread } = useSyncExternalStore(
+    circles.subscribe,
+    circles.snapshot,
+    circles.snapshot,
+  );
+  const [circleOpen, showCircle] = useState(false);
+  const [dance] = useState(() => new DanceSession(world));
+  const dancing = useSyncExternalStore(dance.subscribe, dance.snapshot, dance.snapshot);
+  const [danceOpen, openDance] = useState(false);
+  const [voiceAvailable, setVoiceAvailable] = useState(false);
+  const voiceState = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
+  const speaking = new Set(voiceState.peers.filter((p) => p.speaking).map((p) => p.id));
+  if (voiceState.talking) speaking.add(self.id);
+  const place = places[zone];
+  const host = ownerId === self.id;
+  const [mapReady, setMapReady] = useState(canDraw);
+  const [list, setList] = useState(
+    () => !mapReady || new URLSearchParams(window.location.search).get('view') === 'list',
+  );
+  const [tables, setTables] = useState<PartyTable[]>([]);
+  const [picker, setPicker] = useState<Selection | null | undefined>(undefined);
+  const current = tableActions ? tables.find((t) => t.joined) : undefined;
+  const activeTitle = current ? gameById(current.gameId).name : gameName;
+  const activeStatus = current?.slot
+    ? titleFor(current.slot) +
+      ' · ' +
+      (current.status === 'playing'
+        ? current.mySeat
+          ? 'Playing'
+          : 'Watching'
+        : current.status === 'finished'
+          ? 'Round over'
+          : 'In lobby')
+    : tableStatus;
+  const [people, setPeople] = useState<Guest[]>([]);
+  const [status, setStatus] = useState<'connecting' | 'live' | 'retrying'>('connecting');
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [near, setNear] = useState(() => byObject(zone, world));
+  const [held, setHeld] = useState(false);
+  const [pending, setPending] = useState(false);
+  const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const sound = useSoundsOn();
+  const cue = useRef<Cue | null>(null);
+  const live = status === 'live';
+  const hostGuest = people.find((p) => p.id === ownerId);
+
+  const circleNames = circle?.id
+    ? circle.memberIds
+        .filter((id) => id !== self.id)
+        .map((id) => people.find((p) => p.id === id)?.name ?? 'Guest')
+    : undefined;
+  const invitation = circle?.offer && people.find((p) => p.id === circle.offer?.hostId);
+  const circleLabel = invitation
+    ? 'Invitation from ' + invitation.name
+    : unread
+      ? 'New message in your circle'
+      : circle?.id
+        ? circle.memberIds.length + ' in your circle'
+        : '';
+  useEffect(() => {
+    if (circleOpen && circle && unread) circles.read();
+  }, [circles, circleOpen, circle, unread]);
+
+  const dancers =
+    people.filter((p) => p.id !== self.id && p.dance).length + Number(Boolean(dancing.step));
+  useEffect(() => {
+    if (!sound) dance.mute();
+  }, [sound, dance]);
+
+  const update = useEffectEvent(async (body: PartyPulse, signal: AbortSignal) => {
+    const started = Date.now();
+    const sent = performance.now();
+    const voiceId = session.voiceId;
+    const ticket = circles.ticket;
+    const next = await pulse(voiceId ? { ...body, voice_id: voiceId } : body, signal);
+    if (signal.aborted) return;
+    const received = performance.now();
+    const events = visit.accept(next, received);
+    const lead = danceEnabled ? dance.accept(next, sent, received) : undefined;
+    circles.accept(next.circle, ticket, sent, received);
+    session.accept(next, voiceId, started);
+    setVoiceAvailable(Boolean(voice && next.voiceAvailable));
+    setStatus('live');
+    setTables(next.tables ?? []);
+    setPeople(next.people);
+    onRevision(next.revision);
+    if (lead && !body.cue && !notice && !danceOpen && picker === undefined)
+      setNotice({ message: lead.name + ' started dancing.', dancer: lead.id });
+    if (body.cue === 'gather')
+      setNotice({
+        message:
+          next.people.length > 1
+            ? 'Your guests can now walk to you.'
+            : 'Invite a friend from Party controls to gather here.',
+      });
+    const event = events.find((p) => p.cue === 'gather') ?? events[0];
+    if (event)
+      setNotice({
+        message: actionText(event, zone),
+        who: event.cue === 'gather' || event.cue === 'wave' ? event.id : undefined,
+      });
+  });
+  const refused = useEffectEvent((error: unknown) => onFailure(error));
+  useEffect(() => {
+    let timer = 0;
+    let current: AbortController | null = null;
+    let stopped = false;
+    let failures = 0;
+    let previous: PartyPulse | null = null;
+    async function tick() {
+      if (stopped || document.hidden || current) return;
+      const controller = new AbortController();
+      current = controller;
+      const body = position(world, zone, cue.current);
+      const step = dance.snapshot().step;
+      if (step) body.dance = step;
+      const walking = previous?.x !== body.x || previous?.z !== body.z;
+      previous = body;
+      cue.current = null;
+      let delay = walking || body.cue || step || circles.snapshot().circle?.id ? 1080 : 1700;
+      try {
+        await update(body, controller.signal);
+        failures = 0;
+      } catch (error) {
+        if (controller.signal.aborted || stopped) return;
+        session.interrupt();
+        dance.clear();
+        circles.clear();
+        showCircle(false);
+        openDance(false);
+        setVoiceAvailable(false);
+        const code =
+          error && typeof error === 'object' && 'status' in error ? Number(error.status) : 0;
+        if ([400, 401, 403, 404, 409, 422].includes(code)) {
+          stopped = true;
+          setPeople([]);
+          world.setPresenceKeys([]);
+          world.setPeople([], false);
+          setStatus('connecting');
+          refused(error);
+          return;
+        }
+        setStatus('retrying');
+        failures++;
+        delay = code === 429 ? 10000 : Math.min(8000, 1200 * 2 ** failures);
+        if (failures >= 2) {
+          world.setPresenceKeys([]);
+          world.setPeople([], false);
+          setPeople([]);
+          setNotice(null);
+        }
+      } finally {
+        if (!stopped && !controller.signal.aborted && body.cue) setPending(false);
+        if (current === controller) current = null;
+        if (!stopped && !document.hidden && !controller.signal.aborted)
+          timer = window.setTimeout(tick, delay);
+      }
+    }
+    const visibility = () => {
+      window.clearTimeout(timer);
+      if (document.hidden) {
+        session.leave();
+        dance.clear();
+        circles.clear();
+        showCircle(false);
+        openDance(false);
+        setPicker(undefined);
+        setTables([]);
+        setVoiceAvailable(false);
+        current?.abort();
+        current = null;
+        cue.current = null;
+        setPending(false);
+        setPeople([]);
+        world.setPresenceKeys([]);
+        world.setPeople([], false);
+        setNotice(null);
+        setStatus('connecting');
+      } else timer = window.setTimeout(tick, 200);
+    };
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('pagehide', session.leave);
+    window.addEventListener('offline', session.interrupt);
+    window.addEventListener('pagehide', dance.clear);
+    window.addEventListener('offline', dance.clear);
+    window.addEventListener('pagehide', circles.clear);
+    window.addEventListener('offline', circles.clear);
+    void tick();
+    return () => {
+      stopped = true;
+      current?.abort();
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('pagehide', session.leave);
+      window.removeEventListener('offline', session.interrupt);
+      window.removeEventListener('pagehide', dance.clear);
+      window.removeEventListener('offline', dance.clear);
+      window.removeEventListener('pagehide', circles.clear);
+      window.removeEventListener('offline', circles.clear);
+      circles.clear();
+      dance.clear();
+      session.leave();
+    };
+  }, [world, zone, session, dance, circles]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      dance.expire(performance.now());
+      circles.expire(performance.now());
+      if (list) world.tick(performance.now(), 0.1, true);
+      session.mix();
+      setNear(byObject(zone, world));
+    }, 140);
+    return () => window.clearInterval(timer);
+  }, [world, zone, list, session, dance, circles]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), notice.who ? 12000 : 4700);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+  const fallback = useCallback(() => {
+    setList(true);
+    setMapReady(false);
+    setNotice({ message: 'Map unavailable. You can still join in here.' });
+  }, [setList, setMapReady, setNotice]);
+  function send(action: Cue) {
+    if (!live || pending || cue.current) return;
+    cue.current = action;
+    setPending(true);
+    world.said(words(action, zone), performance.now());
+    setNotice({
+      message:
+        action === 'gather'
+          ? 'Calling everyone…'
+          : action === 'wave'
+            ? 'You wave.'
+            : action === 'cheer'
+              ? 'You cheer.'
+              : 'You ' + place.act.toLowerCase() + '.',
+    });
+  }
+  function walk(id: string) {
+    const friend = people.find((p) => p.id === id);
+    if (!friend || friend.id === self.id) return;
+    meet(world, friend, reduced || list);
+    session.mix();
+    setNotice({ message: (list || reduced ? 'Beside ' : 'Walking to ') + friend.name });
+  }
+  function walkToTable(slot: number) {
+    const started = approachPartyTable(world, slot, reduced || list);
+    session.mix();
+    setNear(byObject(zone, world));
+    setNotice({
+      message: started
+        ? (reduced || list ? 'Beside ' : 'Walking to ') + titleFor(slot)
+        : 'Try a different spot beside this table.',
+    });
+  }
+  function activate() {
+    if (byObject(zone, world)) send('landmark');
+    else {
+      goToObject(zone, world, reduced || list);
+      session.mix();
+      setNotice({ message: place.walk });
+      setNear(byObject(zone, world));
+    }
+  }
+  function joinDance(id: string) {
+    const partner = people.find((p) => p.id === id);
+    if (!partner?.dance || !dancing.available) return;
+    dance.choose(partner.dance);
+    walk(id);
+    openDance(false);
+    setNotice({ message: moving[partner.dance] + ' with ' + partner.name });
+  }
+  const lead =
+    notice?.dancer && dancing.available && !dancing.step
+      ? people.find((p) => p.id === notice.dancer && p.dance)
+      : undefined;
+  const invited = notice?.who ? people.find((p) => p.id === notice.who) : undefined;
+  const announcement =
+    status === 'retrying'
+      ? 'Connection lost. Rejoining…'
+      : status === 'connecting'
+        ? 'Joining the party…'
+        : notice?.dancer && !lead
+          ? undefined
+          : notice?.message;
+  const meetText = invited?.id === ownerId ? 'Walk to host' : 'Walk over';
+  return (
+    <main className="house-floor" aria-label="Private house party">
+      <header className="house-top">
+        <div className="house-heading">
+          <p>
+            {locked ? <Lock size={14} /> : <Unlock size={14} />}Private party ·{' '}
+            {locked ? 'Locked' : 'Invite only'}
+          </p>
+          <h1>{place.name}</h1>
+        </div>
+        <div className="house-switches">
+          {voiceAvailable && (
+            <Suspense fallback={null}>
+              <VoiceControls
+                key={circle?.id ?? 'floor'}
+                circleNames={circleNames}
+                status={voiceState.status}
+                error={voiceState.error}
+                peers={voiceState.peers}
+                playbackBlocked={voiceState.playbackBlocked}
+                join={() => session.join(circle?.id ?? null)}
+                leave={session.leave}
+                toggleMute={session.toggleMute}
+                resumeAudio={session.resumeAudio}
+                publish={session.publish}
+                onTalking={session.onTalking}
+              />
+            </Suspense>
+          )}
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Party sounds"
+            title="Party sounds"
+            aria-pressed={sound}
+            onClick={() => setSounds(!sound)}
+          >
+            {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
+          </button>
+          {mapReady ? (
+            <button
+              type="button"
+              className="icon-button"
+              onClick={() => setList(!list)}
+              aria-label={list ? 'Map view' : 'List view'}
+              title={list ? 'Map view' : 'List view'}
+            >
+              {list ? <MapIcon size={18} /> : <LayoutList size={18} />}
+            </button>
+          ) : null}
+          <Button
+            variant="secondary"
+            aria-label="Party controls"
+            aria-haspopup="dialog"
+            onClick={onControls}
+          >
+            <Settings2 size={17} />
+            <span>Party controls</span>
+          </Button>
+        </div>
+      </header>
+      <div className="house-body">
+        <section className="house-scene" aria-label={place.name}>
+          {list ? (
+            <div className="house-list">
+              <p className="eyebrow">{people.length} here</p>
+              <h2>{place.landmark}</h2>
+              <p className="muted">
+                {place.games} · {place.sound}
+              </p>
+              <ul>
+                {people.map((person) => (
+                  <li key={person.id}>
+                    <Avatar
+                      name={person.name}
+                      seed={person.avatar}
+                      frame={person.frame}
+                      size="sm"
+                    />
+                    <div>
+                      <strong>{person.id === self.id ? 'You' : person.name}</strong>
+                      <small>
+                        {[
+                          person.id === ownerId ? 'Host' : 'Guest',
+                          speaking.has(person.id) ? 'Speaking' : '',
+                          dancing.available && person.id === self.id && dancing.step
+                            ? moving[dancing.step]
+                            : '',
+                          dancing.available && person.id !== self.id && person.dance
+                            ? moving[person.dance]
+                            : '',
+                          person.held ? 'Holding ' + person.held : '',
+                          person.cue ? actionText(person, zone) : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </small>
+                    </div>
+                    {person.id !== self.id ? (
+                      <Button variant="secondary" size="sm" onClick={() => walk(person.id)}>
+                        Walk over
+                      </Button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <Suspense fallback={<p className="house-loading">Opening {place.name}…</p>}>
+              <Stage
+                key={zone}
+                world={world}
+                zone={zone}
+                sound={sound}
+                speaking={speaking}
+                reducedMotion={reduced}
+                onSlow={fallback}
+                onLandmark={activate}
+                tables={tableActions ? tables : undefined}
+                onTable={(slot) => {
+                  if (!tableActions) window.location.assign(gameHref);
+                  else if (live && tables.length) setPicker(chooseTable(tables, slot));
+                }}
+                onPerson={walk}
+              />
+            </Suspense>
+          )}
+          {!list ? (
+            <button
+              type="button"
+              className="house-count"
+              onClick={() => setList(true)}
+              aria-label={'See guests, ' + people.length + ' here'}
+            >
+              <Users size={16} />
+              {people.length} here
+            </button>
+          ) : null}
+        </section>
+        <aside className="house-console" aria-label="Party actions">
+          <div className="house-group">
+            <h2>{place.landmark}</h2>
+            <p>
+              {place.sound} · {sound ? 'Sound on' : 'Sound off'}
+              {voiceState.status === 'live'
+                ? ' · ' +
+                  voiceState.peers.length +
+                  (circle?.id ? ' in circle voice' : ' in earshot')
+                : ''}
+            </p>
+          </div>
+          <div
+            className="house-actions"
+            data-dance={dancing.available || undefined}
+            data-circle={circle ? true : undefined}
+          >
+            <Button variant="secondary" disabled={!live || (near && pending)} onClick={activate}>
+              {near ? place.act : place.walk}
+            </Button>
+            {host ? (
+              <Button
+                variant="secondary"
+                disabled={!live || pending}
+                onClick={() => send('gather')}
+              >
+                <Radio size={16} />
+                Gather everyone
+              </Button>
+            ) : (
+              <Button
+                variant="secondary"
+                disabled={!hostGuest || !live}
+                onClick={() => walk(ownerId)}
+              >
+                <Footprints size={16} />
+                Find host
+              </Button>
+            )}
+            {circle && (
+              <>
+                <Button
+                  variant="secondary"
+                  className="house-circle-trigger"
+                  aria-label="Conversation circle"
+                  aria-description={circleLabel || undefined}
+                  aria-haspopup="dialog"
+                  data-circle-active={Boolean(circle.id)}
+                  data-circle-update={Boolean(invitation || unread)}
+                  disabled={!live}
+                  onClick={() => showCircle(true)}
+                >
+                  {circle.id ? <Lock size={16} /> : <MessageCircle size={16} />}
+                  {invitation
+                    ? 'Circle invite'
+                    : unread
+                      ? 'New message'
+                      : circle.id
+                        ? 'Circle · ' + circle.memberIds.length
+                        : 'Circle'}
+                </Button>
+                <span className="sr-only" aria-live="polite">
+                  {circleLabel}
+                </span>
+              </>
+            )}
+            <Button variant="secondary" disabled={!live || pending} onClick={() => send('wave')}>
+              <Hand size={16} />
+              Wave
+            </Button>
+            {dancing.available && (
+              <Button
+                variant="secondary"
+                aria-haspopup="dialog"
+                aria-label="Dance"
+                aria-description={
+                  (dancing.step ? moving[dancing.step] + '. ' : '') + dancers + ' dancing'
+                }
+                aria-pressed={Boolean(dancing.step)}
+                disabled={!live}
+                onClick={() => openDance(true)}
+              >
+                <Music2 size={16} />
+                Dance
+                {dancers ? ' · ' + dancers : ''}
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              disabled={!live}
+              aria-pressed={held}
+              onClick={() => {
+                world.hold(held ? null : 'chai');
+                setHeld(!held);
+              }}
+            >
+              <Coffee size={16} />
+              {held ? 'Put down chai' : 'Hold chai'}
+            </Button>
+          </div>
+          <div className="house-table">
+            <div>
+              <small
+                aria-live="polite"
+                aria-atomic="true"
+                data-active={activeStatus !== 'Your game' || undefined}
+              >
+                {activeStatus}
+              </small>
+              <strong>{activeTitle}</strong>
+            </div>
+            {tableActions && tables.length > 0 ? (
+              <Button
+                variant="secondary"
+                className="house-tables-trigger"
+                aria-label="Game tables"
+                aria-haspopup="dialog"
+                disabled={!live}
+                onClick={() => setPicker(null)}
+              >
+                <LayoutGrid size={16} /> Tables · {tables.length}
+              </Button>
+            ) : null}
+            <a
+              className="button button--primary button--md"
+              aria-label="Go to game"
+              href={current ? (tableActions?.href?.(current) ?? gameHref) : gameHref}
+              onClick={(event) => {
+                if (current && tableActions && !tableActions.href) {
+                  event.preventDefault();
+                  tableActions.visit(current);
+                }
+              }}
+            >
+              Go to game
+              <ArrowRight size={16} />
+            </a>
+          </div>
+        </aside>
+      </div>
+      {circleOpen && circle && live ? (
+        <Suspense fallback={null}>
+          <Circles
+            circle={circle}
+            selfId={self.id}
+            people={people}
+            act={(command) => circles.act(command, circle)}
+            dismiss={() => showCircle(false)}
+            voiceEnabled={voiceAvailable}
+            voiceLive={voiceState.status === 'live' || voiceState.status === 'joining'}
+          />
+        </Suspense>
+      ) : null}
+      {danceOpen && dancing.available && live ? (
+        <Suspense fallback={null}>
+          <Dance
+            zone={zone}
+            guests={people}
+            selfId={self.id}
+            reduced={reduced}
+            sound={sound}
+            session={dance}
+            state={dancing}
+            dismiss={() => openDance(false)}
+            cheer={() => send('cheer')}
+            pending={pending}
+            join={joinDance}
+          />
+        </Suspense>
+      ) : null}
+      {picker !== undefined && tableActions ? (
+        <Suspense fallback={null}>
+          <Tables
+            tables={tables}
+            initial={picker}
+            live={live}
+            actions={tableActions}
+            walk={walkToTable}
+            dismiss={() => setPicker(undefined)}
+          />
+        </Suspense>
+      ) : null}
+      <div className="house-announcement" role="status">
+        {announcement ? (
+          <div>
+            <span>{announcement}</span>
+            {lead && live ? (
+              <Button size="sm" variant="secondary" onClick={() => joinDance(lead.id)}>
+                Join dance
+              </Button>
+            ) : null}
+            {invited && live ? (
+              <Button size="sm" variant="secondary" onClick={() => walk(invited.id)}>
+                {meetText}
+              </Button>
+            ) : null}
+            {notice && live ? (
+              <button className="icon-button" aria-label="Dismiss" onClick={() => setNotice(null)}>
+                <X size={16} />
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </main>
+  );
+}

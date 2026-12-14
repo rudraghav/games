@@ -11,6 +11,7 @@ import { rememberedPlayer, rememberPlayer } from './player-preferences';
 import { refreshPlayer } from './player-query';
 import { formatInviteInput, roomInvite } from './room-invite';
 import { roomPath } from './game-paths';
+import { partyPath, partyPlaces, type Destination } from './lounge-path';
 import { botNameProblem, emptyBotRows, type BotRow } from './bot-seats';
 import { createRoomInput, setupBotCount, startsImmediately } from './room-setup';
 import { BotPlayersFields } from './BotPlayersFields';
@@ -29,6 +30,12 @@ interface RoomDialogProps {
   withBots?: boolean;
   fixedGame?: boolean;
   friendsOnly?: boolean;
+  /** Suggested group size for an editable friends setup. */
+  initialCapacity?: number;
+  /** A private party created with its first multiplayer table. */
+  partyZone?: Destination;
+  /** An existing main or side table cannot change to a solo experience. */
+  partyTable?: boolean;
 }
 export function RoomDialog({
   open,
@@ -40,6 +47,9 @@ export function RoomDialog({
   withBots = false,
   fixedGame = false,
   friendsOnly = false,
+  initialCapacity,
+  partyZone,
+  partyTable = false,
 }: RoomDialogProps) {
   const avatarPicker = useRef<HTMLDetailsElement>(null);
   const avatarOpener = useRef<HTMLElement>(null);
@@ -57,11 +67,18 @@ export function RoomDialog({
   // Bots seated beside friends. Bots mode ignores this and fills every other seat.
   const [friendBots, setFriendBots] = useState(0);
   const [botRows, setBotRows] = useState<BotRow[]>(emptyBotRows);
-  const [capacity, setCapacity] = useState(
-    withBots && !friendsOnly
-      ? gameById(gameId).minPlayers
-      : Math.min(4, gameById(gameId).maxPlayers),
-  );
+  const [capacity, setCapacity] = useState(() => {
+    const { minPlayers, maxPlayers } = gameById(gameId);
+    if (withBots && !friendsOnly) return minPlayers;
+    const requested =
+      mode === 'create' &&
+      friendsOnly &&
+      initialCapacity !== undefined &&
+      Number.isInteger(initialCapacity)
+        ? initialCapacity
+        : 4;
+    return Math.max(minPlayers, Math.min(requested, maxPlayers));
+  });
   const [settings, setSettings] = useState<Record<string, boolean>>({});
   // The 18+ edition needs the host to confirm everyone in the room is an adult.
   const [adultsConfirmed, setAdultsConfirmed] = useState(false);
@@ -78,7 +95,7 @@ export function RoomDialog({
   const botCount = mode === 'create' ? setupBotCount(choice) : 0;
   const bots = botRows.slice(0, botCount);
   const botProblem = botCount ? botNameProblem(bots, displayName) : null;
-  const autoStart = mode === 'create' && startsImmediately(choice);
+  const autoStart = !partyZone && mode === 'create' && startsImmediately(choice);
   const { wanted: wantsAdults, blocked: adultsBlocked } = adultsGate(
     mode,
     game.settings,
@@ -97,8 +114,9 @@ export function RoomDialog({
           ? await api.join(roomInvite(code), displayName.trim(), chosenAvatar)
           : mode === 'configure' && roomId
             ? await api.configure(roomId, game.id, capacity, settings)
-            : await api.create(
-                createRoomInput({
+            : await api.create({
+                partyZone,
+                ...createRoomInput({
                   ...choice,
                   name: displayName,
                   avatar: chosenAvatar,
@@ -106,7 +124,7 @@ export function RoomDialog({
                   settings,
                   botRows,
                 }),
-              );
+              });
       // A room with a seat left for a friend opens its lobby instead.
       if (autoStart) {
         // Creation is already committed; failed auto-start recovers in this room.
@@ -125,7 +143,12 @@ export function RoomDialog({
       // room's read-only retry state, never back to a repeatable create/join.
       await refreshPlayer(cache, () => api.me()).catch(() => undefined);
       onOpenChange(false);
-      router.push(roomPath(room));
+      const enterParty =
+        (partyZone || mode === 'join') &&
+        room.partyZone &&
+        !room.adultConfirmationRequired &&
+        room.status !== 'playing';
+      router.push(enterParty ? partyPath(room.id) : roomPath(room));
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Please try again.');
     } finally {
@@ -148,9 +171,11 @@ export function RoomDialog({
           ? 'Join room'
           : mode === 'configure'
             ? 'Room settings'
-            : fixedGame
-              ? `Play ${game.name} with friends`
-              : 'Create room'
+            : partyZone
+              ? 'Host a house party'
+              : fixedGame
+                ? `Play ${game.name} with friends`
+                : 'Create room'
       }
       description={
         mode === 'join'
@@ -159,9 +184,11 @@ export function RoomDialog({
             ? game.maxPlayers === 1
               ? 'Choose a game for this room.'
               : 'Choose a game and seat count.'
-            : game.maxPlayers === 1
-              ? 'A private space for your own reading.'
-              : 'Invite-only. Share a link or room code to add friends.'
+            : partyZone
+              ? `${partyPlaces.find((space) => space.id === partyZone)?.name} · Choose your first game. You can switch games together later.`
+              : game.maxPlayers === 1
+                ? 'A private space for your own reading.'
+                : 'Invite-only. Share a link or room code to add friends.'
       }
     >
       <form className="room-setup-form room-setup-form--simple" onSubmit={submit}>
@@ -183,11 +210,13 @@ export function RoomDialog({
                     setAdultsConfirmed(false);
                   }}
                 >
-                  {games.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
+                  {games
+                    .filter((item) => (!partyZone && !partyTable) || item.playMode !== 'solo')
+                    .map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
                 </select>
               </label>
             ) : null}
@@ -231,6 +260,7 @@ export function RoomDialog({
                   </select>
                 </label>
                 {mode === 'create' &&
+                !partyZone &&
                 game.botsSupported &&
                 (friendsOnly || playWith === 'friends') ? (
                   <div className="bot-stepper" role="group" aria-label="Bots">
@@ -394,7 +424,9 @@ export function RoomDialog({
                 ? 'Choose game'
                 : playWith === 'bots' || (autoStart && game.playMode !== 'solo')
                   ? 'Play game'
-                  : 'Create room'}
+                  : partyZone
+                    ? 'Start party'
+                    : 'Create room'}
             <ArrowRight size={16} />
           </Button>
         </div>

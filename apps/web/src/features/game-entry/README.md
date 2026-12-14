@@ -46,3 +46,21 @@ Roulette and Slots use Play solo to start a private five-spin table. The game-sp
 
 Secret Santa uses Organise a draw to open the organiser's private page, with a
 short description in place of the player count.
+
+## Choosing a game for a group
+
+On every multiplayer game page, **Find a game for your group** opens an illustrated
+picker on demand. Set the number of players, including yourself, and optionally
+the time available. The game must seat everyone and its longest listed estimate
+must fit the time. The picker prefers the same family, then fixed tables built
+for that group size, then shorter games. It shows four alternatives first.
+Solo sessions and titles with adult rules on by default stay out. An optional
+18+ edition is labelled and still requires the usual confirmation in setup.
+
+If this game fits, **Set up** opens its editable friends setup. Choosing another
+game opens its public page with a `?players=N` suggestion for **Play with friends**.
+Only a single whole number within the game's supported group size is accepted.
+Room setup clamps the suggestion to catalogue bounds. Nothing launches until
+the player confirms setup. Bot play and tutorials retain their own counts.
+The catalogue checks live in `party-games.test.tsx`. The desktop and phone
+flows are in `tests/browser/party-finder.spec.ts`.
