@@ -7,6 +7,15 @@ something to do together, and stays with you after the game. The initial
 product decision is to make the friends room the party's home. Its membership
 survives a walk, a table visit, a rematch and a change of scenery.
 
+## Loading and verification
+
+A room snapshot identifies the space and the door state. Live party requests
+load the detailed guest, table and voice validators on demand. Opening a game
+or watching a public screen does not load those validators. The spectator
+client keeps the same session checks and public projection as the lounge.
+Run the frontend verification group with the standard production build to
+check the existing first-load and lounge asset budgets.
+
 ## What to try
 
 1. In a public space, choose **Spaces** and **Host a house party**. Pick the

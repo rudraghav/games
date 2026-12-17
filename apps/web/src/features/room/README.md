@@ -2,7 +2,9 @@
 
 `Room.tsx` frames every game table: header, connection state, turn banner,
 results, rematch lobby and the table itself. Game tables render inside it and
-never duplicate these pieces.
+never duplicate these pieces. A host opening configuration loads the setup
+dialog on demand. Spectators use the dedicated watch client for the public
+screen and cheers. A refused request immediately hides the last screen.
 
 Named multiplayer `/games/[gameId]/rooms/[id]` and solo
 `/games/[gameId]/play/[id]` routes share this renderer for Tarot, Roulette and Slots. The old `/rooms/[id]`

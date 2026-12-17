@@ -22,7 +22,6 @@ import { Button, StandardDeckProvider, Wordmark, TurnNotice } from '@games/ui';
 import { gameById } from '@games/api-client/catalog';
 import { cardBackIds } from '@games/api-client';
 import { api } from '@/lib/session';
-import { RoomDialog } from '@/shared/RoomDialog';
 import { tableRegistry } from '@/games/registry';
 import { tableCardBack, tableDeck, tableTheme } from '@/games/table-themes';
 import { optimizeCardArt } from '@/shared/card-art';
@@ -65,6 +64,8 @@ import {
 import { usePinnedDock } from './pinned-dock';
 // Load party setup only for eligible rooms. Keep the 3D scene on the party route.
 const RoomParty = dynamic(() => import('./RoomParty'));
+// Only a host who opens configuration needs the game setup form.
+const RoomDialog = dynamic(() => import('@/shared/RoomDialog').then((module) => module.RoomDialog));
 // The host’s people tools load with the Options panel.
 const RoomPeople = dynamic(() => import('./RoomPeople').then((module) => module.RoomPeople));
 // Only someone who joined mid-match sees this card, so it loads only for them.
@@ -219,7 +220,9 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
       <main className="center-state">
         <h1 className="heading-md">This table is no longer available.</h1>
         {room?.status !== 'closed' ? (
-          <p className="muted">If you still have a seat, open the table in the party to leave it.</p>
+          <p className="muted">
+            If you still have a seat, open the table in the party to leave it.
+          </p>
         ) : null}
         <Link href={parentPartyHref} className="button button--secondary button--md">
           Go to party

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { ApiError } from '@games/api-client';
-import { CHEERS, createLoungeApi, type Cheer } from '@games/api-client/lounge';
+import { CHEERS, createWatchApi, type Cheer } from '@games/api-client/watch';
 import { gameById } from '@games/api-client/catalog';
 import { Wordmark } from '@games/ui';
 import { sessionToken } from '@/lib/session';
@@ -14,7 +14,7 @@ import { RailCheers } from '../RailCheers';
 import { ScreenBody, useOrigin } from './BigScreen';
 import { joinLine } from './screen-layout';
 
-const lounge = createLoungeApi(sessionToken);
+const lounge = createWatchApi(sessionToken);
 const WATCH_REFRESH_MS = 1000;
 
 /**

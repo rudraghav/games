@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mapParty, mapPartyVoice } from '@games/api-client/mappers';
+import { mapParty, mapPartyVoice } from '@games/api-client/house-party';
 import type { Party, PartyVoiceGrant } from '@games/api-client';
 import { isBackendRoute } from '@/lib/backend-routes';
 import { PartyVoiceSession } from '@/features/lounge/world/model/party-voice';

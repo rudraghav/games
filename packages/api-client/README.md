@@ -13,6 +13,14 @@ card IDs. Frontend modules render those choices without duplicating game rules.
 players as `bot_count`. Omitting it keeps the server's default roster. Retrying
 the same request ID and effective count returns the original match.
 
+The shared HTTP client reads the current session at request time. A spectator
+uses `@games/api-client/watch` for public screens and cheers. The full lounge
+reuses those same methods. Neither regular rooms nor spectators need the
+private party catalogue. The ordinary room parser imports only the zone enum.
+The first pulse, circle action or voice admission loads `@games/api-client/house-party`
+for full validation. Tarot requests similarly load `@games/api-client/readings`
+on demand. The `createApi` methods and their response types remain unchanged.
+
 Current Tarot reading GET/POST responses map optional generated `ReadingProgress`
 wire fields into camelCase at this boundary. Stages, provider labels, attempt
 counts, finite timestamps, estimated1–99 percent and a positive/null remaining

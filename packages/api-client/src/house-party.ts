@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import type { components } from './generated/schema';
 import games from './generated/catalog.json' with { type: 'json' };
+import { partyZone } from './party-zone';
 import { cosmeticId } from './progress';
 
 type Wire = components['schemas'];
 export type PartyPulse = Wire['PartyPulse'];
 export type PartyZone = Wire['PartySettings']['zone'];
-export const partyZone = z.enum(['salon', 'terrace', 'garden', 'reef', 'stars']);
 const guest = z.object({
   id: z.string().uuid(),
   name: z.string().min(1).max(80),

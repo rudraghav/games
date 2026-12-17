@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { mapPartyCircle, mapParty } from '@games/api-client/mappers';
+import { mapPartyCircle, mapParty } from '@games/api-client/house-party';
 import type { components } from '@games/api-client/wire';
 import { isBackendRoute } from '@/lib/backend-routes';
 import { CircleSession } from '@/features/lounge/world/model/party-circles';

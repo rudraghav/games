@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { expect, it, vi } from 'vitest';
 import { GET as proxyGet } from '@/app/api/backend/[...path]/route';
-import { mapReading, mapSavedReading } from '@games/api-client/mappers';
+import { mapReading, mapSavedReading } from '@games/api-client/readings';
 import { isBackendRoute } from '@/lib/backend-routes';
 import { proxyFailure } from '@/lib/proxy-diagnostics';
 

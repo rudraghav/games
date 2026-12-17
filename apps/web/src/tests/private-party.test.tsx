@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mapParty } from '@games/api-client/mappers';
+import { mapParty } from '@games/api-client/house-party';
 import type { components } from '@games/api-client/wire';
 import { destinations, partyPath, partyPlaces } from '@/shared/lounge-path';
 import { isBackendRoute } from '@/lib/backend-routes';

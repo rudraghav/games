@@ -2,6 +2,7 @@
 
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import {
   ArrowRight,
   BookOpen,
@@ -18,10 +19,10 @@ import { Button, Modal } from '@games/ui';
 import type { Game } from '@games/api-client/catalog';
 import { SiteHeader } from '@/shared/SiteHeader';
 import { GameArt } from '@/shared/GameArt';
-import { RoomDialog } from '@/shared/RoomDialog';
 import { GameRulebook } from '@/shared/tutorial/RulesIllustrations';
 import { useQuickPlay } from './useQuickPlay';
 
+const RoomDialog = dynamic(() => import('@/shared/RoomDialog').then((module) => module.RoomDialog));
 const PartyFinder = lazy(() => import('./PartyFinder'));
 
 export function GameEntry({

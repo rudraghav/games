@@ -1,11 +1,4 @@
-import {
-  mapParty,
-  mapPartyCircle,
-  mapPartyVoice,
-  type CircleCommand,
-  type PartyPulse,
-  type PartyZone,
-} from './house-party';
+import type { CircleCommand, PartyPulse, PartyZone } from './house-party';
 export type {
   Party,
   PartyCircle,
@@ -15,9 +8,8 @@ export type {
   PartyVoiceGrant,
   PartyTable,
 } from './house-party';
-import createClient from 'openapi-fetch';
+import { createSessionClient } from './session-client';
 import { z } from 'zod';
-import type { paths } from './generated/schema';
 import {
   mapMe,
   mapRoom,
@@ -26,13 +18,11 @@ import {
   mapProfile,
   mapPlayerSearch,
   mapRoomLookup,
-  mapReading,
-  mapSavedReading,
   type Action,
   type BotLevel,
   type BotSeat,
-  type ReadingStyle,
 } from './mappers';
+import type { ReadingStyle } from './readings';
 import type { AstrologyInput } from './astrology';
 import { mapSantaLinks, mapSantaReveal } from './secret-santa-details';
 import { mapProgress } from './progress';
@@ -50,10 +40,8 @@ export type {
   BotSeat,
   PlayerHit,
   RoomLookup,
-  ReadingView,
-  ReadingStyle,
-  SavedReading,
 } from './mappers';
+export type { ReadingView, ReadingStyle, SavedReading } from './readings';
 export { botLevels } from './mappers';
 export {
   mapProgress,
@@ -194,14 +182,7 @@ export function unwrap<T>({
 }
 
 export function createApi(accessToken?: () => Promise<string | null>) {
-  const client = createClient<paths>({ baseUrl: '/api/backend', credentials: 'same-origin' });
-  client.use({
-    async onRequest({ request }) {
-      const token = await accessToken?.();
-      if (token) request.headers.set('Authorization', `Bearer ${token}`);
-      return request;
-    },
-  });
+  const client = createSessionClient(accessToken);
   const params = (id: string) => ({ path: { room_id: id } });
   // A streak follows the player's own midnight: minutes east of UTC, as the server asks.
   const day = () => ({ tz_offset: -new Date().getTimezoneOffset() });
@@ -324,6 +305,7 @@ export function createApi(accessToken?: () => Promise<string | null>) {
       );
     },
     async pulseParty(id: string, body: PartyPulse, signal?: AbortSignal) {
+      const { mapParty } = await import('./house-party');
       return mapParty(
         unwrap(
           await client.POST('/v1/rooms/{room_id}/party/pulse', {
@@ -341,6 +323,7 @@ export function createApi(accessToken?: () => Promise<string | null>) {
       circleId: string | null,
       signal: AbortSignal,
     ) {
+      const { mapPartyCircle } = await import('./house-party');
       return mapPartyCircle(
         unwrap(
           await client.POST('/v1/rooms/{room_id}/party/circle', {
@@ -407,6 +390,7 @@ export function createApi(accessToken?: () => Promise<string | null>) {
       signal: AbortSignal,
       circleId?: string | null,
     ) {
+      const { mapPartyVoice } = await import('./house-party');
       return mapPartyVoice(
         unwrap(
           await client.POST('/v1/rooms/{room_id}/party/voice', {
@@ -445,6 +429,7 @@ export function createApi(accessToken?: () => Promise<string | null>) {
       );
     },
     async reading(id: string) {
+      const { mapReading } = await import('./readings');
       return mapReading(
         unwrap(await client.GET('/v1/rooms/{room_id}/reading', { params: params(id) })),
       );
@@ -471,6 +456,7 @@ export function createApi(accessToken?: () => Promise<string | null>) {
       );
     },
     async savedReading(matchId: string, style?: ReadingStyle) {
+      const { mapSavedReading } = await import('./readings');
       return mapSavedReading(
         unwrap(
           await client.GET('/v1/readings/{match_id}', {
@@ -487,6 +473,7 @@ export function createApi(accessToken?: () => Promise<string | null>) {
       reuseSavedAstrology?: boolean,
       readingStyle?: ReadingStyle,
     ) {
+      const { mapReading } = await import('./readings');
       return mapReading(
         unwrap(
           await client.POST('/v1/rooms/{room_id}/reading', {

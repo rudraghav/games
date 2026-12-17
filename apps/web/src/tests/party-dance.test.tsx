@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { mapParty } from '@games/api-client/mappers';
+import { mapParty } from '@games/api-client/house-party';
 import type { components } from '@games/api-client/wire';
 import { Visit, partyWorld } from '@/features/lounge/world/model/party-visit';
 import {

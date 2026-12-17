@@ -2,7 +2,8 @@
 
 The public `/games/[gameId]` server route validates the generated catalogue and
 renders GameEntry. Opening it creates no guest, room or match. GameArt, Button,
-SiteHeader and RoomDialog are shared. The rules disclosure sits in the secondary
+SiteHeader and RoomDialog are shared. The setup form loads when someone opens
+the dialog. The rules disclosure sits in the secondary
 action row and controls the illustrated document below. Friends setup fixes the selected game. `?mode=bots` only changes action
 emphasis. Tarot places the crystal-and-brass still life beside the start action on desktop and above it on phones. Starting opens card selection directly.
 
