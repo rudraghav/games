@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { components } from './generated/schema';
-import { games } from './catalog';
+import games from './generated/catalog.json' with { type: 'json' };
 import { cosmeticId } from './progress';
 
 type Wire = components['schemas'];
@@ -35,9 +35,9 @@ const partyTable = z
     const game = games.find((g) => g.id === t.game_id);
     return (
       game &&
-      game.playMode !== 'solo' &&
-      t.capacity >= game.minPlayers &&
-      t.capacity <= game.maxPlayers &&
+      game.play_mode !== 'solo' &&
+      t.capacity >= game.min_players &&
+      t.capacity <= game.max_players &&
       t.seated <= t.capacity &&
       (!t.my_seat || (t.joined && t.seated > 0)) &&
       (!t.can_close || (t.slot !== 0 && t.status !== 'playing'))

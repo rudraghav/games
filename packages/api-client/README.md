@@ -86,7 +86,10 @@ without voice fields keeps the client in silent mode.
 ## Party tables
 
 `house-party.ts` validates the pulse directory against the generated wire
-schema and game catalogue. Each summary exposes only counts, status,
+schema and game catalogue. It reads the generated JSON directly with a JSON
+import attribute so Node can load the mapper alongside the web app in Playwright.
+The generated fields supply each game's play mode and seat limits.
+Each summary exposes only counts, status,
 location and the viewer's own permissions. The room mapper requires the
 parent and extra slot together and rejects invitation material on side
 rooms. Opening and joining use the usual room boundary. Closing returns
