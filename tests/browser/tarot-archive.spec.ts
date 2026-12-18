@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { tarotReadingExample } from '../../apps/web/src/stories/fixtures/tarot-reading';
 import { syntheticAstrologyReading } from '../../apps/web/src/stories/fixtures/astrology';
+import type { components } from '../../packages/api-client/src/generated/schema';
 import type { TarotCharacter } from '../../packages/api-client/src/tarot-characters';
 import registry from '../../packages/api-client/src/generated/tarot-characters.json' with { type: 'json' };
 import { drawTarotCard, openGameSetup, openRoomOptions, requestAs, roomAs } from './helpers';
@@ -181,11 +182,34 @@ async function makeArchive(
   await created;
   const roomId = owned.roomId!;
   await expect(page).toHaveURL(/\/games\/tarot\/play\/[\da-f-]+$/);
-  for (let card = 1; card <= 3; card++) {
-    await expect(page.getByRole('heading', { name: `Choose card ${card} of 3` })).toBeVisible();
-    await drawTarotCard(page);
+  // The release database has real memberships but no AI credentials. An archive
+  // can be read in either state. Keep the real GET and refuse every generation.
+  const [availability] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        new URL(response.url()).pathname === `/api/backend/v1/rooms/${roomId}/reading`,
+    ),
+    (async () => {
+      for (let card = 1; card <= 3; card++) {
+        await expect(page.getByRole('heading', { name: `Choose card ${card} of 3` })).toBeVisible();
+        await drawTarotCard(page);
+      }
+    })(),
+  ]);
+  expect(availability.status()).toBe(200);
+  const { status }: components['schemas']['ReadingView'] = await availability.json();
+  expect(['ready', 'unavailable']).toContain(status);
+  const submit = page.getByRole('button', { name: 'Read my cards', exact: true });
+  await expect(submit).toBeVisible();
+  if (status === 'unavailable') {
+    await expect(
+      page.getByRole('heading', { name: 'Readings are unavailable right now' }),
+    ).toBeVisible();
+    await expect(submit).toBeDisabled();
+  } else {
+    await expect(submit).toBeEnabled();
   }
-  await expect(page.getByRole('button', { name: 'Read my cards', exact: true })).toBeEnabled();
   const room = await roomAs(page, roomId);
   expect(new Set(references.map((reference) => reference.imageType)).size).toBe(6);
   const storyIds = ['joy', 'rani', 'sherlock'] as const;

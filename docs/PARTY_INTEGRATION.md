@@ -86,6 +86,12 @@ exercise PostgreSQL's locks, policies and migrations. The media double
 checks membership and revocation requests. Only a live provider and
 multiple devices can verify actual audio isolation.
 
+The table and three-friend browser tests locate the **Game** dropdown by
+its accessible role and name. Both check that it is enabled and that Four
+in a Row is selected before opening a side table. The three-friend test
+bounds each browser action so that a stalled action still leaves time to
+close the guest sessions and identify the failed step.
+
 The Webpack diagnostic checks the lazy chunks, first-load markers and
 texture sizes. It refuses to replace the Turbopack baseline. Exit code 2
 means route growth still needs the standard build. Before a shared online

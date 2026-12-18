@@ -2,6 +2,20 @@
 
 Routine `pnpm test:browser` checks independent sessions and responsive controls.
 
+For House Party 13 the release run starts with the party tables, three-friend
+journey, Tarot archive, reading availability and growing progress tests on
+desktop and phone. It then runs the remaining tests on both profiles using
+the inverse filter. Both stages use the same Playwright configuration.
+
+The archive tests check the real reading status after the third card. With
+no provider configured, the table must explain why generation is unavailable
+and disable the action. With a ready provider, the action must be enabled.
+Both paths reject generation requests and verify stored synthetic readings
+through real room and history endpoints. The separate table state test
+intercepts status requests before drawing cards to exercise each state
+consistently. The progress tests cover both motion preferences and check
+that scrolling away stops automatic following.
+
 `chance-sessions.spec.ts` covers Slots and Roulette on a 320px touch screen.
 It compares local wager edits with saved versions, settles five spins, checks
 every payout, and reopens the original private result after a rematch and room

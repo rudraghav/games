@@ -1202,6 +1202,13 @@
     font-variant-numeric: tabular-nums;
   }
   @media (prefers-reduced-motion: reduce) {
+    /* The global 0.01ms duration still starts a grid transition. Skip it
+       entirely so a reduced-motion reveal measures the open card. */
+    .tarot-action-surface,
+    .tarot-action-expander,
+    .tarot-action-control {
+      transition-property: none;
+    }
     .tarot-generation-progress > .spin {
       animation: none;
     }

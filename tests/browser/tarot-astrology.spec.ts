@@ -683,6 +683,12 @@ for (const motion of ['no-preference', 'reduce'] as const) {
         await button.press('Enter');
         await expect(surface).toBeFocused();
         await expect(panel.getByRole('status')).toHaveText('Finding character connections.');
+        if (motion === 'reduce') {
+          await expect(surface.locator('.tarot-action-expander')).toHaveCSS(
+            'transition-property',
+            'none',
+          );
+        }
         await expect
           .poll(async () => {
             const bounds = (await surface.boundingBox())!;

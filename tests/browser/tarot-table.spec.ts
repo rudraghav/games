@@ -1028,6 +1028,15 @@ test('the table says when a reading is being written, unavailable or offline', a
 }) => {
   await page.setViewportSize({ width: 390, height: 760 });
   await soloRoom(page, async (roomId) => {
+    // Intercept the first status GET triggered by the third draw as well as later reloads.
+    let view: Record<string, unknown> = { status: 'ready' };
+    await page.route(`**/api/backend/v1/rooms/${roomId}/reading`, (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            json: { api_tier: 'paid', question: '', message: '', reading: null, ...view },
+          })
+        : route.abort(),
+    );
     for (let card = 0; card < 3; card++) await drawTarotCard(page);
     await expect(page.getByRole('button', { name: 'Read my cards', exact: true })).toBeVisible();
     const names = await page.locator('.tarot-spread .tarot-name').allTextContents();
@@ -1056,15 +1065,6 @@ test('the table says when a reading is being written, unavailable or offline', a
         selector,
       ).toBeGreaterThanOrEqual(4.5);
 
-    // Constructed: synthetic saved-reading states; no reading is requested.
-    let view: Record<string, unknown> = {};
-    await page.route(`**/api/backend/v1/rooms/${roomId}/reading`, (route) =>
-      route.request().method() === 'GET'
-        ? route.fulfill({
-            json: { api_tier: 'paid', question: '', message: '', reading: null, ...view },
-          })
-        : route.abort(),
-    );
     const now = Date.now() / 1000;
     view = {
       status: 'generating',

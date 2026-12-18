@@ -212,7 +212,10 @@ cannot erase it. An explicit submission scrolls the processing card into view
 once, after expansion. If a later explanation makes that locally requested card
 taller, it stays in view only while the surface still owns focus and the user has
 not scrolled or interacted elsewhere. Refresh, unchanged-height polls and
-background updates preserve scroll. Reduced motion makes following immediate.
+background updates preserve scroll. With reduced motion, the grid opens without
+a transition. On the next frame the table scrolls instantly to the open card.
+The resize observer measures the visible surface, including its border, so
+changes to the grid row count even when its contents keep their natural size.
 The pattern follows Shikha's current server-driven ExamRunWatcher; its older
 timer-invented stages are not copied. Existing icons/tokens and reduced-motion
 rules provide the presentation without another dependency.

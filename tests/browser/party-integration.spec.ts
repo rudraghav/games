@@ -65,6 +65,8 @@ test('three friends move their party, keeping side seats and clearing the old co
     ),
   );
   try {
+    // Leave time for the owned contexts to clean up even if an action cannot complete.
+    for (const context of contexts) context.setDefaultTimeout(20_000);
     const pages = await Promise.all(contexts.map((context) => context.newPage()));
     const [host, ravi, nila] = pages;
     const ids = await Promise.all(pages.map((page, i) => identify(page, names[i])));
@@ -99,7 +101,10 @@ test('three friends move their party, keeping side seats and clearing the old co
       // The host stays at the main game. The two guests share a second rug.
       await button(ravi, 'Game tables').click();
       await ravi.getByRole('button', { name: /^Table 2, Open a game/ }).click();
-      await ravi.getByLabel('Game', { exact: true }).selectOption('four-in-a-row');
+      const choice = ravi.getByRole('combobox', { name: 'Game', exact: true });
+      await expect(choice).toBeEnabled();
+      await choice.selectOption('four-in-a-row');
+      await expect(choice).toHaveValue('four-in-a-row');
       await button(ravi, 'Open table').click();
       await expect(ravi).toHaveURL(/\/games\/four-in-a-row\/rooms\/[\da-f-]{36}$/);
       const sidePath = new URL(ravi.url()).pathname;

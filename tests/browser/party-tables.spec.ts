@@ -43,7 +43,10 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     await back.click();
     await directory.click();
     await fourth.click();
-    await page.getByLabel('Game', { exact: true }).selectOption('four-in-a-row');
+    const choice = page.getByRole('combobox', { name: 'Game', exact: true });
+    await expect(choice).toBeEnabled();
+    await choice.selectOption('four-in-a-row');
+    await expect(choice).toHaveValue('four-in-a-row');
     await button('Open table').click();
     await expect(page.getByRole('group', { name: 'Match the views' })).toBeVisible();
     await back.click();
@@ -53,6 +56,8 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     await button('Confirm close').click();
     await directory.click();
     await expect(fourth).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
   });
 }

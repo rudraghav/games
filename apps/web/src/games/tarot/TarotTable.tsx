@@ -156,9 +156,9 @@ export function TarotTable({ match, room, selfId, onAction, pending, imageLoader
     showRequestedProgress.current = false;
     progressArea.current?.scrollIntoView({
       block: 'nearest',
-      behavior: reduced ? 'auto' : 'smooth',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     });
-  }, [reduced]);
+  }, []);
   const checking = !reading && (recovering || saved.isPending || saved.isFetching);
   const unavailable = saved.data?.status === 'unavailable';
   const failure = saved.data?.failure ?? undefined;

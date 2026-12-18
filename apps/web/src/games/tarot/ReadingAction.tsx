@@ -18,15 +18,15 @@ export function ReadingAction({
   onExpanded: () => void;
 }) {
   const surface = useRef<HTMLDivElement>(null);
-  const content = useRef<HTMLDivElement>(null);
   const previous = useRef(processing);
   const ownedFocus = useRef(false);
   const expanded = useRef(false);
   const following = useRef(false);
   const reduced = useReducedMotion();
   const finishExpansion = useCallback(() => {
+    if (expanded.current) return;
     expanded.current = true;
-    onExpanded();
+    if (following.current) onExpanded();
   }, [onExpanded]);
 
   useLayoutEffect(() => {
@@ -45,24 +45,25 @@ export function ReadingAction({
       }
       previous.current = processing;
     }
-    // CSS also checks this preference, including the first hydrated frame.
-    if (
-      processing &&
-      (!animate || reduced || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-    ) {
-      finishExpansion();
+    if (!processing || !animate) return;
+    if (reduced || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // There is no transitionend in this mode. Let the expanded grid settle
+      // before consuming the one scroll associated with this submission.
+      const frame = window.requestAnimationFrame(finishExpansion);
+      return () => window.cancelAnimationFrame(frame);
     }
   }, [processing, animate, reduced, finishExpansion]);
 
   useLayoutEffect(() => {
     const node = surface.current;
-    const progress = content.current?.firstElementChild;
-    if (!processing || !animate || !node || !progress) return;
-    let previousHeight = progress.getBoundingClientRect().height;
+    if (!processing || !animate || !node) return;
+    // A grid can reveal more of a child without changing its natural height.
+    // Measure the visible action surface, including the expanding grid row.
+    let previousHeight = node.getBoundingClientRect().height;
     const observer = new ResizeObserver(() => {
-      const height = progress.getBoundingClientRect().height;
-      const grew = height > previousHeight + 1;
-      previousHeight = height;
+      const bounds = node.getBoundingClientRect();
+      const grew = bounds.height > previousHeight + 1;
+      previousHeight = bounds.height;
       if (
         !grew ||
         !expanded.current ||
@@ -72,16 +73,17 @@ export function ReadingAction({
       ) {
         return;
       }
-      const bounds = node.getBoundingClientRect();
       if (bounds.top >= window.innerHeight || bounds.bottom <= 0) return;
       // A new retry explanation can grow after the initial reveal. Keep it visible
       // only while the user is still following this locally submitted reading.
       node.scrollIntoView({
         block: 'nearest',
-        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'instant'
+          : 'smooth',
       });
     });
-    observer.observe(progress);
+    observer.observe(node, { box: 'border-box' });
     const stopFollowing = () => {
       following.current = false;
     };
@@ -145,9 +147,7 @@ export function ReadingAction({
           }
         }}
       >
-        <div ref={content} className="tarot-action-content">
-          {children}
-        </div>
+        <div className="tarot-action-content">{children}</div>
       </div>
     </div>
   );
