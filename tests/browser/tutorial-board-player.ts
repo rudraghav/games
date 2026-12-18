@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { returnGemButton } from './gem-market-decisions';
 import { roomAs, type RoomView } from './helpers';
 
 export const boardTutorials = [
@@ -108,12 +109,12 @@ export async function playBoardDecision(page: Page, before: RoomView, step: numb
       return;
     }
     case 'gem-market': {
-      if (
-        first.action.type === 'return' ||
-        first.action.type === 'patron' ||
-        first.action.type === 'pass'
-      ) {
-        await button(first.label).tap();
+      if (first.action.type === 'return') {
+        await returnGemButton(table, before, first.action.choice!).tap();
+        return;
+      }
+      if (first.action.type === 'pass' || first.action.type === 'patron') {
+        await button(first.action.type === 'pass' ? 'Pass turn' : first.label).tap();
         return;
       }
       const buying = actions.filter((o) => o.action.type === 'buy');

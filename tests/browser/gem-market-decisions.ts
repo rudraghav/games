@@ -1,6 +1,20 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { gemsDetails } from '../../packages/api-client/src/game-details';
 import { requestAs, roomAs, type RoomView } from './helpers';
+
+/** Both saved-game checks play the owner's seat. Match its current wallet, including the count. */
+export function returnGemButton(scope: Page | Locator, room: RoomView, color: string) {
+  const game = room.game!;
+  const option = game.actions.find(
+    ({ action }) => action.type === 'return' && action.choice === color,
+  );
+  if (!option) throw new Error('The learner cannot return that gem.');
+  const count = gemsDetails(game.detail).tokens[room.owner_id][color];
+  expect(count).toBeGreaterThan(0);
+  return scope
+    .getByRole('group', { name: 'Return one gem', exact: true })
+    .getByRole('button', { name: `${option.label} (you hold ${count})`, exact: true });
+}
 
 async function playOption(actor: Page, roomId: string, type: string) {
   const before = await roomAs(actor, roomId);
@@ -102,10 +116,11 @@ export async function playGemDecisions(owner: Page, friend: Page, initial: RoomV
   expect(gemsDetails(other.detail).cardInfo[privateCard.id]).toBeUndefined();
 
   const returned = actionResponse();
-  await owner.getByRole('button', { name: /^Return one gold/ }).click();
+  await returnGemButton(owner, after, 'gold').click();
   const final = (await (await returned).json()) as RoomView;
   expect(final.match_version).toBe(after.match_version! + 1);
   expect(final.game!.phase).toBe('playing');
   const wallet = gemsDetails(final.game!.detail).tokens[initial.owner_id];
+  expect(wallet.gold).toBe(gemsDetails(after.game!.detail).tokens[initial.owner_id].gold - 1);
   expect(Object.values(wallet).reduce((a, b) => a + b, 0)).toBe(10);
 }

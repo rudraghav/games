@@ -2,6 +2,14 @@
 
 Routine `pnpm test:browser` checks independent sessions and responsive controls.
 
+Gem Market's phone tutorial and two-player walkthrough use the same return
+control. It must name a legal gem and show the exact count in the acting
+owner’s wallet. The two-player walkthrough forces a return by reserving at
+ten gems. It verifies one less gold, ten gems total and one saved move.
+This covers the control even when the tutorial can buy before reaching the
+limit. The tutorial also uses the table’s **Pass turn** control when the
+only available action is a pass.
+
 For House Party 13 the release run starts with the party tables, three-friend
 journey, Tarot archive, reading availability and growing progress tests on
 desktop and phone. It then runs the remaining tests on both profiles using
