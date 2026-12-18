@@ -1,12 +1,30 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Wordmark } from '@games/ui';
 import { passiveApi } from '@/lib/session';
 import { roomPath } from '@/shared/game-paths';
 import { roomInvite } from '@/shared/room-invite';
-import { Join } from './Join';
+
+// Keep the same status on screen while a nonmember's prefilled form loads.
+function OpeningRoom() {
+  return (
+    <main className="center-state">
+      <Link href="/">
+        <Wordmark />
+      </Link>
+      <h1 className="heading-md" role="status">
+        Opening your room…
+      </h1>
+    </main>
+  );
+}
+
+const Join = dynamic(() => import('./Join').then((module) => module.Join), {
+  loading: OpeningRoom,
+});
 
 /** Where a member's short link leads: their table, or the old room address as a fallback. */
 export function shortLinkDestination(room: { id: string; gameId: string }) {
@@ -57,16 +75,5 @@ export function ShortRoomLink({ code }: { code: string }) {
       router.replace(shortLinkDestination(room));
     });
   }, [code, router]);
-  if (answer !== 'join')
-    return (
-      <main className="center-state">
-        <Link href="/">
-          <Wordmark />
-        </Link>
-        <h1 className="heading-md" role="status">
-          Opening your room…
-        </h1>
-      </main>
-    );
-  return <Join invite={code} />;
+  return answer === 'join' ? <Join invite={code} /> : <OpeningRoom />;
 }

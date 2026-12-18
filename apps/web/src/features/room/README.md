@@ -6,6 +6,10 @@ never duplicate these pieces. A host opening configuration loads the setup
 dialog on demand. Spectators use the dedicated watch client for the public
 screen and cheers. A refused request immediately hides the last screen.
 
+Short links keep the opening status visible during the passive membership
+check and while the join form loads. Existing members skip the form. The
+direct invitation route still opens the same prefilled form immediately.
+
 Named multiplayer `/games/[gameId]/rooms/[id]` and solo
 `/games/[gameId]/play/[id]` routes share this renderer for Tarot, Roulette and Slots. The old `/rooms/[id]`
 route remains compatible. RoomScreen replaces legacy or stale game paths only

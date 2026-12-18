@@ -27,7 +27,7 @@ export { DecisionDock } from './components/DecisionDock';
 export { TableDecisionPanel } from './components/TableDecisionPanel';
 export { HorizontalRail } from './components/HorizontalRail';
 export { Wordmark } from './components/Wordmark';
-export { cn } from './lib/cn';
+export { mergeUtilities as cn } from './lib/merge-utilities';
 export { Seat } from './components/Seat';
 export { CardPile } from './components/CardPile';
 export { TarotCard } from './components/TarotCard';

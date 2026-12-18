@@ -4,6 +4,11 @@ One Games-owned primitive layer and one semantic token system. `theme.css` owns
 foundations; its table/Tarot style modules compose the same tokens. Components
 provide typed size/family/selection/pending variants and accessible Radix dialogs.
 
+Components combine semantic classes with the internal `lib/cn` helper backed
+by `clsx`. Their typed variants and CSS determine precedence. The public
+`cn` export still resolves conflicting Tailwind utilities for explicit callers.
+Keeping it separate lets pages using only components skip that parser.
+
 Cards, hands, piles, seats, avatars, buttons, dialogs, wordmark and Tarot frames
 belong here. Application services, game outcomes and API dependencies do not.
 Face-down card names/colours stay hidden, and interactive cards use real buttons.

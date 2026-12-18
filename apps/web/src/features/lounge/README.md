@@ -1,5 +1,9 @@
 # Lounge and catalogue
 
+The home page loads `RoomDialog` only after someone selects Join or Create
+room. Browsing the catalogue and returning to an existing game skip the
+setup form and its bot and quiz controls.
+
 ## Five destinations
 
 `shared/lounge-path.ts` owns public URL parsing. The flag and the directory

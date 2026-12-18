@@ -1,11 +1,11 @@
 'use client';
 import { useEffect, useState, type ComponentProps } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { Award, LayoutGrid, MoreHorizontal, Plus, Sofa } from 'lucide-react';
 import { Button, Menu, Wordmark, SegmentedTabs } from '@games/ui';
 import { passiveApi } from '@/lib/session';
-import { RoomDialog } from '@/shared/RoomDialog';
 import { SiteHeader } from '@/shared/SiteHeader';
 import { keys } from '@/shared/query-keys';
 import { useHasPlayed } from '@/shared/player-preferences';
@@ -14,6 +14,9 @@ import { GameLibrary } from './GameLibrary';
 import { RoomShortcut } from './RoomShortcut';
 import { Invitations } from './Invitations';
 import { ContinueLine } from './ContinueLine';
+
+// Browsing the catalogue and resuming a game do not need the room setup form.
+const RoomDialog = dynamic(() => import('@/shared/RoomDialog').then((module) => module.RoomDialog));
 
 /** How often the home page checks for a new invitation while it is in view. */
 const INVITATION_REFRESH_MS = 20000;
@@ -132,7 +135,13 @@ export function Lounge() {
           linkAs={Link}
           items={[
             ...(loungeOpen
-              ? [{ label: 'Lounge', icon: <Sofa size={17} aria-hidden="true" />, href: LOUNGE_PATH }]
+              ? [
+                  {
+                    label: 'Lounge',
+                    icon: <Sofa size={17} aria-hidden="true" />,
+                    href: LOUNGE_PATH,
+                  },
+                ]
               : []),
             {
               label: 'Create room',
