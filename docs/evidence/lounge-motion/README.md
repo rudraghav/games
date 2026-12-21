@@ -173,6 +173,38 @@ Keep the checkout unchanged during the test. Running
 `remaining_games.py --repair` without `--run` only validates selection and
 builds the previews.
 
+### Recheck and release status on 22 December
+
+The focused run on `fc420a6` finished on 21 December at 23:59 IST with
+15 desktop and 53 emulated phone passes, including every phone tutorial.
+No cases were skipped in this run. The original tutorial failure did not
+recur. Its cause remains unknown.
+
+After the browsers closed, the separate local policy runner failed before
+PostgreSQL started. The Docker daemon reported an occupied loopback port.
+The runner now lets Docker choose the port, verifies a single loopback
+binding by container ID and checks the database identity before running
+any tests. Only an explicit bind collision can trigger one fresh attempt.
+The policy itself had passed earlier during the 16:11 IST check. Its code
+and migration are unchanged.
+
+Use `check-party-policy.command` to run only the isolated policy check.
+The owner-approved `ship-lounge-motion.command` includes that check and
+requires a fresh pass before contacting GitHub or Vercel. Use the release
+command alone for the rollout. It requires the private commit pin, prior
+Games receipts and existing personal sessions on the release Mac. Running
+`ship_motion.py` without arguments is offline.
+
+The release uses a clean checkout. It checks the installed revision and
+the existing voice settings, verifies the signed client and license,
+fast-forwards the personal Games repository and requests one deployment.
+It checks both directions of the domain assignment, Mumbai region, source
+metadata, public assets, all five guest visits, hosted gameplay, room
+cleanup, owner fingerprints and logs. The release leaves schema and
+production settings unchanged. If the deployment request is recorded,
+inspect the private Games records before taking further action. The launcher
+will block a second deployment. No real microphone is used.
+
 ## Run the checks on the Mac
 
 Open Docker Desktop, wait for its engine and double-click `check-lounge-motion.command`.

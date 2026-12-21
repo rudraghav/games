@@ -136,14 +136,14 @@ def run_step(label, cmd, cwd, env):
 
 
 @contextmanager
-def service(cmd, cwd, env, *, output=subprocess.DEVNULL, pass_fds=()):
+def service(cmd, cwd, env, *, output=subprocess.DEVNULL, stderr=subprocess.DEVNULL, pass_fds=()):
     process = subprocess.Popen(
         cmd,
         cwd=cwd,
         env=env,
         stdin=subprocess.DEVNULL,
         stdout=output,
-        stderr=subprocess.DEVNULL,
+        stderr=stderr,
         start_new_session=True,
         pass_fds=pass_fds,
     )

@@ -242,6 +242,7 @@ class PartyPreviewTest(unittest.TestCase):
             with preview.service(["placeholder"], self.work, {}):
                 raise KeyboardInterrupt
         self.assertTrue(popen.call_args.kwargs["start_new_session"])
+        self.assertEqual(popen.call_args.kwargs["stderr"], subprocess.DEVNULL)
         popen.return_value.send_signal.assert_called_once_with(signal.SIGINT)
         popen.return_value.wait.assert_called_once_with(timeout=15)
 

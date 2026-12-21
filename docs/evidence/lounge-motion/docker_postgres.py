@@ -3,6 +3,7 @@
 import re
 import secrets
 import subprocess
+import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -48,6 +49,45 @@ def matches_database(port, role, password, marker):
         return False
 
 
+def container_id(path):
+    if not path.is_file() or path.is_symlink():
+        return None
+    try:
+        cid = path.read_text().strip()
+    except FileNotFoundError:
+        return None
+    return cid if re.fullmatch(r"[0-9a-f]{64}", cid) else None
+
+
+def published_port(env, cid):
+    # Docker can create the cidfile before the network mapping is ready.
+    try:
+        mapping = docker(env, "port", cid, "5432/tcp", timeout=5)
+    except subprocess.TimeoutExpired:
+        return None
+    if mapping.returncode or not mapping.stdout.strip():
+        return None
+    match = re.fullmatch(rb"127\.0\.0\.1:([1-9][0-9]{0,4})", mapping.stdout.strip())
+    if not match or int(match[1]) > 65535:
+        raise preview.PreviewError("Docker did not publish exactly one loopback port.")
+    return int(match[1])
+
+
+def wait_for_database(process, env, cidfile, role, password, marker):
+    port = None
+
+    def ready():
+        nonlocal port
+        if port is None:
+            cid = container_id(cidfile)
+            if cid:
+                port = published_port(env, cid)
+        return port is not None and matches_database(port, role, password, marker)
+
+    preview.wait_for("Docker PostgreSQL", process, ready)
+    return port
+
+
 @contextmanager
 def fresh_docker_postgres(work, env):
     print("Checking the local Docker Desktop engine…", flush=True)
@@ -60,36 +100,56 @@ def fresh_docker_postgres(work, env):
         raise preview.PreviewError("Docker Desktop is not ready. Wait for the engine to start and try again.")
 
     image = image_for_tests(env)
+    for attempt in range(2):
+        with docker_attempt(work, env, image) as database:
+            if database is not None:
+                yield database
+                return
+        # Retry only an explicit bind failure, after the previous process has closed.
+        if attempt == 0:
+            print("Docker reported a port collision. Trying a fresh local port…", flush=True)
+    raise preview.PreviewError("Docker could not allocate a free loopback port on either attempt.")
+
+
+@contextmanager
+def docker_attempt(work, env, image):
     role = "party_" + secrets.token_hex(6)
     password = secrets.token_hex(32)
     marker = "games-motion-" + secrets.token_hex(10)
-    cidfile = work / "container-id"
-    with preview.local_port() as (_, port):
-        address = f"{preview.LOOPBACK}:{port}"
+    cidfile = work / (marker + ".cid")
     cmd = [
         CLI, "--host", "unix://" + str(SOCKET), "run", "--pull=never", "--rm",
         "--name", marker, "--cidfile", str(cidfile), "--log-driver=none",
         "--cpus=2", "--memory=1g", "--shm-size=128m",
         "--tmpfs", "/var/lib/postgresql/data:rw,nosuid,size=512m",
-        "--publish", address + ":5432", "--env", "POSTGRES_USER", "--env", "POSTGRES_PASSWORD",
+        "--publish", "127.0.0.1::5432", "--env", "POSTGRES_USER", "--env", "POSTGRES_PASSWORD",
         "--env", "POSTGRES_DB=postgres", "--env", "POSTGRES_INITDB_ARGS=--locale=C --encoding=UTF8",
         image, "postgres", "-c", "cluster_name=" + marker,
     ]
     # Only the Docker CLI sees these random, single-use credentials.
     private = {**env, "POSTGRES_USER": role, "POSTGRES_PASSWORD": password}
     print("Starting a temporary PostgreSQL 17 container on loopback…", flush=True)
-    with preview.service(cmd, work, private) as process:
+    with tempfile.TemporaryFile(dir=work) as errors, preview.service(cmd, work, private, stderr=errors) as process:
         try:
-            preview.wait_for("Docker PostgreSQL", process, lambda: matches_database(port, role, password, marker))
-            if not cidfile.is_file() or not re.fullmatch(r"[0-9a-f]{64}", cidfile.read_text().strip()):
-                raise preview.PreviewError("Docker did not return a valid container ID.")
+            try:
+                port = wait_for_database(process, env, cidfile, role, password, marker)
+            except preview.PreviewError:
+                code = process.poll()
+                if code is None:
+                    raise
+                errors.seek(0)
+                detail = errors.read(16384).lower()
+                if b"address already in use" in detail or b"port is already allocated" in detail:
+                    yield None
+                    return
+                raise preview.PreviewError(f"Docker exited before PostgreSQL was ready (exit {code}).") from None
             print("Verified local PostgreSQL 17. Running isolated checks…", flush=True)
-            yield process, f"postgresql+psycopg://{role}:{password}@{address}/postgres"
+            yield process, f"postgresql+psycopg://{role}:{password}@{preview.LOOPBACK}:{port}/postgres"
         finally:
             # Docker Desktop writes the full immutable ID to our private directory.
             # No name lookup, volumes, existing databases or shared cleanup commands.
-            cid = cidfile.read_text().strip() if cidfile.is_file() else ""
-            if re.fullmatch(r"[0-9a-f]{64}", cid) and process.poll() is None:
+            cid = container_id(cidfile)
+            if cid and process.poll() is None:
                 stopped = docker(env, "stop", "--time=8", cid, timeout=20)
                 if stopped.returncode and b"No such container" not in stopped.stderr:
                     raise preview.PreviewError("Check the temporary container in Docker Desktop: " + marker)
