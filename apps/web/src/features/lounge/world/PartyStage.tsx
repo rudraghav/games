@@ -19,11 +19,10 @@ import SalonScene, {
   type SceneControls,
   type SceneHandle,
   type ScenePick,
-  type SalonSceneProps,
 } from './SalonScene';
 import { createDestinationAudio } from './destination-audio';
 import type { LoungeWorld } from './lounge-world';
-import { createOverlayRegistry, WorldOverlay } from './overlay';
+import { createOverlayRegistry, JoystickLayer, WorldOverlay } from './overlay';
 import { EDGE_GAP, GROUP_GAP, ZOOM_MAX, ZOOM_MIN, defaultZoom } from './model/camera';
 import { places } from './model/destinations';
 import { crackleAt } from './model/fireside';
@@ -86,10 +85,10 @@ function usePartySound(world: LoungeWorld, zone: Destination, enabled: boolean) 
       }
     };
     listen();
-    const timer = window.setInterval(listen, 120);
+    const unsubscribe = world.onSpatialChange(listen);
     document.addEventListener('visibilitychange', listen);
     return () => {
-      window.clearInterval(timer);
+      unsubscribe();
       document.removeEventListener('visibilitychange', listen);
       if (audio) audio.dispose();
       else setFireLevel(0);
@@ -106,7 +105,6 @@ export default function PartyStage(props: PartyStageProps) {
   const [overlay] = useState(createOverlayRegistry);
   const signs = useMemo(() => partySigns(props.tables), [props.tables]);
   const [labels, setLabels] = useState(() => partyLabels(world, 0));
-  const [joystick, setJoystick] = useState<Parameters<SalonSceneProps['onJoystick']>[0]>(null);
   const zoom = useRef(defaultZoom(390));
   const floor = useRef(ZOOM_MIN);
   const pan = useRef({ x: 0, z: 0 });
@@ -219,7 +217,6 @@ export default function PartyStage(props: PartyStageProps) {
     const stop = () => {
       world.releaseKeys();
       world.joystick = { x: 0, z: 0 };
-      setJoystick(null);
     };
     window.addEventListener('keydown', keydown);
     window.addEventListener('keyup', up);
@@ -260,7 +257,6 @@ export default function PartyStage(props: PartyStageProps) {
           onPick={pick}
           onSlow={onSlow}
           onZoom={syncZoom}
-          onJoystick={setJoystick}
           onReady={(handle) => {
             scene.current = handle;
             if (handle) measure(true);
@@ -320,17 +316,7 @@ export default function PartyStage(props: PartyStageProps) {
           <Minus size={18} aria-hidden />
         </Button>
       </div>
-      {joystick ? (
-        <div
-          className="lounge-joystick"
-          aria-hidden="true"
-          style={{ left: joystick.x, top: joystick.y }}
-        >
-          <span
-            style={{ transform: 'translate(' + joystick.knob.x + 'px, ' + joystick.knob.z + 'px)' }}
-          />
-        </div>
-      ) : null}
+      <JoystickLayer registry={overlay} />
     </div>
   );
 }

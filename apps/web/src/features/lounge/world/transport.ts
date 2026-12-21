@@ -1,4 +1,5 @@
 'use client';
+import { BroadcastMotion } from './model/broadcast-motion';
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { inboxMessage } from '@games/api-client/lounge';
 import {
@@ -121,7 +122,8 @@ export class RealtimePresence implements PresenceChannel {
   private zone: RealtimeChannel | null = null;
   private inbox: RealtimeChannel | null = null;
   private self = '';
-  private readonly throttle = new PresenceThrottle();
+  private readonly throttle = new BroadcastMotion();
+  private latest: PresenceState | null = null;
   private readonly listeners = new Listeners();
 
   constructor(
@@ -139,7 +141,10 @@ export class RealtimePresence implements PresenceChannel {
       config: { private: true, presence: { key: self }, broadcast: { self: false, ack: false } },
     });
     zone.on('presence', { event: 'sync' }, () => {
-      this.listeners.emit({ kind: 'keys', userIds: Object.keys(zone.presenceState()) });
+      if (this.zone !== zone) return;
+      const roster = zone.presenceState();
+      this.throttle.sync(Object.values(roster).reduce((n, entries) => n + entries.length, 0));
+      this.listeners.emit({ kind: 'keys', userIds: Object.keys(roster) });
     });
     // No heartbeat on this transport (every send costs a message per receiver): when someone
     // arrives, send where you are once, so they see you standing still.
@@ -170,7 +175,8 @@ export class RealtimePresence implements PresenceChannel {
           if (status === 'SUBSCRIBED') {
             void zone.track({ at: Date.now() });
             this.listeners.emit({ kind: 'status', status: 'live' });
-            this.move(state, performance.now());
+            this.throttle.force();
+            this.move(this.latest ?? state, performance.now());
             resolve();
           } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
             this.listeners.emit({ kind: 'status', status: 'reconnecting' });
@@ -188,6 +194,7 @@ export class RealtimePresence implements PresenceChannel {
   }
 
   move(state: PresenceState, now: number) {
+    this.latest = state;
     const send = this.throttle.offer(state, now);
     if (send && this.zone)
       void this.zone.send({ type: 'broadcast', event: 'pos', payload: { from: this.self, ...send } });

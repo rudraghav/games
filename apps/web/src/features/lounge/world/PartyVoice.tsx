@@ -12,7 +12,7 @@ interface Props {
   error: string | null;
   peers: readonly { id: string; name: string; muted: boolean; speaking: boolean }[];
   playbackBlocked: boolean;
-  join: () => void;
+  join: (headphones: boolean) => void;
   leave: () => void;
   toggleMute: (id: string) => void;
   resumeAudio: () => Promise<void>;
@@ -27,6 +27,7 @@ function VoiceEntry({
   circleNames,
 }: Pick<Props, 'status' | 'error' | 'join' | 'circleNames'>) {
   const [confirmed, setConfirmed] = useState(false);
+  const [headphones, setHeadphones] = useState(false);
   const pending = status === 'joining';
   if (circleNames?.length === 0)
     return <p>When a friend accepts, you can join circle voice together.</p>;
@@ -42,7 +43,18 @@ function VoiceEntry({
         />
         I’m 18 or older
       </label>
-      <Button pending={pending} disabled={!confirmed} onClick={join}>
+      {!circleNames && (
+        <label className="party-voice-adult">
+          <input
+            type="checkbox"
+            checked={headphones}
+            disabled={pending}
+            onChange={(event) => setHeadphones(event.target.checked)}
+          />
+          Use stereo with headphones
+        </label>
+      )}
+      <Button pending={pending} disabled={!confirmed} onClick={() => join(headphones)}>
         {pending ? 'Joining voice…' : circleNames ? 'Join circle voice' : 'Join voice'}
       </Button>
     </>

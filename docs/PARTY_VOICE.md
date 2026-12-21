@@ -1,6 +1,6 @@
 # Private party voice
 
-**Local pilot · 12 December 2026 · Disabled by default**
+**Local responsiveness build · 21 December 2026 · Disabled by default**
 
 A group can split into conversations by walking between tables. To try the
 interaction without a provider, run the rehearsal from the repository root.
@@ -20,7 +20,9 @@ permission is required. Its listening quiz is specific to the rehearsal.
 1. Open a private house party. If both the deployment and your account are
    eligible, open **Party voice**, confirm you are 18 or older, then choose
    **Join voice**. You join as a listener. The speaker button controls room
-   ambience independently. Use **Allow audio** if your browser requires it.
+   ambience independently. For directional playback, select **Use stereo
+   with headphones** before joining. Leave it off on speakers. The choice
+   resets when you leave. Use **Allow audio** if your browser requires it.
 2. Look for a speaking ring or **Speaking** in the guest list. Walk over to
    join a conversation. The voice panel lists people in range. **Mute** silences
    one person for you. They can still hear you. A block uses existing lounge
@@ -59,9 +61,15 @@ permission is required. Its listening quiz is specific to the rehearsal.
 - Each official client starts with automatic subscription disabled and denies
   all subscribers to its microphone during publication. It sends the relay an
   exact allowlist on change and subscribes only to eligible microphone tracks.
-  A local check every 140 ms can remove peers. Only another authorized pulse
+  Listener movement and camera changes refresh the local mix. A 140 ms
+  health check also runs when standing still. Only another authorized pulse
   can add them. Per-guest audio volume is 1 − (distance / 7)². Browsers that
   ignore element volume still lose subscriptions at the boundary.
+- With headphones selected, supported browsers use a mono source, gain
+  and stereo panner per allowed track. Pan follows the screen direction.
+  A 25 ms time constant eases movement. Mute, loss of access and leaving
+  disconnect immediately. Speakers and circles use ordinary media playback.
+  The same fallback applies when stereo processing is unavailable.
 - Movement is sampled. A remote change takes a pulse and network transit to
   reach peers. The browser closes voice on an unsuccessful pulse or 4.5 seconds
   without a fresh roster. A successful position request does not reinstate

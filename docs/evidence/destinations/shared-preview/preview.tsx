@@ -21,6 +21,11 @@ DefaultLoadingManager.setURLModifier((path) => assets[path] || path);
 type Seat = { id: string; party: PartyHouse; guide: () => void };
 function Floor({ party, id, guide }: Seat) {
   const [playing, show] = useState(false);
+  // Optional loopback latency rehearsal. The parent owns every simulated seat.
+  const transit = party.transit;
+  const [listenForChange] = useState(() => (wake: () => void) =>
+    party.listen(id, transit ? () => window.setTimeout(wake, transit) : wake),
+  );
   const [attempt, retry] = useState(0);
   const self = guests.find((g) => g.id === id)!;
   const zone = party.zone;
@@ -79,9 +84,16 @@ function Floor({ party, id, guide }: Seat) {
         signal.throwIfAborted();
         return party.act(id, cmd, expected);
       }}
+      listenForChange={listenForChange}
       pulse={async (body, signal) => {
         signal.throwIfAborted();
-        return party.pulse(id, body);
+        if (!transit) return party.pulse(id, body);
+        await new Promise((resolve) => window.setTimeout(resolve, transit));
+        signal.throwIfAborted();
+        const data = party.pulse(id, body);
+        await new Promise((resolve) => window.setTimeout(resolve, transit));
+        signal.throwIfAborted();
+        return data;
       }}
       tableActions={{
         open: async (slot, gameId, capacity) => {
@@ -182,7 +194,11 @@ function Tile({ zone }: { zone: Destination }) {
 }
 
 function House() {
-  const [party] = useState(() => new PartyHouse());
+  const [party] = useState(() => {
+    const floor = new PartyHouse();
+    if (new URLSearchParams(window.location.search).get('rtt') === '80') floor.transit = 40;
+    return floor;
+  });
   const [guide, open] = useState(false);
   const [seats] = useState(() => guests.map((g) => ({ id: g.id, party, guide: () => open(true) })));
   const [pair, setPair] = useState([0, 1]);

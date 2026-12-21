@@ -73,9 +73,10 @@ import {
 } from './model/layout';
 import { dancePose } from './model/dance-pose';
 import { emoteHop } from './model/emotes';
-import { bubbleSpots, bubbleWords, tailOffset } from './model/bubbles';
-import { TOY_REVEAL_MS } from './model/toys';
-import { idle, joystickInput, joystickKnob } from './model/motion';
+import { bubbleSpots, tailOffset } from './model/bubbles';
+import { prepareLabels, positionBubbles, syncAttribute } from './overlay-content';
+import { idle } from './model/motion';
+import { attachInput } from './map-input';
 import type { SceneSpec } from './model/scene-spec';
 import type { LoungeWorld } from './lounge-world';
 import { TableDressing } from './table-dressing';
@@ -138,7 +139,6 @@ export interface SalonSceneProps {
   onPick: (pick: ScenePick) => void;
   onSlow: () => void;
   onZoom: () => void;
-  onJoystick: (active: { x: number; y: number; knob: { x: number; z: number } } | null) => void;
   maxDpr: number;
   adaptive: boolean;
   /** A fixed local hour for the room's mood (checks and screenshots); the clock when absent. */
@@ -555,9 +555,9 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
 }
 
 interface TagState {
-  transform: string;
-  shown: boolean;
-  z: number;
+  x: number;
+  y: number;
+  z?: number;
 }
 
 /**
@@ -605,7 +605,7 @@ class SalonRenderer {
   private frameId = 0;
   private readonly target = new Vector3();
   private ppu: number;
-  private readonly tagState = new Map<string, TagState>();
+  private readonly tagState = new WeakMap<HTMLElement, TagState | null>();
   private order: { id: string; x: number; z: number; self: boolean }[] = [];
   private lastSpec: SceneSpec | null = null;
   private resizeObserver: ResizeObserver;
@@ -1137,29 +1137,45 @@ class SalonRenderer {
     };
   }
 
+  /** Cache by DOM element so replacements get a fresh position and departures are collectable.
+   * Hidden and stationary labels avoid allocating transform strings on every frame. */
+  private positionLabel(element: HTMLElement, x: number, y: number, shown: boolean, z?: number, bottom = false) {
+    const previous = this.tagState.get(element);
+    if (!shown) {
+      if (previous !== null) {
+        element.dataset.shown = 'false';
+        this.tagState.set(element, null);
+      }
+      return;
+    }
+    x = Math.round(x);
+    y = Math.round(y);
+    if (!previous) element.dataset.shown = 'true';
+    if (previous?.x !== x || previous.y !== y) {
+      element.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, ${bottom ? '-100%' : '0'})`;
+    }
+    if (z !== undefined && previous?.z !== z) element.style.zIndex = String(z);
+    if (previous) {
+      previous.x = x;
+      previous.y = y;
+      previous.z = z;
+    } else this.tagState.set(element, { x, y, z });
+  }
+
   /** Place the HTML name tags, bubbles, table labels and crowd counts, decluttered. */
   private drawOverlay(spec: SceneSpec, now: number) {
     const { overlay, world } = this.props;
-    const write = (key: string, element: HTMLElement, x: number, y: number, shown: boolean, z: number, anchor: 'top' | 'bottom' = 'top') => {
-      const transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0) translate(-50%, ${anchor === 'bottom' ? '-100%' : '0'})`;
-      // A roster refresh can replace a button at the same spot.
-      const previous = shown && !element.style.transform ? undefined : this.tagState.get(key);
-      if (!previous || previous.shown !== shown) element.dataset.shown = shown ? 'true' : 'false';
-      if (shown && previous?.transform !== transform) element.style.transform = transform;
-      if (shown && previous?.z !== z) element.style.zIndex = String(z);
-      this.tagState.set(key, { transform: shown ? transform : (previous?.transform ?? ''), shown, z });
-    };
     const closeScale = spec.level === 'close' ? 1.18 : 1;
     const boxes: Placement[] = [];
     const places = new Map<string, { x: number; y: number; top: number; z: number }>();
-    const rank = new Map(spec.people.map((person, index) => [person.id, index + 10]));
     const far = spec.level === 'far';
     this.circles = [];
-    for (const person of spec.people) {
+    for (let i = 0; i < spec.people.length; i += 1) {
+      const person = spec.people[i];
       const foot = this.project(person.x, 0, person.z + 0.32);
-      const head = this.project(person.x, STAND + MEDALLION_PLANE * closeScale * 0.95, person.z);
       if (!foot.visible) continue;
-      places.set(person.id, { x: foot.x, y: foot.y + 4, top: head.y, z: rank.get(person.id) ?? 10 });
+      const head = this.project(person.x, STAND + MEDALLION_PLANE * closeScale * 0.95, person.z);
+      places.set(person.id, { x: foot.x, y: foot.y + 4, top: head.y, z: i + 10 });
       if (person.clustered) continue;
       // The circle (or, far out, the dot) as an obstacle no label may cover.
       const base = this.project(person.x, 0, person.z);
@@ -1170,6 +1186,9 @@ class SalonRenderer {
       this.circles.push(circle);
       boxes.push({ id: `circle:${person.id}`, x: centre.x, y: centre.y, width, height: size, priority: -100, fixed: true });
     }
+    // Set size-affecting content before the first layout read. Do not interleave
+    // measurements and DOM writes as labels and speakers move around the screen.
+    prepareLabels(overlay, spec, world.bubbles, places, now);
     for (const tag of spec.tags) {
       if (tag.kind === 'person') {
         const place = places.get(tag.id);
@@ -1183,10 +1202,6 @@ class SalonRenderer {
         const table = spec.tables.find((entry) => entry.spot.id === spotId);
         const element = overlay.tables.get(spotId);
         if (!table || !element) continue;
-        const text = table.group ? `${table.label ?? ''}${table.label ? ' · ' : ''}${table.group}` : (table.label ?? '');
-        if (element.textContent !== text) element.textContent = text;
-        if ((element.dataset.busy === 'true') !== table.busy) element.dataset.busy = table.busy ? 'true' : 'false';
-        element.dataset.level = spec.level;
         // Under the rug first (its near side on screen), then above it, then beside it: a
         // label moves before it hides a person.
         const half = world.zone.rugSize / 2 - 0.2;
@@ -1227,97 +1242,46 @@ class SalonRenderer {
       boxes.push({ id: entry.id, x: at.x, y: at.y, width: 48, height: 48, priority: 20, ignore: 'none' });
     });
     // Bubbles first (at most six); everything else keeps clear of them.
-    const names = new Map(spec.people.map((person) => [person.id, person]));
     const bubbleBoxes: Placement[] = [];
     for (const person of spec.people) {
       const bubble = world.bubbles.get(person.id);
       const place = places.get(person.id);
-      if (!bubble || !place || spec.level === 'far') continue;
+      if (!bubble || bubble.until <= now || !place || far) continue;
       const element = overlay.bubbles.get(person.id);
       const width = element?.offsetWidth || 180;
       const height = element?.offsetHeight || 40;
       const [first, ...alternatives] = bubbleSpots(place.x, place.top - 10 - height / 2, width, height, this.size.width, place.y + 38 + height / 2);
       bubbleBoxes.push({ id: `bubble:${person.id}`, ...first, width, height, priority: person.self ? -1 : 0, alternatives, ignore: `circle:${person.id}` });
     }
-    // First the spots that cover nobody's circle and no other bubble; a bubble with no such
-    // spot still shows over its speaker when it overlaps no bubble already placed.
-    const spaced = place([...boxes.filter((box) => box.fixed), ...bubbleBoxes], 6);
-    const settled = bubbleBoxes.filter((box) => spaced.has(box.id)).map((box) => ({ ...box, ...spaced.get(box.id)!, alternatives: undefined, ignore: undefined }));
-    const crowded = place(
-      [...settled.map((box) => ({ ...box, fixed: true })), ...bubbleBoxes.filter((box) => !spaced.has(box.id)).map((box) => ({ ...box, alternatives: undefined, ignore: undefined }))],
-      Math.max(0, 6 - settled.length),
-    );
-    const bubbleAt = new Map([...spaced, ...crowded]);
-    const shownBubbles = new Set(bubbleAt.keys());
+    const bubbleAt = positionBubbles(boxes, bubbleBoxes);
     const maxTags = spec.level === 'close' ? 60 : Math.min(24, Math.max(10, Math.floor((this.size.width * this.size.height) / 45000)));
-    const chosen = place(
-      [...bubbleBoxes.filter((box) => shownBubbles.has(box.id)).map((box) => ({ ...box, ...bubbleAt.get(box.id)!, alternatives: undefined, ignore: undefined, priority: -5 })), ...boxes],
-      maxTags + shownBubbles.size,
-    );
-    const shown = new Set(chosen.keys());
+    const chosen = place(bubbleAt.size ? [...bubbleAt.values(), ...boxes] : boxes, maxTags + bubbleAt.size);
     for (const [id, at] of chosen) if (id.startsWith('table:')) places.set(id, { x: at.x, y: at.y - 15, top: at.y, z: 5 });
     for (const [id, element] of overlay.tags) {
       const place = places.get(id);
-      const person = spec.people.find((entry) => entry.id === id);
-      const show = Boolean(place && shown.has(id));
-      if (person && (element.dataset.seated === 'true') !== (person.seated && spec.level === 'close'))
-        element.dataset.seated = person.seated && spec.level === 'close' ? 'true' : 'false';
-      write(`tag:${id}`, element, place?.x ?? 0, place?.y ?? 0, show, (place?.z ?? 0) + 100);
+      const show = Boolean(place && chosen.has(id));
+      this.positionLabel(element, place?.x ?? 0, place?.y ?? 0, show, (place?.z ?? 0) + 100);
     }
     for (const [spotId, element] of overlay.tables) {
       const place = places.get(`table:${spotId}`);
-      write(`table:${spotId}`, element, place?.x ?? 0, place?.y ?? 0, Boolean(place && shown.has(`table:${spotId}`)), 50);
+      this.positionLabel(element, place?.x ?? 0, place?.y ?? 0, Boolean(place && chosen.has(`table:${spotId}`)), 50);
     }
     for (const [id, element] of overlay.bubbles) {
       const place = places.get(id);
-      const bubble = world.bubbles.get(id);
-      const show = Boolean(place && bubble && bubble.until > now && shownBubbles.has(`bubble:${id}`));
       const at = bubbleAt.get(`bubble:${id}`);
-      const bubbleX = at?.x ?? place?.x ?? 0;
-      if (show) {
-        const speaker = names.get(id);
-        const words = element.firstElementChild as HTMLElement;
-        const text = bubbleWords(bubble!, speaker && !speaker.self ? speaker.name : null, now);
-        if (words.textContent !== text) words.textContent = text;
-        // A toy's result lands after a beat: mark it so the words can pop once.
-        const revealed = bubble!.toy ? (now - bubble!.at >= TOY_REVEAL_MS ? 'true' : 'false') : null;
-        if ((element.getAttribute('data-revealed') ?? null) !== revealed) {
-          if (revealed) element.setAttribute('data-revealed', revealed);
-          else element.removeAttribute('data-revealed');
-        }
-        // Under the speaker the tail points up.
-        const below = at && place && at.y > place.y ? 'true' : null;
-        if ((element.getAttribute('data-below') ?? null) !== below) {
-          if (below) element.setAttribute('data-below', below);
-          else element.removeAttribute('data-below');
-        }
-        // Wherever the bubble was put, its tail still points at the speaker.
-        const tail = `${Math.round(tailOffset(place!.x, bubbleX, element.offsetWidth || 180))}px`;
+      if (at && place) {
+        syncAttribute(element, 'data-below', at.y > place.y ? 'true' : null);
+        const tail = `${Math.round(tailOffset(place.x, at.x, at.width))}px`;
         if (element.style.getPropertyValue('--tail') !== tail) element.style.setProperty('--tail', tail);
       }
-      if (show && (element.getAttribute('data-emote') ?? null) !== bubble!.emote) {
-        if (bubble!.emote) element.setAttribute('data-emote', bubble!.emote);
-        else element.removeAttribute('data-emote');
-      }
-      const toy = bubble?.toy?.kind ?? null;
-      if (show && (element.getAttribute('data-toy') ?? null) !== toy) {
-        if (toy) element.setAttribute('data-toy', toy);
-        else element.removeAttribute('data-toy');
-      }
-      // The painted coin shows the side it landed on once the result is revealed.
-      const face = bubble?.toy?.kind === 'flip' ? bubble.toy.side : null;
-      if (show && (element.getAttribute('data-toy-face') ?? null) !== face) {
-        if (face) element.setAttribute('data-toy-face', face);
-        else element.removeAttribute('data-toy-face');
-      }
-      write(`bubble:${id}`, element, bubbleX, at ? at.y + (element.offsetHeight || 40) / 2 : (place?.top ?? 0) - 10, show, 300, 'bottom');
+      this.positionLabel(element, at?.x ?? 0, at ? at.y + at.height / 2 : 0, Boolean(at && place), 300, true);
     }
     overlay.clusters.forEach((element, index) => {
       const entry = spec.clusters[index];
       const at = entry ? clusterAt.get(entry.id) : undefined;
-      const show = Boolean(entry && at && shown.has(entry.id));
+      const show = Boolean(entry && at && chosen.has(entry.id));
       if (show && element.textContent !== String(entry!.count)) element.textContent = String(entry!.count);
-      write(`cluster:${index}`, element, at?.x ?? 0, (at?.y ?? 0) - 24, show, 60);
+      this.positionLabel(element, at?.x ?? 0, (at?.y ?? 0) - 24, show, 60);
     });
     this.drawEdgeChip(spec);
   }
@@ -1345,21 +1309,14 @@ class SalonRenderer {
         if (!inside) best = { name: person.name, x: at.x, y: at.y, distance };
       }
     }
-    const state = this.tagState.get('edge');
-    if (!best) {
-      if (state?.shown !== false) element.dataset.shown = 'false';
-      this.tagState.set('edge', { transform: '', shown: false, z: 0 });
-      return;
-    }
+    if (!best) return this.positionLabel(element, 0, 0, false);
     const inset = this.props.controls.insets.current;
     const x = Math.max(inset.left + 60, Math.min(this.size.width - inset.right - 60, best.x));
     const y = Math.max(inset.top + 16, Math.min(this.size.height - inset.bottom - 40, best.y));
     const side = best.x < 0 ? '←' : best.x > this.size.width ? '→' : best.y < 0 ? '↑' : '↓';
     const text = `${side} ${best.name} nearby`;
     if (element.textContent !== text) element.textContent = text;
-    element.dataset.shown = 'true';
-    element.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0) translate(-50%, 0)`;
-    this.tagState.set('edge', { transform: '', shown: true, z: 0 });
+    this.positionLabel(element, x, y, true);
   }
 
   /** What a tap at this point in the canvas means. */
@@ -1442,93 +1399,6 @@ class SalonRenderer {
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
-}
-
-/** Tap to walk or pick, drag for the joystick (touch), pinch and wheel to zoom. */
-function attachInput(element: HTMLElement, renderer: SalonRenderer) {
-  const pointers = new Map<number, { x: number; y: number; startX: number; startY: number; at: number; type: string }>();
-  let pinch: { distance: number } | null = null;
-  let stick: { id: number; x: number; y: number } | null = null;
-  const props = () => renderer.props;
-  function down(event: PointerEvent) {
-    element.setPointerCapture?.(event.pointerId);
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, at: performance.now(), type: event.pointerType });
-    if (pointers.size === 2) {
-      const [a, b] = [...pointers.values()];
-      pinch = { distance: Math.hypot(a.x - b.x, a.y - b.y) };
-      if (stick) endStick();
-    }
-  }
-  function endStick() {
-    stick = null;
-    props().world.joystick = { x: 0, z: 0 };
-    props().onJoystick(null);
-  }
-  function move(event: PointerEvent) {
-    const pointer = pointers.get(event.pointerId);
-    if (!pointer) return;
-    pointer.x = event.clientX;
-    pointer.y = event.clientY;
-    if (pinch && pointers.size === 2) {
-      const [a, b] = [...pointers.values()];
-      const distance = Math.hypot(a.x - b.x, a.y - b.y);
-      renderer.zoomAt(distance / Math.max(1, pinch.distance), (a.x + b.x) / 2, (a.y + b.y) / 2);
-      pinch.distance = distance;
-      return;
-    }
-    // Press and drag on a touch screen: a joystick appears under the thumb.
-    const dx = pointer.x - pointer.startX;
-    const dy = pointer.y - pointer.startY;
-    if (!stick && pointer.type !== 'mouse' && Math.hypot(dx, dy) > 12) {
-      stick = { id: event.pointerId, x: pointer.startX, y: pointer.startY };
-    }
-    if (stick && stick.id === event.pointerId) {
-      props().world.joystick = joystickInput(dx, dy);
-      const rect = element.getBoundingClientRect();
-      props().onJoystick({ x: stick.x - rect.left, y: stick.y - rect.top, knob: joystickKnob(dx, dy) });
-    }
-  }
-  function up(event: PointerEvent) {
-    const pointer = pointers.get(event.pointerId);
-    pointers.delete(event.pointerId);
-    if (pinch) {
-      if (pointers.size === 0) pinch = null;
-      return;
-    }
-    if (stick && stick.id === event.pointerId) {
-      endStick();
-      return;
-    }
-    if (!pointer) return;
-    const moved = Math.hypot(pointer.x - pointer.startX, pointer.y - pointer.startY);
-    if (moved < 10 && performance.now() - pointer.at < 600) {
-      const picked = renderer.pick(event.clientX, event.clientY);
-      if (picked) props().onPick(picked);
-    }
-  }
-  function cancel(event: PointerEvent) {
-    pointers.delete(event.pointerId);
-    if (stick?.id === event.pointerId) endStick();
-    if (pointers.size === 0) pinch = null;
-  }
-  // A plain wheel (or a trackpad pinch, which arrives as a wheel with Ctrl) zooms around the
-  // cursor. The map never pans by dragging: the camera follows you.
-  function wheel(event: WheelEvent) {
-    event.preventDefault();
-    renderer.zoomAt(Math.exp(-event.deltaY * (event.ctrlKey ? 0.01 : 0.0015)), event.clientX, event.clientY);
-  }
-  element.addEventListener('pointerdown', down);
-  element.addEventListener('pointermove', move);
-  element.addEventListener('pointerup', up);
-  element.addEventListener('pointercancel', cancel);
-  element.addEventListener('wheel', wheel, { passive: false });
-  return () => {
-    element.removeEventListener('pointerdown', down);
-    element.removeEventListener('pointermove', move);
-    element.removeEventListener('pointerup', up);
-    element.removeEventListener('pointercancel', cancel);
-    element.removeEventListener('wheel', wheel);
-  };
 }
 
 export interface SceneHandle {

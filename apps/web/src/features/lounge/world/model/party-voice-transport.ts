@@ -1,6 +1,6 @@
 import { loadLiveKit } from './livekit-loader';
 
-type Peer = { userId: string; voiceId: string; level: number; muted: boolean };
+type Peer = { userId: string; voiceId: string; level: number; pan?: number; muted: boolean };
 type Options = {
   url: string;
   token: string;
@@ -24,6 +24,7 @@ interface LocalMic {
   unmute(): Promise<unknown>;
 }
 interface AudioTrack {
+  readonly mediaStreamTrack?: MediaStreamTrack;
   attach(element: HTMLAudioElement): void;
   detach(element: HTMLAudioElement): void;
 }
@@ -95,6 +96,53 @@ async function prepareMic(sdk: LiveKitSdk, track: MediaStreamTrack) {
   return wrapped;
 }
 
+// A muted element keeps incoming WebRTC tracks flowing on browsers that
+// need one. Keep it separate from SDK-managed playback so startAudio cannot
+// unmute a second copy. Only the gain → stereo path reaches the speakers.
+function spatialOutput(
+  context: AudioContext,
+  audio: HTMLAudioElement,
+  track: MediaStreamTrack,
+  level: number,
+  pan: number,
+) {
+  const stream = new MediaStream([track]);
+  const source = context.createMediaStreamSource(stream);
+  const gain = context.createGain();
+  const stereo = context.createStereoPanner();
+  const disconnect = () => {
+    stereo.disconnect();
+    gain.disconnect();
+    source.disconnect();
+  };
+  try {
+    audio.muted = true;
+    audio.srcObject = stream;
+    // A microphone is one point source. Fold dual-mono WebRTC streams
+    // down before equal-power panning so both channels cannot add and clip.
+    stereo.channelCountMode = 'explicit';
+    stereo.channelCount = 1;
+    gain.gain.value = level;
+    stereo.pan.value = pan;
+    source.connect(gain).connect(stereo).connect(context.destination);
+    void audio.play().catch(() => {});
+  } catch (error) {
+    disconnect();
+    throw error;
+  }
+  return {
+    move(nextLevel: number, nextPan: number) {
+      // Reach ~95% of a new mix in 75ms without stepping the signal.
+      const now = context.currentTime;
+      if (level !== nextLevel) gain.gain.setTargetAtTime(nextLevel, now, 0.025);
+      if (pan !== nextPan) stereo.pan.setTargetAtTime(nextPan, now, 0.025);
+      level = nextLevel;
+      pan = nextPan;
+    },
+    disconnect,
+  };
+}
+
 export async function connectPartyVoice(options: Options): Promise<VoiceTransport> {
   const { signal, onSpeakers, onPlaybackBlocked, onDisconnect } = options;
   signal.throwIfAborted();
@@ -117,10 +165,35 @@ export async function connectPartyVoice(options: Options): Promise<VoiceTranspor
   let speakers: string[] = [];
   let rings: string[] = [];
   const wanted = new WeakSet<Publication>();
+  let context: AudioContext | null | undefined;
   const playing = new Map<
     Publication,
-    { id: string; track: AudioTrack; audio: HTMLAudioElement }
+    {
+      id: string;
+      track: AudioTrack;
+      audio: HTMLAudioElement;
+      spatial?: ReturnType<typeof spatialOutput>;
+    }
   >();
+
+  function playbackState() {
+    if (closed) return;
+    const blocked = [...playing.values()].some((output) =>
+      output.spatial ? context?.state !== 'running' : !room.canPlaybackAudio,
+    );
+    onPlaybackBlocked(blocked);
+  }
+
+  function spatialContext() {
+    if (context !== undefined) return context;
+    try {
+      context = new AudioContext({ latencyHint: 'interactive' });
+      context.onstatechange = playbackState;
+    } catch {
+      context = null;
+    }
+    return context;
+  }
 
   // Permissions are sent over the signalling connection, separate from playback volume.
   // Keep the relay closed through publication, including a replacement device.
@@ -149,15 +222,18 @@ export async function connectPartyVoice(options: Options): Promise<VoiceTranspor
     const output = playing.get(pub);
     if (!output) return;
     playing.delete(pub);
-    const { audio, track } = output;
+    const { audio, track, spatial } = output;
+    // Revocation must cut immediately, including during a gain transition.
+    spatial?.disconnect();
     audio.muted = true;
     audio.pause();
     try {
-      track.detach(audio);
+      if (!spatial) track.detach(audio);
     } catch {
       // A remote teardown can race with local mute. Always clear the element.
     }
     audio.srcObject = null;
+    playbackState();
     updateRings();
   }
 
@@ -183,15 +259,33 @@ export async function connectPartyVoice(options: Options): Promise<VoiceTranspor
     if (!track) return;
     const output = playing.get(pub);
     const volume = Math.min(1, peer.level);
+    const pan = peer.pan;
     if (output?.track === track) {
-      if (output.audio.volume !== volume) output.audio.volume = volume;
+      if (output.spatial) output.spatial.move(volume, pan ?? 0);
+      else if (output.audio.volume !== volume) output.audio.volume = volume;
       return;
     }
     detach(pub);
     const audio = document.createElement('audio');
-    audio.volume = volume;
-    playing.set(pub, { id, track, audio });
-    track.attach(audio);
+    let spatial: ReturnType<typeof spatialOutput> | undefined;
+    if (pan !== undefined && track.mediaStreamTrack) {
+      const ctx = spatialContext();
+      if (ctx?.createStereoPanner) {
+        try {
+          spatial = spatialOutput(ctx, audio, track.mediaStreamTrack, volume, pan);
+        } catch {
+          // Unsupported media source. Restore just the ordinary SDK output.
+          audio.srcObject = null;
+          audio.muted = false;
+        }
+      }
+    }
+    playing.set(pub, { id, track, audio, spatial });
+    if (!spatial) {
+      audio.volume = volume;
+      track.attach(audio);
+    }
+    playbackState();
     updateRings();
   }
 
@@ -211,6 +305,10 @@ export async function connectPartyVoice(options: Options): Promise<VoiceTranspor
       // The signal may already be down. Local capture is stopped either way.
     }
     for (const pub of playing.keys()) detach(pub);
+    if (context) {
+      context.onstatechange = null;
+      void context.close().catch(() => {});
+    }
     void room.disconnect().catch(() => {});
   }
 
@@ -252,7 +350,7 @@ export async function connectPartyVoice(options: Options): Promise<VoiceTranspor
     speakers = active.map(({ identity }) => identity);
     updateRings();
   });
-  listen('audioPlaybackChanged', () => onPlaybackBlocked(!room.canPlaybackAudio));
+  listen('audioPlaybackChanged', playbackState);
 
   try {
     await room.connect(options.url, options.token, { autoSubscribe: false });
@@ -328,8 +426,10 @@ export async function connectPartyVoice(options: Options): Promise<VoiceTranspor
     async resumeAudio() {
       if (closed) return;
       try {
-        await room.startAudio();
-        if (!closed) onPlaybackBlocked(!room.canPlaybackAudio);
+        // Start both from the same user gesture. The muted elements are
+        // never registered with the SDK, so this cannot duplicate playback.
+        await Promise.all([context?.resume(), room.startAudio()]);
+        playbackState();
       } catch {
         if (!closed) onPlaybackBlocked(true);
       }

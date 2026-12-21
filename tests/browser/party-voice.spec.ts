@@ -33,6 +33,10 @@ test('voice rehearsal gates playback, follows the guest, and releases on blur', 
   const menu = button('Party voice');
   await menu.click();
   await expect(button('Join voice')).toBeDisabled();
+  const stereo = page.getByRole('checkbox', { name: 'Use stereo with headphones' });
+  await expect(stereo).not.toBeChecked();
+  await stereo.check();
+  await expect(button('Join voice')).toBeDisabled();
   await page.getByRole('checkbox', { name: 'I’m 18 or older' }).check();
   await button('Join voice').click();
   await expect(button('Mute Mira')).toBeVisible();

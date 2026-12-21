@@ -10,8 +10,8 @@ import type { Point } from './layout';
 /** Your top speed, in world units a second. */
 export const WALK_SPEED = 3.2;
 /** How quickly you reach it, and how quickly you stop (units a second, per second). */
-export const ACCELERATION = 11;
-export const DECELERATION = 16;
+export const ACCELERATION = 17;
+export const DECELERATION = 32;
 /** Turn damping: the heading closes this fraction of its gap each second, exponentially. */
 export const TURN_RATE = 10;
 /** People keep this far apart (centre to centre), a little more than a medallion. */
@@ -51,7 +51,9 @@ export function step(motion: Motion, input: Point, dt: number, speed = WALK_SPEE
   const dx = target.x - motion.velocity.x;
   const dz = target.z - motion.velocity.z;
   const gap = Math.hypot(dx, dz);
-  const rate = strength > 0.001 ? ACCELERATION : DECELERATION;
+  // A soft first frame, then catch up quickly. Brake on reversal as well as release.
+  const braking = strength <= 0.001 || target.x * motion.velocity.x + target.z * motion.velocity.z < 0;
+  const rate = braking ? DECELERATION : Math.min(30, ACCELERATION + Math.hypot(motion.velocity.x, motion.velocity.z) * 14);
   const change = Math.min(gap, rate * dt);
   const velocity = gap > 1e-9
     ? { x: motion.velocity.x + (dx / gap) * change, z: motion.velocity.z + (dz / gap) * change }

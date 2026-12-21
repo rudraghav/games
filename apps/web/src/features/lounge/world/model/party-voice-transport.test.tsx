@@ -46,7 +46,13 @@ class LocalMic {
 }
 
 function setup() {
-  const audio = vi.fn(() => ({ volume: 1, muted: false, pause: vi.fn(), srcObject: {} }));
+  const audio = vi.fn(() => ({
+    volume: 1,
+    muted: false,
+    play: vi.fn(async () => {}),
+    pause: vi.fn(),
+    srcObject: {},
+  }));
   vi.stubGlobal('document', { createElement: audio });
   const local = {
     setTrackSubscriptionPermissions: vi.fn(),
@@ -87,12 +93,115 @@ function setup() {
   return { controller, options, room, local, audio, sdk, join: () => connectPartyVoice(options) };
 }
 
+function stereoFixture() {
+  const f = setup();
+  const mic = publication();
+  Object.assign(mic.track, { mediaStreamTrack: microphone() });
+  f.room.remoteParticipants.set(alice.voiceId, participant(alice.voiceId, mic));
+  const node = () => ({ connect: vi.fn((next: unknown) => next), disconnect: vi.fn() });
+  const param = () => ({ value: 0, setTargetAtTime: vi.fn() });
+  const source = node();
+  const gain = { ...node(), gain: param() };
+  const pan = { ...node(), pan: param() };
+  const context = {
+    state: 'running',
+    onstatechange: null as (() => void) | null,
+    currentTime: 4,
+    destination: node(),
+    createMediaStreamSource: vi.fn(() => source),
+    createGain: vi.fn(() => gain),
+    createStereoPanner: vi.fn(() => pan),
+    close: vi.fn(async () => {}),
+    resume: vi.fn(async () => {
+      context.state = 'running';
+    }),
+  };
+  vi.stubGlobal(
+    'AudioContext',
+    class {
+      constructor() {
+        return context;
+      }
+    },
+  );
+  vi.stubGlobal('MediaStream', class {});
+  return { ...f, mic, source, gain, pan, context };
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
 
 describe('private party voice transport', () => {
+  it('smooths the stereo mix without changing grants, duplicating playback or recreating nodes', async () => {
+    const { join, audio, mic, local, source, gain, pan, context } = stereoFixture();
+    const voice = await join();
+    voice.setPeers([{ ...alice, pan: -0.8 }]);
+    const el = audio.mock.results[0].value;
+    expect(el.muted).toBe(true);
+    expect(el.play).toHaveBeenCalledOnce();
+    expect(mic.track.attach).not.toHaveBeenCalled();
+    expect(source.connect).toHaveBeenCalledWith(gain);
+    expect(gain.connect).toHaveBeenCalledWith(pan);
+    expect(pan.connect).toHaveBeenCalledWith(context.destination);
+    expect(gain.gain.value).toBe(0.25);
+    expect(pan).toMatchObject({ channelCountMode: 'explicit', channelCount: 1 });
+    expect(pan.pan.value).toBe(-0.8);
+    for (let i = 0; i < 10; i++) voice.setPeers([{ ...alice, level: 0.8, pan: 0.4 }]);
+    expect(gain.gain.setTargetAtTime).toHaveBeenCalledExactlyOnceWith(0.8, 4, 0.025);
+    expect(pan.pan.setTargetAtTime).toHaveBeenCalledExactlyOnceWith(0.4, 4, 0.025);
+    expect(context.createMediaStreamSource).toHaveBeenCalledOnce();
+    expect(mic.setSubscribed).toHaveBeenCalledOnce();
+    expect(local.setTrackSubscriptionPermissions).toHaveBeenCalledOnce();
+    await voice.resumeAudio();
+    expect(el.muted).toBe(true);
+    voice.setPeers([{ ...alice, pan: 0, muted: true }]);
+    expect(mic.setSubscribed).toHaveBeenLastCalledWith(false);
+    for (const node of [source, gain, pan]) expect(node.disconnect).toHaveBeenCalledOnce();
+    expect(el.srcObject).toBeNull();
+    expect(el.pause).toHaveBeenCalledOnce();
+    voice.close();
+    expect(context.close).toHaveBeenCalledOnce();
+    expect(context.onstatechange).toBeNull();
+  });
+
+  it('shows the autoplay prompt if Web Audio suspends and ignores a late resume after abort', async () => {
+    const { join, options, controller, context, pan } = stereoFixture();
+    const voice = await join();
+    voice.setPeers([{ ...alice, pan: 0.4 }]);
+    context.state = 'suspended';
+    context.onstatechange?.();
+    expect(options.onPlaybackBlocked).toHaveBeenLastCalledWith(true);
+    await voice.resumeAudio();
+    expect(context.resume).toHaveBeenCalledOnce();
+    expect(options.onPlaybackBlocked).toHaveBeenLastCalledWith(false);
+    options.onPlaybackBlocked.mockClear();
+    const resumed = voice.resumeAudio();
+    controller.abort();
+    await resumed;
+    expect(options.onPlaybackBlocked).not.toHaveBeenCalled();
+    expect(context.close).toHaveBeenCalledOnce();
+    expect(pan.disconnect).toHaveBeenCalledOnce();
+  });
+
+  it('uses element volume alone when Web Audio cannot read the microphone stream', async () => {
+    const { join, context, mic, audio } = stereoFixture();
+    context.createMediaStreamSource.mockImplementationOnce(() => {
+      throw new Error('unsupported');
+    });
+    const voice = await join();
+    voice.setPeers([{ ...alice, pan: -0.6 }]);
+    const el = audio.mock.results[0].value;
+    expect(mic.track.attach).toHaveBeenCalledExactlyOnceWith(el);
+    expect(el.muted).toBe(false);
+    expect(el.volume).toBe(alice.level);
+    expect(context.createGain).not.toHaveBeenCalled();
+    voice.setPeers([]);
+    expect(mic.track.detach).toHaveBeenCalledWith(el);
+    voice.close();
+  });
+
   it('denies all subscribers until a disabled mic is ready, then grants only the latest nearby identities', async () => {
     const { room, local, sdk, join } = setup();
     const voice = await join();

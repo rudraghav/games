@@ -18,12 +18,20 @@ export const indexFor = (id: string, zone: Destination) =>
 const empty = () => new Map<string, { guest: Guest; until: number }>();
 
 export class PartyHouse {
+  transit = 0;
   readonly tables = new SharedTables(ids);
   private circles = new SharedCircles(ids);
   private poses = empty();
   private grants = new Map<string, { scope: string | null; voiceId: string }>();
   private serial = 0;
   private listeners = new Set<() => void>();
+  private floorListeners = new Map<string, () => void>();
+  listen(id: string, callback: () => void) {
+    this.floorListeners.set(id, callback);
+    return () => {
+      if (this.floorListeners.get(id) === callback) this.floorListeners.delete(id);
+    };
+  }
   private generation = 0;
   private playing = new Set<string>();
   zone: Destination = 'garden';
@@ -112,6 +120,9 @@ export class PartyHouse {
     if (body.zone !== this.zone) throw new Error('The party moved.');
     const now = this.clock();
     const pose = this.poses.get(id)!;
+    const old = pose.guest;
+    const changed = old.x !== body.x || old.z !== body.z ||
+      old.held !== (body.held ?? null) || old.dance !== (body.dance ?? null) || Boolean(body.cue);
     if (body.cue && (body.cue !== 'gather' || id === ids[0])) {
       pose.guest.cue = body.cue;
       pose.guest.cueId = 'cue-' + ++this.serial;
@@ -124,6 +135,10 @@ export class PartyHouse {
       held: body.held ?? null,
       dance: body.dance ?? null,
     };
+    // Simulate only the empty signal. Every recipient still has to read its own view.
+    if (changed) for (const [peer, wake] of this.floorListeners) {
+      if (peer !== id && !this.playing.has(peer)) queueMicrotask(wake);
+    }
     const people = [...this.poses.values()]
       .filter(({ guest }) => !this.playing.has(guest.id))
       .map(({ guest, until }) => ({

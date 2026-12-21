@@ -452,6 +452,21 @@ Browser checks: `tests/browser/lounge.spec.ts` (two or more people, the local tr
 bridged between browser contexts) and `tests/browser/lounge-performance.spec.ts`
 (`GAMES_LOUNGE_PERF=1`). Budgets: `node scripts/check_lounge_budget.mjs` after `pnpm build`.
 
+## Live motion and sound
+
+The renderer owns local motion. `map-input.ts` moves the stick directly, handles
+cancellation, pinch and blur, and keeps the parent out of touch updates.
+`overlay-content.ts` batches label measurements. `world.onSpatialChange`
+refreshes gain and camera-relative pan at most every 32 ms while walking
+and immediately on a turn, jump or accepted landmark cue. The public panel
+checks for changes every 60 ms, skipping idle work for up to 480 ms.
+
+`model/broadcast-motion.ts` uses connection counts to pace hosted public
+position updates. A visible avatar can coast on a validated hint for up to
+1.5 seconds. The last accepted position determines earshot and collision,
+and private rooms never use public prediction. See the
+[local comparison](../../../../../docs/evidence/lounge-motion/README.md).
+
 ## Private parties
 
 `PrivateParty.tsx` confirms a fresh room membership, owns the invitation and
@@ -460,7 +475,10 @@ change. `PartyFloor.tsx` gets the local profile, title and table link. The
 `Visit` in `model/party-visit.ts` projects only current guests into a separate
 world. It deduplicates cue IDs and forgets departed peers. The server checks
 membership on every pulse. The client has one update in flight at a time and
-backs off on failure. Hidden tabs abort requests, clear guests and stop polling.
+backs off on failure. `model/party-pacing.ts` coalesces changes to the newest
+pose. `party-updates.ts` listens for recipient-only refresh requests. They
+carry no state or permissions. Polling continues if Realtime is unavailable.
+Hidden tabs abort requests, clear guests and stop polling.
 `PartyStage.tsx` lazy-loads the same renderer and five places with a private
 overlay. List mode works without WebGL. Public tickets are never used here.
 
@@ -476,7 +494,9 @@ hold control. `model/party-mic.ts` handles permission, local metering and
 capture. `model/party-voice.ts` binds the session lifetime to a single floor
 visit and removes stale grants. `model/party-voice-transport.ts` loads the
 provider on demand, manages exact publisher grants and plays permitted
-remote mics through audio elements. The scene receives speaking IDs only.
+remote mics through audio elements by default. A per-join headphone choice
+enables smoothed stereo on supported browsers. Circle audio stays centered.
+The scene receives speaking IDs only.
 See `docs/PARTY_VOICE.md` for opt-in setup, rehearsal and limits.
 
 ## Game tables in a private party

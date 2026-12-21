@@ -48,6 +48,7 @@ import {
   type Guest,
   type Self,
 } from './model/party-visit';
+import { PartyPacing } from './model/party-pacing';
 import { PartyVoiceSession, type VoiceDoor } from './model/party-voice';
 import { approachPartyTable } from './model/party-stage';
 import { chooseTable, titleFor, type Selection, type TableActions } from './model/party-tables';
@@ -80,6 +81,7 @@ interface Props {
   voice?: VoiceDoor;
   tableActions?: TableActions;
   pulse: (body: PartyPulse, signal: AbortSignal) => Promise<Party>;
+  listenForChange?: (wake: () => void) => () => void;
   onFailure: (error: unknown) => void;
   onControls: () => void;
   onRevision: (revision: number) => void;
@@ -109,6 +111,7 @@ export default function PartyFloor({
   tableStatus = 'Your game',
   gameHref,
   pulse,
+  listenForChange,
   danceEnabled = false,
   circleAction,
   voice,
@@ -164,6 +167,8 @@ export default function PartyFloor({
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
   const sound = useSoundsOn();
   const cue = useRef<Cue | null>(null);
+  const [pacing] = useState(() => new PartyPacing());
+  const schedulePulse = useRef<(() => void) | null>(null);
   const live = status === 'live';
   const hostGuest = people.find((p) => p.id === ownerId);
 
@@ -229,24 +234,46 @@ export default function PartyFloor({
     let current: AbortController | null = null;
     let stopped = false;
     let failures = 0;
-    let previous: PartyPulse | null = null;
-    async function tick() {
-      if (stopped || document.hidden || current) return;
-      const controller = new AbortController();
-      current = controller;
+    const active = () => Boolean(session.voiceId || circles.snapshot().circle?.id);
+    function snapshot() {
       const body = position(world, zone, cue.current);
       const step = dance.snapshot().step;
       if (step) body.dance = step;
-      const walking = previous?.x !== body.x || previous?.z !== body.z;
-      previous = body;
+      return body;
+    }
+    function schedule() {
+      // In-flight changes coalesce into the next fresh snapshot in finally.
+      if (stopped || document.hidden || current) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(tick, pacing.delay(performance.now(), snapshot(), active()));
+    }
+    async function tick() {
+      if (stopped || document.hidden || current) return;
+      const body = snapshot();
+      const grouped = active();
+      const now = performance.now();
+      const wait = pacing.delay(now, body, grouped);
+      if (wait > 0) {
+        timer = window.setTimeout(tick, wait);
+        return;
+      }
+      const controller = new AbortController();
+      current = controller;
+      pacing.sent(now, body, grouped);
       cue.current = null;
-      let delay = walking || body.cue || step || circles.snapshot().circle?.id ? 1080 : 1700;
       try {
         await update(body, controller.signal);
         failures = 0;
       } catch (error) {
         if (controller.signal.aborted || stopped) return;
         session.interrupt();
+        // A queued wave must not reappear seconds later after a reconnect.
+        if (cue.current || body.cue) {
+          world.unsay();
+          setNotice(null);
+        }
+        cue.current = null;
+        setPending(false);
         dance.clear();
         circles.clear();
         showCircle(false);
@@ -265,7 +292,10 @@ export default function PartyFloor({
         }
         setStatus('retrying');
         failures++;
-        delay = code === 429 ? 10000 : Math.min(8000, 1200 * 2 ** failures);
+        pacing.retry(
+          performance.now(),
+          code === 429 ? 10000 : Math.min(8000, 1200 * 2 ** failures),
+        );
         if (failures >= 2) {
           world.setPresenceKeys([]);
           world.setPeople([], false);
@@ -275,8 +305,7 @@ export default function PartyFloor({
       } finally {
         if (!stopped && !controller.signal.aborted && body.cue) setPending(false);
         if (current === controller) current = null;
-        if (!stopped && !document.hidden && !controller.signal.aborted)
-          timer = window.setTimeout(tick, delay);
+        if (!controller.signal.aborted) schedule();
       }
     }
     const visibility = () => {
@@ -299,7 +328,10 @@ export default function PartyFloor({
         world.setPeople([], false);
         setNotice(null);
         setStatus('connecting');
-      } else timer = window.setTimeout(tick, 200);
+      } else {
+        pacing.resume(performance.now());
+        schedule();
+      }
     };
     document.addEventListener('visibilitychange', visibility);
     window.addEventListener('pagehide', session.leave);
@@ -308,9 +340,21 @@ export default function PartyFloor({
     window.addEventListener('offline', dance.clear);
     window.addEventListener('pagehide', circles.clear);
     window.addEventListener('offline', circles.clear);
+    schedulePulse.current = schedule;
+    const unsubscribe = dance.subscribe(schedule);
     void tick();
+    const unlisten = listenForChange?.(() => {
+      // A hint can only request the next authorized snapshot. During a request,
+      // finally will pick up one queued wake regardless of the number received.
+      if (!stopped && !document.hidden && pacing.wake()) schedule();
+    });
     return () => {
       stopped = true;
+      unlisten?.();
+      unsubscribe();
+      schedulePulse.current = null;
+      // An effect restart needs a fresh snapshot even if its first request was aborted.
+      pacing.resume(performance.now());
       current?.abort();
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', visibility);
@@ -324,18 +368,38 @@ export default function PartyFloor({
       dance.clear();
       session.leave();
     };
-  }, [world, zone, session, dance, circles]);
+  }, [world, zone, session, dance, circles, pacing, listenForChange]);
 
+  // Local changes bypass the heartbeat. Wait for a visible displacement
+  // before sending a walk start, rather than spending a burst on one pixel.
   useEffect(() => {
+    const active = () => Boolean(session.voiceId || circles.snapshot().circle?.id);
+    let movedAt = -Infinity;
+    const stopListening = world.onSpatialChange(() => {
+      session.mix();
+      setNear(byObject(zone, world));
+      if (document.hidden) return;
+      movedAt = performance.now();
+      if (pacing.walkingSample(world.position, active())) schedulePulse.current?.();
+    });
     const timer = window.setInterval(() => {
-      dance.expire(performance.now());
-      circles.expire(performance.now());
-      if (list) world.tick(performance.now(), 0.1, true);
+      const now = performance.now();
+      dance.expire(now);
+      circles.expire(now);
+      if (list) world.tick(now, 0.1, true);
+      // The stationary path also covers the last fraction of a step, instant
+      // jumps, a changed audience and the expiry of a voice lease.
+      if (!document.hidden && now - movedAt >= 85 && pacing.observe(world.position, active())) {
+        schedulePulse.current?.();
+      }
       session.mix();
       setNear(byObject(zone, world));
     }, 140);
-    return () => window.clearInterval(timer);
-  }, [world, zone, list, session, dance, circles]);
+    return () => {
+      stopListening();
+      window.clearInterval(timer);
+    };
+  }, [world, zone, list, session, dance, circles, pacing]);
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(null), notice.who ? 12000 : 4700);
@@ -349,6 +413,7 @@ export default function PartyFloor({
   function send(action: Cue) {
     if (!live || pending || cue.current) return;
     cue.current = action;
+    schedulePulse.current?.();
     setPending(true);
     world.said(words(action, zone), performance.now());
     setNotice({
@@ -430,7 +495,10 @@ export default function PartyFloor({
                 error={voiceState.error}
                 peers={voiceState.peers}
                 playbackBlocked={voiceState.playbackBlocked}
-                join={() => session.join(circle?.id ?? null)}
+                join={async (headphones) => {
+                  await session.join(circle?.id ?? null, headphones);
+                  if (session.voiceId) schedulePulse.current?.();
+                }}
                 leave={session.leave}
                 toggleMute={session.toggleMute}
                 resumeAudio={session.resumeAudio}
@@ -642,6 +710,7 @@ export default function PartyFloor({
               aria-pressed={held}
               onClick={() => {
                 world.hold(held ? null : 'chai');
+                schedulePulse.current?.();
                 setHeld(!held);
               }}
             >

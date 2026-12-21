@@ -8,13 +8,27 @@ export interface OverlayRegistry {
   tables: Map<string, HTMLElement>;
   clusters: HTMLElement[];
   edge: HTMLElement | null;
+  joystick: HTMLElement | null;
 }
 
 export const CLUSTER_POOL = 12;
 
 export function createOverlayRegistry(): OverlayRegistry {
-  return { tags: new Map(), bubbles: new Map(), tables: new Map(), clusters: [], edge: null };
+  return { tags: new Map(), bubbles: new Map(), tables: new Map(), clusters: [], edge: null, joystick: null };
 }
+
+/** The touch handler owns this empty layer so dragging never rerenders the page. */
+export const JoystickLayer = memo(function JoystickLayer({ registry }: { registry: OverlayRegistry }) {
+  return (
+    <div
+      aria-hidden="true"
+      style={{ display: 'contents' }}
+      ref={(element) => {
+        registry.joystick = element;
+      }}
+    />
+  );
+});
 
 function register(map: Map<string, HTMLElement>, id: string) {
   return (element: HTMLElement | null) => {

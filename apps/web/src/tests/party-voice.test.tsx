@@ -67,9 +67,9 @@ function fixture() {
   return { session, pulse, track, world, door, transport };
 }
 
-async function connected() {
+async function connected(headphones = false) {
   const f = fixture();
-  await f.session.join();
+  await f.session.join(null, headphones);
   f.pulse();
   await vi.dynamicImportSettled();
   expect(f.session.snapshot().status).toBe('live');
@@ -133,6 +133,7 @@ describe('one consent per visit', () => {
     const { session, transport, world, pulse, options } = await connected();
     const latest = () => transport.setPeers.mock.lastCall?.[0];
     expect(latest()[0].level).toBeCloseTo(1 - 4 / 49);
+    expect(latest()[0]).not.toHaveProperty('pan');
     options.onSpeakers([other]);
     expect(session.snapshot().peers[0].speaking).toBe(true);
     world.position.x = -4;
@@ -150,6 +151,43 @@ describe('one consent per visit', () => {
     pulse({ ...party, voicePeers: [] });
     expect(latest()).toEqual([]);
     expect(session.snapshot().status).toBe('live');
+    session.leave();
+  });
+  it('tracks movement and camera turns without resending a static mix', async () => {
+    const { session, transport, world, pulse } = await connected(true);
+    const latest = () => transport.setPeers.mock.lastCall?.[0][0];
+    expect(latest().pan).toBeCloseTo(0.8);
+    const sent = transport.setPeers.mock.calls.length;
+    for (let i = 0; i < 60; i++) session.mix();
+    expect(transport.setPeers).toHaveBeenCalledTimes(sent);
+    world.yaw = Math.PI / 2;
+    session.mix();
+    expect(latest().pan).toBeCloseTo(0);
+    world.position.z = -2;
+    session.mix();
+    expect(latest().pan).toBeCloseTo(-0.8 / Math.sqrt(2));
+    expect(latest().level).toBeCloseTo(1 - 8 / 49);
+    pulse(mapParty({ ...wire, people: [self, { ...guest, z: -4 }] }));
+    expect(latest().pan).toBeCloseTo(0.8 / Math.sqrt(2));
+    // Even an unmoving listener must drop an expired speaker.
+    vi.setSystemTime(Date.now() + 4500);
+    session.mix();
+    expect(session.snapshot().status).toBe('error');
+    expect(transport.close).toHaveBeenCalledOnce();
+  });
+  it('resets the headphone choice on leaving, without changing the server grant', async () => {
+    const { session, world, transport, door, pulse } = await connected(true);
+    expect(transport.setPeers.mock.lastCall?.[0][0].pan).toBeDefined();
+    session.leave();
+    await session.join();
+    pulse();
+    await vi.dynamicImportSettled();
+    expect(door.join).toHaveBeenLastCalledWith(expect.any(AbortSignal), null);
+    expect(transport.setPeers.mock.lastCall?.[0][0]).not.toHaveProperty('pan');
+    const before = transport.setPeers.mock.calls.length;
+    world.yaw = Math.PI;
+    session.mix();
+    expect(transport.setPeers.mock.calls.length).toBe(before);
     session.leave();
   });
   it('keeps a guest muted over a provider identity change and retries blocked audio', async () => {

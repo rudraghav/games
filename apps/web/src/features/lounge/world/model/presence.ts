@@ -1,4 +1,5 @@
-import type { Point, Rect } from './layout';
+import type { Point, Rect, Zone } from './layout';
+import { isFree } from './navigation';
 import { isDrink, type Drink } from './drinks';
 
 /**
@@ -19,6 +20,8 @@ export interface PresenceState {
   seat: { anchor: string; since: number } | null;
   /** What they hold from the tray (house-party B7): sent once when it changes. */
   held: Drink | null;
+  /** Optional public rendering hint, in units per second. Never used for proximity decisions. */
+  drift?: Point;
 }
 
 export interface ChatEvent {
@@ -136,49 +139,61 @@ export function admitPosition(
 }
 
 /**
- * A remote person's track. Samples are stamped with the local receive time (no clock sync)
- * and drawn `delayMs` in the past, so movement is smooth between 10 Hz updates.
+ * Retarget from the actual displayed point, even on a late or irregular
+ * response. A previous sample can be seconds old after an idle period.
+ * Only public motion hints coast, for at most 1.5 s and never past scenery.
+ * Private snapshots and old clients always settle on the reported point.
  */
 export class RemoteTrack {
-  private samples: { t: number; x: number; z: number }[] = [];
+  private target: (Point & { t: number }) | null = null;
+  private from: Point | null = null;
+  private drift: Point | undefined;
+  private coast = 0;
+  private duration = 1;
 
-  // Drawn a little behind the newest sample, so 5 Hz samples still move smoothly.
-  constructor(private readonly delayMs = 260) {}
+  constructor(private readonly maxBlend = 560) {}
 
-  push(at: Point, receivedAt: number) {
-    const last = this.samples[this.samples.length - 1];
+  push(at: Point, receivedAt: number, drift?: Point, zone?: Zone) {
+    const last = this.target;
     if (last && receivedAt <= last.t) return;
-    this.samples.push({ t: receivedAt, x: at.x, z: at.z });
-    if (this.samples.length > 8) this.samples.shift();
+    const previous = this.sample(receivedAt);
+    this.from = previous ?? at;
+    this.target = { t: receivedAt, x: at.x, z: at.z };
+    const distance = Math.hypot(at.x - this.from.x, at.z - this.from.z);
+    this.duration = Math.min(this.maxBlend, Math.max(90, distance * 160));
+    this.drift = drift;
+    this.coast = 0;
+    if (!drift) return;
+    for (let ms = 50; ms <= 1500; ms += 50) {
+      if (zone && !isFree(zone, { x: at.x + (drift.x * ms) / 1000, z: at.z + (drift.z * ms) / 1000 })) break;
+      this.coast = ms;
+    }
   }
 
   get latest() {
-    return this.samples[this.samples.length - 1] ?? null;
+    return this.target;
   }
 
   sample(now: number): Point | null {
-    if (!this.samples.length) return null;
-    const t = now - this.delayMs;
-    const first = this.samples[0];
-    if (t <= first.t) return { x: first.x, z: first.z };
-    for (let index = 1; index < this.samples.length; index += 1) {
-      const next = this.samples[index];
-      if (t <= next.t) {
-        const previous = this.samples[index - 1];
-        const k = (t - previous.t) / (next.t - previous.t);
-        return { x: previous.x + (next.x - previous.x) * k, z: previous.z + (next.z - previous.z) * k };
-      }
-    }
-    const last = this.samples[this.samples.length - 1];
-    return { x: last.x, z: last.z };
+    if (!this.target || !this.from) return null;
+    const age = Math.max(0, now - this.target.t);
+    const k = Math.min(1, age / this.duration);
+    const seconds = Math.min(age, this.coast) / 1000;
+    return {
+      x: this.from.x + (this.target.x - this.from.x) * k + (this.drift?.x ?? 0) * seconds,
+      z: this.from.z + (this.target.z - this.from.z) * k + (this.drift?.z ?? 0) * seconds,
+    };
   }
 
-  /** Velocity at `now` in units a second, from the two samples around the drawn time. */
   velocity(now: number): Point {
-    const a = this.sample(now - 100);
-    const b = this.sample(now);
-    if (!a || !b) return { x: 0, z: 0 };
-    return { x: (b.x - a.x) * 10, z: (b.z - a.z) * 10 };
+    if (!this.target || !this.from) return { x: 0, z: 0 };
+    const age = now - this.target.t;
+    const rate = age < this.duration ? 1000 / this.duration : 0;
+    const drift = age < this.coast ? this.drift : undefined;
+    return {
+      x: (this.target.x - this.from.x) * rate + (drift?.x ?? 0),
+      z: (this.target.z - this.from.z) * rate + (drift?.z ?? 0),
+    };
   }
 }
 
@@ -205,5 +220,11 @@ export function parseState(data: unknown): PresenceState | null {
       ? { anchor: seat.anchor, since: seat.since }
       : null;
   // Only a drink the tray offers; anything else reads as empty hands.
-  return { x: message.x, z: message.z, seat: parsedSeat, held: isDrink(message.held) ? message.held : null };
+  const state: PresenceState = {
+    x: message.x, z: message.z, seat: parsedSeat, held: isDrink(message.held) ? message.held : null,
+  };
+  const drift = message.drift as Record<string, unknown> | undefined;
+  if (!parsedSeat && drift && typeof drift.x === 'number' && typeof drift.z === 'number' &&
+      Math.hypot(drift.x, drift.z) <= MAX_SPEED) state.drift = { x: drift.x, z: drift.z };
+  return state;
 }

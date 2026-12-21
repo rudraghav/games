@@ -1,10 +1,9 @@
 # Lounge architecture (MVP)
 
-Status: accepted for the MVP on 29 November 2026. Phase 1 (server foundations) is on main.
-Phase 2 (the web MVP at `/lounge`) is built and checked locally on branch
-`worktree-agent-a05d1899b149d0870`; the flag stays `off` until the hosted checks below pass
-on preview. The prototype, the MVP's parameters, measurements and the voice design note are
-in `docs/LOUNGE.md`.
+The public release opened five destinations on 21 December 2026. The
+[responsiveness changes](evidence/lounge-motion/README.md) in this checkout
+are local. Earlier prototype measurements and voice constraints are in
+`docs/LOUNGE.md`. See `PRIVATE_PARTIES.md` for the separate invited-room path.
 
 ## Outcome
 
@@ -29,13 +28,17 @@ a table in the lounge is an ordinary room.
    which reuses the room channel pattern. Kicks and bans delete tickets. Tickets expire
    within minutes and are renewed while the person stays, so a ban takes effect even for a
    client that ignores it.
-4. **Positions are client-reported, ephemeral and bounded.** A Realtime broadcast carries
-   positions at most 5 times a second per person, only while they move, and receivers
-   interpolate between them (changed from 10 a second with a 2 s heartbeat after the hosted
-   checks: Supabase counts each send once per receiver).
-   Positions are never stored. Receivers clamp positions to the zone and ignore impossible
-   jumps. A spoofed position can't win anything, because nothing in the game depends on it.
-   Identity comes from the authenticated channel, never from the payload.
+4. **Public movement.** Each client suppresses solo sends, coalesces changes
+   and sends at most five times a second. Hosted pacing uses the number of
+   connections, counting multiple tabs, with a 70-event/s movement target
+   for one instance and a two-second maximum correction interval. Stops,
+   join refreshes, seating, drinks, and very large groups can exceed that
+   target. The server never stores these public positions. A validated
+   velocity is optional. Clients stop visual prediction at obstacles or
+   1.5 seconds, then blend corrections from the current displayed point.
+   The sender field is a client claim even on a private channel. A server
+   roster gates visibility. Only accepted positions affect earshot. Neither
+   a visual prediction nor a position message grants voice or game access.
 5. **Presence lists who is here** (id, display name, avatar and frame, flags). It also
    comes from the authenticated channel.
 6. **Moderation is server-side and durable.** Blocks, reports, zone and room removals, and
@@ -90,8 +93,8 @@ has proven patterns. Adopt these:
 - **Audio through media elements.** Remote voices play through `<audio>` elements, and
   distance sets `element.volume`. Chrome's echo cancellation removes media-element output
   from the user's microphone but not Web Audio output, so Web Audio only analyses streams
-  (speaking rings, meters) and never plays them. Stereo panning would need Web Audio, so it
-  stays off unless a "headphones on" setting is turned on.
+  (speaking rings, meters) and never plays them by default. Choosing **Use stereo with headphones**
+  for a single private floor voice join enables a Web Audio path when available.
 - **A scene descriptor.** A pure function turns the zone's public state (people, listed
   tables, layout) into a `SceneSpec`, and the renderer reads only that spec. The descriptor
   is unit-tested without WebGL.
@@ -201,7 +204,7 @@ both Google-linked, on two devices or browser profiles) and `LOUNGE_OWNER_ID` se
    yet" at `/lounge`, and no Lounge item in the home page's More menu or the room toolbar.
 10. Presence: A and B open `/lounge` (the Realtime transport is chosen automatically where
     Supabase is configured). Each sees the other within two seconds; walking on one shows
-    smooth movement on the other (5 Hz with interpolation); the browser's network panel
+    smooth movement on the other (adaptive rate with interpolation); the browser's network panel
     shows `pos` broadcasts at most five a second while walking and none while still (one
     more when someone joins). Closing B's tab removes B from A's view within six seconds.
 11. Seats: B taps a cushion; A sees B seated (the presence flag) facing the table. Both tap

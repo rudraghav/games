@@ -67,7 +67,7 @@ import { leaveDock, openDock } from './lounge-dock';
 import { LoungeWorld, type Direction, type Person } from './lounge-world';
 import { Minimap } from './Minimap';
 import { PhotoDialog, PhotoListLine, PhotoStatus, usePhotoBooth, type SentMessage } from './PhotoBooth';
-import { createOverlayRegistry, WorldOverlay } from './overlay';
+import { createOverlayRegistry, JoystickLayer, WorldOverlay } from './overlay';
 import { BanDialog, BlockedPeople, GuestbookSection, LeaveGuestbookDialog, ModerationSection, Panel, PersonPanel, ReportDialog, SettingsDialog, StartTableDialog, TablePanel, WhosHerePanel, type HerePerson, type PanelPerson } from './panels';
 import type { SceneHandle, ScenePick } from './SalonScene';
 import { loungePath, type Destination } from '@/shared/lounge-path';
@@ -328,7 +328,6 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
   const [pending, setPending] = useState(false);
   const [level, setLevel] = useState<ZoomLevel>('room');
   const [toast, setToast] = useState<string | null>(null);
-  const [joystick, setJoystick] = useState<{ x: number; y: number; knob: { x: number; z: number } } | null>(null);
   const [anonymous, setAnonymous] = useState(true);
   const zoom = useRef(defaultZoom(window.innerWidth));
   const pan = useRef<Point>({ x: 0, z: 0 });
@@ -367,9 +366,11 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
       setFireLevel(level);
     };
     listen();
-    const timer = window.setInterval(listen, 250);
+    const unsubscribe = world.onSpatialChange(listen);
+    document.addEventListener('visibilitychange', listen);
     return () => {
-      window.clearInterval(timer);
+      unsubscribe();
+      document.removeEventListener('visibilitychange', listen);
       setFireLevel(0);
     };
   }, [salon, soundOn, status, world]);
@@ -385,9 +386,9 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
       }
     };
     listen();
-    const timer = window.setInterval(listen, 120);
+    const unsubscribe = world.onSpatialChange(listen);
     return () => {
-      window.clearInterval(timer);
+      unsubscribe();
       audio.dispose();
     };
   }, [salon, soundOn, status, world, zone]);
@@ -443,13 +444,24 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
     return () => window.clearInterval(timer);
   }, [view, world, reducedMotion]);
 
-  // React re-reads the world twice a second: who is here, seats, what is near.
+  // Update the interaction panel quickly on an action, and avoid rebuilding
+  // the whole roster at that rate while standing still. The slower refresh
+  // also covers remote-only changes and expiry of timed notices.
   useEffect(() => {
     let seen = -1;
+    let checkedAt = -Infinity;
+    let x = NaN;
+    let z = NaN;
     const timer = window.setInterval(() => {
+      const now = performance.now();
+      if (seen === world.version && x === world.position.x && z === world.position.z &&
+        now - checkedAt < 480) return;
+      checkedAt = now;
+      ({ x, z } = world.position);
       const next = snapshot(world);
+      const changed = world.version !== seen;
       setState((previous) =>
-        world.version === seen &&
+        !changed &&
         previous.landmark === next.landmark &&
         previous.nearSpot === next.nearSpot &&
         previous.nearPerson === next.nearPerson &&
@@ -462,14 +474,14 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
         seen = world.version;
         setVersion(seen);
       }
-    }, 500);
+    }, 60);
     return () => window.clearInterval(timer);
   }, [world]);
 
   const playNearby = useCallback((cue: 'clink' | 'roll' | 'flip' | 'draw', who: string) => {
     if (document.hidden || world.blocked.has(who) || world.muted.has(who)) return;
     if (who === world.selfId) return playSound(cue);
-    const speaker = world.peers.get(who)?.track.sample(performance.now());
+    const speaker = world.peers.get(who)?.accepted;
     if (speaker && world.shown(who)) playSound(cue, nearbyMix(world.position, speaker, yaw.current));
   }, [world]);
 
@@ -831,7 +843,6 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
     setNotice('The map was running slowly on this device, so the lounge is shown as a list.');
     setView('list');
   }, [params]);
-  const onJoystick = useCallback((next: typeof joystick) => setJoystick(next), []);
   const onReady = useCallback((handle: SceneHandle | null) => {
     scene.current = handle;
   }, []);
@@ -1345,7 +1356,6 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
               onPick={onPick}
               onSlow={onSlow}
               onZoom={announceZoom}
-              onJoystick={onJoystick}
               maxDpr={Math.min(window.devicePixelRatio || 1, Number(params.get('dpr')) || 2)}
               adaptive={params.get('adapt') !== 'off'}
               hour={hourParam(params.get('hour'))}
@@ -1430,11 +1440,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
               {toast}
             </p>
           ) : null}
-          {joystick ? (
-            <div className="lounge-joystick" aria-hidden="true" style={{ left: joystick.x, top: joystick.y }}>
-              <span style={{ transform: `translate(${joystick.knob.x}px, ${joystick.knob.z}px)` }} />
-            </div>
-          ) : null}
+          <JoystickLayer registry={registry} />
         </div>
       ) : (
         <main className="lounge-list" aria-label={`${place.name} as a list`}>

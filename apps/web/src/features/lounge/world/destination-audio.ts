@@ -34,8 +34,8 @@ function startSource(context: AudioContext, id: Soundscape) {
   let last = -Infinity;
   return {
     move({ level, pan }: ReturnType<typeof landmarkMix>) {
-      gain.gain.setTargetAtTime(level, context.currentTime, 0.095);
-      stereo.pan.setTargetAtTime(pan, context.currentTime, 0.08);
+      gain.gain.setTargetAtTime(level, context.currentTime, 0.045);
+      stereo.pan.setTargetAtTime(pan, context.currentTime, 0.035);
     },
     mute() {
       gain.gain.setValueAtTime(0, context.currentTime);

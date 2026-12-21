@@ -23,6 +23,7 @@ class PartyPreviewTest(unittest.TestCase):
         self.build = self.web / ".next"
         (self.web / "node_modules/next").mkdir(parents=True)
         (self.web / "public").mkdir()
+        (self.web / "assets").mkdir()
         (self.build / "server/app/party/[id]").mkdir(parents=True)
         (self.build / "server/app/party/[id]/page.js").touch()
         (self.build / "BUILD_ID").touch()
@@ -54,6 +55,7 @@ class PartyPreviewTest(unittest.TestCase):
         (self.build / "cache").mkdir()
         (self.build / "cache/build.pack").touch()
         target = preview.prepare_web(self.work)
+        self.assertTrue((target / "assets").samefile(self.web / "assets"))
         self.assertFalse((target / ".env.local").exists())
         self.assertFalse((target / ".next/cache").exists())
         (target / ".next/BUILD_ID").write_text("copy")
@@ -110,6 +112,85 @@ class PartyPreviewTest(unittest.TestCase):
         ):
             preview.run_step("Migration", ["placeholder"], self.work, {})
         self.assertNotIn("private-info", str(caught.exception))
+
+    def test_initdb_diagnostics_distinguish_ipc_disk_and_access_without_raw_output(self):
+        for detail, hint in (
+            (b"No space left on device\nDETAIL: Failed system call was shmget(key=0, size=56, 03600).",
+             "System V shared memory"),
+            (b"could not create semaphores: No space left on device", "System V semaphores"),
+            (b"shmget(123): Operation not permitted", "denied access"),
+            (b"could not write file: No space left on device", "free space"),
+            (b"dyld[123]: Library not loaded", "library"),
+            (b"something else", "initdb command failed"),
+        ):
+            cmd = [self.pg / "initdb", "--pwfile=private-info"]
+            error = subprocess.CalledProcessError(1, cmd, stderr=detail + b" private-info")
+            with (
+                self.subTest(hint=hint),
+                mock.patch.object(preview.subprocess, "run", side_effect=error) as started,
+                self.assertRaises(preview.PreviewError) as caught,
+            ):
+                preview.run_step("PostgreSQL setup", cmd, self.work, {})
+            self.assertEqual(started.call_args.kwargs["stderr"], subprocess.PIPE)
+            self.assertIn(hint, str(caught.exception))
+            self.assertNotIn("private-info", str(caught.exception))
+
+    def test_test_hooks_share_the_verified_server_and_unwind_on_browser_failure(self):
+        events = []
+        server = mock.Mock()
+        server.poll.return_value = None
+
+        @contextmanager
+        def postgres(work, env):
+            events.append("start")
+            try:
+                yield server, "only-this-db"
+            finally:
+                events.append("stop")
+
+        @contextmanager
+        def service(cmd, cwd, env, **kwargs):
+            is_api = cmd[0] == preview.PYTHON
+            if is_api:
+                self.assertEqual(env["DATABASE_URL"], "only-this-db")
+            else:
+                self.assertNotIn("DATABASE_URL", env)
+                self.assertIn("--browser-tests", cmd)
+                self.assertEqual(kwargs["output"], subprocess.PIPE)
+            try:
+                yield server
+            finally:
+                events.append("api exit" if is_api else "web exit")
+
+        def browser(node):
+            self.assertIs(node, server)
+            events.append("browser")
+            raise preview.PreviewError("test failed")
+
+        with (
+            mock.patch.object(preview, "fresh_postgres", postgres),
+            mock.patch.object(preview, "service", service),
+            mock.patch.object(preview, "local_port", return_value=nullcontext((mock.Mock(), 12345))),
+            mock.patch.object(preview, "run_step") as step,
+            mock.patch.object(preview, "wait_for"),
+            self.assertRaisesRegex(preview.PreviewError, "test failed"),
+        ):
+            preview.launch(self.work, False, True, prepare_tests=events.append, run_tests=browser)
+        self.assertEqual([c.args[3]["DATABASE_URL"] for c in step.call_args_list], ["only-this-db"] * 2)
+        self.assertEqual(events, ["start", "only-this-db", "browser", "web exit", "api exit", "stop"])
+
+    def test_failure_before_build_stops_database_and_skips_browser_start(self):
+        with (
+            mock.patch.object(preview, "fresh_postgres", return_value=nullcontext((None, "fresh"))) as cluster,
+            mock.patch.object(preview, "prepare_web") as web,
+            mock.patch.object(preview, "service") as service,
+            self.assertRaisesRegex(preview.PreviewError, "policy failed"),
+        ):
+            preview.launch(self.work, False, True,
+                           prepare_tests=mock.Mock(side_effect=preview.PreviewError("policy failed")))
+        cluster.assert_called_once()
+        web.assert_not_called()
+        service.assert_not_called()
 
     def test_interrupt_stops_web_then_api_then_disposes_only_the_fresh_cluster(self):
         closed = []

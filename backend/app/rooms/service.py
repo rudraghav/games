@@ -136,6 +136,7 @@ from app.settings import settings
 INVITE_TOKEN = re.compile(r"[A-Za-z0-9_-]{32,128}")
 NO_CARD = "No preview for that link."
 PARTY_VISIBLE = 10.0
+PARTY_MOTION_HINT_LIMIT = 6
 PARTY_CUE = 5.0
 PARTY_LOCKED = "The host locked this private party. Ask them to unlock it."
 PARTY_UNAVAILABLE = "This private party is unavailable to your player session."
@@ -909,7 +910,7 @@ class RoomService:
             if settings().party_voice_enabled:
                 revoked.extend(self.repo.evict_party_voice(room_id, expired_by=voice_cutoff))
             voice_id = str(data.voice_id) if data.voice_id else None
-            self.repo.record_party_position(PartyPresence(
+            change = self.repo.record_party_position(PartyPresence(
                 room_id=room.id, user_id=actor.id, seen_at=now, x=data.x, z=data.z,
                 held=data.held, dance=data.dance, cue=data.cue,
                 cue_id=str(uuid4()) if data.cue else None,
@@ -919,6 +920,12 @@ class RoomService:
             nearby: list[PartyVoicePeer] = []
             consent = False
             rows = self.repo.party_people(room.id, cutoff)
+            # A delayed pulse may have lost the write race. Voice distance
+            # must follow the accepted pose, never the rejected coordinates.
+            origin = (
+                next((pose for guest, _, pose in rows if guest.user_id == actor.id), None)
+                if voice_id else None
+            )
             circle = PartyCircleView()
             if any(entry.circle_id for _, _, entry in rows):
                 circle = self._circle_floor(room, rows, excluded, now).view(actor.id)
@@ -928,12 +935,12 @@ class RoomService:
                 ):
                     continue
                 if (
-                    voice_id and entry.voice_id and entry.voice_seen_at is not None
+                    voice_id and origin and entry.voice_id and entry.voice_seen_at is not None
                     and entry.voice_seen_at > voice_cutoff
                 ):
                     if guest.user_id == actor.id and entry.voice_id == voice_id:
                         if available and entry.circle_id == circle.id:
-                            entry.voice_seen_at = now
+                            entry.voice_seen_at = max(entry.voice_seen_at, now)
                             consent = True
                         else:
                             revoked.append(VoiceRemoval(room_id, data.zone, entry.voice_id, entry.circle_id))
@@ -943,7 +950,7 @@ class RoomService:
                         and entry.circle_id == circle.id
                         and (
                             guest.user_id in circle.member_ids if circle.id
-                            else (entry.x - data.x) ** 2 + (entry.z - data.z) ** 2 < VOICE_RADIUS ** 2
+                            else (entry.x - origin.x) ** 2 + (entry.z - origin.z) ** 2 < VOICE_RADIUS ** 2
                         )
                         and lounge_open_to(Identity(guest.user_id, False))
                     ):
@@ -958,6 +965,20 @@ class RoomService:
                     dance=entry.dance, cue=entry.cue if active else None,
                     cue_id=entry.cue_id if active else None,
                 ))
+            # A hint asks for another authorized snapshot. An ordinary refresh
+            # must never bounce back into another guest's refresh.
+            # Larger groups already poll for the latest positions. Avoid one
+            # broadcast per pair of walkers on every movement sample.
+            notify = change == "interaction" or (
+                change == "motion" and len(people) <= PARTY_MOTION_HINT_LIMIT
+            )
+            if notify and len(people) > 1 and any(person.id == actor.id for person in people):
+                recipients = [
+                    person.id for person in people
+                    if person.id != actor.id and lounge_open_to(Identity(person.id, False))
+                ]
+                if recipients:
+                    self.repo.notify_party_change(room.id, data.zone, actor.id, recipients)
             return PartyView(
                 zone=data.zone, owner_id=room.owner_id, revision=room.revision, people=people,
                 voice_available=available, voice_peers=nearby if consent else None,

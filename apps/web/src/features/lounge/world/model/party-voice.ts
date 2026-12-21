@@ -8,6 +8,7 @@ export type VoiceDoor = {
   leave(voiceId: string): Promise<void>;
 };
 type Connection = {
+  headphones: boolean;
   controller: AbortController;
   circleId: string | null;
   circleMembers?: Set<string>;
@@ -46,6 +47,7 @@ export class PartyVoiceSession {
   private state = initial;
   private allowed: (Party['people'][number] & { voiceId: string })[] = [];
   private muted = new Set<string>();
+  private listener?: { x: number; z: number; yaw: number };
   private speaking = new Set<string>();
   private timer?: ReturnType<typeof setTimeout>;
   private listeners = new Set<() => void>();
@@ -70,11 +72,12 @@ export class PartyVoiceSession {
     return this.active?.id;
   }
 
-  join = async (circleId: string | null = null) => {
+  join = async (circleId: string | null = null, headphones = false) => {
     const door = this.door;
     if (!door || this.active || circleId === '') return;
     const session: Connection = {
       circleId,
+      headphones: headphones && !circleId,
       controller: new AbortController(),
       deadline: Date.now() + 12000,
     };
@@ -123,7 +126,8 @@ export class PartyVoiceSession {
           this.displayPeers();
         },
         onPlaybackBlocked: (playbackBlocked) => {
-          if (current()) this.update({ playbackBlocked });
+          if (current() && playbackBlocked !== this.state.playbackBlocked)
+            this.update({ playbackBlocked });
         },
         onDisconnect: () => {
           if (current()) this.end(interrupted);
@@ -135,6 +139,7 @@ export class PartyVoiceSession {
       }
       session.transport = transport;
       this.update({ status: 'live' });
+      this.listener = undefined;
       this.mix();
     } catch {
       if (current()) this.end('Voice couldn’t connect. You can still walk around and play.');
@@ -190,6 +195,7 @@ export class PartyVoiceSession {
     }
     session.deadline = started + freshness;
     this.arm(session);
+    this.listener = undefined;
     this.allowed = peers.map(({ userId, voiceId }) => ({ ...visible.get(userId)!, voiceId }));
     if (session.grant) {
       const grant = session.grant;
@@ -227,11 +233,30 @@ export class PartyVoiceSession {
       this.end(interrupted);
       return;
     }
+    // Recheck the lease on every tick. A stationary listener needs no extra
+    // graph or SDK work until a fresh server snapshot or a mute change.
+    const { position, yaw } = this.world;
+    const previous = this.listener;
+    if (
+      previous &&
+      (session.circleId ||
+        (previous.x === position.x &&
+          previous.z === position.z &&
+          (!session.headphones || previous.yaw === yaw)))
+    ) {
+      if (!this.allowed.length && session.mic) session.mic.enabled = false;
+      return;
+    }
+    this.listener = { x: position.x, z: position.z, yaw };
     const nearby = this.allowed.flatMap((p) => {
-      const level = session.circleId ? 1 : nearbyMix(this.world.position, p, this.world.yaw).level;
-      return level > 0
-        ? [{ userId: p.id, voiceId: p.voiceId, level, muted: this.muted.has(p.id) }]
-        : [];
+      // Use only confirmed positions for hearing. A predicted avatar may
+      // be closer on screen, but cannot grant access to another microphone.
+      const mix = session.circleId ? { level: 1 } : nearbyMix(position, p, yaw);
+      if (mix.level <= 0) return [];
+      // A stereo path is a per-join choice. Speakers and circles stay on the
+      // normal media element, preserving the browser's echo cancellation path.
+      const output = session.headphones ? mix : { level: mix.level };
+      return [{ userId: p.id, voiceId: p.voiceId, ...output, muted: this.muted.has(p.id) }];
     });
     if (nearby.length !== this.allowed.length) {
       this.allowed = this.allowed.filter((p) => nearby.some((n) => p.id === n.userId));
@@ -244,6 +269,7 @@ export class PartyVoiceSession {
   toggleMute = (id: string) => {
     if (this.muted.has(id)) this.muted.delete(id);
     else if (this.allowed.some((p) => p.id === id)) this.muted.add(id);
+    this.listener = undefined;
     this.mix();
   };
   resumeAudio = async () => {
@@ -279,6 +305,7 @@ export class PartyVoiceSession {
     session?.transport?.close();
     if (session?.id) void this.door?.leave(session.id).catch(() => {});
     this.allowed = [];
+    this.listener = undefined;
     this.speaking.clear();
     if (session || this.state.error)
       this.update({ ...initial, error, status: error ? 'error' : 'idle' });

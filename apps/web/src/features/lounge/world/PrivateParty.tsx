@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -8,7 +8,8 @@ import { Copy, Lock, Unlock, Share2 } from 'lucide-react';
 import { ApiError, type Room } from '@games/api-client';
 import { gameById } from '@games/api-client/catalog';
 import { Button, Modal } from '@games/ui';
-import { api } from '@/lib/session';
+import { api, supabase } from '@/lib/session';
+import { listenForPartyChanges } from './party-updates';
 import { voiceSdkConfigured } from './model/livekit-loader';
 import { tableSignal } from './model/party-visit';
 import { roomPath } from '@/shared/game-paths';
@@ -270,6 +271,15 @@ export function PrivateParty({ id }: { id: string }) {
   const fresh = me.isFetchedAfterMount && room.isFetchedAfterMount;
   const data = room.data;
   const profile = me.data?.profile;
+  const viewer = profile?.id;
+  const destination = data?.partyZone;
+  const listen = useCallback(
+    (wake: () => void) =>
+      viewer && destination
+        ? listenForPartyChanges(supabase, id, destination, viewer, wake)
+        : () => {},
+    [id, destination, viewer],
+  );
   const retry = () => {
     setFailure('');
     setAttempt((n) => n + 1);
@@ -365,6 +375,7 @@ export function PrivateParty({ id }: { id: string }) {
               }
             : undefined
         }
+        listenForChange={listen}
         pulse={(body, signal) => api.pulseParty(id, body, signal)}
         onFailure={handleFailure}
         onControls={() => setControls(true)}

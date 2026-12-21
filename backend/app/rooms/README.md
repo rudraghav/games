@@ -50,6 +50,31 @@ gets a public lounge ticket from these calls.
   next update. A room departure or removal clears that guest's row. Moving
   spaces, ending a party or closing the room clears all its rows.
 
+### Private movement hints
+
+Apply migration `a92f6d3b7ce1` after `7c93f0b21e46`. A private
+`party:<room_id>:<zone>:<recipient_user_id>` subscription can receive
+`party_changed` with an empty JSON object. Only the server can send it.
+The caller's membership, human status and current destination are required
+for subscription. The only effect is to request a fresh authorized pulse.
+The event cannot grant entry, change a pose or renew a voice lease.
+
+An arrival, a change of held item or dance, or a new cue can notify
+up to 29 other eligible visitors. Movement alone sends hints only when
+the sender sees at most six visitors including themselves. In larger
+groups, the next regular pulse delivers the latest position, including
+a final stop. A delayed write cannot replace a newer pose. Voice distance
+uses the accepted pose. The existing 66 pulses per minute per actor
+limit applies. The sender's accepted pose and filtered visitor list
+determine eligibility. The database rechecks membership, zone, bans and
+blocks. A stale voice tab, a lone guest and unchanged polls emit nothing.
+PostgreSQL reads the previous pose in the same query that sweeps expired
+positions. No change history or new rate table is stored. Plain PostgreSQL
+skips Realtime delivery and a failed send leaves the pulse intact. Test
+the service with `test_party_change_hints.py` and the migration with
+`test_party_change_policy.py` in an isolated database. Before rollout,
+verify the hosted recipient policy, denied sends and polling fallback.
+
 Voice is disabled by default. The extra migration `c83adf7015bf` is required
 even then. `POST /v1/rooms/{room_id}/party/voice` takes a zone and adult
 confirmation and returns a short-lived, private Cloud grant. An optional

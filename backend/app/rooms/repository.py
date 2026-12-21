@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import time
-from typing import Any, TypeVar
+from typing import Any, Literal, TypeVar
 
 from sqlalchemy import Select, SQLColumnExpression, and_, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
@@ -428,12 +428,25 @@ class Repository:
 
     def record_party_position(
         self, entry: PartyPresence, cutoff: float, *, voice_id: str | None, voice_cutoff: float,
-    ) -> None:
-        # The room's composite key bounds cleanup to this party. Expired cues
-        # are never projected, even when no other guest is around to sweep.
-        self.session.execute(delete(PartyPresence).where(
+    ) -> Literal["motion", "interaction"] | None:
+        """Classify only visible changes the server accepted for the stored pose."""
+        # Read the previous pose in the existing sweep round trip. The two sets
+        # are disjoint. An expired visitor counts as a new arrival.
+        sweep = delete(PartyPresence).where(
             PartyPresence.room_id == entry.room_id, PartyPresence.seen_at <= cutoff,
-        ))
+        )
+        prior = select(
+            PartyPresence.x, PartyPresence.z, PartyPresence.held, PartyPresence.dance,
+        ).where(
+            PartyPresence.room_id == entry.room_id, PartyPresence.user_id == entry.user_id,
+            PartyPresence.seen_at > cutoff,
+        ).with_for_update()
+        if self.session.get_bind().dialect.name == "postgresql":
+            prior = prior.add_cte(sweep.cte())
+        else:
+            # SQLite's in-memory test fixture cannot embed DELETE in a CTE.
+            self.session.execute(sweep)
+        previous = self.session.execute(prior).one_or_none()
         stmt = insert(PartyPresence).values(
             room_id=entry.room_id, user_id=entry.user_id, x=entry.x, z=entry.z,
             held=entry.held, dance=entry.dance, seen_at=entry.seen_at,
@@ -453,10 +466,26 @@ class Repository:
         )
         if voice_id is not None:
             may_move = or_(may_move, PartyPresence.voice_id == voice_id)
-        self.session.execute(stmt.on_conflict_do_update(
+        # A request that waited on another tab must not rewind its newer pose.
+        written = self.session.scalar(stmt.on_conflict_do_update(
             index_elements=[PartyPresence.room_id, PartyPresence.user_id],
-            set_=changes, where=may_move,
-        ))
+            set_=changes, where=and_(may_move, PartyPresence.seen_at <= stmt.excluded.seen_at),
+        ).returning(PartyPresence.user_id))
+        if written is None:
+            return None
+        if previous is None or entry.cue is not None or (
+            previous.held != entry.held or previous.dance != entry.dance
+        ):
+            return "interaction"
+        return "motion" if previous.x != entry.x or previous.z != entry.z else None
+
+    def notify_party_change(
+        self, room_id: str, zone: str, sender: str, recipients: list[str],
+    ) -> None:
+        if self.session.get_bind().dialect.name == "postgresql":
+            self.session.execute(select(func.games.notify_party_change(
+                room_id, zone, sender, recipients,
+            )))
 
     def party_people(
         self, room_id: str, cutoff: float

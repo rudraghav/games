@@ -153,9 +153,30 @@ export class LoungeWorld {
     for (const listener of this.listeners) listener(event, key);
   }
 
+  // Fast local changes bypass React and the networking timers. Keep the
+  // last point so the end of a short drag also reaches the mixer.
+  private readonly spatial = new Set<() => void>();
+  private lastMix: Point | null = null;
+  private mixedAt = -Infinity;
+  onSpatialChange(listener: () => void) {
+    this.spatial.add(listener);
+    return () => { this.spatial.delete(listener); };
+  }
+
+  private moved(now: number, immediate = false) {
+    if (!this.spatial.size) return;
+    if (!immediate && (now - this.mixedAt < 32 ||
+      (this.position.x === this.lastMix?.x && this.position.z === this.lastMix.z))) return;
+    this.mixedAt = now;
+    this.lastMix = { ...this.position };
+    for (const listener of this.spatial) listener();
+  }
+
   /** The view's turn around the vertical (a quarter on portrait phones), for screen input. */
   setYaw(yaw: number) {
+    if (this.yaw === yaw) return;
     this.yaw = yaw;
+    this.moved(performance.now(), true);
   }
 
   press(direction: Direction, down: boolean) {
@@ -239,7 +260,7 @@ export class LoungeWorld {
     const at = admitPosition(this.zone.bounds, peer.accepted, state, now);
     if (!at) return;
     peer.accepted = { ...at, at: now };
-    peer.track.push(at, now);
+    peer.track.push(at, now, state.drift, this.zone);
     if (peer.seat?.anchor !== state.seat?.anchor) this.version += 1;
     peer.seat = state.seat;
   }
@@ -283,6 +304,7 @@ export class LoungeWorld {
       z: this.position.z,
       seat: anchor ? { anchor, since: this.magnet.since } : null,
       held: this.held,
+      ...(anchor ? {} : { drift: this.motion.velocity }),
     };
   }
 
@@ -367,7 +389,13 @@ export class LoungeWorld {
       else if (taken.has(this.pathAnchor)) this.pathAnchor = null;
     }
     const wanted = this.input();
-    const others = this.people(now).filter((person) => person.kind !== 'self');
+    // A visual prediction cannot push the local avatar. Avoid composing all
+    // the names, pictures and velocities a second time on every render.
+    const others: Point[] = [];
+    for (const [id, peer] of this.peers) {
+      if (peer.accepted && this.shown(id)) others.push(peer.accepted);
+    }
+    if (this.demo) for (const person of this.demo.walkers) others.push(person);
     const speed = Math.hypot(this.motion.velocity.x, this.motion.velocity.z);
     const seats = this.zone.anchors.filter((anchor) => anchor.kind === 'seat' && this.listedSpot(anchor.spot));
     const bias = this.magnet.mode === 'free' && !this.path.length ? passPull(this.position, speed, seats, taken, this.magnet.cooldown) : { x: 0, z: 0 };
@@ -426,6 +454,7 @@ export class LoungeWorld {
     }
     for (const [id, bubble] of this.bubbles) if (bubble.until < now) this.bubbles.delete(id);
     this.photos.prune(now);
+    this.moved(now);
   }
 
   private listedSpot(spot: string | null) {
@@ -503,6 +532,7 @@ export class LoungeWorld {
       this.pathGoal = null;
       this.pathAnchor = null;
       this.motion = { ...this.motion, velocity: { x: 0, z: 0 } };
+      this.moved(performance.now(), true);
     } else {
       this.path = path;
       this.pathGoal = goal;
@@ -559,6 +589,7 @@ export class LoungeWorld {
     if (id !== 'salon' && body === place.token && nearLandmark(position)) {
       this.landmarkAt = now;
       this.landmarkUser = user;
+      this.moved(now, true);
       this.bubbles.set(user, { text: place.result, until: now + BUBBLE_MS, at: now, emote: null, toy: null, landmark: true });
     } else this.bubbles.set(user, bubbleOf(body, now));
   }
@@ -586,7 +617,7 @@ export class LoungeWorld {
   /** A bubble arrived: shown only within earshot, never from someone muted or blocked. */
   hear(message: ChatEvent, now: number) {
     if (message.userId === this.selfId || this.muted.has(message.userId) || this.blocked.has(message.userId)) return false;
-    const speaker = this.peers.get(message.userId)?.track.sample(now);
+    const speaker = this.peers.get(message.userId)?.accepted;
     const near = Boolean(speaker && withinEarshot(this.position, speaker));
     // A group photo's call and answers count wherever the speaker stands (the picture is of
     // everyone in it), even from someone who arrived a moment ago and is not on the people list

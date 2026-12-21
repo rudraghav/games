@@ -37,10 +37,10 @@ class PreviewError(RuntimeError):
     pass
 
 
-def preflight():
+def preflight(*, require_homebrew=True):
     if os.environ.get("VERCEL") or os.getuid() == 0:
         raise PreviewError("Use a regular account on your Mac.")
-    if not PG or not (PG / "initdb").is_file():
+    if require_homebrew and (not PG or not (PG / "initdb").is_file()):
         raise PreviewError("The preview needs the local Homebrew PostgreSQL 17 tools.")
     if not shutil.which("node", path=TOOLS) or not (WEB / "node_modules/next").is_dir():
         raise PreviewError("The preview needs Node and installed web dependencies.")
@@ -82,13 +82,37 @@ def prepare_web(work):
         target / ".next",
         ignore=shutil.ignore_patterns("dev", "cache", "trace*", "diagnostics", ".env*"),
     )
-    for name in ("public", "node_modules"):
+    for name in ("public", "node_modules", "assets"):
         (target / name).symlink_to(WEB / name, target_is_directory=True)
     shutil.copyfile(ROOT / "scripts/party_preview.cjs", target / "party_preview.cjs")
     return target
 
 
+def initdb_failure(stderr):
+    """Return only fixed messages. Never print paths, argv or server output."""
+    detail = (stderr or b"").lower()
+    shared = b"shmget(" in detail or b"could not create shared memory segment" in detail
+    semaphores = b"semget(" in detail or b"could not create semaphores" in detail
+    if shared or semaphores:
+        resource = "shared memory" if shared else "semaphores"
+        if b"no space left on device" in detail:
+            return (f"PostgreSQL setup failed. macOS has run out of available System V {resource}. "
+                    "Save your work, restart the Mac and run the same command again. "
+                    "No disk cleanup or API keys needed.")
+        if b"operation not permitted" in detail or b"permission denied" in detail:
+            return (f"PostgreSQL setup failed. This session denied access to System V {resource}. "
+                    "Run the local check in Terminal as your regular Mac user.")
+    if b"no space left on device" in detail:
+        return "PostgreSQL setup failed. Check free space for the temporary database."
+    if b"library not loaded" in detail or b"dyld[" in detail:
+        return "PostgreSQL setup failed. A Homebrew PostgreSQL 17 library could not load."
+    if b"permission denied" in detail or b"operation not permitted" in detail:
+        return "PostgreSQL setup failed. Check access to the PostgreSQL 17 tools and temporary folder."
+    return "PostgreSQL setup failed. The local PostgreSQL 17 initdb command failed."
+
+
 def run_step(label, cmd, cwd, env):
+    setup = PG is not None and cmd[0] == PG / "initdb"
     try:
         subprocess.run(
             cmd,
@@ -98,9 +122,15 @@ def run_step(label, cmd, cwd, env):
             timeout=90,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stderr=subprocess.PIPE if setup else subprocess.DEVNULL,
         )
-    except (subprocess.SubprocessError, OSError):
+    except (subprocess.SubprocessError, OSError) as exc:
+        if setup:
+            if isinstance(exc, subprocess.CalledProcessError):
+                raise PreviewError(initdb_failure(exc.stderr)) from None
+            if isinstance(exc, subprocess.TimeoutExpired):
+                raise PreviewError("PostgreSQL setup timed out after 90 seconds.") from None
+            raise PreviewError("Could not start the local PostgreSQL 17 initdb command.") from None
         # Errors from migrations and identity endpoints may contain credentials.
         raise PreviewError(f"{label} failed. Check local dependencies and the build.") from None
 
@@ -213,11 +243,14 @@ def fresh_postgres(work, env):
         )
 
 
-def launch(work, check, browser_tests):
+def launch(work, check, browser_tests, *, prepare_tests=None, run_tests=None, test_cluster=None):
+    # In-process QA hooks keep a single verified cluster alive through the run.
+    # No caller-supplied database address or preview URL is accepted.
+    if (prepare_tests or run_tests or test_cluster) and (check or not browser_tests):
+        raise PreviewError("Test hooks require browser test mode.")
     env = environment(work)
     api_dir = work / "api"
     api_dir.mkdir()
-    web = prepare_web(work)
     backend_env = {
         **env,
         "PYTHONPATH": str(BACKEND),
@@ -237,6 +270,7 @@ def launch(work, check, browser_tests):
     migrate = [PYTHON, "-B", "-m", "alembic", "-c", BACKEND / "alembic.ini"]
     next_server = ["node", "party_preview.cjs"]
     if check:
+        web = prepare_web(work)
         backend_env["DATABASE_URL"] = "postgresql+psycopg://127.0.0.1/offline"
         run_step(
             "Migration SQL",
@@ -252,7 +286,11 @@ def launch(work, check, browser_tests):
         "Starting a temporary local party. All preview data will be discarded on exit.",
         flush=True,
     )
-    with fresh_postgres(work, env) as (postgres, database):
+    with (test_cluster or fresh_postgres)(work, env) as (postgres, database):
+        if prepare_tests:
+            prepare_tests(database)
+            preflight(require_homebrew=test_cluster is None)
+        web = prepare_web(work)
         backend_env["DATABASE_URL"] = database
         run_step("Migrations", [*migrate, "upgrade", "head"], api_dir, backend_env)
         run_step("Schema check", [*migrate, "check"], api_dir, backend_env)
@@ -278,7 +316,13 @@ def launch(work, check, browser_tests):
                 web_env["BACKEND_INTERNAL_URL"] = f"http://{LOOPBACK}:{port}"
                 if browser_tests:
                     next_server.append("--browser-tests")
-                with service(next_server, web, web_env, output=None) as node:
+                output = subprocess.PIPE if run_tests else None
+                with service(next_server, web, web_env, output=output) as node:
+                    if run_tests:
+                        run_tests(node)
+                        if any(p.poll() is not None for p in (postgres, api, node)):
+                            raise PreviewError("A local preview service stopped during testing.")
+                        return
                     while all(p.poll() is None for p in (postgres, api, node)):
                         time.sleep(0.5)
                     raise PreviewError("A local preview service stopped. Check the build and try again.")

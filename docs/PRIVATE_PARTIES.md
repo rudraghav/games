@@ -55,8 +55,24 @@ Only the latest pose is stored. Reactions are short, fixed cues. Game hands,
 game chat, room invitation secrets and Tarot never enter the position
 response. The circle field carries only the viewer’s own invitation or
 current group and its recent notes.
-The map uses status checks every 1.08–1.7 seconds plus network time. Guests
-may therefore move in noticeable steps. The optional
+
+In this checkout the floor schedules fresh requests from dispatch, with at most
+one in flight. Target intervals are 2 seconds at rest, 1.2 seconds while
+walking and 1.08 seconds during voice, a circle or a dance. A visible first
+step, a stop, a reaction and a changed drink can bring the next update
+forward within the same budget. The server still stores the latest private
+pose. A backend round trip remains part of remote delivery.
+
+Apply migration `a92f6d3b7ce1` before deploying the backend. A server-accepted
+change can send a private, empty `party_changed` notification to eligible
+guests. With more than six visible visitors only arrivals and interactions
+trigger it. Movement then relies on polling. Each notification can only ask
+for a fresh authorized response. No game or voice decision uses notification
+contents. Verify that cross-room, blocked, removed and wrong-zone accounts
+do not receive changes on a hosted test project. See the
+[measurement notes](evidence/lounge-motion/README.md).
+
+The optional
 [private voice pilot](PARTY_VOICE.md) is off by default. Guests join as
 listeners and can separately enable push to talk. No recording is provided.
 
