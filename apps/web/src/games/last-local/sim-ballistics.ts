@@ -1,4 +1,5 @@
 import type { Body, Effect, Input, Point } from './types';
+import { elites } from './elites';
 import { clamp, clear, crossing, distance } from './sim-geometry';
 import { cue, held, hurt, perk, random } from './sim-model';
 import type { Bullet, Mob, SimState } from './sim-model';
@@ -147,9 +148,15 @@ function blast(s: SimState, b: Bullet, skip: number) {
 }
 
 function hit(s: SimState, b: Bullet, e: Mob) {
-  damage(e, b.damage);
+  const blocked =
+    e.elite === 'guard' &&
+    e.windup > 0 &&
+    e.frozen <= 0 &&
+    !has(b, 'pierce') &&
+    b.vx * Math.cos(e.angle) + b.vy * Math.sin(e.angle) < 0;
+  damage(e, blocked ? b.damage * 0.3 : b.damage);
   s.run.hits++;
-  cue(s, 'hit', b, undefined, b.color, e);
+  cue(s, 'hit', b, undefined, blocked ? elites.guard.color : b.color, e);
   if (has(b, 'frost')) e.frozen = 1.3;
   if (has(b, 'burn')) {
     e.burn = 2;

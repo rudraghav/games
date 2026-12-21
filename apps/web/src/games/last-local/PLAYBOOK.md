@@ -32,6 +32,25 @@ The speaker button toggles sound. Use settings to turn blood splashes and
 stains off independently of aim assist and motion. Each map has its own
 background loop. Ambience and combat pause when the game loses focus.
 
+## Read the elite markers
+
+From round two, each destination promotes a few walkers to its signature
+elite. Their badges are the same in Arcade and Modern. Freeze an elite to
+interrupt it, or use its own tell to counter it.
+
+- **Mortar** wears a red target. Step outside the marked circle before it
+  fills. The target stays at your old position.
+- **Guard** wears a blue shield. The bright arc blocks 70% of damage from
+  ordinary frontal shots for 1.7 seconds. Circle behind, wait for the shield
+  to drop or fire piercing rounds.
+- **Caller** wears a gold horn. Shoot it before the dashed ring fills.
+  Up to five nearby walkers and runners get a speed boost for 1.8 seconds.
+  Gold chevrons show which ones to dodge.
+
+Each elite adds eight bonus scrap in Classic and three in Swarm or Siege.
+Watch for an extra elite in rounds five and ten. Night Bazaar, Floating Market
+and Neon Strip introduce Mortars, Guards and Callers in that order.
+
 ## Pick a route
 
 Turn **World Tour** on for three destinations and 15 rounds at any horde
@@ -235,6 +254,10 @@ with the base gun first, then see what changes after a trip to the forge.
 | Sky Gardens • Mist cycle | Roof Garden → Wild Growth | Scatter fragments from the healing side. Slow runners reaching the gap with forged hits. |
 | Techno Bunker • Overload | Deep House → Sound System | Chain hits across each speaker lure from the faster centre strip. Forged hits pull stragglers in. |
 | Lantern Trail • Foxfire | Incense → Smoke Ring | Set the horde alight from the edge of the lantern zone. Shoot guided flares while crossing to the next heal. |
+
+## Earn scrap on the way
+
+Open Contracts beside the location to scout the area. At the Indian Wedding, stand on the lit dance floor and fire. First dance pays 20 scrap immediately. Use Dhol blast and hunt the Callers for another 40. Pause to see what still pays this run. Stars on the map cards remember which goals you've completed on this device.
 
 ## A second-run challenge
 

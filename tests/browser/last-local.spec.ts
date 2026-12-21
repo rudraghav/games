@@ -64,6 +64,9 @@ test('the catalogue opens Last Local from Solo and search without creating a roo
   await choose(tile, touch);
   await expect(page.getByRole('button', { name: 'Play solo' })).toBeVisible();
   await expect(page).toHaveURL(/\/games\/last-local$/);
+  await choose(page.getByRole('button', { name: /Map contracts/ }), touch);
+  await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(3);
+  await choose(page.getByRole('button', { name: 'Back to loadout' }), touch);
   await choose(page.getByRole('link', { name: 'Back to Games' }), touch);
   await expect(tile).toHaveCount(1);
 });
@@ -91,7 +94,9 @@ test('Last Local lets a guest choose the final map and gun, fight, pause and lea
   await choose(gun, touch);
   await choose(action('equip'), touch);
   await expect(action('start')).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  ).toBeLessThanOrEqual(1);
   if (touch) await page.setViewportSize({ width: 844, height: 390 });
   await choose(action('start'), touch);
   await expect(field).toBeVisible();
@@ -137,7 +142,9 @@ test('Arcade uses its own renderer, supports three horde sizes and returns to Mo
   await choose(blood, touch);
   await expect(blood).not.toBeChecked();
   await choose(action('close'), touch);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  ).toBeLessThanOrEqual(1);
   if (touch) await page.setViewportSize({ width: 844, height: 390 });
   await choose(action('start'), touch);
   const field = page.locator('.ll-field');

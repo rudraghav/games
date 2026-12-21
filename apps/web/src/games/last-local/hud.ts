@@ -1,10 +1,11 @@
 import type { splatter } from './splatter';
 import { powerTrace } from './special-art';
-import type { Enemy, Point } from './types';
+import type { Cue, Enemy, Point } from './types';
 import type { controls as createControls, Thumb } from './input';
 import { phase, type SimState } from './simulation';
 import { clamp } from './sim-geometry';
 import { tilt, type View } from './world';
+import { drawElite } from './elites-art';
 import { drawLoot } from './loot';
 import { treatments, type Treatment } from './direction';
 import { combatVfx, sightLine } from './combat-vfx';
@@ -17,6 +18,7 @@ const ink = '#101218',
 export function effects(canvas: HTMLCanvasElement) {
   const c = canvas.getContext('2d')!;
   const combat = combatVfx(c);
+  let defeat: (Point & { text: string; color: string; until: number }) | undefined;
   const coarse = window.matchMedia('(pointer:coarse)');
   const circle = (x: number, y: number, r: number) => {
     c.beginPath();
@@ -125,8 +127,16 @@ export function effects(canvas: HTMLCanvasElement) {
   };
 
   return {
-    clear: combat.clear,
-    add: combat.add,
+    clear() {
+      defeat = undefined;
+      combat.clear();
+    },
+    add(f: Cue, at: number) {
+      if (f.type === 'kill' && f.text && !f.text.startsWith('+')) {
+        defeat = { x: f.x, y: f.y, text: f.text, color: f.color ?? gold, until: at + 0.8 };
+      }
+      combat.add(f, at);
+    },
     draw(
       v: View,
       s: SimState,
@@ -249,7 +259,8 @@ export function effects(canvas: HTMLCanvasElement) {
       for (const en of s.enemies) {
         const point = v.project(en, 1.32);
         const { x, y } = point;
-        if (en.windup > 0) telegraph(v, s, en);
+        if (en.elite || (en.ralliedUntil && en.ralliedUntil > s.time)) drawElite(c, v, en);
+        else if (en.windup > 0) telegraph(v, s, en);
         if (en.kind === 'boss') {
           if (x < 12 || y < 12 || x > w - 12 || y > h - 12) hiddenBosses.push(point);
           continue;
@@ -268,6 +279,10 @@ export function effects(canvas: HTMLCanvasElement) {
         }
       }
       combat.draw(v, s, still, right ? undefined : cursor);
+      if (defeat && defeat.until > s.time) {
+        const at = v.project(defeat, 1.8);
+        pill(at.x, at.y - (still ? 0 : (0.8 - defeat.until + s.time) * 20), defeat.text, defeat.color);
+      }
       for (const boss of hiddenBosses) bossPointer(v, hero, boss, touch);
       const marker = v.project(p, 1.9);
       c.fillStyle = ink;

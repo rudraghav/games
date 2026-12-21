@@ -1,3 +1,4 @@
+import { advanceBoard, startBoard, boardRows } from './board';
 import { makeArcade } from './arcade';
 import { splatter } from './splatter';
 import { charge, cost, powerFor, ready } from './special';
@@ -35,6 +36,7 @@ export function playfield(
   prefs: Preferences,
   bank: ReturnType<typeof soundBank>,
   stop: (s: SimState) => void,
+  mark: (id: string, mask: number) => void,
 ) {
   root.innerHTML = `<canvas class="ll-ground"></canvas><canvas class="ll-fx"></canvas>
   <div class="ll-hud">
@@ -92,6 +94,7 @@ export function playfield(
     simple = false,
     alive = true;
   let s: SimState;
+  let board: ReturnType<typeof startBoard>;
   const show = (node: HTMLElement, t: string) => {
     if (node.textContent !== t) node.textContent = t;
   };
@@ -119,11 +122,20 @@ export function playfield(
       powerActive = armed;
       special.style.setProperty('--power', Math.round((n / max) * 100) + '%');
       special.setAttribute('aria-disabled', String(!armed));
-      special.setAttribute('aria-label', powerFor(s.map).name + (armed ? ' ready' : ' ' + n + ' of ' + max));
+      special.setAttribute(
+        'aria-label',
+        powerFor(s.map).name + (armed ? ' ready' : ' ' + n + ' of ' + max),
+      );
     }
     show(
       specialCount,
-      armed ? (coarse.matches ? 'Tap to use' : 'F · Ready') : n === max ? 'Cooling' : n + ' / ' + max,
+      armed
+        ? coarse.matches
+          ? 'Tap to use'
+          : 'F · Ready'
+        : n === max
+          ? 'Cooling'
+          : n + ' / ' + max,
     );
     const cooldown = p.dashCooldown;
     dash.setAttribute('aria-disabled', cooldown > 0 ? 'true' : 'false');
@@ -136,11 +148,17 @@ export function playfield(
     show(wave, 'Round ' + (arriving ? s.wave + 1 : s.wave));
     show(
       pattern,
-      [s.tour ? 'Stop ' + s.tour.stage + '/' + tourStops : '', s.siege && !arriving ? formation(s).name : '']
+      [
+        s.tour ? 'Stop ' + s.tour.stage + '/' + tourStops : '',
+        s.siege && !arriving ? formation(s).name : '',
+      ]
         .filter(Boolean)
         .join(' · '),
     );
-    show(left, s.intermission ? 'Next in ' + Math.ceil(s.intermission) + 's' : s.remaining + ' left');
+    show(
+      left,
+      s.intermission ? 'Next in ' + Math.ceil(s.intermission) + 's' : s.remaining + ' left',
+    );
     const key = g.gun.id + g.upgraded;
     if (key !== gunKey) {
       gunKey = key;
@@ -183,7 +201,16 @@ export function playfield(
   function draw() {
     resize();
     world?.draw(view, s, prefs.still);
-    fx.draw(view, s, controller, grade(s.map.id, prefs.style), prefs.still, stains, pixel, prefs.blood);
+    fx.draw(
+      view,
+      s,
+      controller,
+      grade(s.map.id, prefs.style),
+      prefs.still,
+      stains,
+      pixel,
+      prefs.blood,
+    );
     hud();
   }
   function tick(now: number) {
@@ -213,11 +240,17 @@ export function playfield(
             cue.type === 'pickup' ? 0.89 : 1.55,
           );
         if (prefs.audio) {
-          const slot = cue.type === 'shot' && previous.ammo === 0 && !input.swap ? previous : held(s);
+          const slot =
+            cue.type === 'shot' && previous.ammo === 0 && !input.swap ? previous : held(s);
           bank.play(cue, slot.gun, slot.upgraded, s.map);
         }
       }
       if (input.special && s.special.usedAt === s.time) alert(powerFor(s.map).name, 1.1);
+      const bounty = advanceBoard(s, board);
+      if (bounty) {
+        mark(s.map.id, board.mask);
+        alert(bounty, 2.1);
+      }
       if (s.over || decision(s)) break;
     }
     draw();
@@ -311,6 +344,7 @@ export function playfield(
     opts,
   );
   function prepare(a: Arena) {
+    board = startBoard(s);
     root.dataset.map = a.id;
     root.dataset.stage = String(s.tour?.stage ?? 0);
     tacticalUntil = s.wave === 1 ? 11 : 0;
@@ -325,7 +359,8 @@ export function playfield(
     fx.clear();
     frames = slow = 0;
     gunKey = '';
-    const low = !prefs.arcade && (prefs.light || typeof window.WebGL2RenderingContext === 'undefined');
+    const low =
+      !prefs.arcade && (prefs.light || typeof window.WebGL2RenderingContext === 'undefined');
     if (!world || simple !== low || pixel !== prefs.arcade) create(low, prefs.arcade);
     try {
       world!.setup(a, grade(a.id, prefs.style));
@@ -351,6 +386,9 @@ export function playfield(
     );
   }
   return {
+    objectives() {
+      return boardRows(s.map, s.swarm, board.mask, { s, board });
+    },
     start(a: Arena, g: Gun) {
       active = false;
       cancelAnimationFrame(raf);

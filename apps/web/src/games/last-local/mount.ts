@@ -1,3 +1,5 @@
+import { boardRows, records, stars, bonus } from './board';
+import { eliteFor } from './elites';
 import { powerFor, cost } from './special';
 import { radar } from './radar';
 import { itinerary, newMaps } from './tour';
@@ -15,7 +17,7 @@ import icons from './icons.json';
 import atlas from './atlas.json';
 
 type HostAudio = { soundsOn(): boolean; setSounds(value: boolean): void };
-type Sheet = 'maps' | 'armory' | 'guide' | 'settings' | 'pause';
+type Sheet = 'contracts' | 'maps' | 'armory' | 'guide' | 'settings' | 'pause';
 type Icon = keyof typeof icons;
 const num = (n: number) => String(n).padStart(2, '0');
 const icon = (action: string, label: string, id: Icon) =>
@@ -30,7 +32,12 @@ const filters = {
   vhs: 'grayscale(.5) sepia(.35) hue-rotate(250deg) saturate(1.5)',
   jade: 'grayscale(.7) sepia(.3) hue-rotate(105deg) saturate(1.4)',
 };
-const effect = { health: 'Max health', speed: 'Movement speed', damage: 'Damage', reload: 'Reload speed' };
+const effect = {
+  health: 'Max health',
+  speed: 'Movement speed',
+  damage: 'Damage',
+  reload: 'Reload speed',
+};
 
 const poster = (i: number, cls: string, style: Preferences['style'] = 'auto') =>
   `<img class="${cls}" style="filter:${filters[style]}" src="${atlas[i]}" alt="" draggable="false"/>`;
@@ -41,6 +48,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
   const siege = portable === 'siege';
   const arcade = portable === 'arcade' || siege;
   const clears = new Set<string>();
+  const ledger = records();
   const completionKey = 'games.last-local.practice.clears';
   const prefs: Preferences = {
     arcade,
@@ -61,7 +69,9 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     sheet: Sheet | undefined,
     paused: SimState | undefined,
     focusTarget: HTMLElement | null = null;
-  const key = portable ? 'games.last-local.practice.v3.' + portable : 'games.last-local.practice.v1';
+  const key = portable
+    ? 'games.last-local.practice.v3.' + portable
+    : 'games.last-local.practice.v1';
   try {
     const stored = JSON.parse(localStorage.getItem(completionKey) ?? 'null');
     if (Array.isArray(stored)) for (const a of maps) if (stored.includes(a.id)) clears.add(a.id);
@@ -92,7 +102,10 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
   }
   function save() {
     try {
-      localStorage.setItem(key, JSON.stringify({ ...prefs, map: maps[index].id, gun: guns[equipped].id }));
+      localStorage.setItem(
+        key,
+        JSON.stringify({ ...prefs, map: maps[index].id, gun: guns[equipped].id }),
+      );
     } catch {
       /* Keep choices in memory. */
     }
@@ -111,20 +124,26 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     overlay = get('.ll-overlay');
   const audio = () =>
     icon('audio', prefs.audio ? 'Mute sound' : 'Enable sound', prefs.audio ? 'Volume2' : 'VolumeX');
-  const game = playfield(field, prefs, bank, (s) => {
-    if (decision(s)?.kind === 'exit' && !clears.has(s.map.id)) {
-      clears.add(s.map.id);
-      try {
-        localStorage.setItem(completionKey, JSON.stringify([...clears]));
-      } catch {
-        /* Session only. */
+  const game = playfield(
+    field,
+    prefs,
+    bank,
+    (s) => {
+      if (decision(s)?.kind === 'exit' && !clears.has(s.map.id)) {
+        clears.add(s.map.id);
+        try {
+          localStorage.setItem(completionKey, JSON.stringify([...clears]));
+        } catch {
+          /* Session only. */
+        }
       }
-    }
-    paused = s;
-    open('pause');
-  });
+      paused = s;
+      open('pause');
+    },
+    ledger.add,
+  );
   const mapButton = (i: number) =>
-    `<button class="ll-tile" data-map="${i}" aria-pressed="${index === i}">${poster(i, 'll-post')}<small>${num(i + 1)}${clears.has(maps[i].id) ? ' · Cleared' : newMaps.includes(maps[i]) ? ' · New' : ''}</small><b>${maps[i].name}</b></button>`;
+    `<button class="ll-tile" data-map="${i}" aria-pressed="${index === i}">${poster(i, 'll-post')}<small>${num(i + 1)}${clears.has(maps[i].id) ? ' · Cleared' : newMaps.includes(maps[i]) ? ' · New' : ''}</small>${ledger.read(maps[i].id) ? '<span class="ll-stars">' + '★'.repeat(stars(ledger.read(maps[i].id))) + '</span>' : ''}<b>${maps[i].name}</b></button>`;
   const pace = () => (prefs.siege ? 'Siege' : prefs.swarm ? 'Swarm' : 'Classic');
   function menu() {
     const a = maps[index],
@@ -144,7 +163,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     </header>
     <div class="ll-stage">
      <div class="ll-brief">
-      <div class="ll-loc">${icons.MapPin}${a.location}</div>
+      <div class="ll-postmark"><div class="ll-loc">${icons.MapPin}${a.location}</div><button data-action="contracts" aria-label="Map contracts, ${stars(ledger.read(a.id))} of 3 complete">${icons.Trophy} Contracts ${stars(ledger.read(a.id))}/3</button></div>
       <h1>${a.name}</h1>
       <p>${a.description}</p>
       <div class="ll-route">
@@ -224,7 +243,14 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     }
     if (which === 'settings') settings();
     if (which === 'maps')
-      overlay.innerHTML = `<div class="ll-panel ll-wide">${header('All maps')}<p>${clears.size} / ${maps.length} cleared · Defeat the round 5 horde to mark a destination.</p><div class="ll-grid">${maps.map((_, i) => mapButton(i)).join('')}</div></div>`;
+      overlay.innerHTML = `<div class="ll-panel ll-wide">${header('All maps')}<p>${clears.size} / ${maps.length} cleared · ${maps.reduce((sum, map) => sum + stars(ledger.read(map.id)), 0)}/${maps.length * 3} contracts · Clear round 5 to mark a destination.</p><div class="ll-grid">${maps.map((_, i) => mapButton(i)).join('')}</div></div>`;
+    if (which === 'contracts')
+      overlay.innerHTML = `<div class="ll-panel ll-guide">${header('Map contracts')}<h3>${a.name}</h3>
+      <p>Earn ${bonus} scrap per contract each run. Stars stay on this device.</p>
+      ${boardRows(a, prefs.swarm, ledger.read(a.id))}
+      <div class="ll-layout">${radar(a)}<p>${a.eventHint}</p></div>
+      <p><b>Round 2 · ${eliteFor(a).name}</b> · ${eliteFor(a).hint}</p>
+      <button class="ll-start" data-action="close">Back to loadout</button></div>`;
     if (which === 'guide')
       overlay.innerHTML = `<div class="ll-panel ll-guide">${header('How to play')}
     <h3>${prefs.arcade ? 'Arcade 2D' : 'Modern 3D'} · ${pace()}</h3>
@@ -233,11 +259,13 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     <h3>${icons.Zap} ${powerFor(a).name}</h3><p>Charge with ${cost(prefs.swarm)} kills. ${powerFor(a).hint} Hold one charge at a time.</p>
     <p>Run over ammo, scrap, shields and health. Use the prompt to pick up guns. Your pistol has unlimited reserves.</p>
     <h3>${icons.Hammer} The forge</h3><p>Deposit your gun for 200 scrap. Survive six seconds with your pistol, then circle back to collect <b>${guns[equipped].evo}</b>.</p>
+    <h3>${icons.Skull} ${eliteFor(a).name} · Round 2</h3><p>${eliteFor(a).hint} Pause to check your three map contracts. Each pays ${bonus} scrap.</p>
     <h3>${icons.Skull} ${bossFor(a).name} · Round 5</h3>
     <p>${bossFor(a).hint} Dodge toward movement, or toward your aim when still. On touch you can lift and quickly press the movement stick again.</p>
     <h3>${a.name}</h3><div class="ll-layout">${radar(a)}<p>${a.eventHint} Spend 50 scrap to open the gate, 30 to refill, or 100 at the shop for <b>${a.perk}</b> (${effect[a.perkKind].toLowerCase()}) and ammo.</p></div>
     <button class="ll-start" data-action="close">Got it</button></div>`;
-    if (which === 'pause' && paused) overlay.innerHTML = runMenu(paused, audio());
+    if (which === 'pause' && paused)
+      overlay.innerHTML = runMenu(paused, audio(), game.objectives());
     overlay.querySelector('button')?.focus({ preventScroll: true });
   }
   function close() {
@@ -322,7 +350,9 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         else prefs.swarm = true;
         save();
         menu();
-        get(d.mode ? '[data-mode="' + d.mode + '"]' : '[data-action="pace"]').focus({ preventScroll: true });
+        get(d.mode ? '[data-mode="' + d.mode + '"]' : '[data-action="pace"]').focus({
+          preventScroll: true,
+        });
         return;
       }
       if (d.choice && paused) {
@@ -395,6 +425,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         case 'settings':
         case 'armory':
         case 'maps':
+        case 'contracts':
         case 'guide':
           open(d.action);
           break;

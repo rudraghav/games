@@ -1,3 +1,7 @@
+## 22 December 2026 · Last Local contracts and elites
+
+Last Local was pushed, deployed and played live on 99eba0b. See [release checks](docs/evidence/lastlocal4-2026-12-22/README.md). The second update adds local goals and a new enemy role per map. Verify both renderers, concurrent rewards, blocked storage, 15-round replays, and signed lounge files. Preserve the Games API and room catalogue.
+
 ## 22 December 2026 · Last Local in Games
 
 The owner requested two production releases, then a further reference-led improvement pass. First, make the complete solo game discoverable and playable from All and Solo without affecting parties. Then add combat variety and progression. Check the lounge source, access and voice configuration against the current release before and after promotion. Keep generated covers and independent game source. Temporary logs, tools, local test builds and caches under .vercel/llship are disposable after verification. Do not change another operator's checkout, process or production settings.

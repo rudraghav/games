@@ -1,6 +1,7 @@
 import { formation, siegeKind, siegeSize, siegeRanks } from './siege';
 import { clamp, clear, distance, inside, move, pointNav, steer } from './sim-geometry';
 import { cue, hurt, random, type Mob, type SimState } from './sim-model';
+import { elites, holdForElite, promote } from './elites';
 import { drop } from './sim-market';
 import { spit } from './sim-ballistics';
 import { BOSS_RUSH_SPEED, bossFor, checkBossPhase, releaseBoss, windUpBoss } from './bosses';
@@ -116,7 +117,11 @@ function entry(s: SimState): Point {
 function addOne(s: SimState, spot?: Point) {
   spawn(s, nextKind(s), spot ?? entry(s));
   if (s.forgeGuests > 0) s.forgeGuests--;
-  else s.toSpawn--;
+  else {
+    const e = s.enemies[s.enemies.length - 1];
+    if (s.wave >= 2 && e.kind === 'walker') promote(s, e, waveSize(s));
+    s.toSpawn--;
+  }
 }
 // Staggered ranks leave pockets to dodge through. At a map edge a rank
 // wraps around the player until it finds clear floor. Keep the first
@@ -159,6 +164,7 @@ function ranks(s: SimState, count: number, opening: boolean) {
 
 export function startWave(s: SimState) {
   s.wave++;
+  s.promoted = 0;
   s.remaining = s.toSpawn = waveSize(s);
   s.intermission = 0;
   s.untilSpawn = 0.6;
@@ -278,8 +284,10 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
   const d = distance(e, p);
   const ready = e.kind === 'spitter' || e.kind === 'charger' || e.kind === 'boss';
   const charging = e.charge > 0;
-  let speed = e.speed;
-  if (charging) {
+  let speed = e.ralliedUntil && e.ralliedUntil > s.time ? e.speed * 1.38 : e.speed;
+  if (e.elite && holdForElite(s, e, dt, d, blinded)) {
+    speed = 0;
+  } else if (charging) {
     speed = (e.kind === 'boss' ? BOSS_RUSH_SPEED : 10) * Math.min(1, e.charge / dt);
     e.charge = Math.max(0, e.charge - dt);
   } else if (e.windup > 0) {
@@ -471,9 +479,15 @@ export function harvest(s: SimState) {
     s.kills++;
     if (e.kind === 'boss') s.run.bosses++;
     s.remaining--;
-    const reward = e.kind === 'boss' ? 75 : e.kind === 'brute' ? loot.brute : loot.small;
+    let reward = e.kind === 'boss' ? 75 : e.kind === 'brute' ? loot.brute : loot.small;
+    if (e.elite) {
+      s.run.elites = (s.run.elites ?? 0) + 1;
+      reward += s.swarm ? 3 : 8;
+      const spec = elites[e.elite];
+      const text = spec.name + ' +' + reward;
+      cue(s, 'kill', e, text, spec.color);
+    } else cue(s, 'kill', e, '+' + reward, '#ffce65');
     s.player.scrap += reward;
-    cue(s, 'kill', e, '+' + reward, '#ffce65');
     const roll = random(s);
     if (e.kind === 'boss' || s.kills % loot.gunEvery === 0) drop(s, e, 'gun');
     else if (s.kills % loot.ammoEvery === 0) drop(s, e, 'ammo');

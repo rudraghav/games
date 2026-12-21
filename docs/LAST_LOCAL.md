@@ -29,6 +29,10 @@ Blood sprays and fading floor marks are optional. Casing and location debris rem
 
 ## Combat and progression
 
+Each map offers three contracts. A field goal teaches the local hazard, and two more reward combat or a map interaction. Each pays 20 scrap once per visit, including repeat runs. Pause to see current progress. All maps shows the 84 lifetime stars on this device. Stars have no account value.
+
+Starting on round two, watch for the local elite. Flank a Guard, step clear of the Mortar's filling circle or take out a Caller before it rallies its pack. A kill pays extra scrap. Elites replace walkers, preserving wave sizes.
+
 - **Keep moving while firing.** Dodge with Shift, right-click or the touch button. A quick lift and return on the movement stick also works. The dodge travels up to 3.15 world units over 0.18 seconds and protects for 0.24 seconds. Touch assistance works only while firing, within about seven degrees and with a clear line of sight.
 - **Pick a build.** Each set of five rounds offers upgrades after the second and fourth clear until all nine have been collected. Time stops for the choice. Try Quickstep and Cold snap to control the crowd or Plate carrier and Second wind for survival. The shop perk and weapon forge are separate.
 - **Learn a boss.** Each destination has one of five boss types. They share 13 named attacks between them and change their sequence at half health. Markers show the locked direction. The pause screen gives a hint and shows the map.

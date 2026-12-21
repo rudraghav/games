@@ -1,4 +1,5 @@
 import type { Cue, Effect, Enemy, Gun, Point, Shot, Slot, State } from './types';
+import type { EliteKind } from './elites';
 import type { Navigation } from './sim-geometry';
 
 export type Mod =
@@ -18,6 +19,9 @@ export type Mob = Enemy & {
   impulseX: number;
   impulseY: number;
   burnDps: number;
+  elite?: EliteKind;
+  mark?: Point;
+  ralliedUntil?: number;
 };
 export type Bullet = Shot & {
   family?: string;
@@ -33,6 +37,7 @@ export type SimState = Omit<State, 'shots' | 'enemies'> & {
   siege: boolean;
   tour?: { origin: string; stage: number; elapsed: number };
   stragglerTime: number;
+  promoted?: number;
   special: { usedAt: number; spent: number; x: number; y: number; aim: number };
   crowd?: { heads: Int16Array; next: Int16Array };
   seed: number;
@@ -45,6 +50,7 @@ export type SimState = Omit<State, 'shots' | 'enemies'> & {
     bestStreak: number;
     forged: number;
     bosses: number;
+    elites?: number;
     volleys: number;
     hits: number;
   };

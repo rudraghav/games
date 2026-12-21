@@ -18,6 +18,9 @@ Each includes both renderers, all three horde sizes, both routes, the complete a
 
 ## Module boundaries
 
+- `elites.ts` promotes walkers without changing wave totals. `elites-art.ts` paints the same tactical markers over both renderers.
+- `contracts.ts` defines the three tasks per arena. `board.ts` pays out newly completed goals once per visit, including simultaneous completions. The bit masks in local storage serve only as souvenir stars. No stored value grants currency.
+
 - The Next client entry imports `mount.ts` only after the route mounts. It passes the host sound preference. On teardown it cancels animation, releases event listeners, closes the audio context and disposes renderer resources.
 - `simulation.ts` and the sim modules own one practice run. No DOM, storage, audio or network calls. `run.ts` advances at 60 simulation steps per second, converts controller input to world space and consumes transient cues. `input.ts` tracks each pointer independently.
 - `survival.ts` resolves dodge timing, assisted aim, upgrades and extraction. `bosses.ts` shares each locked attack direction with `combat-vfx.ts`. `run-menu.ts` renders choices and run reports. The loop suspends at a decision, clears input and resumes only after a valid selection.

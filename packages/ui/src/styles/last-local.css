@@ -89,8 +89,8 @@
   inset: 0;
   display: flex;
   flex-direction: column;
-  padding: env(safe-area-inset-top) max(var(--gutter), env(safe-area-inset-right)) env(safe-area-inset-bottom)
-    max(var(--gutter), env(safe-area-inset-left));
+  padding: env(safe-area-inset-top) max(var(--gutter), env(safe-area-inset-right))
+    env(safe-area-inset-bottom) max(var(--gutter), env(safe-area-inset-left));
   overflow-y: auto;
   isolation: isolate;
 }
@@ -846,7 +846,13 @@
     font-size: clamp(48px, 12vw, 74px);
   }
   .ll-home::before {
-    background: linear-gradient(#080a0edb, transparent 20%, #080a0e8a 35%, #080a0edc 61%, #080a0e 96%);
+    background: linear-gradient(
+      #080a0edb,
+      transparent 20%,
+      #080a0e8a 35%,
+      #080a0edc 61%,
+      #080a0e 96%
+    );
   }
   .ll-stage p,
   .ll-intel {
@@ -1796,8 +1802,8 @@
   padding: 6px 13px;
   font-size: 13px;
   background:
-    linear-gradient(to right, var(--local) var(--power), #ffffff20 var(--power)) bottom left / 100% 4px
-      no-repeat,
+    linear-gradient(to right, var(--local) var(--power), #ffffff20 var(--power)) bottom left / 100%
+      4px no-repeat,
     #080b10ee;
   color: #e8e3dd;
 }
@@ -2086,5 +2092,89 @@
   }
   .ll .ll-stage .ll-brief > p {
     display: none;
+  }
+}
+
+.ll-postmark {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ll .ll-postmark button {
+  color: var(--gold);
+  font: 700 13px/1 var(--font-body, system-ui);
+  min-height: 40px;
+  background: #0c0e12af;
+  padding-inline: 10px;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  gap: 6px;
+}
+.ll .ll-postmark button:hover {
+  border-color: var(--gold);
+}
+.ll .ll-postmark button svg {
+  width: 16px;
+  height: 16px;
+}
+.ll .ll-stars {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  color: var(--gold);
+  font-size: 12px;
+  text-shadow: 0 1px 3px #000;
+}
+.ll .ll-jobs {
+  padding: 0;
+  margin: 15px 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+  text-align: left;
+}
+.ll .ll-jobs li {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  grid-template-columns: 22px 1fr auto;
+  border-bottom: 1px solid var(--rule);
+  padding: 10px 0;
+  font-size: 15px;
+}
+.ll .ll-jobs li > span,
+.ll .ll-jobs strong {
+  font: 700 12px/1.3 monospace;
+  color: var(--gold);
+}
+.ll .ll-jobs li[data-earned='true'] :is(b, span, strong) {
+  color: #96d2bc;
+}
+.ll .ll-jobs li[data-earned='true'] span {
+  font-size: 18px;
+}
+.ll .ll-jobs small {
+  display: block;
+  font: 400 13px/1.35 system-ui;
+  color: #d0cfc9;
+  margin-top: 3px;
+}
+@media (max-width: 600px), (max-height: 540px) {
+  .ll .ll-postmark {
+    gap: 6px;
+    justify-content: space-between;
+  }
+  .ll .ll-postmark button {
+    font-size: 12px;
+    min-height: 36px;
+    padding-inline: 7px;
+  }
+  .ll .ll-jobs li {
+    padding: 7px 0;
+    font-size: 14px;
+    gap: 7px;
+  }
+  .ll .ll-jobs small {
+    font-size: 12px;
   }
 }
