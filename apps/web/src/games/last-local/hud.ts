@@ -1,3 +1,4 @@
+import { drawCache } from './cache-art';
 import type { splatter } from './splatter';
 import { powerTrace } from './special-art';
 import type { Cue, Enemy, Point } from './types';
@@ -180,7 +181,14 @@ export function effects(canvas: HTMLCanvasElement) {
         c.setLineDash([]);
         pill(x, y - b / 2, (safe ? '+ ' : '! ') + m.eventName, col);
       }
-      const grad = c.createRadialGradient(w / 2, h / 2, h * 0.19, w / 2, h / 2, Math.hypot(w, h) / 1.85);
+      const grad = c.createRadialGradient(
+        w / 2,
+        h / 2,
+        h * 0.19,
+        w / 2,
+        h / 2,
+        Math.hypot(w, h) / 1.85,
+      );
       grad.addColorStop(0, '#02040800');
       grad.addColorStop(1, p.hit > 0 && !still ? '#ba180d91' : '#03071485');
       c.fillStyle = grad;
@@ -251,6 +259,7 @@ export function effects(canvas: HTMLCanvasElement) {
       }
       label(m.shop, 'Shop', '#7ee7d2', 1.8);
       if (!s.gateOpen) label(m.gate, 'Gate · 50', white, 1.4);
+      drawCache(c, v, s, arcade, still);
       drawLoot(c, v, s, still);
       const hero = v.project(p, 1.04);
       const { left, right, cursor } = controls.sticks();
@@ -281,7 +290,12 @@ export function effects(canvas: HTMLCanvasElement) {
       combat.draw(v, s, still, right ? undefined : cursor);
       if (defeat && defeat.until > s.time) {
         const at = v.project(defeat, 1.8);
-        pill(at.x, at.y - (still ? 0 : (0.8 - defeat.until + s.time) * 20), defeat.text, defeat.color);
+        pill(
+          at.x,
+          at.y - (still ? 0 : (0.8 - defeat.until + s.time) * 20),
+          defeat.text,
+          defeat.color,
+        );
       }
       for (const boss of hiddenBosses) bossPointer(v, hero, boss, touch);
       const marker = v.project(p, 1.9);
@@ -309,7 +323,16 @@ export function effects(canvas: HTMLCanvasElement) {
         const progress = clamp(1 - p.dashCooldown / p.dashPeriod, 0, 1);
         const arc = (fraction: number, width: number, color: string) => {
           c.beginPath();
-          c.ellipse(floor.x, floor.y, u * 0.88, u * 0.88 * tilt, 0, 2.32, 2.32 - 1.5 * fraction, true);
+          c.ellipse(
+            floor.x,
+            floor.y,
+            u * 0.88,
+            u * 0.88 * tilt,
+            0,
+            2.32,
+            2.32 - 1.5 * fraction,
+            true,
+          );
           c.lineWidth = width;
           c.strokeStyle = color;
           c.stroke();
@@ -321,7 +344,8 @@ export function effects(canvas: HTMLCanvasElement) {
         // Use the simulation's duration, including map perks, upgrades and mods.
         const loaded = clamp(1 - p.reload / reloadDuration(s), 0, 1);
         const x = clamp(marker.x, 53, w - 53);
-        const y = marker.y < (h <= 490 ? 101 : 151) ? v.project(p).y + u * 0.85 + 13 : marker.y - 26;
+        const y =
+          marker.y < (h <= 490 ? 101 : 151) ? v.project(p).y + u * 0.85 + 13 : marker.y - 26;
         const seconds = (Math.ceil(p.reload * 10) / 10).toFixed(1);
         pill(x, y, 'Reload ' + seconds + 's', white);
         c.fillStyle = ink;

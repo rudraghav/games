@@ -92,6 +92,6 @@ export function runMenu(s: SimState, sound: string, objectives = '') {
    <div class="ll-layout">${radar(a, s)}
     <div>${s.siege && !s.intermission ? '<p><b>' + formation(s).name + '</b> · ' + formation(s).hint + '</p>' : ''}<p><b>${a.eventName}</b> · ${a.eventHint}</p><p>${advice}</p><p><b>${eliteFor(a).name}</b> · ${eliteFor(a).hint}</p><p><b>${powerFor(a).name}</b> · ${cost(s.swarm)} kills · F or tap. ${powerFor(a).hint}</p>${mods ? `<p class="ll-owned">${mods}</p>` : ''}</div></div>
     ${objectives}
-    <button class="ll-start" data-action="resume">${icons.Play} Resume</button>
-    <div class="ll-row"><button data-action="leave">${icons.ArrowLeft} Map select</button>${sound}</div></div>`;
+    <div class="ll-resume-actions"><button class="ll-start" data-action="resume">${icons.Play} Resume</button>
+    <div class="ll-row"><button data-action="leave">${icons.ArrowLeft} Map select</button>${sound}</div></div></div>`;
 }

@@ -1,3 +1,4 @@
+import { cacheName } from './cache';
 import { boardRows, records, stars, bonus } from './board';
 import { eliteFor } from './elites';
 import { powerFor, cost } from './special';
@@ -259,6 +260,8 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     <h3>${icons.Zap} ${powerFor(a).name}</h3><p>Charge with ${cost(prefs.swarm)} kills. ${powerFor(a).hint} Hold one charge at a time.</p>
     <p>Run over ammo, scrap, shields and health. Use the prompt to pick up guns. Your pistol has unlimited reserves.</p>
     <h3>${icons.Hammer} The forge</h3><p>Deposit your gun for 200 scrap. Survive six seconds with your pistol, then circle back to collect <b>${guns[equipped].evo}</b>.</p>
+    <h3>${icons.Crosshair} ${cacheName(a.id)}</h3>
+    <p>Shoot the gold seal by the event zone, then collect the drop. It gives health first, then ammo if needed, otherwise scrap. A fresh supply arrives each round.</p>
     <h3>${icons.Skull} ${eliteFor(a).name} · Round 2</h3><p>${eliteFor(a).hint} Pause to check your three map contracts. Each pays ${bonus} scrap.</p>
     <h3>${icons.Skull} ${bossFor(a).name} · Round 5</h3>
     <p>${bossFor(a).hint} Dodge toward movement, or toward your aim when still. On touch you can lift and quickly press the movement stick again.</p>

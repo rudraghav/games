@@ -1,8 +1,8 @@
 import { clear, distance } from './sim-geometry';
 import { cue, hurt, type Mob, type SimState } from './sim-model';
-import type { Arena } from './types';
+import type { Arena, EliteKind } from './types';
 
-export type EliteKind = 'mortar' | 'guard' | 'caller';
+export type { EliteKind } from './types';
 export const elites = {
   mortar: {
     kind: 'mortar',
@@ -123,6 +123,7 @@ export function holdForElite(s: SimState, e: Mob, dt: number, range: number, bli
     if (e.elite === 'mortar') e.mark = { x: p.x, y: p.y };
     e.windup = spec.windup;
     e.special = spec.windup + 2.8;
+    s.cues.push({ type: 'message', signal: e.elite, x: e.x, y: e.y });
     return true;
   }
 

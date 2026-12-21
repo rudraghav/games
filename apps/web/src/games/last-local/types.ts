@@ -108,7 +108,9 @@ export type Shot = Point & {
   hostile: boolean;
   effect: Effect;
 };
+export type EliteKind = 'mortar' | 'guard' | 'caller';
 export type Cue = Point & {
+  signal?: EliteKind | 'contract';
   type:
     | 'dash'
     | 'mod'

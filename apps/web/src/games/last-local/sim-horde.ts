@@ -312,7 +312,7 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
     )
       speed = Math.max(speed, 4.8);
     e.angle = Math.atan2(target.y - e.y, target.x - e.x);
-    if (target === goal && distance(e, goal) < 0.55 + e.radius * 0.5) speed = 0;
+    if (target === goal && (goal === p ? d : distance(e, goal)) < 0.55 + e.radius * 0.5) speed = 0;
     if (ready && !blinded && target === p && d < 9 && d > 1.7 && clear(e, p, s.nav.walls)) {
       if (e.special <= 0) {
         if (e.kind === 'boss') windUpBoss(s, e);
@@ -338,8 +338,9 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
   e.impulseY *= Math.exp(-9 * dt);
   e.vx = (e.x - ox) / dt;
   e.vy = (e.y - oy) / dt;
-  const d2 = distance(e, p),
-    reach = p.radius + e.radius + 0.06;
+  const reach = p.radius + e.radius + 0.06;
+  if (Math.abs(e.x - p.x) >= reach || Math.abs(e.y - p.y) >= reach) return;
+  const d2 = distance(e, p);
   if (d2 < reach && clear(p, e, s.nav.walls)) {
     const bite = traits[e.kind][3];
     hurt(s, s.swarm && e.kind !== 'boss' ? Math.ceil(bite * 0.5) : bite);

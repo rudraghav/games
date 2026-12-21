@@ -58,8 +58,19 @@ export function crossing(p: Point, dx: number, dy: number, wall: Rect, pad = 0):
   return tx >= ty ? t : -t;
 }
 export function clear(a: Point, b: Point, walls: Rect[], pad = 0) {
-  for (const wall of walls)
-    if (crossing(a, b.x - a.x, b.y - a.y, wall, pad) !== Infinity) return false;
+  // Reject walls outside the segment's bounds before the exact slab test.
+  // Keep a small margin so endpoint contacts still use crossing's tolerances.
+  const dx = b.x - a.x,
+    dy = b.y - a.y;
+  const x = a.x + dx * 0.5,
+    y = a.y + dy * 0.5;
+  const rx = Math.abs(dx) * 0.5 + pad + EPS,
+    ry = Math.abs(dy) * 0.5 + pad + EPS;
+  for (const wall of walls) {
+    if (Math.abs(x - wall.x) > wall.w * 0.5 + rx || Math.abs(y - wall.y) > wall.h * 0.5 + ry)
+      continue;
+    if (crossing(a, dx, dy, wall, pad) !== Infinity) return false;
+  }
   return true;
 }
 
@@ -128,6 +139,8 @@ export function steer(nav: Navigation, p: Point, goal: Point): Point {
     cost = Infinity;
   for (const v of nav.corners) {
     if (v.cost >= cost) continue;
+    // Neither axis can be longer than the straight-line distance.
+    if (Math.abs(p.x - v.x) + v.cost >= cost || Math.abs(p.y - v.y) + v.cost >= cost) continue;
     const d = distance(p, v);
     if (d > 0.025 && d + v.cost < cost && clear(p, v, nav.walls, FOOT - EPS)) {
       via = v;

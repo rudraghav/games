@@ -1,3 +1,11 @@
+## 22 December 2026 · Last Local combat and map feedback
+
+Contracts and elites were pushed, deployed and live-verified on 8315c2a. See [the release record](docs/evidence/lastlocal5-2026-12-22/README.md). Follow-up work covers trigger timing, spatial threats, map supplies and horde CPU cost. Retain the same solo boundary. Compare a seeded benchmark, replays, keyboard and touch events, live or local Chrome and release status separately.
+
+The third pass is on the local branch `last-local-combat-v6`. The first two releases are on GitHub and Vercel. V6 has a standalone export and has not been pushed or deployed at this checkpoint. See [V6 checks and limitations](docs/evidence/lastlocal6-2026-12-22/README.md). The 95th percentile simulation step fell from 0.718 ms to 0.412 ms. All 1,488 frontend tests passed. Chrome confirmed drop collection in Modern, Tokyo's Swarm and the portable Siege build at 320 × 700.
+
+Cleanup removed the two verified temporary upload copies, trial builds, temporary test key and symlink, and the isolated Next cache (1,074,424 KiB of file allocation). Local servers stopped and Chrome viewport restored. The original backend environment and lounge checkout remain in place. Kept the isolated checkout for V6, the final export, release receipts, small deployment helpers and QA logs for comparison and unresolved test runners. No migration or server changes.
+
 ## 22 December 2026 · Last Local contracts and elites
 
 Last Local was pushed, deployed and played live on 99eba0b. See [release checks](docs/evidence/lastlocal4-2026-12-22/README.md). The second update adds local goals and a new enemy role per map. Verify both renderers, concurrent rewards, blocked storage, 15-round replays, and signed lounge files. Preserve the Games API and room catalogue.

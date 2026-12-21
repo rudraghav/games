@@ -10,6 +10,9 @@ export function controls(surface: HTMLElement, pause: () => void) {
   let cursor: Point | undefined;
   let firing = false,
     pendingClick = false;
+  // Latch a deliberate flick even when pointerup arrives before the next simulation step.
+  let flick: Point | undefined;
+  let stickHeld = false;
   let recentLift: (Point & { at: number }) | undefined;
   let lastMove: Point | undefined;
   let dashDirection: Point | undefined;
@@ -43,7 +46,13 @@ export function controls(surface: HTMLElement, pause: () => void) {
     // After a long swipe, reverse direction without travelling all the way back.
     stick.x = e.clientX - stick.dx;
     stick.y = e.clientY - stick.dy;
-    if (stick === left && Math.hypot(stick.dx, stick.dy) > 8) lastMove = { x: stick.dx, y: stick.dy };
+    if (stick === right) {
+      const held = Math.hypot(stick.dx, stick.dy) > 13;
+      if (held && (!stickHeld || flick)) flick = { x: stick.dx, y: stick.dy };
+      stickHeld = held;
+    }
+    if (stick === left && Math.hypot(stick.dx, stick.dy) > 8)
+      lastMove = { x: stick.dx, y: stick.dy };
   };
   surface.addEventListener(
     'pointerdown',
@@ -84,7 +93,7 @@ export function controls(surface: HTMLElement, pause: () => void) {
   surface.addEventListener('pointermove', drag, opts);
   const up = (e: PointerEvent) => {
     if (e.pointerType === 'mouse') firing = Boolean(e.buttons & 1);
-    if (e.type === 'pointercancel') pendingClick = false;
+    if (e.type === 'pointercancel' && e.pointerType === 'mouse') pendingClick = false;
     if (left?.id === e.pointerId) {
       recentLift =
         e.type === 'pointerup' && Math.hypot(left.dx, left.dy) > 8
@@ -92,7 +101,11 @@ export function controls(surface: HTMLElement, pause: () => void) {
           : undefined;
       left = undefined;
     }
-    if (right?.id === e.pointerId) right = undefined;
+    if (right?.id === e.pointerId) {
+      if (e.type !== 'pointerup') flick = undefined;
+      right = undefined;
+      stickHeld = false;
+    }
   };
   for (const event of ['lostpointercapture', 'pointercancel', 'pointerup'] as const)
     surface.addEventListener(event, up, opts);
@@ -106,10 +119,12 @@ export function controls(surface: HTMLElement, pause: () => void) {
         if (!e.repeat) pause();
         return;
       }
-      if (!/^(Arrow(Up|Down|Left|Right)|Key[WASDQERF]|Shift(Left|Right)|Space)$/.test(e.code)) return;
+      if (!/^(Arrow(Up|Down|Left|Right)|Key[WASDQERF]|Shift(Left|Right)|Space)$/.test(e.code))
+        return;
       e.preventDefault();
       keys.add(e.code);
       if (!e.repeat) {
+        if (e.code === 'Space') pendingClick = true;
         if (e.code === 'KeyQ') actions.add('swap');
         if (e.code === 'KeyE') actions.add('interact');
         if (e.code === 'KeyF') actions.add('special');
@@ -123,8 +138,8 @@ export function controls(surface: HTMLElement, pause: () => void) {
   const reset = () => {
     keys.clear();
     actions.clear();
-    left = right = cursor = undefined;
-    firing = pendingClick = false;
+    left = right = cursor = flick = undefined;
+    firing = pendingClick = stickHeld = false;
     lastMove = recentLift = dashDirection = undefined;
   };
   window.addEventListener('blur', reset, opts);
@@ -153,8 +168,8 @@ export function controls(surface: HTMLElement, pause: () => void) {
       }
       dashDirection = undefined;
       const d = Math.max(1, length(mx, my));
-      const x = right?.dx ?? (cursor ? cursor.x - origin.x : 0);
-      const y = (right?.dy ?? (cursor ? cursor.y - origin.y : 0)) / squash;
+      const x = flick?.x ?? right?.dx ?? (cursor ? cursor.x - origin.x : 0);
+      const y = (flick?.y ?? right?.dy ?? (cursor ? cursor.y - origin.y : 0)) / squash;
       const r = length(x, y);
       if (r > 3) dir = { x: x / r, y: y / r };
       const input = {
@@ -162,16 +177,23 @@ export function controls(surface: HTMLElement, pause: () => void) {
         my: my / d,
         ax: dir.x,
         ay: dir.y,
-        assist: !!right,
+        assist: !!(right || flick),
+        pressed: pendingClick || !!flick,
         dash: actions.has('dash'),
         special: actions.has('special'),
-        fire: pendingClick || firing || keys.has('Space') || !!(right && Math.hypot(right.dx, right.dy) > 13),
+        fire:
+          !!flick ||
+          pendingClick ||
+          firing ||
+          keys.has('Space') ||
+          !!(right && Math.hypot(right.dx, right.dy) > 13),
         swap: actions.has('swap'),
         interact: actions.has('interact'),
         reload: actions.has('reload'),
       };
       actions.clear();
       pendingClick = false;
+      flick = undefined;
       return input;
     },
   };

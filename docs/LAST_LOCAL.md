@@ -67,6 +67,14 @@ The destination paintings and in-play 3D scenes are separate. Play uses original
 
 Visual references reviewed include [No Rest for the Wicked](https://store.steampowered.com/app/1371980/No_Rest_for_the_Wicked/) for pools of light, [Kill Knight](https://store.steampowered.com/app/2694420/KILL_KNIGHT/) for readable threats on a dark floor and [Halls of Torment](https://store.steampowered.com/app/2218750/) for old-school horde readability. [Hades II](https://www.supergiantgames.com/blog/hades-ii-wins-best-action-game/) is a useful benchmark for silhouettes and combat clarity. These are selected visual references. No external level, texture, enemy or weapon asset is included.
 
+## Combat references and checks
+
+- [Maddy Thorson's input timing example on X](https://x.com/MaddyThorson/status/1238338575545978880) and [the author's notes](https://www.maddymakesgames.com/articles/celeste_and_forgiveness/) informed a five-step grace period on fresh trigger presses and dodges. Controls retain the original flick direction. A held trigger never adds a second queued shot.
+- [The art of screenshake](https://www.youtube.com/watch?v=AJdEqssNZ-U) and [the illustrated breakdown](https://www.youtube.com/watch?v=ceQizahcB7I&t=257s) informed a brief sight expansion scaled to the weapon. The camera and shot direction stay steady. Reduced motion suppresses this effect.
+- [Push-forward combat](https://www.youtube.com/watch?v=2KQNpQD8Ayo) and [the resource design interview](https://www.gamedeveloper.com/design/the-aggressive-resource-management-of-i-doom-eternal-i-) informed the supply loop. Shoot the seal on a themed object near a timed event, then move in for the drop. Cover still stops shots. Enemy fire cannot destroy supplies.
+- [SHMUP Creator's readability notes](https://www.shmupcreator.com/doc/?docs=shmupcreator/getting-started/gameplay-best-practices) informed distinct incoming tails. Elite attacks also have separate directional audio cues. No direction or timing information requires audio.
+- [Input delay](https://web.dev/articles/optimize-input-delay) informed the visibility checks and HUD update work. The benchmark excludes painting, audio, device and display delay. Use hardware measurements to assess end-to-end latency.
+
 ## Release sequence
 
 1. **Solo feel.** Try the first run with five new players on mouse and on two thumbs. Look for four who strafe and aim independently within a minute, and three who voluntarily restart. Record missed pickups and the moments enemies disappear behind props. These are targets.

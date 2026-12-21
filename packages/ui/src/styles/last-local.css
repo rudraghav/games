@@ -2178,3 +2178,67 @@
     font-size: 12px;
   }
 }
+
+.ll .ll-jobs small {
+  text-transform: none;
+  letter-spacing: normal;
+}
+.ll .ll-resume-actions {
+  position: sticky;
+  bottom: -1px;
+  background: var(--felt);
+  padding-top: 6px;
+  box-shadow: 0 -8px 12px var(--felt);
+}
+.ll .ll-resume-actions .ll-start {
+  margin-top: 0;
+}
+@media (max-height: 490px) and (min-width: 591px) {
+  .ll .ll-panel.ll-paused {
+    width: min(830px, 100%);
+    padding: 14px 18px;
+    grid-template-columns: minmax(0, 1.6fr) minmax(200px, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    height: min(425px, 100%);
+    column-gap: 16px;
+  }
+  .ll .ll-paused .ll-layout {
+    min-height: 0;
+    overflow: auto;
+    align-items: flex-start;
+  }
+  .ll .ll-paused .ll-layout p + p {
+    margin-top: 6px;
+  }
+  .ll .ll-paused .ll-jobs {
+    margin: 5px 0;
+    min-height: 0;
+    overflow: auto;
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .ll .ll-paused .ll-jobs li {
+    gap: 4px;
+    font-size: 13px;
+    padding: 6px 0;
+  }
+  .ll .ll-paused .ll-jobs small {
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  .ll .ll-paused .ll-resume-actions {
+    grid-column: 2;
+    grid-row: 4;
+    box-shadow: none;
+    padding-top: 0;
+    background: none;
+  }
+  .ll .ll-paused .ll-resume-actions button {
+    height: 40px;
+    min-height: 40px;
+    font-size: 14px;
+  }
+  .ll .ll-paused .ll-row {
+    margin-top: 4px;
+  }
+}

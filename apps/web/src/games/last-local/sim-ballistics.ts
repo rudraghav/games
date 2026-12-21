@@ -1,3 +1,4 @@
+import { hitCache } from './cache';
 import type { Body, Effect, Input, Point } from './types';
 import { elites } from './elites';
 import { clamp, clear, crossing, distance } from './sim-geometry';
@@ -268,6 +269,8 @@ function travel(s: SimState, b: Bullet, dt: number) {
       }
     }
     const fraction = Math.min(t, 1);
+    if (!b.hostile && s.supplyCache && !s.supplyCache.opened)
+      hitCache(s, b, { x: b.x + dx * fraction, y: b.y + dy * fraction });
     b.x += dx * fraction;
     b.y += dy * fraction;
     b.range -= step * fraction;

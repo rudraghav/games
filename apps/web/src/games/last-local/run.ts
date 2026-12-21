@@ -1,3 +1,4 @@
+import { pressBuffer, pressWindow } from './input-buffer';
 import { advanceBoard, startBoard, boardRows } from './board';
 import { makeArcade } from './arcade';
 import { splatter } from './splatter';
@@ -77,6 +78,7 @@ export function playfield(
   const view = new View(),
     fx = effects(root.querySelector<HTMLCanvasElement>('.ll-fx')!);
   const controller = controls(root, suspend);
+  const buffer = pressBuffer();
   const stains = splatter();
   let world: ReturnType<typeof makeWorld> | ReturnType<typeof makeArcade> | undefined;
   let pixel = false;
@@ -138,10 +140,15 @@ export function playfield(
           : n + ' / ' + max,
     );
     const cooldown = p.dashCooldown;
-    dash.setAttribute('aria-disabled', cooldown > 0 ? 'true' : 'false');
+    const disabled = cooldown > pressWindow ? 'true' : 'false';
+    if (dash.getAttribute('aria-disabled') !== disabled)
+      dash.setAttribute('aria-disabled', disabled);
     show(dashLabel, cooldown > 0 ? cooldown.toFixed(1) + 's' : coarse.matches ? 'Dodge' : 'Shift');
-    dash.style.setProperty('--ready', Math.floor(100 * (1 - cooldown / p.dashPeriod)) + '%');
-    health.style.width = (p.hp / p.maxHp) * 100 + '%';
+    const chargeBar = Math.floor(100 * (1 - cooldown / p.dashPeriod)) + '%';
+    if (dash.style.getPropertyValue('--ready') !== chargeBar)
+      dash.style.setProperty('--ready', chargeBar);
+    const lifeBar = (p.hp / p.maxHp) * 100 + '%';
+    if (health.style.width !== lifeBar) health.style.width = lifeBar;
     show(cash, String(p.scrap));
     show(perk, p.perk ? s.map.perk : '');
     const arriving = s.tour && s.wave === (s.tour.stage - 1) * 5 && s.intermission > 0;
@@ -195,8 +202,14 @@ export function playfield(
     show(msg, t);
     alertUntil = s.time + life;
   }
+  let width = 0,
+    height = 0;
   function resize() {
-    view.follow(s.player, root.clientWidth || innerWidth, root.clientHeight || innerHeight);
+    if (!width || !height) {
+      width = root.clientWidth || innerWidth;
+      height = root.clientHeight || innerHeight;
+    }
+    view.follow(s.player, width, height);
   }
   function draw() {
     resize();
@@ -225,7 +238,11 @@ export function playfield(
     }
     carry += Math.min(ms / 1000, 0.105);
     while (carry >= 1 / 60) {
-      const input = controller.sample(view.project(s.player, 1.04), tilt);
+      const input = buffer.sample(
+        controller.sample(view.project(s.player, 1.04), tilt),
+        s.player,
+        1 / 60,
+      );
       if (!prefs.assist) input.assist = false;
       const previous = held(s);
       step(s, input, 1 / 60);
@@ -242,13 +259,21 @@ export function playfield(
         if (prefs.audio) {
           const slot =
             cue.type === 'shot' && previous.ammo === 0 && !input.swap ? previous : held(s);
-          bank.play(cue, slot.gun, slot.upgraded, s.map);
+          bank.play(cue, slot.gun, slot.upgraded, s.map, s.player);
         }
       }
       if (input.special && s.special.usedAt === s.time) alert(powerFor(s.map).name, 1.1);
       const bounty = advanceBoard(s, board);
       if (bounty) {
         mark(s.map.id, board.mask);
+        if (prefs.audio)
+          bank.play(
+            { type: 'message', signal: 'contract', x: s.player.x, y: s.player.y },
+            held(s).gun,
+            held(s).upgraded,
+            s.map,
+            s.player,
+          );
         alert(bounty, 2.1);
       }
       if (s.over || decision(s)) break;
@@ -265,6 +290,7 @@ export function playfield(
     active = false;
     cancelAnimationFrame(raf);
     controller.reset();
+    buffer.reset();
     bank.suspend();
     stop(s);
   }
@@ -272,6 +298,7 @@ export function playfield(
     if (!alive || s.over || active || decision(s)) return;
     if (prefs.audio) bank.unlock();
     controller.reset();
+    buffer.reset();
     active = true;
     prev = carry = 0;
     resize();
@@ -321,7 +348,9 @@ export function playfield(
   window.addEventListener(
     'resize',
     () => {
+      width = height = 0;
       controller.reset();
+      buffer.reset();
       if (s && !active && !root.hidden) draw();
     },
     opts,
@@ -337,13 +366,14 @@ export function playfield(
         name === 'interact' ||
         name === 'swap' ||
         (name === 'special' && ready(s)) ||
-        (name === 'dash' && s.player.dashCooldown <= 0)
+        (name === 'dash' && s.player.dashCooldown <= pressWindow)
       )
         controller.action(name);
     },
     opts,
   );
   function prepare(a: Arena) {
+    width = height = 0;
     board = startBoard(s);
     root.dataset.map = a.id;
     root.dataset.stage = String(s.tour?.stage ?? 0);

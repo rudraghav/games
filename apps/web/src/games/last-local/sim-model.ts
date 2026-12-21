@@ -38,6 +38,7 @@ export type SimState = Omit<State, 'shots' | 'enemies'> & {
   tour?: { origin: string; stage: number; elapsed: number };
   stragglerTime: number;
   promoted?: number;
+  supplyCache?: Point & { wave: number; opened: boolean };
   special: { usedAt: number; spent: number; x: number; y: number; aim: number };
   crowd?: { heads: Int16Array; next: Int16Array };
   seed: number;

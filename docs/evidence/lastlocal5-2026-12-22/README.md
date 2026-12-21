@@ -1,0 +1,8 @@
+# Contracts and elites · 22 December 2026
+
+The owner requested the second push and deployment after improvements. GitHub main advanced from 99eba0b to 8315c2ab13a606c76f7ee0f9d2db890e52bc3e0a. Production on [Games](https://games-seven-black.vercel.app/games/last-local) was READY on dpl_7B2DYYaBS475jJhZpXfYCV2PweZN in Mumbai. Release and Git metadata agreed.
+
+- Report verify-bf8de6f4692c4a0d878d4796d5e8ce60 passed frontend and tooling with 1,441 tests, build, budgets, lint and type checks. All three HTML editions built. The three seeded Siege runs finished round 15 with six bosses and 4,316 kills each.
+- Chrome on the production build locally showed 84 possible marks and three per map. The wedding's First dance paid 20 scrap on the lit floor. A reload showed one star. The 320 × 700 portrait screen required scrolling to see the complete return control. Landscape pause at 844 × 390 placed Map select below the fold. Logged for follow-up. Production Chrome verified Dubai Mall, Arcade, shooting, all three contracts and Guard advice. No console errors observed.
+- All three public routes returned 200, 123 hosted checks passed, provider logs showed zero warnings or errors and zero 5xx at inspection. The signed SDK and settings digest matched the previous rollout, and the runtime fingerprints matched. Lounge features, backend and API unchanged from the first release.
+- Same limits as the [integration](../lastlocal4-2026-12-22/README.md). Direct database inspection and the automated browser launcher were unavailable. No migration. The last verified schema was a92f6d3b7ce1. No rooms or accounts created in the live Chrome session.

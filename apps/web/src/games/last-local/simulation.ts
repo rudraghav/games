@@ -1,3 +1,4 @@
+import { setupCache } from './cache';
 // Deterministic offline practice. No network, profile, persistent result or reward.
 import type { Arena, Gun, Input, Player } from './types';
 import { dodge, aim, record } from './survival';
@@ -13,13 +14,26 @@ export type { SimState } from './sim-model';
 export { prompt } from './sim-market';
 export { phase } from './sim-horde';
 
-export function createState(map: Arena, gun: Gun, seed: number, swarm = false, siege = false): SimState {
+export function createState(
+  map: Arena,
+  gun: Gun,
+  seed: number,
+  swarm = false,
+  siege = false,
+): SimState {
   const s = createArena(map, gun, seed, swarm, siege);
   startWave(s);
+  setupCache(s);
   return s;
 }
 
-export function createArena(map: Arena, gun: Gun, seed: number, swarm: boolean, siege: boolean): SimState {
+export function createArena(
+  map: Arena,
+  gun: Gun,
+  seed: number,
+  swarm: boolean,
+  siege: boolean,
+): SimState {
   const player: Player = {
     ...map.spawn,
     id: 0,
@@ -48,6 +62,7 @@ export function createArena(map: Arena, gun: Gun, seed: number, swarm: boolean, 
     swarm: swarm || siege,
     siege,
     stragglerTime: 0,
+    supplyCache: undefined,
     special: { usedAt: -100, spent: 0, x: 0, y: 0, aim: 0 },
     player,
     enemies: [],
@@ -97,10 +112,12 @@ function tick(s: SimState, input: Input, dt: number) {
   if (input.interact) interact(s);
   const { pace, haste } = environment(s, dt);
   if (p.hp > 0) {
-    const scale = (5.8 * (perk(s, 'speed') ? 1.2 : 1) * pace) / Math.max(1, Math.hypot(input.mx, input.my));
+    const scale =
+      (5.8 * (perk(s, 'speed') ? 1.2 : 1) * pace) / Math.max(1, Math.hypot(input.mx, input.my));
     const ox = p.x,
       oy = p.y;
-    if (sprint > 0) move(p, Math.cos(p.dashAngle) * sprint, Math.sin(p.dashAngle) * sprint, s.nav.walls);
+    if (sprint > 0)
+      move(p, Math.cos(p.dashAngle) * sprint, Math.sin(p.dashAngle) * sprint, s.nav.walls);
     else move(p, input.mx * scale * dt, input.my * scale * dt, s.nav.walls);
     p.vx = (p.x - ox) / dt;
     p.vy = (p.y - oy) / dt;
@@ -112,6 +129,7 @@ function tick(s: SimState, input: Input, dt: number) {
     advanceShots(s, dt);
     const previousWave = s.wave;
     if (p.hp > 0) horde(s, dt);
+    if (s.wave !== previousWave) setupCache(s);
     if (s.wave !== previousWave && s.run.mods.includes('bulwark'))
       p.invulnerable = Math.max(4, p.invulnerable);
     const before = s.kills;

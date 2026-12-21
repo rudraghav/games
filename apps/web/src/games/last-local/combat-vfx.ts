@@ -51,6 +51,13 @@ function round(c: Canvas, v: View, b: Bullet, still: boolean) {
   const { x, y } = v.project(b, height);
   if (x < -70 || x > v.width + 70 || y < -70 || y > v.height + 70) return;
   if (b.hostile) {
+    // A short tail distinguishes incoming fire from stationary drops and shows travel direction.
+    const tail = (still ? 7 : 13) / Math.max(1, Math.hypot(b.vx, b.vy * tilt));
+    c.beginPath();
+    c.moveTo(x - b.vx * tail, y - b.vy * tilt * tail);
+    c.lineTo(x, y);
+    stroke(c, ink, 6);
+    stroke(c, '#ff8765', 3);
     disc(c, x, y, 8, ink);
     disc(c, x, y, 6.4, '#fe5234');
     disc(c, x, y, 3, ivory);
@@ -154,17 +161,18 @@ function impact(c: Canvas, v: View, f: Timed, age: number, still: boolean) {
   stroke(c, color, kill ? 2.8 : f.to ? 2.15 : 1.4);
 }
 
-function reticle(c: Canvas, x: number, y: number, hit: boolean, kill: boolean) {
-  const r = kill ? 13 : 10;
+function reticle(c: Canvas, x: number, y: number, hit: boolean, kill: boolean, kick = 0) {
+  const r = (kill ? 13 : 10) + kick,
+    gap = 4 + kick;
   const color = kill ? gold : ivory;
   c.save();
   c.translate(x, y);
   if (hit) c.rotate(Math.PI / 4);
   c.beginPath();
   for (const sign of [-1, 1]) {
-    c.moveTo(4 * sign, 0);
+    c.moveTo(gap * sign, 0);
     c.lineTo(r * sign, 0);
-    c.moveTo(0, 4 * sign);
+    c.moveTo(0, gap * sign);
     c.lineTo(0, r * sign);
   }
   stroke(c, ink, 4.3);
@@ -176,16 +184,21 @@ function reticle(c: Canvas, x: number, y: number, hit: boolean, kill: boolean) {
 
 export function combatVfx(c: Canvas) {
   const queue: Timed[] = [];
-  let hitAt = -Infinity,
+  let shotAt = -Infinity,
+    hitAt = -Infinity,
     killAt = -Infinity;
   let dash: Point | undefined;
   return {
     clear() {
       queue.length = 0;
       dash = undefined;
-      hitAt = killAt = -Infinity;
+      shotAt = hitAt = killAt = -Infinity;
     },
     add(f: Cue, at: number) {
+      if (f.type === 'shot') {
+        shotAt = at;
+        return;
+      }
       if (f.type === 'dash') {
         dash = f;
         return;
@@ -250,10 +263,15 @@ export function combatVfx(c: Canvas) {
       for (const b of s.shots) if (b.hostile && b.delay <= 0) round(c, v, b, still);
       const kill = s.time - killAt < 0.16,
         hit = kill || s.time - hitAt < 0.11;
-      if (cursor) reticle(c, cursor.x, cursor.y, hit, kill);
-      else if (hit) {
+      const gun = held(s).gun;
+      const kick = still
+        ? 0
+        : Math.max(0, 1 - (s.time - shotAt) / 0.115) ** 2 *
+          (gun.pellets > 1 || gun.damage >= 55 ? 6 : 3);
+      if (cursor) reticle(c, cursor.x, cursor.y, hit, kill, kick);
+      else if (hit || kick > 0) {
         const t = Math.min(1, (3.25 * v.scale) / (distance || 1));
-        reticle(c, here.x + t * dx, here.y + t * dy, hit, kill);
+        reticle(c, here.x + t * dx, here.y + t * dy, hit, kill, kick);
       }
       c.restore();
     },

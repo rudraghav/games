@@ -255,6 +255,10 @@ with the base gun first, then see what changes after a trip to the forge.
 | Techno Bunker • Overload | Deep House → Sound System | Chain hits across each speaker lure from the faster centre strip. Forged hits pull stragglers in. |
 | Lantern Trail • Foxfire | Incense → Smoke Ring | Set the horde alight from the edge of the lantern zone. Shoot guided flares while crossing to the next heal. |
 
+## Shoot the seal
+
+Look near the event area. At the wedding, aim for the mithai box just below the dance floor. A bullet breaks the gold seal and continues into the crowd. Walk over the drop to collect it. If hurt, you get a medkit. Otherwise the box gives ammunition when your primary reserve is low, or 20 scrap when full. One box arrives per wave.
+
 ## Earn scrap on the way
 
 Open Contracts beside the location to scout the area. At the Indian Wedding, stand on the lit dance floor and fire. First dance pays 20 scrap immediately. Use Dhol blast and hunt the Callers for another 40. Pause to see what still pays this run. Stars on the map cards remember which goals you've completed on this device.

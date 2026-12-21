@@ -1,4 +1,4 @@
-import type { Arena, Cue, Gun } from './types';
+import type { Arena, Cue, Gun, Point } from './types';
 
 import { grit, notes, render, sampleRate, tone, type Layer, deathCry, crunch } from './sound-synthesis';
 import { soundscape } from './sound-scene';
@@ -98,6 +98,30 @@ const effects = {
   extract: [...notes([294, 370, 440, 587, 740, 880], 0.1, 0.48), tone(147, 147, 0.88, 0.26)],
   over: [294, 220, 147, 73].map((v, i) => tone(v, v * 0.7, 0.72, 0.34, i * 0.16)),
 } satisfies Record<Exclude<Cue['type'], 'shot' | 'message'>, Layer[]>;
+
+// Short, wordless windups leave a gap before impact. The whistle, two-note
+// brass call and shield latch also need to read on a single phone speaker.
+const signals = {
+  mortar: [
+    tone(207, 69, 0.16, 0.37),
+    grit(940, 0.13, 0.46),
+    tone(780, 2100, 0.42, 0.21, 0.053),
+    tone(796, 2160, 0.35, 0.082, 0.056),
+  ],
+  caller: [330, 277].flatMap((hz, i) => [
+    tone(hz * 0.95, hz, 0.28, 0.26, i * 0.157),
+    tone(hz * 1.95, hz * 2, 0.24, 0.157, i * 0.157),
+    tone(hz * 2.95, hz * 3, 0.16, 0.1, i * 0.157),
+  ]),
+  guard: [
+    grit(5300, 0.055, 0.42),
+    tone(1680, 1610, 0.12, 0.16),
+    grit(3150, 0.086, 0.45, 0.091),
+    tone(816, 780, 0.23, 0.23, 0.091),
+    tone(245, 110, 0.24, 0.26, 0.092),
+  ],
+  contract: [...notes([587, 740, 880], 0.064, 0.31, 0.21), tone(1760, 1760, 0.26, 0.054, 0.13)],
+} satisfies Record<NonNullable<Cue['signal']>, Layer[]>;
 
 // Different contours make the two windups identifiable even when the boss is off screen.
 const warnings = new Map<string, Layer[]>([
@@ -258,15 +282,24 @@ function mixer<T>(encode: (data: Float32Array) => T, arcade: boolean, blood: boo
     gun: Gun,
     upgraded: boolean,
     map?: Location,
+    pan = 0,
   ): T | undefined => {
     const type = cue.type;
-    if (active >= (voiceLimit[type] ?? maxVoices)) return;
+    const signal = type === 'message' ? cue.signal : undefined;
+    const limit = signal === 'contract' ? 10 : signal ? 11 : (voiceLimit[type] ?? maxVoices);
+    if (active >= limit) return;
     const siege = type === 'wave' && cue.text?.startsWith('Siege ');
-    const key = siege ? 'siege' : type === 'message' ? 'message:' + cue.text : type;
-    if (time - (last.get(key) ?? -Infinity) < (spacing[type] ?? 0.1)) return;
+    const key = signal ?? (siege ? 'siege' : type === 'message' ? 'message:' + cue.text : type);
+    // Allow opposite flanks to warn together, but reuse one mono clip for both.
+    const cooldown = signal && Math.abs(pan) > 0.2 ? key + (pan < 0 ? ':L' : ':R') : key;
+    if (time - (last.get(cooldown) ?? -Infinity) < (spacing[type] ?? 0.1)) return;
     let announcement;
     if (type === 'message') {
-      announcement = map && cue.text === map.eventName ? stages[map.id] : warnings.get(cue.text ?? '');
+      announcement = signal
+        ? signals[signal]
+        : map && cue.text === map.eventName
+          ? stages[map.id]
+          : warnings.get(cue.text ?? '');
       if (!announcement) return;
     }
 
@@ -295,7 +328,7 @@ function mixer<T>(encode: (data: Float32Array) => T, arcade: boolean, blood: boo
       }
       clips.set(id, clip);
     }
-    last.set(key, time);
+    last.set(cooldown, time);
     return clip;
   };
 }
@@ -305,7 +338,7 @@ const volume = 0.65;
 export function soundBank() {
   let ctx: AudioContext | undefined;
   let output: GainNode | undefined;
-  const active = new Set<AudioBufferSourceNode>();
+  const active = new Map<AudioBufferSourceNode, StereoPannerNode | undefined>();
   let arena: Arena | undefined,
     arcade = false,
     blood = false;
@@ -345,10 +378,11 @@ export function soundBank() {
   function clearVoices() {
     // onended callbacks can arrive after the next arena has already started.
     // Release their reservations immediately so the new level gets a clean mix.
-    for (const source of active) {
+    for (const [source, panner] of active) {
       source.onended = null;
       source.stop();
       source.disconnect();
+      panner?.disconnect();
     }
     active.clear();
     mix = undefined;
@@ -373,7 +407,7 @@ export function soundBank() {
     if (typeof window === 'undefined' || !window.AudioContext) return;
     if (!ctx) {
       try {
-        ctx = new window.AudioContext();
+        ctx = new window.AudioContext({ latencyHint: 'interactive' });
         output = ctx.createGain();
         output.gain.value = volume;
         const limit = ctx.createDynamicsCompressor();
@@ -398,22 +432,34 @@ export function soundBank() {
     startScene();
   }
 
-  function play(cue: Cue, gun: Gun, upgraded: boolean, map?: Location) {
-    if (!ctx || !output) return;
+  function play(cue: Cue, gun: Gun, upgraded: boolean, map?: Location, listener?: Point) {
+    if (!ctx || !output || (cue.signal && !awake)) return;
     // An opening wave can arrive on the unlock gesture itself. Schedule it
     // alongside the loop while the context wakes, without queuing combat noise.
     const opening = awake && resuming && ctx.state === 'suspended' && cue.type === 'wave';
     if (ctx.state !== 'running' && !opening) return;
     mix ??= mixer(encode, arcade, blood);
-    const clip = mix(ctx.currentTime, active.size, cue, gun, upgraded, map ?? arena);
+    // The fixed camera keeps +X on screen right regardless of weapon facing.
+    let pan = 0;
+    if (listener && cue.signal && cue.signal !== 'contract' && typeof ctx.createStereoPanner === 'function') {
+      const dx = cue.x - listener.x;
+      pan = (0.82 * dx) / Math.hypot(dx, cue.y - listener.y, 2);
+    }
+    const clip = mix(ctx.currentTime, active.size, cue, gun, upgraded, map ?? arena, pan);
     if (!clip) return;
     const source = ctx.createBufferSource();
     source.buffer = clip;
-    source.connect(output);
-    active.add(source);
+    const panner = pan ? ctx.createStereoPanner() : undefined;
+    if (panner) {
+      panner.pan.value = pan;
+      panner.connect(output);
+    }
+    source.connect(panner ?? output);
+    active.set(source, panner);
     source.onended = () => {
       active.delete(source);
       source.disconnect();
+      panner?.disconnect();
     };
     source.start();
   }
