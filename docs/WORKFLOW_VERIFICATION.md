@@ -61,3 +61,9 @@ has a bounded timeout (default 1800 seconds, configurable from 1 to 3600 with
 `--timeout`). Reporting uses repository-local helpers and needs no global install.
 `--plan --json` prints the selected commands without running them. The internal
 `workflow_verify.py` is the portable tooling harness, not a second product map.
+
+Use `python3 -B scripts/verify.py party-rls` for the private party recipient
+policy. Because the test creates temporary roles, this group starts its own
+local PostgreSQL 17 cluster with Docker Desktop or Homebrew on the Mac. It
+requires a clean checkout without environment files and discards the cluster
+on exit. The group never contacts hosted Games. It also runs under `--all`.

@@ -4,15 +4,18 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const { gzipSync, gunzipSync } = require('node:zlib');
-const { build } = require(path.resolve('node_modules/.pnpm/node_modules/esbuild'));
-const world = path.resolve('apps/web/src/features/lounge/world');
-const raw = (f) => fs.readFileSync(f, 'utf8');
-const data = (f) => fs.readFileSync(f).toString('base64');
+// Playwright runs from a disposable folder. Resolve all inputs from this
+// renderer, including when the caller reaches it through the docs symlink.
+const root = path.resolve(__dirname, '../../../..');
+const { build } = require(path.join(root, 'node_modules/.pnpm/node_modules/esbuild'));
+const world = path.join(root, 'apps/web/src/features/lounge/world');
+const raw = (f) => fs.readFileSync(path.resolve(root, f), 'utf8');
+const data = (f) => fs.readFileSync(path.resolve(root, f)).toString('base64');
 const source = (name) => raw(path.join(__dirname, name));
 const original = (name) => source('../party-preview/' + name);
 
 function media(folder, suffix, prefix) {
-  const base = path.join('apps/web/public', folder);
+  const base = path.join(root, 'apps/web/public', folder);
   return Object.fromEntries(
     fs
       .readdirSync(base)
@@ -84,7 +87,8 @@ function fixture(s, rehearsal, circles, shared) {
   }));
 }
 const settings = {
-  tsconfig: 'apps/web/tsconfig.json',
+  absWorkingDir: root,
+  tsconfig: path.join(root, 'apps/web/tsconfig.json'),
   bundle: true,
   write: false,
   jsx: 'automatic',

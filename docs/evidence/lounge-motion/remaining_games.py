@@ -1,7 +1,8 @@
-"""Run the other Games browser specs locally. Dry discovery only unless --run."""
+"""Run the other Games browser specs locally. Discovery and preview builds only unless --run."""
 import argparse
 import fcntl
 import http.client
+import json
 import os
 import re
 import secrets
@@ -22,6 +23,9 @@ CONFIG = HERE / "remaining.config.ts"
 CLI = ROOT / "node_modules/@playwright/test/cli.js"
 PROJECTS = ("desktop", "phone")
 PER_PROJECT = 372
+PARTIES = ("circles", "dance", "tables")
+WIDTHS = ("320", "390", "768", "1024", "1440")
+REPAIR_COUNTS = {"desktop": 15, "phone": 53}
 Error = preview.PreviewError
 progress = None
 
@@ -60,6 +64,50 @@ def discover(cmd, cwd, env):
     note("Discovered 744 entries in 84 specs. The seven motion specs are excluded.")
 
 
+def catalogue():
+    games = json.loads((ROOT / "packages/api-client/src/generated/catalog.json").read_text())
+    ids = {game["id"] for game in games}
+    if len(ids) != 38 or len(games) != len(ids) or not all(re.fullmatch("[a-z0-9-]+", g) for g in ids):
+        raise Error("Check the expected 38 tutorial IDs.")
+    return ids
+
+
+def selection(project, repair):
+    args = []
+    if repair:
+        args.append(r"party-(circles|dance|tables)\.spec\.ts$")
+        if project == "phone":
+            args.append(r"tutorial-depth\.spec\.ts$")
+    # Playwright takes all subsequent positional arguments as project names.
+    return [*args, "--project", project]
+
+
+def discover_repairs(cmd, cwd, env):
+    for project in PROJECTS:
+        result = subprocess.run([*cmd, *selection(project, True), "--list"], cwd=cwd, env=env,
+                                capture_output=True, timeout=120)
+        rows = re.findall(r"^  \[([^]]+)\] › ([\w.-]+)\.spec\.ts:\d+:\d+ › (.+)$",
+                          result.stdout.decode(), re.M)
+        expected = {(project, "party-" + party, w + "px") for party in PARTIES for w in WIDTHS}
+        if project == "phone":
+            expected.update((project, "tutorial-depth", "mobile tutorial decisions in " + g) for g in catalogue())
+        actual = {(p, name, title.rsplit(" at ", 1)[-1] if name.startswith("party-") else title)
+                  for p, name, title in rows}
+        if result.returncode or len(rows) != REPAIR_COUNTS[project] or actual != expected:
+            raise Error(project + " repair selection changed. Check the party widths and phone tutorials.")
+        note(f"Selected {len(rows)} {project} checks.")
+
+
+def verify_previews(cwd, env):
+    # Exercise beforeAll from Playwright's actual working directory before starting Docker.
+    for party in PARTIES:
+        script = f"docs/evidence/destinations/{party}-preview/render.cjs"
+        result = subprocess.run(["node", script, "--stdout"], cwd=cwd, env=env, timeout=60, capture_output=True)
+        if result.returncode or not result.stdout.startswith(b"<!doctype html>") or len(result.stdout) > 4_000_000:
+            raise Error("Could not build the isolated " + party + " preview.")
+    note("Verified all three party preview builds in isolation.")
+
+
 def prepare_web(web):
     # A sibling has the same monorepo and Tailwind paths. Next may rewrite
     # next-env.d.ts, tsconfig, its agent docs and caches only in the copy.
@@ -81,23 +129,45 @@ def web_ready(port):
         conn.close()
 
 
-def report(project, output, code):
-    # Keep only counts and source locations. Never retain traces, case titles or payloads.
+def report(project, output, code, repair=False):
+    # Only public catalogue IDs, known widths, fixed error labels and source locations.
     text = re.sub(rb"\x1b\[[0-9;]*m", b"", output).decode(errors="replace")
     counts = {kind: int(count) for count, kind in re.findall(
-        r"^\s*(\d+) (passed|skipped|failed|interrupted|did not run)\b", text, re.M)}
-    for location in sorted(set(re.findall(
-        r"^\s*\d+\) \[(?:desktop|phone)\] › (?:.*?/)?([a-z0-9_.-]+\.spec\.ts:\d+):", text, re.M))):
-        note(project + " " + location)
+        r"^\s*(\d+) (passed|skipped|failed|interrupted|flaky|did not run)\b", text, re.M)}
+    for block in re.split(r"(?m)^\s*\d+\) \[(?:desktop|phone)\] › ", text)[1:]:
+        header = re.match(r"(?:[^\n]*?/)?([a-z0-9_.-]+\.spec\.ts:\d+):\d+([^\n]*)", block)
+        if not header:
+            continue
+        location, title = header.groups()
+        details = [project, location]
+        game = re.match(r" › mobile tutorial decisions in ([a-z0-9-]+)(?:\s|$)", title)
+        width = re.search(r" at (\d+)px(?:\s|$)", title)
+        if location.startswith("tutorial-depth.spec.ts:") and game and game[1] in catalogue():
+            details.append(game[1])
+        if location.startswith("party-") and width and width[1] in WIDTHS:
+            details.append(width[1] + "px")
+        if game or width:
+            details.extend(dict.fromkeys(re.findall(
+                r"tests/browser/([a-z0-9_.-]+\.ts:\d+:\d+)\b", block)))
+            errors = "\n".join(re.findall(r"(?m)^[ \t]*(?:\w*Error:|Test timeout)[^\n]*", block))
+            for label in ("TimeoutError", "Test timeout", "locator.click", "toBeVisible", "toHaveText",
+                          "toHaveAttribute", "toBeGreaterThan", "toContainText", "browserType.launch"):
+                if label in errors:
+                    details.append(label)
+        note(" ".join(details))
     note(project + " " + ", ".join(f"{n} {key}" for key, n in counts.items()))
-    return (code == 0 and counts.get("passed", 0) > 0
-            and counts["passed"] + counts.get("skipped", 0) == PER_PROJECT)
+    if code or any(counts.get(k) for k in ("failed", "interrupted", "flaky", "did not run")):
+        return False
+    if repair:
+        return counts.get("passed") == REPAIR_COUNTS[project] and not counts.get("skipped")
+    return counts.get("passed", 0) > 0 and counts["passed"] + counts.get("skipped", 0) == PER_PROJECT
 
 
-def run_project(project, cmd, cwd, env, servers):
+def run_project(project, cmd, cwd, env, servers, repair=False):
     note("Starting " + project + " with one Chromium worker.")
+    total = REPAIR_COUNTS[project] if repair else PER_PROJECT
     with tempfile.TemporaryFile(dir=cwd) as log, preview.service(
-        [*cmd, "--project", project], cwd, env, output=log,
+        [*cmd, *selection(project, repair)], cwd, env, output=log,
     ) as test:
         deadline = time.monotonic() + 14400
         last = 0
@@ -113,14 +183,14 @@ def run_project(project, cmd, cwd, env, servers):
                 size = os.fstat(log.fileno()).st_size
                 tail = os.pread(log.fileno(), 32768, max(0, size - 32768))
                 seen = re.findall(rb"^\s*[^\s]+\s+(\d+) \[(?:desktop|phone)\] ", tail, re.M)
-                if seen and last + 20 <= int(seen[-1]) <= PER_PROJECT:
+                if seen and last + (5 if repair else 20) <= int(seen[-1]) <= total:
                     last = int(seen[-1])
-                    note(f"{project} reached {last} of {PER_PROJECT} entries.")
+                    note(f"{project} reached {last} of {total} entries.")
         log.seek(0)
-        return report(project, log.read(), test.returncode)
+        return report(project, log.read(), test.returncode, repair)
 
 
-def serve(work, cwd, cmd, pg, url):
+def serve(work, cwd, cmd, pg, url, repair=False):
     api_dir = work / "api"
     api_dir.mkdir()
     base = preview.environment(work)
@@ -149,12 +219,20 @@ def serve(work, cwd, cmd, pg, url):
                 preview.wait_for("Games web", app, lambda: web_ready(web_port))
                 # Tarot's local seed helper requires the very same disposable DB.
                 test_env = {**browser_env(work, web_port), **db}
-                results = [run_project(p, cmd, cwd, test_env, (pg, api, app)) for p in PROJECTS]
+                results = [run_project(p, cmd, cwd, test_env, (pg, api, app), repair) for p in PROJECTS]
                 if not all(results):
                     raise Error("Browser checks failed or the selected count changed.")
 
 
-def main(work, run):
+def open_log(name):
+    record = ROOT / ".git/codex-workflow" / name
+    if record.resolve() != record:
+        raise Error("Expected a private checkout log.")
+    # Opening with os.open and no O_TRUNC leaves the previous receipt intact.
+    return os.fdopen(os.open(record, os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o600), "w")
+
+
+def main(work, run, repair=False):
     guard()
     cwd = work / "checks"
     cwd.mkdir()
@@ -164,9 +242,14 @@ def main(work, run):
     cmd = ["node", CLI, "test", "--config", CONFIG, "--workers=1", "--trace=off",
            "--reporter=list", "--output", work / "results"]
     before = snapshot(ROOT) if run else None
-    discover(cmd, cwd, browser_env(work, 1))
+    env = browser_env(work, 1)
+    if repair:
+        discover_repairs(cmd, cwd, env)
+    else:
+        discover(cmd, cwd, env)
+    verify_previews(cwd, env)
     if not run:
-        note("Discovery only. No services started.")
+        note("Discovery and preview builds only. No services started.")
         return
     if not before["fingerprint_complete"]:
         raise Error("Incomplete checkout fingerprint.")
@@ -175,7 +258,7 @@ def main(work, run):
     if cluster == preview.fresh_postgres and not preview.PG:
         raise Error("Start Docker Desktop or install Homebrew PostgreSQL 17.")
     with cluster(work, preview.environment(work)) as (pg, url):
-        serve(work, cwd, cmd, pg, url)
+        serve(work, cwd, cmd, pg, url, repair)
     if not same_source(before, snapshot(ROOT)):
         raise Error("Checkout changed. Results are inconclusive.")
 
@@ -183,26 +266,24 @@ def main(work, run):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", action="store_true")
+    parser.add_argument("--repair", action="store_true", help="Check the three party previews and all phone tutorials.")
     args = parser.parse_args()
     os.umask(0o077)
     signal.signal(signal.SIGHUP, stop)
     signal.signal(signal.SIGTERM, stop)
+    full_log = None
     try:
         if args.run:
-            record = ROOT / ".git/codex-workflow/remaining-games.log"
-            if record.resolve() != record:
-                raise Error("Expected a private checkout log.")
-            handle = os.fdopen(os.open(record, os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o600), "w")
+            full_log = open_log("remaining-games.log")
             try:
-                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fcntl.flock(full_log, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
-                handle.close()
                 raise Error("Another browser verification is active.") from None
-            progress = handle
+            progress = open_log("party-repairs.log") if args.repair else full_log
             progress.truncate(0)
             note("Local Games checks only. Temporary services will stop on exit.")
         with tempfile.TemporaryDirectory(prefix="games-qa-", dir="/tmp") as directory:
-            main(Path(directory).resolve(), args.run)
+            main(Path(directory).resolve(), args.run, args.repair)
         if args.run:
             note("Complete. Local checks only.")
     except Error as exc:
@@ -214,3 +295,5 @@ if __name__ == "__main__":
     finally:
         if progress:
             progress.close()
+        if full_log and not full_log.closed:
+            full_log.close()

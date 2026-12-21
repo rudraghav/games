@@ -7,8 +7,27 @@
 The verified production deployment `dpl_3zobXx1cHGBeQLrN4khba1iqtUff`
 uses the earlier source with public guest access and opt-in, distance-based
 LiveKit voice in invited parties. Its generated-tone relay check passed.
-The results below describe local development. No private microphone,
-production player, live database or production load test was used for them.
+The new movement client and backend remain local. The separate database
+check below used two disposable accounts on production. All rendering
+measurements used local simulations. No personal microphone or production
+load test was involved.
+
+### Production delivery on 21 December
+
+The owner-approved check applied Games revision `a92f6d3b7ce1` and verified
+recipient privileges at 16:11 IST. The real relay denied the wrong recipient,
+wrong lounge and nonmember. Two authorized guests both received the private
+notification in 447 ms on the first write and 297 ms on the second, measured
+from the Mac through receipt by both listeners. A blocked and then a removed
+guest received no further updates during the respective checks. The control
+listener continued receiving updates. Rejoining after removal was denied.
+The operator removed the marked Games records and verified cleanup. Logged-out
+anonymous identities may remain in Supabase Auth.
+
+These two timings include the database write and relay. They omit the browser's
+initial send, the observer's authorized fetch and the next rendered frame.
+They cannot establish typical end-to-end latency or microphone performance.
+The deployment stayed unchanged. No repeat migration is needed.
 
 ## Two views of the Moonlit garden
 
@@ -95,8 +114,8 @@ steady state. Queued changes share the same budget. Movement-only hints
 apply to at most six visible guests. Seven or more rely on polling for
 walking, while arrivals and actions still trigger recipient-specific
 notifications. The empty signal discloses no pose, name or capability.
-The migration must precede the new backend. Test the new policy and
-measure real delivery before enabling the new code on the public host.
+The migration now precedes the new backend on Games production. Measure
+input through the first visible change on a second device after rollout.
 
 ## Local verification
 
@@ -125,6 +144,34 @@ Input timing covers 20 starts per profile on an empty map. Touch joystick
 response measured 50.8 ms at p95. A separate 20-second walk with 49 simulated
 neighbours measured frame pacing. These figures cannot establish concurrent
 player capacity, typical network latency, microphone latency or real phone FPS.
+
+### Remaining browser checks on 21 December
+
+The 16:11–17:24 IST run selected 744 entries in 84 files on `0051d5a`.
+
+| Profile | Passed | Skipped | Failed | Did not run |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop | 294 | 63 | 3 | 12 |
+| Emulated phone | 334 | 22 | 4 | 12 |
+
+The shared preview builder looked for esbuild and assets relative to the
+temporary runner. Each of the three setup failures per profile prevented four
+more widths from running. The builder now resolves inputs from its own path.
+Each rebuilt page matched its checkout-root output byte for byte in the
+isolated runner. Chromium still needs to exercise those pages. The remaining
+phone failure pointed to a shared declaration for all 38 tutorials. The
+original log cannot identify which game failed.
+
+With Docker Desktop running, open `check-party-repairs.command` for a local
+rerun. It checks all five widths of circles, dance and tables on both profiles
+and all 38 phone tutorials. It requires 15 desktop passes and 53 phone passes
+with zero skips. After the browser services stop it verifies the new
+`party-rls` group on its own temporary local cluster. The launcher preserves
+the full browser run and saves counts, source locations
+and recognized game IDs or widths in `.git/codex-workflow/party-repairs.log`.
+Keep the checkout unchanged during the test. Running
+`remaining_games.py --repair` without `--run` only validates selection and
+builds the previews.
 
 ## Run the checks on the Mac
 
@@ -155,6 +202,8 @@ rendering scene do not prove 50 concurrent network users. Hosted delivery, aggre
 
 ## Separate release checks
 
+- `python3 -B scripts/verify.py party-rls` runs the restricted role test
+  independently against a fresh local cluster. It needs no cloud credentials.
 - `check-party-realtime.command` is the owner-approved **production database**
   test. It requires the personal Games configuration. After offline operator
   tests and an isolated local role test, it applies only the reviewed

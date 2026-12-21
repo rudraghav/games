@@ -63,13 +63,14 @@ step, a stop, a reaction and a changed drink can bring the next update
 forward within the same budget. The server still stores the latest private
 pose. A backend round trip remains part of remote delivery.
 
-Apply migration `a92f6d3b7ce1` before deploying the backend. A server-accepted
+Apply migration `a92f6d3b7ce1` before deploying the backend. Games production
+applied it on 21 December 2026. A server-accepted
 change can send a private, empty `party_changed` notification to eligible
 guests. With more than six visible visitors only arrivals and interactions
 trigger it. Movement then relies on polling. Each notification can only ask
 for a fresh authorized response. No game or voice decision uses notification
-contents. Verify that cross-room, blocked, removed and wrong-zone accounts
-do not receive changes on a hosted test project. See the
+contents. Two disposable guests verified hosted notification delivery,
+block, removal and denied reconnect ahead of the app release. See the
 [measurement notes](evidence/lounge-motion/README.md).
 
 The optional
