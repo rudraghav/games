@@ -1,5 +1,7 @@
 # Browser verification
 
+The Last Local spec checks the home link, Solo filter, search, both renderers, controls and return to Games. The 39 home entries include the local shooter alongside 38 server entries.
+
 Routine `pnpm test:browser` checks independent sessions and responsive controls.
 
 Gem Market's phone tutorial and two-player walkthrough use the same return

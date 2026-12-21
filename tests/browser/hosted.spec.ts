@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { openGameSetup, requestAs, roomAs, openRoomOptions } from './helpers';
 import type { components } from '../../packages/api-client/src/generated/schema';
-import gameCatalogue from '../../packages/api-client/src/generated/catalog.json' with { type: 'json' };
+import { homeGameCount } from './home-catalogue';
 
 // An explicit live check, not part of routine local runs. Four guest identities
 // are reused across the catalogue to respect Supabase's anonymous signup limit.
@@ -48,7 +48,7 @@ test('personal cloud: all games, private views, revisions and a saved reading', 
         );
     }
     await page.goto('/');
-    await expect(page.getByRole('link', { name: /^Open / })).toHaveCount(gameCatalogue.length);
+    await expect(page.getByRole('link', { name: /^Open / })).toHaveCount(homeGameCount);
     await openGameSetup(page, 'Word Agents');
     await page.getByRole('textbox', { name: 'Your name', exact: true }).fill('Cloud Test Host');
     await openRoomOptions(page);

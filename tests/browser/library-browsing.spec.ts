@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { openCreateRoom } from './helpers';
-import catalogue from '../../packages/api-client/src/generated/catalog.json' with { type: 'json' };
+import { homeGameCount } from './home-catalogue';
 
 test('browsing filters intersect, reset deliberately and keep keyboard focus', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -27,7 +27,7 @@ test('browsing filters intersect, reset deliberately and keep keyboard focus', a
   await library.getByRole('button', { name: 'Show all games', exact: true }).click();
   await expect(search).toBeFocused();
   await expect(search).toHaveValue('');
-  await expect(tiles).toHaveCount(catalogue.length);
+  await expect(tiles).toHaveCount(homeGameCount);
   await expect(occasion('All')).toHaveAttribute('aria-pressed', 'true');
   await expect(occasion('All')).toBeInViewport();
 
@@ -104,7 +104,7 @@ test('mobile browsing keeps the header actions on one row and filters within the
   await all.click();
   await expect(all).toHaveAttribute('aria-pressed', 'true');
   await expect(all).toBeInViewport();
-  await expect(library.getByRole('status')).toHaveText(`${catalogue.length} games`);
+  await expect(library.getByRole('status')).toHaveText(`${homeGameCount} games`);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('browsing.png') });
 });

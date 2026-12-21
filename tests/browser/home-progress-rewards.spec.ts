@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import type { components } from '../../packages/api-client/src/generated/schema';
-import catalogue from '../../packages/api-client/src/generated/catalog.json' with { type: 'json' };
+import { homeGameCount } from './home-catalogue';
 import { openCreateRoom, openGameSetup, requestAs, roomAs, type RoomView } from './helpers';
 import { matchPlayer } from './fullmatch-player';
 
@@ -192,10 +192,10 @@ test('a new visitor lands on the games: one heading, one library, every game onc
     'aria-pressed',
     'true',
   );
-  await expect(page.locator('.game-tile')).toHaveCount(catalogue.length);
-  await expect(page.getByRole('link', { name: /^Open / })).toHaveCount(catalogue.length);
+  await expect(page.locator('.game-tile')).toHaveCount(homeGameCount);
+  await expect(page.getByRole('link', { name: /^Open / })).toHaveCount(homeGameCount);
   const names = await tileNames(page);
-  expect(new Set(names).size).toBe(catalogue.length);
+  expect(new Set(names).size).toBe(homeGameCount);
   // Pop Tarot, the featured game, leads; then the first four discovery slots.
   expect(names.slice(0, 5)).toEqual([
     'Open Pop Tarot',
@@ -245,7 +245,7 @@ test('a new visitor lands on the games: one heading, one library, every game onc
 
   // A tile is a cover, a name and one quiet line: who can play and for how long.
   const lines = await page.locator('.game-tile .game-tile-meta').allInnerTexts();
-  expect(lines).toHaveLength(catalogue.length);
+  expect(lines).toHaveLength(homeGameCount);
   for (const line of lines)
     expect(line).toMatch(/^(\d+(–\d+)? players|Solo|Any group) · \d+(–\d+)? min$/);
   const uno = library.getByRole('link', { name: 'Open Uno', exact: true });
@@ -302,7 +302,7 @@ test('a new visitor lands on the games: one heading, one library, every game onc
   // The tiles after the featured card fill rows of five (two on a phone). The
   // allowance per row is what the 35-game limits allowed (2050px for seven rows
   // of five, 3650px for seventeen rows of two), so a new game adds at most a row.
-  const rows = Math.ceil((catalogue.length - 1) / (phone ? 2 : 5));
+  const rows = Math.ceil((homeGameCount - 1) / (phone ? 2 : 5));
   const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
   expect(pageHeight).toBeLessThan(rows * (phone ? 3650 / 17 : 2050 / 7));
   // Columns: two on a phone, five on a wide screen.
@@ -568,11 +568,12 @@ test('one row of occasions filters the grid, and it holds at 320px', async ({ pa
   await page.keyboard.press('Enter');
   expect((await tileNames(page)).sort()).toEqual([
     'Open Blackjack',
+    'Open Last Local',
     'Open Pop Tarot',
     'Open Roulette',
     'Open Slots',
   ]);
-  await expect(library.getByRole('status')).toHaveText('4 games');
+  await expect(library.getByRole('status')).toHaveText('5 games');
   // Under a chip there is no featured card: Pop Tarot is an ordinary tile where it belongs.
   const featured = page.locator('.game-tile[data-variant="featured"]');
   await expect(featured).toHaveCount(0);
@@ -615,7 +616,7 @@ test('one row of occasions filters the grid, and it holds at 320px', async ({ pa
   // All puts the note away and brings every game back.
   await chip('All').click();
   await expect(library.getByText(TEAMS_NOTE, { exact: true })).toHaveCount(0);
-  await expect(tiles).toHaveCount(catalogue.length);
+  await expect(tiles).toHaveCount(homeGameCount);
   await expect(featured).toHaveCount(1);
   expect((await tileNames(page))[0]).toBe('Open Pop Tarot');
   await chip('For teams').click();
@@ -690,7 +691,7 @@ test('search finds games by name and by kind, inside the chosen occasion, with a
   await expect(search).toHaveValue('');
   await expect(search).toBeFocused();
   await expect(chip('All')).toHaveAttribute('aria-pressed', 'true');
-  await expect(tiles).toHaveCount(catalogue.length);
+  await expect(tiles).toHaveCount(homeGameCount);
   // Back in the default view the featured card leads again, and Start reading opens Tarot.
   await expect(featured).toHaveCount(1);
   await featured.getByText('Start reading').click();
@@ -698,11 +699,11 @@ test('search finds games by name and by kind, inside the chosen occasion, with a
   await expect(page.getByRole('button', { name: 'Start reading', exact: true })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.goBack();
-  await expect(tiles).toHaveCount(catalogue.length);
+  await expect(tiles).toHaveCount(homeGameCount);
   await search.fill('gang');
   await library.getByRole('button', { name: 'Clear search', exact: true }).click();
   await expect(search).toBeFocused();
-  await expect(tiles).toHaveCount(catalogue.length);
+  await expect(tiles).toHaveCount(homeGameCount);
   await fits(page);
 });
 
@@ -941,7 +942,7 @@ test('the header chip shows a streak only while there is one, and nothing withou
   await expect(chip).toHaveCount(0);
   await expect(page.locator('.welcome-strip')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Join a room', exact: true })).toBeVisible();
-  await expect(page.locator('.game-tile')).toHaveCount(catalogue.length);
+  await expect(page.locator('.game-tile')).toHaveCount(homeGameCount);
 });
 
 test('rewards: progress, badges, and a coupon from Redeem to Use to In use, with a refusal', async ({

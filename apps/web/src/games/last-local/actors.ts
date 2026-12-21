@@ -1,0 +1,948 @@
+import { Matrix4, Vector3, type Scene } from 'three';
+import { carriedGun } from './actors-gun';
+import { costumes, headdress } from './actors-costume';
+import type { View } from './world';
+import { Rig } from './actors-rig';
+import { bossFor, bossPhase, bossRushing, bossWarnings } from './bosses';
+import type { Arena, Body, Enemy, EnemyKind, Player, Slot, State } from './types';
+
+const halfPi = Math.PI / 2;
+const sides = [-1, 1];
+const ink = 0x1b1926,
+  trouser = 0x333950,
+  boot = 0x433232,
+  slate = 0x565675;
+const skin = 0xb95f39,
+  jacket = 0xffac13,
+  seam = 0xcb5209,
+  yolk = 0xffcb29;
+const pearl = 0xffefd5,
+  steel = 0x8295a7,
+  coral = 0xff2844,
+  ember = 0xff5c29;
+
+const monsters: Record<EnemyKind, { size: number; hide: number; accent: number; eyes: number }> = {
+  walker: { size: 0.93, hide: 0x464373, accent: 0x99304a, eyes: coral },
+  runner: { size: 0.83, hide: 0x742646, accent: 0xe7484c, eyes: 0xff9726 },
+  spitter: { size: 0.97, hide: 0x235568, accent: 0x45c887, eyes: 0xd1ff47 },
+  charger: { size: 1.09, hide: 0x5c3964, accent: 0xe26b2d, eyes: 0xff5925 },
+  brute: { size: 1.32, hide: 0x533d64, accent: 0xc48a44, eyes: coral },
+  boss: { size: 1.64, hide: 0x623376, accent: 0xeb396c, eyes: 0xffde5d },
+};
+
+const tau = 2 * Math.PI;
+const angleDelta = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+type Gait = {
+  phase: number;
+  energy: number;
+  x: number;
+  y: number;
+  time: number;
+  yaw: number;
+  contact: number;
+  reach: number;
+};
+
+class Cast extends Rig {
+  private lastFired = -Infinity;
+  private readonly ground = new Matrix4();
+  private readonly trunk = new Matrix4();
+  private readonly head = new Matrix4();
+  private readonly tool = new Matrix4();
+  private readonly joint = new Vector3();
+  private readonly bend = new Vector3();
+  private readonly end = new Vector3();
+  private readonly pelvis = new Matrix4();
+  private readonly motion = new Matrix4();
+  private held?: Slot;
+  private ammo = 0;
+  private reloadSpan = 0;
+  private still = false;
+  private compact = false;
+  private readonly strides = new WeakMap<Body, Gait>();
+
+  // The front foot plants, rolls through a straight support phase and swings
+  // back to the front. Match the duration of foot contact to travel speed.
+  private walk(body: Body, scale: number, time: number, heavy: boolean, hero: boolean, dash = 0) {
+    let step = this.strides.get(body);
+    if (!step || time < step.time) {
+      step = {
+        phase: (body.id * 0.382) % 1,
+        energy: 0,
+        x: 0,
+        y: 1,
+        time,
+        yaw: body.angle,
+        contact: 0.5,
+        reach: 0,
+      };
+      this.strides.set(body, step);
+    }
+    const dt = Math.min(0.08, time - step.time);
+    step.time = time;
+    const speed = Math.hypot(body.vx, body.vy);
+    if (speed > 0.01) {
+      step.x = body.vx / speed;
+      step.y = body.vy / speed;
+    }
+    const travel = Math.min(speed / scale, hero ? 7.4 : 6.5);
+    const gain = Math.min(1, travel / (hero ? 3.7 : 2.4));
+    step.energy += (gain - step.energy) * (1 - Math.exp(-dt * 20));
+    step.contact = 0.5 - 0.23 * Math.min(1, travel / 5.8);
+    const frequency = Math.min(3.2, (heavy ? 0.8 : 1.1) + 0.245 * travel);
+    step.reach =
+      travel > 0
+        ? Math.min(0.337, (travel * step.contact) / (2 * frequency))
+        : step.reach * Math.exp(-dt * 23);
+    step.phase = (step.phase + dt * frequency * Math.min(1, step.energy * 6) * (1 - dash)) % 1;
+
+    // Legs can sidestep while the rifle follows the cursor without filtering.
+    // Turn the hips only part way toward travel so a retreat remains a backpedal.
+    if (hero) {
+      const sideways = step.x * Math.sin(body.angle) - step.y * Math.cos(body.angle);
+      const target = body.angle - sideways * step.energy * 0.86;
+      const yaw = step.yaw + angleDelta(target - step.yaw) * (1 - Math.exp(-dt * 15));
+      step.yaw = body.angle + Math.max(-1.12, Math.min(1.12, angleDelta(yaw - body.angle)));
+    } else step.yaw = body.angle;
+    const frame = hero
+      ? this.frame(this.pelvis, this.ground, 0, 0, 0, body.angle - step.yaw)
+      : this.ground;
+    return this.legs(frame, step, heavy, hero, dash);
+  }
+
+  private legs(g: Matrix4, step: Gait, heavy: boolean, hero: boolean, dash: number) {
+    const { phase, x, y, energy, contact, yaw } = step;
+    const lateral = x * Math.sin(yaw) - y * Math.cos(yaw);
+    const forward = x * Math.cos(yaw) + y * Math.sin(yaw);
+    const rise = Math.cos((phase - contact / 2) * 2 * tau);
+    const height = 0.718 - (heavy ? 0.05 : 0) - 0.031 * energy * rise - 0.168 * dash;
+    const cloth = hero ? trouser : 0x342939;
+    const width = heavy ? 0.27 : 0.206;
+    for (const s of sides) {
+      const cycle = s > 0 ? phase : (phase + 0.5) % 1;
+      const swing = Math.max(0, (cycle - contact) / (1 - contact));
+      const lift = Math.sin(swing * Math.PI) * energy * (1 - dash);
+      const roll = cycle < contact ? 1 - (2 * cycle) / contact : -Math.cos(swing * Math.PI);
+      const stride = roll * step.reach * (1 - dash) + s * dash * 0.33;
+      // Keep the boots apart even when the player reverses aim in a dash.
+      const footX = s * Math.max(width / 2, (heavy ? 0.235 : 0.174) + s * lateral * stride * 0.68);
+      const footZ = s * (0.042 + 0.048 * Math.abs(lateral)) + stride * forward;
+      const footY = 0.115 + 0.204 * lift + (s < 0 ? 0.135 : 0.019) * dash;
+      const hip = this.joint.set(s * (heavy ? 0.147 : 0.106), height, 0);
+      const ankle = this.end.set(footX, footY, footZ + 0.095 * lift * Math.abs(lateral));
+      const knee = this.hinge(this.bend, hip, ankle, 0.378, s * 0.28, 0, 1);
+      this.bone('shaft', cloth, g, knee, hip, width * 1.12, -0.12, 1.12);
+      this.part(
+        'cloth',
+        hero ? 0x4c5264 : slate,
+        g,
+        knee.x,
+        knee.y,
+        knee.z + 0.021,
+        width,
+        width * 1.06,
+        width,
+      );
+      this.bone('shaft', hero ? cloth : 0x835b63, g, ankle, knee, width * 0.76, 0, 1.06);
+      this.bone('shaft', boot, g, ankle, knee, width * 0.91, -0.09, 0.54);
+      if (!this.compact)
+        this.bone('shaft', hero ? 0x997650 : ink, g, ankle, knee, width, 0.47, 0.62);
+      this.part(
+        'cloth',
+        boot,
+        g,
+        ankle.x,
+        footY,
+        ankle.z + 0.044,
+        width,
+        0.187,
+        0.346,
+        lift * 0.45,
+      );
+      if (!this.compact)
+        this.part(
+          'plate',
+          ink,
+          g,
+          ankle.x,
+          footY - 0.071,
+          ankle.z + 0.05,
+          width * 0.86,
+          0.062,
+          0.288,
+          lift * 0.45,
+        );
+      if (!this.compact)
+        this.part(
+          'shadow',
+          ink,
+          g,
+          ankle.x,
+          0.016,
+          ankle.z + 0.037,
+          0.42 - lift * 0.15,
+          1,
+          0.6 - lift * 0.25,
+        );
+    }
+    return height;
+  }
+
+  hero(player: Player, time: number, didFire: boolean, still: boolean) {
+    this.still = still;
+    this.compact = false;
+    const slot = player.sidearm || !player.primary ? player.backup : player.primary;
+    const pistol = slot === player.backup;
+    const dead = player.hp <= 0;
+    const hit = Math.min(1, player.hit / 0.21);
+    // The last shot cue may be gone after a slow frame with several simulation
+    // ticks. A fall in the same magazine count still identifies that shot.
+    if (time < this.lastFired || slot !== this.held) {
+      this.lastFired = -Infinity;
+      this.reloadSpan = 0;
+    }
+    if (didFire || (slot === this.held && slot.ammo < this.ammo)) this.lastFired = time;
+    this.held = slot;
+    this.ammo = slot.ammo;
+    this.reloadSpan = player.reload > 0 ? Math.max(this.reloadSpan, player.reload) : 0;
+    const reload = this.reloadSpan ? Math.sin((Math.PI * player.reload) / this.reloadSpan) : 0;
+    const power = Math.min(1.35, 0.55 + (slot.gun.damage * slot.gun.pellets) / 100);
+    const pulse = still ? 0 : Math.max(0, 1 - (time - this.lastFired) / (0.07 + power * 0.035));
+    const kick = pulse * pulse * power;
+    const dash = Math.sin(Math.PI * Math.min(1, player.dashTime / 0.18));
+    const g = this.frame(this.ground, null, player.x, 0, player.y, halfPi - player.angle);
+    this.wash(0xff6438, still ? 0 : hit * 0.5);
+    this.part('shadow', 0x0e0e21, g, 0.055, 0.013, -0.06, 1.57, 1, 1.41);
+    this.part(
+      'ring',
+      hit ? 0xff7849 : player.invulnerable > 0 ? 0x53f6ff : 0xfffaf0,
+      g,
+      0,
+      0.034,
+      0,
+      1.46,
+      1,
+      1.46,
+    );
+    // A pair of fins on the ground points along the shot axis.
+    // Independent streaks follow the dash, even when aiming over the shoulder.
+    const ready = player.dashCooldown <= 0;
+    const charge = 1 - Math.min(1, player.dashCooldown / player.dashPeriod);
+    for (const s of sides) {
+      this.part(
+        'light',
+        ready ? 0x86fff9 : 0xe4c098,
+        g,
+        s * 0.089,
+        0.045,
+        0.831,
+        0.065,
+        0.043,
+        0.156 + 0.145 * charge,
+        0,
+        0,
+        -s * 0.7,
+      );
+    }
+    if (!still && dash > 0.04) {
+      const trail = this.frame(this.motion, null, player.x, 0, player.y, halfPi - player.dashAngle);
+      for (const s of sides) {
+        this.part(
+          'light',
+          0x74ecff,
+          trail,
+          s * 0.335,
+          0.32,
+          -0.64 * dash,
+          0.06,
+          0.058,
+          1.34 * dash,
+        );
+        this.part('light', pearl, trail, s * 0.231, 0.6, -0.51 * dash, 0.043, 0.045, 1.01 * dash);
+      }
+    }
+    const waist = this.walk(player, 1, time, false, true, dash);
+    const step = this.strides.get(player)!;
+    const lean = 0.14 * step.energy + 0.38 * dash;
+    const sideLean = lean * (step.x * Math.sin(player.angle) - step.y * Math.cos(player.angle));
+    const push = lean * (step.x * Math.cos(player.angle) + step.y * Math.sin(player.angle));
+    const brace = dead ? 0.92 : 0.098 + push - 0.22 * hit - 0.09 * kick;
+    const breathe = still ? 0 : Math.sin(3.7 * time) * 0.012 * (1 - step.energy);
+    const twist = angleDelta(player.angle - step.yaw) * 0.23 - 0.08 * kick;
+    const body = this.frame(
+      this.trunk,
+      g,
+      0,
+      waist + breathe,
+      0,
+      twist,
+      brace,
+      hit * 0.12 - sideLean,
+    );
+    this.part('cloth', jacket, body, 0, 0.246, 0, 0.622, 0.702, 0.451);
+    this.part('shaft', jacket, body, 0, 0.18, 0, 0.53, 0.394, 0.414);
+    this.part('shaft', seam, body, 0, 0.006, 0, 0.548, 0.082, 0.435);
+    this.part('shaft', ink, body, 0, 0.066, 0, 0.563, 0.081, 0.45);
+    this.part('plate', 0xb8996e, body, 0, 0.066, 0.224, 0.123, 0.062, 0.032);
+    this.part('plate', seam, body, 0, 0.304, 0.211, 0.025, 0.36, 0.015);
+    for (const s of sides) {
+      this.part('cloth', yolk, body, 0.235 * s, 0.416, 0.005, 0.287, 0.273, 0.345);
+      this.part(
+        'plate',
+        ink,
+        body,
+        s * 0.159,
+        0.401,
+        0.128,
+        0.063,
+        0.348,
+        0.097,
+        -0.275,
+        s * -0.21,
+      );
+      this.part('plate', slate, body, s * 0.244, 0.051, 0.067, 0.127, 0.147, 0.158);
+      this.part('plate', ink, body, s * 0.244, 0.079, 0.151, 0.118, 0.029, 0.012);
+    }
+    // Orange safety tanks, silver buckles and the folded rain hood remain
+    // distinct from the top when the hero is facing away from the camera.
+    this.part('plate', ink, body, 0, 0.309, -0.228, 0.42, 0.48, 0.182);
+    this.part('plate', steel, body, 0, 0.313, -0.31, 0.341, 0.388, 0.078);
+    for (const s of sides) {
+      this.part('shaft', 0xdb430c, body, s * 0.119, 0.29, -0.358, 0.161, 0.381, 0.161);
+      this.part('shaft', steel, body, s * 0.119, 0.49, -0.358, 0.173, 0.062, 0.173);
+      this.part('shaft', ink, body, s * 0.119, 0.118, -0.358, 0.169, 0.067, 0.169);
+      this.part('shaft', pearl, body, s * 0.119, 0.348, -0.358, 0.163, 0.049, 0.163);
+    }
+    this.part('cloth', seam, body, 0, 0.5, -0.143, 0.61, 0.263, 0.481);
+    this.part('cloth', yolk, body, 0, 0.539, -0.146, 0.592, 0.267, 0.482);
+    this.part('cloth', 0x964213, body, 0, 0.599, -0.135, 0.451, 0.174, 0.342);
+    // Stabilise the gaze against lateral movement. Look down into a reload.
+    const head = this.frame(
+      this.head,
+      body,
+      0,
+      0.691,
+      0.094,
+      -twist,
+      -brace * 0.74 + 0.28 * reload,
+      sideLean * 0.58,
+    );
+    this.part('cloth', skin, head, 0, 0, 0.011, 0.403, 0.486, 0.409);
+    this.part('cloth', 0x452121, head, 0, -0.099, 0.041, 0.402, 0.284, 0.36);
+    this.part('cloth', skin, head, 0, -0.002, 0.111, 0.36, 0.298, 0.236);
+    this.part('cloth', skin, head, 0, -0.031, 0.23, 0.068, 0.078, 0.07);
+    for (const s of sides) {
+      this.part('cloth', ink, head, s * 0.081, 0.016, 0.211, 0.041, 0.051, 0.03);
+      this.part('plate', ink, head, s * 0.087, 0.049, 0.196, 0.105, 0.03, 0.04, 0, s * 0.18);
+      this.part('cloth', skin, head, s * 0.192, -0.012, 0.002, 0.108, 0.144, 0.096);
+    }
+    this.part('cloth', ink, head, 0, 0.114, -0.036, 0.471, 0.356, 0.48, -0.25);
+    this.part('cloth', 0x2e2131, head, 0.036, 0.203, 0.06, 0.393, 0.204, 0.355, -0.27, 0.153);
+    for (let i = 0; i < 3; i++) {
+      this.part(
+        'cloth',
+        i === 1 ? 0x422d3b : 0x322333,
+        head,
+        -0.098 + 0.079 * i,
+        0.26 + 0.012 * i,
+        0.12,
+        0.101,
+        0.063,
+        0.23,
+        -0.23,
+        0,
+        0.41,
+      );
+    }
+    // A reflective headlamp band remains visible when the shoulders hide the gun.
+    this.part('shaft', seam, head, 0, 0.15, -0.015, 0.521, 0.074, 0.523, -0.18);
+    this.part('plate', ink, head, 0, 0.19, 0.223, 0.169, 0.11, 0.099, -0.23);
+    this.part('light', pearl, head, 0, 0.203, 0.268, 0.141, 0.095, 0.074);
+    this.part('cloth', ink, head, -0.034, 0.136, -0.251, 0.205, 0.21, 0.192);
+    this.part('shaft', seam, head, -0.034, 0.139, -0.184, 0.158, 0.059, 0.158, halfPi);
+
+    // A folded scarf blows along the actual travel vector. Keep the warm
+    // orange silhouette clear against a cold night or a floor full of sparks.
+    const flutter = still ? 0 : Math.sin(step.phase * tau + time * 8) * 0.08;
+    for (const side of sides) {
+      const flap = 0.305 + 0.11 * side + step.energy * 0.29 + dash * 0.23;
+      this.part(
+        'plate',
+        side > 0 ? 0xe54420 : 0x962428,
+        body,
+        side * 0.128 + sideLean * 0.37,
+        0.516 + flutter * side,
+        -0.347 - flap * 0.32,
+        0.14,
+        0.069,
+        flap,
+        0.52 - 0.51 * step.energy + flutter * side,
+        side * 0.31,
+        -side * 0.22 - sideLean,
+      );
+      this.part('shaft', ink, head, 0.231 * side, 0.042, -0.031, 0.195, 0.087, 0.187, 0, halfPi);
+      this.part('shaft', yolk, head, 0.268 * side, 0.043, -0.031, 0.132, 0.029, 0.126, 0, halfPi);
+    }
+    this.part('plate', pearl, head, 0.091, 0.262, -0.155, 0.054, 0.037, 0.153, 0.36);
+
+    const handZ = (pistol ? 0.54 : 0.36) - kick * 0.094 - reload * 0.074;
+    const gun = this.frame(
+      this.tool,
+      g,
+      0,
+      0.984 + 0.25 * (waist - 0.718) - reload * 0.05,
+      handZ,
+      0,
+      -0.081 * kick - 0.47 * reload,
+      -0.53 * reload,
+    );
+    for (const s of sides) {
+      const shoulder = this.joint.set(s * 0.264, 0.401, 0.009).applyMatrix4(body);
+      const support = s > 0;
+      const wrist = this.end
+        .set(
+          s * 0.052 + (support ? 0.094 * reload : 0),
+          -0.061 - (support ? 0.233 * reload : 0),
+          support ? (pistol ? 0.074 : 0.236 - 0.117 * reload) : 0.004,
+        )
+        .applyMatrix4(gun);
+      // The elbow pole follows the shoulders. Both wrists remain attached to
+      // their grip while the support hand draws the magazine down and back.
+      const elbow = this.hinge(
+        this.bend,
+        shoulder,
+        wrist,
+        0.382,
+        g.elements[0] * s * 0.67,
+        -1,
+        g.elements[2] * s * 0.67,
+      );
+      this.bone('shaft', jacket, identity, elbow, shoulder, 0.237, -0.135, 1.21);
+      this.bone('shaft', pearl, identity, elbow, shoulder, 0.256, 0.176, 0.372);
+      this.part('cloth', seam, identity, elbow.x, elbow.y, elbow.z, 0.222, 0.224, 0.229);
+      this.bone('shaft', ink, identity, wrist, elbow, 0.177, 0.032, 0.997);
+      this.bone('shaft', jacket, identity, wrist, elbow, 0.207, 0.236, 1.04);
+      this.part('cloth', trouser, identity, wrist.x, wrist.y, wrist.z, 0.169, 0.186, 0.167);
+    }
+    carriedGun(this, gun, slot, pulse, reload);
+  }
+
+  // Boss equipment reads from above. Each silhouette changes with its own
+  // attack and gains a permanent second-stage feature below half health.
+  private regalia(map: Arena, e: Enemy, torso: Matrix4, time: number, wind: number) {
+    const { id, color } = bossFor(map);
+    const late = bossPhase(e) === 2;
+    const edge = late ? 0xffebaf : color;
+    const beat = this.still ? 0 : Math.sin(time * (late ? 6 : 3));
+    switch (id) {
+      case 'bellkeeper': {
+        // The lip flares out under a brass dome. The clapper sweeps across
+        // the rim as the radial volley winds up.
+        const shell = this.frame(this.motion, torso, 0, 0.62, -0.34, 0, -0.54, beat * 0.11);
+        this.part('cloth', 0xb46326, shell, 0, 0.09, 0, 0.95, 0.81, 0.86);
+        this.part('shaft', 0x723920, shell, 0, -0.064, 0, 0.96, 0.388, 0.89, Math.PI);
+        this.part('shaft', color, shell, 0, -0.258, 0, 1.154, 0.116, 1.11);
+        this.part('shaft', ink, shell, 0, -0.315, 0, 0.963, 0.044, 0.92);
+        this.part('light', edge, shell, (0.12 + wind * 0.25) * beat, -0.4, 0, 0.208, 0.238, 0.208);
+        this.part('shaft', color, shell, 0, 0.484, 0, 0.188, 0.204, 0.188);
+        this.part('shaft', ink, shell, 0, 0.387, 0, 0.622, 0.044, 0.604);
+        this.part('shaft', color, shell, 0, 0.414, 0, 0.594, 0.033, 0.571);
+        this.part('plate', color, shell, 0, 0.449, 0, 0.073, 0.092, 0.702, 0, 0, -0.77);
+        this.part('plate', edge, shell, 0, 0.449, 0, 0.578, 0.092, 0.064, 0, 0, -0.77);
+        for (let j = 0; j < (late ? 12 : 8); j++) {
+          const angle = (tau * j) / (late ? 12 : 8) + (wind * Math.PI) / 8;
+          const r = 0.425 + 0.15 * wind;
+          this.part(
+            'light',
+            edge,
+            shell,
+            Math.cos(angle) * r,
+            0.18,
+            Math.sin(angle) * r,
+            0.096,
+            0.18,
+            0.096,
+          );
+        }
+        break;
+      }
+      case 'headliner': {
+        // Throw the shoulder on the side about to fire. The wider encore
+        // pattern raises both speaker stacks together.
+        const angles = bossWarnings(map, e);
+        const bias = angles.length === 5 ? Math.sign(angles[0] + angles[4] - 2 * e.angle) : 0;
+        for (const side of sides) {
+          const lift = side * bias > 0 ? 0 : wind;
+          const stack = this.frame(
+            this.motion,
+            torso,
+            side * 0.512,
+            0.63 + lift * 0.136,
+            -0.099,
+            side * 0.25,
+            -0.82,
+            -side * (0.24 + lift * 0.25),
+          );
+          this.part('plate', ink, stack, 0, 0, 0, 0.393, 0.742, 0.266);
+          for (const j of sides) {
+            this.part('shaft', color, stack, 0, j * 0.166, 0.139, 0.315, 0.057, 0.315, halfPi);
+            this.part('shaft', 0x331d47, stack, 0, j * 0.166, 0.178, 0.247, 0.044, 0.247, halfPi);
+            this.part(
+              'light',
+              edge,
+              stack,
+              0,
+              j * 0.166,
+              0.2,
+              0.108 + 0.092 * lift,
+              0.108 + 0.092 * lift,
+              0.078,
+            );
+          }
+          for (let j = 0; j < (late ? 4 : 2); j++)
+            this.part(
+              'fang',
+              j % 2 ? edge : color,
+              stack,
+              -side * 0.09 * j,
+              0.472,
+              -0.059,
+              0.117,
+              0.47 + lift * 0.21,
+              0.139,
+              -0.28,
+              side * (j * 0.26 - 0.38),
+            );
+        }
+        break;
+      }
+      case 'undertow': {
+        // A swept crest and a fork of fins above each arm echo the split wave.
+        this.part('fang', color, torso, 0, 0.684, -0.355, 0.186, 1.22, 0.551, -0.989);
+        for (const side of sides) {
+          for (let j = 0; j < (late ? 4 : 3); j++) {
+            const sway = 0.063 * beat * j;
+            this.part(
+              'fang',
+              j % 2 ? 0x1a8498 : color,
+              torso,
+              side * (0.462 + wind * 0.098),
+              0.483 + j * 0.083,
+              -0.104 - j * 0.191,
+              0.306,
+              0.85 - j * 0.102,
+              0.327,
+              -1.16 + sway,
+              -side * (0.71 + wind * 0.34 - j * 0.2),
+            );
+          }
+          this.part(
+            'light',
+            edge,
+            torso,
+            side * 0.376,
+            0.586,
+            -0.218,
+            0.179,
+            0.208 + wind * 0.153,
+            0.461,
+          );
+        }
+        break;
+      }
+      case 'breaker': {
+        const ram = bossRushing(map, e);
+        // Interlocking armour opens at the seams. Tusks drop forward for a
+        // rush and stay raised for the fan of projectiles.
+        for (let j = 0; j < 3; j++) {
+          this.part(
+            'plate',
+            j % 2 ? 0x362f43 : 0x65333b,
+            torso,
+            0,
+            0.36 + 0.178 * j,
+            -0.283,
+            1.04 - j * 0.14,
+            0.26,
+            0.38,
+            -0.31,
+          );
+          this.part(
+            'light',
+            edge,
+            torso,
+            0,
+            0.453 + 0.17 * j,
+            -0.416,
+            0.66 - j * 0.09,
+            late ? 0.099 : 0.049,
+            0.12,
+          );
+        }
+        for (const side of sides) {
+          this.part(
+            'plate',
+            color,
+            torso,
+            side * 0.512,
+            0.513,
+            0,
+            0.275,
+            0.343,
+            0.564,
+            -0.15,
+            -side * 0.34,
+          );
+          this.part(
+            'fang',
+            pearl,
+            torso,
+            side * 0.552,
+            0.727,
+            ram ? 0.407 : 0.235,
+            0.239,
+            0.869,
+            0.208,
+            ram ? 1.046 : 0.43,
+            -side * 0.293,
+          );
+          if (late)
+            this.part(
+              'fang',
+              color,
+              torso,
+              side * 0.619,
+              0.593,
+              -0.27,
+              0.237,
+              0.721,
+              0.228,
+              -0.926,
+              -side * 0.772,
+            );
+        }
+        break;
+      }
+      case 'mirage': {
+        const count = late ? 5 : 3;
+        const theta = this.still ? 0 : 1.49 * time;
+        this.part('plate', 0x264579, torso, 0, 0.713, -0.167, 0.622, 0.215, 0.415, -0.55);
+        this.part('light', color, torso, 0, 0.826, -0.226, 0.523, 0.068, 0.326, -0.55);
+        for (let j = 0; j < count; j++) {
+          const a = (tau * j) / count + theta;
+          const x = Math.sin(a) * (0.65 + 0.18 * wind),
+            z = Math.cos(a) * 0.488 - 0.092;
+          const y = 0.773 + 0.113 * Math.cos(2 * a);
+          this.part('fang', color, torso, x, y + 0.11, z, 0.268, 0.564, 0.292, -0.66);
+          this.part(
+            'fang',
+            0x488bbf,
+            torso,
+            x,
+            y - 0.21,
+            z + 0.25,
+            0.268,
+            0.268,
+            0.292,
+            Math.PI - 0.66,
+          );
+          this.part('light', pearl, torso, x, y - 0.112, z + 0.172, 0.281, 0.042, 0.31, -0.66);
+        }
+        break;
+      }
+    }
+  }
+
+  infected(e: Enemy, time: number, map: Arena, compact: boolean) {
+    const { kind } = e;
+    this.compact = compact;
+    const { size, eyes } = monsters[kind];
+    const district = costumes[map.id];
+    const hide = kind === 'walker' && district ? district.coat : monsters[kind].hide;
+    const boss = kind === 'boss';
+    const accent = boss ? bossFor(map).color : monsters[kind].accent;
+    const heavy = kind === 'brute' || kind === 'boss';
+    const runner = kind === 'runner';
+    const spitter = kind === 'spitter';
+    const charging = kind === 'charger';
+    const attack = e.windup > 0;
+    const rush = bossRushing(map, e) || (charging && (attack || Math.hypot(e.vx, e.vy) > 7));
+    const wind = attack ? Math.max(0, 1 - e.windup / (charging ? 0.58 : 0.95)) : 0;
+    const hurt = this.still ? 0 : Math.min(1, e.hit * 9);
+    const s = this.still ? 0 : Math.sin(time * 4 + e.id * 2.43);
+    if (hurt > 0) this.wash(pearl, hurt * 0.69);
+    else if (e.frozen > 0) this.wash(0x80eaff, 0.45);
+    else if (e.burn > 0) this.wash(0xff4614, 0.27 + s * 0.09);
+    else this.wash(0, 0);
+    const g = this.frame(this.ground, null, e.x, 0, e.y, halfPi - e.angle, 0, 0, size);
+    this.part('shadow', 0x0d071b, g, 0.039, 0.012, -0.048, heavy ? 1.88 : 1.26, 1, 1.25);
+    const hip = this.walk(e, size, time, heavy, false);
+    const step = this.strides.get(e)!;
+    const swing = Math.cos(step.phase * tau) * step.energy;
+    const lean =
+      (rush ? 0.83 : charging ? 0.58 : runner ? 0.62 : heavy ? 0.34 : 0.46) -
+      hurt * 0.48 +
+      (rush ? 0.14 : -0.24) * wind +
+      0.039 * s;
+    const width = heavy ? 0.89 : runner ? 0.538 : 0.638;
+    const torso = this.frame(
+      this.trunk,
+      g,
+      0,
+      hip - 0.046 - (rush ? 0.1 : 0.035) * wind,
+      0,
+      -0.109 * swing,
+      lean,
+      (heavy ? 0.066 : 0.135) * swing,
+    );
+    this.part('cloth', hide, torso, 0, 0.277, 0, width, 0.653, heavy ? 0.554 : 0.415);
+    this.part('shaft', hide, torso, 0, 0.107, 0, width * 0.68, 0.284, 0.36);
+    this.part('shaft', accent, torso, 0, 0.036, 0, width * 0.77, 0.129, 0.398);
+    if (!compact) this.part('shaft', ink, torso, 0, 0.076, 0, width * 0.811, 0.044, 0.411);
+    if (!compact) this.part('plate', 0xe9a358, torso, 0, 0.078, 0.208, 0.113, 0.069, 0.034);
+    // Two tattered sash tails help read which way a runner is moving.
+    for (const side of sides) {
+      this.part(
+        'fang',
+        accent,
+        torso,
+        side * 0.11,
+        -0.063,
+        -0.238 - 0.041 * side,
+        0.153,
+        runner ? 0.514 : 0.338,
+        0.08,
+        -2.07 + s * 0.16,
+        side * 0.24,
+      );
+      this.part(
+        'cloth',
+        hide,
+        torso,
+        side * width * 0.384,
+        0.423,
+        -0.028,
+        heavy ? 0.412 : 0.251,
+        heavy ? 0.393 : 0.247,
+        heavy ? 0.413 : 0.284,
+      );
+      const shoulder = this.joint.set(side * width * 0.403, 0.411, 0.01);
+      const elbow = this.bend.set(
+        side * (heavy ? 0.558 : 0.397),
+        (attack ? 0.298 : 0.131) - 0.102 * swing * side,
+        0.157 - side * swing * (runner ? 0.303 : 0.174),
+      );
+      const wrist = this.end.set(
+        side * (attack ? 0.39 : 0.337),
+        (attack ? 0.352 : 0.071) - 0.194 * swing * side,
+        elbow.z + 0.314 + (attack ? 0.145 : 0),
+      );
+      const arm = heavy ? 0.259 : 0.149;
+      this.bone('shaft', hide, torso, elbow, shoulder, arm * 1.19, -0.115, 1.044);
+      this.bone('shaft', heavy ? 0x332f50 : 0x9e727b, torso, elbow, wrist, arm, -0.071, 1.055);
+      this.bone('shaft', heavy ? accent : 0x65364a, torso, elbow, wrist, arm * 1.198, 0.677, 0.947);
+      this.part(
+        'cloth',
+        heavy ? ink : 0x5f3448,
+        torso,
+        wrist.x,
+        wrist.y,
+        wrist.z,
+        arm * 1.4,
+        arm * 1.31,
+        arm * 1.47,
+      );
+      if (heavy || charging) {
+        this.part(
+          'cloth',
+          0x333248,
+          torso,
+          side * width * 0.421,
+          0.503,
+          -0.041,
+          0.438,
+          0.361,
+          0.472,
+        );
+        this.part(
+          'plate',
+          accent,
+          torso,
+          side * width * 0.421,
+          0.669,
+          -0.035,
+          0.196,
+          0.056,
+          0.273,
+          0.051,
+          side * -0.118,
+        );
+        this.part(
+          'plate',
+          ink,
+          torso,
+          side * width * 0.421,
+          0.702,
+          -0.022,
+          0.061,
+          0.026,
+          0.156,
+          0.051,
+          side * -0.118,
+        );
+        this.bone('shaft', slate, torso, elbow, wrist, arm * 1.405, 0.05, 0.677);
+        this.bone('shaft', 0xa7a4b0, torso, elbow, wrist, arm * 1.477, 0.35, 0.464);
+      }
+      if (spitter) {
+        this.part('cloth', 0x16294a, torso, side * 0.193, 0.385, -0.197, 0.347, 0.421, 0.36);
+        this.part(
+          'light',
+          0xa2ee4d,
+          torso,
+          side * 0.207,
+          0.466,
+          -0.284,
+          0.247 + 0.112 * wind,
+          0.319 + 0.121 * wind,
+          0.276 + 0.148 * wind,
+        );
+      }
+    }
+
+    if (heavy) {
+      this.part('plate', ink, torso, 0, 0.354, -0.259, 0.422, 0.41, 0.087);
+      for (let i = 0; i < 3; ++i) {
+        this.part('plate', accent, torso, 0, 0.25 + i * 0.109, -0.308, 0.272, 0.048, 0.043);
+      }
+    }
+    if (boss) this.regalia(map, e, torso, time, wind);
+
+    const head = this.frame(
+      this.head,
+      torso,
+      0,
+      0.593,
+      0.111,
+      swing * 0.077,
+      -lean - 0.245,
+      0.073 * s,
+    );
+    this.part('cloth', ink, head, 0, 0.022, -0.072, 0.492, 0.487, 0.436);
+    this.part('cloth', 0xf1ddd3, head, 0, 0.018, 0.088, 0.453, 0.489, 0.374);
+    this.part('cloth', 0xd1b4b2, head, 0, -0.113, 0.099, 0.313, 0.303, 0.281);
+    this.part('plate', accent, head, 0, 0.193, 0.187, 0.041, 0.146, 0.051, -0.586);
+    this.part('plate', ink, head, 0, -0.114, 0.236, 0.132, 0.064, 0.025);
+    // Glow from the deep sockets shows above the brow as well as in front.
+    for (const side of sides) {
+      this.part(
+        'cloth',
+        0x45142e,
+        head,
+        side * 0.101,
+        0.057,
+        0.232,
+        0.172,
+        0.126,
+        0.105,
+        0,
+        side * 0.44,
+      );
+      this.part(
+        'light',
+        attack ? 0xfff2a7 : eyes,
+        head,
+        side * 0.103,
+        0.057,
+        0.262,
+        0.139,
+        0.074,
+        0.091,
+        0,
+        side * 0.42,
+      );
+      if (!compact)
+        this.part('light', 0xffdfb4, head, side * 0.102, 0.061, 0.308, 0.053, 0.059, 0.027);
+      this.part(
+        'plate',
+        0xccb5b4,
+        head,
+        side * 0.099,
+        0.113,
+        0.239,
+        0.179,
+        0.049,
+        0.061,
+        0,
+        side * 0.41,
+      );
+      if (!compact)
+        this.part('plate', pearl, head, side * 0.027, -0.108, 0.252, 0.019, 0.042, 0.017);
+      if (runner || charging) {
+        this.part(
+          'fang',
+          charging ? 0xffc477 : accent,
+          head,
+          side * 0.176,
+          0.149,
+          charging ? 0.19 : -0.137,
+          0.105,
+          charging ? 0.433 : 0.289,
+          0.148,
+          charging ? 1.318 : -1.052,
+          -side * 0.38,
+        );
+      }
+      if (spitter) this.part('light', eyes, head, side * 0.075, -0.11, 0.235, 0.091, 0.117, 0.091);
+    }
+    if (district && (kind === 'walker' || kind === 'brute' || runner))
+      headdress(this, head, district, s);
+    this.part(
+      'light',
+      attack ? 0xffdb5f : ember,
+      head,
+      0,
+      0.204,
+      -0.019,
+      0.058,
+      0.125,
+      0.253,
+      0.25,
+    );
+  }
+}
+
+const identity = new Matrix4();
+
+export function createActors(scene: Scene): (state: State, still?: boolean, view?: View) => void {
+  const cast = new Cast();
+  scene.add(...cast.meshes);
+  return ({ player, enemies, time, cues, map }, still = false, view) => {
+    for (const mesh of cast.meshes) mesh.count = 0;
+    cast.hero(
+      player,
+      time,
+      cues.some((cue) => cue.type === 'shot'),
+      still,
+    );
+    // Only pose visible enemies. Include tilted headroom and the widest
+    // boss appendage, so nothing pops at an edge during a charge.
+    const dense = enemies.length > 65;
+    for (const enemy of enemies) {
+      if (view) {
+        const p = view.project(enemy);
+        const margin = (enemy.kind === 'boss' ? 4.5 : 2.35) * view.scale;
+        if (
+          p.x < -margin ||
+          p.x > view.width + margin ||
+          p.y < -margin ||
+          p.y > view.height + margin
+        )
+          continue;
+      }
+      const distant = (enemy.x - player.x) ** 2 + (enemy.y - player.y) ** 2 > 25;
+      cast.infected(enemy, time, map, dense && distant && enemy.kind !== 'boss');
+    }
+    for (const mesh of cast.meshes) mesh.upload();
+  };
+}

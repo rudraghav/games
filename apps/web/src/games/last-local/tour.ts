@@ -1,0 +1,46 @@
+import { maps } from './maps';
+import { bossFor } from './bosses';
+import { createArena } from './simulation';
+import { choose, decision } from './survival';
+import type { Mod, SimState } from './sim-model';
+
+export const tourStops = 3;
+export const newMaps = maps.slice(maps.findIndex((a) => a.id === 'charminar'));
+
+// Start anywhere and visit two of the new arenas. Avoid repeating bosses.
+export function itinerary(origin: string) {
+  const first = maps.find((a) => a.id === origin) ?? newMaps[0];
+  const route = [first];
+  const offset = newMaps.includes(first) ? newMaps.indexOf(first) + 1 : maps.indexOf(first);
+  for (let i = 0; i < newMaps.length && route.length < tourStops; i++) {
+    const a = newMaps[(i + offset) % newMaps.length];
+    if (route.every((b) => bossFor(a).name !== bossFor(b).name && a.location !== b.location)) route.push(a);
+  }
+  return route;
+}
+
+// Keep the state reference held by the paused playfield. Only run-wide
+// progress crosses the border. Each arena has its own clock, shop and power.
+export function resolveChoice(s: SimState, choice: Mod | 'continue' | 'leave') {
+  const trip = s.tour;
+  if (!trip || choice !== 'continue') return choose(s, choice);
+  if (decision(s)?.kind !== 'exit' || trip.stage >= tourStops) return false;
+  const next = itinerary(trip.origin)[trip.stage];
+  const slot = s.forging ?? s.player.primary;
+  if (!slot || !next || !choose(s, choice)) return false;
+  const arrived = createArena(next, slot.gun, s.seed, s.swarm, s.siege);
+  arrived.tour = { origin: trip.origin, stage: trip.stage + 1, elapsed: trip.elapsed + s.time };
+  arrived.wave = s.wave;
+  arrived.intermission = 3.5;
+  arrived.special.spent = arrived.kills = s.kills;
+  arrived.run = { ...s.run, streak: 0, lastKillAt: -10 };
+  const p = arrived.player;
+  p.hp = p.maxHp = 100 + (s.run.mods.includes('armor') ? 35 : 0);
+  p.scrap = s.player.scrap;
+  p.dashPeriod = s.player.dashPeriod;
+  // Boss clearance completes an outstanding, paid forge order.
+  if (s.forging) arrived.run.forged++;
+  p.primary!.upgraded = slot.upgraded || !!s.forging;
+  Object.assign(s, arrived);
+  return true;
+}

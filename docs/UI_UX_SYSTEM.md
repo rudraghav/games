@@ -1,5 +1,7 @@
 # Games design system
 
+Last Local uses the shared catalogue tile and search controls. Its full-screen solo route loads its own game visuals on entry. The header arrow returns to the library.
+
 On Roulette and Slots, the wheel or payline shows the saved server result. Editing a stake or bet updates its preview. Spin commits the wager and locks the controls until the result arrives. Reduced motion keeps the same outcome and receipt. Wager controls have at least a 44px touch target on a 320px phone.
 
 Read-only board cells use named semantic elements, not labels on generic empty

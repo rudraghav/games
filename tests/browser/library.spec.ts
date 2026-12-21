@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import catalogue from '../../packages/api-client/src/generated/catalog.json' with { type: 'json' };
+import { homeGameCount } from './home-catalogue';
 import { openGameSetup, requestAs, roomAs } from './helpers';
 
 test('catalogue ranks fit their poster and browser icons load', async ({ page }) => {
@@ -46,8 +46,8 @@ test('catalogue search, category and group size work with keyboard and reduced m
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const tiles = page.getByRole('link', { name: /^Open / });
-  await expect(tiles).toHaveCount(catalogue.length);
-  await expect(page.getByText(`${catalogue.length} games`, { exact: true })).toBeVisible();
+  await expect(tiles).toHaveCount(homeGameCount);
+  await expect(page.getByText(`${homeGameCount} games`, { exact: true })).toBeVisible();
   // Tiles carry a name and one line now; the house-deck note is on the game's own page.
   await expect(
     page
@@ -65,7 +65,7 @@ test('catalogue search, category and group size work with keyboard and reduced m
   await expect(page.getByRole('heading', { name: 'No games found' })).toBeVisible();
   await page.getByRole('button', { name: 'Show all games' }).focus();
   await page.keyboard.press('Enter');
-  await expect(tiles).toHaveCount(catalogue.length);
+  await expect(tiles).toHaveCount(homeGameCount);
   await page.goto('/games/deal-no-mercy');
   await expect(page.getByText(/Games house deck/).first()).toBeVisible();
   await expect

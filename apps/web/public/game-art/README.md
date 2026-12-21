@@ -1,5 +1,7 @@
 # Games-owned illustrated pieces
 
+The original Last Local cover shows a survivor in front of Charminar. The 640 × 360 WebP loads on the home page. Full paintings and game textures load only on the game route.
+
 Created with the built-in ImageGen tool on 1 November 2026. Existing art masters
 are preserved. Matching WebP files are delivery derivatives, not alternate art.
 Original generation files remain in Codex's generated-image directory.

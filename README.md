@@ -1,13 +1,11 @@
 # Games
 
-Games is a private game-night web app: sign in as a guest or with Google, open an
-invite-only room, share its code and play one of **38 games** with friends, or
-against rule-based bots (no AI API) in the 34 games that support them. The
+The Games library has **39 entries**, including [Last Local](docs/LAST_LOCAL.md), a browser-only solo shooter. For multiplayer games, sign in as a guest or with Google and share a private room code. All 34 multiplayer games support rule-based bots. The
 catalogue covers card games (Uno, Rummy, Teen Patti, 29, Monopoly Deal, Shithead),
 casino tables, board games (Four in a Row, Reversi, Azul, Gem Market), party and
 icebreaker games, Quiz night and Housie for up to 20 seats with a big-screen host
 view, a Secret Santa draw, and solo Pop Tarot with Gemini readings. The server owns
-every outcome and never shows a client another player's cards. Built with Next.js,
+every official outcome and never shows a client another player's cards. Built with Next.js,
 TypeScript, Tailwind, FastAPI, Postgres (Supabase) and Vercel; production is early
 access at <https://games-seven-black.vercel.app>.
 

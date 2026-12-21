@@ -1,0 +1,162 @@
+// All positions on the ground use x -> world X, y -> world Z. Rects are centred.
+// Time is measured in seconds and headings in radians from +X towards +Z.
+export type Point = { x: number; y: number };
+export type Rect = Point & { w: number; h: number };
+export type Block = Rect & { prop: 0 | 1 | 2 };
+export type Hazard = Rect & {
+  kind: 'shock' | 'burn' | 'frost' | 'push' | 'heal' | 'haste' | 'blast' | 'slow' | 'lure' | 'fog';
+  period: number;
+  duration: number;
+  offset: number;
+};
+export type Arena = {
+  id: string;
+  name: string;
+  location: string;
+  description: string;
+  accent: string;
+  floor: string;
+  trim: string;
+  blocks: Block[];
+  spawn: Point;
+  portals: Point[];
+  press: Point;
+  shop: Point;
+  gate: Rect;
+  eventName: string;
+  eventHint: string;
+  hazards: Hazard[];
+  perk: string;
+  perkKind: 'speed' | 'health' | 'reload' | 'damage';
+};
+export type Effect =
+  | 'plain'
+  | 'pierce'
+  | 'chain'
+  | 'burn'
+  | 'frost'
+  | 'splash'
+  | 'shove'
+  | 'split'
+  | 'seek'
+  | 'bounce'
+  | 'drain'
+  | 'vortex'
+  | 'burst';
+export type Gun = {
+  id: string;
+  name: string;
+  family: string;
+  color: string;
+  damage: number;
+  rate: number;
+  speed: number;
+  range: number;
+  mag: number;
+  reserve: number;
+  reload: number;
+  pellets: number;
+  spread: number;
+  effect: Effect;
+  evo: string;
+  evoEffect: Effect;
+  description: string;
+  upgrade: string;
+};
+export type Body = Point & {
+  id: number;
+  vx: number;
+  vy: number;
+  angle: number;
+  radius: number;
+  hp: number;
+  maxHp: number;
+  hit: number; // seconds left in hit flash
+};
+export type EnemyKind = 'walker' | 'runner' | 'brute' | 'charger' | 'spitter' | 'boss';
+export type Enemy = Body & {
+  kind: EnemyKind;
+  windup: number;
+  frozen: number;
+  burn: number;
+};
+export type Slot = { gun: Gun; upgraded: boolean; ammo: number; reserve: number };
+export type Player = Body & {
+  dashTime: number;
+  dashPeriod: number;
+  dashCooldown: number;
+  dashAngle: number;
+  primary: Slot | null;
+  backup: Slot;
+  sidearm: boolean;
+  cooldown: number;
+  reload: number;
+  scrap: number;
+  perk: boolean;
+  invulnerable: number;
+};
+export type Pickup = Point & {
+  id: number;
+  kind: 'ammo' | 'health' | 'gun' | 'shield' | 'scrap';
+  gun?: Gun;
+  ttl: number;
+};
+export type Shot = Point & {
+  vx: number;
+  vy: number;
+  color: string;
+  hostile: boolean;
+  effect: Effect;
+};
+export type Cue = Point & {
+  type:
+    | 'dash'
+    | 'mod'
+    | 'extract'
+    | 'shot'
+    | 'hit'
+    | 'kill'
+    | 'blast'
+    | 'pickup'
+    | 'link'
+    | 'wave'
+    | 'hurt'
+    | 'reload'
+    | 'upgrade'
+    | 'buy'
+    | 'message'
+    | 'over';
+  to?: Point;
+  color?: string;
+  text?: string;
+};
+export type Input = {
+  special?: boolean;
+  dash?: boolean;
+  assist?: boolean;
+  mx: number;
+  my: number;
+  ax: number;
+  ay: number;
+  fire: boolean;
+  interact: boolean;
+  swap: boolean;
+  reload: boolean;
+};
+export type State = {
+  map: Arena;
+  player: Player;
+  enemies: Enemy[];
+  shots: Shot[];
+  pickups: Pickup[];
+  time: number;
+  wave: number;
+  kills: number;
+  remaining: number;
+  intermission: number;
+  over: boolean;
+  gateOpen: boolean;
+  forging: Slot | null;
+  forgeTime: number;
+  cues: Cue[];
+};

@@ -8,12 +8,12 @@ import {
   openRoomOptions,
   roomTool,
 } from './helpers';
-import gameCatalogue from '../../packages/api-client/src/generated/catalog.json' with { type: 'json' };
+import { homeGameCount } from './home-catalogue';
 
 test('the complete catalogue and every table scenario fit the viewport', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Choose a game', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: /^Open / })).toHaveCount(gameCatalogue.length);
+  await expect(page.getByRole('link', { name: /^Open / })).toHaveCount(homeGameCount);
   await expect(page.getByRole('link', { name: 'Open Pop Tarot' })).toBeVisible();
   for (const selector of ['.game-art--board', '.game-art--words']) {
     expect(

@@ -1,6 +1,6 @@
 # Games library
 
-The catalogue has 30 multiplayer games plus Pop Tarot, Roulette and Slots for solo play, and Secret Santa, a solo organiser table. The owner authorized
+The home catalogue has 39 entries. It combines 34 multiplayer games, Pop Tarot, Roulette, Slots and the Secret Santa organiser with [Last Local](LAST_LOCAL.md), a single-player shooter. The 38 server entries use the generated registry. Last Local runs entirely in the browser. The owner authorized
 main/production and the expanded acceptance run on 1 November 2026.
 Additions reuse private rooms, profiles, action retries, chat,
 presence, results and rematches, with independent rules engines and renderers.

@@ -52,10 +52,13 @@ room membership, invitations and progress are read with the passive client.
 Inactive tab panels stay mounted, so the search text and the chosen occasion
 survive a visit to Your games.
 
-GameTile and ChoiceGroup are shared UI primitives; GameArt composes the same
-card and board vocabulary as the tables. Metadata comes from the generated
-backend catalogue. Controls keep 44px targets, visible focus, selected states,
-an announced count and a recovery action for zero results.
+GameTile and ChoiceGroup are shared UI primitives. GameArt composes the same
+card and board vocabulary as the tables. For this grid only, `home-games.ts`
+combines the generated backend catalogue with Last Local. Its tile opens
+`/games/last-local` directly from All or Solo. It stays out of room setup,
+bot play, session history and the 3D lounge. Controls keep 44px targets,
+visible focus, selected states, an announced count and a recovery action for
+zero results.
 
 Game entry lives in `features/game-entry`; `shared/game-paths` owns canonical
 game, session and archive links. More > Create room keeps the full setup
@@ -142,8 +145,8 @@ card's plum Start reading. The footer is unchanged.
 
 ### After choosing a game
 
-Each game's page (`features/game-entry`) asks how to play under the title.
-All 30 multiplayer games offer friends and bot play. Friends comes first by
+Each server game's page (`features/game-entry`) asks how to play under the title.
+All 34 multiplayer games offer friends and bot play. Friends comes first by
 default. The Quick with bots filter opens the page with `?mode=bots` and puts
 bot play first. `Play with bots` opens a count picker for a variable-size game.
 For a two-player game, `Play with 1 bot` starts the match. A quieter
@@ -188,9 +191,9 @@ Pop Tarot is the product's featured game (`FEATURED_GAME` in
 
 - **Where**: only in the default view, which is the `All` occasion with an
   empty search box. It is the first item of the grid and spans its full width.
-  The other 29 games follow in discovery order: The Gang, Shithead, Sea Salt &
-  Paper, boop. and so on. Pop Tarot is not listed a second time, so the default
-  view still shows each of the 30 games exactly once.
+  The other 38 games follow in discovery order, starting with The Gang,
+  Shithead, Sea Salt & Paper, boop. and Last Local. The default home view
+  shows each of the 39 games exactly once.
 - **What**: the shared `GameTile` with `variant="featured"`: Tarot's cover on
   one side; a small "Featured" label (sentence case, no tracking), the name, one line ("Choose three cards
   for a personal reading"), the same quiet meta line as every tile ("Solo ·

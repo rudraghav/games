@@ -1,0 +1,138 @@
+import type { Point, Rect } from './types';
+
+export const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
+export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+export const inside = (p: Point, r: Rect, margin = 0) =>
+  Math.abs(p.x - r.x) < r.w / 2 + margin && Math.abs(p.y - r.y) < r.h / 2 + margin;
+
+// Feet use a small, common footprint. A giant can follow a walker through a narrow
+// alley. Weapon hit boxes use the separate, larger visible radius of its torso.
+const FOOT = 0.42;
+const EPS = 1e-6;
+export function move(p: Point, dx: number, dy: number, walls: Rect[]) {
+  // Axis sliding, resolving even very thin barricades by testing the leading edge.
+  const ox = p.x,
+    oy = p.y;
+  p.x = clamp(ox + dx, FOOT, 40 - FOOT);
+  for (const w of walls) {
+    if (Math.abs(oy - w.y) >= w.h / 2 + FOOT - EPS) continue;
+    const l = w.x - w.w / 2 - FOOT,
+      r = w.x + w.w / 2 + FOOT;
+    if (ox <= l + EPS && p.x > l) p.x = l;
+    if (ox >= r - EPS && p.x < r) p.x = r;
+  }
+  p.y = clamp(oy + dy, FOOT, 30 - FOOT);
+  for (const w of walls) {
+    if (Math.abs(p.x - w.x) >= w.w / 2 + FOOT - EPS) continue;
+    const t = w.y - w.h / 2 - FOOT,
+      b = w.y + w.h / 2 + FOOT;
+    if (oy <= t + EPS && p.y > t) p.y = t;
+    if (oy >= b - EPS && p.y < b) p.y = b;
+  }
+}
+
+// Segment against expanded rectangle. First contact along p + t * (dx, dy).
+// Negative means the vertical (Y) component reflects. Infinity means a miss.
+export function crossing(p: Point, dx: number, dy: number, wall: Rect, pad = 0): number {
+  const x = p.x - wall.x,
+    y = p.y - wall.y,
+    w = wall.w * 0.5 + pad,
+    h = wall.h * 0.5 + pad;
+  if (Math.abs(x) > w + Math.abs(dx) || Math.abs(y) > h + Math.abs(dy)) return Infinity;
+  let tx = -Infinity,
+    ux = Infinity,
+    ty = -Infinity,
+    uy = Infinity;
+  if (Math.abs(dx) > EPS) {
+    const side = dx > 0 ? w : -w;
+    tx = (-side - x) / dx;
+    ux = (side - x) / dx;
+  } else if (Math.abs(x) > w) return Infinity;
+  if (Math.abs(dy) > EPS) {
+    const side = dy > 0 ? h : -h;
+    ty = (-side - y) / dy;
+    uy = (side - y) / dy;
+  } else if (Math.abs(y) > h) return Infinity;
+  const t = Math.max(0, tx, ty);
+  if (t > 1 || t > Math.min(ux, uy)) return Infinity;
+  return tx >= ty ? t : -t;
+}
+export function clear(a: Point, b: Point, walls: Rect[], pad = 0) {
+  for (const wall of walls)
+    if (crossing(a, b.x - a.x, b.y - a.y, wall, pad) !== Infinity) return false;
+  return true;
+}
+
+type Corner = Point & { edges: { i: number; dist: number }[]; cost: number; closed: boolean };
+export type Navigation = { walls: Rect[]; corners: Corner[]; target: Point };
+
+// For the small hand-built courses a visibility graph fits on a few dozen corners.
+// Build one at start and once when the paid shortcut opens. The horde shares it.
+export function buildNav(walls: Rect[]): Navigation {
+  const corners: Corner[] = [];
+  for (const w of walls)
+    for (const sx of [-1, 1])
+      for (const sy of [-1, 1]) {
+        const p: Corner = {
+          x: w.x + sx * (w.w / 2 + FOOT + 0.07),
+          y: w.y + sy * (w.h / 2 + FOOT + 0.07),
+          edges: [],
+          cost: Infinity,
+          closed: false,
+        };
+        if (
+          p.x < FOOT ||
+          p.y < FOOT ||
+          p.x > 40 - FOOT ||
+          p.y > 30 - FOOT ||
+          walls.some((v) => inside(p, v, FOOT))
+        )
+          continue;
+        for (let i = 0; i < corners.length; i++) {
+          const q = corners[i];
+          if (clear(p, q, walls, FOOT - EPS)) {
+            const dist = distance(p, q);
+            p.edges.push({ i, dist });
+            q.edges.push({ i: corners.length, dist });
+          }
+        }
+        corners.push(p);
+      }
+  return { walls, corners, target: { x: -10, y: -10 } };
+}
+
+export function pointNav(nav: Navigation, goal: Point, exact = false) {
+  if (nav.target.x === goal.x && nav.target.y === goal.y) return;
+  if (!exact && distance(nav.target, goal) < 0.14) return;
+  const { corners, walls } = nav;
+  nav.target = { x: goal.x, y: goal.y };
+  for (const p of corners) {
+    p.closed = false;
+    p.cost = clear(p, goal, walls, FOOT - EPS) ? distance(p, goal) : Infinity;
+  }
+  for (let i = 0; i < corners.length; i++) {
+    let nearest: Corner | undefined;
+    for (const q of corners) if (!q.closed && q.cost < (nearest?.cost ?? Infinity)) nearest = q;
+    if (!nearest) return;
+    nearest.closed = true;
+    for (const e of nearest.edges) {
+      const end = corners[e.i];
+      end.cost = Math.min(end.cost, nearest.cost + e.dist);
+    }
+  }
+}
+
+export function steer(nav: Navigation, p: Point, goal: Point): Point {
+  if (clear(p, goal, nav.walls, FOOT - EPS)) return goal;
+  let via = goal,
+    cost = Infinity;
+  for (const v of nav.corners) {
+    if (v.cost >= cost) continue;
+    const d = distance(p, v);
+    if (d > 0.025 && d + v.cost < cost && clear(p, v, nav.walls, FOOT - EPS)) {
+      via = v;
+      cost = d + v.cost;
+    }
+  }
+  return via;
+}

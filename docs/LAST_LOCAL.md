@@ -1,0 +1,74 @@
+# Last Local
+
+Last Local is an unranked web practice game. A player picks a destination and a primary gun, fights waves of enemies, and risks a six-second stretch with just a pistol to transform that gun. Clear a boss round to extract or stay for another five. Defeat also ends the run. The next run starts with a fresh economy.
+
+## Arcade and Modern
+
+Both editions share maps, upgrades, extraction and controls. The edition buttons set an initial pace, which the player can change before starting. The new Arcade renderer uses original low-resolution tiles and character sprites with a separate high-resolution interface. Modern uses Three.js and includes animated scenery, local costumes and lighting that responds to map events. Light graphics is the fallback for Modern.
+
+| | Classic | Swarm | Siege |
+| --- | --- | --- | --- |
+| Initial build | Modern 3D | Arcade 2D | Siege in Arcade 2D |
+| Enemies present at the start | 4 | 42 | 76 |
+| Total enemies in round one | 9 | 72 | 144 |
+| Maximum simultaneous enemies | 65 | 125 | 125 |
+| Ordinary kill payout | 10 scrap | 2 scrap | 1 scrap |
+| Local power charge | 8 kills | 22 kills | 22 kills |
+| Bosses every five rounds | 1 | 1 | 2 |
+| Enemies over 15 rounds, excluding forge guests | 555 | 2,872 | 4,316 |
+
+## World Tour
+
+Pick any destination as the start of a three-stop run. Night Bazaar in Hyderabad leads to Bangkok’s Floating Market and the Neon Strip in Las Vegas. Each stop lasts five rounds and has a different boss. Extract early or travel with your primary, scrap, forged weapon and chosen upgrades. Travel restores health and ammo, completes paid forge work and resets the shop, power meter and hazards. Clear round 15 to finish. Each five-round clear is marked in **All maps** on this device. Turn off World Tour for endless single-map play.
+
+**Siege** sends a different formation each round. It starts with a flanking rush and builds to four rotating charge lanes in round 14. In the last fight, the attack splits from one column into two groups with a faster escort. Each boss wave brings two staggered arrivals. A full five-round opening has 1,000 enemies before forge guests. Single-map runs repeat the 15 formations.
+
+The [playbook](../apps/web/src/games/last-local/PLAYBOOK.md) lists all 28 powers. Each one has its own use. For example, Dubai freezes enemies in a cone, London sends incoming fire back at the horde and Jaipur converts hits to health. Swarm changes spawn timing, crowd separation, enemy health, bullet carry-through, reloads, loot and ammo pickup range. The first five Swarm waves total 580 enemies before forge guests.
+
+Blood sprays and fading floor marks are optional. Casing and location debris remain visible when blood is off. Each destination has a looping synthesized soundscape. Arcade adds lower-resolution transients, ricochet and shell accents to the gun mix. Both editions use a bounded pool of combat sounds.
+
+## Combat and progression
+
+- **Keep moving while firing.** Dodge with Shift, right-click or the touch button. A quick lift and return on the movement stick also works. The dodge travels up to 3.15 world units over 0.18 seconds and protects for 0.24 seconds. Touch assistance works only while firing, within about seven degrees and with a clear line of sight.
+- **Pick a build.** Each set of five rounds offers upgrades after the second and fourth clear until all nine have been collected. Time stops for the choice. Try Quickstep and Cold snap to control the crowd or Plate carrier and Second wind for survival. The shop perk and weapon forge are separate.
+- **Learn a boss.** Each destination has one of five boss types. They share 13 named attacks between them and change their sequence at half health. Markers show the locked direction. The pause screen gives a hint and shows the map.
+- **Choose an ending.** Extract after each boss round or keep your equipment and continue. The report shows time, kills, best streak, hits, bosses, forged weapons and upgrades. A retry resets the run.
+- **Read the arena.** Shots, reload timing, hit feedback and warning lines sit above the scenery. Pickup art fades around enemies. The new sound bank distinguishes guns, destination events and boss attacks. The portable game starts sound on the first play gesture unless muted.
+
+## First run
+
+Open the standalone HTML in a desktop browser, or use the Games development route `/games/last-local`. Pick **Indian Wedding** and **First Light**. Move east while firing west. During the dhol beat, cross the dance floor to move and fire faster. Save the first 200 scrap, deposit your rifle at the gold forge and survive the extra runners. Return to collect Sun Lance and line up a piercing shot. Dodge across Headliner’s fans on round 5, then choose **Extract** to finish.
+
+The [playbook](../apps/web/src/games/last-local/PLAYBOOK.md) gives a complete opening route and 28 gun and map pairings. The [atlas](../apps/web/src/games/last-local/MAPS.md) covers shortcuts and events. The [armory](../apps/web/src/games/last-local/WEAPONS.md) explains the twelve families.
+
+## Product boundary
+
+This practice build is a separate entry in the Games codebase. It has no dependency on a room, auth token, leaderboard or database. It cannot award XP, update a profile or submit a result. The home library lists Last Local once in All and Solo. Only a small cover and search metadata load with the catalogue. The game loads on demand at `/games/last-local` and the menu arrow returns to Games. The server registry for rooms stays unchanged. The offline HTML is a separate portable artifact.
+
+Three.js handles local rendering, with TypeScript for fixed-step combat. The overhead camera allows depth, animated characters and lighting while keeping aim and movement on the same plane. Existing Games already uses this stack. The browser does the work without a streamed GPU session. A static scene can also be flattened into a 2D canvas. Blender is an option for future authored models. This build uses code-defined meshes and poses. Keep Unreal as a later decision if a separate native game becomes the priority.
+
+## Art direction
+
+The destination paintings and in-play 3D scenes are separate. Play uses original stylised low-poly landmarks and rigged enemies. The dark selection paintings express the intended mood. They do not predict the final fidelity of the models.
+
+| Treatment | What changes in play | Start here |
+| --- | --- | --- |
+| Ember | Warm directional light, wine shadows and drifting cinders | Indian Wedding, Colosseum |
+| Ink wash | Low colour, hard contrast and hatched shadows | Eiffel Tower, Big Ben |
+| Rain noir | Cool wet light, angled rain and quieter signs | Dubai Mall, Monsoon Market |
+| After hours | Violet fill and subdued scan lines | Anime Street, Full Moon Party |
+| Night mist | Green-grey light and fog crossing the edges | Bali Island, Northern Lights |
+
+**By map** is the default. The settings switch applies any one treatment across the entire collection for comparison. The text and pickup layer stays separate. Reduced motion removes weather particles, floor animation and the hit tint. The high-contrast player pip, attack warnings and ammunition remain visible.
+
+Visual references reviewed include [No Rest for the Wicked](https://store.steampowered.com/app/1371980/No_Rest_for_the_Wicked/) for pools of light, [Kill Knight](https://store.steampowered.com/app/2694420/KILL_KNIGHT/) for readable threats on a dark floor and [Halls of Torment](https://store.steampowered.com/app/2218750/) for old-school horde readability. [Hades II](https://www.supergiantgames.com/blog/hades-ii-wins-best-action-game/) is a useful benchmark for silhouettes and combat clarity. These are selected visual references. No external level, texture, enemy or weapon asset is included.
+
+## Release sequence
+
+1. **Solo feel.** Try the first run with five new players on mouse and on two thumbs. Look for four who strafe and aim independently within a minute, and three who voluntarily restart. Record missed pickups and the moments enemies disappear behind props. These are targets.
+2. **Visual test.** Run the same weapons and map in two looks. Check the operator, brutes, projectiles and event boundaries at phone size in normal light. Tune contrast before adding more detail. Measure a ten-minute session on iPhone Safari, a midrange Android phone and a laptop. Aim for 60 fps around 50 enemies, with a usable 30 fps fallback. Repeat under Swarm and Siege load at 125 visible enemies.
+3. **Release candidate.** Check the complete production build, route budgets, browser journeys, real audio, orientation changes, WebGL context loss and resuming from the background. Keep unrelated Games entry points free of the art and game bundle. A mobile wrapper is still an option once those measurements exist.
+4. **Online competitive entry.** Follow the [new game checklist](process/add-a-game.md) before listing. Register modes, tutorial and history. Use a server-owned real-time simulation for hits, spawn decisions, drops, purchases and results. Validate generated contracts at the client boundary. Persist outcomes exactly once. No offline score import.
+5. **Two players.** Reuse Games accounts and invitations. Exchange sequenced input over a dedicated session connection with client prediction and reconciliation. Use a shared wave budget, labelled ownership of forged guns and a timed revive. Test contested pickups, duplicate commands, disconnects, a rejoin during forging and a one-human match with a bounded companion restricted to its own authorized view.
+
+See the [module guide](../apps/web/src/games/last-local/README.md) for implementation and verification.

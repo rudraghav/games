@@ -1,3 +1,7 @@
+## 22 December 2026 · Last Local in Games
+
+The owner requested two production releases, then a further reference-led improvement pass. First, make the complete solo game discoverable and playable from All and Solo without affecting parties. Then add combat variety and progression. Check the lounge source, access and voice configuration against the current release before and after promotion. Keep generated covers and independent game source. Temporary logs, tools, local test builds and caches under .vercel/llship are disposable after verification. Do not change another operator's checkout, process or production settings.
+
 ## 2026-12-11 — Browser test: the Bluff salon test presses Continue after a called bluff
 
 - Owner claude-0df05415-71ad-41b1-83f8-ce40ca8ecb4d, task bluff-salon-test-20261211, at the owner's word ("Yes, fix it"). **Committed at the owner's word ("Commit the working tree changes"); not pushed.** It fixes the one failure in release 12's phone suite (`docs/evidence/houseparty12-release-2026-12-11/README.md`).

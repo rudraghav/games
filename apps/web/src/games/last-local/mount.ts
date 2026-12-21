@@ -1,0 +1,440 @@
+import { powerFor, cost } from './special';
+import { radar } from './radar';
+import { itinerary, newMaps } from './tour';
+import { maps } from './maps';
+import { guns } from './weapons';
+import { gunArt } from './weapon-art';
+import { soundBank } from './audio';
+import { grade, treatments } from './direction';
+import { playfield, type Preferences } from './run';
+import type { SimState, Mod } from './sim-model';
+import { decision } from './survival';
+import { runMenu } from './run-menu';
+import { bossFor } from './bosses';
+import icons from './icons.json';
+import atlas from './atlas.json';
+
+type HostAudio = { soundsOn(): boolean; setSounds(value: boolean): void };
+type Sheet = 'maps' | 'armory' | 'guide' | 'settings' | 'pause';
+type Icon = keyof typeof icons;
+const num = (n: number) => String(n).padStart(2, '0');
+const icon = (action: string, label: string, id: Icon) =>
+  `<button class="ll-icon" data-action="${action}" aria-label="${label}" title="${label}">${icons[id]}</button>`;
+const families = Array.from(new Set(guns.map((g) => g.family)));
+const styles: Preferences['style'][] = ['auto', 'ember', 'ink', 'rain', 'vhs', 'jade'];
+const filters = {
+  auto: 'none',
+  ember: 'sepia(.42) saturate(1.22)',
+  ink: 'grayscale(.91) contrast(1.22)',
+  rain: 'grayscale(.79) sepia(.28) hue-rotate(166deg) saturate(1.7)',
+  vhs: 'grayscale(.5) sepia(.35) hue-rotate(250deg) saturate(1.5)',
+  jade: 'grayscale(.7) sepia(.3) hue-rotate(105deg) saturate(1.4)',
+};
+const effect = { health: 'Max health', speed: 'Movement speed', damage: 'Damage', reload: 'Reload speed' };
+
+const poster = (i: number, cls: string, style: Preferences['style'] = 'auto') =>
+  `<img class="${cls}" style="filter:${filters[style]}" src="${atlas[i]}" alt="" draggable="false"/>`;
+
+// Static local content only. Never interpolate profile, network, or URL data into markup.
+export function mount(host: HTMLElement, shared?: HostAudio) {
+  const portable = host.dataset.edition;
+  const siege = portable === 'siege';
+  const arcade = portable === 'arcade' || siege;
+  const clears = new Set<string>();
+  const completionKey = 'games.last-local.practice.clears';
+  const prefs: Preferences = {
+    arcade,
+    swarm: arcade,
+    siege,
+    tour: siege,
+    blood: true,
+    style: 'auto',
+    still: matchMedia('(prefers-reduced-motion:reduce)').matches,
+    audio: shared?.soundsOn() ?? true,
+    light: false,
+    assist: true,
+  };
+  let index = siege ? maps.indexOf(newMaps[0]) : 0,
+    equipped = 0,
+    pick = 0,
+    family = 'All',
+    sheet: Sheet | undefined,
+    paused: SimState | undefined,
+    focusTarget: HTMLElement | null = null;
+  const key = portable ? 'games.last-local.practice.v3.' + portable : 'games.last-local.practice.v1';
+  try {
+    const stored = JSON.parse(localStorage.getItem(completionKey) ?? 'null');
+    if (Array.isArray(stored)) for (const a of maps) if (stored.includes(a.id)) clears.add(a.id);
+    const saved = JSON.parse(localStorage.getItem(key) ?? 'null');
+    if (saved) {
+      if (styles.includes(saved.style)) prefs.style = saved.style;
+      if (!portable && typeof saved.arcade === 'boolean') prefs.arcade = saved.arcade;
+      if ((!portable || saved.arcade === arcade) && typeof saved.swarm === 'boolean')
+        prefs.swarm = saved.swarm;
+      if (typeof saved.siege === 'boolean') prefs.siege = prefs.swarm && saved.siege;
+      if (typeof saved.tour === 'boolean') prefs.tour = saved.tour;
+      if (typeof saved.blood === 'boolean') prefs.blood = saved.blood;
+      if (typeof saved.assist === 'boolean') prefs.assist = saved.assist;
+      if (typeof saved.light === 'boolean') prefs.light = saved.light;
+      if (!shared) prefs.audio = saved.audio === true;
+      if (typeof saved.still === 'boolean') prefs.still = saved.still;
+      index = Math.max(
+        0,
+        maps.findIndex((m) => m.id === saved.map),
+      );
+      equipped = Math.max(
+        0,
+        guns.findIndex((g) => g.id === saved.gun),
+      );
+    }
+  } catch {
+    /* The game also runs with storage blocked. */
+  }
+  function save() {
+    try {
+      localStorage.setItem(key, JSON.stringify({ ...prefs, map: maps[index].id, gun: guns[equipped].id }));
+    } catch {
+      /* Keep choices in memory. */
+    }
+  }
+  const abort = new AbortController(),
+    opts = { signal: abort.signal },
+    bank = soundBank();
+  const app = document.createElement('div');
+  app.className = 'll';
+  app.innerHTML =
+    '<div class="ll-home"></div><div class="ll-field" aria-label="Solo survival" hidden></div><section class="ll-overlay" role="dialog" aria-modal="true" aria-labelledby="ll-heading" hidden></section>';
+  host.replaceChildren(app);
+  const get = (sel: string) => app.querySelector<HTMLElement>(sel)!;
+  const home = get('.ll-home'),
+    field = get('.ll-field'),
+    overlay = get('.ll-overlay');
+  const audio = () =>
+    icon('audio', prefs.audio ? 'Mute sound' : 'Enable sound', prefs.audio ? 'Volume2' : 'VolumeX');
+  const game = playfield(field, prefs, bank, (s) => {
+    if (decision(s)?.kind === 'exit' && !clears.has(s.map.id)) {
+      clears.add(s.map.id);
+      try {
+        localStorage.setItem(completionKey, JSON.stringify([...clears]));
+      } catch {
+        /* Session only. */
+      }
+    }
+    paused = s;
+    open('pause');
+  });
+  const mapButton = (i: number) =>
+    `<button class="ll-tile" data-map="${i}" aria-pressed="${index === i}">${poster(i, 'll-post')}<small>${num(i + 1)}${clears.has(maps[i].id) ? ' · Cleared' : newMaps.includes(maps[i]) ? ' · New' : ''}</small><b>${maps[i].name}</b></button>`;
+  const pace = () => (prefs.siege ? 'Siege' : prefs.swarm ? 'Swarm' : 'Classic');
+  function menu() {
+    const a = maps[index],
+      g = guns[equipped],
+      look = treatments[grade(a.id, prefs.style)];
+    const power = powerFor(a);
+    app.dataset.edition = prefs.arcade ? 'arcade' : 'modern';
+    home.innerHTML = `${poster(index, 'll-back', prefs.style)}
+    <header class="ll-head">
+     <div class="ll-logo">${portable ? icons.Crosshair : '<a class="ll-back-games" href="/#games" aria-label="Back to Games" title="Back to Games">' + icons.ArrowLeft + '</a>'}<strong>LAST <i>LOCAL</i></strong></div>
+     <div class="ll-modes" role="group" aria-label="Edition">
+        <button data-mode="modern" aria-pressed="${!prefs.arcade}">Modern 3D</button>
+        <button data-mode="arcade" aria-pressed="${prefs.arcade}">Arcade 2D</button>
+        <button data-action="pace" title="Switch horde size" aria-label="Horde size, ${pace()}. Switch to ${prefs.siege ? 'Classic' : prefs.swarm ? 'Siege' : 'Swarm'}">${icons.Skull}${pace()}${icons.Repeat2}</button>
+     </div>
+     <nav><button data-action="guide" aria-label="How to play">${icons.CircleHelp}<span>How to play</span></button>${audio()}${icon('settings', 'Visual settings', 'Settings2')}</nav>
+    </header>
+    <div class="ll-stage">
+     <div class="ll-brief">
+      <div class="ll-loc">${icons.MapPin}${a.location}</div>
+      <h1>${a.name}</h1>
+      <p>${a.description}</p>
+      <div class="ll-route">
+        <button data-action="tour" aria-pressed="${prefs.tour}" title="Switch between single map survival and a 15-round World Tour">${icons.MapPin} World Tour ${icons.Repeat2}</button>
+        <div class="ll-target">${
+          prefs.tour
+            ? '15 rounds · ' +
+              itinerary(a.id)
+                .map((m) => m.location.split(',')[0])
+                .join(' → ')
+            : 'Single map · ' + bossFor(a).name + (prefs.siege ? ' ×2' : '') + ' in round 5'
+        }</div>
+      </div>
+      <div class="ll-intel">${icons.Zap}<div><strong>${power.name} · ${cost(prefs.swarm)} kills</strong> <span>${power.hint}</span></div></div>
+      <div class="ll-cta">
+        <button class="ll-start" data-action="start">${icons.Play} Play solo</button>
+        <button class="ll-gear" data-action="armory" aria-label="Armory, ${g.name} equipped">${gunArt(g)}<span><small>Armory · 60</small><b>${g.name}</b></span>${icons.ChevronRight}</button>
+      </div>
+     </div>
+     <button class="ll-grade" data-action="settings">${icons.Aperture}${look.name}</button>
+    </div>
+    <footer class="ll-strip">
+     <div class="ll-bar"><h2>Destinations <small>${num(index + 1)} / ${maps.length}</small></h2>
+      <button data-action="maps">${icons.Grid2X2} All maps</button>
+      ${icon('prev', 'Previous map', 'ChevronLeft')}${icon('next', 'Next map', 'ChevronRight')}
+     </div>
+     <div class="ll-track">${maps.map((_, i) => mapButton(i)).join('')}</div>
+    </footer>`;
+    const t = get('.ll-track'),
+      target = get('.ll-tile[aria-pressed=true]');
+    t.scrollLeft = target.offsetLeft - (t.clientWidth - target.offsetWidth) / 2;
+  }
+  function header(name: string) {
+    return `<div class="ll-panel-head"><h2 id="ll-heading">${name}</h2>${icon('close', 'Close', 'X')}</div>`;
+  }
+  function armory() {
+    const g = guns[pick];
+    overlay.innerHTML = `<div class="ll-panel ll-wide">${header('Armory')}
+   <div class="ll-catalog">
+    <div class="ll-browser"><label>Weapon type<select aria-label="Weapon type">${['All', ...families].map((f) => `<option value="${f}" ${family === f ? 'selected' : ''}>${f === 'All' ? 'All 60 guns' : f}</option>`).join('')}</select></label>
+    <div class="ll-list">${guns.map((w, i) => (family === 'All' || w.family === family ? `<button data-gun-index="${i}" aria-pressed="${i === pick}">${gunArt(w)}<b>${w.name}</b></button>` : '')).join('')}</div></div>
+    <article class="ll-spec"><small>${g.family} · ${num(pick + 1)} / 60</small><h3>${g.name}</h3>${gunArt(g)}
+     <p>${g.description}</p>
+     <div class="ll-stats">${[
+       ['Damage', g.damage + (g.pellets > 1 ? ' × ' + g.pellets : '')],
+       ['Rate', g.rate + '/s'],
+       ['Mag', g.mag],
+       ['Reload', g.reload + 's'],
+     ]
+       .map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`)
+       .join('')}</div>
+     <div class="ll-forged">${gunArt(g, true)}<div><small>Forge · 200 scrap</small><strong>${g.evo}</strong></div></div><p>${g.upgrade}</p>
+     <button class="ll-start" data-action="equip">Equip ${g.name} ${icons.MoveRight}</button>
+    </article>
+   </div></div>`;
+  }
+  function settings() {
+    overlay.innerHTML = `<div class="ll-panel ll-prefs">${header('Visual settings')}
+    <p>Choose a look for every run or let each destination set the mood.</p>
+    <div class="ll-styles">${styles.map((id) => `<button data-style="${id}" aria-pressed="${prefs.style === id}">${poster(index, 'll-post', id)}<b>${id === 'auto' ? 'By map' : treatments[id].name}</b></button>`).join('')}</div>
+    <label><input type="checkbox" data-opt="still" ${prefs.still ? 'checked' : ''}> Reduce motion</label>
+    <label><input type="checkbox" data-opt="assist" ${prefs.assist ? 'checked' : ''}> Gentle aim assist on touch</label>
+    <label><input type="checkbox" data-opt="blood" ${prefs.blood ? 'checked' : ''}> Blood splashes and stains</label>
+    ${prefs.arcade ? '' : '<label><input type="checkbox" data-opt="light" ' + (prefs.light ? 'checked' : '') + '> Light graphics for slower devices</label>'}
+    <button class="ll-start" data-action="close">Done</button></div>`;
+  }
+  function open(which: Sheet) {
+    if (!sheet) focusTarget = document.activeElement as HTMLElement | null;
+    sheet = which;
+    home.inert = field.inert = true;
+    overlay.hidden = false;
+    const a = maps[index];
+    if (which === 'armory') {
+      pick = equipped;
+      family = 'All';
+      armory();
+    }
+    if (which === 'settings') settings();
+    if (which === 'maps')
+      overlay.innerHTML = `<div class="ll-panel ll-wide">${header('All maps')}<p>${clears.size} / ${maps.length} cleared · Defeat the round 5 horde to mark a destination.</p><div class="ll-grid">${maps.map((_, i) => mapButton(i)).join('')}</div></div>`;
+    if (which === 'guide')
+      overlay.innerHTML = `<div class="ll-panel ll-guide">${header('How to play')}
+    <h3>${prefs.arcade ? 'Arcade 2D' : 'Modern 3D'} · ${pace()}</h3>
+    <p>${prefs.siege ? 'Siege opens with 144 enemies. Watch for 15 attack formations and a second boss every fifth round.' : prefs.swarm ? 'Swarm sends large packs from the opening seconds. Lethal hits punch through and reloads are faster.' : 'Classic builds from smaller groups, leaving you time to learn the map.'} Change the horde size beside the edition buttons.</p><p>Keep moving and shoot behind you. Choose upgrades after rounds 2 and 4. Every fifth round you can extract. Stay on a single map to fight endlessly.</p><h3>World Tour</h3><p>Turn on World Tour to visit three destinations in 15 rounds. After each boss wave, travel with your gun, scrap and upgrades. Health and ammo refill. Shop perks and local powers change with each map.</p>
+    <dl><dt>Move</dt><dd>WASD, arrows or drag on the left</dd><dt>Aim & fire</dt><dd>Hold click or drag on the right</dd><dt>Local power</dt><dd>F or tap the charged power</dd><dt>Use</dt><dd>E or tap the prompt</dd><dt>Dodge</dt><dd>Shift, right click or tap Dodge</dd><dt>Swap</dt><dd>Q or tap the arrows</dd><dt>Reload</dt><dd>R or tap ammo</dd><dt>Pause</dt><dd>Esc or tap pause</dd></dl>
+    <h3>${icons.Zap} ${powerFor(a).name}</h3><p>Charge with ${cost(prefs.swarm)} kills. ${powerFor(a).hint} Hold one charge at a time.</p>
+    <p>Run over ammo, scrap, shields and health. Use the prompt to pick up guns. Your pistol has unlimited reserves.</p>
+    <h3>${icons.Hammer} The forge</h3><p>Deposit your gun for 200 scrap. Survive six seconds with your pistol, then circle back to collect <b>${guns[equipped].evo}</b>.</p>
+    <h3>${icons.Skull} ${bossFor(a).name} · Round 5</h3>
+    <p>${bossFor(a).hint} Dodge toward movement, or toward your aim when still. On touch you can lift and quickly press the movement stick again.</p>
+    <h3>${a.name}</h3><div class="ll-layout">${radar(a)}<p>${a.eventHint} Spend 50 scrap to open the gate, 30 to refill, or 100 at the shop for <b>${a.perk}</b> (${effect[a.perkKind].toLowerCase()}) and ammo.</p></div>
+    <button class="ll-start" data-action="close">Got it</button></div>`;
+    if (which === 'pause' && paused) overlay.innerHTML = runMenu(paused, audio());
+    overlay.querySelector('button')?.focus({ preventScroll: true });
+  }
+  function close() {
+    sheet = undefined;
+    overlay.hidden = true;
+    overlay.replaceChildren();
+    home.inert = field.inert = false;
+    if (focusTarget?.isConnected) focusTarget.focus({ preventScroll: true });
+  }
+  function select(i: number) {
+    index = (i + maps.length) % maps.length;
+    save();
+    close();
+    menu();
+  }
+  function leave() {
+    close();
+    game.end();
+    paused = undefined;
+    field.hidden = true;
+    home.hidden = false;
+    menu();
+  }
+  function settle(value: Mod | 'continue' | 'leave') {
+    if (!paused || !game.choose(value)) return;
+    if (paused.over) {
+      open('pause');
+      return;
+    }
+    resume();
+  }
+  function resume() {
+    if (!paused || paused.over || decision(paused)) return;
+    close();
+    paused = undefined;
+    game.resume();
+  }
+  overlay.addEventListener(
+    'change',
+    (e) => {
+      const n = e.target;
+      if (n instanceof HTMLSelectElement) {
+        family = n.value;
+        pick = family === 'All' ? equipped : guns.findIndex((g) => g.family === family);
+        armory();
+        get('select').focus();
+      }
+      if (n instanceof HTMLInputElement) {
+        if (n.dataset.opt === 'still') prefs.still = n.checked;
+        if (n.dataset.opt === 'assist') prefs.assist = n.checked;
+        if (n.dataset.opt === 'blood') prefs.blood = n.checked;
+        if (n.dataset.opt === 'light') prefs.light = n.checked;
+        save();
+      }
+    },
+    opts,
+  );
+  app.addEventListener(
+    'click',
+    (e) => {
+      const node = e.target as HTMLElement;
+      const b = node.closest('button');
+      if (!b) {
+        if (node === overlay && sheet !== 'pause') close();
+        return;
+      }
+      const d = b.dataset;
+      if (d.action === 'tour') {
+        prefs.tour = !prefs.tour;
+        save();
+        menu();
+        get('[data-action=tour]').focus({ preventScroll: true });
+        return;
+      }
+      if (d.mode || d.action === 'pace') {
+        if (d.mode) {
+          if ((d.mode === 'arcade') === prefs.arcade) return;
+          prefs.arcade = d.mode === 'arcade';
+          if (!prefs.siege) prefs.swarm = prefs.arcade;
+        } else if (prefs.siege) prefs.siege = prefs.swarm = false;
+        else if (prefs.swarm) prefs.siege = true;
+        else prefs.swarm = true;
+        save();
+        menu();
+        get(d.mode ? '[data-mode="' + d.mode + '"]' : '[data-action="pace"]').focus({ preventScroll: true });
+        return;
+      }
+      if (d.choice && paused) {
+        if (d.choice === 'continue' || d.choice === 'leave') settle(d.choice);
+        else {
+          const options = decision(paused);
+          const mod = options?.kind === 'mods' && options.options.find((id) => id === d.choice);
+          if (mod) settle(mod);
+        }
+        return;
+      }
+      if (d.map !== undefined) {
+        select(Number(d.map));
+        return;
+      }
+      if (d.gunIndex !== undefined) {
+        const scroll = get('.ll-list').scrollTop;
+        pick = Number(d.gunIndex);
+        armory();
+        get('.ll-list').scrollTop = scroll;
+        get('[data-gun-index="' + pick + '"]').focus({ preventScroll: true });
+        return;
+      }
+      if (d.style !== undefined) {
+        prefs.style = styles.find((x) => x === d.style) ?? 'auto';
+        save();
+        menu();
+        settings();
+        get('[data-style="' + prefs.style + '"]').focus({ preventScroll: true });
+        return;
+      }
+      switch (d.action) {
+        case 'prev':
+        case 'next':
+          select(index + (d.action === 'next' ? 1 : -1));
+          get('[data-action="' + d.action + '"]').focus({ preventScroll: true });
+          break;
+        case 'start':
+          close();
+          paused = undefined;
+          home.hidden = true;
+          field.hidden = false;
+          game.start(maps[index], guns[equipped]);
+          break;
+        case 'leave':
+          leave();
+          break;
+        case 'resume':
+          resume();
+          break;
+        case 'equip':
+          equipped = pick;
+          save();
+          close();
+          menu();
+          break;
+        case 'close':
+          close();
+          break;
+        case 'audio':
+          prefs.audio = !prefs.audio;
+          if (prefs.audio) {
+            bank.unlock();
+            bank.suspend();
+          } else bank.close();
+          shared?.setSounds(prefs.audio);
+          save();
+          b.outerHTML = audio();
+          break;
+        case 'settings':
+        case 'armory':
+        case 'maps':
+        case 'guide':
+          open(d.action);
+          break;
+      }
+    },
+    opts,
+  );
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (sheet === 'pause' && paused && /^Digit[1-3]$/.test(e.code)) {
+        const options = decision(paused);
+        if (options?.kind === 'mods') {
+          const id = options.options[Number(e.code.at(-1)) - 1];
+          if (id) {
+            e.preventDefault();
+            settle(id);
+          }
+        }
+        return;
+      }
+      if ((e.key === 'Escape' || (e.code === 'KeyP' && sheet === 'pause')) && sheet) {
+        if (sheet === 'pause') {
+          if (paused?.over) leave();
+          else resume();
+        } else close();
+        e.preventDefault();
+      } else if (!sheet && !home.hidden && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
+        e.preventDefault();
+        select(index + (e.code === 'ArrowLeft' ? -1 : 1));
+      }
+    },
+    { ...opts, capture: true },
+  );
+  menu();
+  return () => {
+    abort.abort();
+    game.destroy();
+    bank.close();
+    app.remove();
+  };
+}

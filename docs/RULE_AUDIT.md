@@ -1,5 +1,7 @@
 # Rules audit — 1 November 2026
 
+Last Local runs on-device with no room, recorded result, leaderboard or XP. See [the playbook](../apps/web/src/games/last-local/PLAYBOOK.md) for survival rules.
+
 The audited contract is the documented Games table format. A match is one hand
 for Uno/poker/points rummy, one complete table round for blackjack/Teen Patti,
 three sets for Deal, the cumulative 100-point threshold for Skyjo, and the natural

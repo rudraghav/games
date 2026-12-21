@@ -1,0 +1,245 @@
+# Last Local • Survive your first boss
+
+For a first clear, turn **World Tour** off. Pick **Classic**, **Indian Wedding**
+and the **First Light** rifle. Run right while shooting left. Your first
+goal is to beat Headliner and extract.
+
+This is solo practice. You have 100 health, one primary and the
+**Keepsake** pistol. When you die, try a new route or gun. A fresh run resets
+your scrap, upgrades and perks. Online co-op, official results and XP are
+outside this version.
+
+## Pick your edition
+
+The **Arcade 2D** build starts with **Swarm**. You face 42 enemies immediately and
+72 in round one. Sweep the front rank with the rifle, keep moving when you
+reload, and leave the scattered pickups until you have room to breathe.
+Lethal shots can carry into the next target. Ordinary enemies drop two
+scrap each. Save 200 for the forge or use the extra ammunition in the street.
+
+The **Modern 3D** build starts with **Classic**. Four enemies are present at the start
+and nine arrive in the first round. You can study the map and try lining up
+shots with unfamiliar guns. Pick the other rendering style to switch
+editions. The button beside the two editions switches the wave size in
+either one. Make your choice before starting a run.
+
+The **Siege** build starts on **Night Bazaar** in Arcade 2D with World Tour
+on. Expect 76 enemies at once and 144 in round one. Find the gap between
+the flanks and run through it before the runners close in. Ordinary enemies
+pay one scrap each. Save your first 200 for a weapon you want to keep.
+
+The speaker button toggles sound. Use settings to turn blood splashes and
+stains off independently of aim assist and motion. Each map has its own
+background loop. Ambience and combat pause when the game loses focus.
+
+## Pick a route
+
+Turn **World Tour** on for three destinations and 15 rounds at any horde
+size. Choose your start from all 28 maps and check the route before pressing
+**Play solo**. From Night Bazaar, the route goes to Floating Market, then
+Neon Strip. Each stop has a different boss.
+
+After rounds 5 and 10, **Extract** ends the run or **Travel** takes you to
+the next arena. Keep your primary, forge upgrade, scrap and round upgrades.
+Health and ammunition refill. Your shop perk expires, the gate closes and
+the new power starts empty. A paid forge order finishes on arrival. After
+round 15, choose **Finish tour**. Clearing a five-round leg marks that
+destination **Cleared** in **All maps** on this device.
+
+Leave World Tour off to keep fighting on one map. You can extract after
+every fifth round.
+
+## Read the Siege formations
+
+Siege adds 28 enemies each round up to 340 in round eight. At most 125 are
+active together. Each tour round has a different formation. They repeat after round 15 in single-map survival. Pause to see the
+current tactic. Every fifth round brings two bosses of the local type.
+The second arrives even if the first is still alive.
+
+| Round | Formation | First move |
+| --- | --- | --- |
+| 1 | Flank rush | Pick one end of the two advancing lines and punch through the runners. |
+| 2 | Iron wall | Circle the brutes and aim down the column behind them. |
+| 3 | Crossfire | Use a corner to block one group of spitters while you shoot another. |
+| 4 | Stampede | Sidestep the first charge and turn to fire down the open lane. |
+| 5 | Twin siege | Focus fire on the first boss before the second arrives. |
+| 6 | Red tide | Keep a dodge ready for the next burst of runners. |
+| 7 | Hammerfall | Draw chargers into solid cover, then turn on the brutes. |
+| 8 | Dead angle | Break sight as the second firing line winds up. |
+| 9 | Whirlpool | Turn after each burst to find the next approach. |
+| 10 | Breach | Save a charged power for the second boss and its escorts. |
+| 11 | Switchback | Move across the incoming column. The next one turns a quarter circle. |
+| 12 | Barricade | Break away sideways from the brutes and keep a wall between you and the spitters. |
+| 13 | Blind spot | The next group forms behind your aim. Fire down one lane, then turn. |
+| 14 | Scissors | Dodge across the charges. The next four lanes rotate 45 degrees. |
+| 15 | Last stand | Pierce the first column. Save a power for the runners that arrive from two sides with the second boss. |
+
+## Two thumbs, two jobs
+
+| Action | Phone in landscape | Keyboard and mouse |
+| --- | --- | --- |
+| Move | Drag on the left half. | WASD or arrow keys |
+| Aim and fire | Drag a little on the right to aim. Push farther to fire. Lift to stop. | Aim with the mouse. Hold left click or Space to fire. |
+| Dodge | Tap Dodge, or lift and quickly press the movement stick again. | Shift or right-click, even while firing |
+| Use your local power | Tap the charged power at lower left. | F |
+| Choose an upgrade | Tap the card. | Click a card or press its number. |
+| Take a gun, buy or forge | Approach and tap the action that appears. | E |
+| Change to pistol or back | Tap the two arrows. | Q |
+| Reload early | Tap the ammo count. | R |
+| Pause | Tap the pause icon. | P or Esc |
+
+Find the gold triangle above your character. Sweep the dotted aim line across
+the pack while your feet keep moving. Dots at the edge warn of enemies off
+screen. A red line from an enemy means its aim is locked. **Step sideways.**
+
+A dodge gives you a brief window of safety and recharges in 2.6 seconds.
+It follows your movement, or your aim if you're standing still. You can
+keep firing through a dodge. Walls stop it. Touch aim assist gives a small
+nudge toward a visible enemy as you fire. Switch it off in settings to
+aim entirely by hand.
+
+## Use the destination
+
+A local power charges every **22 kills in Swarm or Siege** or **8 kills in Classic**.
+Hold one charge at a time. Wait at least three seconds between uses.
+The lower-left meter shows progress and the pause screen explains the power.
+On Indian Wedding, wait until the front row is in reach and the next volley
+is coming, then trigger Dhol blast to clear a path.
+
+| Destination | Power | Tactic |
+| --- | --- | --- |
+| Indian Wedding | Dhol blast | Repel the circle around you and knock incoming shots out of the air. |
+| Dubai Mall | Tank breach | Aim a freezing surge of aquarium water at the front rank. |
+| Bali Island | Spring tide | Restore 28 health and slow the crowd around the pool. |
+| Full Moon Party | Bass drop | Pull the crowd in, stagger it and gain a short shield. |
+| Anime Street | Panel cut | Slice a long, narrow opening in the direction you aim. |
+| Eiffel Tower | Arc lights | Send a current through a chain of up to nine targets. |
+| Colosseum | Arena quake | Crush nearby enemies. The centre deals triple damage. |
+| Big Ben | Rewind | Reverse nearby projectiles and snap your dodge back to ready. |
+| Grand Canal | Canal surge | Push a broad lane of enemies back and reload your weapon. |
+| Monsoon Market | Express | Send two electrified rails through the horde ahead. |
+| K-pop Encore | Double chorus | Send out two staggered bursts of homing notes. |
+| Ocean Drive | Afterburn | Light a wide fan of targets on fire. |
+| Pyramid Bazaar | Sand veil | Scatter enemy fire, slow nearby pursuers and shelter for two seconds. |
+| Carnival Parade | Confetti cannon | Fire a spinning circle of ricocheting shrapnel. |
+| Times Square | Gridlock | Vent scalding steam along all four street directions. |
+| Caldera Steps | Meltemi | Send the horde downwind and refresh your dodge. |
+| Peacock Palace | Peacock fan | Drain health from the enemies in a fan in front of you. |
+| Northern Lights | Polar night | Freeze the surrounding pack. Shatter already chilled enemies. |
+| Opera House | Sound check | Fire three staggered rows of piercing sonic waves. |
+| Day of the Dead | Candle vigil | Ignite the nearest enemies and take a shield for each flame. |
+| Night Bazaar | Four minarets | Stand at a crossing. Splitting shots fire along all four compass directions regardless of aim. |
+| Floating Market | Riptide | Aim along a channel to sweep enemies to both banks, including those behind you. |
+| Neon Strip | Jackpot | Catch seven visible enemies in the pulse for double damage and 14 bonus scrap. |
+| Ice Station | Icebreaker | Send out a ring of frost. A second volley follows to push the pack back. |
+| Film City | Retake | Fire an explosive fan at the crowd and dodge away. The same fan fires again from your old position. |
+| Sky Gardens | Root network | Slow nearby enemies and interrupt chargers and spitters for three seconds. Boss attacks still land. |
+| Techno Bunker | Feedback | Keep the pack in the outer half of the ring for triple damage and knockback. |
+| Lantern Trail | Lantern relay | Ignite the fan ahead. Enemies below half health fall immediately, except bosses. |
+
+## A Classic route to your first extraction
+
+1. **Round 1 • Find your loop.** Run up and right to the dance floor. Turn
+   left across the front of the wedding canopy, then circle back below the
+   forge. The floor lights up four seconds in. Stand inside for faster shots
+   and movement. The boost lasts four seconds and returns every twelve.
+2. **Round 2 • Save 200 scrap.** The first two rounds have nine and thirteen
+   enemies. At ten scrap each, that's 220 before bonus pickups. Skip the
+   shop and gate for now. Finish the last pair near the gold **Forge**.
+   Pick **Plate carrier** for 35 extra health. Time stops while you choose.
+3. **Between rounds • Forge Sun Lance.** Use the four-second break to deposit
+   First Light. Three extra runners join the fight immediately. Take the
+   pistol east, fire back at them and loop around. After six seconds, pass
+   through **Collect** to recover your fully loaded rifle. It waits if you
+   need another lap. A shot can now hit two enemies in a row.
+4. **Rounds 3 and 4 • Open the buffet.** When you have 50 scrap, open the
+   striped gate to the left of the forge. Now the horde can use it too.
+   Line up enemies in that gap. At 100 more scrap, pass through to the teal
+   **Shop** and buy **Baraat stride** for extra speed and a full refill.
+   Pick **Second wind** after round 4 for 6 health every fifth kill.
+5. **Round 5 • Watch the stage.** Headliner sweeps one side, then the
+   other. As the lines appear, dodge across to the clear side. At half
+   health, Headliner adds a nine-shot fan. Put the canopy between you
+   and the volley. Clear the remaining horde to open the exit.
+6. **Take the win or risk the next five.** Choose **Extract** for a run
+   report or **Keep fighting** to carry your gun and upgrades into round
+   6. The next exit opens after round 10.
+
+## Know the five bosses
+
+In single-map survival the menu names the boss. Pause during the fight for its tell.
+The attack lines show where the shots or charge will go, even when the
+boss changes phase during a windup.
+
+| Boss | Destinations | How to survive the second phase |
+| --- | --- | --- |
+| Headliner | Indian Wedding, Full Moon Party, K-pop Encore, Carnival Parade, Film City, Techno Bunker | Keep hard cover nearby for the wide encore. |
+| Mirage | Anime Street, Times Square, Northern Lights, Dubai Mall, Neon Strip, Sky Gardens | Strafe the fast shots. Save a dodge for the charge between volleys. |
+| Undertow | Grand Canal, Bali Island, Ocean Drive, Caldera Steps, Floating Market | Slip through the centre gap in the spread, then sidestep two quick tridents. |
+| Breaker | Colosseum, Pyramid Bazaar, Monsoon Market, Day of the Dead, Ice Station | Move across the charge and change direction again for the second rush. |
+| Bellkeeper | Big Ben, Peacock Palace, Eiffel Tower, Opera House, Night Bazaar, Lantern Trail | Step between the spokes of each ring and adjust for the rotated gaps. |
+
+## What to grab and what to leave
+
+- **Walk over supplies.** A medkit restores up to 32 health. A shield gives
+  four seconds of safety. Ammo replaces about a third of your primary reserve in Classic or half in Swarm and Siege.
+  Loose scrap adds 20. Supplies disappear after 19 seconds.
+- **Look before swapping.** A gun stays on the ground for 32 seconds.
+  Taking it drops your current primary, including any upgrade. You can pick
+  it back up. Gun swaps on the ground are locked during forging.
+- **Keep shooting.** Empty magazines reload automatically. The pistol gets
+  endless refills, twelve rounds at a time. If the game switches to it because
+  your primary ran dry, grab ammo and switch back. Swapping cancels a reload.
+- **Spend for the problem you have.** Low on ammo? Check the shop prompt.
+  A refill costs 30. If you can afford your first perk, the shop offers the
+  100-scrap perk and refill together. Getting boxed in? A 50-scrap shortcut
+  may save your run before you can afford the forge.
+
+## A gun and a route for every arena
+
+North is up. A dashed box gives 1.5 seconds of warning. A solid border means
+the event is live. **+** marks a boost or heal. **!** can mean danger or a
+chance to turn the environment against the horde. Blasts hit once, right
+when the border turns solid. Fire and electricity keep hurting.
+
+Each row suggests a starting primary and its forge upgrade. Try the tactic
+with the base gun first, then see what changes after a trip to the forge.
+
+| Arena and event | Primary → upgrade | Move to try |
+| --- | --- | --- |
+| Indian Wedding • Dhol beats | First Light → Sun Lance | Sweep the east dance floor, then shoot through pairs at the west gate. |
+| Dubai Mall • Aquarium leak | Glacier → Icebreaker | Slow a charger in the west aisle. Push it back onto the live floor from dry ground. |
+| Bali Island • Tidal pools | Salt Spray → Ice Shelf | Heal west of the gate. Chill the front row and cut through to the next pool below the shop. |
+| Full Moon Party • Bass drop | Little Planet → Supernova | Fire into the crowd as the stage draws it in. Back away before the outward pulse. |
+| Anime Street • Speed lines | Missed Call → Hotline | Sprint down the bright alley. Bank shots off the noodle bars to hit runners around corners. |
+| Eiffel Tower • Light show | Storm Chaser → Cloudburst | Stay in the middle. Aim at the closest enemy on the lit lawn so lightning jumps to its neighbour. |
+| Colosseum • Falling stone | Snow Globe → Whiteout | Slow the lead brute on the west impact spot, step clear, then avoid the south and east blasts. |
+| Big Ben • Thames fog | Skyline → Glass Rain | Cross the bus lanes while fog blinds spitters. Pick them off as they emerge. |
+| Grand Canal • High water | Water Taxi → Tidal Wave | Stand on the exit side of the swell. Ride it away and blast the group squeezed between boats. |
+| Monsoon Market • Live rails | Platform Nine → Night Train | Fire along a dry track through two pursuers. Change sides around the train before the sparks. |
+| K-pop Encore • Chorus | Karaoke → Duet | Shoot up the runway from the speed boost. Twin arcs hit the pack gathering by the stage. |
+| Ocean Drive • Heat wave | Turnstile → Rush Hour | Back away from the burning asphalt. Keep the front rank on it with repeated knockback. |
+| Pyramid Bazaar • Sandstorm | Silk Road → Red Thread | Line up two enemies between the pyramids while dust blinds spitters. Forged hits restore health. |
+| Carnival Parade • Drum line | Confetti → Parade | Follow the lure toward the southeast stands. Hit the front of each gathering to scatter fragments. |
+| Times Square • Steam vents | Red Carpet → Afterparty | Use knockback to keep enemies inside the marked junction while you sidestep the blast. |
+| Caldera Steps • Aegean winds | Fireflies → Lantern Walk | Ride a gust past a blue dome. Aim into the next gap so guided rounds catch runners. |
+| Peacock Palace • Fountain mist | Black Cherry → Nightcap | Heal in the west garden. Land direct hits to recover more health on the way east. |
+| Northern Lights • Flash freeze | Bullet Train → Express | Stay on dry ground between the fishing boats. Line up two frozen enemies per shot. |
+| Opera House • Harbour wake | Golden Hour → Second Sun | Tag each slowed pursuer once, then run down the pier while the fire keeps working. |
+| Day of the Dead • Candle trail | Paper Fan → Gale Force | Follow the flame sequence west, south, east. From the clear side, push the pack back into the fire. |
+| Night Bazaar • Bazaar fireworks | Firecracker → Festival | Aim into the lead group as it reaches the east burst. Let forged shots burn the survivors while you take the west lane. |
+| Floating Market • Longtail wake | Blue Lagoon → Geyser | Chill the front rank in the channel. Ride the next wake away while forged rounds keep burning. |
+| Neon Strip • Red or black | Moon Coin → Moon Pool | Bank rounds off the slots from the fast aisle. Pull pursuers together with forged hits before using Jackpot. |
+| Ice Station • Whiteout | Blue Hour → Polar Night | Chill enemies leaving the fog, then recover health with forged hits on the frozen pack. |
+| Film City • Stunt double | Glitter Bomb → Supercut | Fire fragments into the first lure. Dodge the blast and use the forged explosions on the next crowd. |
+| Sky Gardens • Mist cycle | Roof Garden → Wild Growth | Scatter fragments from the healing side. Slow runners reaching the gap with forged hits. |
+| Techno Bunker • Overload | Deep House → Sound System | Chain hits across each speaker lure from the faster centre strip. Forged hits pull stragglers in. |
+| Lantern Trail • Foxfire | Incense → Smoke Ring | Set the horde alight from the edge of the lantern zone. Shoot guided flares while crossing to the next heal. |
+
+## A second-run challenge
+
+Keep the same map and change just one thing. Buy the shortcut first, or
+take **Dhol Beat** instead of First Light. The shotgun needs close range,
+so lure the pack through the buffet gap and fire as it enters. Compare the
+round you reached, your health after the forge and whether you ran out of
+ammo. If a run ends early, notice what cut off your escape before trying again.

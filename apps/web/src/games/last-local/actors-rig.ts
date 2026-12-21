@@ -1,0 +1,207 @@
+import {
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  CircleGeometry,
+  Color,
+  ConeGeometry,
+  CylinderGeometry,
+  DynamicDrawUsage,
+  Euler,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  Matrix4,
+  MeshBasicMaterial,
+  MeshPhongMaterial,
+  Quaternion,
+  RingGeometry,
+  SphereGeometry,
+  Vector3,
+  type Material,
+} from 'three';
+
+// All figures share the same instance buffers. A pose adds transforms, never
+// scene nodes. The active prefix alone is drawn and uploaded each frame.
+class Batch extends InstancedMesh {
+  constructor(name: string, shape: BufferGeometry, paint: Material, capacity: number) {
+    super(shape, paint, capacity);
+    this.name = 'Figures · ' + name;
+    this.frustumCulled = false;
+    this.instanceMatrix.setUsage(DynamicDrawUsage);
+    this.instanceColor = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(
+      DynamicDrawUsage,
+    );
+    this.count = 0;
+  }
+
+  addPart(matrix: Matrix4, color: Color) {
+    if (this.count >= this.instanceMatrix.count) return;
+    this.setMatrixAt(this.count, matrix);
+    this.setColorAt(this.count, color);
+    this.count++;
+  }
+
+  upload() {
+    for (const buffer of [this.instanceMatrix, this.instanceColor]) {
+      if (!buffer || !this.count) continue;
+      buffer.clearUpdateRanges();
+      buffer.addUpdateRange(0, this.count * buffer.itemSize);
+      buffer.needsUpdate = true;
+    }
+  }
+}
+
+function softContact() {
+  const disk = new CircleGeometry(0.5, 18).rotateX(-Math.PI / 2);
+  const color = new Float32Array(disk.getAttribute('position').count * 4).fill(1);
+  // Feather the edge using the vertex alpha at the perimeter.
+  for (let i = 7; i < color.length; i += 4) color[i] = 0;
+  disk.setAttribute('color', new BufferAttribute(color, 4));
+  return disk;
+}
+
+export type Paint = string | number;
+type Shape = 'cloth' | 'plate' | 'shaft' | 'fang' | 'light' | 'ring' | 'shadow';
+const up = new Vector3(0, 1, 0);
+
+// Dimensions are full extents. Poses face local +Z. The spine, weapon,
+// gait and mask use separate frames, so twists don't move the contact point.
+export class Rig {
+  private readonly solid = new MeshPhongMaterial({ specular: 0x151626, shininess: 14 });
+  private readonly glow = new MeshBasicMaterial({ toneMapped: false });
+  private readonly shade = new MeshBasicMaterial({
+    transparent: true,
+    vertexColors: true,
+    opacity: 0.68,
+    depthWrite: false,
+  });
+  private readonly palette = new Map<Paint, Color>();
+  private readonly ink = new Color();
+  private readonly tint = new Color();
+  private strength = 0;
+
+  // Reserve for 125 Swarm enemies of any one role, plus the operator and
+  // gun. The upload below uses only the visible prefix, even under load.
+  private readonly batches = {
+    cloth: new Batch('forms', new SphereGeometry(0.5, 8, 5), this.solid, 2432),
+    plate: new Batch('panels', new BoxGeometry(), this.solid, 2880),
+    shaft: new Batch('limbs', new CylinderGeometry(0.51, 0.42, 1, 8), this.solid, 3776),
+    fang: new Batch('spines', new ConeGeometry(0.5, 1, 6), this.solid, 1600),
+    light: new Batch('lights', new SphereGeometry(0.5, 6, 4), this.glow, 2368),
+    ring: new Batch(
+      'player marker',
+      new RingGeometry(0.463, 0.5, 48).rotateX(-Math.PI / 2),
+      this.glow,
+      1,
+    ),
+    shadow: new Batch('contacts', softContact(), this.shade, 400),
+  };
+
+  readonly meshes = Object.values(this.batches);
+  private readonly position = new Vector3();
+  private readonly scale = new Vector3();
+  private readonly direction = new Vector3();
+  private readonly pole = new Vector3();
+  private readonly rotation = new Quaternion();
+  private readonly angles = new Euler(0, 0, 0, 'YXZ');
+  private readonly local = new Matrix4();
+  private readonly matrix = new Matrix4();
+
+  wash(color: number, strength: number) {
+    this.tint.setHex(color);
+    this.strength = strength;
+  }
+
+  // Solve a two-link limb with equal halves. Project the desired bend direction
+  // onto the plane normal to the line from hip to ankle or shoulder to hand.
+  protected hinge(
+    out: Vector3,
+    a: Vector3,
+    b: Vector3,
+    length: number,
+    x: number,
+    y: number,
+    z: number,
+  ) {
+    const axis = this.direction.subVectors(b, a);
+    const radius = Math.sqrt(Math.max(0, length * length - 0.25 * axis.lengthSq()));
+    axis.normalize();
+    const bend = this.pole.set(x, y, z);
+    bend.addScaledVector(axis, -bend.dot(axis)).normalize();
+    return out.lerpVectors(a, b, 0.5).addScaledVector(bend, radius);
+  }
+
+  frame(
+    out: Matrix4,
+    parent: Matrix4 | null,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    pitch = 0,
+    roll = 0,
+    size = 1,
+  ) {
+    this.position.set(x, y, z);
+    this.rotation.setFromEuler(this.angles.set(pitch, yaw, roll));
+    this.local.compose(this.position, this.rotation, this.scale.setScalar(size));
+    return parent ? out.multiplyMatrices(parent, this.local) : out.copy(this.local);
+  }
+
+  private write(shape: Shape, paint: Paint, frame: Matrix4) {
+    let color = this.palette.get(paint);
+    if (!color) {
+      color = new Color(paint);
+      this.palette.set(paint, color);
+    }
+    this.local.compose(this.position, this.rotation, this.scale);
+    this.matrix.multiplyMatrices(frame, this.local);
+    const tint = this.strength && shape !== 'shadow' && shape !== 'light' && shape !== 'ring';
+    this.batches[shape].addPart(
+      this.matrix,
+      tint ? this.ink.copy(color).lerp(this.tint, this.strength) : color,
+    );
+  }
+
+  part(
+    shape: Shape,
+    paint: Paint,
+    frame: Matrix4,
+    x: number,
+    y: number,
+    z: number,
+    width: number,
+    height: number,
+    depth: number,
+    pitch = 0,
+    roll = 0,
+    yaw = 0,
+  ) {
+    this.position.set(x, y, z);
+    this.scale.set(width, height, depth);
+    if (pitch || roll || yaw) this.rotation.setFromEuler(this.angles.set(pitch, yaw, roll));
+    else this.rotation.identity();
+    this.write(shape, paint, frame);
+  }
+
+  // A tapered bone between two joints, optionally covering part of the
+  // length for boot cuffs, armour bands or reflective stripes.
+  bone(
+    shape: Shape,
+    paint: Paint,
+    frame: Matrix4,
+    a: Vector3,
+    b: Vector3,
+    diameter: number,
+    start = 0,
+    end = 1,
+  ) {
+    this.direction.subVectors(b, a);
+    const length = this.direction.length();
+    if (length < 0.00001) return;
+    this.rotation.setFromUnitVectors(up, this.direction.multiplyScalar(1 / length));
+    this.position.lerpVectors(a, b, (start + end) * 0.5);
+    this.scale.set(diameter, length * (end - start), diameter);
+    this.write(shape, paint, frame);
+  }
+}

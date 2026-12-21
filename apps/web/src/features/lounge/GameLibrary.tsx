@@ -5,6 +5,7 @@ import { Button, ChoiceGroup, GameTile } from '@games/ui';
 import { games } from '@games/api-client/catalog';
 import { GameArt } from '@/shared/GameArt';
 import { gamePath } from '@/shared/game-paths';
+import { homeGames, lastLocal } from './home-games';
 import { teamsNote } from './catalogue-search';
 import { browseGames, occasions, opensWithBots, type Occasion } from './occasions';
 
@@ -20,7 +21,10 @@ export const FEATURED_GAME = 'tarot';
  */
 export function GameLibrary({
   preset,
+  includeSoloArcade = false,
 }: {
+  /** Only the home page includes browser games. Quick join keeps the server catalogue. */
+  includeSoloArcade?: boolean;
   /** The occasion to open with, for example from Play solo. */
   preset?: Occasion;
 }) {
@@ -29,7 +33,7 @@ export function GameLibrary({
   const search = useRef<HTMLInputElement>(null);
   const occasionRow = useRef<HTMLDivElement>(null);
   const teams = occasion === 'teams';
-  const found = browseGames(games, query, occasion);
+  const found = browseGames(includeSoloArcade ? homeGames : games, query, occasion);
   // Featured only when nothing narrows the list, and never shown twice.
   const featured =
     occasion === 'all' && !query.trim()
@@ -106,8 +110,12 @@ export function GameLibrary({
                 groupLabel={game.family === 'organiser' ? 'Any group' : undefined}
                 soloMode={opensWithBots(occasion, game)}
                 edition={game.rulesVersion.startsWith('house-') ? 'house' : 'standard'}
-                artwork={<GameArt game={game} />}
-                href={`${gamePath(game.id)}${opensWithBots(occasion, game) ? '?mode=bots' : ''}`}
+                artwork={game.id === lastLocal.id ? <LastLocalCover /> : <GameArt game={game} />}
+                href={
+                  game.id === lastLocal.id
+                    ? lastLocal.href
+                    : `${gamePath(game.id)}${opensWithBots(occasion, game) ? '?mode=bots' : ''}`
+                }
               />
             ))}
           </div>
@@ -122,5 +130,21 @@ export function GameLibrary({
         )}
       </div>
     </section>
+  );
+}
+
+function LastLocalCover() {
+  return (
+    <span
+      className="game-art game-art--last-local"
+      aria-hidden="true"
+      style={{
+        backgroundImage: 'url(/game-art/last-local.webp)',
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        position: 'absolute',
+        inset: 0,
+      }}
+    />
   );
 }

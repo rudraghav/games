@@ -1,0 +1,36 @@
+# Last Local practice module
+
+Start with [the playbook](PLAYBOOK.md), [routes](MAPS.md), [weapon tuning](WEAPONS.md) or [the product plan](../../../../../docs/LAST_LOCAL.md).
+
+From the Games workspace root, use `pnpm dev` and visit `/games/last-local`. The home catalogue lists this browser-only game in All and Solo. The back arrow returns to the games list. The player can select all content immediately. Do not post practice scores to any Games endpoint.
+
+Choose **Classic**, **Swarm** or **Siege** with either renderer. **World Tour** links three destinations across 15 rounds. Turn it off for single-map survival. All 28 arenas are available from the first run.
+
+Build the standalone files from the workspace root.
+
+```sh
+node scripts/last-local/build.mjs Last-Local-Arcade.html arcade
+node scripts/last-local/build.mjs Last-Local-Modern.html modern
+node scripts/last-local/build.mjs Last-Local-Siege.html siege
+```
+
+Each includes both renderers, all three horde sizes, both routes, the complete art, CSS and licence notices. The edition argument sets the initial selection. Siege starts in Arcade 2D on a Night Bazaar World Tour. Use a fresh destination for each version you want to keep. All three work offline without a CDN or backend. Use a modern desktop browser with JavaScript enabled. The installed site and exported file have separate device settings.
+
+## Module boundaries
+
+- The Next client entry imports `mount.ts` only after the route mounts. It passes the host sound preference. On teardown it cancels animation, releases event listeners, closes the audio context and disposes renderer resources.
+- `simulation.ts` and the sim modules own one practice run. No DOM, storage, audio or network calls. `run.ts` advances at 60 simulation steps per second, converts controller input to world space and consumes transient cues. `input.ts` tracks each pointer independently.
+- `survival.ts` resolves dodge timing, assisted aim, upgrades and extraction. `bosses.ts` shares each locked attack direction with `combat-vfx.ts`. `run-menu.ts` renders choices and run reports. The loop suspends at a decision, clears input and resumes only after a valid selection.
+- `tour.ts` chooses two follow-up destinations with different locations and bosses. Travel carries the weapon, forge result, round upgrades, scrap and run totals into a fresh arena. The local power, shop perk, gate, hazards and pickups reset.
+- `sim-horde.ts` runs Classic, Swarm and Siege. `siege.ts` defines 15 repeating formations, opening escape lanes, reinforcement groups and two boss arrivals every fifth round. Swarm and Siege share a spatial grid for neighbour checks and a limit of 125 active enemies. `special.ts` resolves the destination power using the current aim and consumes one charge. `special-art.ts` draws the effect from the original cast position.
+- `arcade.ts` combines `arcade-terrain.ts`, cached scenery from the pixel tile modules and directional sprites from `arcade-actors.ts`. The UI stays at screen resolution. `splatter.ts` bounds the lifetime and count of world-space marks and debris. Its private random sequence has no effect on the round or drops.
+- `world.ts` owns camera projection, light and station geometry. `actors*.ts` batch animated parts. `scenery*.ts` generate landmarks, cover, pavement and perimeter. `fallback.ts` rasterizes static terrain and draws moving actors separately. `hud.ts`, `loot.ts` and `radar.ts` share layout data with the simulation. `direction.ts` assigns looks.
+- The game keeps preferences, selected equipment and cleared map IDs in local storage. Reaching a five-round exit marks a map cleared. Never insert arbitrary data into the menu templates. Map and gun names, icons, markup and art come from bundled content. A future networked selection needs explicit escaping and validation.
+
+## Art and sound
+
+The 28 menu pictures in `atlas.json` follow the order in `maps.ts`. Original generated 2 × 2 landscape sheets were split at their midpoints with a nine-pixel inner crop on each edge, then packed as embedded WebP. See [art notes](ART.md). The playable spaces use a separate mesh and painted floor for each theme. `weapon-art.ts` draws the 60 base weapons, 60 transformations and Keepsake. The audio bank synthesizes weapon, forge, event and boss cues on demand. A twelve-voice limit bounds busy encounters. A separate scene loop stops on pause and mute. The portable builds start with audio and blood enabled, subject to saved preferences. The web entry respects the Games sound setting. `icons.json` contains bundled Lucide icons. The export includes the installed Three.js and Lucide license texts.
+
+## Checks
+
+Run `pnpm exec vitest run apps/web/src/tests/last-local` and the repository verification groups described in [the workflow](../../../../../docs/WORKFLOW_VERIFICATION.md). With the development server available on the configured test port, run `python3 -B scripts/verify.py browser --browser-file tests/browser/last-local.spec.ts`. Browser journeys cover edition and pace changes, the blood toggle, the last arena, Fireflies, a dual-pointer or keyboard/mouse firing gesture, a dodge, the backup pistol, pause, resume and exit. A passing simulation test cannot establish smooth frame pacing, real touch behaviour or audio quality.

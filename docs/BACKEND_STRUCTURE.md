@@ -1,5 +1,7 @@
 # Backend architecture
 
+Last Local has no service endpoint or room. Its solo runs remain on the device. Only the home library extends the 38 server entries with this title.
+
 Next.js owns presentation and a same-origin proxy. FastAPI owns room, match,
 profile and chat workflows. Supabase owns authentication, Postgres and private
 Realtime Broadcast. Vercel Services deploys frontend/backend atomically; it is a

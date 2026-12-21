@@ -182,7 +182,7 @@ export function Lounge() {
               content: (
                 <>
                   <ContinueLine rooms={me.data?.rooms || []} onShowAll={showRooms} />
-                  <GameLibrary />
+                  <GameLibrary includeSoloArcade />
                 </>
               ),
             },

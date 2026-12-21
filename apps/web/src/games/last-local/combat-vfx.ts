@@ -1,0 +1,261 @@
+import { crossing, clamp } from './sim-geometry';
+import { held, type Bullet, type SimState } from './sim-model';
+import type { Cue, Point } from './types';
+import { tilt, type View } from './world';
+
+type Canvas = CanvasRenderingContext2D;
+type Timed = Cue & { at: number; life: number };
+const tau = 2 * Math.PI;
+const ink = '#0b101be6';
+const ivory = '#fff5d9';
+const gold = '#ffcb70';
+const height = 1.04;
+
+// A centre line, up to the first obstruction. Spread, ricochets and seeking
+// can change individual pellets' paths. Use the current gate state every frame.
+export function sightLine(s: SimState, from: Point, angle: number, range: number, pad = 0) {
+  const dx = Math.cos(angle) * range,
+    dy = Math.sin(angle) * range;
+  let t = 1;
+  if (dx) t = Math.min(t, ((dx > 0 ? 40 - pad : pad) - from.x) / dx);
+  if (dy) t = Math.min(t, ((dy > 0 ? 30 - pad : pad) - from.y) / dy);
+  for (const wall of s.nav.walls) t = Math.min(t, Math.abs(crossing(from, dx, dy, wall, pad)));
+  return { x: from.x + dx * t, y: from.y + dy * t };
+}
+
+function stroke(c: Canvas, color: string, width: number) {
+  c.strokeStyle = color;
+  c.lineWidth = width;
+  c.stroke();
+}
+function disc(c: Canvas, x: number, y: number, radius: number, color: string) {
+  c.fillStyle = color;
+  c.beginPath();
+  c.arc(x, y, radius, 0, tau);
+  c.fill();
+}
+
+function bolt(c: Canvas, x: number, y: number, dx: number, dy: number, color: string) {
+  c.beginPath();
+  c.moveTo(x, y);
+  c.lineTo(x + dx * 0.35 + dy * 0.07, y + dy * 0.35 - dx * 0.07);
+  c.lineTo(x + dx * 0.6 - dy * 0.055, y + dy * 0.6 + dx * 0.055);
+  c.lineTo(x + dx, y + dy);
+  stroke(c, color, 3.8);
+  stroke(c, ivory, 1.25);
+}
+
+// Widths are CSS pixels. Scale length with the projected velocity, even on a
+// ricochet. Keep the family of an in-flight round through weapon swaps.
+function round(c: Canvas, v: View, b: Bullet, still: boolean) {
+  const { x, y } = v.project(b, height);
+  if (x < -70 || x > v.width + 70 || y < -70 || y > v.height + 70) return;
+  if (b.hostile) {
+    disc(c, x, y, 8, ink);
+    disc(c, x, y, 6.4, '#fe5234');
+    disc(c, x, y, 3, ivory);
+    return;
+  }
+  const { family, color } = b;
+  const fan = family === 'Shotgun' || family === 'Scatter';
+  const rail = family === 'Rail' || family === 'Marksman';
+  const heavy = family === 'Revolver' || family === 'LMG';
+  const scale =
+    Math.min(v.scale, 60) *
+    (still || fan ? 0.011 : rail ? 0.028 : family === 'SMG' ? 0.016 : 0.022);
+  const dx = -b.vx * scale,
+    dy = -b.vy * scale * tilt;
+  if (family === 'Arc') return bolt(c, x, y, dx, dy, color);
+  c.beginPath();
+  c.moveTo(x, y);
+  c.lineTo(x + dx, y + dy);
+  if (family === 'Launcher') {
+    stroke(c, '#e2c19988', 3);
+    disc(c, x, y, 5.7, color);
+    disc(c, x, y, 3.6, ink);
+    disc(c, x, y, 1.7, ivory);
+  } else if (family === 'Flame') {
+    stroke(c, '#ff713072', 7);
+    disc(c, x, y, 4.4, color);
+    disc(c, x, y, 2, '#ffe9a0');
+  } else if (family === 'Frost') {
+    stroke(c, color, 3);
+    c.beginPath();
+    c.moveTo(x - 4, y);
+    c.lineTo(x, y + 5);
+    c.lineTo(x + 4, y);
+    c.lineTo(x, y - 5);
+    c.closePath();
+    stroke(c, color, 2.5);
+    c.fillStyle = '#d8fcff';
+    c.fill();
+  } else {
+    stroke(c, color, fan ? 2.6 : heavy || rail ? 4.9 : 3.6);
+    if (fan) disc(c, x, y, 1.5, ivory);
+    else stroke(c, ivory, rail ? 2.15 : 1.45);
+  }
+}
+
+function impact(c: Canvas, v: View, f: Timed, age: number, still: boolean) {
+  const { x, y } = v.project(f, height);
+  const color = f.color ?? gold;
+  const u = clamp(v.scale, 25, 64);
+  c.globalAlpha = 1 - age * age;
+  if (f.type === 'link' && f.to) {
+    const p = v.project(f.to, height);
+    bolt(c, x, y, p.x - x, p.y - y, color);
+    return;
+  }
+  if (f.type === 'blast') {
+    const r = u * (still ? 1.55 : (1 - (1 - age) ** 3) * 2.2);
+    c.beginPath();
+    c.ellipse(x, y, r, r * tilt, 0, 0, tau);
+    stroke(c, color, 2.5 - age);
+    return;
+  }
+  const kill = f.type === 'kill';
+  if (kill) {
+    // A split mask briefly marks the defeat without covering the dropped item.
+    const size = clamp(0.3 * u, 8, 14) * (still ? 1 : 1 - age * 0.48);
+    for (const side of [-1, 1]) {
+      const d = side * size;
+      const x0 = x + (still ? 0.1 : age * 1.3) * d;
+      const y0 = y + (still ? 0 : age * (age - 0.5) * u);
+      c.fillStyle = ink;
+      c.beginPath();
+      c.moveTo(x0, y0 - size);
+      c.lineTo(x0 + d, y0 - 0.6 * size);
+      c.lineTo(x0 + d * 0.75, y0 + 0.5 * size);
+      c.lineTo(x0, y0 + size);
+      c.closePath();
+      c.fill();
+      stroke(c, color, 1.45);
+      c.beginPath();
+      c.moveTo(x0 + 0.2 * d, y0);
+      c.lineTo(x0 + 0.62 * d, y0 - 0.2 * size);
+      stroke(c, ivory, 2);
+    }
+  } else if (age < 0.48 && !still) {
+    disc(c, x, y, f.to ? 4 : 2, ivory);
+  }
+  if (still && kill) return;
+  const radius = u * (kill ? 0.95 : f.to ? 0.5 : 0.29);
+  // Seed spokes in world space. Moving the camera must not spin the sparks.
+  const n = still ? 4 : kill ? 7 : f.to ? 5 : 3;
+  c.beginPath();
+  for (let i = 0; i < n; i++) {
+    const a = f.x * 4 + f.y + (i * tau) / n;
+    const dx = Math.cos(a) * radius,
+      dy = Math.sin(a) * radius * tilt;
+    const d = still ? 0.37 : (kill ? 0.46 : 0.12) + age * (i % 2 ? 0.7 : 0.45);
+    c.moveTo(x + dx * d, y + dy * d);
+    c.lineTo(x + dx * (d + 0.26), y + dy * (d + 0.26));
+  }
+  stroke(c, color, kill ? 2.8 : f.to ? 2.15 : 1.4);
+}
+
+function reticle(c: Canvas, x: number, y: number, hit: boolean, kill: boolean) {
+  const r = kill ? 13 : 10;
+  const color = kill ? gold : ivory;
+  c.save();
+  c.translate(x, y);
+  if (hit) c.rotate(Math.PI / 4);
+  c.beginPath();
+  for (const sign of [-1, 1]) {
+    c.moveTo(4 * sign, 0);
+    c.lineTo(r * sign, 0);
+    c.moveTo(0, 4 * sign);
+    c.lineTo(0, r * sign);
+  }
+  stroke(c, ink, 4.3);
+  stroke(c, color, hit ? 2.6 : 1.55);
+  disc(c, 0, 0, 2, ink);
+  disc(c, 0, 0, 1.3, color);
+  c.restore();
+}
+
+export function combatVfx(c: Canvas) {
+  const queue: Timed[] = [];
+  let hitAt = -Infinity,
+    killAt = -Infinity;
+  let dash: Point | undefined;
+  return {
+    clear() {
+      queue.length = 0;
+      dash = undefined;
+      hitAt = killAt = -Infinity;
+    },
+    add(f: Cue, at: number) {
+      if (f.type === 'dash') {
+        dash = f;
+        return;
+      }
+      if (f.type !== 'kill' && f.type !== 'hit' && f.type !== 'link' && f.type !== 'blast') return;
+      if (f.type === 'hit') {
+        // Only enemy contacts have a target. A round stopping at a wall still
+        // sparks but must never award a hit marker.
+        if (f.to) hitAt = at;
+        const prev = queue[queue.length - 1];
+        if (
+          prev?.type === 'hit' &&
+          prev.at === at &&
+          !!f.to === !!prev.to &&
+          Math.hypot(prev.x - f.x, prev.y - f.y) < 0.35
+        )
+          return;
+      }
+      if (f.type === 'kill' && at === hitAt) killAt = at;
+      if (queue.length === 72) queue.shift();
+      queue.push({ ...f, at, life: f.type === 'hit' ? 0.14 : f.type === 'link' ? 0.18 : 0.32 });
+    },
+    draw(v: View, s: SimState, still: boolean, cursor?: Point) {
+      const p = s.player;
+      const here = v.project(p, height);
+      c.save();
+      c.lineJoin = c.lineCap = 'round';
+      if (p.dashTime > 0 && dash && !still) {
+        const start = v.project(dash, height);
+        c.beginPath();
+        c.moveTo(start.x, start.y);
+        c.lineTo(here.x, here.y);
+        stroke(c, '#70f9f33d', v.scale * 0.46);
+        stroke(c, '#acfffc9e', 2.1);
+      }
+
+      const end = v.project(sightLine(s, p, p.angle, held(s).gun.range), height);
+      const dx = end.x - here.x,
+        dy = end.y - here.y;
+      const distance = Math.hypot(dx, dy);
+      const start = Math.min(1, v.scale / (distance || 1));
+      if (start < 1) {
+        c.beginPath();
+        c.moveTo(here.x + dx * start, here.y + dy * start);
+        c.lineTo(end.x, end.y);
+        c.setLineDash([2, 7]);
+        stroke(c, p.reload ? '#ffcf7f80' : '#f5fbff83', 1.4);
+        c.setLineDash([]);
+      }
+      disc(c, end.x, end.y, 3.5, ink);
+      disc(c, end.x, end.y, 2.1, gold);
+      let kept = 0;
+      for (const f of queue) {
+        const age = (s.time - f.at) / f.life;
+        if (age >= 1) continue;
+        queue[kept++] = f;
+        impact(c, v, f, age, still);
+      }
+      queue.length = kept;
+      c.globalAlpha = 1;
+      for (const b of s.shots) if (!b.hostile && b.delay <= 0) round(c, v, b, still);
+      for (const b of s.shots) if (b.hostile && b.delay <= 0) round(c, v, b, still);
+      const kill = s.time - killAt < 0.16,
+        hit = kill || s.time - hitAt < 0.11;
+      if (cursor) reticle(c, cursor.x, cursor.y, hit, kill);
+      else if (hit) {
+        const t = Math.min(1, (3.25 * v.scale) / (distance || 1));
+        reticle(c, here.x + t * dx, here.y + t * dy, hit, kill);
+      }
+      c.restore();
+    },
+  };
+}

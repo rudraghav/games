@@ -1,0 +1,453 @@
+import { crossing } from './sim-geometry';
+import type { SimState } from './sim-model';
+import type { Cue, Point } from './types';
+import type { View } from './world';
+
+type Canvas = CanvasRenderingContext2D;
+type Chip = Point & {
+  born: number;
+  airtime: number;
+  life: number;
+  dx: number;
+  dy: number;
+  kind:
+    'drop' | 'shell' | 'metal' | 'petal' | 'paper' | 'shard' | 'bangle' | 'chip' | 'film' | 'leaf' | 'wire';
+  size: number;
+  spin: number;
+  color: string;
+};
+type Mark = Point & {
+  born: number;
+  angle: number;
+  size: number;
+  life: number;
+  variant: number;
+  fallen: boolean;
+  ink: boolean;
+};
+type Litter = [kind: Exclude<Chip['kind'], 'drop' | 'shell' | 'metal'>, first: string, second: string];
+
+// The scraps match each district's breakable-looking surfaces, plants and decorations.
+const streets: Record<string, Litter> = {
+  wedding: ['petal', '#ffac21', '#ffc254'],
+  dubai: ['shard', '#76dde6', '#83b8c9'],
+  bali: ['petal', '#ffeac2', '#6bb981'],
+  moon: ['paper', '#cd73f5', '#ffe38a'],
+  tokyo: ['petal', '#ffc9e3', '#cf79bc'],
+  paris: ['petal', '#e5ab72', '#95b577'],
+  rome: ['shard', '#bfa98a', '#84715e'],
+  london: ['paper', '#e8d6b8', '#98765b'],
+  venice: ['shard', '#98e2bf', '#e8b67d'],
+  depot: ['paper', '#ecad6c', '#cde4cb'],
+  seoul: ['paper', '#83e8ed', '#dc84ff'],
+  miami: ['shard', '#ffafbf', '#81d5f8'],
+  cairo: ['shard', '#d6a760', '#c7a07d'],
+  rio: ['paper', '#aae840', '#ffd86a'],
+  manhattan: ['paper', '#fff1ab', '#9dbaa2'],
+  santorini: ['shard', '#a4c8ed', '#cfdae2'],
+  jaipur: ['petal', '#e977ae', '#ffbd73'],
+  reykjavik: ['shard', '#a9def4', '#b2bcd4'],
+  sydney: ['shard', '#e6dbb7', '#9accde'],
+  mexico: ['petal', '#ffa128', '#ffc151'],
+  charminar: ['bangle', '#efbd56', '#3bbaa1'],
+  bangkok: ['leaf', '#87b64a', '#bbd052'],
+  vegas: ['chip', '#e04747', '#2dba98'],
+  antarctica: ['shard', '#dcf8ff', '#7fc3f2'],
+  filmcity: ['film', '#e5ba7e', '#bb855a'],
+  singapore: ['leaf', '#42bc96', '#59cd6e'],
+  berlin: ['wire', '#c48de6', '#e59b54'],
+  kyoto: ['petal', '#ffbac4', '#c37388'],
+};
+const tau = Math.PI * 2;
+
+// Only the appearance depends on this sequence. Drawing, pausing and changing
+// camera size never advance the simulation's random state or move old stains.
+function noise(seed: number) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+
+// Eight ink and eight fallen-equipment stamps, drawn once per graphics mode.
+// The transparent edges let the surface show through even under a large pack.
+const forms = 8;
+function makeSheet(arcade: boolean) {
+  const cell = arcade ? 32 : 96;
+  const canvas = document.createElement('canvas');
+  canvas.width = cell * forms;
+  canvas.height = cell * 2;
+  const c = canvas.getContext('2d')!;
+  const rng = noise(4339);
+  c.scale(cell / 32, cell / 32);
+  function dab(x: number, y: number, w: number, h: number, color: string) {
+    c.fillStyle = color;
+    if (arcade) {
+      const a = Math.max(1, Math.round(w)),
+        b = Math.max(1, Math.round(h));
+      c.fillRect(Math.round(x - a / 2), Math.round(y - b / 2), a, b);
+      if (a > 4 && b > 3) c.fillRect(Math.round(x - a / 2) + 1, Math.round(y - b / 2) - 1, a - 2, b + 2);
+    } else {
+      c.beginPath();
+      c.ellipse(x, y, w / 2, h / 2, 0, 0, tau);
+      c.fill();
+    }
+  }
+  for (let i = 0; i < forms; i++) {
+    c.save();
+    c.beginPath();
+    c.rect(i * 32, 0, 32, 64);
+    c.clip();
+    c.translate(i * 32 + 11, 16);
+    // The leading edge travels farther than the back spray.
+    for (let j = 0; j < 24; j++) {
+      const a = (rng() - 0.5) * (j % 4 === 0 ? tau : 2.1);
+      const d = rng() * rng() * 14 + 3;
+      const w = 0.65 + 1.6 * rng();
+      dab(
+        Math.cos(a) * d,
+        Math.sin(a) * d * 0.87,
+        w * (j % 3 === 0 ? 2.6 : 1),
+        w,
+        j % 3 ? '#8e102b' : '#560c23',
+      );
+    }
+    dab(1, 0, 14, 9, '#360a20');
+    for (let j = 0; j < 14; j++) {
+      const t = rng() * tau;
+      dab(
+        Math.cos(t) * 5 + 1,
+        Math.sin(t) * 3.8,
+        2 + rng() * 6,
+        1 + rng() * 4,
+        j % 3 ? '#820e2d' : '#af1231',
+      );
+    }
+    dab(0.5, 0, 11, 6, '#650c24');
+    dab(-2, -2, 4, 0.72, '#bd2435');
+    dab(2, 2, 2, 0.68, '#af1931');
+    c.translate(0, 32);
+    // A collapsed jacket, two boots, shoulder plates and an empty, cracked mask.
+    // No glowing eyes or standing silhouette to confuse a downed foe with a target.
+    const jacket = ['#493654', '#38405b', '#523044', '#384652'][i % 4];
+    const dark = '#171623';
+    const side = i % 2 === 0 ? 1 : -1;
+    dab(2, 0.6, 21, 7, '#120c1ab8');
+    for (const sign of [-1, 1]) {
+      const k = sign * (2 + rng() * 2);
+      dab(-2, k * 0.7, 6, 2.1, '#2b253b');
+      dab(-5, k, 3.4, 2.6, dark);
+      dab(4, sign * 3.4, 5, 2.5, jacket);
+      dab(2 + sign * side * 2, k * 1.6, 4, 1.7, dark);
+      dab(4, sign * 3.2, 2.4, 0.88, '#84717a');
+    }
+    dab(1, 0, 8, 7, dark);
+    dab(2, 0, 6, 5, jacket);
+    dab(0.4, 0, 1.8, 6, dark);
+    dab(6.5, side, 5.6, 5.3, dark);
+    dab(6.9, side, 4.7, 4.3, '#958287');
+    dab(7.4, side + 0.6, 2.3, 1.53, '#302338');
+    dab(6.3, side - 1, 0.8, 1.5, '#4e3b50');
+    c.restore();
+  }
+  return { canvas, cell };
+}
+
+export function splatter() {
+  const marks: Mark[] = [];
+  const chips: Chip[] = [];
+  const sheets: ReturnType<typeof makeSheet>[] = [];
+  let rand = noise(98177);
+  let lastImpact = -Infinity,
+    lastX = 0,
+    lastY = 0;
+  // A coarse coverage grid protects living figures in the modern HUD pass.
+  const occupied = new Uint8Array(42 * 32);
+  const index = (x: number, y: number) => Math.floor(y + 1) * 42 + Math.floor(x + 1);
+  function protect(p: Point) {
+    const k = index(p.x, p.y);
+    for (let row = -1; row <= 1; row++) occupied.fill(1, k + row * 42 - 1, k + row * 42 + 2);
+  }
+
+  function toss(
+    s: SimState,
+    p: Point,
+    kind: Chip['kind'],
+    color: string,
+    angle: number,
+    range: number,
+    size: number,
+  ) {
+    const drop = kind === 'drop',
+      shell = kind === 'shell';
+    const falling = kind === 'petal' || kind === 'paper' || kind === 'film' || kind === 'leaf';
+    const dx = Math.cos(angle) * range,
+      dy = Math.sin(angle) * range;
+    let limit = 1;
+    for (const wall of s.nav.walls) limit = Math.min(limit, Math.abs(crossing(p, dx, dy, wall)));
+    const airtime = (drop ? 0.19 : shell ? 0.28 : falling ? 0.52 : 0.36) + rand() * 0.19;
+    const life = airtime + (drop ? 0.9 : shell ? 3.2 : 2.6) + rand() * 0.55;
+    if (chips.length >= 192) chips.shift();
+    chips.push({
+      kind,
+      x: p.x,
+      y: p.y,
+      dx: dx * limit,
+      dy: dy * limit,
+      airtime,
+      life,
+      size,
+      color,
+      born: s.time,
+      spin: (rand() - 0.5) * 21,
+    });
+  }
+
+  function add(f: Cue, s: SimState) {
+    const hero = s.player;
+    if (f.type === 'shot') {
+      const family = hero.sidearm ? 'Pistol' : hero.primary?.gun.family;
+      if (
+        family === 'Arc' ||
+        family === 'Frost' ||
+        family === 'Flame' ||
+        family === 'Launcher' ||
+        family === 'Rail'
+      )
+        return;
+      const shotgun = family === 'Shotgun' || family === 'Scatter';
+      toss(
+        s,
+        hero,
+        'shell',
+        shotgun ? '#c3783c' : '#dfb159',
+        hero.angle + 1.87 + rand() * 0.82,
+        0.54 + rand() * 0.67,
+        shotgun ? 0.21 : 0.145,
+      );
+      return;
+    }
+    const fallen = f.type === 'kill';
+    // A wall spark never produces a wound. Collapse pellets on the same body.
+    if (!fallen && !(f.type === 'hit' && f.to)) return;
+    const p = f.to ?? f;
+    if (!fallen && lastImpact === s.time && Math.abs(p.x - lastX) + Math.abs(p.y - lastY) < 0.25) return;
+    let angle = Math.atan2(p.y - hero.y, p.x - hero.x);
+    if (!fallen) {
+      lastImpact = s.time;
+      lastX = p.x;
+      lastY = p.y;
+      // Surface normal at the entry point preserves deflection from bank shots.
+      if (Math.abs(p.x - f.x) + Math.abs(p.y - f.y) > 0.03) angle = Math.atan2(p.y - f.y, p.x - f.x);
+    } else {
+      for (let i = marks.length - 1; i >= 0; i--) {
+        const prev = marks[i];
+        if (s.time - prev.born > 0.12) break;
+        if (!prev.fallen && Math.hypot(p.x - prev.x, p.y - prev.y) < 0.36) {
+          angle = prev.angle;
+          break;
+        }
+      }
+    }
+    const size = fallen ? 2.3 + rand() * 0.7 : 0.84 + rand() * 0.38;
+    if (marks.length >= 72) marks.shift();
+    marks.push({
+      x: p.x,
+      y: p.y,
+      angle,
+      size,
+      born: s.time,
+      life: fallen ? 13 + rand() * 4 : 3.1,
+      variant: Math.floor(rand() * forms),
+      fallen,
+      ink: true,
+    });
+    for (let j = 0; j < (fallen ? 10 : 4); j++) {
+      const heading = angle + (rand() - 0.5) * (j % 4 ? 1.34 : 4.9);
+      toss(
+        s,
+        p,
+        'drop',
+        j % 3 === 0 ? '#ff4052' : j % 3 === 1 ? '#be123c' : '#8d0c27',
+        heading,
+        (fallen ? 2.32 : 1.42) * (0.22 + rand() * 0.78),
+        0.057 + rand() * 0.078,
+      );
+    }
+    if (!fallen) return;
+    const [kind, a, b] = streets[s.map.id] ?? streets.depot;
+    for (let i = 0; i < 4; i++)
+      toss(s, p, kind, i % 2 ? a : b, angle + rand() * tau, 0.57 + rand() * 1.26, 0.085 + rand() * 0.105);
+    toss(s, p, 'metal', '#687489', angle + 0.7 + rand() * 1.2, 0.56 + rand() * 0.83, 0.219);
+  }
+
+  function ground(c: Canvas, v: View, s: SimState, still: boolean, arcade: boolean, blood: boolean) {
+    if (!marks.length) return;
+    const { canvas, cell } = (sheets[+arcade] ??= makeSheet(arcade));
+    if (!arcade) {
+      occupied.fill(0);
+      protect(s.player);
+      for (const enemy of s.enemies) protect(enemy);
+    }
+    c.imageSmoothingEnabled = !arcade;
+    let keep = 0;
+    for (const m of marks) {
+      const age = s.time - m.born;
+      if (!blood) m.ink = false;
+      if (age > m.life || (!m.ink && !m.fallen)) continue;
+      marks[keep++] = m;
+      const p = v.project(m);
+      const span = m.size * v.scale;
+      if (p.x < -span || p.y < -span || p.x > v.width + span || p.y > v.height + span) continue;
+      const fall = still ? 1 : Math.min(1, age * 5.4);
+      const fade = Math.min(1, (m.life - age) * 0.54);
+      const alpha = fade * (arcade ? 0.95 : occupied[index(m.x, m.y)] ? 0.17 : 0.68);
+      const d = span * (0.58 + 0.42 * fall);
+      c.save();
+      c.translate(arcade ? Math.round(p.x) : p.x, arcade ? Math.round(p.y) : p.y);
+      c.scale(1, 0.823);
+      c.rotate(m.angle);
+      if (m.ink) {
+        c.globalAlpha = alpha * (m.fallen ? 1 : 0.83);
+        c.drawImage(canvas, m.variant * cell, 0, cell, cell, (-d * 11) / 32, -d / 2, d, d);
+      }
+      if (m.fallen && age < 9) {
+        c.globalAlpha = alpha * 0.94 * Math.min(1, (9 - age) / 3);
+        c.translate(span * 0.147 * fall, span * 0.031);
+        c.rotate(((m.variant % 4) - 1.5) * 0.44 * fall);
+        const body = span * (0.62 - 0.12 * fall);
+        c.drawImage(canvas, m.variant * cell, cell, cell, cell, -body * 0.34, -body / 2, body, body);
+      }
+      c.restore();
+    }
+    marks.length = keep;
+  }
+
+  function draw(
+    c: Canvas,
+    v: View,
+    s: SimState,
+    still: boolean,
+    arcade: boolean,
+    blood: boolean,
+    layer: 'ground' | 'air',
+  ) {
+    const floor = layer === 'ground';
+    if (still && !floor) return;
+    c.save();
+    if (floor) {
+      const start = v.project({ x: 0, y: 0 }),
+        end = v.project({ x: 40, y: 30 });
+      c.beginPath();
+      c.rect(start.x, start.y, end.x - start.x, end.y - start.y);
+      c.clip();
+      ground(c, v, s, still, arcade, blood);
+    }
+    let keep = 0;
+    for (const chip of chips) {
+      const age = s.time - chip.born;
+      const drop = chip.kind === 'drop';
+      if (age >= chip.life || (!blood && drop)) continue;
+      chips[keep++] = chip;
+      const landed = still || age >= chip.airtime;
+      if (floor !== landed) continue;
+      const t = landed ? 1 : age / chip.airtime;
+      const flutter =
+        chip.kind === 'petal' || chip.kind === 'paper' || chip.kind === 'film' || chip.kind === 'leaf';
+      const z = landed ? 0 : (1 - t) * (0.87 + 11 * chip.airtime * chip.airtime * t);
+      const spot = v.project(chip, z);
+      const dist = t * (1.22 - 0.22 * t);
+      const x =
+        spot.x + chip.dx * dist * v.scale + (flutter && !landed ? Math.sin(t * 8) * v.scale * 0.095 : 0);
+      const y = spot.y + chip.dy * dist * v.scale * 0.823;
+      if (x < -12 || y < -12 || x > v.width + 12 || y > v.height + 12) continue;
+      const d = Math.max(1.4, chip.size * v.scale);
+      c.globalAlpha = landed ? (arcade ? 0.69 : 0.42) * Math.min(1, (chip.life - age) * 1.4) : 0.9;
+      c.fillStyle = landed && drop ? '#7b122a' : chip.color;
+      if (drop) {
+        const r = d * (landed ? 0.63 : 1);
+        if (arcade) {
+          const n = Math.ceil(r);
+          c.fillRect(Math.round(x), Math.round(y), n, n);
+          if (!landed)
+            c.fillRect(
+              Math.round(x - chip.dx * n * 0.64),
+              Math.round(y - chip.dy * n * 0.53),
+              Math.ceil(n * 0.65),
+              Math.ceil(n * 0.65),
+            );
+        } else {
+          // Stretch droplets along their velocity, including the late fall.
+          const vy = chip.dy * 0.823 + 0.57 * (0.87 - 11 * chip.airtime * chip.airtime * (1 - 2 * t));
+          c.beginPath();
+          c.ellipse(x, y, r * (landed ? 0.78 : 1.12), r * 0.44, Math.atan2(vy, chip.dx), 0, tau);
+          c.fill();
+        }
+        continue;
+      }
+      c.save();
+      c.translate(arcade ? Math.round(x) : x, arcade ? Math.round(y) : y);
+      const turn = chip.spin * t;
+      c.rotate(arcade ? (Math.round((turn * 4) / Math.PI) * Math.PI) / 4 : turn);
+      if (chip.kind === 'chip' || chip.kind === 'bangle') {
+        // Keep a clear centre in bangles and narrow white edge inlays on chips.
+        const radius = Math.max(2, d * 0.68);
+        c.beginPath();
+        c.arc(0, 0, radius, 0, tau);
+        c.strokeStyle = chip.color;
+        c.lineWidth = Math.max(1, radius * 0.36);
+        if (chip.kind === 'bangle') c.stroke();
+        else {
+          c.fill();
+          c.fillStyle = '#fff3da';
+          for (const side of [-1, 1]) c.fillRect(side * radius - 0.5, -1, 1, 2);
+        }
+      } else if (chip.kind === 'film') {
+        c.fillStyle = '#3a2830';
+        c.fillRect(-d, -d * 0.42, 2 * d, d * 0.84);
+        c.fillStyle = chip.color;
+        c.fillRect(-d * 0.64, -d * 0.22, 0.5 * d, 0.44 * d);
+        c.fillRect(d * 0.14, -d * 0.22, 0.5 * d, 0.44 * d);
+      } else if (chip.kind === 'wire') {
+        c.strokeStyle = chip.color;
+        c.lineWidth = 1.25;
+        c.beginPath();
+        c.moveTo(-d, 0);
+        c.lineTo(0, -d * 0.31);
+        c.lineTo(0.3 * d, 0.26 * d);
+        c.lineTo(0.7 * d, 0);
+        c.stroke();
+      } else if (flutter || chip.kind === 'shard') {
+        const h = d * (0.31 + 0.39 * Math.abs(Math.cos(turn)));
+        if (arcade || chip.kind === 'paper') c.fillRect(-d / 2, -h / 2, d, h);
+        else {
+          c.beginPath();
+          c.moveTo(-d / 2, 0);
+          c.lineTo(d * 0.14, -h * 0.61);
+          c.lineTo(d / 2, chip.kind === 'shard' ? h * 0.5 : 0);
+          c.lineTo(-d * 0.08, h / 2);
+          c.fill();
+        }
+      } else {
+        const shell = chip.kind === 'shell';
+        c.fillStyle = '#1b1725';
+        c.fillRect(-d * 0.58, -d * 0.27, d * 1.2, d * (shell ? 0.66 : 0.94));
+        c.fillStyle = chip.color;
+        c.fillRect(-d * 0.5, -d * 0.24, d, d * (shell ? 0.42 : 0.75));
+        c.fillStyle = shell ? '#ffe297' : '#b4a291';
+        c.fillRect(-d * 0.5, -d * 0.28, Math.max(1, d * 0.22), d * (shell ? 0.52 : 0.79));
+      }
+      c.restore();
+    }
+    chips.length = keep;
+    c.restore();
+  }
+
+  function clear() {
+    marks.length = 0;
+    chips.length = 0;
+    lastImpact = -Infinity;
+    rand = noise(98177);
+  }
+  return { add, draw, clear };
+}

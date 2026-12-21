@@ -4,7 +4,22 @@ Choose a game before choosing how to play. Tarot opens directly into a private
 reading. For bot games, choose how many computer players to seat and start a
 private match. Two-player games show their single bot and start directly.
 Friends use game → setup → invite lobby →
-ready → play → results → rematch/change game. The catalogue now contains 38 entries: 37 games and Secret Santa, a name draw run by one organiser (29 November 2026: 29, Would you rather and Two truths and a lie, each with its own table).
+ready → play → results → rematch/change game. The catalogue now contains 39 entries, including 38 games and Secret Santa, a name draw run by one organiser (29 November 2026: 29, Would you rather and Two truths and a lie, each with its own table).
+
+## Last Local solo practice
+
+[Last Local](LAST_LOCAL.md) is an unranked twin-stick survival game
+available from All and Solo. Arcade 2D opens with Swarm. Modern 3D opens with
+Classic. Both offer Classic, Swarm and Siege. Each destination has a local
+power charged by kills, a soundscape and an environmental event. The
+blood setting is independent of reduced motion. Pick one of 28 arenas and 60 primary weapons, move
+and aim independently, dodge and spend scrap on shortcuts, supplies or a
+weapon upgrade. Choose a run upgrade after rounds 2 and 4 of each five-round
+set while choices remain. Clear the boss round to extract or keep fighting. World Tour connects three destinations over 15 rounds, with two boss arrivals per stop in Siege.
+The [playbook](../apps/web/src/games/last-local/PLAYBOOK.md)
+walks through the first boss. Runs stay on the device and award no XP.
+Official results and online co-op require a separate
+release with server-owned combat and the usual game checks.
 
 ## House parties
 

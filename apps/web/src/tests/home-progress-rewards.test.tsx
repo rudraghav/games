@@ -34,6 +34,7 @@ import {
 import { browseGames, occasionGames, occasions, quickBotPicks } from '@/features/lounge/occasions';
 import { ContinueLine, gamesInProgress } from '@/features/lounge/ContinueLine';
 import { GameLibrary } from '@/features/lounge/GameLibrary';
+import { homeGames } from '@/features/lounge/home-games';
 import { InvitationList } from '@/features/lounge/Invitations';
 import { BadgeGrid } from '@/features/rewards/BadgeGrid';
 import { RewardCoupon, removeLabel, rewardStateLabel } from '@/features/rewards/RewardCoupon';
@@ -574,7 +575,7 @@ describe('the progress line under a result', () => {
 
 describe('occasions and the team picks', () => {
   const ids = (occasion: (typeof occasions)[number]['value']) =>
-    occasionGames(occasion, games).map((game) => game.id);
+    occasionGames(occasion, homeGames).map((game) => game.id);
   it('offers six occasions in one row, All first', () => {
     expect(occasions.map((item) => item.label)).toEqual([
       'All',
@@ -585,17 +586,17 @@ describe('occasions and the team picks', () => {
       'For teams',
     ]);
     for (const { value } of occasions) {
-      const shown = occasionGames(value, games);
+      const shown = occasionGames(value, homeGames);
       expect(shown.length).toBeGreaterThan(0);
       // No game twice, whatever is chosen.
       expect(new Set(shown).size).toBe(shown.length);
     }
   });
   it('All: every game once, in discovery order', () => {
-    expect(ids('all')).toHaveLength(games.length);
-    expect(new Set(ids('all')).size).toBe(games.length);
+    expect(ids('all')).toHaveLength(homeGames.length);
+    expect(new Set(ids('all')).size).toBe(homeGames.length);
     expect(ids('all').slice(0, 4)).toEqual(['the-gang', 'shithead', 'sea-salt-paper', 'boop']);
-    expect(ids('all')).toEqual(findGames(games, '', 0, 'all').map((game) => game.id));
+    expect(ids('all')).toEqual(findGames(homeGames, '', 0, 'all').map((game) => game.id));
   });
   it('Quick with bots: bots supported and twenty minutes at most, plus the quick-turn picks', () => {
     expect(ids('quick-bots').sort()).toEqual(
@@ -640,7 +641,7 @@ describe('occasions and the team picks', () => {
     }
   });
   it('Solo: the games that need nobody else', () => {
-    expect(ids('solo').sort()).toEqual(['blackjack', 'roulette', 'slots', 'tarot']);
+    expect(ids('solo').sort()).toEqual(['blackjack', 'last-local', 'roulette', 'slots', 'tarot']);
   });
   it('For teams is the documented allowlist, in order, with nothing unsuitable in it', () => {
     expect(teamGames).toEqual([
@@ -702,19 +703,19 @@ describe('occasions and the team picks', () => {
   });
   it('searches inside the chosen occasion', () => {
     const found = (query: string, occasion: (typeof occasions)[number]['value'] = 'all') =>
-      browseGames(games, query, occasion).map((game) => game.id);
+      browseGames(homeGames, query, occasion).map((game) => game.id);
     expect(found('santa', 'teams')).toEqual(['secret-santa']);
     expect(found('poker', 'teams')).toEqual([]);
     expect(found('uno', 'quick-bots')).toEqual(['uno']);
     expect(found('uno', 'solo')).toEqual([]);
     expect(found('', 'solo')).toEqual(ids('solo'));
-    expect(found('   ')).toHaveLength(games.length);
+    expect(found('   ')).toHaveLength(homeGames.length);
     expect(found('not a game')).toEqual([]);
     // An ordinary typo still finds the game.
     expect(found('chekers')).toEqual(['checkers']);
   });
   it('finds kinds of game by searching, now that they are not filters', () => {
-    const found = (query: string) => browseGames(games, query, 'all').map((game) => game.id);
+    const found = (query: string) => browseGames(homeGames, query, 'all').map((game) => game.id);
     // Every game on the cards shelf, plus any whose own description says "cards".
     expect(found('cards')).toEqual(
       expect.arrayContaining(findGames(games, '', 0, 'cards').map((game) => game.id)),
@@ -748,9 +749,11 @@ describe('the home library', () => {
       match[1].replaceAll('&amp;', '&'),
     );
   it('lists every catalogue game exactly once by default, with nothing repeated around it', () => {
-    const html = renderToStaticMarkup(<GameLibrary />);
-    expect([...tiles(html)].sort()).toEqual(games.map((game) => game.name).sort());
-    expect(html.match(/class="game-tile"/g)).toHaveLength(games.length);
+    const html = renderToStaticMarkup(<GameLibrary includeSoloArcade />);
+    expect([...tiles(html)].sort()).toEqual(
+      [...games.map((game) => game.name), 'Last Local'].sort(),
+    );
+    expect(html.match(/class="game-tile"/g)).toHaveLength(games.length + 1);
     expect(html).toContain('<section id="games" class="game-library" aria-label="Games">');
     expect(html).toContain('role="group" aria-label="Occasion"');
     expect(html).toContain('<button type="button" aria-pressed="true">All</button>');
@@ -775,10 +778,10 @@ describe('the home library', () => {
       'game-rail-tile',
     ])
       expect(html).not.toContain(gone);
-    expect(html).toContain('>38 games</p>');
+    expect(html).toContain('>39 games</p>');
   });
   it('features Pop Tarot only in the default view, and as an ordinary tile elsewhere', () => {
-    const featured = renderToStaticMarkup(<GameLibrary />).match(
+    const featured = renderToStaticMarkup(<GameLibrary includeSoloArcade />).match(
       /<a class="game-tile" data-edition="standard" data-variant="featured" aria-label="Open Pop Tarot" href="\/games\/tarot">.*?<\/a>/,
     )![0];
     // Its cover, then an eyebrow, the name, one line, the same quiet meta line, one action.
@@ -800,21 +803,24 @@ describe('the home library', () => {
     expect(featured.match(/<a /g)).toHaveLength(1);
     // Under any other occasion there is no featured card; Solo lists Pop Tarot as a tile.
     for (const occasion of ['quick-bots', 'friends', 'two-players', 'solo', 'teams'] as const) {
-      const html = renderToStaticMarkup(<GameLibrary preset={occasion} />);
+      const html = renderToStaticMarkup(<GameLibrary includeSoloArcade preset={occasion} />);
       expect(html).not.toContain('data-variant="featured"');
       expect(html).not.toContain('Featured');
       expect(html).not.toContain('Start reading');
     }
-    const solo = renderToStaticMarkup(<GameLibrary preset="solo" />);
+    const solo = renderToStaticMarkup(<GameLibrary includeSoloArcade preset="solo" />);
     expect(solo).toContain(
       '<h3 class="game-tile-name">Pop Tarot</h3><p class="game-tile-meta">Solo · 5–10 min</p></a>',
+    );
+    expect(solo).toContain(
+      '<h3 class="game-tile-name">Last Local</h3><p class="game-tile-meta">Solo · 5–10 min</p></a>',
     );
     expect(solo.match(/aria-label="Open Pop Tarot"/g)).toHaveLength(1);
     // With All chosen, the order behind the featured card is plain discovery order.
     expect(occasionGames('all', games)[0].id).toBe('the-gang');
   });
   it('opens with the occasion it was asked for', () => {
-    const quick = renderToStaticMarkup(<GameLibrary preset="quick-bots" />);
+    const quick = renderToStaticMarkup(<GameLibrary includeSoloArcade preset="quick-bots" />);
     expect(quick).toContain('<button type="button" aria-pressed="true">Quick with bots</button>');
     expect(tiles(quick).sort()).toEqual([
       'Blackjack',
@@ -830,12 +836,12 @@ describe('the home library', () => {
     expect(quick).toContain('href="/games/uno?mode=bots"');
     expect(quick).toContain('You + bots · 10–20 min');
     expect(quick).toContain('1–7 players · 5–15 min');
-    const all = renderToStaticMarkup(<GameLibrary />);
+    const all = renderToStaticMarkup(<GameLibrary includeSoloArcade />);
     expect(all).toContain('href="/games/uno"');
     expect(all).not.toContain('mode=bots');
   });
   it('shows the team note, and no second row of filters, only inside For teams', () => {
-    const teams = renderToStaticMarkup(<GameLibrary preset="teams" />);
+    const teams = renderToStaticMarkup(<GameLibrary includeSoloArcade preset="teams" />);
     expect(teams.match(/class="game-tile"/g)).toHaveLength(teamGames.length);
     expect(teams).toContain(`<p class="team-note">${teamsNote}</p>`);
     // One row of filters: the occasions. Group size and Time are gone.
@@ -846,7 +852,9 @@ describe('the home library', () => {
       expect(teams).not.toContain(`>${label}</button>`);
     expect(teams).toContain('<button type="button" aria-pressed="true">For teams</button>');
     for (const occasion of ['all', 'quick-bots', 'friends', 'two-players', 'solo'] as const)
-      expect(renderToStaticMarkup(<GameLibrary preset={occasion} />)).not.toContain(teamsNote);
+      expect(
+        renderToStaticMarkup(<GameLibrary includeSoloArcade preset={occasion} />),
+      ).not.toContain(teamsNote);
   });
   it('draws a tile as a cover, a name and one quiet line', () => {
     const html = renderToStaticMarkup(
@@ -903,7 +911,7 @@ describe('the home library', () => {
     expect(featured).toContain('<p class="game-tile-meta">2–4 players · 25–40 min</p>');
     expect(featured).toContain('<p class="game-featured-line">Draft tiles</p>');
     expect(featured).toContain('<span class="game-featured-action">Play Azul ');
-    const library = renderToStaticMarkup(<GameLibrary />);
+    const library = renderToStaticMarkup(<GameLibrary includeSoloArcade />);
     expect(library).toContain('Any group · 5–10 min');
     // No blurb, arrow or badge on any tile.
     expect(library).not.toContain('tile-arrow');

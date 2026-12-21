@@ -1,0 +1,489 @@
+import { formation, siegeKind, siegeSize, siegeRanks } from './siege';
+import { clamp, clear, distance, inside, move, pointNav, steer } from './sim-geometry';
+import { cue, hurt, random, type Mob, type SimState } from './sim-model';
+import { drop } from './sim-market';
+import { spit } from './sim-ballistics';
+import { BOSS_RUSH_SPEED, bossFor, checkBossPhase, releaseBoss, windUpBoss } from './bosses';
+import type { EnemyKind, Hazard, Point } from './types';
+
+export function phase(h: Hazard, time: number): 'off' | 'warn' | 'active' {
+  const elapsed = time - h.offset;
+  if (elapsed < 0) return elapsed >= -1.5 ? 'warn' : 'off';
+  const t = elapsed % h.period;
+  return t < h.duration ? 'active' : t >= h.period - 1.5 ? 'warn' : 'off';
+}
+
+// Each enemy has a wind-up during which its aim is fixed so players can dodge.
+const traits: Record<EnemyKind, [hp: number, speed: number, radius: number, bite: number]> = {
+  walker: [40, 1.72, 0.42, 12],
+  runner: [31, 3.5, 0.37, 9],
+  spitter: [48, 1.85, 0.44, 11],
+  brute: [168, 1.56, 0.69, 22],
+  charger: [76, 2.25, 0.52, 18],
+  boss: [590, 2.05, 0.86, 25],
+};
+
+const SWARM_CAP = 125;
+const swarmHp: Record<EnemyKind, number> = {
+  walker: 16,
+  runner: 12,
+  spitter: 28,
+  charger: 39,
+  brute: 82,
+  boss: 590,
+};
+function waveSize(s: SimState) {
+  if (s.siege) return siegeSize(s.wave);
+  return s.swarm ? Math.min(240, 50 + 22 * s.wave) : Math.min(109, 5 + 4 * s.wave);
+}
+
+function nextKind(s: SimState): EnemyKind {
+  if (s.forgeGuests > 0) return 'runner';
+  if (s.siege) return siegeKind(s);
+  if (s.wave % 5 === 0 && s.toSpawn === Math.ceil(waveSize(s) / 2)) return 'boss';
+  if (s.wave >= 3 && s.toSpawn === 2) return 'brute';
+  const n = random(s);
+  if (s.swarm) {
+    if (n < 0.022 && s.wave >= 4) return 'brute';
+    if (n < 0.055 && s.wave >= 3) return 'spitter';
+    if (n < 0.085 && s.wave >= 2) return 'charger';
+    return n < (s.wave === 1 ? 0.1 : 0.24) ? 'runner' : 'walker';
+  }
+  if (n < 0.07 && s.wave >= 4) return 'brute';
+  if (n < 0.16 && s.wave >= 3) return 'spitter';
+  if (n < 0.25 && s.wave >= 2) return 'charger';
+  return n < 0.42 && (s.wave > 1 || s.toSpawn <= 3) ? 'runner' : 'walker';
+}
+
+export function spawn(s: SimState, kind: EnemyKind, spot: Point) {
+  const [health, speed, radius] = traits[kind];
+  const hp = s.swarm
+    ? Math.round(swarmHp[kind] * (1 + 0.055 * (s.wave - 1)))
+    : Math.round(health * (1 + 0.085 * (s.wave - 1)));
+  s.enemies.push({
+    x: spot.x,
+    y: spot.y,
+    vx: 0,
+    vy: 0,
+    kind,
+    id: ++s.nextId,
+    radius,
+    hp,
+    maxHp: hp,
+    angle: Math.atan2(s.player.y - spot.y, s.player.x - spot.x),
+    hit: 0,
+    windup: 0,
+    frozen: 0,
+    burn: 0,
+    burnDps: 0,
+    special: 0.5 + random(s),
+    charge: 0,
+    speed: speed * (0.94 + random(s) * 0.14 + Math.min(0.64, 0.042 * (s.wave - 1))),
+    impulseX: 0,
+    impulseY: 0,
+  });
+  if (kind === 'boss') cue(s, 'message', spot, 'Boss incoming');
+}
+
+function entry(s: SimState): Point {
+  const doors = s.map.portals;
+  if (s.time < 0.1) {
+    // Initial pack should be in sight, without landing on the player's position.
+    for (let i = 0; i < 20; i++) {
+      const a = s.enemies.length * 2.35 - 0.95 + i * 0.32;
+      const r = 6.35 + (i % 4) * 0.4;
+      const p = { x: s.player.x + r * Math.cos(a), y: s.player.y + r * Math.sin(a) };
+      if (
+        p.x > 1 &&
+        p.y > 1 &&
+        p.x < 39 &&
+        p.y < 29 &&
+        !s.enemies.some((e) => distance(p, e) < 1.6) &&
+        clear(s.player, p, s.nav.walls, 0.46)
+      )
+        return p;
+    }
+  }
+  for (let i = 0; i < doors.length; i++) {
+    s.portal = (s.portal + 1) % doors.length;
+    const door = doors[s.portal];
+    if (distance(door, s.player) >= 6 && !s.enemies.some((e) => distance(e, door) < 0.75))
+      return door;
+  }
+  return doors.reduce((a, b) => (distance(s.player, a) > distance(s.player, b) ? a : b));
+}
+
+function addOne(s: SimState, spot?: Point) {
+  spawn(s, nextKind(s), spot ?? entry(s));
+  if (s.forgeGuests > 0) s.forgeGuests--;
+  else s.toSpawn--;
+}
+// Staggered ranks leave pockets to dodge through. At a map edge a rank
+// wraps around the player until it finds clear floor. Keep the first
+// wave inside the camera footprint where the surrounding cover allows.
+function ranks(s: SimState, count: number, opening: boolean) {
+  const p = s.player;
+  const start = random(s) * Math.PI * 2;
+  const lanes = 3 + (s.map.blocks.length % 3);
+  for (let row = 0; row < 10 && count > 0; row++) {
+    const radius = (opening ? 5.6 : 9.2) + row;
+    const slots = Math.floor(2 * Math.PI * radius);
+    for (let i = 0; i < slots && count > 0; i++) {
+      const t = (i + (row % 2) * 0.5) / slots;
+      if (row < 3 && (t * lanes) % 1 > 0.68) continue;
+      const a = start + 2 * Math.PI * t;
+      const q = { x: p.x + radius * Math.cos(a), y: p.y + radius * Math.sin(a) };
+      if (opening && s.wave === 1 && row < 5 && Math.abs(q.y - p.y) > 6.65) continue;
+      if (
+        q.x < 0.6 ||
+        q.x > 39.4 ||
+        q.y < 0.6 ||
+        q.y > 29.4 ||
+        s.nav.walls.some((w) => inside(q, w, 0.46))
+      )
+        continue;
+      if (
+        !opening &&
+        s.enemies.some(
+          (e) => Math.abs(q.x - e.x) < 1 && Math.abs(q.y - e.y) < 1 && distance(q, e) < 0.92,
+        )
+      )
+        continue;
+      addOne(s, q);
+      count--;
+    }
+  }
+  // Even near a crowded corner a surge must always make progress.
+  for (let i = 0; i < count; i++) addOne(s);
+}
+
+export function startWave(s: SimState) {
+  s.wave++;
+  s.remaining = s.toSpawn = waveSize(s);
+  s.intermission = 0;
+  s.untilSpawn = 0.6;
+  if (s.siege) {
+    cue(s, 'wave', s.player, 'Siege ' + s.wave + ' · ' + formation(s).name);
+    siegeRanks(s, Math.min(108, 72 + 4 * s.wave), true, addOne);
+    s.untilSpawn = 3.25;
+    return;
+  }
+  cue(s, 'wave', s.player, 'Round ' + s.wave);
+  if (s.swarm) {
+    ranks(s, Math.min(90, 34 + 8 * s.wave), true);
+    s.untilSpawn = 2.6;
+  } else for (let i = 0; i < Math.min(3 + s.wave, 9); i++) addOne(s);
+}
+
+function push(s: SimState, p: Point, h: Hazard, dt: number) {
+  const a = Math.atan2(p.y - h.y, p.x - h.x);
+  move(p, Math.cos(a) * dt * 4, Math.sin(a) * dt * 4, s.nav.walls);
+}
+
+export function environment(s: SimState, dt: number) {
+  const p = s.player;
+  let pace = 1,
+    haste = false;
+  for (const h of s.map.hazards) {
+    if (phase(h, s.time) !== 'active') continue;
+    const first = phase(h, s.time - dt) !== 'active';
+    if (first) {
+      cue(s, 'message', h, s.map.eventName);
+      if (h.kind === 'blast') cue(s, 'blast', h, undefined, s.map.accent);
+    }
+    if (!inside(p, h)) continue;
+    switch (h.kind) {
+      case 'blast':
+        if (first) hurt(s, 17);
+        break;
+      case 'burn':
+        hurt(s, 6);
+        break;
+      case 'shock':
+        hurt(s, 9);
+        break;
+      case 'heal':
+        p.hp = Math.min(p.maxHp, p.hp + 15 * dt);
+        break;
+      case 'haste':
+        pace = 1.32;
+        haste = true;
+        break;
+      case 'frost':
+        pace = 0.78;
+        break;
+      case 'push':
+        push(s, p, h, dt);
+        break;
+    }
+  }
+  return { pace, haste };
+}
+
+const committedBoss = (e: Mob) => e.kind === 'boss' && (e.charge > 0 || e.windup > 0);
+
+function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
+  const committed = committedBoss(e);
+  e.hit = Math.max(0, e.hit - dt);
+  e.frozen = Math.max(0, e.frozen - dt);
+  if (e.burn > 0) {
+    e.hp -= e.burnDps * dt;
+    e.burn = Math.max(0, e.burn - dt);
+    if (e.burn === 0) e.burnDps = 0;
+  }
+  e.special -= dt;
+  let pace = 1,
+    blinded = false;
+  const p = s.player;
+  let goal: Point = p;
+  for (const h of fields) {
+    if (h.kind === 'lure' && distance(e, h) < 10 && clear(e, h, s.nav.walls, 0.42)) {
+      goal = h;
+      blinded = true;
+    }
+    if (!inside(e, h)) continue;
+    switch (h.kind) {
+      case 'blast':
+        if (phase(h, s.time - dt) !== 'active') {
+          e.hp -= 140;
+          e.hit = 0.12;
+        }
+        break;
+      case 'burn':
+        e.burn = 1.5;
+        e.burnDps = Math.max(34, e.burnDps);
+        break;
+      case 'shock':
+        e.hp -= 45 * dt;
+        e.frozen = 0.3;
+        break;
+      case 'frost':
+        e.frozen = 0.7;
+        pace = 0;
+        break;
+      case 'slow':
+        pace = 0.32;
+        break;
+      case 'push':
+        if (!committed) push(s, e, h, dt);
+        break;
+      case 'fog':
+        pace = 0.44;
+        blinded = true;
+        break;
+    }
+  }
+  if (e.hp <= 0) return;
+  if (e.kind === 'boss') checkBossPhase(s, e);
+  const d = distance(e, p);
+  const ready = e.kind === 'spitter' || e.kind === 'charger' || e.kind === 'boss';
+  const charging = e.charge > 0;
+  let speed = e.speed;
+  if (charging) {
+    speed = (e.kind === 'boss' ? BOSS_RUSH_SPEED : 10) * Math.min(1, e.charge / dt);
+    e.charge = Math.max(0, e.charge - dt);
+  } else if (e.windup > 0) {
+    speed = 0;
+    e.windup = Math.max(0, e.windup - dt);
+    if (e.windup === 0 && !blinded && pace > 0) {
+      if (e.kind === 'charger') e.charge = 0.65;
+      else if (e.kind === 'boss') releaseBoss(s, e);
+      else spit(s, e);
+    }
+  } else {
+    const target = goal === p ? steer(s.nav, e, p) : goal;
+    // A player circling a building can otherwise match a lone runner's
+    // lap indefinitely. Hurry stragglers around cover, then resume normal
+    // speed in the player's line of fire.
+    if (
+      s.stragglerTime > 3 &&
+      e.kind !== 'boss' &&
+      !blinded &&
+      target !== p &&
+      !clear(e, p, s.nav.walls)
+    )
+      speed = Math.max(speed, 4.8);
+    e.angle = Math.atan2(target.y - e.y, target.x - e.x);
+    if (target === goal && distance(e, goal) < 0.55 + e.radius * 0.5) speed = 0;
+    if (ready && !blinded && target === p && d < 9 && d > 1.7 && clear(e, p, s.nav.walls)) {
+      if (e.special <= 0) {
+        if (e.kind === 'boss') windUpBoss(s, e);
+        else {
+          e.windup = e.kind === 'charger' ? 0.58 : 0.72;
+          e.special = 3.25;
+        }
+        speed = 0;
+      } else if (e.kind === 'spitter' && d < 5.8) speed = 0;
+      else if (e.kind === 'boss' && d < bossFor(s.map).holdDistance) speed = 0;
+    }
+  }
+  speed *= pace * (e.frozen > 0 ? 0.37 : 1);
+  const ox = e.x,
+    oy = e.y;
+  const mass = committed ? 0 : e.kind === 'boss' ? 0.22 : e.kind === 'brute' ? 0.5 : 1;
+  const dx = (Math.cos(e.angle) * speed + mass * e.impulseX) * dt;
+  const dy = (Math.sin(e.angle) * speed + mass * e.impulseY) * dt;
+  move(e, dx, dy, s.nav.walls);
+  // End a rush on impact instead of sliding along cover outside the warning lane.
+  if (charging && (Math.abs(e.x - ox - dx) > 1e-6 || Math.abs(e.y - oy - dy) > 1e-6)) e.charge = 0;
+  e.impulseX *= Math.exp(-9 * dt);
+  e.impulseY *= Math.exp(-9 * dt);
+  e.vx = (e.x - ox) / dt;
+  e.vy = (e.y - oy) / dt;
+  const d2 = distance(e, p),
+    reach = p.radius + e.radius + 0.06;
+  if (d2 < reach && clear(p, e, s.nav.walls)) {
+    const bite = traits[e.kind][3];
+    hurt(s, s.swarm && e.kind !== 'boss' ? Math.ceil(bite * 0.5) : bite);
+    if (committed) return;
+    const nudge = Math.min(0.1, reach - d2);
+    const a = Math.atan2(e.y - p.y, e.x - p.x);
+    move(e, Math.cos(a) * nudge, Math.sin(a) * nudge, s.nav.walls);
+  }
+}
+
+export function horde(s: SimState, dt: number) {
+  if (s.intermission > 0) {
+    s.intermission -= dt;
+    if (s.intermission <= 0) startWave(s);
+  }
+  s.stragglerTime = s.swarm && s.remaining === 1 ? s.stragglerTime + dt : 0;
+  s.untilSpawn -= dt;
+  if (
+    s.swarm &&
+    s.toSpawn + s.forgeGuests > 0 &&
+    s.untilSpawn <= 0 &&
+    s.enemies.length < SWARM_CAP
+  ) {
+    const pack = s.siege ? formation(s) : undefined;
+    const batch = Math.min(
+      SWARM_CAP - s.enemies.length,
+      s.forgeGuests || Math.min(s.toSpawn, pack?.batch ?? 12 + 3 * s.wave),
+    );
+    if (pack) siegeRanks(s, batch, false, addOne);
+    else ranks(s, batch, false);
+    s.untilSpawn = pack?.interval ?? Math.max(1.9, 3.35 - 0.16 * s.wave);
+  } else if (
+    !s.swarm &&
+    s.toSpawn + s.forgeGuests > 0 &&
+    s.enemies.length < 65 &&
+    s.untilSpawn <= 0
+  ) {
+    addOne(s);
+    s.untilSpawn = s.forgeGuests ? 0.28 : Math.max(0.2, 0.66 - 0.04 * s.wave);
+  }
+  if (!s.enemies.length) return;
+  // On stopping, refresh even a small move. Rounding a corner by a few
+  // centimetres can invalidate the cached last leg of an enemy route.
+  pointNav(s.nav, s.player, !s.player.vx && !s.player.vy);
+  const fields = s.map.hazards.filter((h) => phase(h, s.time) === 'active');
+  for (const e of s.enemies) if (e.hp > 0) updateEnemy(s, e, dt, fields);
+  if (s.swarm) {
+    separateCrowd(s, dt);
+    return;
+  }
+  // Resolve each pair once. At the bounded maximum there are 2,080 pairs,
+  // usually rejected by an inexpensive axis test before taking a square root.
+  for (let i = 0; i < s.enemies.length; i++) {
+    const e = s.enemies[i];
+    if (e.hp <= 0) continue;
+    for (let j = i + 1; j < s.enemies.length; j++) {
+      const b = s.enemies[j];
+      separate(s, e, b, dt);
+    }
+  }
+}
+
+function separate(s: SimState, e: Mob, b: Mob, dt: number) {
+  const dx = e.x - b.x,
+    dy = e.y - b.y,
+    r = (e.radius + b.radius) * 0.97;
+  if (b.hp <= 0 || Math.abs(dx) > r || Math.abs(dy) > r) return;
+  const d = Math.hypot(dx, dy);
+  if (d >= r) return;
+  const force = clamp((r - d) * dt * 13, 0, 0.11);
+  const x = d > 1e-6 ? dx / d : 1,
+    y = d > 1e-6 ? dy / d : 0;
+  if (!committedBoss(e)) move(e, force * x, force * y, s.nav.walls);
+  if (!committedBoss(b)) move(b, -force * x, -force * y, s.nav.walls);
+}
+
+// Two-unit cells are wider than a pair of bosses. Query just nine cells,
+// linking indices in reusable buffers without shuffling simulation order.
+const columns = 22;
+function separateCrowd(s: SimState, dt: number) {
+  const { heads, next } = (s.crowd ??= {
+    heads: new Int16Array(columns * 17),
+    next: new Int16Array(SWARM_CAP),
+  });
+  heads.fill(-1);
+  for (let i = 0; i < s.enemies.length; i++) {
+    const e = s.enemies[i];
+    if (e.hp <= 0) continue;
+    const index = 1 + Math.floor(e.x / 2) + columns * (1 + Math.floor(e.y / 2));
+    for (let y = index - columns; y <= index + columns; y += columns)
+      for (let x = y - 1; x <= y + 1; x++)
+        for (let j = heads[x]; j >= 0; j = next[j]) separate(s, e, s.enemies[j], dt);
+    next[i] = heads[index];
+    heads[index] = i;
+  }
+}
+
+// Keep pickup clutter and forge timing comparable across wave sizes.
+// The final three numbers are cumulative chances after guaranteed drops.
+const standardLoot = {
+  small: 10,
+  brute: 25,
+  gunEvery: 11,
+  ammoEvery: 5,
+  health: 0.095,
+  scrap: 0.14,
+  shield: 0.18,
+};
+const swarmLoot = {
+  small: 2,
+  brute: 8,
+  gunEvery: 29,
+  ammoEvery: 11,
+  health: 0.035,
+  scrap: 0.047,
+  shield: 0.056,
+};
+
+const siegeLoot = {
+  small: 1,
+  brute: 6,
+  gunEvery: 42,
+  ammoEvery: 13,
+  health: 0.028,
+  scrap: 0.037,
+  shield: 0.042,
+};
+
+export function harvest(s: SimState) {
+  const loot = s.siege ? siegeLoot : s.swarm ? swarmLoot : standardLoot;
+  let alive = 0;
+  for (const e of s.enemies) {
+    if (e.hp > 0) {
+      s.enemies[alive++] = e;
+      continue;
+    }
+    s.kills++;
+    if (e.kind === 'boss') s.run.bosses++;
+    s.remaining--;
+    const reward = e.kind === 'boss' ? 75 : e.kind === 'brute' ? loot.brute : loot.small;
+    s.player.scrap += reward;
+    cue(s, 'kill', e, '+' + reward, '#ffce65');
+    const roll = random(s);
+    if (e.kind === 'boss' || s.kills % loot.gunEvery === 0) drop(s, e, 'gun');
+    else if (s.kills % loot.ammoEvery === 0) drop(s, e, 'ammo');
+    else if (roll < loot.health) drop(s, e, 'health');
+    else if (roll < loot.scrap) drop(s, e, 'scrap');
+    else if (roll < loot.shield) drop(s, e, 'shield');
+  }
+  s.enemies.length = alive;
+  if (!s.remaining && !s.intermission && s.player.hp > 0) {
+    s.intermission = 4;
+    cue(s, 'message', s.player, 'Round ' + s.wave + ' clear');
+  }
+}

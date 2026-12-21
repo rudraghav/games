@@ -1,0 +1,209 @@
+import { guns } from './weapons';
+import { buildNav, clear, distance, inside } from './sim-geometry';
+import { cue, loadGun, random, type SimState } from './sim-model';
+import type { Pickup, Point, Slot, State } from './types';
+
+export function drop(s: SimState, where: Point, kind: Pickup['kind'], saved?: Slot) {
+  const item: Pickup = {
+    id: ++s.nextId,
+    kind,
+    x: where.x,
+    y: where.y,
+    ttl: kind === 'gun' ? 32 : 19,
+  };
+  if (kind === 'gun') {
+    const skip = (s.player.primary ?? s.forging)?.gun.id;
+    const index = Math.floor(random(s) * guns.length);
+    item.gun =
+      saved?.gun ?? (guns[index].id === skip ? guns[(index + 1) % guns.length] : guns[index]);
+    if (saved) s.gunBag[item.id] = saved;
+  }
+  s.pickups.push(item);
+}
+
+// Find clear floor close to spawn for the initial pickups. Check actual geometry
+// rather than assuming a direction is open on each destination.
+export function supplies(s: SimState) {
+  for (const [kind, angle] of [
+    ['gun', -0.65],
+    ['ammo', 0.73],
+    ['health', 3.65],
+  ] as const) {
+    for (let i = 0; i < 24; i++) {
+      const a = angle + (i * Math.PI) / 12,
+        d = i < 12 ? 3.6 : 2.45;
+      const spot = { x: s.player.x + Math.cos(a) * d, y: s.player.y + Math.sin(a) * d };
+      if (
+        s.nav.walls.some((w) => inside(spot, w, 0.72)) ||
+        !clear(spot, s.player, s.nav.walls, 0.32) ||
+        distance(spot, s.map.press) < 1.6 ||
+        distance(spot, s.map.shop) < 1.6 ||
+        s.pickups.some((p) => distance(spot, p) < 1.7)
+      )
+        continue;
+      drop(s, spot, kind);
+      break;
+    }
+  }
+}
+
+type Action = {
+  kind: 'perk' | 'refill' | 'press' | 'gate' | 'gun';
+  text: string;
+  price: number;
+  item?: Pickup;
+};
+function action(s: State): Action | undefined {
+  const p = s.player,
+    m = s.map;
+  if (distance(p, m.press) <= 1.6 && p.primary && !p.primary.upgraded) {
+    return { kind: 'press', text: 'Forge ' + p.primary.gun.evo, price: 200 };
+  }
+  if (!s.gateOpen && inside(p, m.gate, 1.35))
+    return { kind: 'gate', text: 'Open shortcut', price: 50 };
+  if (distance(p, m.shop) <= 1.65) {
+    const slot = p.primary;
+    const low = slot && slot.reserve < slot.gun.reserve;
+    if (!p.perk && (p.scrap >= 100 || !low))
+      return { kind: 'perk', text: m.perk + ' + ammo', price: 100 };
+    if (low) return { kind: 'refill', text: 'Refill ammo', price: 30 };
+  }
+  if (!s.forging) {
+    let closest: Pickup | undefined;
+    let nearest = 1.45;
+    for (const item of s.pickups) {
+      const d = distance(p, item);
+      if (
+        item.kind === 'gun' &&
+        item.gun &&
+        d < nearest &&
+        clear(p, item, m.blocks) &&
+        (s.gateOpen || clear(p, item, [m.gate]))
+      ) {
+        closest = item;
+        nearest = d;
+      }
+    }
+    if (closest?.gun)
+      return { kind: 'gun', text: 'Take ' + closest.gun.name, price: 0, item: closest };
+  }
+  return undefined;
+}
+
+export function prompt(s: State): string {
+  const a = action(s);
+  return a ? a.text + (a.price ? ' · ' + a.price : '') : '';
+}
+
+function equip(s: SimState, slot: Slot) {
+  s.player.primary = slot;
+  s.player.sidearm = false;
+  s.player.reload = 0;
+  s.player.cooldown = 0.1;
+}
+
+export function interact(s: SimState) {
+  const a = action(s),
+    p = s.player;
+  if (!a) return;
+  if (p.scrap < a.price) {
+    cue(s, 'message', p, 'Need ' + (a.price - p.scrap) + ' more scrap');
+    return;
+  }
+  p.scrap -= a.price;
+  if (a.kind === 'press') {
+    s.forging = p.primary;
+    p.primary = null;
+    p.sidearm = true;
+    p.reload = 0;
+    p.cooldown = 0.1;
+    s.forgeTime = 6;
+    s.forgeGuests = 3;
+    s.remaining += 3;
+    s.intermission = 0;
+    s.untilSpawn = 0;
+    cue(s, 'buy', p, 'Forge active · defend for 6s');
+  } else if (a.kind === 'gate') {
+    s.gateOpen = true;
+    s.nav = buildNav(s.map.blocks);
+    cue(s, 'buy', p, 'Shortcut open');
+  } else if (a.kind === 'gun' && a.item?.gun) {
+    if (p.primary) drop(s, a.item, 'gun', p.primary);
+    equip(s, s.gunBag[a.item.id] ?? loadGun(a.item.gun));
+    delete s.gunBag[a.item.id];
+    s.pickups.splice(s.pickups.indexOf(a.item), 1);
+    cue(s, 'pickup', p, a.item.gun.name, a.item.gun.color);
+  } else {
+    if (a.kind === 'perk') {
+      p.perk = true;
+      if (s.map.perkKind === 'health') {
+        p.maxHp += 45;
+        p.hp += 45;
+      }
+    }
+    if (p.primary) {
+      p.primary.ammo = p.primary.gun.mag;
+      p.primary.reserve = p.primary.gun.reserve;
+      if (!p.sidearm) p.reload = 0;
+    }
+    cue(s, 'buy', p, a.kind === 'perk' ? s.map.perk : 'Ammo full');
+  }
+}
+
+function collect(s: SimState, item: Pickup): boolean {
+  const p = s.player;
+  if (item.kind === 'gun') return false;
+  if (item.kind === 'ammo' && (!p.primary || p.primary.reserve === p.primary.gun.reserve))
+    return false;
+  if (item.kind === 'health' && p.hp === p.maxHp) return false;
+  if (distance(p, item) > (s.swarm ? 1.95 : 1.23) || !clear(p, item, s.nav.walls)) return false;
+  let label = '';
+  if (item.kind === 'health') {
+    p.hp = Math.min(p.maxHp, p.hp + 32);
+    label = 'Health restored';
+  }
+  if (item.kind === 'ammo' && p.primary) {
+    const gun = p.primary.gun;
+    p.primary.reserve = Math.min(
+      gun.reserve,
+      p.primary.reserve + Math.ceil(gun.reserve * (s.swarm ? 0.5 : 0.34)),
+    );
+    label = 'Ammo';
+  }
+  if (item.kind === 'shield') {
+    p.invulnerable = 4;
+    label = 'Shield · 4s';
+  }
+  if (item.kind === 'scrap') {
+    p.scrap += 20;
+    label = '+20 scrap';
+  }
+  cue(s, 'pickup', item, label);
+  return true;
+}
+
+export function updateMarket(s: SimState, dt: number) {
+  if (s.forging) {
+    const before = s.forgeTime;
+    s.forgeTime = Math.max(0, before - dt);
+    if (before > 0 && s.forgeTime === 0)
+      cue(s, 'message', s.map.press, 'Collect your gun at the forge');
+    if (!s.forgeTime && distance(s.player, s.map.press) < 1.6) {
+      const slot = s.forging;
+      slot.ammo = slot.gun.mag;
+      slot.reserve = slot.gun.reserve;
+      slot.upgraded = true;
+      s.run.forged++;
+      equip(s, slot);
+      s.forging = null;
+      cue(s, 'upgrade', s.player, slot.gun.evo + ' ready', slot.gun.color);
+    }
+  }
+  let kept = 0;
+  for (const item of s.pickups) {
+    item.ttl -= dt;
+    if (item.ttl <= 0 || collect(s, item)) delete s.gunBag[item.id];
+    else s.pickups[kept++] = item;
+  }
+  s.pickups.length = kept;
+}

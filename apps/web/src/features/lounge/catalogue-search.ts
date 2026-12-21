@@ -129,6 +129,7 @@ const discoveryOrder = [
   'shithead',
   'sea-salt-paper',
   'boop',
+  'last-local',
   'six-nimmt',
   'flip-7',
   'trio',
@@ -144,6 +145,8 @@ export function discoveryRank(id: string) {
   return rank < 0 ? discoveryOrder.length : rank;
 }
 const aliases: Record<string, string> = {
+  'last-local':
+    'lastlocal zombies shooter shooting arcade twin stick top down survival hordes siege guns swarms action 2d 3d world tour',
   holdem: 'poker texas hold em',
   'teen-patti': 'poker flush',
   roulette: 'european roulette wheel single zero red black straight up',
@@ -212,7 +215,8 @@ function shelfWords(game: Game) {
     )
     .map(({ label }) => label);
   if (game.playMode === 'cooperative') words.push('cooperative');
-  if (game.minPlayers === 1 || game.botsSupported) words.push('solo', 'bots');
+  if (game.id === 'last-local') words.push('solo');
+  else if (game.minPlayers === 1 || game.botsSupported) words.push('solo', 'bots');
   return words.join(' ');
 }
 

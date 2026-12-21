@@ -1,0 +1,97 @@
+import type { Cue, Effect, Enemy, Gun, Point, Shot, Slot, State } from './types';
+import type { Navigation } from './sim-geometry';
+
+export type Mod =
+  | 'dash'
+  | 'reload'
+  | 'siphon'
+  | 'armor'
+  | 'cadence'
+  | 'reserve'
+  | 'aftershock'
+  | 'bulwark'
+  | 'overdrive';
+export type Mob = Enemy & {
+  speed: number;
+  special: number;
+  charge: number;
+  impulseX: number;
+  impulseY: number;
+  burnDps: number;
+};
+export type Bullet = Shot & {
+  family?: string;
+  extra: Effect;
+  damage: number;
+  range: number;
+  hitId: number;
+  bounce: boolean;
+  delay: number;
+};
+export type SimState = Omit<State, 'shots' | 'enemies'> & {
+  swarm: boolean;
+  siege: boolean;
+  tour?: { origin: string; stage: number; elapsed: number };
+  stragglerTime: number;
+  special: { usedAt: number; spent: number; x: number; y: number; aim: number };
+  crowd?: { heads: Int16Array; next: Int16Array };
+  seed: number;
+  run: {
+    mods: Mod[];
+    lastDecision: number;
+    extracted: boolean;
+    lastKillAt: number;
+    streak: number;
+    bestStreak: number;
+    forged: number;
+    bosses: number;
+    volleys: number;
+    hits: number;
+  };
+  nextId: number;
+  nav: Navigation;
+  shots: Bullet[];
+  enemies: Mob[];
+  toSpawn: number;
+  untilSpawn: number;
+  portal: number;
+  forgeGuests: number;
+  gunBag: Record<number, Slot>;
+};
+
+export function random(s: SimState) {
+  let n = s.seed;
+  n ^= n << 13;
+  n ^= n >>> 17;
+  n ^= n << 5;
+  s.seed = n >>> 0;
+  return s.seed / 4294967296;
+}
+export function cue(
+  s: SimState,
+  type: Cue['type'],
+  at: Point,
+  text?: string,
+  color?: string,
+  to?: Point,
+) {
+  s.cues.push({ type, x: at.x, y: at.y, text, color, to: to && { x: to.x, y: to.y } });
+}
+export function loadGun(gun: Gun): Slot {
+  return { gun, upgraded: false, ammo: gun.mag, reserve: gun.reserve };
+}
+export function held(s: SimState): Slot {
+  const p = s.player;
+  return p.sidearm || !p.primary ? p.backup : p.primary;
+}
+export function hurt(s: SimState, damage: number) {
+  const p = s.player;
+  if (p.invulnerable > 0 || p.hp <= 0) return;
+  p.hp = Math.max(0, p.hp - damage);
+  p.hit = 0.21;
+  p.invulnerable = 0.68;
+  cue(s, 'hurt', p, '−' + damage, '#ff654a');
+}
+export function perk(s: SimState, kind: State['map']['perkKind']) {
+  return s.player.perk && s.map.perkKind === kind;
+}

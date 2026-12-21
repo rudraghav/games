@@ -51,6 +51,15 @@ The design gallery returns 404 in production. Browser workflow checks live in
 `tests/browser`, and release acceptance is tracked in the root verification guide.
 
 
+## Last Local solo practice
+
+The [Last Local shooter](../../../../docs/LAST_LOCAL.md) loads on demand from
+the All and Solo shelves at `/games/last-local`. Its local simulation and renderer stay outside the
+table registry. The [playbook](last-local/PLAYBOOK.md) covers controls,
+the forge, World Tour and all 28 arenas. Keep practice runs out of official results.
+An online edition needs server-owned combat and a separate registration
+through the add-a-game checklist.
+
 ## Table themes (29 November 2026)
 
 `table-themes.ts` is the one list of opt-in table looks by game id. Today it has

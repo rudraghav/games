@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openGameSetup, requestAs, roomAs, openRoomOptions, roomTool } from './helpers';
-import catalogue from '../../packages/api-client/src/generated/catalog.json' with { type: 'json' };
+import { homeGameCount } from './home-catalogue';
 
 test.use({ trace: 'off', screenshot: 'off' });
 
@@ -16,7 +16,7 @@ test('compact discovery preserves solo intent and clear private setup', async ({
     const featured = page.getByRole('link', { name: 'Open Pop Tarot', exact: true });
     await expect(featured).toHaveCount(1);
     await expect(featured).toHaveAttribute('data-variant', 'featured');
-    await expect(page.locator('.game-tile')).toHaveCount(catalogue.length);
+    await expect(page.locator('.game-tile')).toHaveCount(homeGameCount);
     await expect(page.locator('.game-tile').first()).toHaveAccessibleName('Open Pop Tarot');
     await expect(page.locator('.game-tile').nth(1)).toHaveAccessibleName('Open The Gang');
     await expect(featured.getByText('Featured', { exact: true })).toBeVisible();
@@ -73,7 +73,7 @@ test('compact discovery preserves solo intent and clear private setup', async ({
   await expect(tarot).toHaveCount(0);
   await expect(library.getByRole('heading', { name: 'No games found', exact: true })).toBeVisible();
   await library.getByRole('button', { name: 'Show all games', exact: true }).click();
-  await expect(page.locator('.game-tile')).toHaveCount(catalogue.length);
+  await expect(page.locator('.game-tile')).toHaveCount(homeGameCount);
   // Quick with bots opens a game ready to play alone.
   await library.getByRole('button', { name: 'Quick with bots', exact: true }).click();
   const uno = library.getByRole('link', { name: 'Open Uno', exact: true });
@@ -90,6 +90,9 @@ test('compact discovery preserves solo intent and clear private setup', async ({
   await expect(library.getByRole('link', { name: 'Open Roulette', exact: true })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(uno).toHaveCount(0);
+  const shooter = library.getByRole('link', { name: 'Open Last Local', exact: true });
+  await expect(shooter).toHaveAttribute('href', '/games/last-local');
+  await expect(shooter.locator('.game-tile-meta')).toHaveText('Solo · 5–10 min');
 });
 
 test('private room shortcuts and pasted invite links stay membership-scoped', async ({

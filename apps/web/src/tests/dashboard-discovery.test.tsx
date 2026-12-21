@@ -5,17 +5,19 @@ import { gameById, games } from '@games/api-client/catalog';
 import { roomInvite } from '@/shared/room-invite';
 import { GameArt } from '@/shared/GameArt';
 import { findGames } from '@/features/lounge/catalogue-search';
+import { homeGames, lastLocal } from '@/features/lounge/home-games';
+import { browseGames } from '@/features/lounge/occasions';
 import { RoomShortcut } from '@/features/lounge/RoomShortcut';
 import { GameLibrary } from '@/features/lounge/GameLibrary';
 
 describe('Dashboard discovery and private room entry', () => {
   it('features Pop Tarot first, then the whole catalogue once in discovery order', () => {
-    const html = renderToStaticMarkup(<GameLibrary />);
+    const html = renderToStaticMarkup(<GameLibrary includeSoloArcade />);
     const choices = [...html.matchAll(/aria-label="Open ([^"]+)"/g)].map((match) =>
       match[1].replaceAll('&amp;', '&'),
     );
-    expect(choices).toHaveLength(games.length);
-    expect(new Set(choices).size).toBe(games.length);
+    expect(choices).toHaveLength(games.length + 1);
+    expect(new Set(choices).size).toBe(games.length + 1);
     // One featured card leads; it is Pop Tarot's only appearance.
     expect(choices[0]).toBe('Pop Tarot');
     expect(html.match(/data-variant="featured"/g)).toHaveLength(1);
@@ -29,11 +31,40 @@ describe('Dashboard discovery and private room entry', () => {
     expect(html).toContain('The Fool');
     // The first four discovery slots follow it, and the rest keep their order.
     expect(choices.slice(1, 5)).toEqual(['The Gang', 'Shithead', 'Sea Salt & Paper', 'boop.']);
+    expect(choices[5]).toBe('Last Local');
     expect(choices.slice(1)).toEqual(
-      findGames(games, '', 0, 'all')
+      findGames(homeGames, '', 0, 'all')
         .map((game) => game.name)
         .filter((name) => name !== 'Pop Tarot'),
     );
+    for (const game of homeGames) expect(html).toContain(`href="/games/${game.id}"`);
+  });
+  it('keeps Last Local discoverable for solo play and out of server game flows', () => {
+    expect(games.some((game) => game.id === lastLocal.id)).toBe(false);
+    for (const query of [
+      'Last Local',
+      'lastlocal',
+      'zombie',
+      'twin stick',
+      'shooter',
+      'horde',
+      'last locl',
+    ]) {
+      expect(browseGames(homeGames, query, 'all')).toContain(lastLocal);
+    }
+    expect(browseGames(homeGames, 'solo', 'solo')).toContain(lastLocal);
+    expect(browseGames(homeGames, 'bots', 'all')).not.toContain(lastLocal);
+    for (const occasion of ['quick-bots', 'friends', 'two-players', 'teams'] as const) {
+      expect(browseGames(homeGames, '', occasion)).not.toContain(lastLocal);
+    }
+    const html = renderToStaticMarkup(<GameLibrary includeSoloArcade preset="solo" />);
+    expect(html).toContain('aria-label="Open Last Local" href="/games/last-local"');
+    expect(html).toContain('/game-art/last-local.webp');
+  });
+  it('keeps the lounge Quick join grid on the original server catalogue', () => {
+    const html = renderToStaticMarkup(<GameLibrary />);
+    expect(html.match(/aria-label="Open /g)).toHaveLength(games.length);
+    expect(html).not.toContain('last-local');
     for (const game of games) expect(html).toContain(`href="/games/${game.id}"`);
   });
   it('accepts raw codes and shared invite links without following the URL', () => {

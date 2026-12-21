@@ -1,0 +1,308 @@
+import type { Body, Effect, Input, Point } from './types';
+import { clamp, clear, crossing, distance } from './sim-geometry';
+import { cue, held, hurt, perk, random } from './sim-model';
+import type { Bullet, Mob, SimState } from './sim-model';
+
+const has = (b: Bullet, e: Effect) => b.effect === e || b.extra === e;
+
+export function reloadDuration(s: SimState) {
+  const slot = held(s);
+  return (
+    slot.gun.reload *
+    (s.swarm ? 0.7 : 1) *
+    (perk(s, 'reload') ? 0.68 : 1) *
+    (slot.upgraded ? 0.82 : 1) *
+    (s.run.mods.includes('reload') ? 0.76 : 1)
+  );
+}
+function reload(s: SimState) {
+  const p = s.player,
+    slot = held(s);
+  if (p.reload > 0 || slot.ammo === slot.gun.mag || (slot !== p.backup && !slot.reserve)) return;
+  p.reload = reloadDuration(s);
+  cue(s, 'reload', p);
+}
+export function shoot(s: SimState, input: Input, dt: number, haste: boolean) {
+  const p = s.player;
+  if (input.swap && p.primary && (p.sidearm ? p.primary.ammo + p.primary.reserve > 0 : true)) {
+    p.sidearm = !p.sidearm;
+    p.reload = 0;
+    p.cooldown = 0.105;
+  }
+  const slot = held(s),
+    g = slot.gun;
+  p.cooldown = Math.max(-dt, p.cooldown - dt);
+  if (p.reload > 0) {
+    p.reload = Math.max(0, p.reload - dt);
+    if (!p.reload) {
+      const amount = Math.min(g.mag - slot.ammo, slot === p.backup ? g.mag : slot.reserve);
+      slot.ammo += amount;
+      if (slot !== p.backup) slot.reserve -= amount;
+    }
+  }
+  if (input.reload || !slot.ammo) reload(s);
+  if (!input.fire || p.cooldown > 0 || p.reload > 0 || !slot.ammo) return;
+
+  const fx = slot.upgraded ? g.evoEffect : 'plain';
+  const burst = g.effect === 'burst' || fx === 'burst';
+  const cadence =
+    1 /
+    (g.rate *
+      (s.swarm ? 1.18 : 1) *
+      (haste ? 1.25 : 1) *
+      (s.run.mods.includes('cadence') ? 1.18 : 1));
+  p.cooldown += cadence;
+  s.run.volleys++;
+  slot.ammo--;
+  if (slot !== p.backup && s.run.mods.includes('reserve') && s.run.volleys % 4 === 0)
+    slot.reserve = Math.min(g.reserve, slot.reserve + 1);
+  const color = slot.upgraded ? '#98faff' : g.color;
+  const origin = { x: p.x + Math.cos(p.angle) * 0.82, y: p.y + Math.sin(p.angle) * 0.82 };
+  cue(s, 'shot', clear(p, origin, s.nav.walls) ? origin : p, undefined, color);
+  for (let i = 0; i < (burst ? 3 : 1); i++) {
+    for (let j = 0; j < g.pellets; j++) {
+      const scatter =
+        g.pellets > 1 ? (j + (random(s) - 0.5) * 0.45) / (g.pellets - 1) - 0.5 : random(s) - 0.5;
+      const angle = p.angle + scatter * g.spread;
+      s.shots.push({
+        x: p.x,
+        y: p.y,
+        vx: Math.cos(angle) * g.speed,
+        vy: Math.sin(angle) * g.speed,
+        color,
+        hostile: false,
+        family: g.family,
+        effect: g.effect,
+        extra: fx,
+        damage:
+          g.damage *
+          (s.swarm ? 1.24 : 1) *
+          (slot.upgraded ? 1.38 : 1) *
+          (perk(s, 'damage') ? 1.25 : 1) *
+          (burst ? 0.52 : 1) *
+          (s.run.mods.includes('overdrive') && p.hp <= p.maxHp * 0.5 ? 1.4 : 1),
+        hitId: -1,
+        range: g.range,
+        bounce: g.effect === 'bounce' || fx === 'bounce',
+        delay: i * Math.min(cadence * 0.27, 0.054),
+      });
+    }
+  }
+  if (!slot.ammo && !slot.reserve && slot !== p.backup) {
+    p.sidearm = true;
+    p.cooldown = 0.12;
+    cue(s, 'message', p, 'Out of ammo · Sidearm');
+  } else if (!slot.ammo) reload(s);
+}
+
+export function spit(s: SimState, e: Mob, angles: number[] = [e.angle], speed = 6.6) {
+  for (const a of angles) {
+    s.shots.push({
+      x: e.x,
+      y: e.y,
+      vx: Math.cos(a) * speed,
+      vy: Math.sin(a) * speed,
+      color: '#ff613c',
+      hostile: true,
+      effect: 'plain',
+      extra: 'plain',
+      damage: s.swarm && e.kind === 'spitter' ? 7 : 13,
+      range: 14,
+      hitId: -1,
+      bounce: false,
+      delay: 0,
+    });
+  }
+}
+
+function neighbour(s: SimState, p: Point, range: number, skip: number) {
+  let best: Mob | undefined;
+  for (const e of s.enemies) {
+    if (e.hp <= 0 || e.id === skip) continue;
+    const d = distance(e, p);
+    if (d < range && clear(p, e, s.nav.walls)) {
+      best = e;
+      range = d;
+    }
+  }
+  return best;
+}
+function damage(e: Mob, amount: number) {
+  e.hp -= amount;
+  e.hit = 0.11;
+}
+
+function blast(s: SimState, b: Bullet, skip: number) {
+  if (!has(b, 'splash') && !has(b, 'vortex')) return;
+  cue(s, 'blast', b, undefined, b.color);
+  for (const e of s.enemies) {
+    const d = distance(b, e);
+    if (e.hp <= 0 || d > 3.4 || !clear(b, e, s.nav.walls)) continue;
+    if (has(b, 'splash') && e.id !== skip && d <= 2.25) damage(e, b.damage * (0.9 - 0.18 * d));
+    if (has(b, 'vortex') && d > 0.03) {
+      e.impulseX += (10 * (b.x - e.x)) / d;
+      e.impulseY += (10 * (b.y - e.y)) / d;
+    }
+  }
+}
+
+function hit(s: SimState, b: Bullet, e: Mob) {
+  damage(e, b.damage);
+  s.run.hits++;
+  cue(s, 'hit', b, undefined, b.color, e);
+  if (has(b, 'frost')) e.frozen = 1.3;
+  if (has(b, 'burn')) {
+    e.burn = 2;
+    e.burnDps = Math.min(65, e.burnDps + b.damage * 0.22);
+  }
+  if (has(b, 'drain')) s.player.hp = Math.min(s.player.maxHp, s.player.hp + b.damage * 0.035);
+  if (has(b, 'shove')) {
+    const shove = Math.min(12, b.damage * 0.19) / Math.hypot(b.vx, b.vy);
+    e.impulseX += b.vx * shove;
+    e.impulseY += b.vy * shove;
+  }
+  if (has(b, 'chain')) {
+    const victim = neighbour(s, e, 3.6, e.id);
+    if (victim) {
+      damage(victim, b.damage * 0.74);
+      cue(s, 'link', e, undefined, b.color, victim);
+    }
+  }
+  if (has(b, 'split') && b.hitId < 0) {
+    for (const sign of [-1, 1]) {
+      const a = Math.atan2(b.vy, b.vx) + sign * 0.34;
+      s.shots.push({
+        ...b,
+        vx: Math.cos(a) * 20,
+        vy: Math.sin(a) * 20,
+        range: 5,
+        hitId: e.id,
+        effect: 'plain',
+        extra: 'plain',
+        damage: b.damage * 0.6,
+        bounce: false,
+      });
+    }
+  }
+  blast(s, b, e.id);
+}
+
+function guide(s: SimState, b: Bullet, dt: number) {
+  const e = neighbour(s, b, 5, b.hitId);
+  if (!e) return;
+  const angle = Math.atan2(b.vy, b.vx);
+  const diff = Math.atan2(e.y - b.y, e.x - b.x) - angle;
+  const turn = Math.atan2(Math.sin(diff), Math.cos(diff));
+  if (Math.abs(turn) > Math.PI * 0.63) return;
+  const a = angle + clamp(turn, -dt * 7, dt * 7);
+  const speed = Math.hypot(b.vx, b.vy);
+  b.vx = Math.cos(a) * speed;
+  b.vy = Math.sin(a) * speed;
+}
+
+// Earliest intersection with a swept bullet, so even rail shots cannot skip
+// a narrow target at low frame rates.
+function contact(p: Point, dx: number, dy: number, target: Body) {
+  const x = target.x - p.x,
+    y = target.y - p.y,
+    r = target.radius + 0.07;
+  if (Math.abs(x) > Math.abs(dx) + r || Math.abs(y) > Math.abs(dy) + r) return Infinity;
+  const c = x * x + y * y - r * r;
+  if (c <= 0) return 0;
+  const dot = x * dx + y * dy;
+  if (dot <= 0) return Infinity;
+  const speed2 = dx * dx + dy * dy;
+  const disc = dot * dot - speed2 * c;
+  return disc < 0 ? Infinity : (dot - Math.sqrt(disc)) / speed2;
+}
+
+function travel(s: SimState, b: Bullet, dt: number) {
+  if (b.delay > 0) {
+    b.delay -= dt;
+    if (b.delay > 0) return true;
+    b.x = s.player.x;
+    b.y = s.player.y;
+  }
+  if (has(b, 'seek')) guide(s, b, dt);
+  const speed = Math.hypot(b.vx, b.vy);
+  let step = Math.min(b.range, speed * dt);
+  for (let pass = 0; pass < 3 && step > 1e-7; pass++) {
+    const dx = (step * b.vx) / speed,
+      dy = (step * b.vy) / speed;
+    let wall = Infinity;
+    for (const w of s.nav.walls) {
+      const edge = crossing(b, dx, dy, w);
+      if (Math.abs(edge) < Math.abs(wall)) wall = edge;
+    }
+    if (b.x + dx < 0 || b.x + dx > 40) {
+      const t = ((dx > 0 ? 40 : 0) - b.x) / dx;
+      if (t < Math.abs(wall)) wall = t;
+    }
+    if (b.y + dy < 0 || b.y + dy > 30) {
+      const t = ((dy > 0 ? 30 : 0) - b.y) / dy;
+      if (t < Math.abs(wall)) wall = -t;
+    }
+    let t = Math.abs(wall),
+      victim: Mob | undefined;
+    if (b.hostile) {
+      const k = contact(b, dx, dy, s.player);
+      if (k <= 1 && k < t) {
+        hurt(s, b.damage);
+        return false;
+      }
+    } else {
+      for (const e of s.enemies) {
+        if (e.hp <= 0 || b.hitId === e.id) continue;
+        const k = contact(b, dx, dy, e);
+        if (k < t && k <= 1) {
+          t = k;
+          victim = e;
+        }
+      }
+    }
+    const fraction = Math.min(t, 1);
+    b.x += dx * fraction;
+    b.y += dy * fraction;
+    b.range -= step * fraction;
+    step *= 1 - fraction;
+    if (victim) {
+      hit(s, b, victim);
+      // A lethal arcade shot may carry through the front rank. Ordinary
+      // rounds lose power quickly. Piercing guns keep cutting a longer lane.
+      if (s.swarm && victim.hp <= 0 && !has(b, 'splash') && b.damage > 8) {
+        b.hitId = victim.id;
+        b.damage *= has(b, 'pierce') ? 0.84 : 0.64;
+        continue;
+      }
+      if (!has(b, 'pierce') || b.hitId >= 0) return false;
+      b.hitId = victim.id;
+      b.damage *= 0.8;
+    } else if (t <= 1) {
+      // Back off the surface to avoid contacting the same wall at t=0.
+      b.x -= (0.002 * b.vx) / speed;
+      b.y -= (0.002 * b.vy) / speed;
+      cue(s, 'hit', b, undefined, b.color);
+      if (!b.bounce) {
+        blast(s, b, -1);
+        return false;
+      }
+      b.bounce = false;
+      if (wall < 0 || Object.is(wall, -0)) b.vy *= -1;
+      else b.vx *= -1;
+    }
+  }
+  if (b.range <= 1e-6) {
+    blast(s, b, -1);
+    return false;
+  }
+  return true;
+}
+
+export function advanceShots(s: SimState, dt: number) {
+  let kept = 0;
+  for (let i = 0; i < s.shots.length; i++) {
+    const shot = s.shots[i];
+    if (travel(s, shot, dt)) s.shots[kept++] = shot;
+  }
+  s.shots.length = kept;
+}
