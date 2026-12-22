@@ -20,6 +20,9 @@ export type Mob = Enemy & {
   impulseY: number;
   burnDps: number;
   elite?: EliteKind;
+  champion?: boolean;
+  secondSalvo?: boolean;
+  wing?: -1 | 1;
   strain?: 'crawler' | 'sprinter' | 'armored';
   plate?: number;
   impactAngle?: number;
@@ -102,7 +105,7 @@ export function cue(
   ) {
     event.owner = at === s.partner ? s.partner.id : s.player.id;
   }
-  if (type === 'kill' && s.map.overhead && 'kind' in at) {
+  if (type === 'kill' && 'kind' in at) {
     const { angle, radius, kind, id, strain, plate, impactAngle } = at;
     event.fallen = { angle, radius, kind, id, strain, plate, impactAngle };
   }

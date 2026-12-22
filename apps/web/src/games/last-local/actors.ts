@@ -1,3 +1,5 @@
+import { fallenCast } from './actors-fall';
+import type { splatter } from './splatter';
 import { recoil } from './combat-motion';
 import { Matrix4, Vector3, type Scene } from 'three';
 import { carriedGun } from './actors-gun';
@@ -723,11 +725,13 @@ class Cast extends Rig {
     const hip = this.walk(e, size, time, heavy, false);
     const step = this.strides.get(e.id)!;
     const swing = Math.cos(step.phase * tau) * step.energy;
+    const stagger = !this.still && e.hp * 2 < e.maxHp && !rush && !boss ? Math.max(0, swing) : 0;
     const lean =
       (rush ? 0.83 : charging ? 0.58 : runner ? 0.62 : heavy ? 0.34 : 0.46) -
       hurt * 0.48 +
       (rush ? 0.14 : -0.24) * wind +
-      0.039 * s;
+      0.039 * s +
+      0.15 * stagger;
     const width = heavy ? 0.89 : runner ? 0.538 : 0.638;
     const torso = this.frame(
       this.trunk,
@@ -737,7 +741,7 @@ class Cast extends Rig {
       0,
       -0.109 * swing,
       lean,
-      (heavy ? 0.066 : 0.135) * swing,
+      (heavy ? 0.066 : 0.135) * swing + 0.17 * stagger,
     );
     this.part('cloth', hide, torso, 0, 0.277, 0, width, 0.653, heavy ? 0.554 : 0.415);
     this.part('shaft', hide, torso, 0, 0.107, 0, width * 0.68, 0.284, 0.36);
@@ -969,8 +973,10 @@ const identity = new Matrix4();
 
 export function createActors(
   scene: Scene,
+  stains?: ReturnType<typeof splatter>,
 ): (state: State, still?: boolean, view?: View, reducedDetail?: boolean) => void {
   const cast = new Cast();
+  const collapse = fallenCast(cast, stains);
   scene.add(...cast.meshes);
   return ({ player, enemies, time, map }, still = false, view, reducedDetail = false) => {
     for (const mesh of cast.meshes) mesh.count = 0;
@@ -993,6 +999,7 @@ export function createActors(
       const distant = (enemy.x - player.x) ** 2 + (enemy.y - player.y) ** 2 > 25;
       cast.infected(enemy, time, map, dense && distant && enemy.kind !== 'boss');
     }
+    if (!still) collapse(time, map, view, dense);
     cast.retire(time);
     for (const mesh of cast.meshes) mesh.upload();
   };

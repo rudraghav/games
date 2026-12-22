@@ -56,9 +56,21 @@ GameTile and ChoiceGroup are shared UI primitives. GameArt composes the same
 card and board vocabulary as the tables. For this grid only, `home-games.ts`
 combines the generated backend catalogue with Last Local. Its tile opens
 `/games/last-local` directly from All or Solo. It stays out of room setup,
-bot play, session history and the 3D lounge. Controls keep 44px targets,
+table matchmaking and session history. Controls keep 44px targets,
 visible focus, selected states, an announced count and a recovery action for
 zero results.
+
+The 3D Lounge and private party floor also offer Last Local through a cabinet.
+The cabinet opens via the mesh, Quick join or list, or the party Arcade button.
+Keep the original visit mounted while the lazy game is open. The other floor
+controls become inert and the scene suspends its render loop. Party voice
+retains its existing consent, audience and hold-to-talk rules. An accepted
+nearby message or circle note supplies a common seed for independent runs.
+Only a public Lounge can relay an opt-in tactical view. That unranked view
+uses its existing zone topic, has no player names and sends at most three
+regular frames a second with an interested viewer. The UI filters invitations
+and stops viewing for blocked, muted or distant players. Zone broadcasts are
+visible to the zone and do not provide authenticated gameplay or scores.
 
 Game entry lives in `features/game-entry`; `shared/game-paths` owns canonical
 game, session and archive links. More > Create room keeps the full setup

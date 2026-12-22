@@ -42,8 +42,11 @@ const locals: Record<string, EliteKind> = {
   rome: 'guard',
   london: 'mortar',
   venice: 'guard',
-  ward:'caller', base:'mortar', farm:'guard', hollow:'caller',
-  yard:'guard',
+  ward: 'caller',
+  base: 'mortar',
+  farm: 'guard',
+  hollow: 'caller',
+  yard: 'guard',
   depot: 'guard',
   seoul: 'caller',
   miami: 'mortar',
@@ -76,6 +79,18 @@ export function promote(s: SimState, e: Mob, size: number) {
   if (count >= quota || size - s.toSpawn < Math.floor((size * count) / quota)) return;
   e.elite = eliteFor(s.map).kind;
   e.maxHp = e.hp = Math.round(e.hp * (s.swarm ? 2.5 : 1.7));
+  // A single marked leader takes one normal elite slot. Keep the tour's
+  // curated three-stop difficulty and the field's no-specials rule intact.
+  if (!s.tour && count === 0 && s.wave % 5 === 3) {
+    e.champion = true;
+    e.maxHp = e.hp = 2 * e.hp;
+    const warnings = {
+      caller: 'Bandmaster · Break the pincer',
+      mortar: 'Gunner · Dodge two marks',
+      guard: 'Warden · Flank the moving shield',
+    };
+    cue(s, 'message', e, warnings[e.elite]);
+  }
   s.promoted = count + 1;
 }
 
@@ -97,6 +112,7 @@ function rally(s: SimState, caller: Mob) {
     )
       continue;
     ally.ralliedUntil = s.time + 1.8;
+    if (caller.champion && !ally.strain) ally.wing = count % 2 === 0 ? -1 : 1;
     cue(s, 'link', caller, undefined, elites.caller.color, ally);
     if (++count === 5) break;
   }
@@ -107,6 +123,7 @@ export function holdForElite(s: SimState, e: Mob, dt: number, range: number, bli
   if (!e.elite) return false;
   if (blinded || e.frozen > 0) {
     e.windup = 0;
+    e.secondSalvo = false;
     e.mark = undefined;
     return false;
   }
@@ -135,6 +152,17 @@ export function holdForElite(s: SimState, e: Mob, dt: number, range: number, bli
     cue(s, 'blast', e.mark, undefined, spec.color);
     if (distance(p, e.mark) <= mortarRadius && clear(p, e.mark, s.nav.walls))
       hurt(s, s.swarm ? 9 : 14);
+    // A second shell has its own full warning at the new location. Breaking
+    // sight or freezing the gunner prevents the follow-up entirely.
+    if (e.champion && !e.secondSalvo && range <= spec.reach && clear(e, p, s.nav.walls)) {
+      e.secondSalvo = true;
+      e.mark = { x: p.x, y: p.y };
+      e.windup = spec.windup;
+      e.special = spec.windup + 2.8;
+      s.cues.push({ type: 'message', signal: e.elite, x: e.x, y: e.y });
+      return true;
+    }
+    e.secondSalvo = false;
     e.mark = undefined;
   } else if (e.elite === 'caller') rally(s, e);
   return true;

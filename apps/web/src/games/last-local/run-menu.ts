@@ -105,5 +105,5 @@ export function runMenu(s: SimState, sound: string, objectives = '', record = ''
     ${s.partner ? '<div><p><b>Co-op · Both players paused</b></p><p>Look for the teal diamond. Stay close to a downed teammate for 1.5s to revive them. Leaving ends this team run.</p></div>' : field ? '<div><p><b>Open ground</b></p><p>Run over ammo. Tap Take or press E to trade your gun. Your backup pistol always has reserve rounds.</p></div>' : `<div>${s.siege && !s.intermission ? '<p><b>' + formation(s).name + '</b> · ' + formation(s).hint + '</p>' : ''}<p><b>${a.eventName}${eventClock(s)}</b> · ${a.eventHint}</p><p>${advice}</p><p><b>${eliteFor(a).name}</b> · ${eliteFor(a).hint}</p><p><b>${powerFor(a).name}</b> · ${cost(s.swarm)} kills · F or tap. ${powerFor(a).hint}</p>${mods ? `<p class="ll-owned">${mods}</p>` : ''}</div>`}</div>
     ${objectives}
     <div class="ll-resume-actions"><button class="ll-start" data-action="resume">${icons.Play} Resume</button>
-    <div class="ll-row"><button data-action="leave">${icons.ArrowLeft} Map select</button>${sound}</div></div></div>`;
+    <div class="ll-row"><button data-action="leave">${icons.ArrowLeft} Map select</button><button class="ll-icon" data-action="touch" title="Touch controls" aria-label="Touch controls">${icons.Gamepad2}</button>${sound}</div></div></div>`;
 }

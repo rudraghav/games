@@ -85,6 +85,34 @@ export function drawElite(c: Canvas, v: View, e: Mob) {
     }
   }
   c.translate(p.x, p.y - 1.09 * v.scale - 13);
+  if (e.champion) {
+    // No extra label over the aiming lane. The gold rim doubles as
+    // the champion's health gauge even in a crowd of matching elites.
+    c.beginPath();
+    c.arc(0, 0, 10.5, 0, tau);
+    c.lineWidth = 5;
+    c.strokeStyle = ink;
+    c.stroke();
+    c.beginPath();
+    c.arc(0, 0, 10.5, -Math.PI / 2, -Math.PI / 2 + tau * Math.max(0, e.hp / e.maxHp));
+    c.strokeStyle = '#ffd367';
+    c.lineWidth = 2;
+    c.stroke();
+    c.beginPath();
+    c.moveTo(-6, -10);
+    c.lineTo(-8, -17);
+    c.lineTo(-3, -14);
+    c.lineTo(0, -20);
+    c.lineTo(3, -14);
+    c.lineTo(8, -17);
+    c.lineTo(6, -10);
+    c.closePath();
+    c.strokeStyle = ink;
+    c.lineWidth = 3;
+    c.stroke();
+    c.fillStyle = '#ffd367';
+    c.fill();
+  }
   if (e.elite) emblem(c, e.elite);
   else {
     c.beginPath();

@@ -14,6 +14,28 @@ const fan = (n: number, spacing: number) =>
 // Offsets are relative to the facing captured at the start of a tell.
 // Recovery is measured from release, including any travel during a rush.
 const patterns = {
+  // Alternate lanes are deliberately empty. All shots use the same
+  // locked angles for the preview and release.
+  carillon: { offsets: [...ring(5), ...ring(5, 0.25)], speed: 7, windup: 0.92, recovery: 1.1 },
+  stereo: {
+    offsets: [-1.2, -1, -0.8, -0.6, 0.6, 0.8, 1, 1.2],
+    speed: 8,
+    windup: 0.8,
+    recovery: 0.8,
+  },
+  undertow: {
+    offsets: [-1.1, -0.9, -0.2, 0, 0.2, 0.9, 1.1],
+    speed: 6.4,
+    windup: 0.84,
+    recovery: 1.1,
+  },
+  rupture: {
+    offsets: [0, 0.24, -0.24, Math.PI / 2, -Math.PI / 2, Math.PI],
+    speed: 7.5,
+    windup: 0.81,
+    recovery: 1,
+  },
+  needles: { offsets: [-0.45, -0.31, 0.31, 0.45], speed: 11, windup: 0.75, recovery: 0.85 },
   toll: { offsets: ring(8), speed: 6.6, windup: 0.8, recovery: 1.25 },
   echo: { offsets: ring(8, Math.PI / 8), speed: 7.2, windup: 0.7, recovery: 1.15 },
   midnight: { offsets: ring(12), speed: 7.4, windup: 0.82, recovery: 0.95 },
@@ -46,6 +68,8 @@ type Boss = {
   color: string;
   maps: string[];
   holdDistance: number;
+  signature: Pattern;
+  counter: string;
   first: Pattern[];
   second: Pattern[];
 };
@@ -53,6 +77,8 @@ type Boss = {
 const bosses: Boss[] = [
   {
     id: 'bellkeeper',
+    signature: 'carillon',
+    counter: 'Double bells · Slip between pairs',
     name: 'Bellkeeper',
     hint: 'Step between the spokes. The second ring turns.',
     color: '#ffba46',
@@ -63,6 +89,8 @@ const bosses: Boss[] = [
   },
   {
     id: 'headliner',
+    signature: 'stereo',
+    counter: 'Stereo · Hold the middle',
     name: 'Headliner',
     hint: 'Switch sides after each fan. Take cover for the encore.',
     color: '#ff438a',
@@ -73,6 +101,8 @@ const bosses: Boss[] = [
   },
   {
     id: 'undertow',
+    signature: 'undertow',
+    counter: 'Undertow · Step off centre',
     name: 'Undertow',
     hint: 'Hold the gap, then sidestep the fast centre shot.',
     color: '#33e7cc',
@@ -83,6 +113,8 @@ const bosses: Boss[] = [
   },
   {
     id: 'breaker',
+    signature: 'rupture',
+    counter: 'Rupture · Dodge diagonally',
     name: 'Breaker',
     hint: 'Dodge across the rush. Below half health it charges twice.',
     color: '#ff6239',
@@ -93,6 +125,8 @@ const bosses: Boss[] = [
   },
   {
     id: 'mirage',
+    signature: 'needles',
+    counter: 'Needles · Hold the middle',
     name: 'Mirage',
     hint: 'Strafe the fast shots. Save a dodge for the late rush.',
     color: '#a5d7ff',
@@ -144,14 +178,21 @@ export function checkBossPhase(s: SimState, e: BossMob) {
 }
 
 export function windUpBoss(s: SimState, e: BossMob) {
-  const loop = bossFor(s.map)[e.enraged ? 'second' : 'first'];
+  const boss = bossFor(s.map);
+  const loop = e.enraged ? boss.second : boss.first;
+  // In dense waves the signature opens phase II. On Classic, allow one
+  // pass through the familiar pattern before adding the extra volley.
+  const signature = !!e.enraged && !s.tour;
   const index = e.turn ?? 0;
-  e.pattern = loop[index];
-  e.turn = (index + 1) % loop.length;
+  const first = signature && (s.swarm || s.map.overhead);
+  const slot = index - (first ? 1 : 0);
+  e.pattern = loop[slot] ?? boss.signature;
+  e.turn = (index + 1) % (loop.length + Number(signature));
   const attack = patterns[e.pattern];
   e.windup = attack.windup;
   e.special = attack.windup + attack.recovery;
   cue(s, 'message', e, e.pattern === 'rush' ? 'Boss rush' : 'Boss volley');
+  if (e.pattern === boss.signature) cue(s, 'message', e, boss.counter);
 }
 
 export function releaseBoss(s: SimState, e: BossMob) {

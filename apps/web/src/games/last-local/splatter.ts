@@ -1,5 +1,5 @@
 import { battlefield } from './battlefield';
-import { crossing } from './sim-geometry';
+import { crossing, move } from './sim-geometry';
 import type { SimState } from './sim-model';
 import type { Cue, Point } from './types';
 import type { View } from './world';
@@ -35,6 +35,7 @@ type Mark = Point & {
   variant: number;
   fallen: boolean;
   victim?: Cue['fallen'];
+  landing?: Point;
   ink: boolean;
 };
 type Litter = [
@@ -271,6 +272,20 @@ export function splatter() {
       }
     }
     const size = fallen ? (s.map.overhead ? 1.8 : 2.3) + rand() * 0.7 : 0.84 + rand() * 0.38;
+    // Follow actual projectile heading on a bank shot, and stop at the
+    // same barricade as a living body. The landing is fixed at impact.
+    let landing: Point | undefined;
+    if (f.fallen) {
+      angle = f.fallen.impactAngle ?? angle;
+      const reach =
+        f.fallen.radius > 0.54 || f.fallen.plate
+          ? 0.25
+          : f.fallen.strain === 'sprinter'
+            ? 0.61
+            : 0.44;
+      landing = { x: p.x, y: p.y };
+      move(landing, reach * Math.cos(angle), reach * Math.sin(angle), s.nav.walls);
+    }
     if (marks.length >= (s.map.overhead ? 125 : 72)) marks.shift();
     marks.push({
       x: p.x,
@@ -282,6 +297,7 @@ export function splatter() {
       variant: Math.floor(rand() * forms),
       fallen,
       victim: f.fallen,
+      landing,
       ink: true,
     });
     for (let j = 0; j < (fallen ? 10 : 4); j++) {
@@ -351,8 +367,13 @@ export function splatter() {
         c.drawImage(canvas, m.variant * cell, 0, cell, cell, (-d * 11) / 32, -d / 2, d, d);
       }
       if (m.fallen && age < 9) {
-        c.globalAlpha = alpha * 0.94 * Math.min(1, (9 - age) / 3);
-        c.translate(span * 0.147 * fall, span * 0.031);
+        const settle = m.victim && !still ? Math.min(1, Math.max(0, (age - 0.12) * 5)) : 1;
+        c.globalAlpha = alpha * settle * 0.94 * Math.min(1, (9 - age) / 3);
+        if (m.landing) {
+          c.rotate(-m.angle);
+          c.translate((m.landing.x - m.x) * v.scale, (m.landing.y - m.y) * v.scale);
+          c.rotate(m.angle);
+        } else c.translate(span * 0.147 * fall, span * 0.031);
         c.rotate(((m.variant % 4) - 1.5) * 0.44 * fall);
         const body = span * (0.62 - 0.12 * fall);
         c.drawImage(
@@ -421,10 +442,20 @@ export function splatter() {
       c.fillStyle = landed && drop ? '#7b122a' : chip.color;
       if (drop) {
         const r = d * (landed ? 0.63 : 1);
+        // A short tapered streak along the actual screen velocity. Only
+        // fresh droplets get a tail so a heavy volley never hides the pack.
         // Stretch droplets along their velocity, including the late fall.
         const vy =
           chip.dy * v.squash + 0.57 * (0.87 - 11 * chip.airtime * chip.airtime * (1 - 2 * t));
         c.beginPath();
+        if (!landed && t < 0.6) {
+          const k = (0.6 - t) * v.scale * 0.18;
+          c.moveTo(x - chip.dx * k, y - vy * k);
+          c.lineTo(x - vy * r * 0.29, y + chip.dx * r * 0.29);
+          c.lineTo(x + vy * r * 0.29, y - chip.dx * r * 0.29);
+          c.closePath();
+          c.moveTo(x, y);
+        }
         c.ellipse(
           x,
           y,
@@ -503,4 +534,38 @@ export function splatter() {
     rand = noise(98177);
   }
   return { add, draw, clear, marks: () => marks as readonly Mark[] };
+}
+
+// A kill never contributes to targeting or collisions after its tick.
+// The eased landing follows the projectile, then the body settles under
+// gravity. All three renderers share this bounded pool of recent victims.
+export function falls(
+  stains: ReturnType<typeof splatter> | undefined,
+  time: number,
+  count: number,
+  draw: (
+    victim: NonNullable<Cue['fallen']>,
+    x: number,
+    y: number,
+    turn: number,
+    drop: number,
+    t: number,
+  ) => void,
+) {
+  if (!stains) return;
+  const marks = stains.marks();
+  for (let i = marks.length - 1; i >= 0 && count > 0; i--) {
+    const m = marks[i],
+      a = m.victim,
+      age = time - m.born;
+    if (age > 0.44) break;
+    if (!a || !m.landing || age < 0) continue;
+    const t = age / (a.strain === 'crawler' ? 0.22 : a.radius > 0.53 ? 0.44 : 0.34);
+    if (t >= 1) continue;
+    const travel = 1 - (1 - t) ** 3;
+    const drop = t * t * (3 - 2 * t);
+    const turn = travel * (a.id % 2 ? 1 : -1) * (a.strain === 'sprinter' ? 1.78 : 0.95);
+    draw(a, m.x + (m.landing.x - m.x) * travel, m.y + (m.landing.y - m.y) * travel, turn, drop, t);
+    count--;
+  }
 }

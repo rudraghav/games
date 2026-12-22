@@ -11,6 +11,7 @@ import {
   MeshBasicMaterial,
   Texture,
 } from 'three';
+import type { splatter } from './splatter';
 import { createActors } from './actors';
 import { movingLights } from './scenery-motion';
 import { buildScenery } from './scenery';
@@ -180,7 +181,7 @@ export function muzzleLight(s: State, still: boolean) {
   return strength * (1 - age / 0.09) ** 2;
 }
 
-export function makeWorld(canvas: HTMLCanvasElement) {
+export function makeWorld(canvas: HTMLCanvasElement, stains?: ReturnType<typeof splatter>) {
   const renderer = new WebGLRenderer({
     canvas,
     antialias: true,
@@ -198,6 +199,7 @@ export function makeWorld(canvas: HTMLCanvasElement) {
     gate: ReturnType<typeof machinery>;
   const camera = new OrthographicCamera(-12, 12, 8, -8, 0.1, 140);
   const resolution = worldResolution();
+  const flashColor = new Color();
   let ratio = 0,
     width = 0,
     height = 0;
@@ -243,7 +245,7 @@ export function makeWorld(canvas: HTMLCanvasElement) {
       dress = buildScenery(scene, a);
       gate = machinery(scene, a);
       animate = movingLights(scene);
-      stepActors = createActors(figures);
+      stepActors = createActors(figures, stains);
       resolution.reset();
       width = 0;
     },
@@ -268,7 +270,15 @@ export function makeWorld(canvas: HTMLCanvasElement) {
       for (const o of gate) o.visible = !s.gateOpen;
       const flash = muzzleLight(s, still);
       const p = s.player;
-      lamp.intensity = 2.8 + flash * 2.2;
+      lamp.color.setHex(0xffebcf);
+      if (flash) {
+        const slot = p.sidearm || !p.primary ? p.backup : p.primary;
+        const energy =
+          slot.upgraded || ['Ray', 'Arc', 'Laser', 'Frost', 'Oddity'].includes(slot.gun.family);
+        flashColor.set(slot.upgraded ? '#7ff6ff' : energy ? slot.gun.color : '#ff953d');
+        lamp.color.lerp(flashColor, 0.66 * flash);
+      }
+      lamp.intensity = 2.8 + flash * 2.6;
       lamp.position.set(
         p.x + Math.cos(p.angle) * flash * 1.25,
         2.8 - flash * 0.61,

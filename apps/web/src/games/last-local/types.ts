@@ -85,7 +85,7 @@ export type Enemy = Body & {
   frozen: number;
   burn: number;
 };
-export type Slot = { gun: Gun; upgraded: boolean; ammo: number; reserve: number };
+export type Slot = { primed?: boolean; gun: Gun; upgraded: boolean; ammo: number; reserve: number };
 export type Player = Body & {
   lastShotAt?: number;
   lastShotGun?: string;
@@ -119,6 +119,7 @@ export type Shot = Point & {
 };
 export type EliteKind = 'mortar' | 'guard' | 'caller';
 export type Cue = Point & {
+  family?: string;
   owner?: number;
   fallen?: Pick<Mob, 'angle' | 'radius' | 'kind' | 'id' | 'strain' | 'plate' | 'impactAngle'>;
   signal?: EliteKind | 'contract' | 'quick';

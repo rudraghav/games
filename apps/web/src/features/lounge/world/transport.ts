@@ -1,4 +1,5 @@
 'use client';
+import type { Relay } from './arcade-relay';
 import { BroadcastMotion } from './model/broadcast-motion';
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { inboxMessage } from '@games/api-client/lounge';
@@ -40,6 +41,7 @@ class Listeners {
 type LocalWire =
   | { type: 'hello' | 'state'; from: string; state: PresenceState }
   | { type: 'leave'; from: string }
+  | { type: 'arcade'; payload: Relay }
   | { type: 'chat'; to: string[]; message: ChatEvent };
 
 /** Presence between tabs (and, in tests, bridged browser contexts) of one machine. */
@@ -50,6 +52,11 @@ export class BroadcastPresence implements PresenceChannel {
   // Local delivery is free: keep a heartbeat so a crashed tab still times out.
   private readonly throttle = new PresenceThrottle(undefined, 2000);
   private readonly listeners = new Listeners();
+  private readonly viewers = new Set<(payload: unknown) => void>();
+  observeRadar(receive: (payload: unknown) => void) {
+    this.viewers.add(receive);
+    return () => { this.viewers.delete(receive); };
+  }
   private readonly keys = new Set<string>();
 
   constructor(private readonly topic: string) {}
@@ -85,6 +92,10 @@ export class BroadcastPresence implements PresenceChannel {
     this.listeners.emit({ kind: 'status', status: 'closed' });
   }
 
+  radar(payload: Relay) {
+    this.post({ type: 'arcade', payload });
+  }
+
   private post(message: LocalWire) {
     this.channel?.postMessage(message);
   }
@@ -93,6 +104,10 @@ export class BroadcastPresence implements PresenceChannel {
     if (!data || typeof data !== 'object') return;
     const message = data as Record<string, unknown>;
     const from = typeof message.from === 'string' ? message.from : null;
+    if (message.type === 'arcade') {
+      for (const view of this.viewers) view(message.payload);
+      return;
+    }
     if (message.type === 'chat') {
       const to = Array.isArray(message.to) ? message.to : [];
       const chat = inboxMessage.safeParse(message.message);
@@ -125,6 +140,11 @@ export class RealtimePresence implements PresenceChannel {
   private readonly throttle = new BroadcastMotion();
   private latest: PresenceState | null = null;
   private readonly listeners = new Listeners();
+  private readonly viewers = new Set<(payload: unknown) => void>();
+  observeRadar(receive: (payload: unknown) => void) {
+    this.viewers.add(receive);
+    return () => { this.viewers.delete(receive); };
+  }
 
   constructor(
     private readonly client: SupabaseClient,
@@ -150,6 +170,9 @@ export class RealtimePresence implements PresenceChannel {
     // arrives, send where you are once, so they see you standing still.
     zone.on('presence', { event: 'join' }, ({ key }) => {
       if (key !== self) this.throttle.force();
+    });
+    zone.on('broadcast', { event: 'arcade' }, ({ payload }) => {
+      if (this.zone === zone) for (const view of this.viewers) view(payload);
     });
     zone.on('broadcast', { event: 'pos' }, ({ payload }) => {
       const from = payload && typeof payload.from === 'string' ? payload.from : null;
@@ -198,6 +221,11 @@ export class RealtimePresence implements PresenceChannel {
     const send = this.throttle.offer(state, now);
     if (send && this.zone)
       void this.zone.send({ type: 'broadcast', event: 'pos', payload: { from: this.self, ...send } });
+  }
+
+  radar(payload: Relay) {
+    if (this.zone?.state === 'joined')
+      void this.zone.send({ type: 'broadcast', event: 'arcade', payload }).catch(() => {});
   }
 
   relay() {

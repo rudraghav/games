@@ -82,6 +82,7 @@ import type { LoungeWorld } from './lounge-world';
 import { TableDressing } from './table-dressing';
 import { SalonWalls } from './salon-walls';
 import { Landmark } from './landmarks';
+import { arcadeCabinet } from './arcade-cabinet';
 import { destinationOf } from '@/shared/lounge-path';
 import { surfaceFor, skies } from './scenery';
 import { SalonNook } from './salon-nook';
@@ -137,6 +138,7 @@ export interface SalonSceneProps {
   spec: () => SceneSpec;
   reducedMotion: boolean;
   onPick: (pick: ScenePick) => void;
+  onArcade?: () => void;
   onSlow: () => void;
   onZoom: () => void;
   maxDpr: number;
@@ -599,6 +601,7 @@ class SalonRenderer {
   private readonly drawn = new Map<string, string>();
   private atlasReady = false;
   private disposed = false;
+  private arcade: ReturnType<typeof arcadeCabinet> | null = null;
   private room: Awaited<ReturnType<typeof buildRoom>> | null = null;
   private readonly governor: FrameGovernor;
   private last = 0;
@@ -790,6 +793,10 @@ class SalonRenderer {
   private loop(now: number) {
     if (this.disposed) return;
     this.frameId = requestAnimationFrame(this.loop);
+    if (this.host.closest('[data-arcade-playing]')) {
+      this.last = 0;
+      return;
+    }
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 1 / 60;
     const frameMs = this.last ? now - this.last : 16;
     this.last = now;
@@ -824,7 +831,14 @@ class SalonRenderer {
   }
 
   private frame(now: number, dt: number) {
-    const { world, reducedMotion, controls } = this.props;
+    const { world, reducedMotion, controls, onArcade } = this.props;
+    if (onArcade && !this.arcade) {
+      this.arcade = arcadeCabinet();
+      this.scene.add(this.arcade.group);
+    } else if (!onArcade && this.arcade) {
+      this.arcade.dispose();
+      this.arcade = null;
+    }
     world.tick(now, dt, reducedMotion);
     // Zoom eases (none with reduced motion); the level readout follows.
     const wanted = controls.zoom.current;
@@ -1333,10 +1347,14 @@ class SalonRenderer {
       if (distance < reach && (!best || distance < best.distance)) best = { id: person.id, distance };
     }
     if (best) return { kind: 'person', id: best.id };
-    if (this.landmark) {
+    if (this.landmark || this.arcade) {
       const ray = new Raycaster();
       ray.setFromCamera(new Vector2((x / this.size.width) * 2 - 1, 1 - (y / this.size.height) * 2), this.camera);
-      if (this.landmark.hit(ray)) return { kind: 'landmark' };
+      if (this.props.onArcade && this.arcade?.hit(ray)) {
+        this.props.onArcade();
+        return null;
+      }
+      if (this.landmark?.hit(ray)) return { kind: 'landmark' };
     }
     const point = this.floorPoint(x, y);
     if (!point) return null;
@@ -1380,6 +1398,7 @@ class SalonRenderer {
     this.disposed = true;
     cancelAnimationFrame(this.frameId);
     this.resizeObserver.disconnect();
+    this.arcade?.dispose();
     this.landmark?.dispose();
     this.room?.dispose();
     if (this.scene.background instanceof CanvasTexture) this.scene.background.dispose();

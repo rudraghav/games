@@ -141,7 +141,8 @@ function round(c: Canvas, v: View, b: Bullet, still: boolean, s: SimState) {
     // A short pulse trails the simulated cutting head. Trim the tail against
     // cover after a ricochet, and avoid projecting it behind the firing hand.
     const speed = Math.hypot(b.vx, b.vy) || 1;
-    const ahead = ((b.x - s.player.x) * b.vx + (b.y - s.player.y) * b.vy) / speed;
+    const source = s.partner && b.owner === s.partner.id ? s.partner : s.player;
+    const ahead = ((b.x - source.x) * b.vx + (b.y - source.y) * b.vy) / speed;
     const length = Math.min(speed * (still ? 0.018 : 0.055), 240 / v.scale);
     const returning = (b.effect === 'bounce' || b.extra === 'bounce') && !b.bounce;
     const span = returning ? length : Math.min(length, Math.max(0.14, ahead - 0.83));
@@ -215,6 +216,12 @@ function impact(c: Canvas, v: View, f: Timed, age: number, still: boolean) {
   const { x, y } = v.project(f, height);
   const color = f.color ?? gold;
   const u = clamp(v.scale, 25, 64);
+  const margin = u * 2.4;
+  if (
+    f.type !== 'link' &&
+    (x < -margin || x > v.width + margin || y < -margin || y > v.height + margin)
+  )
+    return;
   c.globalAlpha = 1 - age * age;
   if (f.type === 'link' && f.to) {
     const p = v.project(f.to, height);
@@ -226,6 +233,33 @@ function impact(c: Canvas, v: View, f: Timed, age: number, still: boolean) {
     c.beginPath();
     c.ellipse(x, y, r, r * v.squash, 0, 0, tau);
     stroke(c, color, 2.5 - age);
+    return;
+  }
+  // A body hit fans sparks along the contact normal. Ricochets and
+  // armour use the separate radial chips below.
+  if (f.type === 'hit' && !still && f.to && Math.hypot(f.to.x - f.x, f.to.y - f.y) > 0.02) {
+    const heading = Math.atan2(f.to.y - f.y, f.to.x - f.x);
+    const heavy =
+      f.family === 'Rail' ||
+      f.family === 'Marksman' ||
+      f.family === 'Shotgun' ||
+      f.family === 'Revolver';
+    const reach = u * (heavy ? 0.85 : 0.56);
+    const length = reach * (1 - (1 - age) ** 2);
+    c.save();
+    c.translate(x, y);
+    c.scale(1, v.squash);
+    c.rotate(heading);
+    c.beginPath();
+    for (const side of [-1, 1]) {
+      c.moveTo(0.37 * length, side * length * 0.43);
+      c.lineTo(0.54 * length + (1 - age) * reach * 0.18, side * (length * 0.68 + 2));
+      c.moveTo(-length * 0.68, side * length * 0.33);
+      c.lineTo(-length * 0.68 - (1 - age) * reach * 0.25, side * (length * 0.4 + 1));
+    }
+    stroke(c, color, heavy ? 2.4 : 1.65);
+    if (age < 0.6) disc(c, 0, 0, (heavy ? 5 : 3) * (1 - age), ivory);
+    c.restore();
     return;
   }
   const kill = f.type === 'kill';

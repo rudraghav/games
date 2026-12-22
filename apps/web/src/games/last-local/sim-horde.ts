@@ -4,6 +4,7 @@ import { formation, siegeKind, siegeSize, siegeRanks } from './siege';
 import { clamp, clear, distance, inside, move, pointNav, steer } from './sim-geometry';
 import { cue, hurt, random, type Mob, type SimState } from './sim-model';
 import { elites, holdForElite, promote } from './elites';
+import { assignWing, cutOff } from './pincer';
 import { assignRole, crowdLimit, flankAngle, MAX_CROWD } from './pressure';
 import { drop } from './sim-market';
 import { spit } from './sim-ballistics';
@@ -127,6 +128,7 @@ function addOne(s: SimState, spot?: Point) {
     const e = s.enemies[s.enemies.length - 1];
     if (s.map.id !== 'field' && s.wave >= 2 && e.kind === 'walker') promote(s, e, waveSize(s));
     if (s.map.overhead) assignRole(s, e, waveSize(s) - s.toSpawn);
+    assignWing(s, e, waveSize(s) - s.toSpawn);
     s.toSpawn--;
   }
 }
@@ -308,7 +310,9 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
   const charging = e.charge > 0;
   let speed = e.ralliedUntil && e.ralliedUntil > s.time ? e.speed * 1.38 : e.speed;
   if (e.elite && holdForElite(s, e, dt, d, blinded)) {
-    speed = 0;
+    // Shield facing stays locked while the Warden advances, leaving both
+    // sides vulnerable to a dodge or a piercing shot.
+    speed = e.champion && e.elite === 'guard' && e.windup > 0 && d > 1.4 ? speed * 0.7 : 0;
   } else if (charging) {
     speed = (e.kind === 'boss' ? BOSS_RUSH_SPEED : 10) * Math.min(1, e.charge / dt);
     e.charge = Math.max(0, e.charge - dt);
@@ -337,7 +341,10 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
     e.angle = Math.atan2(target.y - e.y, target.x - e.x);
     if (target === goal && (goal === p ? d : distance(e, goal)) < 0.55 + e.radius * 0.5) speed = 0;
     if (e.strain === 'crawler') speed *= 1.03 + 0.8 * Math.sin(7.4 * s.time + e.id);
-    if (e.flank && target === p && !blinded) e.angle = flankAngle(s, e, d);
+    if (target === p && !blinded) {
+      if (e.wing) e.angle = cutOff(s, e, d);
+      else if (e.flank) e.angle = flankAngle(s, e, d);
+    }
     if (
       e.strain === 'sprinter' &&
       e.special <= 0 &&
@@ -535,7 +542,7 @@ export function harvest(s: SimState) {
     let reward = e.kind === 'boss' ? 75 : e.kind === 'brute' ? loot.brute : loot.small;
     if (e.elite) {
       s.run.elites = (s.run.elites ?? 0) + 1;
-      reward += s.swarm ? 3 : 8;
+      reward += e.champion ? 20 : s.swarm ? 3 : 8;
       const spec = elites[e.elite];
       const text = spec.name + ' +' + reward;
       cue(s, 'kill', e, text, spec.color);

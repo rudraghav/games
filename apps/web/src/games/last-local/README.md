@@ -2,7 +2,7 @@
 
 Start with [the playbook](PLAYBOOK.md), [routes](MAPS.md), [weapon tuning](WEAPONS.md) or [the product plan](../../../../../docs/LAST_LOCAL.md).
 
-From the Games workspace root, use `pnpm dev` and visit `/games/last-local`. The home catalogue lists this browser-only game in All and Solo. The back arrow returns to the games list. The player can select all content immediately. Do not post practice scores to any Games endpoint.
+From the Games workspace root, use `pnpm dev` and visit `/games/last-local`. The home catalogue lists this browser-only game in All and Solo. The direct route returns to the games list. Inside a connected Lounge, **Arcade → Play solo or with a bot** opens the same selector and its back arrow returns to the Lounge. The player can select all content immediately. Do not post practice scores to any Games endpoint.
 
 Choose **Classic**, **Swarm** or **Siege** with either renderer. **World Tour** links three destinations across 15 rounds. Turn it off for single-map survival. Both editions offer the 28 shared destinations. Arcade adds six straight-down maps under **All maps → Top-down**. Ward Nine, Fort Kestrel, Red Harvest and Black Hollow support single-map survival and World Tour. Signal Yard has barricades, and Open Field runs endless waves without interacting with the environment. The field ignores the tour setting and keeps the previous route choice for other maps.
 
@@ -18,6 +18,9 @@ Each includes both renderers, all three horde sizes, both routes, the complete a
 
 ## Module boundaries
 
+- `arcade-entry.ts` loads the game and styles only when the Lounge opens a run. The host can provide a return callback and an optional seeded Open Field challenge to `mount.ts`. A challenge sets Arcade, Swarm and First Light for that run. It leaves the saved loadout alone. `spectator.ts` bounds public radar frames to 125 enemies, 14 pickups and 18 shots. Only the consenting host of a watched challenge sends updates. The viewer does not control the simulation. Circle challenges use a party note without a radar stream.
+- `touch-controls.ts` validates saved stick size and position, selects unobstructed on-screen targets for optional auto fire and limits vibration frequency. Touch assistance operates on ordinary aim and fire input. It uses the same collision tests, ammunition and reload timing as manual play.
+- `pincer.ts` assigns selected runners an approach from one side and checks the path against cover. The single-map champions replace the first promoted walker every five rounds starting at round three. Their extra attacks share the visible warning and the damage timer. `bosses.ts` uses the same locked directions for all five new phase-two volleys and their warning lines. Open Field and World Tour do not use these single-map additions.
 - `armory.ts` handles the rack, comparisons and standard or forged preview. `weapon-stats.ts` supplies the same base calculations to previews and ballistics. `loot.ts` reuses the weapon art for both editions and clears captions out of the way of threats and active thumbs.
 
 - `elites.ts` promotes walkers without changing wave totals. `elites-art.ts` paints the same tactical markers over both renderers.
@@ -45,8 +48,19 @@ The 28 menu pictures in `atlas.json` follow the order in `maps.ts`. Original gen
 
 ## Reload and input
 
-The live reload timer and its optional second press use one window from `reloadMeter` in `sim-ballistics.ts`. The timer stores its original duration. The meter and ammo button show the same opportunity. A successful press completes the usual ammunition transfer and adds a run-local count. A missed press only consumes that attempt. The input buffer captures a dodge heading independently of a pending shot. The pause plan reads the simulation clock and sealed supplies directly.
+The live reload timer and its optional second press use one window from `reloadMeter` in `sim-ballistics.ts`. The timer stores its original duration. The meter and ammo button show the same opportunity. A successful press completes the usual ammunition transfer and adds a run-local count. A missed press only consumes that attempt. A timed reload on a forged primary primes one bonus volley on the slot. `forge-volley.ts` defines each family’s effect, spread and description. The next successful shot clears the charge and consumes one ordinary round. The forged range preview starts primed, while the displayed damage figures exclude the bonus. The input buffer captures a dodge heading independently of a pending shot. The pause plan reads the simulation clock and sealed supplies directly.
 
 ## Checks
+
+From the workspace root, run the V16–V18 tests and the longer simulation separately.
+
+```sh
+pnpm exec vitest run apps/web/src/tests/last-local-v16.test.tsx apps/web/src/tests/last-local-v17.test.tsx apps/web/src/tests/last-local-v18.test.tsx
+node scripts/last-local/sweep.mjs --all
+```
+
+The short matrix fires every standard weapon for 18 ticks on each layout, giving 2,720 starts. It also tests timed reloads across all 16 families. The longer sweep uses First Light, Siege, seed 224 and a scripted 60 Hz player. It expects a five-round extraction with 1,000 kills, two bosses and one champion on each of 33 destinations. Open Field can end in a wipe or at the six-minute limit. Omit `--all` to exercise Open Field, Indian Wedding and Ward Nine, or supply map IDs such as `dubai bali`. Output is one JSON record per map.
+
+Check the cabinet separately with two eligible sessions. Verify that the invitation reaches the intended audience, the challenge has the same initial horde, radar requires opt-in, the avatar stays still while playing and the return button restores the same Lounge. Check party voice with two microphones and permission both granted and denied.
 
 Run `pnpm exec vitest run apps/web/src/tests/last-local` and the repository verification groups described in [the workflow](../../../../../docs/WORKFLOW_VERIFICATION.md). With the development server available on the configured test port, run `python3 -B scripts/verify.py browser --browser-file tests/browser/last-local.spec.ts`. Browser journeys cover edition and pace changes, the blood toggle, the last arena, Fireflies, a dual-pointer or keyboard/mouse firing gesture, a dodge, the backup pistol, pause, resume and exit. A passing simulation test cannot establish smooth frame pacing, real touch behaviour or audio quality.

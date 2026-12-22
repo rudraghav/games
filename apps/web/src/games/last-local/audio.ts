@@ -10,7 +10,8 @@ import {
   deathCry,
   crunch,
 } from './sound-synthesis';
-import { shot, reload } from './sound-weapons';
+import { payloadFor } from './forge-volley';
+import { shot, reload, reflections, strike } from './sound-weapons';
 import { soundscape } from './sound-scene';
 export { sampleRate };
 
@@ -348,14 +349,16 @@ function mixer<T>(encode: (data: Float32Array) => T, arcade: boolean, blood: boo
     // The simulation includes a destination on body hits, but only a
     // contact colour on walls, broken crates and enemy armour.
     const hard = type === 'hit' && cue.color && !cue.to;
+    const charged = type === 'shot' && upgraded && cue.color === payloadFor(gun).color;
     let id = key;
     let take = 0;
     if (type === 'shot') {
-      id = 'shot:' + gun.id + (upgraded ? '+' : '');
+      id = 'shot:' + gun.id + (charged ? '++' : upgraded ? '+' : '') + ':' + (map?.id ?? '');
       take = shots++ % 4;
     } else if (type === 'reload') id = 'reload:' + gun.id;
     else if (type === 'hit') {
       if (hard) id = 'ricochet';
+      if (cue.family) id += ':' + cue.family;
       if (cue.to || hard) take = contacts++ % 3;
     } else if (cry) id = 'cry:' + voice;
     else if (type === 'kill') take = kills++ % 3;
@@ -371,9 +374,17 @@ function mixer<T>(encode: (data: Float32Array) => T, arcade: boolean, blood: boo
       else if (hard) layers = ricochet;
       else layers = effects[type];
       if (!layers) return;
+      if (type === 'hit' && cue.family) layers = layers.concat(strike(cue.family, !!hard));
+      if (charged)
+        layers = layers.concat([
+          tone(211, 57, 0.24, 0.42),
+          tone(568, 1470, 0.095, 0.23, 0.008),
+          grit(4200, 0.074, 0.56, 0.044),
+        ]);
       if (blood && !hard && (type === 'kill' || type === 'hit')) layers = layers.concat(splatter);
       let pcm = renderTake(layers, id, take);
       if (cry) pcm = deathCry(pcm, voice);
+      if (type === 'shot' && map) reflections(pcm, sampleRate, map.id, gun);
       if (arcade && ['shot', 'hit', 'kill', 'blast', 'reload'].includes(type)) crunch(pcm);
       // Leave the muzzle attack and danger signals clear of sustained
       // crowd noise, even when a piercing round lands many hits in a row.
@@ -500,15 +511,21 @@ export function soundBank(initialArcade = false) {
     mix ??= mixer(encode, arcade, blood);
     // The fixed camera keeps +X on screen right regardless of weapon facing.
     let pan = 0;
+    const contact =
+      cue.type === 'kill' || cue.type === 'hit' || cue.type === 'blast' || cue.type === 'link';
     if (
       listener &&
-      cue.signal &&
+      (cue.signal ||
+        contact ||
+        (cue.type === 'shot' &&
+          cue.owner !== undefined &&
+          Math.hypot(cue.x - listener.x, cue.y - listener.y) > 1)) &&
       cue.signal !== 'contract' &&
       cue.signal !== 'quick' &&
       typeof ctx.createStereoPanner === 'function'
     ) {
       const dx = cue.x - listener.x;
-      pan = (0.82 * dx) / Math.hypot(dx, cue.y - listener.y, 2);
+      pan = ((contact ? 0.51 : 0.82) * dx) / Math.hypot(dx, cue.y - listener.y, 2);
     }
     const clip = mix(ctx.currentTime, active.size, cue, gun, upgraded, map ?? arena, pan);
     if (!clip) return;

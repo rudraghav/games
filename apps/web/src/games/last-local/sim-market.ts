@@ -1,3 +1,4 @@
+import { payloadFor } from './forge-volley';
 import { guns } from './weapons';
 import { buildNav, clear, distance, inside } from './sim-geometry';
 import { cue, loadGun, random, type SimState } from './sim-model';
@@ -222,7 +223,13 @@ export function updateMarket(s: SimState, dt: number) {
       s.run.forged++;
       equip(s, slot);
       s.forging = null;
-      cue(s, 'upgrade', s.player, slot.gun.evo + ' ready', slot.gun.color);
+      cue(
+        s,
+        'upgrade',
+        s.player,
+        slot.gun.evo + ' · Quick reload for ' + payloadFor(slot.gun).name,
+        slot.gun.color,
+      );
     }
   }
   let kept = 0;

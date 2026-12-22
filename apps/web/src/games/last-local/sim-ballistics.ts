@@ -1,3 +1,4 @@
+import { firePayload, payloadFor } from './forge-volley';
 import { shotPower, triggerRate, reloadSeconds } from './weapon-stats';
 import { hitCache } from './cache';
 import type { Body, Effect, Input, Point } from './types';
@@ -63,10 +64,12 @@ export function shoot(s: SimState, input: Input, dt: number, haste: boolean) {
       slot.ammo += amount;
       if (slot !== p.backup) slot.reserve -= amount;
       if (quick && amount > 0) {
+        if (slot.upgraded && slot === p.primary && s.map.id !== 'field') slot.primed = true;
         s.run.quickLoads = (s.run.quickLoads ?? 0) + 1;
         s.cues.push({
           type: 'message',
           signal: 'quick',
+          ...(slot.primed && { text: payloadFor(g).name + ' ready' }),
           x: p.x,
           y: p.y,
           ...(s.partner && { owner: p.id }),
@@ -89,9 +92,10 @@ export function shoot(s: SimState, input: Input, dt: number, haste: boolean) {
   slot.ammo--;
   if (slot !== p.backup && s.run.mods.includes('reserve') && s.run.volleys % 4 === 0)
     slot.reserve = Math.min(g.reserve, slot.reserve + 1);
-  const color = slot.upgraded ? '#98faff' : g.color;
+  const primed = slot.primed && slot.upgraded && slot === p.primary && s.map.id !== 'field';
+  const color = primed ? payloadFor(g).color : slot.upgraded ? '#98faff' : g.color;
   const origin = { x: p.x + Math.cos(p.angle) * 0.82, y: p.y + Math.sin(p.angle) * 0.82 };
-  cue(s, 'shot', clear(p, origin, s.nav.walls) ? origin : p, undefined, color);
+  cue(s, 'shot', clear(p, origin, s.nav.walls) ? origin : p, undefined, color).family = g.family;
   for (let i = 0; i < (burst ? 3 : 1); i++) {
     for (let j = 0; j < g.pellets; j++) {
       const scatter =
@@ -118,6 +122,10 @@ export function shoot(s: SimState, input: Input, dt: number, haste: boolean) {
         delay: i * Math.min(cadence * 0.27, 0.054),
       });
     }
+  }
+  if (primed) {
+    firePayload(s, g);
+    slot.primed = false;
   }
   if (!slot.ammo && !slot.reserve && slot !== p.backup) {
     p.sidearm = true;
@@ -166,12 +174,12 @@ function damage(e: Mob, amount: number) {
 
 function blast(s: SimState, b: Bullet, skip: number) {
   if (!has(b, 'splash') && !has(b, 'vortex')) return;
-  cue(s, 'blast', b, undefined, b.color);
+  cue(s, 'blast', b, undefined, b.color).family = b.family;
   for (const e of s.enemies) {
     const d = distance(b, e);
     if (e.hp <= 0 || d > 3.4 || !clear(b, e, s.nav.walls)) continue;
     if (has(b, 'splash') && e.id !== skip && d <= 2.25) {
-      if (s.map.overhead) e.impactAngle = Math.atan2(e.y - b.y, e.x - b.x);
+      e.impactAngle = Math.atan2(e.y - b.y, e.x - b.x);
       damage(e, b.damage * (0.9 - 0.18 * d));
     }
     if (has(b, 'vortex') && d > 0.03) {
@@ -182,7 +190,7 @@ function blast(s: SimState, b: Bullet, skip: number) {
 }
 
 function hit(s: SimState, b: Bullet, e: Mob) {
-  if (s.map.overhead) e.impactAngle = Math.atan2(b.vy, b.vx);
+  e.impactAngle = Math.atan2(b.vy, b.vx);
   const blocked =
     e.elite === 'guard' &&
     e.windup > 0 &&
@@ -203,8 +211,10 @@ function hit(s: SimState, b: Bullet, e: Mob) {
   damage(e, blocked ? b.damage * 0.3 : b.damage - absorbed);
   if (has(b, 'reap') && !blocked && e.kind !== 'boss' && e.hp <= e.maxHp * 0.2) e.hp = 0;
   s.run.hits++;
-  if (absorbed) cue(s, 'hit', b, undefined, e.plate ? '#abd8ee' : '#ffc453');
-  else cue(s, 'hit', b, undefined, blocked ? elites.guard.color : b.color, e);
+  const struck = absorbed
+    ? cue(s, 'hit', b, undefined, e.plate ? '#abd8ee' : '#ffc453')
+    : cue(s, 'hit', b, undefined, blocked ? elites.guard.color : b.color, e);
+  struck.family = b.family;
   if (has(b, 'frost')) e.frozen = 1.3;
   if (has(b, 'burn')) {
     e.burn = 2;
@@ -367,7 +377,7 @@ function travel(s: SimState, b: Bullet, dt: number) {
       // Back off the surface to avoid contacting the same wall at t=0.
       b.x -= (0.002 * b.vx) / speed;
       b.y -= (0.002 * b.vy) / speed;
-      cue(s, 'hit', b, undefined, b.color);
+      cue(s, 'hit', b, undefined, b.color).family = b.family;
       if (!b.bounce) {
         blast(s, b, -1);
         return false;

@@ -1,3 +1,4 @@
+import { touchOptions, touchPanel } from './touch-controls';
 import { cacheName } from './cache';
 import { boardRows, records, stars, bonus } from './board';
 import { eliteFor } from './elites';
@@ -23,8 +24,13 @@ import { bossFor } from './bosses';
 import icons from './icons.json';
 import atlas from './atlas.json';
 
-type HostAudio = { soundsOn(): boolean; setSounds(value: boolean): void };
-type Sheet = 'duo' | 'contracts' | 'maps' | 'armory' | 'guide' | 'settings' | 'pause';
+type HostAudio = {
+  soundsOn(): boolean;
+  setSounds(value: boolean): void;
+  back?: () => void;
+  challenge?: { seed: number; observe?: (s: SimState, now: number) => void };
+};
+type Sheet = 'duo' | 'contracts' | 'maps' | 'armory' | 'guide' | 'settings' | 'touch' | 'pause';
 type Icon = keyof typeof icons;
 const num = (n: number) => String(n).padStart(2, '0');
 const icon = (action: string, label: string, id: Icon) =>
@@ -70,6 +76,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     audio: shared?.soundsOn() ?? true,
     light: false,
     assist: true,
+    touch: touchOptions(),
   };
   let maps = arcade ? arcadeMaps : sharedMaps;
   let index = siege ? maps.indexOf(newMaps[0]) : 0,
@@ -94,6 +101,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       if (typeof saved.siege === 'boolean') prefs.siege = prefs.swarm && saved.siege;
       if (typeof saved.tour === 'boolean') prefs.tour = saved.tour;
       if (typeof saved.blood === 'boolean') prefs.blood = saved.blood;
+      prefs.touch = touchOptions(saved.touch);
       if (typeof saved.assist === 'boolean') prefs.assist = saved.assist;
       if (typeof saved.light === 'boolean') prefs.light = saved.light;
       if (!shared) prefs.audio = saved.audio === true;
@@ -111,7 +119,17 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
   } catch {
     /* The game also runs with storage blocked. */
   }
+  const challenge = shared?.challenge;
+  if (challenge) {
+    // Equal starts without overwriting the player's regular loadout or pace.
+    prefs.arcade = prefs.swarm = true;
+    prefs.siege = prefs.tour = false;
+    maps = arcadeMaps;
+    index = maps.indexOf(grass);
+    equipped = 0;
+  }
   function save() {
+    if (challenge) return;
     try {
       localStorage.setItem(
         key,
@@ -153,6 +171,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       open('pause');
     },
     ledger.add,
+    challenge?.observe,
   );
   let invite =
     networkEnabled() && location.hash.startsWith('#duo=') ? inviteCode(location.hash) : '';
@@ -194,13 +213,13 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     app.dataset.edition = prefs.arcade ? 'arcade' : 'modern';
     home.innerHTML = `${poster(a, 'll-back', prefs.style)}
     <header class="ll-head">
-     <div class="ll-logo">${portable ? icons.Crosshair : '<a class="ll-back-games" href="/#games" aria-label="Back to Games" title="Back to Games">' + icons.ArrowLeft + '</a>'}<strong>LAST <i>LOCAL</i></strong></div>
+     <div class="ll-logo">${shared?.back ? '<button data-action="return" class="ll-back-games" aria-label="Back to lounge" title="Back to lounge">' + icons.ArrowLeft + '</button>' : portable ? icons.Crosshair : '<a class="ll-back-games" href="/#games" aria-label="Back to Games" title="Back to Games">' + icons.ArrowLeft + '</a>'}<strong>LAST <i>LOCAL</i></strong></div>
      <div class="ll-modes" role="group" aria-label="Edition">
         <button data-mode="modern" aria-pressed="${!prefs.arcade}">Modern 3D</button>
         <button data-mode="arcade" aria-pressed="${prefs.arcade}">Arcade 2D</button>
         <button data-action="pace" title="Switch horde size" aria-label="Horde size, ${pace()}. Switch to ${prefs.siege ? 'Classic' : prefs.swarm ? 'Siege' : 'Swarm'}">${icons.Skull}${pace()}${icons.Repeat2}</button>
      </div>
-     <nav><button data-action="guide" aria-label="How to play">${icons.CircleHelp}<span>How to play</span></button>${audio()}${icon('settings', 'Visual settings', 'Settings2')}</nav>
+     <nav><button data-action="guide" aria-label="How to play">${icons.CircleHelp}<span>How to play</span></button>${audio()}${icon('settings', 'Visual and touch settings', 'Settings2')}</nav>
     </header>
     <div class="ll-stage">
      <div class="ll-brief">
@@ -258,11 +277,12 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     });
   }
   function settings() {
-    overlay.innerHTML = `<div class="ll-panel ll-prefs">${header('Visual settings')}
+    overlay.innerHTML = `<div class="ll-panel ll-prefs">${header('Settings')}
+    <button class="ll-open-touch" data-action="touch" aria-label="Touch controls">${icons.Gamepad2}<span>Touch controls<small>${prefs.touch.autoFire ? 'Auto fire' : 'Manual fire'} · ${prefs.touch.size} sticks</small></span>${icons.ChevronRight}</button>
+    <h3>Visuals</h3>
     <p>Choose a look for every run or let each destination set the mood.</p>
     <div class="ll-styles">${styles.map((id) => `<button data-style="${id}" aria-pressed="${prefs.style === id}">${poster(maps[index], 'll-post', id)}<b>${id === 'auto' ? 'By map' : treatments[id].name}</b></button>`).join('')}</div>
     <label><input type="checkbox" data-opt="still" ${prefs.still ? 'checked' : ''}> Reduce motion</label>
-    <label><input type="checkbox" data-opt="assist" ${prefs.assist ? 'checked' : ''}> Gentle aim assist on touch</label>
     <label><input type="checkbox" data-opt="blood" ${prefs.blood ? 'checked' : ''}> Blood splashes and stains</label>
     ${prefs.arcade ? '' : '<label><input type="checkbox" data-opt="light" ' + (prefs.light ? 'checked' : '') + '> Light graphics for slower devices</label>'}
     <button class="ll-start" data-action="close">Done</button></div>`;
@@ -285,6 +305,13 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       armory();
     }
     if (which === 'settings') settings();
+    if (which === 'touch')
+      overlay.innerHTML = touchPanel(
+        header('Touch controls'),
+        prefs.touch,
+        prefs.assist,
+        typeof navigator.vibrate === 'function',
+      );
     if (which === 'maps') {
       const missions = maps.filter((m) => m !== grass);
       const filters = prefs.arcade
@@ -308,8 +335,8 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     <button data-input="touch" aria-pressed="${matchMedia('(pointer:coarse)').matches}">Touch</button>
     <button data-input="keys" aria-pressed="${!matchMedia('(pointer:coarse)').matches}">Mouse & keys</button></div>
     <div class="ll-touch-help">
-    <p>Drag anywhere on the left half to move. Move your right thumb a little to aim. Push farther and hold to fire. Return to the centre or lift to stop. You can run one way and shoot the other.</p>
-    <dl><dt>Dodge</dt><dd>Tap Dodge, or lift and quickly retouch the move stick</dd><dt>Pickup</dt><dd>Walk up and tap Take</dd><dt>Swap</dt><dd>Tap the two arrows</dd><dt>Reload</dt><dd>Tap the ammo counter</dd>${a === grass ? '' : '<dt>Local power</dt><dd>Tap the charged power</dd>'}<dt>Pause</dt><dd>Tap the pause icon</dd></dl></div>
+    <p>${prefs.touch.position === 'floating' ? 'Drag anywhere on the left half to move.' : 'Push the left stick to move.'} Use the right stick to aim. Push farther and hold to fire. ${prefs.touch.autoFire ? 'With auto fire, lift both thumbs to stop.' : 'Return to the centre or lift to stop.'} Adjust the sticks and auto fire in Settings or Pause.</p>
+    <dl><dt>Dodge</dt><dd>Tap Dodge, or lift and quickly retouch the move stick</dd><dt>Pickup</dt><dd>Walk up and tap Take</dd><dt>Swap</dt><dd>Tap the spare gun</dd><dt>Reload</dt><dd>Tap the ammo counter</dd>${a === grass ? '' : '<dt>Local power</dt><dd>Tap the charged power</dd>'}<dt>Pause</dt><dd>Tap the pause icon</dd></dl></div>
     <div class="ll-keys-help">
     <p>Aim with the mouse. Hold left click or Space to keep firing. Release to stop.</p>
     <dl><dt>Move</dt><dd>WASD or arrow keys</dd><dt>Dodge</dt><dd>Shift or right click</dd><dt>Pickup / use</dt><dd>E</dd><dt>Swap</dt><dd>Q</dd><dt>Reload</dt><dd>R</dd>${a === grass ? '' : '<dt>Local power</dt><dd>F</dd>'}<dt>Pause</dt><dd>Esc or P</dd></dl></div>
@@ -345,6 +372,11 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         game.objectives(),
         paused.map === grass && !paused.partner ? recordsOnGrass.label(paused, personalBest) : '',
       );
+    if (which === 'pause' && challenge) {
+      const exit = overlay.querySelector('button[data-action=leave]');
+      if (exit) exit.textContent = 'Back to lounge';
+      overlay.querySelector('button[data-action=start]')?.remove();
+    }
     if (which === 'maps')
       overlay.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });
     overlay
@@ -352,6 +384,10 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       ?.focus({ preventScroll: true });
   }
   function close(playing = false) {
+    if (sheet === 'touch' && !playing && paused && !paused.over) {
+      open('pause');
+      return;
+    }
     if (sheet === 'duo' && !playing) pair.dispose();
     inspector?.stop();
     inspector = undefined;
@@ -368,10 +404,11 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     menu();
   }
   function leave() {
+    if (challenge && shared?.back) return shared.back();
     pair.dispose();
+    paused = undefined;
     close();
     game.end();
-    paused = undefined;
     field.hidden = true;
     home.hidden = false;
     menu();
@@ -396,6 +433,8 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       const n = e.target;
       if (n instanceof HTMLSelectElement) inspector?.filter();
       if (n instanceof HTMLInputElement) {
+        if (n.dataset.opt === 'autoFire') prefs.touch.autoFire = n.checked;
+        if (n.dataset.opt === 'haptics') prefs.touch.haptics = n.checked;
         if (n.dataset.opt === 'still') prefs.still = n.checked;
         if (n.dataset.opt === 'assist') prefs.assist = n.checked;
         if (n.dataset.opt === 'blood') prefs.blood = n.checked;
@@ -415,6 +454,17 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         return;
       }
       const d = b.dataset;
+      if (d.stick === 'size' || d.stick === 'position') {
+        const next = touchOptions({ ...prefs.touch, [d.stick]: d.value });
+        Object.assign(prefs.touch, next);
+        const preview = get('.ll-pad-preview');
+        preview.dataset[d.stick] = next[d.stick];
+        for (const option of overlay.querySelectorAll<HTMLElement>('[data-stick]'))
+          if (option.dataset.stick === d.stick)
+            option.setAttribute('aria-pressed', String(option === b));
+        save();
+        return;
+      }
       if (d.view) {
         for (const tab of overlay.querySelectorAll<HTMLElement>('[data-view]'))
           tab.setAttribute('aria-pressed', String(tab === b));
@@ -488,6 +538,9 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         return;
       }
       switch (d.action) {
+        case 'return':
+          shared?.back?.();
+          break;
         case 'prev':
         case 'next':
           select(index + (d.action === 'next' ? 1 : -1));
@@ -534,6 +587,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         case 'grade':
           open('settings');
           break;
+        case 'touch':
         case 'settings':
         case 'armory':
         case 'maps':
@@ -548,6 +602,11 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
   window.addEventListener(
     'keydown',
     (e) => {
+      if (shared?.back && e.key === 'Escape' && !sheet && !home.hidden) {
+        e.preventDefault();
+        shared.back();
+        return;
+      }
       if (e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       if (sheet === 'pause' && paused && /^Digit[1-3]$/.test(e.code)) {
         const options = decision(paused);
@@ -573,7 +632,11 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     },
     { ...opts, capture: true },
   );
-  menu();
+  if (challenge) {
+    home.hidden = true;
+    field.hidden = false;
+    game.start(grass, guns[0], challenge.seed);
+  } else menu();
   if (invite) open('duo');
   window.addEventListener(
     'resize',

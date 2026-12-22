@@ -39,6 +39,9 @@ export type PresenceEvent =
   | { kind: 'status'; status: 'connecting' | 'live' | 'reconnecting' | 'closed' };
 
 export interface PresenceChannel {
+  /** Unranked, opt-in Open Field spectator markers. Never a score or presence identity. */
+  radar?(payload: import('../arcade-relay').Relay): void;
+  observeRadar?(receive: (payload: unknown) => void): () => void;
   /** Join the instance's channels as the server-confirmed user. Resolves when subscribed. */
   join(self: string, state: PresenceState): Promise<void>;
   /** Offer your state; the channel throttles it to at most `MAX_RATE_HZ`. Call every frame. */

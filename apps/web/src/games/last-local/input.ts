@@ -1,10 +1,17 @@
+import { stickScale, touchOptions, type TouchOptions } from './touch-controls';
 import type { Input, Point } from './types';
 
 export type Thumb = Point & { id: number; dx: number; dy: number };
 export type Action = 'interact' | 'swap' | 'reload' | 'dash' | 'special';
 const length = (x: number, y: number) => Math.hypot(x, y) || 1;
 
-export function controls(surface: HTMLElement, pause: () => void) {
+export function controls(
+  surface: HTMLElement,
+  pause: () => void,
+  options: TouchOptions = touchOptions(),
+) {
+  let fixedLeft: Point | undefined, fixedRight: Point | undefined;
+  const fixed = () => options.position !== 'floating' && !!fixedLeft && !!fixedRight;
   let left: Thumb | undefined;
   let right: Thumb | undefined;
   let cursor: Point | undefined;
@@ -42,14 +49,16 @@ export function controls(surface: HTMLElement, pause: () => void) {
     if (!stick) return;
     const dx = e.clientX - stick.x,
       dy = e.clientY - stick.y;
-    const scale = Math.max(1, length(dx, dy) / 47);
+    const scale = Math.max(1, length(dx, dy) / (47 * stickScale(options)));
     stick.dx = dx / scale;
     stick.dy = dy / scale;
     // After a long swipe, reverse direction without travelling all the way back.
-    stick.x = e.clientX - stick.dx;
-    stick.y = e.clientY - stick.dy;
+    if (!fixed()) {
+      stick.x = e.clientX - stick.dx;
+      stick.y = e.clientY - stick.dy;
+    }
     if (stick === right) {
-      const held = Math.hypot(stick.dx, stick.dy) > 13;
+      const held = Math.hypot(stick.dx, stick.dy) > 13 * stickScale(options);
       if (held && (!stickHeld || flick)) flick = { x: stick.dx, y: stick.dy };
       stickHeld = held;
     }
@@ -72,8 +81,17 @@ export function controls(surface: HTMLElement, pause: () => void) {
         if (e.button === 2) actions.add('dash');
         return;
       }
-      const stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
-      if (e.clientX < surface.clientWidth / 2) {
+      const movement = e.clientX < surface.clientWidth / 2;
+      const origin = fixed() ? (movement ? fixedLeft : fixedRight) : undefined;
+      const stick = {
+        id: e.pointerId,
+        x: origin?.x ?? e.clientX,
+        y: origin?.y ?? e.clientY,
+        dx: 0,
+        dy: 0,
+      };
+      if (movement) {
+        cursor = undefined;
         if (
           !left &&
           recentLift &&
@@ -90,6 +108,7 @@ export function controls(surface: HTMLElement, pause: () => void) {
         right ??= stick;
         cursor = undefined;
       }
+      if (origin) drag(e);
     },
     opts,
   );
@@ -158,7 +177,12 @@ export function controls(surface: HTMLElement, pause: () => void) {
       abort.abort();
       reset();
     },
-    sticks: () => ({ left, right, cursor }),
+    layout(move: Point, aim: Point) {
+      fixedLeft = move;
+      fixedRight = aim;
+    },
+    autoFire: () => options.autoFire && !!left && !right && !cursor && !firing,
+    sticks: () => ({ left, right, cursor, scale: stickScale(options) }),
     onTouch: (fallback: boolean) => Boolean(left || right || (touch ?? fallback)),
     faceForward: () => {
       dir = { x: 1, y: 0 };
@@ -170,7 +194,7 @@ export function controls(surface: HTMLElement, pause: () => void) {
         my = key('S', 'Down') - key('W', 'Up');
       if (left) {
         const r = length(left.dx, left.dy),
-          m = Math.max(0, Math.min(1, (r - 4) / 25)) / r;
+          m = Math.max(0, Math.min(1, (r / stickScale(options) - 4) / 25)) / r;
         mx = left.dx * m;
         my = left.dy * m;
       }
@@ -195,11 +219,7 @@ export function controls(surface: HTMLElement, pause: () => void) {
         dash: actions.has('dash'),
         dashAngle,
         special: actions.has('special'),
-        fire:
-          pressed ||
-          firing ||
-          keys.has('Space') ||
-          !!(right && Math.hypot(right.dx, right.dy) > 13),
+        fire: pressed || firing || keys.has('Space') || stickHeld,
         swap: actions.has('swap'),
         interact: actions.has('interact'),
         reload: actions.has('reload'),

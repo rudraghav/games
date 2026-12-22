@@ -1,4 +1,4 @@
-import type { Gun } from './types';
+import type { Body, Gun } from './types';
 
 // Use the simulation timestamp even when several fixed steps are drawn together.
 // The impulse never changes the aim vector or the location of a projectile.
@@ -25,4 +25,50 @@ export function recoil(gun: Gun, age: number, still: boolean) {
   const [force, period] = impulse[gun.family] ?? impulse.Rifle;
   const t = Math.min(1, age / period);
   return force * (1 - t) ** 2 * (1 + t);
+}
+
+// Drive feet from distance travelled, independent of aim, refresh rate and
+// velocity changes. The same actor can survive a presentation-copy swap.
+export function footwork() {
+  const track = new Map<
+    number,
+    { x: number; y: number; phase: number; effort: number; at: number }
+  >();
+  function sample(
+    body: Pick<Body, 'x' | 'y' | 'id'>,
+    time: number,
+    still: boolean,
+    stride: number,
+  ) {
+    let step = track.get(body.id);
+    if (!step || time < step.at || time - step.at > 0.2) {
+      step = { x: body.x, y: body.y, phase: body.id * 2.37, effort: 0, at: time };
+      track.set(body.id, step);
+    }
+    const dt = time - step.at;
+    if (still) step.effort = 0;
+    else if (dt > 0) {
+      const travel = Math.min(7 * dt, Math.hypot(body.x - step.x, body.y - step.y));
+      step.phase += Math.min(dt * 22, travel * ((2 * Math.PI) / stride));
+      step.effort += (Math.min(1, travel / (dt * 1.1)) - step.effort) * (1 - Math.exp(-dt * 24));
+    }
+    step.at = time;
+    step.x = body.x;
+    step.y = body.y;
+    return step;
+  }
+  function finish(time: number) {
+    for (const [id, step] of track) if (step.at !== time) track.delete(id);
+  }
+  return { sample, finish };
+}
+
+// The bolt travels back with the report, then closes once under spring
+// tension. Only the hands and receiver move, so the sight stays on target.
+export function actionTravel(gun: Gun, age: number, still: boolean) {
+  if (still || age < 0 || age > 0.22) return 0;
+  const duration = Math.min(0.22, 0.94 / gun.rate);
+  if (age >= duration) return 0;
+  const phase = age / duration;
+  return Math.sin(Math.PI * Math.sqrt(phase)) ** 2;
 }

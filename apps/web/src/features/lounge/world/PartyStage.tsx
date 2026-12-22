@@ -255,6 +255,7 @@ export default function PartyStage(props: PartyStageProps) {
           maxDpr={2}
           adaptive
           onPick={pick}
+          onArcade={() => host.current?.dispatchEvent(new Event('games:arcade', { bubbles: true }))}
           onSlow={onSlow}
           onZoom={syncZoom}
           onReady={(handle) => {

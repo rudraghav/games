@@ -19,6 +19,8 @@ import {
   Smile,
   Zap,
 } from 'lucide-react';
+import { Arcade } from './Arcade';
+import { approach } from './arcade-relay';
 import { loungeApi } from './lounge-api';
 import { games as catalogue } from '@games/api-client/catalog';
 import { Avatar, Button, Modal } from '@games/ui';
@@ -240,6 +242,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
   const [reportState, setReportState] = useState<{ pending: boolean; error: string | null; sent: boolean }>({ pending: false, error: null, sent: false });
   const [banFor, setBanFor] = useState<string | null>(null);
   const [banState, setBanState] = useState<{ pending: boolean; error: string | null }>({ pending: false, error: null });
+  const [arcade, setArcade] = useState(false);
   const [quickJoin, setQuickJoin] = useState(false);
   const [joinCode, setJoinCode] = useState<string | null>(null);
   const router = useRouter();
@@ -713,6 +716,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
     if (view !== 'map') return;
     const down = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (mapRef.current?.closest('[data-arcade-playing]')) return;
       const typing = typingInto(event.target);
       const onMap = event.target === mapRef.current;
       if (typing && !onMap) return;
@@ -1248,6 +1252,8 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
 
   return (
     <div className="lounge-world" data-view={view} data-level={level} data-reduced={reducedMotion || undefined}>
+      {!ended && <Arcade world={world} session={dock.session} live={status === 'live'} instant={reducedMotion || view === 'list'}
+        open={arcade} toggle={setArcade} send={say} />}
       {photo.flash ? <div className="lounge-photo-flash" aria-hidden="true" /> : null}
       <p className="sr-only" role="status" aria-live="polite">
         {photo.announce}
@@ -1354,6 +1360,12 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
               spec={spec}
               reducedMotion={reducedMotion}
               onPick={onPick}
+              onArcade={() => {
+                if (status !== 'live') return;
+                setSelection(null);
+                world.walkTo(approach, reducedMotion);
+                setArcade(true);
+              }}
               onSlow={onSlow}
               onZoom={announceZoom}
               maxDpr={Math.min(window.devicePixelRatio || 1, Number(params.get('dpr')) || 2)}
@@ -1446,6 +1458,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
         <main className="lounge-list" aria-label={`${place.name} as a list`}>
           {tools}
           <div className="space-visits">
+            <Button variant="secondary" disabled={status !== 'live'} onClick={() => setArcade(true)}>Last Local arcade</Button>
             {!salon ? (
               <Button variant="secondary" pending={acting} onClick={openLandmark}>
                 {byLandmark ? place.act : place.walk}
@@ -1765,6 +1778,10 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
       ) : null}
       {exploring ? <Spaces current={zone} host={anonymous ? null : () => { setExploring(false); setHostingParty(true); }} zones={directory.data ?? []} list={view === 'list'} close={() => setExploring(false)} visit={visitLandmark} game={Boolean(dock.game)} /> : null}
       <Modal open={quickJoin} onOpenChange={setQuickJoin} title="Quick join" wide>
+        <Button variant="secondary" disabled={status !== 'live'} className="cab-quick" onClick={() => {
+          setQuickJoin(false);
+          setArcade(true);
+        }}>Last Local arcade</Button>
         <GameLibrary />
       </Modal>
       {leaving !== null ? (

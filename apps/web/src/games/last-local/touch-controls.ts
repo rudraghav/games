@@ -1,0 +1,159 @@
+import { clear } from './sim-geometry';
+import { held, type SimState } from './sim-model';
+import type { Cue, Input, Point } from './types';
+
+export type TouchOptions = {
+  size: 'small' | 'medium' | 'large';
+  position: 'floating' | 'low' | 'high';
+  autoFire: boolean;
+  haptics: boolean;
+};
+
+// Explicitly whitelist saved values. These also drive the settings preview.
+export function touchOptions(saved?: Partial<TouchOptions> | null): TouchOptions {
+  return {
+    size: saved?.size === 'small' || saved?.size === 'large' ? saved.size : 'medium',
+    position: saved?.position === 'low' || saved?.position === 'high' ? saved.position : 'floating',
+    autoFire: saved?.autoFire === true,
+    haptics: saved?.haptics === true,
+  };
+}
+
+export function stickScale(options: TouchOptions) {
+  return options.size === 'small' ? 0.8 : options.size === 'large' ? 1.24 : 1;
+}
+
+// All distances are in CSS pixels. Bound fixed centres between the top HUD
+// and the action buttons, including when a phone has a large safe area.
+export function stickGeometry(
+  options: TouchOptions,
+  width: number,
+  height: number,
+  bottom: number,
+  leftInset: number,
+  rightInset: number,
+  top: number,
+) {
+  const radius = 45 * stickScale(options);
+  const lift = options.position === 'high' ? Math.min(94, height * 0.14) : 0;
+  const inset = options.position === 'high' ? 39 : 25;
+  const x = (edge: number) => Math.min(width / 2 - radius - 6, edge + radius + inset);
+  return {
+    left: x(leftInset),
+    right: x(rightInset),
+    floor: Math.max(
+      bottom + radius + 8,
+      Math.min(height - top - radius - 8, bottom + radius + 8 + lift),
+    ),
+  };
+}
+
+type Camera = { width: number; height: number; project(p: Point, lift: number): Point };
+
+// Auto fire is an input helper only. It receives the same projected targets as
+// manual play and emits an ordinary trigger and heading, never hits or damage.
+export function autoTarget() {
+  let last: number | undefined;
+  return (s: SimState, input: Input, camera: Camera, active: boolean) => {
+    if (
+      !active ||
+      input.assist ||
+      input.fire ||
+      input.swap ||
+      input.reload ||
+      input.interact ||
+      s.intermission ||
+      s.over ||
+      s.player.hp <= 0
+    ) {
+      last = undefined;
+      return;
+    }
+    const p = s.player;
+    const range = held(s).gun.range;
+    let score = range * range;
+    let id: number | undefined;
+    for (const enemy of s.enemies) {
+      if (enemy.hp <= 0) continue;
+      const dx = enemy.x - p.x,
+        dy = enemy.y - p.y;
+      const distance = dx * dx + dy * dy;
+      // Prefer the previous target on close ties to avoid jitter in a crowd.
+      const cost = distance * (last === enemy.id ? 0.8 : 1);
+      if (distance < 0.0001 || distance > range * range || cost > score) continue;
+      const screen = camera.project(enemy, 0.7);
+      if (
+        screen.x < 0 ||
+        screen.y < 0 ||
+        screen.x > camera.width ||
+        screen.y > camera.height ||
+        !clear(p, enemy, s.nav.walls)
+      )
+        continue;
+      const scale = 1 / Math.sqrt(distance);
+      input.ax = dx * scale;
+      input.ay = dy * scale;
+      input.fire = true;
+      score = cost;
+      id = enemy.id;
+    }
+    last = id;
+  };
+}
+
+export function vibration() {
+  let next = 0;
+  return (cue: Cue, now: number) => {
+    const duration =
+      cue.type === 'hurt'
+        ? 32
+        : cue.type === 'dash'
+          ? 19
+          : cue.signal === 'quick' || cue.type === 'pickup'
+            ? 13
+            : cue.type === 'shot'
+              ? 7
+              : 0;
+    if (!duration || now < next || typeof navigator.vibrate !== 'function') return;
+    next = now + (cue.type === 'shot' ? 170 : 95);
+    try {
+      navigator.vibrate(duration);
+    } catch {
+      // Some embedded browsers expose the API but disallow vibration.
+    }
+  };
+}
+
+export function touchPanel(
+  header: string,
+  options: TouchOptions,
+  assist: boolean,
+  supported: boolean,
+) {
+  const choices = (label: string, key: 'position' | 'size', labels: Record<string, string>) =>
+    `<div class="ll-stick-options"><b>${label}</b><div role="group" aria-label="${label}">${Object.entries(
+      labels,
+    )
+      .map(
+        ([id, name]) =>
+          `<button data-stick="${key}" data-value="${id}" aria-pressed="${options[key] === id}">${name}</button>`,
+      )
+      .join('')}</div></div>`;
+  return `<div class="ll-panel ll-prefs ll-tuning">${header}
+    <div class="ll-touch-grid">
+      <div>
+        <div class="ll-pad-preview" data-size="${options.size}" data-position="${options.position}" aria-hidden="true"><i></i><span>+</span><i></i></div>
+        ${choices('Stick size', 'size', { small: 'Small', medium: 'Medium', large: 'Large' })}
+        ${choices('Position', 'position', { floating: 'Floating', low: 'Low', high: 'High' })}
+        <p>Floating sticks follow your thumbs. Low and High keep the centres fixed.</p>
+      </div>
+      <div class="ll-touch-toggles">
+        <label><input type="checkbox" data-opt="assist" ${assist ? 'checked' : ''}>Gentle aim assist</label>
+        <p>Nudge right-stick shots toward nearby targets.</p>
+        <label><input type="checkbox" data-opt="autoFire" ${options.autoFire ? 'checked' : ''}>Auto fire</label>
+        <p>Hold the move stick to shoot the nearest visible enemy. Touch the right stick to take over.</p>
+        ${supported ? `<label><input type="checkbox" data-opt="haptics" ${options.haptics ? 'checked' : ''}>Haptics</label><p>Short pulses for shots, hits and dodges.</p>` : ''}
+      </div>
+    </div>
+    <button class="ll-start" data-action="close">Done</button></div>`;
+}

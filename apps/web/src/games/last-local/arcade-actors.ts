@@ -1,11 +1,12 @@
 import { angledPart } from './angled-art';
 import { flare } from './carried-art';
 import { brushes } from './actor-paint';
-import { recoil } from './combat-motion';
+import { falls, type splatter } from './splatter';
+import { recoil, footwork } from './combat-motion';
 import { parts, weapons } from './arcade-sprites';
 import { bossFor, bossPhase } from './bosses';
 import { held, type SimState, type Mob } from './sim-model';
-import type { Point } from './types';
+import type { Point, Enemy } from './types';
 import { tilt, type View } from './world';
 
 type Canvas = CanvasRenderingContext2D;
@@ -255,9 +256,10 @@ function crown(stamp: Stamp, id: Boss['id'], x: number, y: number) {
   }
 }
 
+type Figure = Enemy & Pick<Mob, 'elite' | 'impactAngle' | 'charge'>;
 function infected(
   stamp: Stamp,
-  e: Mob,
+  e: Figure,
   boss: Boss,
   hat: Piece | string[] | undefined,
   turn: number,
@@ -342,7 +344,8 @@ const scale = { walker: 1, runner: 0.94, spitter: 1.04, charger: 1.13, brute: 1.
 type Visible = { e: Mob; p: Point };
 const byDepth = (a: Visible, b: Visible) => a.p.y - b.p.y;
 
-export function arcadeActors() {
+export function arcadeActors(stains?: ReturnType<typeof splatter>) {
+  const feet = footwork();
   const bank = sheet(),
     paint = bank.stamps(amber),
     edge = bank.stamps(Object.fromEntries(Object.keys(amber).map((key) => [key, '#ffe6a0'])));
@@ -350,7 +353,7 @@ export function arcadeActors() {
 
   function drawMob(
     c: Canvas,
-    e: Mob,
+    e: Figure,
     p: Point,
     u: number,
     s: SimState,
@@ -364,8 +367,13 @@ export function arcadeActors() {
     const skin = e.kind === 'walker' ? e.id % 5 : 1;
     const phase = e.kind === 'boss' && bossPhase(e) === 2;
     const effect = e.hit > 0 && !still ? 'hit' : e.frozen > 0 ? 'ice' : e.burn > 0 ? 'burn' : '';
-    const moving = !still && e.frozen <= 0 && Math.abs(e.vx) + Math.abs(e.vy) >= 0.05;
-    const gait = moving ? Math.sin(s.time * (e.kind === 'runner' ? 18 : 10) + e.id * 2.37) : 0;
+    const walk = feet.sample(
+      e,
+      s.time,
+      still || e.frozen > 0 || e.hp <= 0,
+      e.kind === 'runner' ? 1.3 : 1.08,
+    );
+    const gait = Math.sin(walk.phase) * walk.effort;
     // The cached stance supplies the feet. Continuously offset its centre
     // so the head doesn't jump one pixel when a boot touches down.
     const frame = Math.round(gait * 2) / 2;
@@ -421,9 +429,18 @@ export function arcadeActors() {
         bank.wash(effect === 'hit' ? '#ffe6d6a8' : effect === 'ice' ? '#6feaff99' : '#fa69275e');
     });
     const unit = u * scale[e.kind];
-    const sway = (flip ? -1 : 1) * (gait - Math.round(frame)) * unit;
-    const bob = (Math.abs(gait) - Math.round(Math.abs(frame))) * unit;
-    bank.draw(c, idx, p.x + sway, p.y + bob, unit);
+    const stagger = e.hp > 0 && e.hp < e.maxHp * 0.4 ? Math.max(0, gait) : 0;
+    const sway = (flip ? -1 : 1) * (gait - frame + stagger) * unit;
+    const bob = (Math.abs(gait) - Math.abs(frame) + 1.6 * stagger) * unit;
+    const impulse = effect === 'hit' ? unit * 3.8 * Math.min(1, e.hit / 0.11) ** 2 : 0;
+    const angle = e.impactAngle ?? e.angle + Math.PI;
+    bank.draw(
+      c,
+      idx,
+      p.x + sway + impulse * Math.cos(angle),
+      p.y + bob + impulse * Math.sin(angle) * tilt,
+      unit,
+    );
   }
 
   function operator(c: Canvas, v: View, s: SimState, still: boolean, crowded: boolean) {
@@ -442,7 +459,8 @@ export function arcadeActors() {
       sign = Math.cos(angle) < 0 ? -1 : 1;
     const turn = up ? 'rear' : Math.abs(Math.sin(angle)) < 0.55 ? 'profile' : 'pilot';
     const walk = (Math.round((Math.atan2(p.vy, p.vx) * 4) / Math.PI) * Math.PI) / 4;
-    const gait = still || Math.abs(p.vx) + Math.abs(p.vy) < 0.1 ? 0 : Math.sin(s.time * 17);
+    const step = feet.sample(p, s.time, still, 2.13);
+    const gait = Math.sin(step.phase) * step.effort;
     const stride = Math.round(gait * 4) / 4;
     // Enlarge the operator from the feet. Keep the barrel in projectile coordinates.
     const u = v.scale / 22;
@@ -557,6 +575,46 @@ export function arcadeActors() {
       const u = v.scale / 25;
       const boss = bossFor(s.map);
       const shadow = bank.get('shadow', () => paint('shadow', 0, -4));
+      if (!still)
+        falls(stains, s.time, 16, (a, x, y, turn, drop, t) => {
+          const at = v.project({ x, y });
+          if (
+            at.x < -2 * v.scale ||
+            at.y < -v.scale ||
+            at.x > v.width + 2 * v.scale ||
+            at.y > v.height + 3 * v.scale
+          )
+            return;
+          c.save();
+          c.translate(at.x, at.y);
+          const angle = a.impactAngle ?? a.angle + Math.PI;
+          c.rotate(Math.cos(angle) * drop * 1.4 + turn * 0.16);
+          c.scale(1 - 0.23 * drop, 1 - 0.68 * drop);
+          c.globalAlpha = 1 - t * t;
+          drawMob(
+            c,
+            {
+              ...a,
+              hp: 0,
+              maxHp: 1,
+              x,
+              y,
+              vx: 0,
+              vy: 0,
+              frozen: 0,
+              burn: 0,
+              windup: 0,
+              hit: 0,
+              charge: 0,
+            },
+            { x: 0, y: 0 },
+            u,
+            s,
+            true,
+            boss,
+          );
+          c.restore();
+        });
       let n = 0,
         close = 0;
       for (const e of s.enemies) {
@@ -583,6 +641,7 @@ export function arcadeActors() {
       const ring = bank.get('ring', () => paint('operatorRing', 0, -6));
       bank.draw(c, ring, hero.x, hero.y, u);
       operator(c, v, s, still, close >= 2);
+      feet.finish(s.time);
     },
     dispose() {
       visible.length = 0;

@@ -128,7 +128,7 @@ export function carried(b: Brush, gun: Gun, upgraded: boolean) {
 }
 
 export function flare(b: Brush, gun: Gun) {
-  const { oval, dome, shape } = b;
+  const { oval, dome, shape, line } = b;
   const { fan, glow } = fittings(gun);
   const tone = glow ? gun.color : '#ff952d';
   oval(1, 0, 14, 11, dome(1, 0, 14, tone + 'e8', tone + '6b', tone + '00'), seam, 0);
@@ -142,5 +142,14 @@ export function flare(b: Brush, gun: Gun) {
     tone,
     0.45,
   );
+  if (glow) {
+    oval(4, 0, 2.2, 5.7, '#ffffff00', '#ecffff', 0.72);
+    oval(8, 0, 1.5, 4.2, '#ffffff00', tone, 0.85);
+  } else {
+    for (const side of [-1, 1]) {
+      line(4, side * 2.3, 9, side * (fan ? 8 : 4.2), '#ffcd74', 1.1);
+      line(11, side * 2, fan ? 16 : 18, side * (fan ? 4.7 : 2.8), '#ffb639', 0.85);
+    }
+  }
   shape('M-1-1L6-1L11 0L5 1L-1 1Z', '#fff9dd', tone, 0);
 }

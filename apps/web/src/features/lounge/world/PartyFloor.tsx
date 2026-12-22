@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { gameById } from '@games/api-client/catalog';
 import type { Party, PartyPulse, PartyTable } from '@games/api-client';
+import { Arcade } from './Arcade';
 import { Avatar, Button } from '@games/ui';
 import { setSounds, useSoundsOn } from '@/shared/sound';
 import { useMediaQuery } from '@/shared/use-media-query';
@@ -129,6 +130,7 @@ export default function PartyFloor({
     circles.snapshot,
     circles.snapshot,
   );
+  const [arcade, setArcade] = useState(false);
   const [circleOpen, showCircle] = useState(false);
   const [dance] = useState(() => new DanceSession(world));
   const dancing = useSyncExternalStore(dance.subscribe, dance.snapshot, dance.snapshot);
@@ -486,6 +488,15 @@ export default function PartyFloor({
           <h1>{place.name}</h1>
         </div>
         <div className="house-switches">
+          <Arcade world={world} live={live} instant={reduced || list} open={arcade} toggle={setArcade}
+            voice={voiceState.status === 'live'} circle={circle} send={async (text) => {
+              if (!circle?.id) return null;
+              await circles.act({ action: 'send', text }, circle);
+              const next = circles.snapshot().circle;
+              const note = next?.notes.find(n => n.userId === self.id && n.text === text && !circle.notes.some(old => old.id === n.id));
+              if (next?.id !== circle.id || !note) return null;
+              return { id: note.id, body: text, userId: self.id, sentAt: Date.now() / 1000 };
+            }} />
           {voiceAvailable && (
             <Suspense fallback={null}>
               <VoiceControls

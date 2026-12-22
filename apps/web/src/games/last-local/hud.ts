@@ -180,7 +180,7 @@ export function effects(canvas: HTMLCanvasElement) {
       stains?.draw(c, v, s, still, arcade, blood, 'air');
       powerTrace(c, v, s, still);
       const hero = v.project(p, 1.04);
-      const { left, right, cursor } = controls.sticks();
+      const { left, right, cursor, scale: stickSize = 1 } = controls.sticks();
       const touch = controls.onTouch(coarse.matches);
       const compact = h <= 660 && w >= 520 && w > h;
       // A label is optional. Keep it off targets, held thumbs and the status bar.
@@ -190,9 +190,10 @@ export function effects(canvas: HTMLCanvasElement) {
         if (Math.abs(x - hero.x) < half + u && Math.abs(y - hero.y) < u * 1.35) return false;
         if (
           touch &&
-          (Math.hypot(x - (left?.x ?? stickLeft), y - (left?.y ?? h - stickFloor)) < half + 50 ||
+          (Math.hypot(x - (left?.x ?? stickLeft), y - (left?.y ?? h - stickFloor)) <
+            half + 50 * stickSize ||
             Math.hypot(x - (right?.x ?? w - stickRight), y - (right?.y ?? h - stickFloor)) <
-              half + 50)
+              half + 50 * stickSize)
         )
           return false;
         if (y > h - 82 && (x < half + 124 || x > w - half - 86)) return false;
@@ -320,7 +321,8 @@ export function effects(canvas: HTMLCanvasElement) {
         h <= 660 &&
         !s.enemies.some((e) => e.kind === 'boss');
       const hiddenBosses: Point[] = [];
-      const clusters = m.overhead && !showRadar && s.enemies.length > 18;
+      const crowded = s.enemies.length > 42;
+      const clusters = !showRadar && (m.overhead ? s.enemies.length > 18 : crowded);
       if (clusters) edgeCounts.fill(0);
       for (const en of s.enemies) {
         const point = v.project(en, 1.32);
@@ -356,7 +358,19 @@ export function effects(canvas: HTMLCanvasElement) {
           circle(clamp(x, 8, w - 8), clamp(y, 8, h - 8), 3.5);
           c.fill();
         } else if (en.hp < en.maxHp) {
-          const bw = en.kind === 'brute' ? 32 : 24;
+          // Keep the front rank, fresh hits and threats legible during
+          // penetrations without plastering the whole wave in red bars.
+          if (en.champion) continue;
+          const heavy = en.kind === 'brute' || !!en.elite;
+          if (
+            crowded &&
+            !heavy &&
+            !en.hit &&
+            !en.windup &&
+            (en.x - p.x) ** 2 + (en.y - p.y) ** 2 > 4.2 ** 2
+          )
+            continue;
+          const bw = heavy ? 32 : crowded ? 16 : 24;
           const y0 = y - u * en.radius * (s.map.overhead ? 1.6 : 0.78);
           c.fillStyle = ink;
           c.fillRect(x - bw / 2 - 1, y0 - 1, bw + 2, 5);
@@ -498,26 +512,26 @@ export function effects(canvas: HTMLCanvasElement) {
         c.fillStyle = '#090b1430';
         c.strokeStyle = accent + '87';
         c.lineWidth = 1.4;
-        circle(x, y, 45);
+        circle(x, y, 45 * stickSize);
         c.fill();
         c.stroke();
         c.lineWidth = 2;
         for (let i = 0; i < 4; i++) {
           const a = i * Math.PI * 0.5;
           c.beginPath();
-          c.arc(x, y, 42, a - 0.17, a + 0.17);
+          c.arc(x, y, 42 * stickSize, a - 0.17, a + 0.17);
           c.stroke();
         }
         if (b && Math.hypot(dx, dy) > 6) {
           const a = Math.atan2(dy, dx);
           c.strokeStyle = accent;
           c.beginPath();
-          c.arc(x, y, 45, a - 0.32, a + 0.32);
+          c.arc(x, y, 45 * stickSize, a - 0.32, a + 0.32);
           c.stroke();
         }
         c.fillStyle = b ? (aim ? '#ffbd586e' : '#ffffff56') : '#f0efed26';
         c.lineWidth = 1.5;
-        circle(x + dx, y + dy, 18);
+        circle(x + dx, y + dy, 18 * stickSize);
         c.fill();
         c.stroke();
         c.fillStyle = accent + 'ab';
@@ -529,7 +543,7 @@ export function effects(canvas: HTMLCanvasElement) {
         stick(left, stickLeft, h - stickFloor, false);
         stick(right, w - stickRight, h - stickFloor, true);
         if (s.time < 6 && s.wave === 1 && !left && !right && !s.run.volleys) {
-          const hintY = h - stickFloor - (s.map.overhead ? 28 : 57);
+          const hintY = h - stickFloor - (s.map.overhead ? 28 : 57) * stickSize;
           pill(stickLeft, hintY, 'Move', white);
           pill(w - stickRight, hintY, 'Aim & fire', gold);
         }

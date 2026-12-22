@@ -9,7 +9,7 @@ ready → play → results → rematch/change game. The catalogue now contains 3
 ## Last Local
 
 [Last Local](LAST_LOCAL.md) is an unranked twin-stick survival game available
-from All and Solo. [Live V15](evidence/lastlocal15-2026-12-22/README.md) supports
+from All, Solo and a connected Lounge. [V15 baseline](evidence/lastlocal15-2026-12-22/README.md) supports
 solo play on every map and bot practice on Open Field. Arcade 2D opens with
 Swarm and Modern 3D with Classic. Both support
 Classic, Swarm and Siege, 28 shared arenas and 80 primary weapons. Arcade adds
@@ -27,8 +27,19 @@ V15 includes the V13 character and weapon improvements and adapts resolution to
 frame times. Blood and reduced motion remain independent. V14 progression
 is a proposal only. V15 adds Open Field practice with a bot and a separate
 private two-player server for a trusted local network. The server owns
-combat for connected runs. Neither mode uses Games rooms, Lounge, profiles,
-match history or XP. Friend invites are unavailable on the public site.
+combat for connected runs. Internet co-op remains outside the public build.
+
+V16 adds directional impact reactions, gait and weapon-specific audio. V17
+offers independent assist, auto fire and vibration options, and adjustable
+touch sticks. V18 adds champion encounters, flanking and 16 forge variations
+to structured survival. Keep Open Field free of progression and hazards.
+
+V19 opens the arcade inside an existing visit and returns to the same room.
+A nearby invitation or private circle note lets friends try separate runs
+of the same seeded Open Field challenge. A host in a public Lounge may opt
+into a live radar shared in that zone. Private parties retain existing
+microphone permissions and circle visibility. No profile scores, XP, room
+creation or leaderboard entries depend on the client simulation.
 
 ## House parties
 

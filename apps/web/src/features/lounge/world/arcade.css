@@ -1,0 +1,223 @@
+/* The cabinet is reachable on the map, through Quick join and in list view. */
+.cab-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  position: relative;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: var(--space-3);
+  color: var(--color-pine);
+  background: var(--color-sage-light);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  font: 600 14px var(--font-body);
+  cursor: pointer;
+}
+.cab-open:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.cab-open:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.cab-open b {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  border-radius: 50%;
+  background: var(--color-coral, #db654d);
+  width: 9px;
+  height: 9px;
+}
+.lounge-world > .cab-open {
+  display: none;
+}
+.lounge-world > .cab-open:has(b) {
+  display: flex;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(70px + env(safe-area-inset-top));
+  z-index: 5;
+  box-shadow: var(--shadow-soft);
+}
+.cab-quick {
+  margin-bottom: var(--space-3);
+}
+.cab-options,
+.cab-offer,
+.cab-rules {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.cab-options p {
+  font-size: 14px;
+  color: var(--color-ink-muted);
+  line-height: 1.45;
+  margin: 0;
+}
+.cab-art {
+  display: flex;
+  align-items: end;
+  min-height: clamp(88px, 19dvh, 168px);
+  border-radius: var(--radius-control);
+  background:
+    linear-gradient(90deg, #111814e8, #11181433),
+    url(/game-art/last-local.webp) center 46% / cover;
+}
+.cab-art div {
+  display: grid;
+  gap: 4px;
+  padding: var(--space-4);
+  color: var(--color-surface);
+}
+.cab-art strong {
+  font: 500 26px var(--font-heading);
+}
+.cab-art span {
+  font-size: 14px;
+}
+.cab-offer,
+.cab-rules {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.cab-offer div,
+.cab-rules label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.cab-rules label {
+  flex-wrap: nowrap;
+  font-size: 14px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.cab-rules input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--color-sage);
+  flex-shrink: 0;
+}
+.cab-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 61;
+  isolation: isolate;
+  background: #121519;
+  color: var(--color-surface);
+  overflow: hidden;
+}
+.cab-player {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+}
+.cab-view {
+  display: grid;
+  height: 100%;
+  width: 100%;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  box-sizing: border-box;
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  gap: 12px;
+}
+.cab-view canvas {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-width: 1120px;
+  margin: auto;
+}
+.cab-view > div {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+}
+.cab-view strong {
+  overflow-wrap: anywhere;
+}
+.house-floor[data-arcade-playing]
+  .house-switches
+  > :not(.cab-screen, .party-voice-switch, .party-voice-hold) {
+  visibility: hidden;
+}
+.house-floor[data-arcade-playing] .house-switches .party-voice-switch {
+  visibility: hidden;
+}
+.house-floor[data-arcade-playing] .house-switches button.party-voice-hold {
+  position: fixed;
+  top: calc(74px + env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
+  width: auto;
+  padding: 0 10px;
+  z-index: 65;
+  min-height: 44px;
+  touch-action: none;
+}
+.house-floor[data-arcade-playing]:has(.ll-overlay:not([hidden]), .ll-home:not([hidden]))
+  .party-voice-hold {
+  visibility: hidden;
+}
+@media (max-width: 920px) {
+  .house-switches .cab-open span {
+    display: none;
+  }
+  .house-switches .cab-open {
+    padding: 0;
+  }
+  .house-switches:has(.cab-open) {
+    gap: 4px;
+  }
+}
+@media (max-width: 510px) {
+  .house-top:has(.cab-open) {
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+  .house-top:has(.cab-open) .house-switches {
+    flex-shrink: 0;
+  }
+  .house-top:has(.cab-open) .house-heading {
+    flex: 1 1 88px;
+  }
+  .house-top:has(.cab-open) .house-heading p {
+    display: none;
+  }
+  .house-top:has(.cab-open) .house-heading h1 {
+    font-size: 17px;
+  }
+}
+@media (max-height: 500px) {
+  .cab-options .cab-art {
+    min-height: 62px;
+  }
+  .cab-art div {
+    padding: var(--space-2) var(--space-3);
+  }
+  .cab-art strong {
+    font-size: 20px;
+  }
+}
+
+.house-floor .cab-screen .ll p {
+  display: block;
+}
+.lounge-world[data-view='list'] > .cab-open {
+  display: none;
+}

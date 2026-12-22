@@ -1,5 +1,5 @@
-import { recoil } from './combat-motion';
-import type { splatter } from './splatter';
+import { recoil, footwork, actionTravel } from './combat-motion';
+import { falls, type splatter } from './splatter';
 import type { Cue, Player, Point } from './types';
 import { carried, fittings, flare } from './carried-art';
 import { infected } from './threat-art';
@@ -201,6 +201,7 @@ function skinIndex(m: NonNullable<Cue['fallen']> & Pick<Mob, 'elite'>, phase: nu
 }
 
 export function overheadActors(stains?: ReturnType<typeof splatter>) {
+  const feet = footwork();
   const bank = atlas(120, 1),
     crowd = atlas(96, 5);
   const visible: Visible[] = [];
@@ -224,7 +225,8 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
     const reload = Math.sin(Math.PI * swap);
     const running = !down && Math.abs(p.vx) + Math.abs(p.vy) > 0.1;
     const dash = still || down ? 0 : Math.sin(Math.PI * Math.min(1, p.dashTime / 0.18));
-    const gait = still || !running ? 0 : Math.sin(s.time * 17 + p.id) * (1 - dash);
+    const walk = feet.sample(p, s.time, still || down, 2.12);
+    const gait = Math.sin(walk.phase) * walk.effort * (1 - dash);
     const tuck = 4 * dash;
     const { length, height, pistol, glow, arc, fan } = fittings(gun);
     const weapon = bank.get(gun.id + upgraded, (b) => carried(b, gun, upgraded));
@@ -274,6 +276,14 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
     bank.draw(c, gloveSlot, finger - rack, magY - 1, 1);
     // Set the grip between the hands while the barrel stays on the aim axis.
     bank.draw(c, weapon, x + 11, 0, 1);
+    const slide = actionTravel(gun, age, still);
+    if (slide > 0) {
+      const bolt = x + (pistol ? 5 : 8) - 3.4 * slide;
+      c.fillStyle = '#17212b';
+      c.fillRect(bolt, -1.9, 3.6, 3.8);
+      c.fillStyle = glow ? gun.color : '#fee4af';
+      c.fillRect(bolt + 0.6, -1.35, 1.4, 2.7);
+    }
     if (kick && age < 0.065) {
       const flash = bank.get('flash:' + (glow ? gun.id : fan ? 'shot' : 'jet'), (b) =>
         flare(b, gun),
@@ -340,40 +350,25 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
       // A victim is purely visual from the kill tick on. Draw it behind the
       // live pack, sliding in the actual direction of impact, then leave the
       // existing ground debris. Limit work on a single mass detonation.
-      if (stains && !still) {
-        const marks = stains.marks();
-        let left = 24;
-        for (let i = marks.length - 1; i >= 0 && left; i--) {
-          const m = marks[i],
-            a = m.victim,
-            age = s.time - m.born;
-          if (age > 0.44) break;
-          if (!a) continue;
-          const t = age / (a.strain === 'crawler' ? 0.22 : a.radius > 0.53 ? 0.44 : 0.34);
-          if (t >= 1) continue;
-          const at = v.project(m);
+      if (!still)
+        falls(stains, s.time, 24, (a, x, y, turn, drop, t) => {
+          const at = v.project({ x, y });
           if (
             at.x < -margin ||
             at.y < -margin ||
             at.x > v.width + margin ||
             at.y > v.height + margin
           )
-            continue;
-          left--;
-          const roll = 1 - (1 - t) ** 3;
-          const dir = a.impactAngle ?? m.angle;
-          const skin = skinIndex(a, 1);
-          const n = figure(skin, t < 0.35 ? 8 : 9, 0);
-          const push = roll * v.scale * (a.strain === 'armored' ? 0.24 : 0.44);
+            return;
+          const n = figure(skinIndex(a, a.kind === 'boss' ? 2 : 1), t < 0.35 ? 8 : 9, 0);
           c.save();
-          c.translate(at.x + push * Math.cos(dir), at.y + push * Math.sin(dir));
-          c.rotate(a.angle + roll * (a.id % 2 ? 1 : -1) * (a.strain === 'sprinter' ? 1.78 : 0.95));
+          c.translate(at.x, at.y);
+          c.rotate(a.angle + turn);
           c.globalAlpha = 0.9 * (1 - t * t);
-          c.scale(1 - 0.14 * t, 1 - 0.56 * roll);
+          c.scale(1 - 0.14 * t, 1 - 0.56 * drop);
           crowd.draw(c, n, 0, 0, (u * a.radius) / 0.42);
           c.restore();
-        }
-      }
+        });
       let count = 0;
       for (const mob of s.enemies) {
         const at = v.project(mob);
@@ -396,12 +391,19 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
       for (const { mob, at, unit } of visible) {
         const skin = skinIndex(mob, mob.kind === 'boss' ? bossPhase(mob) : 1);
         const effect = !still && mob.hit > 0 ? 1 : mob.frozen > 0 ? 2 : mob.burn > 0 ? 3 : 0;
-        const resting = still || mob.frozen > 0 || Math.abs(mob.vx) + Math.abs(mob.vy) < 0.05;
-        const stride = skin === 11 ? 21 : skin === 4 ? 17 : skin === 10 ? 7.4 : skin === 6 ? 6 : 11;
-        const cycle =
-          resting || mob.charge > 0 || mob.windup > 0 ? 0 : s.time * stride + mob.id * 2.37;
+        const stride =
+          skin === 11 ? 1.38 : skin === 4 ? 1.31 : skin === 10 ? 0.94 : skin === 6 ? 1.62 : 1.03;
+        const locked = mob.charge > 0 || mob.windup > 0;
+        const walk = feet.sample(mob, s.time, still || locked || mob.frozen > 0, stride);
+        const cycle = walk.phase;
         const pose =
-          mob.charge > 0 ? 9 : mob.windup > 0 ? 8 : Math.round((cycle * 4) / Math.PI) % 8;
+          mob.charge > 0
+            ? 9
+            : mob.windup > 0
+              ? 8
+              : walk.effort < 0.1
+                ? 0
+                : Math.round((cycle * 4) / Math.PI) % 8;
         const n = figure(skin, pose, effect);
         c.save();
         const flinch = effect === 1 ? Math.min(1, mob.hit / 0.11) ** 2 : 0;
@@ -410,13 +412,27 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
         c.translate(at.x + impulse * Math.cos(angle), at.y + impulse * Math.sin(angle));
         // The torso counters the leading arm without rotating a locked rush
         // or shield away from its actual hit direction.
-        const lean = skin < 5 ? Math.sin(cycle) * 0.105 : 0;
+        const sway = Math.sin(cycle) * walk.effort;
+        const limping = mob.hp < mob.maxHp * 0.4 && !mob.plate && !mob.elite;
+        const lean = skin < 5 ? sway * 0.105 + (limping ? 0.12 * Math.max(0, sway) : 0) : 0;
         c.rotate(mob.angle + lean + flinch * (mob.id % 2 ? 0.19 : -0.19));
-        crowd.draw(c, n, 0, 0, unit);
+        const rise = locked ? 0 : Math.abs(sway) * (limping ? 0.067 : 0.033);
+        crowd.draw(c, n, 0, 0, unit * (1 + rise));
+        if (limping && skin < 5) {
+          // Broken shoulder strap with exposed backing. A persistent cue
+          // below 40% health even with motion and blood turned off.
+          c.scale(unit, unit * (mob.id % 2 ? 1 : -1));
+          c.fillStyle = '#271f28';
+          c.fillRect(-5, 4, 7, 3.5);
+          c.fillStyle = '#dbc090';
+          c.fillRect(-5, 4, 2, 3.5);
+          c.fillRect(0, 5, 2, 2);
+        }
         c.restore();
       }
       if (s.partner && allyAt) operator(c, s, s.partner, allyAt, 1.13 * u, still);
       operator(c, s, s.player, at, 1.13 * u, still);
+      feet.finish(s.time);
       if (s.partner && allyAt) {
         if (s.player.hp <= 0) aid(c, at, s.revive ?? 0, u);
         else if (s.partner.hp <= 0) aid(c, allyAt, s.revive ?? 0, u);

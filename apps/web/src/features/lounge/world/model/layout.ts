@@ -294,6 +294,8 @@ function buildSalon(): Zone {
     // The hearth's slab, and the jukebox's cabinet against the east wall.
     { kind: 'rect', rect: { minX: nook.x - 2.65, maxX: nook.x + 2.65, minZ: -12, maxZ: -12 + HEARTH_DEPTH } },
     { kind: 'rect', rect: { minX: 17.3, maxX: 18, minZ: jukebox.z - 0.75, maxZ: jukebox.z + 0.75 } },
+    // East-wall arcade, south of the guestbook. Keep the approach outside the table rug.
+    { kind: 'rect', rect: { minX: 16.75, maxX: 18, minZ: 5.36, maxZ: 6.90 } },
     // The guestbook's stand, just south of the door.
     { kind: 'rect', rect: { minX: 17.3, maxX: 18, minZ: guestbook.z - 0.55, maxZ: guestbook.z + 0.55 } },
   ];

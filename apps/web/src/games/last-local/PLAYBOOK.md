@@ -4,10 +4,9 @@ For a first clear, turn **World Tour** off. Pick **Classic**, **Indian Wedding**
 and the **First Light** rifle. Run right while shooting left. Your first
 goal is to beat Headliner and extract.
 
-This is solo practice. You have 100 health, one primary and the
+Start solo with 100 health, one primary and the
 **Keepsake** pistol. When you die, try a new route or gun. A fresh run resets
-your scrap, upgrades and perks. Online co-op, official results and XP are
-outside this version.
+your scrap, upgrades and perks. Open Field also offers bot practice and [private two-player play on the same network](../../../../../docs/LAST_LOCAL.md#play-with-a-friend-on-the-same-wi-fi). Practice scores earn no profile XP.
 
 ## Pick your edition
 
@@ -31,6 +30,14 @@ pay one scrap each. Save your first 200 for a weapon you want to keep.
 The speaker button toggles sound. Use settings to turn blood splashes and
 stains off independently of aim assist and motion. Each map has its own
 background loop. Ambience and combat pause when the game loses focus.
+
+## Start from the Lounge
+
+Open **Arcade** and choose **Play solo or with a bot**. To bring a bot into the fight, select **Arcade 2D → Open Field → Co-op → Play with bot**. Stay beside a downed teammate for 1.5 seconds to revive them. You can keep shooting. If both of you go down, the run ends.
+
+For a score challenge, bring a friend within earshot and choose **Invite nearby players**. In a private house party, join the same conversation circle and choose **Invite my circle**. Your friend can select **Try their wave**. Both runs open on the same patch of grass with the same horde, Swarm pace and First Light rifle. Each player has a separate fight. Compare kills back in the Lounge.
+
+To let nearby friends watch your challenge, check **Share my live radar with this lounge** first. They can choose **Watch radar** to see enemies in red, guns in gold and ammo in mint. The radar option is for Lounge challenges only. Use **Back to lounge** to return.
 
 ## Reading the top-down maps
 
@@ -64,6 +71,8 @@ Watch for a weapon above a blue ring. Its name appears when there is space clear
 
 Press **R** or tap the ammo counter to reload. An empty magazine starts automatically. Press once more while the moving line is in the green strip to finish early. The counter lights up and the prompt changes during that interval. A miss takes the usual time. The gun only uses ammunition you already have.
 
+With a forged primary, a successful quick reload puts a lightning mark beside its name. Your next shot adds a bonus volley for the same ammo cost. For example, Sun Lance adds three piercing shots that push enemies back. A forged shotgun adds a freezing slug in the centre of the spread. Open **Armory → Forged → Test fire** to see the first charged volley before spending scrap.
+
 If you leave a forged gun behind, look for the gold ring and twin marks. Approach it to see its upgraded name and remaining ammunition. An empty pickup keeps your pistol out. Collect ammo, then switch back with **Q** or the swap button.
 
 Pause to locate the gold diamond and see when the next map effect starts or ends. Shoot the marked supply once per wave and move onto the drop. A dashed zone is about to activate. A solid outline means it is active.
@@ -83,9 +92,19 @@ interrupt it, or use its own tell to counter it.
   Up to five nearby walkers and runners get a speed boost for 1.8 seconds.
   Gold chevrons show which ones to dodge.
 
-Each elite adds eight bonus scrap in Classic and three in Swarm or Siege.
+Each ordinary elite adds eight bonus scrap in Classic and three in Swarm or Siege.
 Watch for an extra elite in rounds five and ten. Night Bazaar, Floating Market
 and Neon Strip introduce Mortars, Guards and Callers in that order.
+
+### Counter a crowned champion
+
+In single-map survival outside Open Field, watch for the crown in rounds 3, 8, 13 and every five rounds after that. The champion replaces an ordinary elite and pays 20 bonus scrap.
+
+| Champion | Where to practise | Counter |
+| --- | --- | --- |
+| Bandmaster | Indian Wedding | Break through one side before the rallied pack closes around you. |
+| Warden | Dubai Mall | Its shield advances in a straight line. Dodge to one side, then fire behind it. |
+| Gunner | Bali Island | Move off the first circle. Expect another mark where you land. Freeze the Gunner or get behind cover before the first shell lands to prevent the second. |
 
 ## Pick a route
 
@@ -130,6 +149,10 @@ The second arrives even if the first is still alive.
 
 ## Two thumbs, two jobs
 
+Use **Settings → Touch controls** or the gamepad button on pause. **Floating** places each stick under your thumb. **Low** and **High** keep the centres fixed. Try **Small** for short thumb movements or **Large** for more room to aim. Gentle aim assist starts on and manual fire is the default.
+
+With **Auto fire** enabled, holding the left stick fires at a visible enemy in range. It uses your actual ammunition. Touch the right stick to take over, then lift both thumbs to stop. **Haptics** gives short pulses for shots, pickups, dodges, quick reloads and damage on supported browsers. Keyboard and mouse controls stay manual.
+
 | Action | Phone in either orientation | Keyboard and mouse |
 | --- | --- | --- |
 | Move | Drag on the left half. | WASD or arrow keys |
@@ -138,7 +161,7 @@ The second arrives even if the first is still alive.
 | Use your local power | Tap the charged power at lower left. | F |
 | Choose an upgrade | Tap the card. | Click a card or press its number. |
 | Take a gun, buy or forge | Approach and tap the action that appears. | E |
-| Change to pistol or back | Tap the two arrows. | Q |
+| Change to pistol or back | Tap the spare gun. | Q |
 | Reload early | Tap the ammo count. | R |
 | Pause | Tap the pause icon. | P or Esc |
 
@@ -228,15 +251,15 @@ is coming, then trigger Dhol blast to clear a path.
 
 In single-map survival the menu names the boss. Pause during the fight for its tell.
 The attack lines show where the shots or charge will go, even when the
-boss changes phase during a windup.
+boss changes phase during a windup. In single-map Swarm, Siege and straight-down arenas, phase two opens with a signature volley. In Classic on the other maps it comes after one cycle. The warning lines stay fixed, so pick a gap early.
 
 | Boss | Destinations | How to survive the second phase |
 | --- | --- | --- |
-| Headliner | Indian Wedding, Full Moon Party, K-pop Encore, Carnival Parade, Film City, Techno Bunker | Keep hard cover nearby for the wide encore. |
-| Mirage | Anime Street, Times Square, Northern Lights, Dubai Mall, Neon Strip, Sky Gardens | Strafe the fast shots. Save a dodge for the charge between volleys. |
-| Undertow | Grand Canal, Bali Island, Ocean Drive, Caldera Steps, Floating Market | Slip through the centre gap in the spread, then sidestep two quick tridents. |
-| Breaker | Colosseum, Pyramid Bazaar, Monsoon Market, Day of the Dead, Ice Station | Move across the charge and change direction again for the second rush. |
-| Bellkeeper | Big Ben, Peacock Palace, Eiffel Tower, Opera House, Night Bazaar, Lantern Trail | Step between the spokes of each ring and adjust for the rotated gaps. |
+| Headliner | Indian Wedding, Full Moon Party, K-pop Encore, Carnival Parade, Film City, Techno Bunker | Hold the middle during Stereo. Duck behind cover for the wide encore. |
+| Mirage | Anime Street, Times Square, Northern Lights, Dubai Mall, Neon Strip, Sky Gardens, Ward Nine | Stay between the paired needles, then strafe the fast shots. Save a dodge for the charge between volleys. |
+| Undertow | Grand Canal, Bali Island, Ocean Drive, Caldera Steps, Floating Market, Red Harvest | Step off centre during Undertow. Move into the gap for the next spread, then sidestep the tridents. |
+| Breaker | Colosseum, Pyramid Bazaar, Monsoon Market, Day of the Dead, Ice Station, Fort Kestrel, Signal Yard | Dodge diagonally during Rupture. Move across the charge and change direction again for the second rush. |
+| Bellkeeper | Big Ben, Peacock Palace, Eiffel Tower, Opera House, Night Bazaar, Lantern Trail, Black Hollow | Slip between the paired bells. Step between the spokes of each ring and adjust for the rotated gaps. |
 
 ## What to grab and what to leave
 

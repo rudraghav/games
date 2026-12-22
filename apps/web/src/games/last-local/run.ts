@@ -1,3 +1,4 @@
+import { autoTarget, stickGeometry, vibration, type TouchOptions } from './touch-controls';
 import { frameBudget, motionView } from './presentation';
 import type { DuoSession } from './duo-client';
 import { reloadMeter } from './sim-ballistics';
@@ -35,6 +36,7 @@ export type Preferences = {
   blood: boolean;
   light: boolean;
   assist: boolean;
+  touch: TouchOptions;
 };
 export function playfield(
   root: HTMLElement,
@@ -42,12 +44,13 @@ export function playfield(
   bank: ReturnType<typeof soundBank>,
   stop: (s: SimState) => void,
   mark: (id: string, mask: number) => void,
+  observe?: (s: SimState, now: number) => void,
 ) {
   root.innerHTML = `<canvas class="ll-ground"></canvas><canvas class="ll-fx"></canvas>
   <div class="ll-hud">
    <div class="ll-health"><b>${icons.Heart}<span data-hp>100</span></b><div class="ll-meter"><i></i></div><span class="ll-wallet">${icons.Coins}<span data-scrap>0</span></span><span data-perk></span></div>
    <div class="ll-round"><span data-wave></span><small data-left></small><span data-formation></span></div>
-   <div class="ll-side"><button data-action="reload" aria-label="Reload"><span data-gun></span><strong data-ammo></strong><small data-title></small></button><button data-action="swap" aria-label="Swap guns">${icons.Repeat2}</button><button data-action="pause" aria-label="Pause">${icons.Pause}</button></div>
+   <div class="ll-side"><button data-action="reload" aria-label="Reload"><span data-gun></span><strong data-ammo></strong><small data-title></small></button><button data-action="swap" aria-label="Swap guns"><span data-alternate></span><span class="ll-swap-caption">${icons.Repeat2}<b data-swap-key></b></span></button><button data-action="pause" aria-label="Pause">${icons.Pause}</button></div>
   </div>
   <div class="ll-boss" hidden><b></b><div><i></i></div></div>
   <button class="ll-special" data-action="special"><span>${icons.Zap}<b></b></span><small></small></button>
@@ -61,6 +64,9 @@ export function playfield(
     health = el('.ll-meter i'),
     cash = el('[data-scrap]'),
     weapon = el('[data-gun]'),
+    swapButton = root.querySelector<HTMLButtonElement>('[data-action="swap"]')!,
+    alternate = el('[data-alternate]'),
+    swapKey = el('[data-swap-key]'),
     reloadButton = el('[data-action="reload"]'),
     ammo = el('[data-ammo]'),
     title = el('[data-title]'),
@@ -83,7 +89,9 @@ export function playfield(
   const coarse = matchMedia('(pointer:coarse)');
   const view = new View(),
     fx = effects(root.querySelector<HTMLCanvasElement>('.ll-fx')!);
-  const controller = controls(root, suspend);
+  const controller = controls(root, suspend, prefs.touch);
+  const target = autoTarget();
+  const pulse = vibration();
   const buffer = pressBuffer();
   const stains = splatter();
   let world: ReturnType<typeof makeWorld> | ReturnType<typeof makeArcade> | undefined;
@@ -97,6 +105,7 @@ export function playfield(
     tacticalUntil = 0,
     carry = 0,
     gunKey = '',
+    alternateKey = '',
     offerKey = '',
     simple = false,
     alive = true;
@@ -202,14 +211,32 @@ export function playfield(
       weapon.innerHTML = gunArt(g.gun, g.upgraded);
     }
     show(ammo, g.ammo + ' / ' + (g === p.backup ? '∞' : g.reserve));
-    const lowAmmo =
-      s.map.id === 'field' &&
-      g === p.primary &&
-      g.reserve === 0 &&
-      g.ammo <= Math.ceil(g.gun.mag * 0.35);
+    const standby = g === p.backup ? p.primary : p.backup;
+    const standbyId = standby ? standby.gun.id + standby.upgraded : 'none';
+    const available = !!standby && (standby === p.backup || standby.ammo + standby.reserve > 0);
+    if (standbyId !== alternateKey || swapButton.disabled === available) {
+      alternateKey = standbyId;
+      swapButton.disabled = !available;
+      alternate.innerHTML = standby ? gunArt(standby.gun, standby.upgraded) : '';
+      swapButton.title = !standby
+        ? 'Gun at forge'
+        : !available
+          ? 'Out of ammo'
+          : 'Swap to ' + (standby.upgraded ? standby.gun.evo : standby.gun.name);
+    }
+    show(swapKey, available ? (touch ? 'Swap' : 'Q') : standby ? 'Dry' : 'Forge');
+    const meter = p.reload > 0 ? reloadMeter(s) : undefined;
+    const fill = Math.round(100 * (meter?.progress ?? g.ammo / g.gun.mag)) + '%';
+    if (reloadButton.style.getPropertyValue('--capacity') !== fill)
+      reloadButton.style.setProperty('--capacity', fill);
+    if (reloadButton.hasAttribute('data-loading') !== !!meter)
+      reloadButton.toggleAttribute('data-loading', !!meter);
+    if (reloadButton.hasAttribute('data-primed') !== !!g.primed)
+      reloadButton.toggleAttribute('data-primed', !!g.primed);
+    const lowAmmo = g === p.primary && g.reserve === 0 && g.ammo <= Math.ceil(g.gun.mag * 0.35);
     if (reloadButton.hasAttribute('data-low') !== lowAmmo)
       reloadButton.toggleAttribute('data-low', lowAmmo);
-    const quick = p.reload > 0 && reloadMeter(s).ready;
+    const quick = !!meter?.ready;
     if (reloadButton.hasAttribute('data-quick') !== quick)
       reloadButton.toggleAttribute('data-quick', quick);
     show(
@@ -220,11 +247,13 @@ export function playfield(
           : 'R · Now'
         : p.reload
           ? 'Reloading…'
-          : lowAmmo
-            ? 'Last rounds'
-            : g.upgraded
-              ? g.gun.evo
-              : g.gun.name,
+          : g.primed
+            ? 'ϟ ' + g.gun.evo
+            : lowAmmo
+              ? 'Last rounds'
+              : g.upgraded
+                ? g.gun.evo
+                : g.gun.name,
     );
     const mate = s.partner;
     const noticeText =
@@ -299,7 +328,9 @@ export function playfield(
                 ? touch
                   ? s.run.volleys
                     ? ''
-                    : 'Drag to aim · Hold to fire'
+                    : prefs.touch.autoFire
+                      ? 'Hold move to auto fire'
+                      : 'Drag to aim · Hold to fire'
                   : 'WASD move · Hold click to fire · Shift dodge · E use'
                 : ''),
     );
@@ -319,12 +350,24 @@ export function playfield(
     if (!width || !height) {
       width = root.clientWidth || innerWidth;
       height = root.clientHeight || innerHeight;
-      // Only measure on layout changes. Bottom insets can put the old stick centre
-      // inside the power button, so leave room for the full 45px stick radius.
-      stickFloor =
-        height - Math.min(special.hidden ? height : special.offsetTop, dash.offsetTop) + 53;
-      stickLeft = Math.max(79, special.offsetLeft + 54);
-      stickRight = Math.max(79, width - dash.offsetLeft - dash.offsetWidth + 54);
+      // Only measure on layout changes, never on individual pointer events.
+      const top = el('.ll-hud');
+      const layout = stickGeometry(
+        prefs.touch,
+        width,
+        height,
+        height - Math.min(special.hidden ? height : special.offsetTop, dash.offsetTop),
+        top.offsetLeft,
+        width - dash.offsetLeft - dash.offsetWidth,
+        top.offsetTop + top.offsetHeight,
+      );
+      stickFloor = layout.floor;
+      stickLeft = layout.left;
+      stickRight = layout.right;
+      controller.layout(
+        { x: stickLeft, y: height - stickFloor },
+        { x: width - stickRight, y: height - stickFloor },
+      );
     }
     view.follow(anchor, width, height, !!s.map.overhead);
   }
@@ -367,6 +410,7 @@ export function playfield(
         s.player,
         1 / 60,
       );
+      if (prefs.touch.autoFire) target(s, input, view, !peerPaused && controller.autoFire());
       if (!prefs.assist) input.assist = false;
       const previous = held(s);
       if (session) session.sample(s, input, 1 / 60);
@@ -377,6 +421,7 @@ export function playfield(
       for (const cue of s.cues) {
         if (cue.type === 'wave' && (s.siege || s.map.overhead)) tacticalUntil = s.time + 4;
         const ally = s.partner && cue.owner === s.partner.id ? s.partner : undefined;
+        if (!ally && prefs.touch.haptics && controller.onTouch(coarse.matches)) pulse(cue, now);
         if (!ally || !['dash', 'shot', 'pickup', 'message', 'hurt'].includes(cue.type))
           fx.add(cue, s.time);
         stains.add(cue, s);
@@ -413,6 +458,7 @@ export function playfield(
       if (s.over || decision(s)) break;
     }
     draw();
+    observe?.(s, now);
     if (s.over || decision(s)) {
       suspend();
       return;
@@ -438,6 +484,7 @@ export function playfield(
     session?.pause(false);
     active = true;
     prev = carry = 0;
+    width = height = 0;
     resize();
     raf = requestAnimationFrame(tick);
   }
@@ -454,7 +501,7 @@ export function playfield(
     }
     if (!low) {
       try {
-        world = makeWorld(canvas);
+        world = makeWorld(canvas, stains);
         canvas.addEventListener('webglcontextlost', (e) => {
           e.preventDefault();
           if (!alive || canvas !== el('.ll-ground') || root.hidden) return;
@@ -608,11 +655,17 @@ export function playfield(
       else if (active && prefs.audio) bank.unlock();
       hud();
     },
-    start(a: Arena, g: Gun) {
+    start(a: Arena, g: Gun, seed?: number) {
       stopDuo();
       active = false;
       cancelAnimationFrame(raf);
-      s = createState(a, g, Math.floor(Math.random() * 4294967295), prefs.swarm, prefs.siege);
+      s = createState(
+        a,
+        g,
+        seed ?? Math.floor(Math.random() * 4294967295),
+        prefs.swarm,
+        prefs.siege,
+      );
       if (prefs.tour && a.id !== 'field') s.tour = { origin: a.id, stage: 1, elapsed: 0 };
       prepare(a);
       resume();

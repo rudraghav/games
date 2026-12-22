@@ -230,3 +230,85 @@ export function reload(gun: Gun) {
   }
   return layers;
 }
+
+// The surroundings colour the first two reflections. Bake taps into
+// the cached clip so an automatic still costs one voice, with no feedback.
+const rooms: Record<string, [number, number, number]> = {
+  ward: [0.026, 0.055, 0.31],
+  dubai: [0.042, 0.104, 0.3],
+  london: [0.031, 0.069, 0.22],
+  berlin: [0.033, 0.067, 0.26],
+  base: [0.022, 0.086, 0.24],
+  depot: [0.023, 0.046, 0.29],
+  hollow: [0.055, 0.126, 0.27],
+  vegas: [0.037, 0.062, 0.22],
+  tokyo: [0.025, 0.062, 0.24],
+  field: [0.097, 0.14, 0.043],
+  farm: [0.069, 0.12, 0.077],
+  bali: [0.089, 0.142, 0.06],
+  moon: [0.082, 0.142, 0.058],
+  antarctica: [0.107, 0.18, 0.092],
+};
+
+export function reflections(pcm: Float32Array, rate: number, arena: string, gun: Gun) {
+  const [near, far, gain] = rooms[arena] ?? [0.045, 0.09, 0.145];
+  const a = Math.round(rate * near),
+    b = Math.round(rate * far);
+  const send = gain * (gun.id === 'black-ice' ? 0.34 : gun.rate > 9 ? 0.68 : 1);
+  // Read backwards. Earlier dry samples are still untouched when used
+  // as echoes. Low-pass the distant tap, taper into the existing decay.
+  for (let i = pcm.length - 1; i >= a; i--) {
+    const echo = pcm[i - a] + (i > b ? 0.29 * (pcm[i - b] + pcm[i - b - 1]) : 0);
+    const edge = Math.min(1, (pcm.length - i - 1) / (rate * 0.026));
+    const level = send * edge * (1 - Math.abs(pcm[i]));
+    pcm[i] += echo * level * 0.9;
+  }
+}
+
+// A hit remembers the projectile, even when its owner has switched guns.
+export function strike(family: string, hard: boolean) {
+  switch (family) {
+    case 'Frost':
+      return [
+        tone(2720, 2430, 0.17, 0.19),
+        tone(3540, 3400, 0.101, 0.12, 0.012),
+        grit(7100, 0.053, 0.6),
+      ];
+    case 'Flame':
+      return [grit(950, 0.19, 0.72), grit(6900, 0.12, 0.5, 0.016)];
+    case 'Laser':
+      return [tone(3140, 490, 0.057, 0.33), tone(1470, 295, 0.068, 0.24, 0.012)];
+    case 'Ray':
+      return [
+        tone(690, 106, 0.178, 0.41),
+        tone(703, 121, 0.16, 0.24),
+        tone(830, 1110, 0.062, 0.16, 0.021),
+      ];
+    case 'Arc':
+      return [
+        grit(6600, 0.052, 0.41),
+        tone(1600, 140, 0.045, 0.24),
+        tone(1280, 105, 0.044, 0.19, 0.035),
+      ];
+    case 'Rail':
+      return [tone(1910, 411, 0.162, 0.19), grit(5350, 0.08, 0.62), tone(334, 67, 0.14, 0.38)];
+    case 'Launcher':
+      return [tone(143, 49, 0.21, 0.43), grit(835, 0.155, 0.88)];
+    case 'Oddity':
+      return [tone(172, 697, 0.067, 0.24), tone(618, 114, 0.11, 0.3, 0.022)];
+    case 'Scatter':
+    case 'Shotgun':
+      return [0, 0.013, 0.035].map((at, i) =>
+        grit((hard ? 4400 : 2180) - i * 560, 0.089, 0.65, at),
+      );
+    default: {
+      const heavy = family === 'Marksman' || family === 'Revolver' || family === 'LMG';
+      return hard
+        ? [tone(heavy ? 1140 : 1780, 690, 0.113, 0.18), grit(4800, 0.029, 0.55, 0.029)]
+        : [
+            tone(heavy ? 231 : 370, 64, heavy ? 0.15 : 0.08, heavy ? 0.4 : 0.27),
+            grit(2100, 0.075, 0.39, 0.012),
+          ];
+    }
+  }
+}

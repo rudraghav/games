@@ -1,3 +1,4 @@
+import { payloadFor } from './forge-volley';
 import { testFire, type RangeOptions } from './armory-range';
 import { gunArt } from './weapon-art';
 import { guns } from './weapons';
@@ -94,6 +95,7 @@ export function gunDetail(
     <button data-preview="base" aria-pressed="${!forged}">Standard</button>
     <button ${field ? 'hidden ' : ''}data-preview="forge" aria-pressed="${forged}">${icons.Hammer} Forged</button><button data-action="test-fire" aria-pressed="false">${icons.Crosshair}<span>Test fire</span></button></div>
     <p>${forged ? g.upgrade : g.description}</p>
+    ${forged && !field ? `<p><strong>${payloadFor(g).name}</strong> · Quick reload in the marked zone. Your next volley adds ${payloadFor(g).hint}.</p>` : ''}
     <dl class="ll-numbers">${stats}</dl>
     ${different ? `<p class="ll-vs">Compared with ${forged ? g.name : compare.name}</p>` : ''}
     ${
@@ -105,7 +107,7 @@ export function gunDetail(
     <p>${forged ? 'Spend 200 scrap at the forge and survive six seconds to collect it.' : g.upgrade}</p>`
     }
     <p class="ll-note">${g.pellets > 1 ? g.pellets + ' projectiles' : '1 projectile'}${g.effect === 'burst' || (forged && g.evoEffect === 'burst') ? ' × 3 per burst' : ' per volley'} · Range ${g.range} · ${g.reserve} spare rounds</p>
-    <p class="ll-note">Volley shows direct damage if every round hits. Rate counts volleys per second.</p>
+    <p class="ll-note">Volley shows direct damage if every round hits. Rate counts volleys per second.${forged ? ' Test fire opens with a bonus shot, excluded from Volley.' : ''}</p>
     </div>
     <div class="ll-equip"><button class="ll-start" data-action="equip">${i === equipped ? 'Keep' : 'Equip'} ${g.name} ${icons.MoveRight}</button></div>`;
 }

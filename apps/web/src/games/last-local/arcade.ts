@@ -42,7 +42,7 @@ export function makeArcade(
               ? classicTerrain
               : arcadeTerrain;
       terrain = paint(map, look);
-      figures = map.overhead ? overheadActors(stains) : arcadeActors();
+      figures = map.overhead ? overheadActors(stains) : arcadeActors(stains);
     },
     draw(v: View, s: SimState, still: boolean) {
       if (!terrain || !figures || v.width < 1 || v.height < 1) return;

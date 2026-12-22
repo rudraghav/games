@@ -18,6 +18,7 @@ export function rangeSession(map: Arena, gun: Gun, swarm: boolean, forged: boole
     false,
   );
   s.player.primary!.upgraded = forged;
+  s.player.primary!.primed = forged && map.id !== 'field';
   s.wave = 1;
   s.pickups.length = 0;
   const distance = Math.min(gun.range * 0.66, 9);

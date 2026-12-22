@@ -1,8 +1,23 @@
 # Last Local
 
-[Live V15](https://games-seven-black.vercel.app/games/last-local) offers solo survival on every map and bot co-op on Open Field. Pick a destination and a primary gun, move and aim independently, and survive the waves. On every map except Open Field, risk six seconds with a pistol to forge your gun. Extract after a boss round or stay for another five.
+[Last Local](https://games-seven-black.vercel.app/games/last-local) offers solo survival on every map and bot co-op on Open Field. Pick a destination and a primary gun, move and aim independently, and survive the waves. On every map except Open Field, risk six seconds with a pistol to forge your gun. Extract after a boss round or stay for another five.
 
-V15 includes the sharper character silhouettes and weapon feedback introduced in V13. Friend invites require the separate local server described below. V14 progression remains a proposal. All 80 standard guns are available from the start.
+All 80 standard guns are available from the start. Pick **All** or **Solo** in Games, search for **shooter**, or open the arcade cabinet in a Lounge. V14 progression remains a proposal.
+
+## V16–V19
+
+- **V16 · Combat.** Foot placement follows distance travelled. Defeated enemies fall along the impact direction and stop at cover. Reduced motion suppresses the falls. When you swap weapons, an earlier projectile still sounds like the gun that fired it.
+- **V17 · Touch.** Open **Settings → Touch controls** or use the gamepad icon in Pause. Choose Small, Medium or Large sticks. Floating sticks follow your thumbs. Low and High use fixed centres. Manual fire is the default. Gentle aim assist, auto fire and vibration are separate choices. Haptics appear on supported browsers.
+- **V18 · Single-map survival.** Outside Open Field, some runners anticipate movement in the aisles, circle wide near mortar teams or attack from both sides after a rally. The first promoted walker in rounds 3, 8, 13 and every fifth round thereafter becomes a crowned champion. Each of the five bosses has an extra second-phase volley. World Tour keeps its existing attack sequences. A successful quick reload on a forged weapon primes a family-specific bonus shot on either route.
+- **V19 · Lounge arcade.** Open **Arcade** in a connected Lounge or private house party. Choose **Play solo or with a bot** for the regular map selector. Use **Walk to the cabinet** to move your avatar there. The cabinet keeps the Lounge session open. The back arrow on the loadout screen returns to the Lounge.
+
+### Challenge or watch a friend
+
+Choose **Invite nearby players** with someone in earshot, or **Invite my circle** in a private party with another circle member. This sends a chat bubble or a circle note and starts Open Field with First Light on Swarm. Friends choose **Try their wave** for a separate run with the same opening seed. Decisions and kills can change later waves. Compare kill counts when you return. Pause and choose **Back to lounge** to leave a challenge.
+
+In a Lounge, select **Share my live radar with this lounge** before inviting to offer **Watch radar**. This optional view shows the action from above and includes wave, kills and health. It shares game markers, not a recording of your screen. Party circle challenges have no live radar. In a private party, existing party voice can stay connected while you play. Opening a game does not turn on a microphone.
+
+Shared-world play with a human teammate still requires the [separate local server](#play-with-a-friend-on-the-same-wi-fi). The Lounge challenge runs independently for each player.
 
 ## Choosing a weapon
 
@@ -22,7 +37,7 @@ In all six overhead arenas, watch for green crawlers in the first wave. Round tw
 
 The [iPhone twin-stick controls](https://www.148apps.com/zombies/sas-zombie-assault-4-review/) and [mobile horde scale](https://amt-games.com/news/news/sas-zombie-assault-3-released-on-ios-and-android/) informed the separate arena. The map geometry, terrain, characters, weapon art and sound are original.
 
-The six straight-down maps use layered character illustrations in V13. The other 28 Arcade views use illustrated faces, armour and clothing from the original angled view. Both render the arena and controls at higher resolution on supported displays. Modern uses Three.js, with Light graphics as a fallback. In local V13, resolution drops under sustained load and recovers when frames stabilise. The camera and aim stay fixed relative to the controls. Modern adds a dark-edged player ring, clearer silhouettes and brief light from gunfire. Reduced motion suppresses the flash and extra body movement.
+The six straight-down maps use layered character illustrations. The other 28 Arcade views use illustrated faces, armour and clothing from the original angled view. Both render the arena and controls at higher resolution on supported displays. Modern uses Three.js, with Light graphics as a fallback. Resolution drops under sustained load and recovers when frames stabilise. The camera and aim stay fixed relative to the controls. Modern adds a dark-edged player ring, clearer silhouettes and brief light from gunfire. Reduced motion suppresses the flash and extra body movement.
 
 Choose the pace before starting. Scrap, powers and bosses in the table apply only outside Open Field.
 
@@ -45,7 +60,7 @@ Follow the teal diamond. Keep within 1.8 world units of a downed partner for 1.5
 
 ### Play with a friend on the same Wi-Fi
 
-Use the V15 checkout with dependencies installed. Run these commands from the repository root on the host Mac. Set `LAN_IP` to its Wi-Fi IPv4 address if the Wi-Fi interface differs from `en0`.
+Use a checkout with dependencies installed. Run these commands from the repository root on the host Mac. Set `LAN_IP` to its Wi-Fi IPv4 address if the Wi-Fi interface differs from `en0`.
 
 ```sh
 LAN_IP="$(ipconfig getifaddr en0)"
@@ -59,7 +74,7 @@ test -n "$LAN_IP" &&
 2. Share **Copy invite link** privately. If copying is unavailable, the other player opens the same address and enters the 12-character code under **Join a friend**. The invite expires after ten minutes. The guest can equip a different gun. Combat starts once both players are ready.
 3. Either player can pause both. Leaving, disconnecting or a five-minute pause ends the session. Start a new run to play again. Stop the server with Ctrl+C.
 
-The server uses HTTP and WebSockets on port 3315 by default. Use a trusted local network only. Without `HOST` it listens on loopback for same-computer tests. Directly opening the HTML or the regular Games route does not enable friend invites. The dedicated server simulates both players at 60 Hz and sends public state at 20 Hz. Sessions live in memory with no account, Lounge, database, reconnect or permanent results.
+The server uses HTTP and WebSockets on port 3315 by default. Use a trusted local network only. Without `HOST` it listens on loopback for same-computer tests. The HTML and regular Games route offer solo and bot practice. Only the dedicated server can host a shared Open Field run. The dedicated server simulates both players at 60 Hz and sends public state at 20 Hz. Sessions live in memory with no account, Lounge, database, reconnect or permanent results.
 
 ## World Tour
 
@@ -79,12 +94,12 @@ Each destination except Open Field offers three contracts. A field goal teaches 
 
 Outside Open Field, watch for the local elite starting on round two. Flank a Guard, step clear of the Mortar's filling circle or take out a Caller before it rallies its pack. A kill pays extra scrap. Elites replace walkers, preserving wave sizes.
 
-- **Keep moving while firing.** Dodge with Shift, right-click or the touch button. A quick lift and return on the movement stick also works. The dodge travels up to 3.15 world units over 0.18 seconds and protects for 0.24 seconds. Touch assistance works only while firing, within about seven degrees and with a clear line of sight.
-- **Time a reload.** Press R or tap the ammo counter while the marker crosses the green strip. A successful attempt finishes the reload immediately. Missing the strip costs no extra time. The normal reload works without the second press.
+- **Keep moving while firing.** Dodge with Shift, right-click or the touch button. A quick lift and return on the movement stick also works. The dodge travels up to 3.15 world units over 0.18 seconds and protects for 0.24 seconds. Gentle aim assist nudges a right-stick shot toward a visible enemy within about seven degrees. If you enable auto fire, hold the left stick to shoot a visible target in range. Touch the right stick to take over. Lift both thumbs to stop.
+- **Time a reload.** Press R or tap the ammo counter while the marker crosses the green strip. A successful attempt finishes the reload immediately. Missing the strip costs no extra time. The normal reload works without the second press. On a forged gun, the lightning mark signals one bonus volley. For instance, Sun Lance adds three piercing shots that push the front rank back. Try the first volley in **Armory → Forged → Test fire**.
 - **Recover a weapon.** A gold ring marks a dropped forged gun. Its prompt shows the evolved name and ammo left. Picking up an empty gun keeps the pistol active until you collect ammunition and switch back.
 - **Read the pause map.** Outside Open Field, a gold diamond identifies this round's unopened supply. The local event clock shows the next change. A dashed outline warns of an upcoming effect and a solid border marks one already in progress.
 - **Pick a build.** Outside Open Field, each set of five rounds offers upgrades after the second and fourth clear until all nine have been collected. Time stops for the choice. Try Quickstep and Cold snap to control the crowd or Plate carrier and Second wind for survival. The shop perk and weapon forge are separate.
-- **Learn a boss.** Each destination except Open Field has one of five boss types. They share 13 named attacks between them and change their sequence at half health. Markers show the locked direction. The pause screen gives a hint and shows the map.
+- **Learn a boss.** Each destination except Open Field has one of five boss types. The five bosses share 13 base attacks and change their sequence at half health. Single-map survival adds five signature volleys. Markers show the locked direction. The pause screen gives a hint and shows the map.
 - **Choose an ending.** Extract after each boss round or keep your equipment and continue. The report shows time, kills, best streak, hits, bosses, forged weapons and upgrades. A retry resets the run.
 - **Read the arena.** Shots, reload timing, hit feedback and warning lines sit above the scenery. Pickup art fades around enemies. The new sound bank distinguishes guns, destination events and boss attacks. The portable game starts sound on the first play gesture unless muted.
 
@@ -96,7 +111,7 @@ The [playbook](../apps/web/src/games/last-local/PLAYBOOK.md) gives a complete op
 
 ## Product boundary
 
-This practice build is a separate entry in the Games codebase. It has no dependency on a room, auth token, leaderboard or database. It cannot award XP, update a profile or submit a result. The home library lists Last Local once in All and Solo. Only a small cover and search metadata load with the catalogue. The game loads on demand at `/games/last-local` and the menu arrow returns to Games. The server registry for rooms stays unchanged. The offline HTML is a separate portable artifact.
+The direct practice route needs no account or room. The home library lists Last Local once in All and Solo. It loads only the cover and search metadata until a player opens `/games/last-local`. The direct route returns to Games. The cabinet loads the same game inside the connected Lounge and uses its existing communication channels for invitations and optional radar. Neither path awards XP, updates a profile or submits a match result. The server registry for rooms stays unchanged. The offline HTML remains a separate portable build.
 
 Three.js handles local rendering, with TypeScript for fixed-step combat. The overhead camera allows depth, animated characters and lighting while keeping aim and movement on the same plane. Existing Games already uses this stack. The browser does the work without a streamed GPU session. A static scene can also be flattened into a 2D canvas. Blender is an option for future authored models. This build uses code-defined meshes and poses. Keep Unreal as a later decision if a separate native game becomes the priority.
 
@@ -123,6 +138,10 @@ Visual references reviewed include [No Rest for the Wicked](https://store.steamp
 - [Push-forward combat](https://www.youtube.com/watch?v=2KQNpQD8Ayo) and [the resource design interview](https://www.gamedeveloper.com/design/the-aggressive-resource-management-of-i-doom-eternal-i-) informed the supply loop. Shoot the seal on a themed object near a timed event, then move in for the drop. Cover still stops shots. Enemy fire cannot destroy supplies.
 - [SHMUP Creator's readability notes](https://www.shmupcreator.com/doc/?docs=shmupcreator/getting-started/gameplay-best-practices) informed distinct incoming tails. Elite attacks also have separate directional audio cues. No direction or timing information requires audio.
 - [Input delay](https://web.dev/articles/optimize-input-delay) informed the visibility checks and HUD update work. The benchmark excludes painting, audio, device and display delay. Use hardware measurements to assess end-to-end latency.
+
+## Gameplay regression checks
+
+The V18 test matrix covers the opening 18 simulation steps with each of 80 standard guns on all 34 maps. The [module checks](../apps/web/src/games/last-local/README.md#checks) include a separate extended Siege run on each map with First Light. These answer different questions. A successful start does not establish that every gun can clear every map.
 
 ## Further release checks
 
