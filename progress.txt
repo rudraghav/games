@@ -1,3 +1,9 @@
+## 22 December 2026 · Last Local V19 live
+
+Pushed 1c800d4 to Games main, deployed once and verified the production alias, signed voice files, 123 hosted checks and clean runtime logs. From a live guest visit to the Persian salon, walked to the cabinet and played Indian Wedding. Returning restored the same visit. Open Field bot practice and both phone-width entry points passed. The public challenge is a separate run. Human co-op still needs the private LAN server.
+
+See docs/evidence/lastlocal19-2026-12-22/README.md for the local and live checks, physical-device and hosted multiplayer gaps, slow first catalogue request, cabinet overlap and unavailable database comparison. Stopped both task servers and retired 640,836 KiB of verified disposable upload, build and test files. Kept the release receipts, code, dependencies and compact evidence. No changes to the party-social checkout.
+
 ## 22 December 2026 · Last Local V16–V19
 
 Improve impact visuals, weapon voices and horde readability. Let players adjust touch controls and opt into automatic firing and haptics. Differentiate enemy tactics and upgraded weapons while keeping Open Field free of progression. Add an arcade entry and return inside the social Lounge without altering Claude's checkout or the shared database. Check real launch, solo and bot play, pause, return, dense hordes, all maps and guns, and signed-in interactions where available. Preserve host permissions, voice consent and private state. Verify remote main and production before and after a single release. Keep local checks under .vercel/llship/qa/v19 and remove unused scratch at completion.
