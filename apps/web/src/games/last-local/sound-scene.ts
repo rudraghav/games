@@ -4,6 +4,10 @@ import { grit, render, sampleRate, tone, type Layer } from './sound-synthesis';
 // layer is filtered air, surf or machinery depending on the two cutoff frequencies.
 type Scene = [bpm: number, root: number, airHz: number, rhythm: string];
 const scenes: Record<string, Scene> = {
+  ward: [75, 100, 580, 'E.......E.....o. E.......E...w...'],
+  base: [106, 82.41, 2040, 'r.r.....R......r ..r..r..D...r.r.'],
+  farm: [81, 146.83, 3030, 'c....c..w....... ...c..c.....w...'],
+  hollow: [71, 87.31, 935, 'H...........f... ....w.......H...'],
   field: [84, 82.41, 1650, 'b.......o....... ....b.......o...'],
   wedding: [112, 146.83, 800, 'D..t.tD.D.t..tD. D..tDt..D.t.t.Dt'],
   dubai: [76, 185, 1250, '..o....b.....o.. ....o.o......p..'],
@@ -38,6 +42,30 @@ const scenes: Record<string, Scene> = {
 
 function accent(key: string, root: number): Layer[] {
   switch (key) {
+    // Monitor behind a closed door, distant radio squelch, crickets and a
+    // slow toll with a slightly detuned upper partial in the churchyard.
+    case 'E':
+      return [
+        tone(740, 740, 0.15, 0.044),
+        tone(740, 740, 0.17, 0.012, 0.124),
+        tone(116, 84, 0.25, 0.07),
+      ];
+    case 'R':
+      return [
+        grit(2840, 0.34, 0.21),
+        tone(694, 694, 0.079, 0.045, 0.065),
+        tone(928, 928, 0.086, 0.043, 0.16),
+        grit(3700, 0.16, 0.14, 0.246),
+      ];
+    case 'c':
+      return [0, 0.059, 0.121, 0.21].map((at) => tone(2820 + root, 2970 + root, 0.041, 0.031, at));
+    case 'H':
+      return [
+        tone(2 * root, 2 * root, 2.75, 0.083),
+        tone(2.012 * root, 2.012 * root, 2.78, 0.051),
+        tone(4.81 * root, 4.81 * root, 1.46, 0.038),
+        grit(1600, 0.63, 0.13),
+      ];
     // The cluster from a string of bangles rings over the two drum tones.
     case 'J':
       return [0, 0.032, 0.079].flatMap((at, i) => [

@@ -49,6 +49,10 @@ const powers: Record<string, Power> = {
     'line',
     10,
   ),
+  ward: power('Defibrillator', 'Slow nearby enemies. Recover 4 HP per hit, up to 24.', '#72ffe2', 'ring', 5.8),
+  base: power('Breach round', 'Punch a line through the horde and shatter front plates.', '#ffbb57', 'line', 13),
+  farm: power('Reaper', 'Sweep a wide arc. The first ten hits earn primary ammo.', '#ffd079', 'cone', 8.5),
+  hollow: power('Last rites', 'Clear nearby shots and finish wounded non-bosses below 40% HP.', '#ede7ef', 'ring', 8),
   yard: power('Trip coil','Stun and repel the pack. Reinforce intact barricades.', '#7aebeb', 'ring', 7.8),
   depot: power('Express', 'Send two electrified rails through the horde ahead.', '#ffcc72', 'line', 14),
   seoul: power('Double chorus', 'Send out two staggered bursts of homing notes.', '#f594dc', 'nova', 7),
@@ -163,6 +167,7 @@ export function unleash(s: SimState) {
   s.special = { usedAt: s.time, spent: s.kills, x: p.x, y: p.y, aim: p.angle };
   const hit = (e: Mob, dmg: number, push = 0, freeze = 0, fire = 0) => {
     const d = Math.max(0.1, distance(p, e));
+    e.impactAngle = Math.atan2(e.y-p.y,e.x-p.x);
     e.hp -= dmg;
     e.hit = 0.13;
     e.frozen = Math.max(e.frozen, freeze);
@@ -200,7 +205,7 @@ export function unleash(s: SimState) {
       delay,
     });
   };
-  if (id === 'london' || id === 'cairo' || id === 'wedding') {
+  if (id === 'hollow' || id === 'london' || id === 'cairo' || id === 'wedding') {
     s.shots = s.shots.filter((b) => {
       if (!b.hostile || distance(b, p) > reach || !clear(p, b, s.nav.walls)) return true;
       if (id !== 'london') return false;
@@ -317,6 +322,26 @@ export function unleash(s: SimState) {
         case 'venice':
           if (along >= 0 && side <= 3.1) hit(e, 55, 23);
           break;
+        case 'ward':
+          hit(e, 35, 4, 2.1);
+          if (drains++ < 6) cue(s, 'link', p, undefined, color, e);
+          break;
+        case 'base':
+          if (along >= 0 && side <= 1.45) {
+            if (e.plate) e.plate = 0;
+            hit(e, 124, 14);
+          }
+          break;
+        case 'farm':
+          if (along >= d * 0.5) {
+            hit(e, 65, 8);
+            drains++;
+          }
+          break;
+        case 'hollow':
+          if (e.kind !== 'boss' && e.hp < e.maxHp * 0.4) hit(e, e.hp);
+          else hit(e, 28, 5);
+          break;
         case 'yard':
           hit(e,38,21,2.4);
           break;
@@ -383,6 +408,15 @@ export function unleash(s: SimState) {
             drains++;
           }
           break;
+      }
+    }
+    if (id === 'ward') heal(Math.min(24, drains * 4));
+    if (id === 'farm' && p.primary && drains) {
+      const slot = p.primary;
+      const gain = Math.min(slot.gun.reserve - slot.reserve, Math.ceil(slot.gun.mag * Math.min(10, drains) * 0.15));
+      if (gain > 0) {
+        slot.reserve += gain;
+        cue(s, 'pickup', p, '+' + gain + ' ammo', color);
       }
     }
     if (id === 'jaipur') heal(Math.min(32, drains * 5));

@@ -6,6 +6,7 @@ import { radar } from './radar';
 import { itinerary, newMaps } from './tour';
 import { maps as sharedMaps, arcadeMaps, yard, grass } from './maps';
 import { fieldPoster } from './field-terrain';
+import { classicPoster } from './classic-terrain';
 import { yardPoster } from './yard-poster';
 import { guns } from './weapons';
 import { inspectRack } from './armory';
@@ -15,6 +16,7 @@ import { grade, treatments } from './direction';
 import { playfield, type Preferences } from './run';
 import type { SimState, Mod } from './sim-model';
 import { decision } from './survival';
+import { fieldRecords } from './field-record';
 import { runMenu } from './run-menu';
 import { bossFor } from './bosses';
 import icons from './icons.json';
@@ -44,7 +46,7 @@ const effect = {
 };
 
 const poster = (arena: typeof yard, cls: string, style: Preferences['style'] = 'auto') =>
-  `<img class="${cls}" style="filter:${filters[style]}" src="${arena === yard ? yardPoster() : arena === grass ? fieldPoster() : atlas[sharedMaps.indexOf(arena)]}" alt="" draggable="false"/>`;
+  `<img class="${cls}" style="filter:${filters[style]}" src="${arena === yard ? yardPoster() : arena === grass ? fieldPoster() : arena.overhead ? classicPoster(arena) : atlas[sharedMaps.indexOf(arena)]}" alt="" draggable="false"/>`;
 
 // Static local content only. Never interpolate profile, network, or URL data into markup.
 export function mount(host: HTMLElement, shared?: HostAudio) {
@@ -53,6 +55,8 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
   const arcade = portable === 'arcade' || siege;
   const clears = new Set<string>();
   const ledger = records();
+  const recordsOnGrass = fieldRecords();
+  let personalBest = false;
   const completionKey = 'games.last-local.practice.clears';
   const prefs: Preferences = {
     arcade,
@@ -143,11 +147,13 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
           /* Session only. */
         }
       }
+      personalBest = recordsOnGrass.finish(s);
       paused = s;
       open('pause');
     },
     ledger.add,
   );
+  const overheadCount = arcadeMaps.filter(a=>a.overhead).length;
   const mapButton = (i: number) =>
     `<button class="ll-tile" data-map="${i}" aria-pressed="${index === i}">${poster(maps[i], 'll-post')}<small>${maps[i].overhead ? '2D only' : num(i + 1)}${clears.has(maps[i].id) ? ' · Cleared' : newMaps.includes(maps[i]) ? ' · New' : ''}</small>${ledger.read(maps[i].id) ? '<span class="ll-stars">' + '★'.repeat(stars(ledger.read(maps[i].id))) + '</span>' : ''}<b>${maps[i].name}</b></button>`;
   const pace = () => (prefs.siege ? 'Siege' : prefs.swarm ? 'Swarm' : 'Classic');
@@ -174,7 +180,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       <p>${a.description}</p>
       ${
         !power
-          ? `<div class="ll-intel">${icons.Crosshair}<div><strong>Endless · Guns and ammo only</strong> <span>Keep moving. The next wave starts in 1.5 seconds.</span></div></div>`
+          ? `<div class="ll-intel">${icons.Crosshair}<div><strong>Endless · Guns and ammo only</strong> <span>${recordsOnGrass.label(prefs) || 'Keep moving. You get 1.5 seconds between waves.'}</span></div></div>`
           : `<div class="ll-route">
         <button data-action="tour" aria-pressed="${prefs.tour}" title="Switch between single map survival and a 15-round World Tour">${icons.MapPin} World Tour ${icons.Repeat2}</button>
         <div class="ll-target">${
@@ -244,7 +250,11 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     if (which === 'settings') settings();
     if (which === 'maps') {
       const missions = maps.filter((m) => m !== grass);
-      overlay.innerHTML = `<div class="ll-panel ll-wide">${header('All maps')}<p>${missions.filter((m) => clears.has(m.id)).length} / ${missions.length} cleared · ${missions.reduce((sum, map) => sum + stars(ledger.read(map.id)), 0)}/${missions.length * 3} contracts · Clear round 5 to mark a destination.${prefs.arcade ? ' Open Field has no contracts or clear mark.' : ''}</p><div class="ll-grid">${maps.map((_, i) => mapButton(i)).join('')}</div></div>`;
+      const filters = prefs.arcade ? `<div class="ll-ways ll-map-filters" role="group" aria-label="Map view">
+        <button data-view="all" aria-pressed="true">All · ${maps.length}</button>
+        <button data-view="top" aria-pressed="false">Top-down · ${overheadCount}</button>
+        <button data-view="shared" aria-pressed="false">Shared · ${sharedMaps.length}</button></div>` : '';
+      overlay.innerHTML = `<div class="ll-panel ll-wide">${header('All maps')}${filters}<p>${missions.filter((m) => clears.has(m.id)).length} / ${missions.length} cleared · ${missions.reduce((sum, map) => sum + stars(ledger.read(map.id)), 0)}/${missions.length * 3} contracts · Clear round 5 to mark a destination.${prefs.arcade ? ' Open Field has no contracts or clear mark.' : ''}</p><div class="ll-grid">${maps.map((_, i) => mapButton(i)).join('')}</div></div>`;
     }
     if (which === 'contracts' && a !== grass)
       overlay.innerHTML = `<div class="ll-panel ll-guide">${header('Map contracts')}<h3>${a.name}</h3>
@@ -265,6 +275,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     <p>Aim with the mouse. Hold left click or Space to keep firing. Release to stop.</p>
     <dl><dt>Move</dt><dd>WASD or arrow keys</dd><dt>Dodge</dt><dd>Shift or right click</dd><dt>Pickup / use</dt><dd>E</dd><dt>Swap</dt><dd>Q</dd><dt>Reload</dt><dd>R</dd>${a === grass ? '' : '<dt>Local power</dt><dd>F</dd>'}<dt>Pause</dt><dd>Esc or P</dd></dl></div>
     <h3>${prefs.arcade ? 'Arcade 2D' : 'Modern 3D'} · ${pace()}</h3>
+    ${a.overhead ? '<p><b>Round 1</b> · Green crawlers lunge in short bursts. <b>Round 2</b> · Sidestep a sprinter’s dashed line and watch your flanks. <b>Round 3</b> · Circle behind blue plates or use piercing rounds.</p>' : ''}
     ${
       a === grass
         ? `<h3>Open Field</h3>
@@ -289,7 +300,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     <p>Press R or tap ammo as the marker crosses the green strip to finish early. You get one try per reload. Miss it and your gun reloads normally.</p>
     <button class="ll-start" data-action="close">Got it</button></div>`;
     if (which === 'pause' && paused)
-      overlay.innerHTML = runMenu(paused, audio(), game.objectives());
+      overlay.innerHTML = runMenu(paused, audio(), game.objectives(), paused.map === grass ? recordsOnGrass.label(paused, personalBest) : '');
     if (which === 'maps')
       overlay.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });
     overlay
@@ -358,6 +369,15 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         return;
       }
       const d = b.dataset;
+      if (d.view) {
+        for (const tab of overlay.querySelectorAll<HTMLElement>('[data-view]'))
+          tab.setAttribute('aria-pressed', String(tab===b));
+        for (const tile of overlay.querySelectorAll<HTMLElement>('[data-map]')) {
+          const top = !!maps[Number(tile.dataset.map)].overhead;
+          tile.hidden = d.view!=='all' && (d.view==='top')!==top;
+        }
+        return;
+      }
       if (d.input) {
         for (const input of overlay.querySelectorAll<HTMLElement>('[data-input]'))
           input.setAttribute('aria-pressed', String(input === b));

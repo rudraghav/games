@@ -61,6 +61,23 @@ export function render(layers: Layer[], seed = 47) {
   return out;
 }
 
+// Stable PCM for captures, with independent noise and slight tuning shifts
+// across a short cycle. Triggering a cached take costs no extra audio nodes.
+export function renderTake(layers: Layer[], id: string, take: number) {
+  let seed = 47;
+  for (let i = 0; i < id.length; i++) seed = Math.imul(seed, 31) + id.charCodeAt(i);
+  const ratio = [1, 0.973, 1.016, 0.988][take];
+  if (take === 0) return render(layers, seed);
+  return render(
+    layers.map((layer) => ({
+      ...layer,
+      from: layer.from * ratio,
+      to: layer.to * ratio,
+    })),
+    seed,
+  );
+}
+
 // A falling, irregular glottal pulse excites three moving vowel resonances.
 // The dry throat and wet impact are separate so blood can be turned off independently.
 export function deathCry(hit: Float32Array, voice: number) {

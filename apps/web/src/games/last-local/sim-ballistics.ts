@@ -77,6 +77,8 @@ export function shoot(s: SimState, input: Input, dt: number, haste: boolean) {
     1 /
     (triggerRate(g, s.swarm) * (haste ? 1.25 : 1) * (s.run.mods.includes('cadence') ? 1.18 : 1));
   p.cooldown += cadence;
+  p.lastShotAt = s.time;
+  p.lastShotGun = g.id;
   s.run.volleys++;
   slot.ammo--;
   if (slot !== p.backup && s.run.mods.includes('reserve') && s.run.volleys % 4 === 0)
@@ -160,7 +162,10 @@ function blast(s: SimState, b: Bullet, skip: number) {
   for (const e of s.enemies) {
     const d = distance(b, e);
     if (e.hp <= 0 || d > 3.4 || !clear(b, e, s.nav.walls)) continue;
-    if (has(b, 'splash') && e.id !== skip && d <= 2.25) damage(e, b.damage * (0.9 - 0.18 * d));
+    if (has(b, 'splash') && e.id !== skip && d <= 2.25) {
+      if (s.map.overhead) e.impactAngle = Math.atan2(e.y - b.y, e.x - b.x);
+      damage(e, b.damage * (0.9 - 0.18 * d));
+    }
     if (has(b, 'vortex') && d > 0.03) {
       e.impulseX += (10 * (b.x - e.x)) / d;
       e.impulseY += (10 * (b.y - e.y)) / d;
@@ -169,16 +174,29 @@ function blast(s: SimState, b: Bullet, skip: number) {
 }
 
 function hit(s: SimState, b: Bullet, e: Mob) {
+  if (s.map.overhead) e.impactAngle = Math.atan2(b.vy, b.vx);
   const blocked =
     e.elite === 'guard' &&
     e.windup > 0 &&
     e.frozen <= 0 &&
     !has(b, 'pierce') &&
     b.vx * Math.cos(e.angle) + b.vy * Math.sin(e.angle) < 0;
-  damage(e, blocked ? b.damage * 0.3 : b.damage);
+  // A 120-degree frontal plate absorbs part of a direct hit. Only do
+  // this check after resolving the nearest collision, never during scans.
+  let absorbed = 0;
+  if (
+    e.plate &&
+    !has(b, 'pierce') &&
+    b.vx * Math.cos(e.angle) + b.vy * Math.sin(e.angle) < -0.5 * Math.hypot(b.vx, b.vy)
+  ) {
+    absorbed = Math.min(e.plate, b.damage * 0.8);
+    e.plate -= absorbed;
+  }
+  damage(e, blocked ? b.damage * 0.3 : b.damage - absorbed);
   if (has(b, 'reap') && !blocked && e.kind !== 'boss' && e.hp <= e.maxHp * 0.2) e.hp = 0;
   s.run.hits++;
-  cue(s, 'hit', b, undefined, blocked ? elites.guard.color : b.color, e);
+  if (absorbed) cue(s, 'hit', b, undefined, e.plate ? '#abd8ee' : '#ffc453');
+  else cue(s, 'hit', b, undefined, blocked ? elites.guard.color : b.color, e);
   if (has(b, 'frost')) e.frozen = 1.3;
   if (has(b, 'burn')) {
     e.burn = 2;

@@ -72,6 +72,26 @@ const boards: Record<string, [Field, Task, Task]> = {
     task('Open the quay', 'gate'),
     task('Bridge patrol', 'elite'),
   ],
+  ward: [
+    field('Night shift', 'visit', 'heal', 'Stand on a lit triage cross'),
+    task('Resuscitate', 'power'),
+    task('Open the dispensary', 'gate'),
+  ],
+  base: [
+    field('Incoming', 'dodge', 'blast', 'Dodge in an impact zone as the shell lands'),
+    task('Field armourer', 'forge'),
+    task('Heavy artillery', 'elite'),
+  ],
+  farm: [
+    field('Firebreak', 'dodge', 'burn', 'Dodge through burning stubble'),
+    task('Full bushel', 'streak'),
+    task('Farmhand', 'perk'),
+  ],
+  hollow: [
+    field('Graveyard watch', 'fire', 'fog', 'Shoot from inside the mist'),
+    task('Exorcism', 'power'),
+    task('Silence the bell', 'boss'),
+  ],
   yard: [
     field('Third rail','dodge','shock','Dodge on an electrified track'),
     task('Open the workshop','gate'),

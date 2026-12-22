@@ -54,6 +54,32 @@ export function powerTrace(c: CanvasRenderingContext2D, v: View, s: SimState, st
       c.stroke();
     }
   }
+  // Each classic special has a signature independent of the terrain grade.
+  if (s.map.id === 'ward') {
+    for (let i = 0; i < 8; i++) {
+      c.rotate(Math.PI / 4);
+      c.fillRect(radius - 0.34, -0.08, 0.68, 0.16);
+      c.fillRect(radius - 0.08, -0.34, 0.16, 0.68);
+    }
+  } else if (s.map.id === 'base') {
+    for (let t = radius; t > 0.55; t -= 1.25) {
+      c.beginPath();
+      c.moveTo(t - 0.5, -1.2);
+      c.lineTo(t, 0);
+      c.lineTo(t - 0.5, 1.2);
+      c.stroke();
+    }
+  } else if (s.map.id === 'hollow') {
+    for (let i = 0; i < 12; i++) {
+      c.rotate(Math.PI / 6);
+      c.fillRect(radius - (i % 3 ? 0.32 : 0.7), -0.06, i % 3 ? 0.38 : 0.85, 0.12);
+    }
+  } else if (s.map.id === 'farm') {
+    c.beginPath();
+    c.arc(0, 0, radius, -arc, arc);
+    c.arc(0, 0, radius * 0.86, arc, -arc, true);
+    c.fill();
+  }
   for (let i = 0; i < 42; i++) {
     const a = -arc + 2 * arc * ((i * 0.618) % 1);
     const r = (0.68 + ((i * 31) % 11) * 0.032) * (purple ? reach * (1 - k) : radius);

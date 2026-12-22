@@ -1,10 +1,11 @@
+import { recoil } from './combat-motion';
 import { Matrix4, Vector3, type Scene } from 'three';
 import { carriedGun } from './actors-gun';
 import { costumes, headdress } from './actors-costume';
 import type { View } from './world';
 import { Rig } from './actors-rig';
 import { bossFor, bossPhase, bossRushing, bossWarnings } from './bosses';
-import type { Arena, Body, Enemy, EnemyKind, Player, Slot, State } from './types';
+import type { Arena, Body, Enemy, EnemyKind, Player, State } from './types';
 
 const halfPi = Math.PI / 2;
 const sides = [-1, 1];
@@ -45,7 +46,6 @@ type Gait = {
 };
 
 class Cast extends Rig {
-  private lastFired = -Infinity;
   private readonly ground = new Matrix4();
   private readonly trunk = new Matrix4();
   private readonly head = new Matrix4();
@@ -55,9 +55,6 @@ class Cast extends Rig {
   private readonly end = new Vector3();
   private readonly pelvis = new Matrix4();
   private readonly motion = new Matrix4();
-  private held?: Slot;
-  private ammo = 0;
-  private reloadSpan = 0;
   private still = false;
   private compact = false;
   private readonly strides = new WeakMap<Body, Gait>();
@@ -189,27 +186,21 @@ class Cast extends Rig {
     return height;
   }
 
-  hero(player: Player, time: number, didFire: boolean, still: boolean) {
+  hero(player: Player, time: number, still: boolean) {
     this.still = still;
     this.compact = false;
     const slot = player.sidearm || !player.primary ? player.backup : player.primary;
     const pistol = slot === player.backup;
     const dead = player.hp <= 0;
     const hit = Math.min(1, player.hit / 0.21);
-    // The last shot cue may be gone after a slow frame with several simulation
-    // ticks. A fall in the same magazine count still identifies that shot.
-    if (time < this.lastFired || slot !== this.held) {
-      this.lastFired = -Infinity;
-      this.reloadSpan = 0;
-    }
-    if (didFire || (slot === this.held && slot.ammo < this.ammo)) this.lastFired = time;
-    this.held = slot;
-    this.ammo = slot.ammo;
-    this.reloadSpan = player.reload > 0 ? Math.max(this.reloadSpan, player.reload) : 0;
-    const reload = this.reloadSpan ? Math.sin((Math.PI * player.reload) / this.reloadSpan) : 0;
-    const power = Math.min(1.35, 0.55 + (slot.gun.damage * slot.gun.pellets) / 100);
-    const pulse = still ? 0 : Math.max(0, 1 - (time - this.lastFired) / (0.07 + power * 0.035));
-    const kick = pulse * pulse * power;
+    const reload = still
+      ? 0
+      : Math.sin(Math.PI * Math.min(1, player.reload / (player.reloadTotal || slot.gun.reload)));
+    const kick = recoil(
+      slot.gun,
+      time - (player.lastShotAt ?? -Infinity),
+      still || player.lastShotGun !== slot.gun.id,
+    );
     const dash = Math.sin(Math.PI * Math.min(1, player.dashTime / 0.18));
     const g = this.frame(this.ground, null, player.x, 0, player.y, halfPi - player.angle);
     this.wash(0xff6438, still ? 0 : hit * 0.5);
@@ -425,7 +416,7 @@ class Cast extends Rig {
       this.bone('shaft', jacket, identity, wrist, elbow, 0.207, 0.236, 1.04);
       this.part('cloth', trouser, identity, wrist.x, wrist.y, wrist.z, 0.169, 0.186, 0.167);
     }
-    carriedGun(this, gun, slot, pulse, reload);
+    carriedGun(this, gun, slot, Math.min(1, Math.sqrt(kick)), reload);
   }
 
   // Boss equipment reads from above. Each silhouette changes with its own
@@ -917,14 +908,9 @@ const identity = new Matrix4();
 export function createActors(scene: Scene): (state: State, still?: boolean, view?: View) => void {
   const cast = new Cast();
   scene.add(...cast.meshes);
-  return ({ player, enemies, time, cues, map }, still = false, view) => {
+  return ({ player, enemies, time, map }, still = false, view) => {
     for (const mesh of cast.meshes) mesh.count = 0;
-    cast.hero(
-      player,
-      time,
-      cues.some((cue) => cue.type === 'shot'),
-      still,
-    );
+    cast.hero(player, time, still);
     // Only pose visible enemies. Include tilted headroom and the widest
     // boss appendage, so nothing pops at an edge during a charge.
     const dense = enemies.length > 65;

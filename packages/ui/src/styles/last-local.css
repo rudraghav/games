@@ -3556,3 +3556,38 @@
     max-width: calc(100% - var(--left-pad) - var(--right-pad) - 283px);
   }
 }
+
+/* The map picker keeps the six overhead arenas together on small screens. */
+.ll .ll-map-filters button {
+  min-height: 44px;
+  white-space: nowrap;
+  font-size: clamp(12px, 3.6vw, 14px);
+  padding-inline: 4px;
+}
+.ll .ll-grid button.ll-tile[hidden] {
+  display: none;
+}
+.ll .ll-field[data-map='field'] .ll-health [data-perk] {
+  display: inline;
+  color: #ffe3a3;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ll .ll-panel .ll-personal-best {
+  color: var(--gold);
+  font-weight: 700;
+  margin-block: 8px;
+}
+@media (max-width: 1050px), (pointer: coarse), (max-height: 660px) {
+  .ll .ll-field[data-map='field'] button.ll-action,
+  .ll .ll-field[data-map='field'] .ll-feedback {
+    left: var(--left-pad);
+    max-width: calc(100% - var(--left-pad) - var(--right-pad) - 62px);
+  }
+}
+
+.ll .ll-field .ll-side button[data-low] [data-ammo] {
+  color: #ffae75;
+}

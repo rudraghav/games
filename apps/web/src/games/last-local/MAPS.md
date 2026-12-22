@@ -2,7 +2,7 @@
 
 Each district is an original, compact survival course. Real names describe
 the setting. The floor plans are fictional and sized for play with two thumbs.
-The 28 shared maps and the Arcade-only Signal Yard use the same movement, gun and upgrade rules.
+The 28 shared maps and five overhead destinations use the same movement, gun and upgrade rules.
 
 ## Open Field · Deccan Plateau
 
@@ -12,9 +12,25 @@ Open Field is a separate overhead Arcade map. Its entire 40 × 30 area is open. 
 
 The workshop has two boarded side entrances, an open south passage past the fan housing, and a locked north gate. Opening the gate saves the trip around the tracks to the shop but gives the horde a fourth way in. Watch the rail warnings and clear the doorway before repairing it. Breaches persist into the next round. The camera looks straight down.
 
+## Ward Nine · Kolkata
+
+Cut through the centre aisle between the east and west triage crosses. Their green light alternates every nine seconds. Stay on a lit pad for up to three seconds to regain 15 health per second. The plasma case is southwest of spawn. The northeast gate leads through the dispensary shutter to Second pulse.
+
+## Fort Kestrel · Ladakh
+
+The two marked squares are on the east and west approaches. Run clear before the targeting ring closes. The shell hits once, taking 17 health from the player and dealing 140 damage to enemies. The northwest air drop and northeast forge sit on opposite sides of the centre line. Pass the southwest sandbags to buy Heavy rounds.
+
+## Red Harvest · Punjab
+
+Cut east from the tractor to draw a pack through the north strip. The stubble burns for three seconds. The next fire catches the south strip seven seconds after the first ignition. Find the seed crate southeast of spawn. Open the gaps between the hay bales to reach Quick hands.
+
+## Black Hollow · Whitby
+
+The grave fog alternates between two lanes beside the centre aisle. It slows enemies to 44% speed and interrupts sprinters. Shoot from inside the mist to earn Graveyard watch. The burial parcel is northwest of spawn. The northwest gate cuts through the row of graves to Ghost step.
+
 ## Authoring
 
-Use `maps.ts` for the playable layout. Coordinates run east from 0 to 40 and
+Use `maps.ts` or `classic-maps.ts` for the playable layout. Coordinates run east from 0 to 40 and
 south from 0 to 30. North is the top of the screen. Keep the starting area
 clear, give the player more than one way back to the press and leave a route
 from every enemy entrance with the gate still closed. Check the route again

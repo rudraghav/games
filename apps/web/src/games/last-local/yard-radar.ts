@@ -16,16 +16,25 @@ export function yardRadar(c: CanvasRenderingContext2D, v: View, s: SimState) {
     c.fillRect((x - w / 2) * 1.7, (y - h / 2) * 1.7, w * 1.7, h * 1.7);
   c.fillStyle = '#56636b';
   for (const b of s.map.blocks) block(b.x, b.y, b.w, b.h);
-  if (s.doors && !s.gateOpen) {
+  if (s.map.id !== 'field' && !s.gateOpen) {
     c.fillStyle = '#e5b264';
-    block(20, 8, 4, 1);
+    const { x, y, w, h } = s.map.gate;
+    block(x, y, w, h);
   }
   for (const d of s.doors ?? []) {
     c.fillStyle = d.hp ? '#87e8ce' : '#f08651';
     block(d.x, d.y, 1.4, 4);
   }
-  c.fillStyle = '#fb6953cf';
-  for (const e of s.enemies) block(e.x, e.y, 1.15, 1.15);
+  for (const e of s.enemies) {
+    c.fillStyle = e.plate ? '#88c8fc' : e.windup || e.charge ? '#fff3c1' : '#fb6953cf';
+    block(e.x, e.y, 1.15, 1.15);
+  }
+  if (s.map.id === 'field') {
+    for (const item of s.pickups) {
+      c.fillStyle = item.gun ? '#78ffd4' : '#e6bb5f';
+      block(item.x, item.y, 1.7, 1.7);
+    }
+  }
   c.translate(s.player.x * 1.7, s.player.y * 1.7);
   c.rotate(s.player.angle);
   c.fillStyle = '#ffea9c';

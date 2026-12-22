@@ -1,6 +1,7 @@
 import { Pixels } from './arcade-tiles';
 import { treatments, type Treatment } from './direction';
 import type { Arena } from './types';
+import type { SimState } from './sim-model';
 import type { View } from './world';
 
 const unit = 20,
@@ -95,8 +96,14 @@ function pasture(p: Pixels, map: Arena, look: Treatment) {
 export function fieldTerrain(map: Arena, look: Treatment) {
   const base = new Pixels(width + pad * 2, height + pad * 2);
   pasture(base, map, look);
+  // Short-lived flattened blades trace the actual path of the boots.
+  // The fixed buffer is visual only. Nothing affects terrain or navigation.
+  const prints = Array.from({ length: 12 }, () => ({ x: 0, y: 0, angle: 0, born: -10 }));
+  let next = 0,
+    lastX = map.spawn.x,
+    lastY = map.spawn.y;
   return {
-    draw(c: CanvasRenderingContext2D, view: View) {
+    draw(c: CanvasRenderingContext2D, view: View, s: SimState, still: boolean) {
       const origin = view.project({ x: 0, y: 0 });
       c.save();
       c.fillStyle = '#142324';
@@ -105,6 +112,35 @@ export function fieldTerrain(map: Arena, look: Treatment) {
       c.translate(origin.x, origin.y);
       c.scale(view.scale / unit, view.scale / unit);
       c.drawImage(base.canvas, -pad, -pad);
+      const a = s.player;
+      if (!still && Math.hypot(lastX - a.x, lastY - a.y) > 0.72) {
+        const mark = prints[next];
+        const angle = Math.atan2(a.y - lastY, a.x - lastX);
+        const side = next % 2 ? 3 : -3;
+        mark.angle = angle;
+        mark.x = lastX * unit - side * Math.sin(angle);
+        mark.y = lastY * unit + side * Math.cos(angle);
+        mark.born = s.time;
+        next = (next + 1) % prints.length;
+        lastX = a.x;
+        lastY = a.y;
+      }
+      if (!still)
+        for (const mark of prints) {
+          const t = (s.time - mark.born) / 1.4;
+          if (t >= 1 || t < 0) continue;
+          c.save();
+          c.translate(mark.x, mark.y);
+          c.rotate(mark.angle);
+          c.globalAlpha = (1 - t) * 0.58;
+          c.fillStyle = '#232c24';
+          c.fillRect(-3, -1, 2, 3);
+          c.fillRect(0, -1, 4, 3);
+          c.fillStyle = '#adab65';
+          c.fillRect(-2 - 4 * t, -2 - 2 * t, 2, 1);
+          c.fillRect(-3 - 6 * t, 3 + 3 * t, 2, 1);
+          c.restore();
+        }
       c.restore();
     },
     dispose() {

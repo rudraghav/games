@@ -20,6 +20,10 @@ export type Mob = Enemy & {
   impulseY: number;
   burnDps: number;
   elite?: EliteKind;
+  strain?: 'crawler' | 'sprinter' | 'armored';
+  plate?: number;
+  impactAngle?: number;
+  flank?: -1 | 1;
   mark?: Point;
   ralliedUntil?: number;
 };
@@ -79,12 +83,17 @@ export function random(s: SimState) {
 export function cue(
   s: SimState,
   type: Cue['type'],
-  at: Point,
+  at: Point | Mob,
   text?: string,
   color?: string,
   to?: Point,
 ) {
-  s.cues.push({ type, x: at.x, y: at.y, text, color, to: to && { x: to.x, y: to.y } });
+  const event: Cue = { type, x: at.x, y: at.y, text, color, to: to && { x: to.x, y: to.y } };
+  if (type === 'kill' && s.map.overhead && 'kind' in at) {
+    const { angle, radius, kind, id, strain, plate, impactAngle } = at;
+    event.fallen = { angle, radius, kind, id, strain, plate, impactAngle };
+  }
+  s.cues.push(event);
 }
 export function loadGun(gun: Gun): Slot {
   return { gun, upgraded: false, ammo: gun.mag, reserve: gun.reserve };

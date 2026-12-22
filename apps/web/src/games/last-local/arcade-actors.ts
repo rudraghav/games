@@ -1,3 +1,4 @@
+import { recoil } from './combat-motion';
 import { parts, weapons } from './arcade-sprites';
 import { bossFor, bossPhase } from './bosses';
 import { held, type SimState, type Mob } from './sim-model';
@@ -301,7 +302,7 @@ export function arcadeActors() {
     paint = bank.stamps(amber),
     edge = bank.stamps(Object.fromEntries(Object.keys(amber).map((key) => [key, '#ffe6a0'])));
   const visible: Visible[] = [];
-  let lastShot = -Infinity;
+
   function drawMob(
     c: Canvas,
     e: Mob,
@@ -376,10 +377,14 @@ export function arcadeActors() {
   function operator(c: Canvas, v: View, s: SimState, still: boolean, crowded: boolean) {
     const p = s.player;
     const { gun, upgraded } = held(s);
-    if (lastShot > s.time) lastShot = -Infinity;
-    if (s.cues.some((q) => q.type === 'shot')) lastShot = s.time;
-    const kick = still ? 0 : Math.max(0, 1 - (s.time - lastShot) / 0.095);
-    const reload = still ? 0 : Math.sin(Math.PI * Math.min(1, p.reload / gun.reload));
+    const kick = recoil(
+      gun,
+      s.time - (p.lastShotAt ?? -Infinity),
+      still || gun.id !== p.lastShotGun,
+    );
+    const reload = still
+      ? 0
+      : Math.sin(Math.PI * Math.min(1, p.reload / (p.reloadTotal || gun.reload)));
     const angle = p.angle + 0.53 * reload;
     const up = Math.sin(angle) < -0.32,
       sign = Math.cos(angle) < 0 ? -1 : 1;
@@ -517,7 +522,6 @@ export function arcadeActors() {
     dispose() {
       visible.length = 0;
       bank.dispose();
-      lastShot = -Infinity;
     },
   };
 }

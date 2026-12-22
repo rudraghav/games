@@ -50,6 +50,10 @@ export type Treatment = keyof typeof treatments;
 const assigned: Record<string, Treatment> = {
   wedding: 'ember',
   dubai: 'rain',
+  ward: 'jade',
+  base: 'rain',
+  farm: 'ember',
+  hollow: 'ink',
   field: 'jade',
   bali: 'jade',
   moon: 'vhs',

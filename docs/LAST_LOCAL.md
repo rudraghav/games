@@ -12,7 +12,11 @@ Both editions use the same weapon art on the ground and in the armory. The close
 
 Both editions share 28 maps, upgrades, extraction and controls. Arcade also has **Signal Yard**, an original workshop in Mumbai. Its separate top-down camera projects both axes equally. The player can strafe while shooting through either side barricade. Stand beside a clear opening for 1.2 seconds to repair it, or use Trip coil to restore intact boards and repel the pack. The north gate is a shortcut for both sides. The horde enters through the sides and the open south entrance even before the gate opens.
 
-**Open Field** is the second overhead Arcade-only map. It is an endless grassland survival run, with a choice of all three horde sizes. The player can walk and shoot anywhere inside the perimeter. Only standard guns and ammo drop. The pause plan shows their positions. Each round starts 1.5 seconds after a clear. There are no hazards, bosses, stations, upgrades, contracts, powers or tour stops. The economy, boss and tour rules below apply only to the other 29 destinations.
+**Open Field** is the second overhead Arcade-only map. It is an endless grassland survival run, with a choice of all three horde sizes. The player can walk and shoot anywhere inside the perimeter. Only standard guns and ammo drop. The pause plan shows their positions. Each round starts 1.5 seconds after a clear. There are no hazards, bosses, stations, upgrades, contracts, powers or tour stops. The economy, boss and tour rules below apply only to the other 33 destinations. A record is saved locally for each pace after a run ends. A low-ammo indicator points to a refill once the primary is down to its final rounds.
+
+**Top-down** in the Arcade map picker lists six arenas. Ward Nine has alternating medical pads, Fort Kestrel has staggered shell impacts, Red Harvest has burning crop strips, and Black Hollow has a monochrome graveyard and moving mist. The four additions have individual layouts, caches, powers, three contracts each and separate soundscapes. Full routes are in the [atlas](../apps/web/src/games/last-local/MAPS.md).
+
+In all six overhead arenas, watch for green crawlers in the first wave. Round two introduces pincer groups and sprinters. The dashed line locks for 0.52 seconds before a 4.5-unit rush. Armoured enemies appear from round three. Their front 120 degrees absorb 80% of incoming direct damage until the plate breaks. Piercing and flanking shots bypass it. The Siege cap climbs by seven per round after round three, reaching 160 at round eight.
 
 The [iPhone twin-stick controls](https://www.148apps.com/zombies/sas-zombie-assault-4-review/) and [mobile horde scale](https://amt-games.com/news/news/sas-zombie-assault-3-released-on-ios-and-android/) informed the separate arena. The map geometry, terrain, characters, weapon art and sound are original.
 
@@ -23,7 +27,7 @@ The [iPhone twin-stick controls](https://www.148apps.com/zombies/sas-zombie-assa
 | Initial build | Modern 3D | Arcade 2D | Siege in Arcade 2D |
 | Enemies present at the start | 4 | 42 | 76 |
 | Total enemies in round one | 9 | 72 | 144 |
-| Maximum simultaneous enemies | 65 | 125 | 125 |
+| Maximum simultaneous enemies | 65 | 125 | 125 shared, 160 overhead |
 | Ordinary kill payout | 10 scrap | 2 scrap | 1 scrap |
 | Local power charge | 8 kills | 22 kills | 22 kills |
 | Bosses every five rounds | 1 | 1 | 2 |
@@ -35,13 +39,15 @@ Pick any destination except Open Field as the start of a three-stop run. Night B
 
 **Siege** changes the attacking squad each round. Signal Yard uses its doorways in place of the outdoor formations. It starts with a flanking rush and builds to four rotating charge lanes in round 14. In the last fight, the attack splits from one column into two groups with a faster escort. Each boss wave brings two staggered arrivals. A full five-round opening has 1,000 enemies before forge guests. Single-map runs repeat the 15 formations.
 
-The [playbook](../apps/web/src/games/last-local/PLAYBOOK.md) lists all 29 powers. Each one has its own use. For example, Dubai freezes enemies in a cone, London sends incoming fire back at the horde and Jaipur converts hits to health. Swarm changes spawn timing, crowd separation, enemy health, bullet carry-through, reloads, loot and ammo pickup range. The first five Swarm waves total 580 enemies before forge guests.
+The [playbook](../apps/web/src/games/last-local/PLAYBOOK.md) lists all 33 powers. Each one has its own use. For example, Dubai freezes enemies in a cone, London sends incoming fire back at the horde and Jaipur converts hits to health. Swarm changes spawn timing, crowd separation, enemy health, bullet carry-through, reloads, loot and ammo pickup range. The first five Swarm waves total 580 enemies before forge guests.
 
 Blood sprays and fading floor marks are optional. Casing and location debris remain visible when blood is off. Each destination has a looping synthesized soundscape. Arcade adds lower-resolution transients, ricochet and shell accents to the gun mix. Both editions use a bounded pool of combat sounds.
 
 ## Combat and progression
 
-Each destination except Open Field offers three contracts. A field goal teaches the local hazard, and two more reward combat or a map interaction. Each pays 20 scrap once per visit, including repeat runs. Pause to see current progress. All maps shows up to 84 lifetime stars in Modern and 87 in Arcade on this device. Stars have no account value.
+Each weapon family has its own recoil curve, mechanical sound and reload. Shot timing survives a skipped render frame. The operator turns independently of the boots and the reticle stays on the true firing line. Overhead enemies recoil from impact, buckle or slide into their ground marks and lose collision immediately on death. Reduced motion skips kick, slides, boot trails and the moving terrain effects. The blood setting controls spray and stains independently.
+
+Each destination except Open Field offers three contracts. A field goal teaches the local hazard, and two more reward combat or a map interaction. Each pays 20 scrap once per visit, including repeat runs. Pause to see current progress. All maps shows up to 84 lifetime stars in Modern and 99 in Arcade on this device. Stars have no account value.
 
 Starting on round two, watch for the local elite. Flank a Guard, step clear of the Mortar's filling circle or take out a Caller before it rallies its pack. A kill pays extra scrap. Elites replace walkers, preserving wave sizes.
 
@@ -58,7 +64,7 @@ Starting on round two, watch for the local elite. Flank a Guard, step clear of t
 
 Open the standalone HTML in a desktop browser, or use the Games development route `/games/last-local`. Pick **Indian Wedding** and **First Light**. Move east while firing west. During the dhol beat, cross the dance floor to move and fire faster. Save the first 200 scrap, deposit your rifle at the gold forge and survive the extra runners. Return to collect Sun Lance and line up a piercing shot. Dodge across Headliner’s fans on round 5, then choose **Extract** to finish.
 
-The [playbook](../apps/web/src/games/last-local/PLAYBOOK.md) gives a complete opening route and 29 gun and map pairings. The [atlas](../apps/web/src/games/last-local/MAPS.md) covers shortcuts and events. The [armory](../apps/web/src/games/last-local/WEAPONS.md) explains the sixteen families.
+The [playbook](../apps/web/src/games/last-local/PLAYBOOK.md) gives a complete opening route and 33 gun and map pairings. The [atlas](../apps/web/src/games/last-local/MAPS.md) covers shortcuts and events. The [armory](../apps/web/src/games/last-local/WEAPONS.md) explains the sixteen families.
 
 ## Product boundary
 

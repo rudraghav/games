@@ -3,175 +3,30 @@ import type { Arena, Cue, Gun, Point } from './types';
 import {
   grit,
   notes,
-  render,
+  renderTake,
   sampleRate,
   tone,
   type Layer,
   deathCry,
   crunch,
 } from './sound-synthesis';
+import { shot, reload } from './sound-weapons';
 import { soundscape } from './sound-scene';
 export { sampleRate };
 
-const shots: Record<string, Layer[]> = {
-  Rifle: [grit(3800, 0.09, 0.74), tone(280, 52, 0.13, 0.55), grit(6100, 0.027, 0.3, 0.055)],
-  SMG: [grit(5100, 0.056, 0.54), tone(370, 86, 0.081, 0.4), tone(1300, 820, 0.021, 0.1)],
-  Shotgun: [
-    grit(1800, 0.24, 1.2),
-    tone(188, 39, 0.26, 0.72),
-    grit(4900, 0.065, 0.41, 0.118),
-    grit(3200, 0.05, 0.32, 0.19),
-  ],
-  Marksman: [
-    grit(5400, 0.1, 0.93),
-    tone(340, 52, 0.22, 0.6),
-    tone(1650, 510, 0.29, 0.12),
-    grit(1600, 0.2, 0.36, 0.142),
-  ],
-  LMG: [tone(196, 62, 0.146, 0.56), grit(2300, 0.11, 0.76), tone(610, 205, 0.041, 0.25, 0.054)],
-  Revolver: [grit(4200, 0.13, 0.88), tone(270, 41, 0.19, 0.66), tone(1060, 970, 0.37, 0.11, 0.038)],
-  Launcher: [grit(940, 0.24, 0.84), tone(270, 35, 0.36, 0.77), tone(230, 440, 0.21, 0.19, 0.06)],
-  Arc: [tone(1400, 138, 0.16, 0.28), tone(720, 65, 0.165, 0.31), grit(6500, 0.069, 0.36)],
-  Frost: [
-    tone(352, 90, 0.12, 0.36),
-    grit(6200, 0.13, 0.46),
-    tone(1568, 1520, 0.2, 0.14),
-    tone(2349, 2310, 0.2, 0.09, 0.037),
-  ],
-  Flame: [grit(1200, 0.26, 0.86), tone(152, 47, 0.16, 0.37), grit(4800, 0.046, 0.33, 0.062)],
-  Rail: [
-    tone(2140, 94, 0.3, 0.3),
-    tone(310, 53, 0.24, 0.55),
-    grit(3400, 0.061, 0.55),
-    tone(1090, 198, 0.19, 0.12, 0.106),
-  ],
-  Scatter: [
-    grit(2800, 0.19, 0.84),
-    tone(217, 48, 0.17, 0.58),
-    grit(4700, 0.075, 0.53, 0.042),
-    tone(550, 122, 0.082, 0.3, 0.077),
-  ],
-  Pistol: [grit(3800, 0.074, 0.56), tone(400, 85, 0.12, 0.48)],
-  Laser: [
-    tone(2960, 440, 0.106, 0.43),
-    tone(1480, 220, 0.105, 0.48),
-    tone(618, 114, 0.11, 0.4, 0.008),
-    grit(4100, 0.023, 0.43),
-  ],
-  Ray: [
-    tone(930, 86, 0.3, 0.49),
-    tone(958, 92, 0.295, 0.31),
-    tone(466, 43, 0.29, 0.48),
-    tone(300, 691, 0.151, 0.21, 0.046),
-    tone(302, 704, 0.153, 0.17, 0.048),
-  ],
-};
-
-// Each payload has a recognisable attack even on a small mono speaker. The
-// mixer bakes the complete report once and still spends one voice per pull.
-const payloadSounds: Partial<Record<Gun['effect'], Layer[]>> = {
-  bounce: [
-    grit(5700, 0.23, 0.82),
-    tone(456, 1010, 0.28, 0.43),
-    tone(911, 2022, 0.26, 0.26),
-    tone(1365, 3000, 0.24, 0.18),
-  ],
-  splash: [
-    grit(7000, 0.32, 0.99, 0.029),
-    tone(733, 210, 0.059, 0.55),
-    tone(210, 72, 0.12, 0.6, 0.027),
-    tone(550, 1050, 0.048, 0.19, 0.089),
-    tone(790, 1150, 0.04, 0.14, 0.12),
-  ],
-  split: [
-    tone(188, 57, 0.21, 0.62),
-    grit(2370, 0.21, 0.6),
-    tone(360, 1577, 0.094, 0.42),
-    tone(1460, 323, 0.132, 0.33, 0.079),
-    grit(4900, 0.014, 0.61, 0.089),
-  ],
-  vortex: [
-    tone(420, 51, 0.33, 0.61),
-    tone(417, 46, 0.35, 0.32),
-    tone(208, 1100, 0.26, 0.29, 0.037),
-    grit(870, 0.31, 0.85),
-  ],
-  burn: [
-    grit(1100, 0.35, 1.5),
-    tone(185, 57, 0.264, 0.56),
-    tone(245, 76, 0.245, 0.43),
-    grit(5700, 0.097, 0.98, 0.031),
-    grit(2400, 0.19, 0.66, 0.091),
-  ],
-};
-
-function shot(gun: Gun, upgraded: boolean, arcade: boolean) {
-  const pitch = 0.98 + gun.rate * 0.006 - Math.min(gun.damage, 100) * 0.0012;
-  const model = gun.family === 'Oddity' ? payloadSounds[gun.effect] : shots[gun.family];
-  const layers = (model ?? shots.Pistol).map((layer) => ({
-    ...layer,
-    from: layer.from * pitch,
-    to: layer.to * pitch,
-  }));
-  const heavy = gun.damage > 55 || gun.pellets > 1;
-  const tail = Math.min(heavy ? 0.42 : 0.28, 2.15 / gun.rate);
-  const electric = gun.family === 'Laser' || gun.family === 'Ray';
-  const suppressed = gun.id === 'black-ice';
-  const casing = !electric && gun.family !== 'Oddity';
-  if (!casing || suppressed) {
-    // No cartridge clank on a capacitor discharge. Keep a short low attack.
-    layers.push(grit(2870, 0.035, 0.52), tone(352, 64, 0.082, 0.52));
-    if (suppressed) layers.push(tone(520, 104, 0.079, 0.55), grit(2200, 0.052, 0.69, 0.053));
-    if (arcade) layers.push(tone(870, 436, 0.064, 0.17, 0.031));
-  } else {
-    // Short high-pressure crack, low thump and a longer, darker reflected report.
-    layers.push(
-      grit(7300, 0.023, 1.76),
-      tone(heavy ? 345 : 470, 80, 0.049, 0.79),
-      grit(heavy ? 1020 : 1660, tail, 1.38, 0.006),
-      tone(heavy ? 136 : 181, 48, tail * 0.78, 0.46, 0.012),
-      grit(1880, tail * 0.81, 0.55, 0.042),
-    );
-  }
-  if (gun.family === 'Pistol') {
-    if (gun.effect === 'bounce') layers.push(tone(1350, 1940, 0.125, 0.205, 0.029));
-    if (gun.effect === 'shove') layers.push(tone(170, 48, 0.248, 0.68), grit(1120, 0.18, 0.76));
-    if (gun.effect === 'seek') layers.push(tone(610, 162, 0.128, 0.38, 0.021));
-  }
-  if (arcade && casing && !suppressed) {
-    const drop = Math.min(0.165, 1.12 / gun.rate);
-    layers.push(
-      grit(4800, 0.08, 0.87),
-      tone(260, 48, 0.078, 0.56),
-      tone(2988, 2750, 0.102, 0.125, drop),
-      tone(4247, 4110, 0.062, 0.071, drop),
-      grit(5600, 0.052, 0.31, drop),
-      tone(2810, 2580, 0.06, 0.065, drop + 0.073),
-    );
-  }
-  if (gun.effect === 'burst' || (upgraded && gun.evoEffect === 'burst')) {
-    const step = Math.min(0.054, 0.27 / gun.rate);
-    for (const delay of [step, 2 * step]) {
-      if (electric) layers.push(tone(gun.family === 'Laser' ? 1980 : 940, 163, 0.107, 0.32, delay));
-      else layers.push(grit(3400, 0.052, 0.45, delay), tone(270, 91, 0.068, 0.31, delay));
-    }
-  }
-  if (upgraded) layers.push(tone(1180, 275, 0.124, 0.15), tone(1750, 490, 0.09, 0.085, 0.019));
-  return layers;
-}
-
 const effects = {
   hit: [grit(1230, 0.106, 0.87), tone(268, 71, 0.09, 0.39), grit(4410, 0.047, 0.38)],
-  kill: [tone(228, 53, 0.21, 0.59), grit(1140, 0.2, 0.91), grit(3100, 0.059, 0.51)],
+  kill: [
+    tone(228, 53, 0.21, 0.59),
+    grit(1140, 0.2, 0.91),
+    grit(3100, 0.059, 0.51),
+    tone(704, 355, 0.071, 0.22, 0.045),
+    grit(2370, 0.072, 0.46, 0.053),
+  ],
   link: [tone(980, 410, 0.08, 0.13), grit(5700, 0.066, 0.18)],
   blast: [grit(720, 0.34, 1.22), tone(165, 34, 0.3, 0.65)],
   hurt: [tone(144, 46, 0.25, 0.64), tone(206, 74, 0.26, 0.33), grit(750, 0.21, 0.72)],
   dash: [grit(1150, 0.18, 0.94), grit(4700, 0.12, 0.39, 0.061), tone(171, 540, 0.166, 0.21)],
-  reload: [
-    grit(4600, 0.085, 0.46),
-    grit(2700, 0.065, 0.53, 0.15),
-    tone(610, 132, 0.08, 0.21, 0.15),
-  ],
   pickup: [tone(740, 1480, 0.135, 0.23)],
   buy: notes([440, 659], 0.07, 0.21),
   mod: [...notes([587, 880, 1175], 0.065, 0.28), tone(147, 294, 0.23, 0.23)],
@@ -179,7 +34,7 @@ const effects = {
   wave: [tone(184, 73, 0.45, 0.42), ...notes([294, 440, 587], 0.115)],
   extract: [...notes([294, 370, 440, 587, 740, 880], 0.1, 0.48), tone(147, 147, 0.88, 0.26)],
   over: [294, 220, 147, 73].map((v, i) => tone(v, v * 0.7, 0.72, 0.34, i * 0.16)),
-} satisfies Record<Exclude<Cue['type'], 'shot' | 'message'>, Layer[]>;
+} satisfies Record<Exclude<Cue['type'], 'shot' | 'message' | 'reload'>, Layer[]>;
 
 // Short, wordless windups leave a gap before impact. The whistle, two-note
 // brass call and shield latch also need to read on a single phone speaker.
@@ -213,8 +68,14 @@ const signals = {
 
 // Different contours make the two windups identifiable even when the boss is off screen.
 const warnings = new Map<string, Layer[]>([
-  ...['West breach','East breach'].map((label):[string,Layer[]]=>[label, [grit(620,0.3,0.92),tone(146,44,0.25,0.62),grit(1400,0.08,0.6,0.055)]]),
-  ['Boards repaired',[tone(102,81,0.063,0.39),grit(1230,0.08,0.42),tone(294,220,0.1,0.34,0.14)]],
+  ...['West breach', 'East breach'].map((label): [string, Layer[]] => [
+    label,
+    [grit(620, 0.3, 0.92), tone(146, 44, 0.25, 0.62), grit(1400, 0.08, 0.6, 0.055)],
+  ]),
+  [
+    'Boards repaired',
+    [tone(102, 81, 0.063, 0.39), grit(1230, 0.08, 0.42), tone(294, 220, 0.1, 0.34, 0.14)],
+  ],
   ['Boss incoming', [tone(164, 61, 0.57, 0.5), tone(246, 92, 0.57, 0.34), grit(620, 0.53, 0.65)]],
   ['Boss rush', [tone(125, 625, 0.47, 0.39), tone(131, 663, 0.47, 0.31), grit(1200, 0.36, 0.5)]],
   ['Boss volley', [0, 0.104, 0.208].map((t) => tone(685, 270, 0.159, 0.36, t))],
@@ -226,6 +87,19 @@ const warnings = new Map<string, Layer[]>([
 
 // One local signature per map, triggered by the hazard announcement. The quieter scene loop runs beneath it.
 const stages: Record<string, Layer[]> = {
+  ward: [...notes([440, 660, 880], 0.108, 0.36, 0.25), tone(220, 440, 0.46, 0.25)],
+  base: [tone(1552, 358, 0.37, 0.26), grit(1670, 0.43, 0.71), tone(165, 48, 0.34, 0.43, 0.17)],
+  farm: [
+    grit(810, 0.63, 0.98),
+    grit(3450, 0.36, 0.51, 0.17),
+    ...[0.018, 0.074, 0.19, 0.301, 0.39, 0.42].map((t) => grit(5100, 0.026, 0.75, t)),
+  ],
+  hollow: [
+    tone(220, 130, 0.89, 0.29),
+    tone(227, 127, 0.91, 0.23),
+    tone(660, 396, 0.69, 0.16, 0.082),
+    grit(1900, 0.63, 0.42, 0.141),
+  ],
   wedding: [
     tone(218, 84, 0.32, 0.62),
     grit(1850, 0.12, 0.68),
@@ -256,7 +130,7 @@ const stages: Record<string, Layer[]> = {
   ],
   london: [tone(147, 139, 0.67, 0.41), tone(220, 210, 0.67, 0.25), grit(510, 0.68, 0.48)],
   venice: [grit(990, 0.58, 0.77), ...notes([392, 523, 392], 0.15, 0.32, 0.23)],
-  yard:[tone(885,422,0.17,0.31),grit(2200,0.28,0.54),tone(885,422,0.21,0.29,0.19)],
+  yard: [tone(885, 422, 0.17, 0.31), grit(2200, 0.28, 0.54), tone(885, 422, 0.21, 0.29, 0.19)],
   depot: [0, 0.09, 0.256, 0.346].flatMap((t) => [
     grit(1900, 0.12, 0.64, t),
     tone(654, 84, 0.088, 0.3, t),
@@ -335,6 +209,49 @@ const stages: Record<string, Layer[]> = {
   ],
 };
 
+// Named blasts are deliberate powers. Reserve a slot above automatic combat
+// sounds and use an independent gate so a projectile impact can't mask them.
+const powerSounds: Record<string, Layer[]> = {
+  ward: [
+    tone(520, 1980, 0.154, 0.21),
+    grit(5700, 0.11, 1.44, 0.122),
+    tone(275, 46, 0.27, 0.72, 0.124),
+    tone(740, 740, 0.31, 0.23, 0.335),
+  ],
+  base: [
+    grit(5920, 0.072, 1.56),
+    tone(411, 58, 0.36, 0.71),
+    grit(980, 0.67, 1.3),
+    grit(3170, 0.136, 0.75, 0.171),
+    tone(167, 42, 0.43, 0.52, 0.182),
+  ],
+  farm: [
+    grit(2110, 0.28, 0.87),
+    tone(173, 610, 0.26, 0.4),
+    grit(4000, 0.166, 0.83, 0.112),
+    tone(1347, 819, 0.39, 0.18, 0.143),
+    tone(379, 68, 0.18, 0.49, 0.147),
+  ],
+  hollow: [
+    tone(174, 174, 1.1, 0.31),
+    tone(177, 177, 1.1, 0.26),
+    tone(417, 417, 0.78, 0.24),
+    tone(696, 696, 0.49, 0.175),
+    grit(1040, 0.62, 0.78),
+  ],
+};
+
+function powerSound(id: string) {
+  if (powerSounds[id]) return powerSounds[id];
+  // Reprise the local event as an echo behind the activation thump.
+  const echo = (stages[id] ?? []).map((layer) => ({
+    ...layer,
+    at: layer.at + 0.055,
+    level: layer.level * 0.7,
+  }));
+  return effects.blast.concat(echo);
+}
+
 const siegeCall = [
   tone(111, 330, 0.34, 0.36),
   tone(115, 337, 0.34, 0.26),
@@ -363,6 +280,11 @@ const voiceLimit: Partial<Record<Cue['type'], number>> = {
 };
 
 type Location = Pick<Arena, 'id' | 'eventName'>;
+const ricochet = [
+  grit(5140, 0.051, 0.68),
+  tone(1620, 956, 0.093, 0.146),
+  tone(2440, 1880, 0.063, 0.094, 0.017),
+];
 const splatter = [
   grit(3100, 0.09, 0.56),
   tone(350, 97, 0.067, 0.34, 0.016),
@@ -379,6 +301,9 @@ function mixer<T>(encode: (data: Float32Array) => T, arcade: boolean, blood: boo
   const last = new Map<string, number>();
   let lastCry = -Infinity;
   let deaths = 0;
+  let shots = 0,
+    contacts = 0,
+    kills = 0;
   return (
     time: number,
     active: number,
@@ -390,10 +315,20 @@ function mixer<T>(encode: (data: Float32Array) => T, arcade: boolean, blood: boo
   ): T | undefined => {
     const type = cue.type;
     const signal = type === 'message' ? cue.signal : undefined;
-    const limit = signal === 'contract' ? 10 : signal ? 11 : (voiceLimit[type] ?? maxVoices);
+    const power = type === 'blast' && cue.text && map ? map.id : undefined;
+    const limit =
+      power || signal === 'contract' ? 10 : signal ? 11 : (voiceLimit[type] ?? maxVoices);
     if (active >= limit) return;
     const siege = type === 'wave' && cue.text?.startsWith('Siege ');
-    const key = signal ?? (siege ? 'siege' : type === 'message' ? 'message:' + cue.text : type);
+    const key =
+      signal ??
+      (power
+        ? 'power:' + power
+        : siege
+          ? 'siege'
+          : type === 'message'
+            ? 'message:' + cue.text
+            : type);
     // Allow opposite flanks to warn together, but reuse one mono clip for both.
     const cooldown = signal && Math.abs(pan) > 0.2 ? key + (pan < 0 ? ':L' : ':R') : key;
     if (time - (last.get(cooldown) ?? -Infinity) < (spacing[type] ?? 0.1)) return;
@@ -410,22 +345,41 @@ function mixer<T>(encode: (data: Float32Array) => T, arcade: boolean, blood: boo
     const cry = type === 'kill' && time - lastCry > 0.86;
     if (cry) lastCry = time;
     const voice = cry ? deaths++ % 3 : -1;
-    const id =
-      type === 'shot' ? 'shot:' + gun.id + (upgraded ? '+' : '') : cry ? 'cry:' + voice : key;
+    // The simulation includes a destination on body hits, but only a
+    // contact colour on walls, broken crates and enemy armour.
+    const hard = type === 'hit' && cue.color && !cue.to;
+    let id = key;
+    let take = 0;
+    if (type === 'shot') {
+      id = 'shot:' + gun.id + (upgraded ? '+' : '');
+      take = shots++ % 4;
+    } else if (type === 'reload') id = 'reload:' + gun.id;
+    else if (type === 'hit') {
+      if (hard) id = 'ricochet';
+      if (cue.to || hard) take = contacts++ % 3;
+    } else if (cry) id = 'cry:' + voice;
+    else if (type === 'kill') take = kills++ % 3;
+    id += ':' + take;
     let clip = clips.get(id);
     if (!clip) {
-      let layers = siege
-        ? siegeCall
-        : type === 'shot'
-          ? shot(gun, upgraded, arcade)
-          : type === 'message'
-            ? announcement
-            : effects[type];
+      let layers: Layer[] | undefined;
+      if (siege) layers = siegeCall;
+      else if (power) layers = powerSound(power);
+      else if (type === 'shot') layers = shot(gun, upgraded, arcade);
+      else if (type === 'reload') layers = reload(gun);
+      else if (type === 'message') layers = announcement;
+      else if (hard) layers = ricochet;
+      else layers = effects[type];
       if (!layers) return;
-      if (blood && (type === 'kill' || type === 'hit')) layers = layers.concat(splatter);
-      let pcm = render(layers);
+      if (blood && !hard && (type === 'kill' || type === 'hit')) layers = layers.concat(splatter);
+      let pcm = renderTake(layers, id, take);
       if (cry) pcm = deathCry(pcm, voice);
       if (arcade && ['shot', 'hit', 'kill', 'blast', 'reload'].includes(type)) crunch(pcm);
+      // Leave the muzzle attack and danger signals clear of sustained
+      // crowd noise, even when a piercing round lands many hits in a row.
+      const trim =
+        type === 'hit' ? 0.68 : type === 'kill' || (type === 'blast' && !power) ? 0.8 : 1;
+      if (trim < 1) for (let i = 0; i < pcm.length; i++) pcm[i] *= trim;
       clip = encode(pcm);
       if (clips.size >= 64) {
         const oldest = clips.keys().next().value;

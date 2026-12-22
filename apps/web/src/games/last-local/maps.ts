@@ -1,3 +1,4 @@
+import { classicMaps } from './classic-maps';
 import type { Arena, Block, Hazard, Point, Rect } from './types';
 
 // Physical footprints use centre coordinates. The renderer fits its props to them.
@@ -1002,4 +1003,4 @@ export const grass: Arena = {
   blocks: [], hazards: [], press: at(-100, -100), shop: at(-100, -100), gate: box(-100, -100, 0, 0),
   eventName: '', eventHint: '', perk: '', perkKind: 'reload',
 };
-export const arcadeMaps = [yard, grass, ...maps];
+export const arcadeMaps = [yard, grass, ...classicMaps, ...maps];

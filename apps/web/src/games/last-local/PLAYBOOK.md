@@ -32,11 +32,17 @@ The speaker button toggles sound. Use settings to turn blood splashes and
 stains off independently of aim assist and motion. Each map has its own
 background loop. Ambience and combat pause when the game loses focus.
 
+## Reading the top-down maps
+
+Choose **Arcade 2D → All maps → Top-down**. The gold arcs mark your shoulders. The gap at the barrel points where you shoot, independent of your movement. From round one, green crawlers drag themselves forward in bursts. From round two, small groups flank you and sprinters pause for half a second before rushing along the dashed line. Step sideways once their direction locks. From round three, the blue arc on an armoured enemy shows the protected front. Shoot from the side or use a piercing weapon.
+
 ## Open Field · Arcade 2D only
 
 Choose **Arcade 2D → All maps → Open Field**. Pick the horde size and any standard gun. Two more weapons and a pack of ammunition start near you. Shoot a gap in the ring, run through it and turn to fire behind you. Run over ammo or approach a gun and tap Take (E on desktop). Your backup pistol always has reserve ammo.
 
-Look at the plan on pause to find drops. Every clear gives you 1.5 seconds to reposition. There are no purchases, obstacles, hazards, bosses, contracts, upgrades or extraction stops. The sections about them below apply to the other 29 maps.
+Look at the plan on pause to find drops. Every clear gives you 1.5 seconds to reposition. There are no purchases, obstacles, hazards, bosses, contracts, upgrades or extraction stops. The sections about them below apply to the other 33 maps.
+
+When your reserve runs out, the last third of your magazine triggers a marker for the nearest ammo pack. The gold arrow points to an off-screen pack. Swap back to the primary after refilling. Your best completed kill count is saved separately for Classic, Swarm and Siege on this device.
 
 ## Signal Yard · Arcade 2D only
 
@@ -100,8 +106,7 @@ every fifth round.
 
 ## Read the Siege formations
 
-Siege adds 28 enemies each round up to 340 in round eight. At most 125 are
-active together. Each tour round has a different formation. They repeat after round 15 in single-map survival. Pause to see the
+Siege adds 28 enemies each round up to 340 in round eight. Shared maps allow 125 active at once. Top-down maps start with the same limit, then add seven slots per round from round four until 160 can attack together in round eight. Each tour round has a different formation. They repeat after round 15 in single-map survival. Pause to see the
 current tactic. Every fifth round brings two bosses of the local type.
 The second arrives even if the first is still alive.
 
@@ -157,6 +162,10 @@ is coming, then trigger Dhol blast to clear a path.
 
 | Destination | Power | Tactic |
 | --- | --- | --- |
+| Ward Nine | Defibrillator | Slow a nearby pack and recover 4 HP per hit, up to 24. |
+| Fort Kestrel | Breach round | Aim down a lane to break front plates and push enemies back. |
+| Red Harvest | Reaper | Sweep the crowd ahead. The first ten hits refill your primary reserve. |
+| Black Hollow | Last rites | Remove nearby incoming shots and finish non-boss enemies below 40% health. |
 | Signal Yard | Trip coil | Repel nearby attackers and restore intact boards before a breach. |
 | Indian Wedding | Dhol blast | Repel the circle around you and knock incoming shots out of the air. |
 | Dubai Mall | Tank breach | Aim a freezing surge of aquarium water at the front rank. |
@@ -257,6 +266,10 @@ with the base gun first, then see what changes after a trip to the forge.
 
 | Arena and event | Primary → upgrade | Move to try |
 | --- | --- | --- |
+| Ward Nine · Triage lights | Dhol Beat → Bass Drop | Push a pack off the lit pad and recover before crossing the ward. |
+| Fort Kestrel · Mortar strike | Double Yellow → Cross Traffic | Fire down the central road and dodge across the impact line. |
+| Red Harvest · Stubble fire | First Light → Sun Lance | Shoot through the row and double back as it lights up. |
+| Black Hollow · Grave fog | Redline → Fault Line | Line up the slowed pack in the fog and detonate a piercing pulse. |
 | Signal Yard · Rail surge | Main Stage → Headliner | Pour fire through the boards, then retreat around the fans to flank the next group. |
 | Indian Wedding • Dhol beats | First Light → Sun Lance | Sweep the east dance floor, then shoot through pairs at the west gate. |
 | Dubai Mall • Aquarium leak | Glacier → Icebreaker | Slow a charger in the west aisle. Push it back onto the live floor from dry ground. |

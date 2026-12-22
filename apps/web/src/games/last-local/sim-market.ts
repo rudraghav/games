@@ -185,11 +185,15 @@ function collect(s: SimState, item: Pickup): boolean {
   }
   if (item.kind === 'ammo' && p.primary) {
     const gun = p.primary.gun;
+    const before = p.primary.reserve;
     p.primary.reserve = Math.min(
       gun.reserve,
       p.primary.reserve + Math.ceil(gun.reserve * (s.swarm ? 0.5 : 0.34)),
     );
-    label = 'Ammo';
+    label =
+      s.map.id === 'field'
+        ? '+' + (p.primary.reserve - before) + ' ammo' + (p.sidearm ? ' · Swap to use' : '')
+        : 'Ammo';
   }
   if (item.kind === 'shield') {
     p.invulnerable = 4;

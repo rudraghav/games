@@ -1,3 +1,4 @@
+import { recoil } from './combat-motion';
 import { crossing, clamp } from './sim-geometry';
 import { held, type Bullet, type SimState } from './sim-model';
 import type { Cue, Point } from './types';
@@ -228,7 +229,7 @@ function impact(c: Canvas, v: View, f: Timed, age: number, still: boolean) {
     return;
   }
   const kill = f.type === 'kill';
-  if (kill) {
+  if (kill && !f.fallen) {
     // A split mask briefly marks the defeat without covering the dropped item.
     const size = clamp(0.3 * u, 8, 14) * (still ? 1 : 1 - age * 0.48);
     for (const side of [-1, 1]) {
@@ -253,7 +254,7 @@ function impact(c: Canvas, v: View, f: Timed, age: number, still: boolean) {
     disc(c, x, y, f.to ? 4 : 2, ivory);
   }
   if (still && kill) return;
-  const radius = u * (kill ? 0.95 : f.to ? 0.5 : 0.29);
+  const radius = u * (f.fallen ? 0.61 : kill ? 0.95 : f.to ? 0.5 : 0.29);
   // Seed spokes in world space. Moving the camera must not spin the sparks.
   const n = still ? 4 : kill ? 7 : f.to ? 5 : 3;
   c.beginPath();
@@ -265,7 +266,7 @@ function impact(c: Canvas, v: View, f: Timed, age: number, still: boolean) {
     c.moveTo(x + dx * d, y + dy * d);
     c.lineTo(x + dx * (d + 0.26), y + dy * (d + 0.26));
   }
-  stroke(c, color, kill ? 2.8 : f.to ? 2.15 : 1.4);
+  stroke(c, color, f.fallen ? 1.65 : kill ? 2.8 : f.to ? 2.15 : 1.4);
 }
 
 function reticle(c: Canvas, x: number, y: number, hit: boolean, kill: boolean, kick = 0) {
@@ -371,10 +372,8 @@ export function combatVfx(c: Canvas) {
       const kill = s.time - killAt < 0.16,
         hit = kill || s.time - hitAt < 0.11;
       const gun = held(s).gun;
-      const kick = still
-        ? 0
-        : Math.max(0, 1 - (s.time - shotAt) / 0.115) ** 2 *
-          (gun.pellets > 1 || gun.damage >= 55 ? 6 : 3);
+      const kick =
+        4 * recoil(gun, s.time - shotAt, still || (!!p.lastShotGun && gun.id !== p.lastShotGun));
       if (cursor) reticle(c, cursor.x, cursor.y, hit, kill, kick);
       else if (hit || kick > 0) {
         const t = Math.min(1, (3.25 * v.scale) / (distance || 1));

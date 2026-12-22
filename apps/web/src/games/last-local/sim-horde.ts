@@ -4,6 +4,7 @@ import { formation, siegeKind, siegeSize, siegeRanks } from './siege';
 import { clamp, clear, distance, inside, move, pointNav, steer } from './sim-geometry';
 import { cue, hurt, random, type Mob, type SimState } from './sim-model';
 import { elites, holdForElite, promote } from './elites';
+import { assignRole, crowdLimit, flankAngle, MAX_CROWD } from './pressure';
 import { drop } from './sim-market';
 import { spit } from './sim-ballistics';
 import { BOSS_RUSH_SPEED, bossFor, checkBossPhase, releaseBoss, windUpBoss } from './bosses';
@@ -26,7 +27,6 @@ const traits: Record<EnemyKind, [hp: number, speed: number, radius: number, bite
   boss: [590, 2.05, 0.86, 25],
 };
 
-const SWARM_CAP = 125;
 const swarmHp: Record<EnemyKind, number> = {
   walker: 16,
   runner: 12,
@@ -126,6 +126,7 @@ function addOne(s: SimState, spot?: Point) {
   else {
     const e = s.enemies[s.enemies.length - 1];
     if (s.map.id !== 'field' && s.wave >= 2 && e.kind === 'walker') promote(s, e, waveSize(s));
+    if (s.map.overhead) assignRole(s, e, waveSize(s) - s.toSpawn);
     s.toSpawn--;
   }
 }
@@ -239,10 +240,11 @@ export function environment(s: SimState, dt: number) {
   return { pace, haste };
 }
 
-const committedBoss = (e: Mob) => e.kind === 'boss' && (e.charge > 0 || e.windup > 0);
+const committedRush = (e: Mob) =>
+  (e.kind === 'boss' || e.strain === 'sprinter') && (e.charge > 0 || e.windup > 0);
 
 function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
-  const committed = committedBoss(e);
+  const committed = committedRush(e);
   e.hit = Math.max(0, e.hit - dt);
   e.frozen = Math.max(0, e.frozen - dt);
   if (e.burn > 0) {
@@ -296,6 +298,7 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
   if (e.kind === 'boss') checkBossPhase(s, e);
   const d = distance(e, p);
   const ready = e.kind === 'spitter' || e.kind === 'charger' || e.kind === 'boss';
+  if (e.strain === 'sprinter' && (blinded || e.frozen > 0)) e.charge = e.windup = 0;
   const charging = e.charge > 0;
   let speed = e.ralliedUntil && e.ralliedUntil > s.time ? e.speed * 1.38 : e.speed;
   if (e.elite && holdForElite(s, e, dt, d, blinded)) {
@@ -307,7 +310,8 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
     speed = 0;
     e.windup = Math.max(0, e.windup - dt);
     if (e.windup === 0 && !blinded && pace > 0) {
-      if (e.kind === 'charger') e.charge = 0.65;
+      if (e.strain === 'sprinter') e.charge = 0.45;
+      else if (e.kind === 'charger') e.charge = 0.65;
       else if (e.kind === 'boss') releaseBoss(s, e);
       else spit(s, e);
     }
@@ -326,6 +330,22 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
       speed = Math.max(speed, 4.8);
     e.angle = Math.atan2(target.y - e.y, target.x - e.x);
     if (target === goal && (goal === p ? d : distance(e, goal)) < 0.55 + e.radius * 0.5) speed = 0;
+    if (e.strain === 'crawler') speed *= 1.03 + 0.8 * Math.sin(7.4 * s.time + e.id);
+    if (e.flank && target === p && !blinded) e.angle = flankAngle(s, e, d);
+    if (
+      e.strain === 'sprinter' &&
+      e.special <= 0 &&
+      !blinded &&
+      !e.frozen &&
+      target === p &&
+      d > 2.1 &&
+      d < 4.8 &&
+      clear(e, p, s.nav.walls, 0.42 - 1e-6)
+    ) {
+      e.windup = 0.52;
+      e.special = 3.5;
+      speed = 0;
+    }
     if (ready && !blinded && target === p && d < 9 && d > 1.7 && clear(e, p, s.nav.walls)) {
       if (e.special <= 0) {
         if (e.kind === 'boss') windUpBoss(s, e);
@@ -372,17 +392,18 @@ export function horde(s: SimState, dt: number) {
   }
   s.stragglerTime = s.swarm && s.remaining === 1 ? s.stragglerTime + dt : 0;
   s.untilSpawn -= dt;
+  const limit = crowdLimit(s);
   if (s.map.id === 'field') {
-    if (s.toSpawn && s.untilSpawn <= 0) fieldReinforcements(s, s.swarm ? SWARM_CAP : 65, addOne);
+    if (s.toSpawn && s.untilSpawn <= 0) fieldReinforcements(s, limit, addOne);
   } else if (
     s.swarm &&
     s.toSpawn + s.forgeGuests > 0 &&
     s.untilSpawn <= 0 &&
-    s.enemies.length < SWARM_CAP
+    s.enemies.length < limit
   ) {
     const pack = s.siege ? formation(s) : undefined;
     const batch = Math.min(
-      SWARM_CAP - s.enemies.length,
+      limit - s.enemies.length,
       s.forgeGuests || Math.min(s.toSpawn, pack?.batch ?? 12 + 3 * s.wave),
     );
     if (s.doors) {
@@ -393,7 +414,7 @@ export function horde(s: SimState, dt: number) {
   } else if (
     !s.swarm &&
     s.toSpawn + s.forgeGuests > 0 &&
-    s.enemies.length < 65 &&
+    s.enemies.length < limit &&
     s.untilSpawn <= 0
   ) {
     if (!s.doors || !yardRanks(s, 1, addOne)) addOne(s);
@@ -434,8 +455,8 @@ function separate(s: SimState, e: Mob, b: Mob, dt: number) {
   const force = clamp((r - d) * dt * 13, 0, 0.11);
   const x = d > 1e-6 ? dx / d : 1,
     y = d > 1e-6 ? dy / d : 0;
-  if (!committedBoss(e)) move(e, force * x, force * y, s.nav.walls);
-  if (!committedBoss(b)) move(b, -force * x, -force * y, s.nav.walls);
+  if (!committedRush(e)) move(e, force * x, force * y, s.nav.walls);
+  if (!committedRush(b)) move(b, -force * x, -force * y, s.nav.walls);
 }
 
 // Two-unit cells are wider than a pair of bosses. Query just nine cells,
@@ -444,7 +465,7 @@ const columns = 22;
 function separateCrowd(s: SimState, dt: number) {
   const { heads, next } = (s.crowd ??= {
     heads: new Int16Array(columns * 17),
-    next: new Int16Array(SWARM_CAP),
+    next: new Int16Array(MAX_CROWD),
   });
   heads.fill(-1);
   for (let i = 0; i < s.enemies.length; i++) {

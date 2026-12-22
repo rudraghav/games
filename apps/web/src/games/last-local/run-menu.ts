@@ -21,7 +21,7 @@ function report(s: SimState) {
   ];
   return `<div class="ll-stats">${rows.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`;
 }
-export function runMenu(s: SimState, sound: string, objectives = '') {
+export function runMenu(s: SimState, sound: string, objectives = '', record = '') {
   const a = s.map,
     d = decision(s);
   const field = a.id === 'field';
@@ -72,6 +72,7 @@ export function runMenu(s: SimState, sound: string, objectives = '') {
     return `<div class="ll-panel ll-milestone">${location}
     <h2 id="ll-heading">${won ? (s.tour?.stage === tourStops ? 'Tour complete' : 'Extracted') : 'Run over'}</h2>
     ${report(s)}
+    ${field && record ? '<p class="ll-personal-best">' + record + '</p>' : ''}
     ${slot ? `<div class="ll-loadout">${gunArt(slot.gun, slot.upgraded)}<div><small>${slot.upgraded ? 'Forged' : slot.gun.family}</small><strong>${slot.upgraded ? slot.gun.evo : slot.gun.name}</strong></div></div>` : ''}
     <p>${field ? s.run.hits + ' hits' : `${s.run.bosses} bosses defeated · ${s.run.elites ?? 0} elites · ${s.run.hits} hits · ${s.run.forged} forged`}${s.run.quickLoads ? ' · ' + s.run.quickLoads + (s.run.quickLoads === 1 ? ' quick reload' : ' quick reloads') : ''}</p>
     ${objectives}
@@ -92,6 +93,7 @@ export function runMenu(s: SimState, sound: string, objectives = '') {
           ' for 200 scrap. Survive six seconds and collect it.';
   return `<div class="ll-panel ll-paused">${location}<h2 id="ll-heading">Paused</h2>
    ${report(s)}
+   ${field && record ? '<p class="ll-personal-best">' + record + '</p>' : ''}
    <div class="ll-layout">${radar(a, s)}
     ${field ? '<div><p><b>Open ground</b></p><p>Run over ammo. Tap Take or press E to trade your gun. Your backup pistol always has reserve rounds.</p></div>' : `<div>${s.siege && !s.intermission ? '<p><b>' + formation(s).name + '</b> · ' + formation(s).hint + '</p>' : ''}<p><b>${a.eventName}${eventClock(s)}</b> · ${a.eventHint}</p><p>${advice}</p><p><b>${eliteFor(a).name}</b> · ${eliteFor(a).hint}</p><p><b>${powerFor(a).name}</b> · ${cost(s.swarm)} kills · F or tap. ${powerFor(a).hint}</p>${mods ? `<p class="ll-owned">${mods}</p>` : ''}</div>`}</div>
     ${objectives}

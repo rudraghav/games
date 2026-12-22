@@ -1,4 +1,4 @@
-import { cue, random, type SimState } from './sim-model';
+import { cue, random, type Mob, type SimState } from './sim-model';
 import { drop } from './sim-market';
 import type { EnemyKind, Point } from './types';
 
@@ -56,7 +56,7 @@ export function fieldReinforcements(
   s.untilSpawn = Math.max(0.34, 0.65 - 0.03 * s.wave);
 }
 
-export function fieldLoot(s: SimState, at: Point) {
+export function fieldLoot(s: SimState, at: Mob) {
   cue(s, 'kill', at);
   const gun = s.kills % (s.swarm ? 19 : 7) === 0;
   if (!gun && s.kills % (s.swarm ? 8 : 4)) return;

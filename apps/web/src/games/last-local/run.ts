@@ -119,7 +119,10 @@ export function playfield(
         (100 * (foe.hp + (twin ? twin.hp : 0))) / (foe.maxHp + (twin ? twin.maxHp : 0)) + '%';
       bossMeter.style.backgroundColor = data.color;
     }
-    streak.hidden = s.run.streak < 3 || s.time - s.run.lastKillAt > 2;
+    streak.hidden =
+      (s.map.id === 'field' && s.run.streak === s.kills) ||
+      s.run.streak < 3 ||
+      s.time - s.run.lastKillAt > 2;
     if (!streak.hidden) show(streak, s.run.streak + ' streak');
     if (!special.hidden) {
       const n = charge(s),
@@ -151,7 +154,14 @@ export function playfield(
     const lifeBar = (p.hp / p.maxHp) * 100 + '%';
     if (health.style.width !== lifeBar) health.style.width = lifeBar;
     show(cash, String(p.scrap));
-    show(perk, p.perk ? s.map.perk : '');
+    show(
+      perk,
+      s.map.id === 'field'
+        ? s.kills + (s.kills === 1 ? ' kill' : ' kills')
+        : p.perk
+          ? s.map.perk
+          : '',
+    );
     const arriving = s.tour && s.wave === (s.tour.stage - 1) * 5 && s.intermission > 0;
     show(wave, 'Round ' + (arriving ? s.wave + 1 : s.wave));
     show(
@@ -175,6 +185,13 @@ export function playfield(
       weapon.innerHTML = gunArt(g.gun, g.upgraded);
     }
     show(ammo, g.ammo + ' / ' + (g === p.backup ? '∞' : g.reserve));
+    const lowAmmo =
+      s.map.id === 'field' &&
+      g === p.primary &&
+      g.reserve === 0 &&
+      g.ammo <= Math.ceil(g.gun.mag * 0.35);
+    if (reloadButton.hasAttribute('data-low') !== lowAmmo)
+      reloadButton.toggleAttribute('data-low', lowAmmo);
     const quick = p.reload > 0 && reloadMeter(s).ready;
     if (reloadButton.hasAttribute('data-quick') !== quick)
       reloadButton.toggleAttribute('data-quick', quick);
@@ -186,9 +203,11 @@ export function playfield(
           : 'R · Now'
         : p.reload
           ? 'Reloading…'
-          : g.upgraded
-            ? g.gun.evo
-            : g.gun.name,
+          : lowAmmo
+            ? 'Last rounds'
+            : g.upgraded
+              ? g.gun.evo
+              : g.gun.name,
     );
     const offer = action(s);
     use.hidden = !offer;
@@ -228,22 +247,29 @@ export function playfield(
     show(
       foot,
       forge ||
-        (s.map.id !== 'field' &&
-        s.siege &&
-        (s.wave > 1 || s.time >= 7) &&
+        (s.map.overhead &&
         !s.intermission &&
-        s.remaining > 0 &&
-        s.time < tacticalUntil
-          ? formation(s).hint
-          : s.doors && s.time >= 2.5 && s.time < 6.5 && s.wave === 1
-            ? 'Clear a door · Stand beside it to repair'
-            : s.time < 7 && s.wave === 1
-              ? touch
-                ? s.run.volleys
-                  ? ''
-                  : 'Drag to aim · Hold to fire'
-                : 'WASD move · Hold click to fire · Shift dodge · E use'
-              : ''),
+        s.time < tacticalUntil &&
+        (s.wave === 2 || s.wave === 3)
+          ? s.wave === 2
+            ? 'Sidestep the dashed rush'
+            : 'Flank blue plates or use piercing rounds'
+          : s.map.id !== 'field' &&
+              s.siege &&
+              (s.wave > 1 || s.time >= 7) &&
+              !s.intermission &&
+              s.remaining > 0 &&
+              s.time < tacticalUntil
+            ? formation(s).hint
+            : s.doors && s.time >= 2.5 && s.time < 6.5 && s.wave === 1
+              ? 'Clear a door · Stand beside it to repair'
+              : s.time < 7 && s.wave === 1
+                ? touch
+                  ? s.run.volleys
+                    ? ''
+                    : 'Drag to aim · Hold to fire'
+                  : 'WASD move · Hold click to fire · Shift dodge · E use'
+                : ''),
     );
     if (s.time >= alertUntil) show(msg, '');
   }
@@ -309,7 +335,7 @@ export function playfield(
       step(s, input, 1 / 60);
       carry -= 1 / 60;
       for (const cue of s.cues) {
-        if (s.siege && cue.type === 'wave') tacticalUntil = s.time + 4;
+        if (cue.type === 'wave' && (s.siege || s.map.overhead)) tacticalUntil = s.time + 4;
         fx.add(cue, s.time);
         stains.add(cue, s);
         if (cue.text && !['over', 'hurt', 'kill'].includes(cue.type))
@@ -454,7 +480,7 @@ export function playfield(
     bank.configure(a, prefs.arcade, prefs.blood);
     chargeLevel = -1;
     if (!special.hidden) {
-      show(specialName, powerFor(a).name);
+      show(specialName, a.id === 'ward' ? 'Defib' : a.id === 'base' ? 'Breach' : powerFor(a).name);
       special.style.setProperty('--local', powerFor(a).color);
       special.title = powerFor(a).hint;
     }

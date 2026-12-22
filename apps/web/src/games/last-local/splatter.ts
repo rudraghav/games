@@ -33,6 +33,7 @@ type Mark = Point & {
   life: number;
   variant: number;
   fallen: boolean;
+  victim?: Cue['fallen'];
   ink: boolean;
 };
 type Litter = [
@@ -43,6 +44,10 @@ type Litter = [
 
 // The scraps match each district's breakable-looking surfaces, plants and decorations.
 const streets: Record<string, Litter> = {
+  ward: ['paper', '#93c7bd', '#cddacf'],
+  base: ['wire', '#96866b', '#baa168'],
+  farm: ['leaf', '#b58745', '#a89c41'],
+  hollow: ['shard', '#696971', '#aaa9a3'],
   field: ['leaf', '#86894b', '#889e61'],
   wedding: ['petal', '#ffac21', '#ffc254'],
   dubai: ['shard', '#76dde6', '#83b8c9'],
@@ -288,6 +293,7 @@ export function splatter() {
       life: fallen ? (s.map.overhead?29:13) + rand() * 4 : 3.1,
       variant: Math.floor(rand() * forms),
       fallen,
+      victim: f.fallen,
       ink: true,
     });
     for (let j = 0; j < (fallen ? 10 : 4); j++) {
@@ -510,5 +516,5 @@ export function splatter() {
     lastImpact = -Infinity;
     rand = noise(98177);
   }
-  return { add, draw, clear };
+  return { add, draw, clear, marks: () => marks as readonly Mark[] };
 }

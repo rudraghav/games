@@ -24,11 +24,11 @@ const idle = {
 };
 const dt = 1 / 60;
 
-it('adds one overhead-only layout and three contracts without changing shared maps', () => {
+it('keeps Signal Yard first with three contracts without changing shared maps', () => {
   expect(arcadeMaps[0]).toBe(yard);
-  expect(arcadeMaps.slice(2)).toEqual(maps);
+  expect(arcadeMaps.slice(6)).toEqual(maps);
   expect(maps).not.toContain(yard);
-  expect(new Set(arcadeMaps.map((a) => JSON.stringify(a.blocks))).size).toBe(30);
+  expect(new Set(arcadeMaps.map((a) => JSON.stringify(a.blocks))).size).toBe(34);
   const s = createState(yard, guns[0], 42, true);
   expect(startBoard(s).start.goals).toHaveLength(3);
   expect(radar(yard, s)).toContain('Signal Yard floor plan');

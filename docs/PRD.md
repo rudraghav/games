@@ -12,7 +12,7 @@ ready → play → results → rematch/change game. The catalogue now contains 3
 available from All and Solo. Arcade 2D opens with Swarm. Modern 3D opens with
 Classic. Both offer Classic, Swarm and Siege. Each destination except Open Field has a local
 power charged by kills, a soundscape and an environmental event. The
-blood setting is independent of reduced motion. Choose from 28 shared arenas, two Arcade-only arenas (Signal Yard and Open Field) and 80 primary weapons. Open Field is endless, with only gun and ammo drops. On the other maps, move
+blood setting is independent of reduced motion. Choose from 28 shared arenas, six Arcade-only overhead arenas (Signal Yard, Open Field, Ward Nine, Fort Kestrel, Red Harvest and Black Hollow) and 80 primary weapons. Open Field is endless, with only gun and ammo drops. It tracks a local best per pace. All six overhead arenas introduce crawlers, sprinters, frontal armour and flanking groups. In Siege, their simultaneous enemy limit rises to 160 by round eight. On the other maps, move
 and aim independently, dodge and spend scrap on shortcuts, supplies or a
 weapon upgrade. Choose a run upgrade after rounds 2 and 4 of each five-round
 set while choices remain. Clear the boss round to extract or keep fighting. World Tour connects three destinations over 15 rounds, with two boss arrivals per stop in Siege.

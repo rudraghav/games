@@ -1,3 +1,4 @@
+import { recoil } from './combat-motion';
 import { CanvasTexture, Mesh, MeshBasicMaterial, Scene } from 'three';
 import { cap2d, costumes } from './actors-costume';
 import { bossFor, bossPhase } from './bosses';
@@ -290,15 +291,14 @@ export function makeFallback(canvas: HTMLCanvasElement) {
   const c = canvas.getContext('2d', { alpha: false })!;
   const animate = reflectedLights(c, Math.sqrt(1 - tilt * tilt) / tilt);
   let art: ReturnType<typeof backdrop> | undefined;
-  let quality = 1,
-    lastShot = -Infinity;
+  let quality = 1;
   let sky = dark;
   function clear() {
     if (art) {
       for (const image of [art.base, art.barrier]) image.width = image.height = 0;
       art = undefined;
     }
-    lastShot = -Infinity;
+
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, canvas.width, canvas.height);
   }
@@ -343,9 +343,18 @@ export function makeFallback(canvas: HTMLCanvasElement) {
         if (q.x > -margin && q.y > -margin && q.x < v.width + margin && q.y < v.height + margin)
           infected(c, enemy, time, s.map);
       }
-      if (s.time < lastShot) lastShot = -Infinity;
-      if (s.cues.some((cue) => cue.type === 'shot')) lastShot = s.time;
-      hero(c, s.player, time, still ? 0 : Math.max(0, 1 - (s.time - lastShot) / 0.075));
+      const player = s.player;
+      const gun = (player.sidearm || !player.primary ? player.backup : player.primary).gun;
+      hero(
+        c,
+        player,
+        time,
+        recoil(
+          gun,
+          s.time - (player.lastShotAt ?? -Infinity),
+          still || gun.id !== player.lastShotGun,
+        ),
+      );
     },
     clear,
     dispose() {

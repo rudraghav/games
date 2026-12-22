@@ -177,7 +177,9 @@ test('Arcade uses its own renderer, supports three horde sizes and returns to Mo
   await choose(action('pace'), touch);
   await expect(action('pace')).toContainText('Siege');
   await choose(action('maps'), touch);
-  await expect(page.locator('.ll-grid [data-map]')).toHaveCount(30);
+  await expect(page.locator('.ll-grid [data-map]')).toHaveCount(34);
+  await choose(page.locator('[data-view="top"]'), touch);
+  await expect(page.locator('.ll-grid [data-map]:visible')).toHaveCount(6);
   await choose(page.locator('.ll-grid [data-map]').filter({ hasText: 'Open Field' }), touch);
   await expect(action('tour')).toHaveCount(0);
   await expect(action('contracts')).toHaveCount(0);
@@ -190,19 +192,37 @@ test('Arcade uses its own renderer, supports three horde sizes and returns to Mo
   await expect(field).toHaveAttribute('data-renderer', 'arcade');
   await expect(action('special')).toBeHidden();
   await expect(page.locator('.ll-wallet')).toBeHidden();
+  await expect(field.locator('[data-perk]')).toHaveText(/\d+ kills?/);
   await choose(action('pause'), touch);
   await expect(page.getByRole('img', { name: 'Open Field floor plan' })).toBeVisible();
   await choose(action('leave'), touch);
   await choose(action('maps'), touch);
-  await choose(page.locator('.ll-grid [data-map]').filter({hasText:'Signal Yard'}), touch);
-  await choose(action('start'),touch);
-  await expect(field).toHaveAttribute('data-map','yard');
-  await expect(field).toHaveAttribute('data-renderer','arcade');
-  await choose(action('pause'),touch);
-  await expect(page.getByRole('img',{name:'Signal Yard floor plan'})).toBeVisible();
-  await choose(action('leave'),touch);
-  await choose(action('maps'),touch);
-  await choose(page.locator('.ll-grid [data-map]').filter({hasText:'Night Bazaar'}), touch);
+  await choose(page.locator('.ll-grid [data-map]').filter({ hasText: 'Signal Yard' }), touch);
+  await choose(action('start'), touch);
+  await expect(field).toHaveAttribute('data-map', 'yard');
+  await expect(field).toHaveAttribute('data-renderer', 'arcade');
+  await choose(action('pause'), touch);
+  await expect(page.getByRole('img', { name: 'Signal Yard floor plan' })).toBeVisible();
+  await choose(action('leave'), touch);
+  await choose(action('maps'), touch);
+  for (const [name, id, power] of [
+    ['Ward Nine', 'ward', 'Defibrillator'],
+    ['Fort Kestrel', 'base', 'Breach round'],
+    ['Red Harvest', 'farm', 'Reaper'],
+    ['Black Hollow', 'hollow', 'Last rites'],
+  ]) {
+    await choose(page.locator('.ll-grid [data-map]').filter({ hasText: name }), touch);
+    await choose(action('start'), touch);
+    await expect(field).toHaveAttribute('data-map', id);
+    await expect(action('special')).toHaveAttribute('aria-label', new RegExp(power));
+    await choose(action('pause'), touch);
+    await expect(page.getByRole('img', { name: name + ' floor plan' })).toBeVisible();
+    await choose(action('leave'), touch);
+    await choose(action('maps'), touch);
+  }
+  await choose(page.locator('[data-view="shared"]'), touch);
+  await expect(page.locator('.ll-grid [data-map]:visible')).toHaveCount(28);
+  await choose(page.locator('.ll-grid [data-map]').filter({ hasText: 'Night Bazaar' }), touch);
   await choose(action('tour'), touch);
   await expect(action('tour')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.ll-target')).toContainText('Hyderabad → Bangkok → Las Vegas');

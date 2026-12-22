@@ -1,7 +1,9 @@
+import { pointToAmmo } from './field-guide';
 import { drawCache } from './cache-art';
 import type { splatter } from './splatter';
 import { powerTrace } from './special-art';
-import type { Cue, Enemy, Point } from './types';
+import type { Mob } from './sim-model';
+import type { Cue, Point } from './types';
 import type { controls as createControls, Thumb } from './input';
 import { yardRadar } from './yard-radar';
 import { phase, type SimState } from './simulation';
@@ -20,6 +22,7 @@ const ink = '#101218',
 export function effects(canvas: HTMLCanvasElement) {
   const c = canvas.getContext('2d')!;
   const combat = combatVfx(c);
+  const edgeCounts = new Uint8Array(48);
   let quickUntil = 0;
   let defeat: (Point & { text: string; color: string; until: number }) | undefined;
   const coarse = window.matchMedia('(pointer:coarse)');
@@ -45,11 +48,17 @@ export function effects(canvas: HTMLCanvasElement) {
     c.fillStyle = color;
     c.fillText(txt, x, y + 0.4);
   };
-  const telegraph = (v: View, s: SimState, en: Enemy) => {
+  const telegraph = (v: View, s: SimState, en: Mob) => {
     const boss = en.kind === 'boss';
-    const rush = boss ? bossRushing(s.map, en) : en.kind === 'charger';
+    const rush = boss ? bossRushing(s.map, en) : en.kind === 'charger' || en.strain === 'sprinter';
     const angles = boss ? bossWarnings(s.map, en) : [en.angle];
-    const range = rush ? (boss ? BOSS_RUSH_RANGE : 6.5) : BOSS_SHOT_RANGE;
+    const range = rush
+      ? boss
+        ? BOSS_RUSH_RANGE
+        : en.strain === 'sprinter'
+          ? 4.5
+          : 6.5
+      : BOSS_SHOT_RANGE;
     const height = rush ? 0 : 1.04;
     const origin = v.project(en, height);
     const ground = v.project(en);
@@ -203,7 +212,7 @@ export function effects(canvas: HTMLCanvasElement) {
         const { x, y } = v.project(z),
           a = u * z.w,
           b = u * z.h * v.squash;
-        const safe = ['heal', 'haste'].includes(z.kind),
+        const safe = ['heal', 'haste', 'fog'].includes(z.kind),
           warn = condition === 'warn';
         const col = safe ? '#7ae6b2' : warn ? gold : '#ff654c';
         c.fillStyle = col + (warn ? '14' : safe && arcade ? '15' : '34');
@@ -311,17 +320,38 @@ export function effects(canvas: HTMLCanvasElement) {
         h <= 660 &&
         !s.enemies.some((e) => e.kind === 'boss');
       const hiddenBosses: Point[] = [];
+      const clusters = m.overhead && !showRadar && s.enemies.length > 18;
+      if (clusters) edgeCounts.fill(0);
       for (const en of s.enemies) {
         const point = v.project(en, 1.32);
         const { x, y } = point;
         if (en.elite || (en.ralliedUntil && en.ralliedUntil > s.time)) drawElite(c, v, en);
-        else if (en.windup > 0) telegraph(v, s, en);
+        if (en.windup > 0 && !en.elite) telegraph(v, s, en);
+        if (en.plate && x > -20 && y > -20 && x < w + 20 && y < h + 20) {
+          const r = en.radius * u * 1.38;
+          c.beginPath();
+          c.arc(x, y, r, en.angle - Math.PI / 3, en.angle + Math.PI / 3);
+          c.strokeStyle = '#0b1824';
+          c.lineWidth = 4;
+          c.stroke();
+          c.strokeStyle = en.hit > 0 && !still ? '#ffdc92' : '#91d2f6';
+          c.lineWidth = 2;
+          c.stroke();
+        }
         if (en.kind === 'boss') {
           if (x < 12 || y < 12 || x > w - 12 || y > h - 12) hiddenBosses.push(point);
           continue;
         }
         if (x < 0 || y < 0 || x > w || y > h) {
           if (showRadar) continue;
+          if (clusters) {
+            // Aggregate off-screen packs by bearing. A thick stripe means
+            // several threats, avoiding a wall of dots at the screen edges.
+            const side = x < 0 ? 0 : x > w ? 1 : y < 0 ? 2 : 3;
+            const t = side < 2 ? y / h : x / w;
+            edgeCounts[12 * side + clamp(Math.floor(t * 12), 0, 11)]++;
+            continue;
+          }
           c.fillStyle = '#e37764c9';
           circle(clamp(x, 8, w - 8), clamp(y, 8, h - 8), 3.5);
           c.fill();
@@ -334,7 +364,20 @@ export function effects(canvas: HTMLCanvasElement) {
           c.fillRect(x - bw / 2, y0, (bw * en.hp) / en.maxHp, 3);
         }
       }
+      if (clusters) {
+        for (let i = 0; i < edgeCounts.length; i++) {
+          const count = edgeCounts[i];
+          if (!count) continue;
+          const side = Math.floor(i / 12),
+            fraction = ((i % 12) + 0.5) / 12;
+          const size = Math.min(20, 3 + count * 2);
+          c.fillStyle = count >= 4 ? '#ff805d' : '#ef816bb0';
+          if (side < 2) c.fillRect(side ? w - 5 : 2, h * fraction - size / 2, 3, size);
+          else c.fillRect(w * fraction - size / 2, side === 3 ? h - 5 : 2, size, 3);
+        }
+      }
       combat.draw(v, s, still, right ? undefined : cursor);
+      if (m.id === 'field') pointToAmmo(c, v, s);
       if (defeat && defeat.until > s.time) {
         const at = v.project(defeat, 1.8);
         pill(
@@ -347,7 +390,26 @@ export function effects(canvas: HTMLCanvasElement) {
       for (const boss of hiddenBosses) bossPointer(v, hero, boss, touch);
       const marker = v.project(p, arcade ? 2.25 : 1.9);
       if (s.map.overhead) marker.y -= u * 0.8;
-      if (!s.map.overhead) {
+      if (s.map.overhead) {
+        // Two broken arcs protect the operator's silhouette against gore and
+        // muzzle flashes. The gap faces the aim vector even when backpedalling.
+        c.save();
+        c.translate(hero.x, hero.y);
+        c.rotate(p.angle);
+        const radius = Math.max(14, u * 0.71);
+        c.beginPath();
+        for (const side of [-1, 1]) {
+          c.moveTo(Math.cos(0.59) * radius, side * Math.sin(0.59) * radius);
+          c.arc(0, 0, radius, 0.59 * side, 2.51 * side, side < 0);
+        }
+        c.strokeStyle = '#070d15cc';
+        c.lineWidth = 3.6;
+        c.stroke();
+        c.strokeStyle = p.hp <= 25 ? '#ff8263' : '#ffde8b';
+        c.lineWidth = 1.45;
+        c.stroke();
+        c.restore();
+      } else {
         c.fillStyle = ink;
         c.beginPath();
         c.moveTo(marker.x - 8, marker.y - 12);

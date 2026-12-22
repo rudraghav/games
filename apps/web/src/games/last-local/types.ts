@@ -1,3 +1,5 @@
+import type { Mob } from './sim-model';
+
 // All positions on the ground use x -> world X, y -> world Z. Rects are centred.
 // Time is measured in seconds and headings in radians from +X towards +Z.
 export type Point = { x: number; y: number };
@@ -85,6 +87,8 @@ export type Enemy = Body & {
 };
 export type Slot = { gun: Gun; upgraded: boolean; ammo: number; reserve: number };
 export type Player = Body & {
+  lastShotAt?: number;
+  lastShotGun?: string;
   dashTime: number;
   dashPeriod: number;
   dashCooldown: number;
@@ -115,6 +119,7 @@ export type Shot = Point & {
 };
 export type EliteKind = 'mortar' | 'guard' | 'caller';
 export type Cue = Point & {
+  fallen?: Pick<Mob, 'angle' | 'radius' | 'kind' | 'id' | 'strain' | 'plate' | 'impactAngle'>;
   signal?: EliteKind | 'contract' | 'quick';
   type:
     | 'dash'
