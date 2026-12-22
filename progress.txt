@@ -1,3 +1,7 @@
+## 22 December 2026 · Last Local V9 live
+
+Pushed 12c4aa0 to main, deployed once to production and live-verified both overhead maps, the armory and Modern. See [release checks and limits](docs/evidence/lastlocal9-2026-12-22/README.md). No changes to lounge or database. Removed the verified disposable upload clone under .vercel/llship/provider/work-lastlocal9 (393,600 KiB allocated). Kept the release receipts, local source branches, portable build and screenshots. The release notes remain on a local evidence branch.
+
 ## 22 December 2026 · Last Local arsenal
 
 V9 starts from the V8 mobile build. Add four families, preserving the sixty existing weapon IDs, starter and infinite backup. Give each category a recognisable shape and real handling differences. Keep the armory and pickups readable in both orientations and editions. Verify combat, art and selection across 80 guns and check an offline build. Temporary V9 test pages and logs go under .vercel/llship/qa. Keep releases/Last-Local-V9.html and the isolated branch. No lounge or production changes.
