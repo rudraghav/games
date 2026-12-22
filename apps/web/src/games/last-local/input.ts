@@ -17,6 +17,7 @@ export function controls(surface: HTMLElement, pause: () => void) {
   let recentLift: (Point & { at: number }) | undefined;
   let lastMove: Point | undefined;
   let dashDirection: Point | undefined;
+  let touch: boolean | undefined;
   let dir = { x: 1, y: 0 };
   const keys = new Set<string>(),
     actions = new Set<Action>();
@@ -58,6 +59,7 @@ export function controls(surface: HTMLElement, pause: () => void) {
   surface.addEventListener(
     'pointerdown',
     (e) => {
+      touch = e.pointerType !== 'mouse';
       if (e.target !== surface) return;
       e.preventDefault();
       surface.setPointerCapture(e.pointerId);
@@ -127,6 +129,7 @@ export function controls(surface: HTMLElement, pause: () => void) {
       if (!/^(Arrow(Up|Down|Left|Right)|Key[WASDQERF]|Shift(Left|Right)|Space)$/.test(e.code))
         return;
       e.preventDefault();
+      if (!left && !right) touch = false;
       keys.add(e.code);
       if (!e.repeat) {
         if (e.code === 'Space') pendingSpace = true;
@@ -156,6 +159,10 @@ export function controls(surface: HTMLElement, pause: () => void) {
       reset();
     },
     sticks: () => ({ left, right, cursor }),
+    onTouch: (fallback: boolean) => Boolean(left || right || (touch ?? fallback)),
+    faceForward: () => {
+      dir = { x: 1, y: 0 };
+    },
     sample(origin: Point, squash: number): Input {
       const key = (name: string, arrow: string) =>
         Number(keys.has('Key' + name) || keys.has('Arrow' + arrow));

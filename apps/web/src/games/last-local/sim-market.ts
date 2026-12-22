@@ -56,7 +56,7 @@ type Action = {
 const empty = (slot: Slot) => slot.ammo === 0 && slot.reserve === 0;
 const gunName = (slot: Slot) => (slot.upgraded ? slot.gun.evo : slot.gun.name);
 
-function action(s: SimState): Action | undefined {
+export function action(s: SimState): Action | undefined {
   const p = s.player,
     m = s.map;
   if (distance(p, m.press) <= 1.6 && p.primary && !p.primary.upgraded) {

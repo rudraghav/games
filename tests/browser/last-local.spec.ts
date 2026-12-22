@@ -92,6 +92,22 @@ test('Last Local lets a guest choose the final map and gun, fight, pause and lea
   const gun = page.locator('[data-gun-index="59"]:visible');
   await expect(gun).toContainText('Fireflies');
   await choose(gun, touch);
+  const preview = page.getByRole('button', { name: 'Forged', exact: true });
+  await choose(preview, touch);
+  await expect(preview).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.ll-vs')).toContainText('Fireflies');
+  await expect(action('equip')).toBeInViewport({ ratio: 0.98 });
+  if (touch) {
+    await choose(action('rack'), true);
+    await expect(gun).toBeInViewport();
+    await choose(gun, true);
+    await choose(page.getByRole('button', { name: 'Next weapon' }), true);
+    await expect(page.locator('.ll-file h3')).toHaveText('First Light');
+    await choose(page.getByRole('button', { name: 'Previous weapon' }), true);
+    await page.setViewportSize({ width: 568, height: 320 });
+    await expect(gun).toBeInViewport();
+    await expect(action('equip')).toBeInViewport({ ratio: 0.98 });
+  }
   await choose(action('equip'), touch);
   await expect(action('start')).toBeVisible();
   expect(
@@ -141,7 +157,7 @@ test('Arcade uses its own renderer, supports three horde sizes and returns to Mo
   await expect(blood).toBeChecked();
   await choose(blood, touch);
   await expect(blood).not.toBeChecked();
-  await choose(action('close'), touch);
+  await choose(page.getByRole('button', { name: 'Done', exact: true }), touch);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
   ).toBeLessThanOrEqual(1);

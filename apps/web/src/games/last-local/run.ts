@@ -13,7 +13,8 @@ import icons from './icons.json';
 import { makeWorld, View, tilt } from './world';
 import { makeFallback } from './fallback';
 import { effects } from './hud';
-import { createState, step, prompt, type SimState } from './simulation';
+import { action } from './sim-market';
+import { createState, step, type SimState } from './simulation';
 import { controls } from './input';
 import { grade, type Treatment } from './direction';
 import type { Arena, Gun } from './types';
@@ -95,6 +96,7 @@ export function playfield(
     slow = 0,
     frames = 0,
     gunKey = '',
+    offerKey = '',
     simple = false,
     alive = true;
   let s: SimState;
@@ -103,6 +105,7 @@ export function playfield(
     if (node.textContent !== t) node.textContent = t;
   };
   function hud() {
+    const touch = controller.onTouch(coarse.matches);
     const p = s.player,
       g = held(s);
     show(hp, String(Math.ceil(p.hp)));
@@ -133,19 +136,13 @@ export function playfield(
     }
     show(
       specialCount,
-      armed
-        ? coarse.matches
-          ? 'Tap to use'
-          : 'F · Ready'
-        : n === max
-          ? 'Cooling'
-          : n + ' / ' + max,
+      armed ? (touch ? 'Tap to use' : 'F · Ready') : n === max ? 'Cooling' : n + ' / ' + max,
     );
     const cooldown = p.dashCooldown;
     const disabled = cooldown > pressWindow ? 'true' : 'false';
     if (dash.getAttribute('aria-disabled') !== disabled)
       dash.setAttribute('aria-disabled', disabled);
-    show(dashLabel, cooldown > 0 ? cooldown.toFixed(1) + 's' : coarse.matches ? 'Dodge' : 'Shift');
+    show(dashLabel, cooldown > 0 ? cooldown.toFixed(1) + 's' : touch ? 'Dodge' : 'Shift');
     const chargeBar = Math.floor(100 * (1 - cooldown / p.dashPeriod)) + '%';
     if (dash.style.getPropertyValue('--ready') !== chargeBar)
       dash.style.setProperty('--ready', chargeBar);
@@ -180,7 +177,7 @@ export function playfield(
     show(
       title,
       quick
-        ? coarse.matches
+        ? touch
           ? 'Tap now'
           : 'R · Now'
         : p.reload
@@ -189,9 +186,36 @@ export function playfield(
             ? g.gun.evo
             : g.gun.name,
     );
-    const hint = prompt(s);
-    use.hidden = !hint;
-    if (hint) show(use, (coarse.matches ? '' : 'E   ') + hint);
+    const offer = action(s);
+    use.hidden = !offer;
+    if (offer) {
+      const item = offer.item;
+      const saved = item && s.gunBag[item.id];
+      const offerId = offer.kind + offer.text + offer.price + String(touch);
+      if (offerKey !== offerId) {
+        offerKey = offerId;
+        const key = touch ? '' : '<kbd>E</kbd>';
+        const gun = item?.gun;
+        use.toggleAttribute('data-weapon', !!gun);
+        if (gun) {
+          const count = saved ? saved.ammo + '/' + saved.reserve : gun.mag + '/' + gun.reserve;
+          const meta = saved?.upgraded ? 'Forged' : gun.family;
+          const label = saved?.upgraded ? gun.evo : gun.name;
+          use.innerHTML =
+            key +
+            gunArt(gun, !!saved?.upgraded) +
+            '<span>Take ' +
+            label +
+            '<small>' +
+            meta +
+            ' · ' +
+            (count === '0/0' ? 'Empty' : count) +
+            '</small></span>';
+        } else
+          use.innerHTML =
+            key + '<span>' + offer.text + (offer.price ? ' · ' + offer.price : '') + '</span>';
+      }
+    }
     const forge = s.forging
       ? s.forgeTime
         ? 'Forge • ' + Math.ceil(s.forgeTime) + 's'
@@ -207,9 +231,11 @@ export function playfield(
         s.time < tacticalUntil
           ? formation(s).hint
           : s.time < 7 && s.wave === 1
-            ? coarse.matches
-              ? 'Left to move · Right to fire · Tap dodge'
-              : 'WASD to move · Mouse to aim & fire · Shift to dodge · E to use'
+            ? touch
+              ? s.run.volleys
+                ? ''
+                : 'Drag to aim · Hold to fire'
+              : 'WASD move · Hold click to fire · Shift dodge · E use'
             : ''),
     );
     if (s.time >= alertUntil) show(msg, '');
@@ -220,7 +246,9 @@ export function playfield(
   }
   let width = 0,
     height = 0,
-    stickFloor = 135;
+    stickFloor = 135,
+    stickLeft = 79,
+    stickRight = 79;
   function resize() {
     if (!width || !height) {
       width = root.clientWidth || innerWidth;
@@ -228,6 +256,8 @@ export function playfield(
       // Only measure on layout changes. Bottom insets can put the old stick centre
       // inside the power button, so leave room for the full 45px stick radius.
       stickFloor = height - Math.min(special.offsetTop, dash.offsetTop) + 53;
+      stickLeft = Math.max(79, special.offsetLeft + 54);
+      stickRight = Math.max(79, width - dash.offsetLeft - dash.offsetWidth + 54);
     }
     view.follow(s.player, width, height);
   }
@@ -244,6 +274,8 @@ export function playfield(
       pixel,
       prefs.blood,
       stickFloor,
+      stickLeft,
+      stickRight,
     );
     hud();
   }
@@ -369,41 +401,39 @@ export function playfield(
   window.addEventListener(
     'resize',
     () => {
+      // Mobile browser chrome changes height during a swipe. Keep held sticks alive.
+      // An actual change between portrait and landscape suspends before reflow.
+      if (width && height && width > height !== root.clientWidth > root.clientHeight) suspend();
       width = height = 0;
-      controller.reset();
-      buffer.reset();
       if (s && !active && !root.hidden) draw();
     },
     opts,
   );
   window.screen.orientation?.addEventListener('change', suspend, opts);
-  // Count the press, not the end of a tap. A fast reload can have a short
-  // window on touch. Keyboard and assistive clicks have detail zero.
-  reloadButton.addEventListener(
-    'pointerdown',
-    (e) => {
-      if (active && e.button === 0) controller.action('reload');
-    },
-    opts,
-  );
-  root.addEventListener(
-    'click',
-    (e) => {
-      const name = (e.target as HTMLElement).closest('button')?.dataset.action;
-      if (name === 'pause') suspend();
-      else if (
-        (name === 'reload' && e.detail === 0) ||
-        name === 'interact' ||
-        name === 'swap' ||
-        (name === 'special' && ready(s)) ||
-        (name === 'dash' && s.player.dashCooldown <= pressWindow)
-      )
-        controller.action(name);
-    },
-    opts,
-  );
+  // Secondary touches may never emit a click. React on contact and reserve
+  // click with detail zero for assistive activation and keyboard navigation.
+  function press(e: PointerEvent | MouseEvent) {
+    if (!active || e.button !== 0) return;
+    const name = (e.target as Element).closest('button')?.dataset.action;
+    if (name === 'pause') {
+      if (e.type === 'click') suspend();
+      return;
+    }
+    if (e.type === 'click' && e.detail !== 0) return;
+    if (
+      name === 'reload' ||
+      name === 'swap' ||
+      (name === 'interact' && !use.hidden) ||
+      (name === 'special' && ready(s)) ||
+      (name === 'dash' && s.player.dashCooldown <= pressWindow)
+    )
+      controller.action(name);
+  }
+  root.addEventListener('pointerdown', press, opts);
+  root.addEventListener('click', press, opts);
   function prepare(a: Arena) {
     width = height = 0;
+    controller.faceForward();
     board = startBoard(s);
     root.dataset.map = a.id;
     root.dataset.stage = String(s.tour?.stage ?? 0);

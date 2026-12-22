@@ -46,9 +46,34 @@ function pad() {
           clientY: y,
         }),
       ),
+    controls: c,
     close: c.destroy,
   };
 }
+it('fires only with right stick deflection and lets the movement thumb keep strafing', () => {
+  const p = pad();
+  expect(p.controls.onTouch(false)).toBe(false);
+  p.send('pointerdown', 80, 120, 2);
+  p.send('pointermove', 40, 120, 2);
+  expect(p.sample()).toMatchObject({ fire: false, mx: -1 });
+  expect(p.controls.onTouch(false)).toBe(true);
+  p.send('pointerdown', 280, 120);
+  p.send('pointermove', 320, 120);
+  for (let i = 0; i < 20; i++) expect(p.sample()).toMatchObject({ fire: true, ax: 1, mx: -1 });
+  p.send('pointermove', 280, 120);
+  expect(p.sample()).toMatchObject({ fire: false, mx: -1 });
+  p.send('pointermove', 280, 80);
+  expect(p.sample()).toMatchObject({ fire: true, ay: -1, mx: -1 });
+  p.send('pointerup', 280, 80);
+  expect(p.sample()).toMatchObject({ fire: false, mx: -1 });
+  p.controls.reset();
+  p.controls.faceForward();
+  expect(p.sample()).toMatchObject({ fire: false, mx: 0, ax: 1, ay: 0 });
+  p.mouse('pointerdown', 210, 50, 0, 1);
+  expect(p.controls.onTouch(true)).toBe(false);
+  p.close();
+});
+
 it('keeps a right-thumb flick between fixed steps while the left thumb holds a strafe', () => {
   const p = pad();
   p.send('pointerdown', 60, 80, 2);

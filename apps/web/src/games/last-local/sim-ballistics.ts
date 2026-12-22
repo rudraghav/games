@@ -1,3 +1,4 @@
+import { shotPower, triggerRate, reloadSeconds } from './weapon-stats';
 import { hitCache } from './cache';
 import type { Body, Effect, Input, Point } from './types';
 import { elites } from './elites';
@@ -10,10 +11,8 @@ const has = (b: Bullet, e: Effect) => b.effect === e || b.extra === e;
 export function reloadDuration(s: SimState) {
   const slot = held(s);
   return (
-    slot.gun.reload *
-    (s.swarm ? 0.7 : 1) *
+    reloadSeconds(slot.gun, s.swarm, slot.upgraded) *
     (perk(s, 'reload') ? 0.68 : 1) *
-    (slot.upgraded ? 0.82 : 1) *
     (s.run.mods.includes('reload') ? 0.76 : 1)
   );
 }
@@ -76,10 +75,7 @@ export function shoot(s: SimState, input: Input, dt: number, haste: boolean) {
   const burst = g.effect === 'burst' || fx === 'burst';
   const cadence =
     1 /
-    (g.rate *
-      (s.swarm ? 1.18 : 1) *
-      (haste ? 1.25 : 1) *
-      (s.run.mods.includes('cadence') ? 1.18 : 1));
+    (triggerRate(g, s.swarm) * (haste ? 1.25 : 1) * (s.run.mods.includes('cadence') ? 1.18 : 1));
   p.cooldown += cadence;
   s.run.volleys++;
   slot.ammo--;
@@ -104,11 +100,8 @@ export function shoot(s: SimState, input: Input, dt: number, haste: boolean) {
         effect: g.effect,
         extra: fx,
         damage:
-          g.damage *
-          (s.swarm ? 1.24 : 1) *
-          (slot.upgraded ? 1.38 : 1) *
+          shotPower(g, s.swarm, slot.upgraded, burst) *
           (perk(s, 'damage') ? 1.25 : 1) *
-          (burst ? 0.52 : 1) *
           (s.run.mods.includes('overdrive') && p.hp <= p.maxHp * 0.5 ? 1.4 : 1),
         hitId: -1,
         range: g.range,

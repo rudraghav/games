@@ -151,6 +151,8 @@ export function effects(canvas: HTMLCanvasElement) {
       arcade = false,
       blood = true,
       stickFloor = 135,
+      stickLeft = 79,
+      stickRight = 79,
     ) {
       const { width: w, height: h, scale: u } = v,
         d = Math.min(devicePixelRatio || 1, 1.5);
@@ -264,10 +266,10 @@ export function effects(canvas: HTMLCanvasElement) {
       label(m.shop, 'Shop', '#7ee7d2', 1.8);
       if (!s.gateOpen) label(m.gate, 'Gate · 50', white, 1.4);
       drawCache(c, v, s, arcade, still);
-      drawLoot(c, v, s, still);
       const hero = v.project(p, 1.04);
       const { left, right, cursor } = controls.sticks();
-      const touch = Boolean(left || right || coarse.matches);
+      const touch = controls.onTouch(coarse.matches);
+      drawLoot(c, v, s, still, arcade, left, right);
       const hiddenBosses: Point[] = [];
       for (const en of s.enemies) {
         const point = v.project(en, 1.32);
@@ -353,7 +355,11 @@ export function effects(canvas: HTMLCanvasElement) {
         else {
           const { progress, start, end, ready, available } = reloadMeter(s);
           const seconds = (Math.ceil(p.reload * 10) / 10).toFixed(1);
-          const label = ready ? (touch ? 'Tap ammo now' : 'Press R now') : 'Reload ' + seconds + 's';
+          const label = ready
+            ? touch
+              ? 'Tap ammo now'
+              : 'Press R now'
+            : 'Reload ' + seconds + 's';
           pill(x, y, label, ready ? green : white);
           const left = x - 50;
           c.fillStyle = ink;
@@ -393,8 +399,12 @@ export function effects(canvas: HTMLCanvasElement) {
         c.stroke();
       };
       if (touch) {
-        stick(left, 79, h - stickFloor, false);
-        stick(right, w - 79, h - stickFloor, true);
+        stick(left, stickLeft, h - stickFloor, false);
+        stick(right, w - stickRight, h - stickFloor, true);
+        if (s.time < 6 && s.wave === 1 && !left && !right && !s.run.volleys) {
+          pill(stickLeft, h - stickFloor - 57, 'Move', white);
+          pill(w - stickRight, h - stickFloor - 57, 'Aim & fire', gold);
+        }
       }
       c.restore();
     },

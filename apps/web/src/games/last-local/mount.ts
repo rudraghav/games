@@ -6,6 +6,7 @@ import { radar } from './radar';
 import { itinerary, newMaps } from './tour';
 import { maps } from './maps';
 import { guns } from './weapons';
+import { inspectRack } from './armory';
 import { gunArt } from './weapon-art';
 import { soundBank } from './audio';
 import { grade, treatments } from './direction';
@@ -23,7 +24,7 @@ type Icon = keyof typeof icons;
 const num = (n: number) => String(n).padStart(2, '0');
 const icon = (action: string, label: string, id: Icon) =>
   `<button class="ll-icon" data-action="${action}" aria-label="${label}" title="${label}">${icons[id]}</button>`;
-const families = Array.from(new Set(guns.map((g) => g.family)));
+
 const styles: Preferences['style'][] = ['auto', 'ember', 'ink', 'rain', 'vhs', 'jade'];
 const filters = {
   auto: 'none',
@@ -65,8 +66,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
   };
   let index = siege ? maps.indexOf(newMaps[0]) : 0,
     equipped = 0,
-    pick = 0,
-    family = 'All',
+    inspector: ReturnType<typeof inspectRack> | undefined,
     sheet: Sheet | undefined,
     paused: SimState | undefined,
     focusTarget: HTMLElement | null = null;
@@ -181,10 +181,10 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       <div class="ll-intel">${icons.Zap}<div><strong>${power.name} · ${cost(prefs.swarm)} kills</strong> <span>${power.hint}</span></div></div>
       <div class="ll-cta">
         <button class="ll-start" data-action="start">${icons.Play} Play solo</button>
-        <button class="ll-gear" data-action="armory" aria-label="Armory, ${g.name} equipped">${gunArt(g)}<span><small>Armory · 60</small><b>${g.name}</b></span>${icons.ChevronRight}</button>
+        <button class="ll-gear" data-action="armory" aria-label="Armory, ${g.name} equipped">${gunArt(g)}<span><small>Armory</small><b>${g.name}</b></span>${icons.ChevronRight}</button>
       </div>
      </div>
-     <button class="ll-grade" data-action="settings">${icons.Aperture}${look.name}</button>
+     <button class="ll-grade" data-action="grade">${icons.Aperture}${look.name}</button>
     </div>
     <footer class="ll-strip">
      <div class="ll-bar"><h2>Destinations <small>${num(index + 1)} / ${maps.length}</small></h2>
@@ -206,25 +206,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     return `<div class="ll-panel-head"><h2 id="ll-heading">${name}</h2>${icon('close', 'Close', 'X')}</div>`;
   }
   function armory() {
-    const g = guns[pick];
-    overlay.innerHTML = `<div class="ll-panel ll-wide">${header('Armory')}
-   <div class="ll-catalog">
-    <div class="ll-browser"><label>Weapon type<select aria-label="Weapon type">${['All', ...families].map((f) => `<option value="${f}" ${family === f ? 'selected' : ''}>${f === 'All' ? 'All 60 guns' : f}</option>`).join('')}</select></label>
-    <div class="ll-list">${guns.map((w, i) => (family === 'All' || w.family === family ? `<button data-gun-index="${i}" aria-pressed="${i === pick}">${gunArt(w)}<b>${w.name}</b></button>` : '')).join('')}</div></div>
-    <article class="ll-spec"><small>${g.family} · ${num(pick + 1)} / 60</small><h3>${g.name}</h3>${gunArt(g)}
-     <p>${g.description}</p>
-     <div class="ll-stats">${[
-       ['Damage', g.damage + (g.pellets > 1 ? ' × ' + g.pellets : '')],
-       ['Rate', g.rate + '/s'],
-       ['Mag', g.mag],
-       ['Reload', g.reload + 's'],
-     ]
-       .map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`)
-       .join('')}</div>
-     <div class="ll-forged">${gunArt(g, true)}<div><small>Forge · 200 scrap</small><strong>${g.evo}</strong></div></div><p>${g.upgrade}</p>
-     <button class="ll-start" data-action="equip">Equip ${g.name} ${icons.MoveRight}</button>
-    </article>
-   </div></div>`;
+    inspector = inspectRack(overlay, equipped, prefs.swarm, icon('close', 'Close', 'X'), pace());
   }
   function settings() {
     overlay.innerHTML = `<div class="ll-panel ll-prefs">${header('Visual settings')}
@@ -243,8 +225,6 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     overlay.hidden = false;
     const a = maps[index];
     if (which === 'armory') {
-      pick = equipped;
-      family = 'All';
       armory();
     }
     if (which === 'settings') settings();
@@ -259,9 +239,18 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       <button class="ll-start" data-action="close">Back to loadout</button></div>`;
     if (which === 'guide')
       overlay.innerHTML = `<div class="ll-panel ll-guide">${header('How to play')}
+    <div class="ll-ways" role="group" aria-label="Controls">
+    <button data-input="touch" aria-pressed="${matchMedia('(pointer:coarse)').matches}">Touch</button>
+    <button data-input="keys" aria-pressed="${!matchMedia('(pointer:coarse)').matches}">Mouse & keys</button></div>
+    <div class="ll-touch-help">
+    <p>Drag anywhere on the left half to move. Move your right thumb a little to aim. Push farther and hold to fire. Return to the centre or lift to stop. You can run one way and shoot the other.</p>
+    <dl><dt>Dodge</dt><dd>Tap Dodge, or lift and quickly retouch the move stick</dd><dt>Pickup</dt><dd>Walk up and tap Take</dd><dt>Swap</dt><dd>Tap the two arrows</dd><dt>Reload</dt><dd>Tap the ammo counter</dd><dt>Local power</dt><dd>Tap the charged power</dd><dt>Pause</dt><dd>Tap the pause icon</dd></dl></div>
+    <div class="ll-keys-help">
+    <p>Aim with the mouse. Hold left click or Space to keep firing. Release to stop.</p>
+    <dl><dt>Move</dt><dd>WASD or arrow keys</dd><dt>Dodge</dt><dd>Shift or right click</dd><dt>Pickup / use</dt><dd>E</dd><dt>Swap</dt><dd>Q</dd><dt>Reload</dt><dd>R</dd><dt>Local power</dt><dd>F</dd><dt>Pause</dt><dd>Esc or P</dd></dl></div>
     <h3>${prefs.arcade ? 'Arcade 2D' : 'Modern 3D'} · ${pace()}</h3>
     <p>${prefs.siege ? 'Siege opens with 144 enemies. Watch for 15 attack formations and a second boss every fifth round.' : prefs.swarm ? 'Swarm sends large packs from the opening seconds. Lethal hits punch through and reloads are faster.' : 'Classic builds from smaller groups, leaving you time to learn the map.'} Change the horde size beside the edition buttons.</p><p>Keep moving and shoot behind you. Choose upgrades after rounds 2 and 4. Every fifth round you can extract. Stay on a single map to fight endlessly.</p><h3>World Tour</h3><p>Turn on World Tour to visit three destinations in 15 rounds. After each boss wave, travel with your gun, scrap and upgrades. Health and ammo refill. Shop perks and local powers change with each map.</p>
-    <dl><dt>Move</dt><dd>WASD, arrows or drag on the left</dd><dt>Aim & fire</dt><dd>Hold click or drag on the right</dd><dt>Local power</dt><dd>F or tap the charged power</dd><dt>Use</dt><dd>E or tap the prompt</dd><dt>Dodge</dt><dd>Shift, right click or tap Dodge</dd><dt>Swap</dt><dd>Q or tap the arrows</dd><dt>Reload</dt><dd>R or tap ammo</dd><dt>Pause</dt><dd>Esc or tap pause</dd></dl>
+
     <h3>${icons.Zap} ${powerFor(a).name}</h3><p>Charge with ${cost(prefs.swarm)} kills. ${powerFor(a).hint} Hold one charge at a time.</p>
     <p>Run over ammo, scrap, shields and health. Use the prompt to pick up guns. Your pistol has unlimited reserves.</p>
     <h3>Quick reload</h3>
@@ -276,9 +265,14 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     <button class="ll-start" data-action="close">Got it</button></div>`;
     if (which === 'pause' && paused)
       overlay.innerHTML = runMenu(paused, audio(), game.objectives());
-    overlay.querySelector('button')?.focus({ preventScroll: true });
+    if (which === 'maps')
+      overlay.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });
+    overlay
+      .querySelector<HTMLElement>(which === 'armory' ? 'select' : 'button')
+      ?.focus({ preventScroll: true });
   }
   function close() {
+    inspector = undefined;
     sheet = undefined;
     overlay.hidden = true;
     overlay.replaceChildren();
@@ -317,12 +311,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     'change',
     (e) => {
       const n = e.target;
-      if (n instanceof HTMLSelectElement) {
-        family = n.value;
-        pick = family === 'All' ? equipped : guns.findIndex((g) => g.family === family);
-        armory();
-        get('select').focus();
-      }
+      if (n instanceof HTMLSelectElement) inspector?.filter();
       if (n instanceof HTMLInputElement) {
         if (n.dataset.opt === 'still') prefs.still = n.checked;
         if (n.dataset.opt === 'assist') prefs.assist = n.checked;
@@ -343,6 +332,11 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         return;
       }
       const d = b.dataset;
+      if (d.input) {
+        for (const input of overlay.querySelectorAll<HTMLElement>('[data-input]'))
+          input.setAttribute('aria-pressed', String(input === b));
+        return;
+      }
       if (d.action === 'tour') {
         prefs.tour = !prefs.tour;
         save();
@@ -378,19 +372,16 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         select(Number(d.map));
         return;
       }
-      if (d.gunIndex !== undefined) {
-        const scroll = get('.ll-list').scrollTop;
-        pick = Number(d.gunIndex);
-        armory();
-        get('.ll-list').scrollTop = scroll;
-        get('[data-gun-index="' + pick + '"]').focus({ preventScroll: true });
+      if (inspector && (d.gunIndex !== undefined || d.preview || d.step || d.action === 'rack')) {
+        inspector.click(b);
         return;
       }
       if (d.style !== undefined) {
         prefs.style = styles.find((x) => x === d.style) ?? 'auto';
         save();
         menu();
-        settings();
+        for (const style of overlay.querySelectorAll<HTMLElement>('[data-style]'))
+          style.setAttribute('aria-pressed', String(style === b));
         get('[data-style="' + prefs.style + '"]').focus({ preventScroll: true });
         return;
       }
@@ -414,10 +405,12 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
           resume();
           break;
         case 'equip':
-          equipped = pick;
+          if (!inspector) return;
+          equipped = inspector.chosen();
           save();
           close();
           menu();
+          get('[data-action=armory]').focus({ preventScroll: true });
           break;
         case 'close':
           close();
@@ -431,6 +424,9 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
           shared?.setSounds(prefs.audio);
           save();
           b.outerHTML = audio();
+          break;
+        case 'grade':
+          open('settings');
           break;
         case 'settings':
         case 'armory':
@@ -462,7 +458,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         if (sheet === 'pause') {
           if (paused?.over) leave();
           else resume();
-        } else close();
+        } else if (!inspector?.back()) close();
         e.preventDefault();
       } else if (!sheet && !home.hidden && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
         e.preventDefault();
@@ -472,7 +468,14 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     { ...opts, capture: true },
   );
   menu();
-  window.addEventListener('resize', centerDestination, opts);
+  window.addEventListener(
+    'resize',
+    () => {
+      centerDestination();
+      inspector?.resize();
+    },
+    opts,
+  );
   return () => {
     abort.abort();
     game.destroy();

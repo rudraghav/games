@@ -18,6 +18,8 @@ Each includes both renderers, all three horde sizes, both routes, the complete a
 
 ## Module boundaries
 
+- `armory.ts` handles the rack, comparisons and standard or forged preview. `weapon-stats.ts` supplies the same base calculations to previews and ballistics. `loot.ts` reuses the weapon art for both editions and clears captions out of the way of threats and active thumbs.
+
 - `elites.ts` promotes walkers without changing wave totals. `elites-art.ts` paints the same tactical markers over both renderers.
 - `contracts.ts` defines the three tasks per arena. `board.ts` pays out newly completed goals once per visit, including simultaneous completions. The bit masks in local storage serve only as souvenir stars. No stored value grants currency.
 

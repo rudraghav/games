@@ -1,3 +1,11 @@
+## 22 December 2026 · Last Local mobile and armory pass
+
+Work from local V7 in the isolated Last Local checkout. Players should be able to view all 60 guns, compare their art and stats, preview a forged upgrade and equip a gun without losing their position, including in short landscape or narrow portrait. Make pickups easy to identify in both editions, keep thumb controls independent and check the reachability of all menus at mobile sizes. No change to lounge, room or account contracts. Use .vercel/llship/qa for disposable local checks and releases for the final portable file. Keep production at V6 during this pass.
+
+V8 is local on last-local-mobile-v8. Portrait now separates the rack and detail view. The 60 standard and forged previews share calculations with combat. Both editions display weapon-specific pickups with captions that yield to threats, and independent touch actions. Added a crowd outline to Arcade. Verified the exported HTML in Chrome on loopback, including the last weapon across a rotation and a Tokyo Swarm start. A separate fixture exercised 16 states at nine sizes with and without simulated insets, including synthetic two-stick fire, dodge and moving pickups. 3,466 control checks passed. No physical device or standalone Playwright suite run.
+
+554 focused tests, three 15-round Siege replays, browser spec type check and 1,633 frontend tests passed. Final build, lint, budgets and tooling passed under verify-e9ca9e3d81e14c0ebfd45d20b44d2dc2 after a rerun for a playbook edit. Kept the local branch, short logs and Last-Local-V8.html (SHA-256 6eb1b615648137fcb41001fabf91c1ab89c62c511fb73705c1eeba3d729f0bd9). Stopped loopback, restored Chrome viewport, removed disposable QA pages, duplicate export, fixture, build cache, generated key and temporary backend link (243,884 KiB). No push or deployment.
+
 ## 22 December 2026 · Last Local V6 live and V7 development
 
 V6 was pushed, deployed and live-verified at 6e1004d. See [the production checks](docs/evidence/lastlocal6-2026-12-22/README.md).

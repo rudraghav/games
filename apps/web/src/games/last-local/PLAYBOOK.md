@@ -32,6 +32,14 @@ The speaker button toggles sound. Use settings to turn blood splashes and
 stains off independently of aim assist and motion. Each map has its own
 background loop. Ambience and combat pause when the game loses focus.
 
+## Choose a gun
+
+Open **Armory** below Play solo. Filter by family, then tap a gun. On a narrow phone the details fill the screen. Use the arrows to compare neighbouring guns or tap **Armory** to go back to your place. On wider screens the rack stays beside the preview.
+
+**Standard** compares a gun with your starter. **Forged** compares it with its own base model. The numbers reflect the selected horde size. Volley assumes every pellet and round connects, before perks or secondary effects. A shorter reload is better. Equip always selects the standard gun. To get its upgrade, spend 200 scrap at the forge during play and return six seconds later.
+
+Watch for a weapon above a blue ring. Its name appears when there is space clear of enemies and incoming fire. Get close to see the ammunition and tap **Take** or press **E**. Walking over a gun leaves your current weapon in hand.
+
 ## Reload under pressure
 
 Press **R** or tap the ammo counter to reload. An empty magazine starts automatically. Press once more while the moving line is in the green strip to finish early. The counter lights up and the prompt changes during that interval. A miss takes the usual time. The gun only uses ammunition you already have.
@@ -103,10 +111,10 @@ The second arrives even if the first is still alive.
 
 ## Two thumbs, two jobs
 
-| Action | Phone in landscape | Keyboard and mouse |
+| Action | Phone in either orientation | Keyboard and mouse |
 | --- | --- | --- |
 | Move | Drag on the left half. | WASD or arrow keys |
-| Aim and fire | Drag a little on the right to aim. Push farther to fire. Lift to stop. | Aim with the mouse. Hold left click or Space to fire. |
+| Aim and fire | Drag a little on the right to aim. Push farther to fire. Release or centre the stick to stop. | Aim with the mouse. Hold left click or Space to fire. |
 | Dodge | Tap Dodge, or lift and quickly press the movement stick again. | Shift or right-click, even while firing |
 | Use your local power | Tap the charged power at lower left. | F |
 | Choose an upgrade | Tap the card. | Click a card or press its number. |

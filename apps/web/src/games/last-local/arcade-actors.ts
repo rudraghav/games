@@ -294,7 +294,8 @@ const byDepth = (a: Visible, b: Visible) => a.p.y - b.p.y;
 
 export function arcadeActors() {
   const bank = sheet(),
-    paint = bank.stamps(amber);
+    paint = bank.stamps(amber),
+    edge = bank.stamps(Object.fromEntries(Object.keys(amber).map((key) => [key, '#ffe6a0'])));
   const visible: Visible[] = [];
   let lastShot = -Infinity;
   function drawMob(
@@ -353,7 +354,7 @@ export function arcadeActors() {
     bank.draw(c, idx, p.x, p.y, u * scale[e.kind]);
   }
 
-  function operator(c: Canvas, v: View, s: SimState, still: boolean) {
+  function operator(c: Canvas, v: View, s: SimState, still: boolean, crowded: boolean) {
     const p = s.player;
     const { gun, upgraded } = held(s);
     if (lastShot > s.time) lastShot = -Infinity;
@@ -402,6 +403,42 @@ export function arcadeActors() {
       }
       c.restore();
     };
+    // Keep the player's silhouette legible when surrounded. Cache each rim like
+    // the underlying pose so even a full horde needs only two extra blits.
+    const torso = (stamp: Stamp, x: number, y: number) => {
+      stamp('sleeve', x + 7, y - 18);
+      stamp(up ? 'pack' : 'jacket', x, y - 19);
+      stamp('sleeve', x - 7, y - 18);
+      if (turn === 'profile') stamp('arm', x - 2, y - 14);
+      stamp(turn, x + (turn === 'profile' ? 2 : 0), y - 30);
+    };
+    const bodyY = foot.y + u * (stride ? 1 : 0);
+    if (crowded) {
+      const rim = bank.get('rim' + turn + sign, () => {
+        bank.c.scale(sign, 1);
+        for (const [x, y] of [
+          [-2, 0],
+          [2, 0],
+          [0, -2],
+          [0, 2],
+          [-1, -1],
+          [1, -1],
+          [-1, 1],
+          [1, 1],
+        ])
+          torso(edge, x, y);
+      });
+      const bootsRim = bank.get('rimLegs' + walk + ':' + stride, () => {
+        const border: Stamp = (part, x, y) => {
+          edge(part, x - 1, y);
+          edge(part, x + 1, y);
+          edge(part, x, y + 1);
+        };
+        boots(border, Math.cos(walk), Math.sin(walk), stride);
+      });
+      bank.draw(c, bootsRim, foot.x, foot.y, u);
+      bank.draw(c, rim, foot.x, bodyY, u);
+    }
     if (up) fire();
     const legs = bank.get('legs' + walk + ':' + stride, () =>
       boots(paint, Math.cos(walk), Math.sin(walk), stride),
@@ -410,14 +447,10 @@ export function arcadeActors() {
     const hurt = p.hit > 0 && !still;
     const body = bank.get(turn + sign + hurt, () => {
       bank.c.scale(sign, 1);
-      paint('sleeve', 7, -18);
-      paint(up ? 'pack' : 'jacket', 0, -19);
-      paint('sleeve', -7, -18);
-      if (turn === 'profile') paint('arm', -2, -14);
-      paint(turn, turn === 'profile' ? 2 : 0, -30);
+      torso(paint, 0, 0);
       if (hurt) bank.wash('#ff795b7c');
     });
-    bank.draw(c, body, foot.x, foot.y + u * (stride ? 1 : 0), u);
+    bank.draw(c, body, foot.x, bodyY, u);
     if (!up) fire();
   }
   return {
@@ -425,7 +458,8 @@ export function arcadeActors() {
       const u = v.scale / 25;
       const boss = bossFor(s.map);
       const shadow = bank.get('shadow', () => paint('shadow', 0, -4));
-      let n = 0;
+      let n = 0,
+        close = 0;
       for (const e of s.enemies) {
         const p = v.project(e);
         if (
@@ -435,6 +469,7 @@ export function arcadeActors() {
           p.y > v.height + 3 * v.scale
         )
           continue;
+        if (close < 2 && (e.x - s.player.x) ** 2 + (e.y - s.player.y) ** 2 < 2.4 ** 2) close++;
         const item = visible[n] ?? (visible[n] = { e, p });
         item.e = e;
         item.p = p;
@@ -448,7 +483,7 @@ export function arcadeActors() {
       for (const { e, p } of visible) drawMob(c, e, p, u, s, still, boss);
       const ring = bank.get('ring', () => paint('operatorRing', 0, -6));
       bank.draw(c, ring, hero.x, hero.y, u);
-      operator(c, v, s, still);
+      operator(c, v, s, still, close >= 2);
     },
     dispose() {
       visible.length = 0;

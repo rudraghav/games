@@ -2,6 +2,12 @@
 
 Last Local is an unranked web practice game. A player picks a destination and a primary gun, fights waves of enemies, and risks a six-second stretch with just a pistol to transform that gun. Clear a boss round to extract or stay for another five. Defeat also ends the run. The next run starts with a fresh economy.
 
+## Choosing a weapon
+
+The armory lists all 60 guns across 12 families. A phone in portrait switches between the rack and an individual gun, with previous and next buttons. Wider layouts keep the rack beside the gun. The preview compares standard guns with your equipped starter and forged guns with their own standard version. The horde size changes the displayed volley damage, rate and reload time. A preview never spends scrap or grants an upgrade.
+
+Both editions use the same weapon art on the ground and in the armory. The closest visible gun gets a caption when the view is clear. A separate action prompt takes over in reach. Ammo, health, scrap and shields collect automatically. In Arcade, a warm outline separates the player from a close pack.
+
 ## Arcade and Modern
 
 Both editions share maps, upgrades, extraction and controls. The edition buttons set an initial pace, which the player can change before starting. The new Arcade renderer uses original low-resolution tiles and character sprites with a separate high-resolution interface. Modern uses Three.js and includes animated scenery, local costumes and lighting that responds to map events. Light graphics is the fallback for Modern.

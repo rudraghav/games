@@ -1,9 +1,19 @@
+import type { Thumb } from './input';
+import { clear, clamp } from './sim-geometry';
+import { phase } from './sim-horde';
+import { gunArt } from './weapon-art';
 import type { SimState } from './sim-model';
 import type { Gun, Pickup, Point } from './types';
 import type { View } from './world';
 
 type Pen = CanvasRenderingContext2D;
-const trim = { gun: '#6cf7ff', health: '#82fbaa', ammo: '#ffdf73', shield: '#90ccff', scrap: '#ffd074' };
+const trim = {
+  gun: '#6cf7ff',
+  health: '#82fbaa',
+  ammo: '#ffdf73',
+  shield: '#90ccff',
+  scrap: '#ffd074',
+};
 const deep = '#191d30';
 const white = '#fff9e6';
 
@@ -66,7 +76,8 @@ function badge(c: Pen, shield: boolean) {
 
 // At pickup size the identifying feature needs to read in silhouette.
 const outlines: Record<string, string> = {
-  Rifle: 'M-22 -5H-9L-6 -8H2V-6H10V-4H20V-5H23V0H20V-1H9V1H4L7 7L3 8L0 2H-5L-8 8H-12L-10 1H-15L-22 6Z',
+  Rifle:
+    'M-22 -5H-9L-6 -8H2V-6H10V-4H20V-5H23V0H20V-1H9V1H4L7 7L3 8L0 2H-5L-8 8H-12L-10 1H-15L-22 6Z',
   SMG: 'M-20 -4H-10V-6H-4V-9H2V-6H13V-4H20V0H12V4H8V1H3L2 10H-2V1H-7L-10 7H-14L-12 0H-17V5H-20Z',
   Marksman:
     'M-22 -5H-10V-7H-13V-10H0V-7H-4V-5H8V-4H20V-5H23V0H20V-1H10L8 1H0V5H-4V1H-8L-11 7H-15L-13 1L-22 6Z',
@@ -81,11 +92,11 @@ const outlines: Record<string, string> = {
   Scatter: 'M-22 -3H-12L-8 -6H11L19 -10H23V4H19L11 1H5V4H0V1H-5L-8 7H-13L-12 1L-22 7Z',
 };
 
-function weapon(c: Pen, gun: Gun, forged: boolean) {
+function silhouette(c: Pen, gun: Gun, forged: boolean) {
   const cls = gun.family;
   const shape = outlines[cls] ?? outlines.Revolver;
   const heavy = cls === 'Launcher' || cls === 'Frost' || cls === 'LMG';
-  c.rotate(-0.32);
+  c.scale(1.15, 1.15);
   // Dual outlines stay legible over both snow and dark asphalt.
   plate(c, shape, deep, deep, 5.4);
   plate(c, shape, deep, forged ? trim.ammo : trim.gun, 3.2);
@@ -94,11 +105,68 @@ function weapon(c: Pen, gun: Gun, forged: boolean) {
   c.fillRect(5, -4, heavy ? 10 : 5, heavy ? 5 : 2.1);
   c.fillStyle = white;
   c.fillRect(-9, -4.8, 11, 1.2);
-  if (shape !== outlines.Revolver) c.fillRect(-20, cls === 'Shotgun' || cls === 'Scatter' ? -2 : -3, 7, 1.8);
-  if (forged) {
-    plate(c, 'M-7 -13L-4 -12L-6 -8L-9 -9ZM-1 -13L2 -12L0 -8L-3 -9Z', trim.ammo);
-  }
+  if (shape !== outlines.Revolver)
+    c.fillRect(-20, cls === 'Shotgun' || cls === 'Scatter' ? -2 : -3, 7, 1.8);
 }
+
+// Bake the armory drawing once per model. Until decode completes (or if it
+// fails), draw the family's vector silhouette immediately. Arcade uses a
+// low-resolution stamp; Modern retains detail on a high-density display.
+const stamps = new Map<string, HTMLCanvasElement | null>();
+function stamp(gun: Gun, forged: boolean, arcade: boolean) {
+  if (typeof Image === 'undefined' || typeof document === 'undefined') return;
+  const key = gun.id + (forged ? ':forge' : '') + (arcade ? ':pixel' : '');
+  if (stamps.has(key)) return stamps.get(key);
+  if (stamps.size >= 24) stamps.delete(stamps.keys().next().value!);
+  stamps.set(key, null);
+  const image = new Image();
+  image.onload = () => {
+    if (!stamps.has(key)) return;
+    const canvas = document.createElement('canvas');
+    const ratio = arcade ? 0.75 : 3;
+    canvas.width = 72 * ratio;
+    canvas.height = 32 * ratio;
+    const brush = canvas.getContext('2d');
+    if (!brush) return;
+    brush.scale(ratio, ratio);
+    // Offset copies of the alpha mask form a high-contrast rim, following
+    // the actual stock, barrel, magazine and forged attachments.
+    for (let i = 0; i < 8; i++) {
+      const angle = (i * Math.PI) / 4;
+      brush.drawImage(image, 4 + Math.cos(angle) * 1.6, 5 + Math.sin(angle) * 1.6, 64, 22);
+    }
+    brush.globalCompositeOperation = 'source-in';
+    brush.fillStyle = forged ? trim.ammo : trim.gun;
+    brush.fillRect(0, 0, 72, 32);
+    brush.globalCompositeOperation = 'source-over';
+    brush.drawImage(image, 4, 5, 64, 22);
+    stamps.set(key, canvas);
+  };
+  const svg = gunArt(gun, forged).replace('<svg ', '<svg width="320" height="112" ');
+  image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+function weapon(c: Pen, gun: Gun, forged: boolean, arcade: boolean) {
+  const sprite = stamp(gun, forged, arcade);
+  if (!arcade) c.rotate(-0.22);
+  if (sprite) {
+    c.imageSmoothingEnabled = !arcade;
+    c.drawImage(sprite, -36, -16, 72, 32);
+  } else {
+    silhouette(c, gun, forged);
+  }
+  // Keep the upgrade recognizable in monochrome and at pocket size.
+  if (forged)
+    plate(
+      c,
+      'M-24 -9L-19 -14L-14 -9V-6L-19 -10L-24 -6ZM-24 -15L-19 -20L-14 -15V-12L-19 -16L-24 -12Z',
+      trim.ammo,
+      deep,
+      2,
+    );
+}
+
+const gunScale = (v: View) => clamp(v.scale / 42, 1, 1.55);
 
 function mark(
   c: Pen,
@@ -109,6 +177,7 @@ function mark(
   kind: Pickup['kind'],
   id: number,
   ttl: number,
+  arcade: boolean,
   gun?: Gun,
   atForge = false,
 ) {
@@ -116,10 +185,10 @@ function mark(
   const forged = atForge || (kind === 'gun' && !!s.gunBag[id]?.upgraded);
   const pixel = v.project(position, atForge ? 0.28 : 0);
   if (pixel.x < -60 || pixel.x > v.width + 60 || pixel.y < -60 || pixel.y > v.height + 140) return;
-  const scale = Math.min(1.55, Math.max(kind === 'gun' ? 1 : 0.81, v.scale / 39));
+  const scale = kind === 'gun' ? gunScale(v) : clamp(v.scale / 39, 0.81, 1.55);
   const ring = forged ? trim.ammo : trim[kind];
   const bob = still ? 0 : Math.sin(3.7 * s.time + id * 1.91);
-  const rx = kind === 'gun' ? 23 : 16;
+  const rx = kind === 'gun' ? 31 : 16;
   c.save();
   c.translate(pixel.x, pixel.y);
   c.scale(scale, scale);
@@ -127,9 +196,11 @@ function mark(
   c.lineJoin = 'round';
   // Unclaimed items stay visible underfoot without concealing the tiny player.
   const operator = v.project(s.player, 1.04);
+  const center = pixel.y - (kind === 'gun' ? 16 : 12) * scale;
+  const height = (kind === 'gun' ? 21 : 16) * scale;
   if (
     Math.abs(pixel.x - operator.x) < (rx + 3) * scale + v.scale * 0.47 &&
-    Math.abs(pixel.y - 12 * scale - operator.y) < 16 * scale + v.scale * 0.52
+    Math.abs(center - operator.y) < height + v.scale * 0.52
   )
     c.globalAlpha *= 0.18;
   // An enemy standing over supplies is still a threat. Fade just the obscured
@@ -138,31 +209,149 @@ function mark(
   for (const e of s.enemies) {
     if (Math.abs(e.x - position.x) * v.scale > extent + e.radius * v.scale) continue;
     const torso = v.project(e, 1.04);
-    if (Math.abs(torso.y - (pixel.y - 12 * scale)) < 15 * scale + e.radius * v.scale) {
+    if (Math.abs(torso.y - center) < height + e.radius * v.scale) {
       c.globalAlpha *= 0.24;
       break;
     }
   }
   if (!still && ttl < 2.5) c.globalAlpha *= 0.76 + 0.22 * Math.sin(ttl * 10);
   c.beginPath();
-  c.ellipse(0, 0, rx, rx * 0.39, 0, 0, Math.PI * 2);
+  c.ellipse(0, 0, rx, rx * (kind === 'gun' ? 0.28 : 0.39), 0, 0, Math.PI * 2);
   c.fillStyle = 'rgba(16,20,34,.58)';
   c.fill();
   c.strokeStyle = ring;
   c.lineWidth = 1.6;
   c.stroke();
   // Place the forged gun inside the press, below the Collect prompt.
-  const lift = atForge ? (pixel.y - v.project(position, 0.89).y) / scale : 14;
+  const lift = atForge ? (pixel.y - v.project(position, 0.89).y) / scale : kind === 'gun' ? 17 : 14;
   c.translate(0, -lift - bob * 2.5);
-  if (kind === 'gun' && gun) weapon(c, gun, forged);
+  if (kind === 'gun' && gun) weapon(c, gun, forged, arcade);
   else if (kind === 'health' || kind === 'ammo') supply(c, kind === 'health');
   else badge(c, kind === 'shield');
+  const visible = c.globalAlpha > 0.4;
+  c.restore();
+  return visible;
+}
+
+// Advertise one gun on approach. At arm's length the actual interaction
+// button takes over, including the exact rounds left on a dropped weapon.
+function nearbyGun(s: SimState) {
+  if (s.forging) return;
+  let chosen: Pickup | undefined;
+  let nearest = 5.2 * 5.2;
+  for (const p of s.pickups) {
+    if (!p.gun || p.kind !== 'gun') continue;
+    const d = (p.x - s.player.x) ** 2 + (p.y - s.player.y) ** 2;
+    if (d >= nearest || !clear(s.player, p, s.nav.walls)) continue;
+    if (d < 1.45 * 1.45) return;
+    chosen = p;
+    nearest = d;
+  }
+  return chosen;
+}
+
+function identify(c: Pen, v: View, s: SimState, item: Pickup, left?: Thumb, right?: Thumb) {
+  if (!item.gun) return;
+  const saved = s.gunBag[item.id];
+  const name = saved?.upgraded ? item.gun.evo : item.gun.name;
+  const title = saved && !saved.ammo && !saved.reserve ? name + ' · Empty' : name;
+  const pos = v.project(item);
+  if (pos.x < 0 || pos.x > v.width || pos.y < 0 || pos.y > v.height) return;
+  const scale = gunScale(v);
+  const compact = v.height <= 490;
+  const top = compact ? 100 : 168;
+  const bottom = v.height - (compact ? 112 : 195);
+  c.save();
+  c.font = 'bold 12px system-ui';
+  const half = Math.ceil(c.measureText(title).width / 2) + 7;
+  const hero = v.project(s.player, 1.04);
+  // Try above and below the drop, leaving room for the HUD, the operator,
+  // their reload meter, map labels, other supplies and the two active thumbs.
+  const side = pos.x < hero.x ? -1 : 1;
+  const center = clamp(pos.x, half + 10, v.width - half - 10);
+  const above = pos.y - 38 * scale - 13;
+  // A compact landscape HUD often leaves only a strip to the side.
+  for (const [x, y] of [
+    [center, above],
+    [center, pos.y + 12 * scale + 14],
+    [pos.x + side * (half + 37 * scale), pos.y - 32 * scale],
+  ]) {
+    if (y < top || y > bottom || x < half + 10 || x > v.width - half - 10) continue;
+    if (compact && y > v.height - 190 && Math.min(x, v.width - x) < half + 130) continue;
+    if (
+      Math.abs(y - hero.y) < Math.max(v.scale, 68) &&
+      Math.abs(x - hero.x) < half + 57 &&
+      s.player.reload > 0
+    )
+      continue;
+    const near = (p: Point, w: number, h: number) =>
+      Math.abs(x - p.x) < half + w && Math.abs(y - p.y) < 12 + h;
+    if ((left && near(left, 62, 62)) || (right && near(right, 62, 62))) continue;
+    if (near(hero, Math.max(v.scale * 0.68, 19), v.scale * 0.92 + 8)) continue;
+    const map = s.map;
+    const station = (p: Point, height: number, width: number) => {
+      const label = v.project(p, height);
+      label.y -= 15;
+      return near(label, width, 11);
+    };
+    if (
+      station(map.press, 1.9, 32) ||
+      station(map.shop, 1.8, 32) ||
+      (!s.gateOpen && station(map.gate, 1.4, 46)) ||
+      (s.supplyCache &&
+        !s.supplyCache.opened &&
+        near(v.project(s.supplyCache), 24 * scale, 24 * scale))
+    )
+      continue;
+    if (
+      s.pickups.some(
+        (p) =>
+          p !== item && near(v.project(p), (p.gun ? 34 : 16) * scale, (p.gun ? 38 : 30) * scale),
+      )
+    )
+      continue;
+    if (
+      map.hazards.some(
+        (h) => phase(h, s.time) !== 'off' && near(v.project({ x: h.x, y: h.y - h.h / 2 }), 75, 11),
+      )
+    )
+      continue;
+    // Hide the caption if a threat crosses it. Don't jump to the other side.
+    if (
+      s.enemies.some((e) =>
+        near(v.project(e, 1.04), v.scale * e.radius + 3, v.scale * (e.radius + 0.32)),
+      ) ||
+      s.shots.some((b) => b.hostile && near(v.project(b, 1.04), 18, 18))
+    )
+      break;
+    c.fillStyle = '#0a1018eb';
+    c.fillRect(x - half, y - 10, 2 * half, 20);
+    c.fillStyle = saved?.upgraded ? trim.ammo : white;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(title, x, y);
+    break;
+  }
   c.restore();
 }
 
-export function drawLoot(ctx: CanvasRenderingContext2D, v: View, s: SimState, still: boolean): void {
-  for (const p of s.pickups) mark(ctx, v, s, still, p, p.kind, p.id, p.ttl, p.gun);
+export function drawLoot(
+  ctx: Pen,
+  v: View,
+  s: SimState,
+  still: boolean,
+  arcade = false,
+  left?: Thumb,
+  right?: Thumb,
+): void {
+  const nearest = nearbyGun(s);
+  let identified = false;
+  for (const p of s.pickups) {
+    const visible = mark(ctx, v, s, still, p, p.kind, p.id, p.ttl, arcade, p.gun);
+    if (visible && p === nearest) identified = true;
+  }
+  if (identified && nearest) identify(ctx, v, s, nearest, left, right);
   if (s.forging && s.forgeTime <= 0) {
-    mark(ctx, v, s, still, s.map.press, 'gun', 0, Infinity, s.forging.gun, true);
+    mark(ctx, v, s, still, s.map.press, 'gun', 0, Infinity, arcade, s.forging.gun, true);
   }
 }
