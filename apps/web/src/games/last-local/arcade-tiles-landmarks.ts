@@ -21,41 +21,199 @@ import {
   palm,
 } from './arcade-tiles';
 
+// The wedding set is painted into the static floor cache at 16 × 13 texels per unit.
+function brassLamp(p: Pixels, x: number, y: number) {
+  p.oval(x + 1, y + 1, 5, 2, '#190e22af');
+  p.oval(x, y, 4, 1, bronze);
+  p.box(x - 2, y - 1, 5, 1, ivory);
+  p.box(x - 1, y - 7, 3, 6, bronze);
+  p.line(x - 1, y - 6, x - 1, y - 2, gold);
+  p.box(x - 2, y - 4, 5, 1, gold);
+  p.oval(x, y - 8, 5, 2, '#723522');
+  p.box(x - 4, y - 8, 9, 1, gold);
+  p.box(x - 3, y - 7, 3, 1, ivory);
+  p.glow(x, y - 11, 12, '#ff983c', 0.44);
+  for (const d of [-3, 0, 3]) {
+    p.oval(x + d, y - 11, 1, d ? 1 : 3, gold);
+    p.box(x + d, y - 11, 1, 3, white);
+  }
+}
+
 function mandap(p: Pixels) {
   const { w, h } = p,
     m = w / 2;
-  p.plate(0, 5, w, h - 5, '#69213b', gold, 5);
-  p.plate(10, 10, w - 20, h - 19, red, ivory);
+  p.plate(0, 4, w, h - 4, '#401c30', bronze, 4);
+  p.box(5, 34, w - 10, 12, '#71243b');
+  for (let x = 6; x < w - 6; x += 4) {
+    p.line(x, 44, x + 1, 43, bronze);
+    p.line(x + 1, 43, x + 2, 44, gold);
+    p.dot(x, 46, red);
+  }
+  // Velvet pleats underneath the garlands and carved pillars.
+  for (let x = 12; x < w - 12; x += 6) {
+    p.box(x, 7, 4, 24, '#61203a');
+    p.box(x, 11, 1, 19, '#8c2d46');
+    p.dot(x + 1, x % 4 ? 21 : 18, bronze);
+  }
   for (const s of signs) {
-    const x = m + s * (m - 10);
-    p.box(x - 6, 4, 13, h - 10, ink);
-    p.box(x - 5, 5, 11, h - 13, bronze);
-    p.box(x - 3, 5, 3, h - 13, gold);
-    for (let j = 0; j < 4; j++) p.plate(x - 7, 9 + j * 10, 15, 6, gold, ivory, 2);
-    p.line(x, 7, m + s * 24, 28, '#5d1b42', 6);
-    p.line(x, 7, m + s * 22, 28, rose, 3);
-    p.oval(m + s * 12, 27, 13, 10, ink);
-    p.oval(m + s * 12, 26, 12, 10, gold);
-    p.oval(m + s * 12, 28, 10, 9, '#8b2844');
-    p.plate(m + s * 12 - 12, 30, 25, 9, coral, ivory);
-    p.plate(m + s * 32 - 4, 36, 9, 6, bronze, ivory);
-    p.glow(m + s * 32, 33, 15, gold, 0.56);
-    p.oval(m + s * 32, 33, 2, 4, gold);
-    p.line(m + s * 32, 32, m + s * 32, 35, white);
+    const x = m + s * (m - 9),
+      seat = m + s * 13;
+    p.line(m + s * 32, 8, x, 24, '#481329', 6);
+    p.line(m + s * 32, 8, x, 24, red, 4);
+    p.line(m + s * 30, 8, x, 22, coral);
+    p.box(x - 5, 5, 11, 39, ink);
+    p.box(x - 4, 6, 9, 36, '#683324');
+    for (const d of [-3, 0, 2]) p.box(x + d, 9, 1, 30, d === -3 ? ivory : gold);
+    for (const y of [10, 14, 32, 37, 40]) {
+      p.plate(x - 6, y, 13, 5, bronze, gold, 2);
+      p.box(x - 4, y + 1, 4, 1, ivory);
+    }
+    for (let j = 0; j < 3; j++) {
+      p.line(x - 4, 18 + j * 5, x + 4, 21 + j * 5, '#5e2027', 2);
+      p.line(x - 4, 18 + j * 5, x + 4, 21 + j * 5, coral);
+    }
+    p.oval(seat, 37, 14, 4, '#220f24aa');
+    p.oval(seat, 26, 13, 12, ink);
+    p.oval(seat, 25, 12, 11, bronze);
+    p.ring(seat, 25, 11, 10, gold);
+    p.oval(seat, 26, 10, 9, '#651c36');
+    p.oval(seat, 25, 8, 6, '#9f324a');
+    for (const dx of [-4, 0, 4]) {
+      p.dot(seat + dx, dx ? 24 : 21, coral);
+      p.dot(seat + dx, dx ? 28 : 25, gold);
+    }
+    p.plate(seat - 11, 30, 23, 9, red, gold);
+    p.box(seat - 8, 31, 17, 2, coral);
+    for (const dx of [-10, 10]) {
+      p.oval(seat + dx, 31, 2, 3, bronze);
+      p.box(seat + dx - 1, 29, 2, 2, ivory);
+      p.box(seat + dx, 36, 1, 4, bronze);
+    }
+    brassLamp(p, m + s * 33, 40);
   }
-  p.plate(3, 2, w - 6, 9, '#7d233d', gold);
-  for (let i = 0; i <= 24; i++) {
-    const x = 6 + (i * (w - 12)) / 24,
-      y = 6 + Math.abs(Math.sin((i * Math.PI) / 8)) * 7;
-    if (i % 2 === 0) lotus(p, x, y, i % 4 ? coral : gold);
-    else p.oval(x, y, 2, 2, ivory);
-    p.dot(x, y + 5, white);
+  p.plate(2, 1, w - 4, 8, '#7d233d', gold);
+  for (let j = 0; j <= 36; j++) {
+    const x = 5 + (j * (w - 10)) / 36,
+      y = 5 + Math.abs(Math.sin((j * Math.PI) / 12)) * 7;
+    p.oval(x, y + 1, 2, 2, '#642537');
+    p.oval(x, y, 2, 1, [gold, coral, ivory, red][j % 4]);
+    p.dot(x - 1, y - 1, ivory);
+    if (j % 3 === 0) {
+      p.line(x, y + 2, x, y + 5, bronze);
+      p.dot(x, y + 5, ivory);
+    }
   }
-  for (const s of signs) lotus(p, m + s * 7, 24, rose);
-  p.plate(m - 10, h - 13, 21, 9, bronze, ivory);
-  p.glow(m, h - 12, 15, coral, 0.6);
-  for (let i = -3; i <= 3; i++)
-    p.line(m + i * 2, h - 10, m + i * 2 + 1, h - 19 + Math.abs(i) * 2, i % 2 ? coral : ivory, 2);
+  for (const x of [7, m, w - 8]) lotus(p, x, 6, gold);
+  // Recessed fire bowl, crossed sandalwood and amber embers.
+  p.plate(m - 12, 40, 25, 9, bronze, gold);
+  p.plate(m - 9, 37, 19, 9, '#4c1823', ivory);
+  for (const s of signs) p.line(m - 6, 40 - 2 * s, m + 5, 40 + 2 * s, '#ac4f27', 2);
+  p.glow(m, 38, 17, '#ff733a', 0.55);
+  p.sprite(
+    m,
+    30,
+    [
+      '      1    ',
+      '     11   1',
+      '  1  12  1 ',
+      '  1 122  11',
+      ' 1121221 21',
+      ' 1222321121',
+      '11223322221',
+      ' 123333321 ',
+      ' 122333221 ',
+      '  1112211  ',
+    ],
+    [ink, '#dd5025', '#ffac36', white],
+  );
+  p.dot(m + 3, 28, ivory);
+  p.dot(m - 4, 31, gold);
+}
+
+function flowerUrn(p: Pixels) {
+  const x = p.w / 2;
+  p.oval(x, 21, 15, 5, '#1b1025');
+  p.oval(x, 20, 14, 4, '#542337');
+  p.ring(x, 20, 13, 4, bronze);
+  p.oval(x, 22, 7, 2, bronze);
+  p.box(x - 5, 21, 11, 1, gold);
+  p.oval(x, 15, 10, 6, '#542723');
+  p.oval(x - 1, 15, 8, 5, bronze);
+  p.oval(x - 5, 15, 2, 4, gold);
+  p.box(x - 7, 16, 15, 1, '#5e2a23');
+  p.box(x - 6, 17, 13, 1, gold);
+  p.box(x - 6, 14, 2, 2, ivory);
+  for (const s of signs) {
+    p.ring(x + s * 10, 14, 3, 3, gold);
+    p.line(x, 9, x + s * 14, 3, '#284336', 2);
+    p.line(x + s * 4, 9, x + s * 13, 11, leaf, 2);
+  }
+  p.oval(x, 10, 11, 3, bronze);
+  p.oval(x, 9, 11, 3, gold);
+  for (const [dx, y, tint] of [
+    [-8, 7, coral],
+    [7, 6, rose],
+    [-1, 4, gold],
+    [3, 9, coral],
+    [-5, 10, gold],
+  ] as const)
+    lotus(p, x + dx, y, tint);
+}
+
+function buffet(p: Pixels) {
+  const { w, h } = p,
+    y = Math.floor((h - 5) / 2);
+  p.plate(0, 0, w, h, '#4e2334', bronze, 3);
+  for (let x = 2; x < w - 3; x += 5) {
+    p.box(x, 3, 1, h - 7, '#59293d');
+    p.box(x, h - 7, 2, 5, '#34172c');
+    p.box(x + 2, h - 6, 2, 3, '#80304a');
+    p.dot(x + 1, 3, gold);
+    p.dot(x + 2, h - 5, bronze);
+  }
+  p.box(2, h - 8, w - 4, 1, bronze);
+  // Stacked thalis, copper handis of greens and biryani, a domed lid and a tray of sweets.
+  for (let j = 0; j < 3; j++) {
+    p.oval(10, y + 4 - 2 * j, 6, 4, ink);
+    p.oval(10, y + 3 - 2 * j, 6, 4, pale);
+  }
+  p.ring(10, y - 1, 4, 2, bronze);
+  for (let j = 0; j < 3; j++) {
+    const x = Math.round(26 + (j * (w - 56)) / 3);
+    p.oval(x + 1, y + 4, 9, 5, '#22101dcd');
+    p.oval(x, y + 2, 8, 5, '#732e23');
+    p.box(x - 5, y + 5, 5, 2, bronze);
+    for (const s of signs) p.ring(x + s * 8, y, 2, 2, gold);
+    p.oval(x, y - 1, 8, 5, gold);
+    p.oval(x, y - 1, 7, 4, '#6e3524');
+    p.box(x - 6, y - 5, 4, 1, ivory);
+    if (j === 1) {
+      p.oval(x, y - 2, 7, 5, bronze);
+      p.oval(x - 1, y - 3, 5, 4, '#b96c3e');
+      p.line(x - 5, y - 4, x - 3, y - 6, ivory);
+      p.box(x - 1, y - 8, 3, 2, gold);
+    } else {
+      p.oval(x, y - 1, 6, 3, j ? '#c08040' : '#33533f');
+      for (let i = 0; i < 14; i++)
+        p.box(
+          x + Math.cos(i * 2.4) * Math.sqrt(i) * 1.4,
+          y - 1 + Math.sin(i * 2.4) * Math.sqrt(i) * 0.7,
+          (i % 2) + 1,
+          1,
+          (j ? [ivory, gold, pale, red] : [leaf, ivory, jade, coral])[i % 4],
+        );
+      p.line(x + 3, y, x + 8, y - 6, pale);
+      p.box(x + 2, y, 3, 2, stone);
+    }
+  }
+  p.plate(w - 30, y - 6, 18, 14, '#52312c', gold);
+  for (let i = 0; i < 6; i++) {
+    const x = w - 26 + (i % 3) * 5,
+      row = y - 3 + Math.floor(i / 3) * 5;
+    p.oval(x, row, 2, 2, i % 2 ? bronze : '#ad5226');
+    p.box(x - 1, row - 1, 2, 1, i % 2 ? ivory : gold);
+  }
+  brassLamp(p, w - 7, y + 6);
 }
 
 function aquarium(p: Pixels) {
@@ -384,20 +542,9 @@ export function landmark(p: Pixels, id: string) {
 export function post(p: Pixels, id: string) {
   const { w, h } = p,
     m = w / 2;
+  if (id === 'wedding') return flowerUrn(p);
   p.plate(0, h * 0.51, w, h * 0.49, steel, stone);
   switch (id) {
-    case 'wedding':
-      p.oval(m, h - 9, 8, 8, bronze);
-      p.oval(m, h - 11, 6, 6, gold);
-      p.box(m - 8, h - 7, 16, 2, ivory);
-      for (let j = 0; j < 9; j++)
-        lotus(
-          p,
-          m + Math.sin(j * 2.4) * Math.sqrt(j) * 4,
-          8 + Math.cos(j * 2.4) * 5,
-          [gold, rose, coral][j % 3],
-        );
-      break;
     case 'dubai':
     case 'bali':
       palm(p, m, 10, m - 2);
@@ -464,17 +611,7 @@ export function cover(p: Pixels, id: string) {
     y = Math.round(h * 0.42);
   switch (id) {
     case 'wedding':
-      p.plate(0, 1, w, h - 2, red, gold);
-      p.box(2, 4, w - 4, h - 10, pale);
-      for (let j = 0; j < 5; j++) {
-        const x = ((j + 0.5) * w) / 5;
-        p.oval(x, y, 10, 7, bronze);
-        p.oval(x, y, 9, 6, gold);
-        p.oval(x, y, 7, 5, j % 2 ? jade : white);
-        p.oval(x, y - 2, 3, 2, j % 2 ? leaf : gold);
-        for (let i = -1; i <= 1; i++) p.oval(x + i * 6, h - 6, 2, 2, i ? coral : ivory);
-      }
-      break;
+      return buffet(p);
     case 'dubai':
     case 'jaipur':
       p.plate(0, 1, w, h - 2, id === 'dubai' ? dark : blue, cyan);

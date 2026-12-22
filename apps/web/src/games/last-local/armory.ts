@@ -1,3 +1,4 @@
+import { testFire, type RangeOptions } from './armory-range';
 import { gunArt } from './weapon-art';
 import { guns } from './weapons';
 import { shotPower, triggerRate, reloadSeconds } from './weapon-stats';
@@ -6,7 +7,44 @@ import icons from './icons.json';
 
 const number = (n: number) => String(n).padStart(2, '0');
 const format = (v: number) => String(Number(v.toFixed(2)));
-const families = [...new Set(guns.map((g) => g.family))];
+export const classes: Record<string, [string, string]> = {
+  Rifle: ['Rifles', 'Accurate automatic fire'],
+  SMG: ['Submachine guns', 'Fast close-range spray'],
+  Shotgun: ['Shotguns', 'Wide pellet spreads'],
+  Marksman: ['Marksman rifles', 'Long-range precision'],
+  LMG: ['Machine guns', 'Large magazines, long reloads'],
+  Revolver: ['Revolvers', 'Heavy single shots'],
+  Launcher: ['Launchers', 'Crowd control'],
+  Arc: ['Arc guns', 'Lightning jumps between targets'],
+  Frost: ['Frost guns', 'Slow the front rank'],
+  Flame: ['Flamethrowers', 'Burn damage over time'],
+  Rail: ['Railguns', 'Pierce the front rank'],
+  Scatter: ['Scatter guns', 'Wide volleys'],
+  Pistol: ['Pistols', 'Quick reloads, finite ammo'],
+  Laser: ['Laser guns', 'High-speed light pulses'],
+  Ray: ['Ray guns', 'Slow plasma orbs'],
+  Oddity: ['Oddities', 'Saw blades, vinyl and fire'],
+};
+const departments = {
+  Handguns: ['Pistol', 'Revolver'],
+  Automatic: ['Rifle', 'SMG', 'LMG'],
+  'Spread and precision': ['Shotgun', 'Scatter', 'Marksman'],
+  Energy: ['Laser', 'Ray', 'Arc', 'Rail'],
+  'Heavy and experimental': ['Launcher', 'Frost', 'Flame', 'Oddity'],
+};
+function gallery(ids: number[], chosen: number, equipped: number) {
+  return ids
+    .map((i, j) => {
+      const family = guns[i].family;
+      const [name, hint] = classes[family];
+      const title =
+        j === 0 || guns[ids[j - 1]].family !== family
+          ? `<div class="ll-family"><h3>${name}</h3><span>${hint}</span></div>`
+          : '';
+      return title + gunTile(i, chosen, equipped);
+    })
+    .join('');
+}
 export function rack(family: string) {
   return guns.flatMap((g, i) => (family === 'All' || g.family === family ? [i] : []));
 }
@@ -35,6 +73,7 @@ export function gunDetail(
   swarm: boolean,
   forged: boolean,
   place: string,
+  field = false,
 ) {
   const g = guns[i];
   const compare = guns[equipped];
@@ -53,14 +92,19 @@ export function gunDetail(
     <div class="ll-bench" style="--paint:${forged ? '#82f6fa' : g.color}">${gunArt(g, forged)}</div>
     <div class="ll-preview" role="group" aria-label="Weapon preview">
     <button data-preview="base" aria-pressed="${!forged}">Standard</button>
-    <button data-preview="forge" aria-pressed="${forged}">${icons.Hammer} Forged</button></div>
+    <button ${field ? 'hidden ' : ''}data-preview="forge" aria-pressed="${forged}">${icons.Hammer} Forged</button><button data-action="test-fire" aria-pressed="false">${icons.Crosshair}<span>Test fire</span></button></div>
     <p>${forged ? g.upgrade : g.description}</p>
     <dl class="ll-numbers">${stats}</dl>
     ${different ? `<p class="ll-vs">Compared with ${forged ? g.name : compare.name}</p>` : ''}
-    <div class="ll-recipe">
+    ${
+      field
+        ? ''
+        : `<div class="ll-recipe">
     ${gunArt(g, !forged)}
     <div><small>${forged ? 'Starts as' : 'Forge · 200 scrap'}</small><strong>${forged ? g.name : g.evo}</strong></div></div>
-    <p>${forged ? 'Spend 200 scrap at the forge and survive six seconds to collect it.' : g.upgrade}</p>
+    <p>${forged ? 'Spend 200 scrap at the forge and survive six seconds to collect it.' : g.upgrade}</p>`
+    }
+    <p class="ll-note">${g.pellets > 1 ? g.pellets + ' projectiles' : '1 projectile'}${g.effect === 'burst' || (forged && g.evoEffect === 'burst') ? ' × 3 per burst' : ' per volley'} · Range ${g.range} · ${g.reserve} spare rounds</p>
     <p class="ll-note">Volley shows direct damage if every round hits. Rate counts volleys per second.</p>
     </div>
     <div class="ll-equip"><button class="ll-start" data-action="equip">${i === equipped ? 'Keep' : 'Equip'} ${g.name} ${icons.MoveRight}</button></div>`;
@@ -74,12 +118,17 @@ export function armoryPanel(equipped: number, close: string) {
       <button data-action="rack">${icons.ArrowLeft} Armory</button>
       <button data-step="-1" aria-label="Previous weapon">${icons.ChevronLeft}</button>
       <button data-step="1" aria-label="Next weapon">${icons.ChevronRight}</button>
-      <select aria-label="Weapon type">${['All', ...families].map((f) => `<option value="${f}">${f === 'All' ? 'All ' + guns.length + ' guns' : f}</option>`).join('')}</select>
+      <select aria-label="Weapon type"><option value="All">All ${guns.length} guns</option>${Object.entries(
+        departments,
+      )
+        .map(
+          ([title, families]) =>
+            `<optgroup label="${title}">${families.map((f) => `<option value="${f}">${classes[f][0]}</option>`).join('')}</optgroup>`,
+        )
+        .join('')}</select>
       ${close}
     </div>
-    <div class="ll-rack" aria-label="Weapons">${rack('All')
-      .map((i) => gunTile(i, equipped, equipped))
-      .join('')}</div>
+    <div class="ll-rack" aria-label="Weapons">${gallery(rack('All'), equipped, equipped)}</div>
     <article class="ll-file" aria-label="Weapon details"></article>
     </section>`;
 }
@@ -90,6 +139,7 @@ export function inspectRack(
   swarm: boolean,
   close: string,
   pace: string,
+  options: RangeOptions,
 ) {
   overlay.innerHTML = armoryPanel(equipped, close);
   const root = overlay.querySelector<HTMLElement>('.ll-armory')!;
@@ -101,21 +151,31 @@ export function inspectRack(
   );
   let chosen = equipped,
     ids = rack('All');
+  let stopRange: (() => void) | undefined;
+  let upgraded = false;
+  const stop = () => {
+    stopRange?.();
+    stopRange = undefined;
+  };
   const active = () => grid.querySelector<HTMLElement>('[aria-pressed="true"]')!;
   const centre = () => {
     if (grid.clientHeight) active().scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
   const inspect = (forged = false) => {
+    stop();
+    upgraded = forged;
     file.innerHTML = gunDetail(
       chosen,
       equipped,
       swarm,
       forged,
       pace + ' · ' + number(ids.indexOf(chosen) + 1) + ' / ' + ids.length,
+      options.map.id === 'field',
     );
     file.querySelector('.ll-file-body')!.scrollTop = 0;
   };
   const browse = () => {
+    stop();
     root.dataset.page = 'browse';
     centre();
     active().focus({ preventScroll: true });
@@ -124,7 +184,9 @@ export function inspectRack(
   centre();
   return {
     chosen: () => chosen,
+    stop,
     resize() {
+      stop();
       centre();
       if (
         narrow.matches &&
@@ -143,13 +205,19 @@ export function inspectRack(
     filter() {
       ids = rack(select.value);
       if (!ids.includes(chosen)) chosen = ids.includes(equipped) ? equipped : ids[0];
-      grid.innerHTML = ids.map((i) => gunTile(i, chosen, equipped)).join('');
+      grid.innerHTML = gallery(ids, chosen, equipped);
       grid.scrollTop = 0;
       root.dataset.page = 'browse';
       inspect();
       centre();
     },
     click(b: HTMLButtonElement) {
+      if (b.dataset.action === 'test-fire') {
+        const running = b.getAttribute('aria-pressed') === 'true';
+        stop();
+        if (!running) stopRange = testFire(file, guns[chosen], swarm, upgraded, options);
+        return;
+      }
       if (b.dataset.action === 'rack') browse();
       if (b.dataset.step) {
         active().setAttribute('aria-pressed', 'false');

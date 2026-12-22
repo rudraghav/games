@@ -4,7 +4,9 @@ import { eliteFor } from './elites';
 import { powerFor, cost } from './special';
 import { radar } from './radar';
 import { itinerary, newMaps } from './tour';
-import { maps } from './maps';
+import { maps as sharedMaps, arcadeMaps, yard, grass } from './maps';
+import { fieldPoster } from './field-terrain';
+import { yardPoster } from './yard-poster';
 import { guns } from './weapons';
 import { inspectRack } from './armory';
 import { gunArt } from './weapon-art';
@@ -41,8 +43,8 @@ const effect = {
   reload: 'Reload speed',
 };
 
-const poster = (i: number, cls: string, style: Preferences['style'] = 'auto') =>
-  `<img class="${cls}" style="filter:${filters[style]}" src="${atlas[i]}" alt="" draggable="false"/>`;
+const poster = (arena: typeof yard, cls: string, style: Preferences['style'] = 'auto') =>
+  `<img class="${cls}" style="filter:${filters[style]}" src="${arena === yard ? yardPoster() : arena === grass ? fieldPoster() : atlas[sharedMaps.indexOf(arena)]}" alt="" draggable="false"/>`;
 
 // Static local content only. Never interpolate profile, network, or URL data into markup.
 export function mount(host: HTMLElement, shared?: HostAudio) {
@@ -64,6 +66,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     light: false,
     assist: true,
   };
+  let maps = arcade ? arcadeMaps : sharedMaps;
   let index = siege ? maps.indexOf(newMaps[0]) : 0,
     equipped = 0,
     inspector: ReturnType<typeof inspectRack> | undefined,
@@ -75,7 +78,8 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     : 'games.last-local.practice.v1';
   try {
     const stored = JSON.parse(localStorage.getItem(completionKey) ?? 'null');
-    if (Array.isArray(stored)) for (const a of maps) if (stored.includes(a.id)) clears.add(a.id);
+    if (Array.isArray(stored))
+      for (const a of arcadeMaps) if (stored.includes(a.id)) clears.add(a.id);
     const saved = JSON.parse(localStorage.getItem(key) ?? 'null');
     if (saved) {
       if (styles.includes(saved.style)) prefs.style = saved.style;
@@ -89,6 +93,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       if (typeof saved.light === 'boolean') prefs.light = saved.light;
       if (!shared) prefs.audio = saved.audio === true;
       if (typeof saved.still === 'boolean') prefs.still = saved.still;
+      maps = prefs.arcade ? arcadeMaps : sharedMaps;
       index = Math.max(
         0,
         maps.findIndex((m) => m.id === saved.map),
@@ -144,15 +149,15 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     ledger.add,
   );
   const mapButton = (i: number) =>
-    `<button class="ll-tile" data-map="${i}" aria-pressed="${index === i}">${poster(i, 'll-post')}<small>${num(i + 1)}${clears.has(maps[i].id) ? ' · Cleared' : newMaps.includes(maps[i]) ? ' · New' : ''}</small>${ledger.read(maps[i].id) ? '<span class="ll-stars">' + '★'.repeat(stars(ledger.read(maps[i].id))) + '</span>' : ''}<b>${maps[i].name}</b></button>`;
+    `<button class="ll-tile" data-map="${i}" aria-pressed="${index === i}">${poster(maps[i], 'll-post')}<small>${maps[i].overhead ? '2D only' : num(i + 1)}${clears.has(maps[i].id) ? ' · Cleared' : newMaps.includes(maps[i]) ? ' · New' : ''}</small>${ledger.read(maps[i].id) ? '<span class="ll-stars">' + '★'.repeat(stars(ledger.read(maps[i].id))) + '</span>' : ''}<b>${maps[i].name}</b></button>`;
   const pace = () => (prefs.siege ? 'Siege' : prefs.swarm ? 'Swarm' : 'Classic');
   function menu() {
     const a = maps[index],
       g = guns[equipped],
       look = treatments[grade(a.id, prefs.style)];
-    const power = powerFor(a);
+    const power = a === grass ? undefined : powerFor(a);
     app.dataset.edition = prefs.arcade ? 'arcade' : 'modern';
-    home.innerHTML = `${poster(index, 'll-back', prefs.style)}
+    home.innerHTML = `${poster(a, 'll-back', prefs.style)}
     <header class="ll-head">
      <div class="ll-logo">${portable ? icons.Crosshair : '<a class="ll-back-games" href="/#games" aria-label="Back to Games" title="Back to Games">' + icons.ArrowLeft + '</a>'}<strong>LAST <i>LOCAL</i></strong></div>
      <div class="ll-modes" role="group" aria-label="Edition">
@@ -164,10 +169,13 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     </header>
     <div class="ll-stage">
      <div class="ll-brief">
-      <div class="ll-postmark"><div class="ll-loc">${icons.MapPin}${a.location}</div><button data-action="contracts" aria-label="Map contracts, ${stars(ledger.read(a.id))} of 3 complete">${icons.Trophy} Contracts ${stars(ledger.read(a.id))}/3</button></div>
+      <div class="ll-postmark"><div class="ll-loc">${icons.MapPin}${a.location}</div>${a === grass ? '' : `<button data-action="contracts"  aria-label="Map contracts, ${stars(ledger.read(a.id))} of 3 complete">${icons.Trophy} Contracts ${stars(ledger.read(a.id))}/3</button>`}</div>
       <h1>${a.name}</h1>
       <p>${a.description}</p>
-      <div class="ll-route">
+      ${
+        !power
+          ? `<div class="ll-intel">${icons.Crosshair}<div><strong>Endless · Guns and ammo only</strong> <span>Keep moving. The next wave starts in 1.5 seconds.</span></div></div>`
+          : `<div class="ll-route">
         <button data-action="tour" aria-pressed="${prefs.tour}" title="Switch between single map survival and a 15-round World Tour">${icons.MapPin} World Tour ${icons.Repeat2}</button>
         <div class="ll-target">${
           prefs.tour
@@ -178,7 +186,8 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
             : 'Single map · ' + bossFor(a).name + (prefs.siege ? ' ×2' : '') + ' in round 5'
         }</div>
       </div>
-      <div class="ll-intel">${icons.Zap}<div><strong>${power.name} · ${cost(prefs.swarm)} kills</strong> <span>${power.hint}</span></div></div>
+      <div class="ll-intel">${icons.Zap}<div><strong>${power.name} · ${cost(prefs.swarm)} kills</strong> <span>${power.hint}</span></div></div>`
+      }
       <div class="ll-cta">
         <button class="ll-start" data-action="start">${icons.Play} Play solo</button>
         <button class="ll-gear" data-action="armory" aria-label="Armory, ${g.name} equipped">${gunArt(g)}<span><small>Armory</small><b>${g.name}</b></span>${icons.ChevronRight}</button>
@@ -206,12 +215,17 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     return `<div class="ll-panel-head"><h2 id="ll-heading">${name}</h2>${icon('close', 'Close', 'X')}</div>`;
   }
   function armory() {
-    inspector = inspectRack(overlay, equipped, prefs.swarm, icon('close', 'Close', 'X'), pace());
+    inspector = inspectRack(overlay, equipped, prefs.swarm, icon('close', 'Close', 'X'), pace(), {
+      map: maps[index],
+      arcade: prefs.arcade,
+      still: prefs.still,
+      audio: prefs.audio,
+    });
   }
   function settings() {
     overlay.innerHTML = `<div class="ll-panel ll-prefs">${header('Visual settings')}
     <p>Choose a look for every run or let each destination set the mood.</p>
-    <div class="ll-styles">${styles.map((id) => `<button data-style="${id}" aria-pressed="${prefs.style === id}">${poster(index, 'll-post', id)}<b>${id === 'auto' ? 'By map' : treatments[id].name}</b></button>`).join('')}</div>
+    <div class="ll-styles">${styles.map((id) => `<button data-style="${id}" aria-pressed="${prefs.style === id}">${poster(maps[index], 'll-post', id)}<b>${id === 'auto' ? 'By map' : treatments[id].name}</b></button>`).join('')}</div>
     <label><input type="checkbox" data-opt="still" ${prefs.still ? 'checked' : ''}> Reduce motion</label>
     <label><input type="checkbox" data-opt="assist" ${prefs.assist ? 'checked' : ''}> Gentle aim assist on touch</label>
     <label><input type="checkbox" data-opt="blood" ${prefs.blood ? 'checked' : ''}> Blood splashes and stains</label>
@@ -228,9 +242,11 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       armory();
     }
     if (which === 'settings') settings();
-    if (which === 'maps')
-      overlay.innerHTML = `<div class="ll-panel ll-wide">${header('All maps')}<p>${clears.size} / ${maps.length} cleared · ${maps.reduce((sum, map) => sum + stars(ledger.read(map.id)), 0)}/${maps.length * 3} contracts · Clear round 5 to mark a destination.</p><div class="ll-grid">${maps.map((_, i) => mapButton(i)).join('')}</div></div>`;
-    if (which === 'contracts')
+    if (which === 'maps') {
+      const missions = maps.filter((m) => m !== grass);
+      overlay.innerHTML = `<div class="ll-panel ll-wide">${header('All maps')}<p>${missions.filter((m) => clears.has(m.id)).length} / ${missions.length} cleared · ${missions.reduce((sum, map) => sum + stars(ledger.read(map.id)), 0)}/${missions.length * 3} contracts · Clear round 5 to mark a destination.${prefs.arcade ? ' Open Field has no contracts or clear mark.' : ''}</p><div class="ll-grid">${maps.map((_, i) => mapButton(i)).join('')}</div></div>`;
+    }
+    if (which === 'contracts' && a !== grass)
       overlay.innerHTML = `<div class="ll-panel ll-guide">${header('Map contracts')}<h3>${a.name}</h3>
       <p>Earn ${bonus} scrap per contract each run. Stars stay on this device.</p>
       ${boardRows(a, prefs.swarm, ledger.read(a.id))}
@@ -244,17 +260,22 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     <button data-input="keys" aria-pressed="${!matchMedia('(pointer:coarse)').matches}">Mouse & keys</button></div>
     <div class="ll-touch-help">
     <p>Drag anywhere on the left half to move. Move your right thumb a little to aim. Push farther and hold to fire. Return to the centre or lift to stop. You can run one way and shoot the other.</p>
-    <dl><dt>Dodge</dt><dd>Tap Dodge, or lift and quickly retouch the move stick</dd><dt>Pickup</dt><dd>Walk up and tap Take</dd><dt>Swap</dt><dd>Tap the two arrows</dd><dt>Reload</dt><dd>Tap the ammo counter</dd><dt>Local power</dt><dd>Tap the charged power</dd><dt>Pause</dt><dd>Tap the pause icon</dd></dl></div>
+    <dl><dt>Dodge</dt><dd>Tap Dodge, or lift and quickly retouch the move stick</dd><dt>Pickup</dt><dd>Walk up and tap Take</dd><dt>Swap</dt><dd>Tap the two arrows</dd><dt>Reload</dt><dd>Tap the ammo counter</dd>${a === grass ? '' : '<dt>Local power</dt><dd>Tap the charged power</dd>'}<dt>Pause</dt><dd>Tap the pause icon</dd></dl></div>
     <div class="ll-keys-help">
     <p>Aim with the mouse. Hold left click or Space to keep firing. Release to stop.</p>
-    <dl><dt>Move</dt><dd>WASD or arrow keys</dd><dt>Dodge</dt><dd>Shift or right click</dd><dt>Pickup / use</dt><dd>E</dd><dt>Swap</dt><dd>Q</dd><dt>Reload</dt><dd>R</dd><dt>Local power</dt><dd>F</dd><dt>Pause</dt><dd>Esc or P</dd></dl></div>
+    <dl><dt>Move</dt><dd>WASD or arrow keys</dd><dt>Dodge</dt><dd>Shift or right click</dd><dt>Pickup / use</dt><dd>E</dd><dt>Swap</dt><dd>Q</dd><dt>Reload</dt><dd>R</dd>${a === grass ? '' : '<dt>Local power</dt><dd>F</dd>'}<dt>Pause</dt><dd>Esc or P</dd></dl></div>
     <h3>${prefs.arcade ? 'Arcade 2D' : 'Modern 3D'} · ${pace()}</h3>
+    ${
+      a === grass
+        ? `<h3>Open Field</h3>
+    <p>Waves close in from all sides. Run over ammunition and use Take or E to trade guns. Swap to Keepsake for unlimited reserve ammo. Pause to locate guns and ammunition.</p>
+    <p>Choose Classic for a slower start, Swarm for big groups or Siege for the largest hordes. You have 1.5 seconds between waves.</p>`
+        : `
     <p>${prefs.siege ? 'Siege opens with 144 enemies. Watch for 15 attack formations and a second boss every fifth round.' : prefs.swarm ? 'Swarm sends large packs from the opening seconds. Lethal hits punch through and reloads are faster.' : 'Classic builds from smaller groups, leaving you time to learn the map.'} Change the horde size beside the edition buttons.</p><p>Keep moving and shoot behind you. Choose upgrades after rounds 2 and 4. Every fifth round you can extract. Stay on a single map to fight endlessly.</p><h3>World Tour</h3><p>Turn on World Tour to visit three destinations in 15 rounds. After each boss wave, travel with your gun, scrap and upgrades. Health and ammo refill. Shop perks and local powers change with each map.</p>
 
+    ${a === yard ? '<h3>Signal Yard</h3><p>Fire through the side barricades. When the opening is clear, stand next to it for 1.2 seconds to repair it. You can shoot while repairing. Keep an eye on the south entrance.</p>' : ''}
     <h3>${icons.Zap} ${powerFor(a).name}</h3><p>Charge with ${cost(prefs.swarm)} kills. ${powerFor(a).hint} Hold one charge at a time.</p>
-    <p>Run over ammo, scrap, shields and health. Use the prompt to pick up guns. Your pistol has unlimited reserves.</p>
-    <h3>Quick reload</h3>
-    <p>Press R or tap ammo as the marker crosses the green strip to finish early. You get one try per reload. Miss it and your gun reloads normally.</p>
+    <p>Run over ammo, scrap, shields and health. Use the prompt to pick up guns. Only your backup pistol, Keepsake, has unlimited reserves.</p>
     <h3>${icons.Hammer} The forge</h3><p>Deposit your gun for 200 scrap. Survive six seconds with your pistol, then circle back to collect <b>${guns[equipped].evo}</b>.</p>
     <h3>${icons.Crosshair} ${cacheName(a.id)}</h3>
     <p>Shoot the gold seal by the event zone, then collect the drop. It gives health first, then ammo if needed, otherwise scrap. A fresh supply arrives each round.</p>
@@ -262,6 +283,10 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     <h3>${icons.Skull} ${bossFor(a).name} · Round 5</h3>
     <p>${bossFor(a).hint} Dodge toward movement, or toward your aim when still. On touch you can lift and quickly press the movement stick again.</p>
     <h3>${a.name}</h3><div class="ll-layout">${radar(a)}<p>${a.eventHint} Spend 50 scrap to open the gate, 30 to refill, or 100 at the shop for <b>${a.perk}</b> (${effect[a.perkKind].toLowerCase()}) and ammo.</p></div>
+    `
+    }
+    <h3>Quick reload</h3>
+    <p>Press R or tap ammo as the marker crosses the green strip to finish early. You get one try per reload. Miss it and your gun reloads normally.</p>
     <button class="ll-start" data-action="close">Got it</button></div>`;
     if (which === 'pause' && paused)
       overlay.innerHTML = runMenu(paused, audio(), game.objectives());
@@ -272,6 +297,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       ?.focus({ preventScroll: true });
   }
   function close() {
+    inspector?.stop();
     inspector = undefined;
     sheet = undefined;
     overlay.hidden = true;
@@ -347,7 +373,10 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       if (d.mode || d.action === 'pace') {
         if (d.mode) {
           if ((d.mode === 'arcade') === prefs.arcade) return;
+          const current = maps[index];
           prefs.arcade = d.mode === 'arcade';
+          maps = prefs.arcade ? arcadeMaps : sharedMaps;
+          index = Math.max(0, maps.indexOf(current));
           if (!prefs.siege) prefs.swarm = prefs.arcade;
         } else if (prefs.siege) prefs.siege = prefs.swarm = false;
         else if (prefs.swarm) prefs.siege = true;
@@ -372,7 +401,14 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         select(Number(d.map));
         return;
       }
-      if (inspector && (d.gunIndex !== undefined || d.preview || d.step || d.action === 'rack')) {
+      if (
+        inspector &&
+        (d.gunIndex !== undefined ||
+          d.preview ||
+          d.step ||
+          d.action === 'rack' ||
+          d.action === 'test-fire')
+      ) {
         inspector.click(b);
         return;
       }
@@ -478,6 +514,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
   );
   return () => {
     abort.abort();
+    inspector?.stop();
     game.destroy();
     bank.close();
     app.remove();

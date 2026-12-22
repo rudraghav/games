@@ -103,7 +103,7 @@ const paths: Mod[][] = [
 ];
 export type Decision = { kind: 'mods'; options: Mod[] } | { kind: 'exit' };
 export function decision(s: SimState): Decision | undefined {
-  if (s.over || !s.intermission || s.wave === s.run.lastDecision || s.remaining) return;
+  if (s.map.id === 'field' || s.over || !s.intermission || s.wave === s.run.lastDecision || s.remaining) return;
   if (s.wave % 5 === 0) return { kind: 'exit' };
   if (s.wave % 5 !== 2 && s.wave % 5 !== 4) return;
   const options = paths[s.run.mods.length % paths.length].filter((k) => !s.run.mods.includes(k));

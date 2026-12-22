@@ -1,3 +1,7 @@
+import { fieldTerrain } from './field-terrain';
+import { drawDoors } from './yard-doors';
+import { yardTerrain } from './yard-terrain';
+import { overheadActors } from './overhead-actors';
 import { arcadeActors } from './arcade-actors';
 import { arcadeTerrain } from './arcade-terrain';
 import type { Treatment } from './direction';
@@ -27,8 +31,10 @@ export function makeArcade(
     setup(map: Arena, look: Treatment) {
       clear();
       low = false;
-      terrain = arcadeTerrain(map, look);
-      figures = arcadeActors();
+      const paint =
+        map.id === 'field' ? fieldTerrain : map.id === 'yard' ? yardTerrain : arcadeTerrain;
+      terrain = paint(map, look);
+      figures = map.overhead ? overheadActors() : arcadeActors();
     },
     draw(v: View, s: SimState, still: boolean) {
       if (!terrain || !figures || v.width < 1 || v.height < 1) return;
@@ -50,6 +56,7 @@ export function makeArcade(
       stains.draw(c, v, s, still, true, blood(), 'ground');
       c.restore();
       c.save();
+      if (s.doors) drawDoors(c, v, s, still);
       figures.draw(c, v, s, still);
       c.restore();
     },

@@ -10,6 +10,7 @@ export type Hazard = Rect & {
   offset: number;
 };
 export type Arena = {
+  overhead?: boolean;
   id: string;
   name: string;
   location: string;
@@ -42,6 +43,8 @@ export type Effect =
   | 'bounce'
   | 'drain'
   | 'vortex'
+  | 'reap'
+  | 'nova'
   | 'burst';
 export type Gun = {
   id: string;

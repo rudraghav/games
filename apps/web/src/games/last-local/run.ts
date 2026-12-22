@@ -10,7 +10,7 @@ import { decision, MODS } from './survival';
 import { bossFor, bossPhase } from './bosses';
 import type { Mod } from './sim-model';
 import icons from './icons.json';
-import { makeWorld, View, tilt } from './world';
+import { makeWorld, View } from './world';
 import { makeFallback } from './fallback';
 import { effects } from './hud';
 import { action } from './sim-market';
@@ -121,23 +121,25 @@ export function playfield(
     }
     streak.hidden = s.run.streak < 3 || s.time - s.run.lastKillAt > 2;
     if (!streak.hidden) show(streak, s.run.streak + ' streak');
-    const n = charge(s),
-      max = cost(s.swarm),
-      armed = ready(s);
-    if (n !== chargeLevel || armed !== powerActive) {
-      chargeLevel = n;
-      powerActive = armed;
-      special.style.setProperty('--power', Math.round((n / max) * 100) + '%');
-      special.setAttribute('aria-disabled', String(!armed));
-      special.setAttribute(
-        'aria-label',
-        powerFor(s.map).name + (armed ? ' ready' : ' ' + n + ' of ' + max),
+    if (!special.hidden) {
+      const n = charge(s),
+        max = cost(s.swarm),
+        armed = ready(s);
+      if (n !== chargeLevel || armed !== powerActive) {
+        chargeLevel = n;
+        powerActive = armed;
+        special.style.setProperty('--power', Math.round((n / max) * 100) + '%');
+        special.setAttribute('aria-disabled', String(!armed));
+        special.setAttribute(
+          'aria-label',
+          powerFor(s.map).name + (armed ? ' ready' : ' ' + n + ' of ' + max),
+        );
+      }
+      show(
+        specialCount,
+        armed ? (touch ? 'Tap to use' : 'F · Ready') : n === max ? 'Cooling' : n + ' / ' + max,
       );
     }
-    show(
-      specialCount,
-      armed ? (touch ? 'Tap to use' : 'F · Ready') : n === max ? 'Cooling' : n + ' / ' + max,
-    );
     const cooldown = p.dashCooldown;
     const disabled = cooldown > pressWindow ? 'true' : 'false';
     if (dash.getAttribute('aria-disabled') !== disabled)
@@ -154,12 +156,14 @@ export function playfield(
     show(wave, 'Round ' + (arriving ? s.wave + 1 : s.wave));
     show(
       pattern,
-      [
-        s.tour ? 'Stop ' + s.tour.stage + '/' + tourStops : '',
-        s.siege && !arriving ? formation(s).name : '',
-      ]
-        .filter(Boolean)
-        .join(' · '),
+      s.map.overhead
+        ? ''
+        : [
+            s.tour ? 'Stop ' + s.tour.stage + '/' + tourStops : '',
+            s.siege && !arriving ? formation(s).name : '',
+          ]
+            .filter(Boolean)
+            .join(' · '),
     );
     show(
       left,
@@ -224,19 +228,22 @@ export function playfield(
     show(
       foot,
       forge ||
-        (s.siege &&
+        (s.map.id !== 'field' &&
+        s.siege &&
         (s.wave > 1 || s.time >= 7) &&
         !s.intermission &&
         s.remaining > 0 &&
         s.time < tacticalUntil
           ? formation(s).hint
-          : s.time < 7 && s.wave === 1
-            ? touch
-              ? s.run.volleys
-                ? ''
-                : 'Drag to aim · Hold to fire'
-              : 'WASD move · Hold click to fire · Shift dodge · E use'
-            : ''),
+          : s.doors && s.time >= 2.5 && s.time < 6.5 && s.wave === 1
+            ? 'Clear a door · Stand beside it to repair'
+            : s.time < 7 && s.wave === 1
+              ? touch
+                ? s.run.volleys
+                  ? ''
+                  : 'Drag to aim · Hold to fire'
+                : 'WASD move · Hold click to fire · Shift dodge · E use'
+              : ''),
     );
     if (s.time >= alertUntil) show(msg, '');
   }
@@ -255,11 +262,12 @@ export function playfield(
       height = root.clientHeight || innerHeight;
       // Only measure on layout changes. Bottom insets can put the old stick centre
       // inside the power button, so leave room for the full 45px stick radius.
-      stickFloor = height - Math.min(special.offsetTop, dash.offsetTop) + 53;
+      stickFloor =
+        height - Math.min(special.hidden ? height : special.offsetTop, dash.offsetTop) + 53;
       stickLeft = Math.max(79, special.offsetLeft + 54);
       stickRight = Math.max(79, width - dash.offsetLeft - dash.offsetWidth + 54);
     }
-    view.follow(s.player, width, height);
+    view.follow(s.player, width, height, !!s.map.overhead);
   }
   function draw() {
     resize();
@@ -292,7 +300,7 @@ export function playfield(
     carry += Math.min(ms / 1000, 0.105);
     while (carry >= 1 / 60) {
       const input = buffer.sample(
-        controller.sample(view.project(s.player, 1.04), tilt),
+        controller.sample(view.project(s.player, 1.04), view.squash),
         s.player,
         1 / 60,
       );
@@ -435,15 +443,21 @@ export function playfield(
     width = height = 0;
     controller.faceForward();
     board = startBoard(s);
+    special.hidden = a.id === 'field';
+    el('.ll-wallet').hidden = special.hidden;
+    use.hidden = true;
+    offerKey = '';
     root.dataset.map = a.id;
     root.dataset.stage = String(s.tour?.stage ?? 0);
     tacticalUntil = s.wave === 1 ? 11 : 0;
     stains.clear();
     bank.configure(a, prefs.arcade, prefs.blood);
     chargeLevel = -1;
-    show(specialName, powerFor(a).name);
-    special.style.setProperty('--local', powerFor(a).color);
-    special.title = powerFor(a).hint;
+    if (!special.hidden) {
+      show(specialName, powerFor(a).name);
+      special.style.setProperty('--local', powerFor(a).color);
+      special.title = powerFor(a).hint;
+    }
     root.dataset.pace = s.siege ? 'siege' : s.swarm ? 'swarm' : 'classic';
     root.dataset.look = grade(a.id, prefs.style);
     fx.clear();
@@ -467,23 +481,26 @@ export function playfield(
       a.name +
         (s.intermission
           ? ' · ' + powerFor(a).name
-          : s.siege
+          : s.siege && a.id !== 'field'
             ? ' · ' + formation(s).name
-            : s.swarm
-              ? ' · Swarm'
-              : ' · Round 1'),
+            : s.siege
+              ? ' · Siege'
+              : s.swarm
+                ? ' · Swarm'
+                : ' · Round 1'),
       s.intermission ? 3 : 1.8,
     );
   }
   return {
     objectives() {
+      if (s.map.id === 'field') return '';
       return boardRows(s.map, s.swarm, board.mask, { s, board });
     },
     start(a: Arena, g: Gun) {
       active = false;
       cancelAnimationFrame(raf);
       s = createState(a, g, Math.floor(Math.random() * 4294967295), prefs.swarm, prefs.siege);
-      if (prefs.tour) s.tour = { origin: a.id, stage: 1, elapsed: 0 };
+      if (prefs.tour && a.id !== 'field') s.tour = { origin: a.id, stage: 1, elapsed: 0 };
       prepare(a);
       resume();
       if (s.siege && prefs.audio)

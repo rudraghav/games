@@ -1,3 +1,4 @@
+import { holdDoor } from './yard';
 import { setupCache } from './cache';
 // Deterministic offline practice. No network, profile, persistent result or reward.
 import type { Arena, Gun, Input, Player } from './types';
@@ -59,6 +60,7 @@ export function createArena(
   };
   const s: SimState = {
     map,
+    doors: map.id === 'yard' ? [11, 29].map((x) => ({ x, y: 15, hp: 100, repair: 0 })) : undefined,
     swarm: swarm || siege,
     siege,
     stragglerTime: 0,
@@ -80,7 +82,7 @@ export function createArena(
     cues: [],
     seed: seed >>> 0 || 0x91416eb5,
     nextId: 0,
-    nav: buildNav([...map.blocks, map.gate]),
+    nav: buildNav(map.id === 'field' ? [] : [...map.blocks, map.gate]),
     toSpawn: 0,
     untilSpawn: 0,
     portal: 0,
@@ -119,6 +121,7 @@ function tick(s: SimState, input: Input, dt: number) {
     if (sprint > 0)
       move(p, Math.cos(p.dashAngle) * sprint, Math.sin(p.dashAngle) * sprint, s.nav.walls);
     else move(p, input.mx * scale * dt, input.my * scale * dt, s.nav.walls);
+    if (s.doors) holdDoor(s.doors, p, ox);
     p.vx = (p.x - ox) / dt;
     p.vy = (p.y - oy) / dt;
     if (input.ax || input.ay) p.angle = aim(s, input);

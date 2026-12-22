@@ -33,6 +33,7 @@ export type Bullet = Shot & {
   delay: number;
 };
 export type SimState = Omit<State, 'shots' | 'enemies'> & {
+  doors?: (Point & { hp: number; repair: number })[];
   swarm: boolean;
   siege: boolean;
   tour?: { origin: string; stage: number; elapsed: number };

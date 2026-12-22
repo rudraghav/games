@@ -10,9 +10,9 @@ ready → play → results → rematch/change game. The catalogue now contains 3
 
 [Last Local](LAST_LOCAL.md) is an unranked twin-stick survival game
 available from All and Solo. Arcade 2D opens with Swarm. Modern 3D opens with
-Classic. Both offer Classic, Swarm and Siege. Each destination has a local
+Classic. Both offer Classic, Swarm and Siege. Each destination except Open Field has a local
 power charged by kills, a soundscape and an environmental event. The
-blood setting is independent of reduced motion. Pick one of 28 arenas and 60 primary weapons, move
+blood setting is independent of reduced motion. Choose from 28 shared arenas, two Arcade-only arenas (Signal Yard and Open Field) and 80 primary weapons. Open Field is endless, with only gun and ammo drops. On the other maps, move
 and aim independently, dodge and spend scrap on shortcuts, supplies or a
 weapon upgrade. Choose a run upgrade after rounds 2 and 4 of each five-round
 set while choices remain. Clear the boss round to extract or keep fighting. World Tour connects three destinations over 15 rounds, with two boss arrivals per stop in Siege.

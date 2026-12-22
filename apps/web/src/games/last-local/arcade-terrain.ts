@@ -44,6 +44,115 @@ const coastal = new Set([
   'antarctica',
 ]);
 const street = new Set(['tokyo', 'london', 'miami', 'manhattan']);
+// Baked at load time. Wear and light follow each set of collision footprints.
+// Floor variation has a private random stream and cannot affect enemy spawns.
+function patina(p: Pixels, a: Arena) {
+  const wedding = a.id === 'wedding';
+  const road = street.has(a.id) || a.id === 'depot' || a.id === 'berlin';
+  let seed = 6813 + a.id.length * 227 + a.id.charCodeAt(0);
+  const roll = (n: number) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return Math.floor((seed * n) / 4294967296);
+  };
+  if (wedding) {
+    // Cool stone on either side of a threadbare velvet aisle.
+    p.box(0, 0, 258, H, '#101b29a6');
+    p.box(382, 0, 258, H, '#101b29a6');
+    p.box(258, 0, 124, H, '#220b1c48');
+    for (let y = 0; y < H; y += 3) {
+      p.box(257, y, 126, 1, y % 9 ? '#ffa3720a' : '#0a091b29');
+      for (const s of signs) p.box(320 + 64 * s - 2, y, roll(5), 1, '#e3b06755');
+    }
+    for (const s of signs) {
+      const x = 320 + 46 * s;
+      for (let y = 0; y < H; y += 13) {
+        p.line(x, y, x + 3 * s, y + 6, '#eab05f46');
+        p.line(x + 3 * s, y + 6, x, y + 12, '#f8c57648');
+        p.dot(x, y + 6, '#ffbe7282');
+      }
+      // Scattered petals and brass lamps lining the ceremonial aisle.
+      for (let i = 0; i < 294; i++) {
+        const u = 320 + (55 + roll(19) - roll(12)) * s,
+          y = roll(H);
+        p.box(u, y + 1, 2, 1, '#11081486');
+        p.box(u, y, 1 + roll(2), 1, [gold + '99', rose + 'a6', '#eb5824b5', '#ffca7880'][i % 4]);
+      }
+      for (let y = 14; y < H; y += 39) {
+        const x = 320 + 66 * s;
+        p.glow(x, y, 23, '#ff7e2a', 0.25);
+        p.oval(x, y + 1, 5, 2, '#100513ac');
+        p.oval(x, y, 4, 2, bronze);
+        p.line(x - 3, y, x + 3, y, gold);
+        p.oval(x, y - 2, 2, 2, '#f37624');
+        p.line(x, y - 5, x, y - 2, ivory);
+        p.dot(x, y - 2, white);
+      }
+    }
+    p.glow(320, 144, 85, '#ff9531', 0.15);
+    for (const h of a.hazards) {
+      const x = (h.x - h.w / 2) * X,
+        y = (h.y - h.h / 2) * Y;
+      for (let i = 0; i < h.w; i++)
+        for (let j = 0; j < h.h; j++) {
+          p.box(x + i * X, y + j * Y, X - 1, Y - 1, (i + j) % 2 ? '#75434a53' : '#2421319c');
+          p.box(x + i * X + 1, y + j * Y, 8, 1, '#fff7d829');
+        }
+    }
+  }
+  // Low contrast cracks, chips and scuff marks between fixed props.
+  if (road || wedding || ['dubai', 'rome', 'charminar', 'jaipur'].includes(a.id)) {
+    for (let i = 0; i < 102; i++) {
+      let x = roll(W),
+        y = roll(H);
+      const dx = roll(2) ? 1 : -1;
+      for (let j = 0; j < 7; j++) {
+        if (wedding && Math.abs(x - 320) < 68) break;
+        const u = x + dx * (1 + roll(7)),
+          v = y + roll(9) - 4;
+        p.line(x, y + 1, u, v + 1, '#e7ebfb10');
+        p.line(x, y, u, v, '#04060c69');
+        if (j === 2) p.line(x, y, x + dx * roll(4), y - roll(8), '#04060c77');
+        if (j === 4) p.box(x - 1, y, 3, 2, '#04060c6e');
+        x = u;
+        y = v;
+      }
+    }
+    for (let i = 0; i < 110; i++) {
+      const x = roll(W),
+        y = roll(H);
+      p.oval(x, y, 8 + roll(22), 4 + roll(10), '#08071126');
+      p.oval(x + 5, y - 3, 5 + roll(9), 3, '#0609111b');
+    }
+  }
+  for (const b of a.blocks) {
+    const x = b.x * X,
+      y = b.y * Y;
+    const w = b.w * X,
+      h = b.h * Y;
+    const depth = b.prop === 0 ? 17 : b.prop === 1 ? 8 : 11;
+    const dx = x > 320 ? 1 : -1;
+    p.c.save();
+    p.c.fillStyle = '#05030f64';
+    p.c.beginPath();
+    p.c.moveTo(x - w / 2, y - h / 2);
+    p.c.lineTo(x + w / 2, y - h / 2);
+    p.c.lineTo(x + w / 2 + depth * dx, y - h / 2 + depth);
+    p.c.lineTo(x + w / 2 + depth * dx, y + h / 2 + depth);
+    p.c.lineTo(x - w / 2 + depth * dx, y + h / 2 + depth);
+    p.c.lineTo(x - w / 2, y + h / 2);
+    p.c.fill();
+    p.c.restore();
+    if (wedding || road) {
+      for (let i = 0; i < (b.prop === 2 ? 17 : 44); i++) {
+        const u = x + roll(w + 24) - w / 2 - 12,
+          v = y + h / 2 + roll(17);
+        p.box(u, v + 1, 2, 1, ink + '94');
+        p.box(u, v, roll(3) + 1, 1, wedding ? (i % 2 ? '#ff99229e' : '#ff436a80') : '#aed6ff36');
+      }
+    }
+  }
+}
+
 function ground(p: Pixels, a: Arena, look: Treatment) {
   const { id, accent, trim } = a;
   const coast = coastal.has(id);
@@ -202,6 +311,7 @@ function ground(p: Pixels, a: Arena, look: Treatment) {
         p.box(x + rand(36) - 18, y + rand(14), 2, 1, j % 2 ? gold + '77' : rose + '88');
     }
   }
+  patina(p, a);
   p.c.restore();
   // Interrupt the wall at the map's actual entry points.
   for (let i = 0; i < 4; i++) {
@@ -311,6 +421,23 @@ export function arcadeTerrain(a: Arena, look: Treatment) {
       if (!still) {
         const t = Math.floor(s.time * 6);
         venueMotion(c, a, t);
+        if (a.id === 'wedding') {
+          for (const h of a.hazards) {
+            if (s.time < h.offset || (s.time - h.offset) % h.period >= h.duration) continue;
+            for (let y = 0; y < h.h; y++)
+              for (let x = 0; x < h.w; x++) {
+                const k = (x + y + Math.floor(t / 2)) % 5;
+                c.fillStyle = k === 0 ? '#80fbcd3d' : k === 1 ? '#26c29524' : '#101a292e';
+                c.fillRect((h.x - h.w / 2 + x) * X, (h.y - h.h / 2 + y) * Y, X - 1, Y - 1);
+              }
+          }
+          for (let i = 0; i < 20; i++) {
+            const x = 320 + (i % 2 ? 66 : -66),
+              y = 14 + 39 * Math.floor(i / 2);
+            c.fillStyle = (i + t) % 4 === 0 ? ivory : '#fff9b1';
+            c.fillRect(x, y - 5, 1, 1 + ((i + t) % 3));
+          }
+        }
         for (const b of a.blocks) {
           const j = (t + Math.floor(b.x)) % 17;
           if (j < 4) {

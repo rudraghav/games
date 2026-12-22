@@ -43,6 +43,7 @@ function zone(h: Hazard, time?: number) {
 // Draw the real collision rectangles. The paused plan tracks the open gate and
 // the player, and never contains future spawns or invisible loot.
 export function radar(map: Arena, state?: SimState) {
+  const field = map.id === 'field';
   const player = state?.player ?? map.spawn;
   const position = state ? 'You' : 'Start';
   const cache = state?.supplyCache;
@@ -59,13 +60,20 @@ export function radar(map: Arena, state?: SimState) {
  <rect x="0" y="0" width="40" height="30" rx=".6" stroke="#9aa7bd60" stroke-width=".2" fill="#090c10"/>
  ${zones.map((h) => zone(h, state?.time)).join('')}
  ${map.blocks.map((b) => box(b, b.prop === 0 ? '#929aa5' : '#47525f')).join('')}
- ${state?.gateOpen ? '' : box(map.gate, '#ad8951')}
+ ${(state?.doors ?? []).map((d) => box({ ...d, w: 1, h: 4 }, d.hp > 0 ? '#70e5be' : '#ff6344')).join('')}
+ ${field || state?.gateOpen ? '' : box(map.gate, '#ad8951')}
  ${(state?.enemies ?? []).map((e) => dot(e, 0.33, '#fa8066')).join('')}
- ${dot(map.shop, 1.02, '#6be2cc')}${dot(map.press, 1.02, '#efab52')}
+ ${
+   field
+     ? (state?.pickups ?? [])
+         .map((item) => dot(item, 0.65, item.gun ? '#efab52' : '#6be2cc'))
+         .join('')
+     : dot(map.shop, 1.02, '#6be2cc') + dot(map.press, 1.02, '#efab52')
+ }
  ${sealed ? `<path transform="translate(${cache.x} ${cache.y})" d="M0 -1.5 1.5 0 0 1.5 -1.5 0Z" stroke="#ffc967" stroke-width=".55" fill="#19131a"><title>${name}</title></path>` : ''}
  ${dot(player, 0.98, '#0f1114')}${dot(player, 0.66, '#fff')}
  </svg>
- <figcaption><span>${position}</span><span>Forge</span><span>Shop</span></figcaption>
+ <figcaption><span>${position}</span><span>${field ? 'Guns' : 'Forge'}</span><span>${field ? 'Ammo' : 'Shop'}</span></figcaption>
  ${sealed ? `<div class="ll-supply-hint"><b aria-hidden="true">◇</b> Shoot the ${name.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}</div>` : ''}
  </figure>`;
 }

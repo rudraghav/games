@@ -1,6 +1,6 @@
 # Last Local armoury
 
-Every solo run has a primary weapon and the Keepsake pistol. The sidearm has a 12-round magazine, unlimited refills and no forge upgrade. Every primary has one named transformation. There are 60 primary weapons across 12 families, plus the pistol.
+Every solo run has a primary weapon and the Keepsake pistol. The sidearm has a 12-round magazine, unlimited refills and no forge upgrade. Every primary has one named transformation. There are 80 primary weapons across 16 families, plus the backup pistol. Select any family from the armory menu. Test fire previews a short burst with the current sound and horde settings.
 
 ## Picking a gun
 
@@ -18,6 +18,10 @@ Every solo run has a primary weapon and the Keepsake pistol. The sidearm has a 1
 | Flame | Set enemies alight before retreating around a corner. | Golden Hour becomes Second Sun. Flares fire three at a time. |
 | Rail | Line up a long shot through the front rank. | Double Yellow becomes Cross Traffic. Both rails can rebound. |
 | Scatter | Sweep a wider angle when enemies spread out. | Fireflies becomes Lantern Walk. Guided projectiles slow runners. |
+| Pistol | Carry a fast-reloading primary alongside Keepsake. Only Keepsake has endless reserves. | Lipstick becomes Kiss Kiss, firing bursts that ricochet. |
+| Laser | Line up a fast pulse in a narrow lane. | Redline becomes Fault Line, exploding at each target it pierces. |
+| Ray | Lead a group with slower plasma. | Saucer becomes Abduction, guiding a pulse into the pack and drawing enemies together. |
+| Oddity | Try a saw blade, shaken can, vinyl record, singularity or dragon. | Dragon Jaw becomes Wyrm King. Every ember that hits sends six sparks outward. |
 
 ## Supplying a longer run
 
@@ -37,9 +41,11 @@ On a World Tour, travelling to the next arena refills both guns and preserves yo
 
 The figures in [weapons.ts](./weapons.ts) are the balance source. Each entry defines damage per projectile, trigger pulls per second, speed and range in world units, magazine size, number of spare magazines, reload seconds, pellets and full cone angle in radians. One trigger pull costs one magazine unit, including for bursts and fans. Keep the names unique because each name supplies its stable lowercase slug.
 
-The [forge](./sim-market.ts) costs 200 scrap. For six seconds the player relies on the pistol. Returning to the press collects the gun with both magazine and reserve replenished. The upgrade keeps the original trait and adds its own. Each of the 60 combinations is unique, even if the traits are considered in either order. A plain base gun receives its first special effect here. The [combat rules](./sim-ballistics.ts) also increase direct damage by 38% and shorten reload time by 18%. Burst shots deal 52% each, three shots per pull.
+The [forge](./sim-market.ts) costs 200 scrap. For six seconds the player relies on the pistol. Returning to the press collects the gun with both magazine and reserve replenished. The upgrade keeps the original trait and adds its own. Each of the 80 combinations is unique, even if the traits are considered in either order. A plain base gun receives its first special effect here. The [combat rules](./sim-ballistics.ts) also increase direct damage by 38% and shorten reload time by 18%. Burst shots deal 52% each, three shots per pull.
 
-The [armoury illustrations](./weapon-art.ts) are inline vectors with a 320 × 112 view box. Five trims vary stocks, optics, receivers and magazines. Family parts include visible shell racks, frost chambers and rail pairs. The forged muzzle shape reflects the added effect. The [carried models](./actors-gun.ts) use a smaller 3D silhouette per family with a weapon tint and bright forge trim. Show the name beside each illustration, including the upgrade name after collection.
+A finishing shot defeats ordinary enemies left at 20% health or below. Bosses and blocked hits are exempt. A ring of shards carries 23% of the direct hit per shard. The shards have a short range and cannot hit the original target or spawn another ring.
+
+The [armoury illustrations](./weapon-art.ts) are inline vectors with a 320 × 112 view box. Five trims vary stocks, optics, receivers and magazines. Family parts include visible shell racks, frost chambers and rail pairs. Forging adds hardware, changes the muzzle or exposes the weapon core. The [carried models](./actors-gun.ts) use a smaller 3D silhouette per family with a weapon tint and bright forge trim. Show the name beside each illustration, including the upgrade name after collection.
 
 ## Playtest checks
 

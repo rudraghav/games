@@ -163,14 +163,37 @@ function hero(c: Canvas, p: Player, time: number, kick: number) {
   c.translate(0.29 - 0.1 * kick, 0);
   c.rotate(-0.68 * Math.sin(Math.PI * Math.min(1, p.reload / reload)));
   const length =
-    family === 'Pistol' ? 0.57 : family === 'Marksman' || family === 'Rail' ? 1.17 : 0.94;
-  const width = family === 'Launcher' || family === 'LMG' ? 0.19 : 0.125;
+    family === 'Pistol'
+      ? active === p.backup
+        ? 0.57
+        : 0.7
+      : family === 'Marksman' || family === 'Rail' || family === 'Laser'
+        ? 1.17
+        : 0.94;
+  const width = family === 'Launcher' || family === 'LMG' || family === 'Oddity' ? 0.19 : 0.125;
   plate(c, 0, -width, length, width * 2, dark);
   plate(c, 0.02, -width * 0.64, length - 0.06, width * 1.27, '#98a4b2');
   plate(c, 0.06, -width * 0.71, length * 0.56, width * 1.42, color);
   plate(c, length - 0.13, -width * 1.11, 0.15, width * 2.22, dark);
+  const glow = active.upgraded ? '#75ffec' : color;
+  if (family === 'Laser') {
+    plate(c, 0.25, -0.056, length - 0.25, 0.112, glow);
+    plate(c, 0.29, -0.018, length - 0.29, 0.036, pearl);
+    for (const x of [0.67, 0.89]) plate(c, x, -0.166, 0.074, 0.332, dark);
+  } else if (family === 'Ray') {
+    ellipse(c, 0.375, 0, 0.293, 0.215, color, 0.055);
+    ellipse(c, 0.33, -0.078, 0.104, 0.048, pearl);
+    plate(c, 0.648, -0.225, 0.078, 0.45, dark);
+    ellipse(c, 0.88, 0, 0.126, 0.126, glow, 0.038);
+  } else if (family === 'Oddity') {
+    const disc = active.gun.effect === 'bounce' || active.gun.effect === 'split';
+    ellipse(c, 0.509, 0, 0.255, 0.255, disc ? dark : '#9396ad', 0.047);
+    ellipse(c, 0.509, 0, disc ? 0.125 : 0.197, disc ? 0.125 : 0.197, color);
+    ellipse(c, 0.509, 0, 0.069, 0.069, pearl);
+  }
   if (active.upgraded) plate(c, length - 0.116, -width, 0.066, width * 2, '#fff3ae');
-  if (kick > 0) fang(c, length, 0, kick * 0.55, 0, '#ffe48e');
+  if (kick > 0)
+    fang(c, length, 0, kick * 0.55, 0, family === 'Laser' || family === 'Ray' ? glow : '#ffe48e');
   c.restore();
   ellipse(c, -0.073, 0, 0.31, 0.33, '#e47b21', 0.029);
   ellipse(c, 0.09, 0, 0.231, 0.228, '#d68956', 0.034);

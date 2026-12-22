@@ -1,4 +1,4 @@
-import { tilt, type View } from './world';
+import type { View } from './world';
 import { powerFor } from './special';
 import type { SimState } from './sim-model';
 
@@ -14,7 +14,7 @@ export function powerTrace(c: CanvasRenderingContext2D, v: View, s: SimState, st
     { x, y } = v.project(cast);
   c.save();
   c.translate(x, y);
-  c.scale(v.scale, v.scale * tilt);
+  c.scale(v.scale, v.scale * v.squash);
   c.rotate(shape === 'cross' ? 0 : cast.aim);
   c.globalAlpha = 0.75 * (1 - k);
   c.strokeStyle = color;

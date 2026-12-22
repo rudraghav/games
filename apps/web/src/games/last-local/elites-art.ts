@@ -1,6 +1,6 @@
 import { elites, mortarRadius, rallyRadius, type EliteKind } from './elites';
 import type { Mob } from './sim-model';
-import { tilt, type View } from './world';
+import type { View } from './world';
 
 type Canvas = CanvasRenderingContext2D;
 const ink = '#101218';
@@ -66,17 +66,17 @@ export function drawElite(c: Canvas, v: View, e: Mob) {
       const start = e.angle - Math.PI / 2;
       const r = 0.86 * v.scale;
       c.beginPath();
-      c.ellipse(x, y, r, r * tilt, 0, start, start + Math.PI);
+      c.ellipse(x, y, r, r * v.squash, 0, start, start + Math.PI);
       outline(c, color, 4);
     } else {
       const r = v.scale * (e.mark ? mortarRadius : rallyRadius);
       c.beginPath();
-      c.ellipse(x, y, r, r * tilt, 0, 0, tau);
+      c.ellipse(x, y, r, r * v.squash, 0, 0, tau);
       if (!e.mark) c.setLineDash([5, 12]);
       outline(c, color, e.mark ? 2.5 : 1);
       c.setLineDash([]);
       c.beginPath();
-      c.ellipse(x, y, r * progress, r * tilt * progress, 0, 0, tau);
+      c.ellipse(x, y, r * progress, r * v.squash * progress, 0, 0, tau);
       c.fillStyle = color + (e.mark ? '42' : '13');
       c.fill();
       c.strokeStyle = color;

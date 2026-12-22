@@ -72,6 +72,11 @@ const boards: Record<string, [Field, Task, Task]> = {
     task('Open the quay', 'gate'),
     task('Bridge patrol', 'elite'),
   ],
+  yard: [
+    field('Third rail','dodge','shock','Dodge on an electrified track'),
+    task('Open the workshop','gate'),
+    task('Break the siege','boss'),
+  ],
   depot: [
     field('Track jumper', 'dodge', 'shock', 'Dodge on a sparking rail'),
     task('Fast local', 'power'),
@@ -201,6 +206,7 @@ function describe(a: Arena, swarm: boolean, goal: Field | Task) {
 }
 
 export function contracts(a: Arena, swarm: boolean) {
+  if (a.id === 'field') return [];
   return boards[a.id].map((goal) => describe(a, swarm, goal));
 }
 

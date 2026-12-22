@@ -1,3 +1,5 @@
+import { fieldOpening, fieldReinforcements, fieldKind, fieldLoot } from './field';
+import { holdDoor, updateDoors, yardRanks } from './yard';
 import { formation, siegeKind, siegeSize, siegeRanks } from './siege';
 import { clamp, clear, distance, inside, move, pointNav, steer } from './sim-geometry';
 import { cue, hurt, random, type Mob, type SimState } from './sim-model';
@@ -39,6 +41,7 @@ function waveSize(s: SimState) {
 }
 
 function nextKind(s: SimState): EnemyKind {
+  if (s.map.id === 'field') return fieldKind(s);
   if (s.forgeGuests > 0) return 'runner';
   if (s.siege) return siegeKind(s);
   if (s.wave % 5 === 0 && s.toSpawn === Math.ceil(waveSize(s) / 2)) return 'boss';
@@ -58,9 +61,12 @@ function nextKind(s: SimState): EnemyKind {
 
 export function spawn(s: SimState, kind: EnemyKind, spot: Point) {
   const [health, speed, radius] = traits[kind];
+  // No forge or damage perks on the field. Keep ordinary guns competitive
+  // as the crowd grows by capping health growth and letting speed climb.
+  const level = s.map.id === 'field' ? Math.min(7, s.wave) : s.wave;
   const hp = s.swarm
-    ? Math.round(swarmHp[kind] * (1 + 0.055 * (s.wave - 1)))
-    : Math.round(health * (1 + 0.085 * (s.wave - 1)));
+    ? Math.round(swarmHp[kind] * (1 + 0.055 * (level - 1)))
+    : Math.round(health * (1 + 0.085 * (level - 1)));
   s.enemies.push({
     x: spot.x,
     y: spot.y,
@@ -88,7 +94,7 @@ export function spawn(s: SimState, kind: EnemyKind, spot: Point) {
 
 function entry(s: SimState): Point {
   const doors = s.map.portals;
-  if (s.time < 0.1) {
+  if (!s.doors && s.time < 0.1) {
     // Initial pack should be in sight, without landing on the player's position.
     for (let i = 0; i < 20; i++) {
       const a = s.enemies.length * 2.35 - 0.95 + i * 0.32;
@@ -119,7 +125,7 @@ function addOne(s: SimState, spot?: Point) {
   if (s.forgeGuests > 0) s.forgeGuests--;
   else {
     const e = s.enemies[s.enemies.length - 1];
-    if (s.wave >= 2 && e.kind === 'walker') promote(s, e, waveSize(s));
+    if (s.map.id !== 'field' && s.wave >= 2 && e.kind === 'walker') promote(s, e, waveSize(s));
     s.toSpawn--;
   }
 }
@@ -168,17 +174,24 @@ export function startWave(s: SimState) {
   s.remaining = s.toSpawn = waveSize(s);
   s.intermission = 0;
   s.untilSpawn = 0.6;
-  if (s.siege) {
-    cue(s, 'wave', s.player, 'Siege ' + s.wave + ' · ' + formation(s).name);
-    siegeRanks(s, Math.min(108, 72 + 4 * s.wave), true, addOne);
-    s.untilSpawn = 3.25;
+  const opening = s.siege
+    ? Math.min(108, 72 + 4 * s.wave)
+    : s.swarm
+      ? Math.min(90, 34 + 8 * s.wave)
+      : Math.min(3 + s.wave, 9);
+  const field = s.map.id === 'field';
+  const title =
+    s.siege && !field ? 'Siege ' + s.wave + ' · ' + formation(s).name : 'Round ' + s.wave;
+  cue(s, 'wave', s.player, title);
+  if (field) {
+    fieldOpening(s, opening, addOne);
     return;
   }
-  cue(s, 'wave', s.player, 'Round ' + s.wave);
-  if (s.swarm) {
-    ranks(s, Math.min(90, 34 + 8 * s.wave), true);
-    s.untilSpawn = 2.6;
-  } else for (let i = 0; i < Math.min(3 + s.wave, 9); i++) addOne(s);
+  if (s.swarm) s.untilSpawn = s.siege ? 3.25 : 2.6;
+  if (s.doors) yardRanks(s, opening, addOne);
+  else if (s.siege) siegeRanks(s, opening, true, addOne);
+  else if (s.swarm) ranks(s, opening, true);
+  else for (let i = 0; i < opening; i++) addOne(s);
 }
 
 function push(s: SimState, p: Point, h: Hazard, dt: number) {
@@ -332,6 +345,7 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
   const dx = (Math.cos(e.angle) * speed + mass * e.impulseX) * dt;
   const dy = (Math.sin(e.angle) * speed + mass * e.impulseY) * dt;
   move(e, dx, dy, s.nav.walls);
+  if (s.doors) holdDoor(s.doors, e, ox);
   // End a rush on impact instead of sliding along cover outside the warning lane.
   if (charging && (Math.abs(e.x - ox - dx) > 1e-6 || Math.abs(e.y - oy - dy) > 1e-6)) e.charge = 0;
   e.impulseX *= Math.exp(-9 * dt);
@@ -358,7 +372,9 @@ export function horde(s: SimState, dt: number) {
   }
   s.stragglerTime = s.swarm && s.remaining === 1 ? s.stragglerTime + dt : 0;
   s.untilSpawn -= dt;
-  if (
+  if (s.map.id === 'field') {
+    if (s.toSpawn && s.untilSpawn <= 0) fieldReinforcements(s, s.swarm ? SWARM_CAP : 65, addOne);
+  } else if (
     s.swarm &&
     s.toSpawn + s.forgeGuests > 0 &&
     s.untilSpawn <= 0 &&
@@ -369,7 +385,9 @@ export function horde(s: SimState, dt: number) {
       SWARM_CAP - s.enemies.length,
       s.forgeGuests || Math.min(s.toSpawn, pack?.batch ?? 12 + 3 * s.wave),
     );
-    if (pack) siegeRanks(s, batch, false, addOne);
+    if (s.doors) {
+      if (!yardRanks(s, batch, addOne)) addOne(s);
+    } else if (pack) siegeRanks(s, batch, false, addOne);
     else ranks(s, batch, false);
     s.untilSpawn = pack?.interval ?? Math.max(1.9, 3.35 - 0.16 * s.wave);
   } else if (
@@ -378,9 +396,10 @@ export function horde(s: SimState, dt: number) {
     s.enemies.length < 65 &&
     s.untilSpawn <= 0
   ) {
-    addOne(s);
+    if (!s.doors || !yardRanks(s, 1, addOne)) addOne(s);
     s.untilSpawn = s.forgeGuests ? 0.28 : Math.max(0.2, 0.66 - 0.04 * s.wave);
   }
+  if (s.doors) updateDoors(s, dt);
   if (!s.enemies.length) return;
   // On stopping, refresh even a small move. Rounding a corner by a few
   // centimetres can invalidate the cached last leg of an enemy route.
@@ -389,18 +408,20 @@ export function horde(s: SimState, dt: number) {
   for (const e of s.enemies) if (e.hp > 0) updateEnemy(s, e, dt, fields);
   if (s.swarm) {
     separateCrowd(s, dt);
-    return;
-  }
-  // Resolve each pair once. At the bounded maximum there are 2,080 pairs,
-  // usually rejected by an inexpensive axis test before taking a square root.
-  for (let i = 0; i < s.enemies.length; i++) {
-    const e = s.enemies[i];
-    if (e.hp <= 0) continue;
-    for (let j = i + 1; j < s.enemies.length; j++) {
-      const b = s.enemies[j];
-      separate(s, e, b, dt);
+  } else {
+    // Resolve each pair once. At the bounded maximum there are 2,080 pairs,
+    // usually rejected by an inexpensive axis test before taking a square root.
+    for (let i = 0; i < s.enemies.length; i++) {
+      const e = s.enemies[i];
+      if (e.hp <= 0) continue;
+      for (let j = i + 1; j < s.enemies.length; j++) {
+        const b = s.enemies[j];
+        separate(s, e, b, dt);
+      }
     }
   }
+  // Resolve the separation impulse too. Each fixed step is shorter than a plank.
+  if (s.doors) for (const e of s.enemies) holdDoor(s.doors, e, e.x);
 }
 
 function separate(s: SimState, e: Mob, b: Mob, dt: number) {
@@ -480,6 +501,10 @@ export function harvest(s: SimState) {
     s.kills++;
     if (e.kind === 'boss') s.run.bosses++;
     s.remaining--;
+    if (s.map.id === 'field') {
+      fieldLoot(s, e);
+      continue;
+    }
     let reward = e.kind === 'boss' ? 75 : e.kind === 'brute' ? loot.brute : loot.small;
     if (e.elite) {
       s.run.elites = (s.run.elites ?? 0) + 1;
@@ -498,7 +523,7 @@ export function harvest(s: SimState) {
   }
   s.enemies.length = alive;
   if (!s.remaining && !s.intermission && s.player.hp > 0) {
-    s.intermission = 4;
+    s.intermission = s.map.id === 'field' ? 1.5 : 4;
     cue(s, 'message', s.player, 'Round ' + s.wave + ' clear');
   }
 }

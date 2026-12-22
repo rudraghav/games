@@ -4,6 +4,7 @@ import { grit, render, sampleRate, tone, type Layer } from './sound-synthesis';
 // layer is filtered air, surf or machinery depending on the two cutoff frequencies.
 type Scene = [bpm: number, root: number, airHz: number, rhythm: string];
 const scenes: Record<string, Scene> = {
+  field: [84, 82.41, 1650, 'b.......o....... ....b.......o...'],
   wedding: [112, 146.83, 800, 'D..t.tD.D.t..tD. D..tDt..D.t.t.Dt'],
   dubai: [76, 185, 1250, '..o....b.....o.. ....o.o......p..'],
   bali: [88, 196, 2450, 'b.....o.w...t... ...b...o..b.....'],
@@ -13,6 +14,7 @@ const scenes: Record<string, Scene> = {
   rome: [79, 97.99, 530, 'D....r....D..... .........r...D..'],
   london: [72, 73.42, 410, 'f...........r... .....r......b...'],
   venice: [85, 164.81, 1380, 'o....b...o...... ..w......b..o...'],
+  yard: [93, 65.4, 745, 'r.r.....f....rr. r...D...r.r...b.'],
   depot: [111, 92.5, 1800, 'rr....rr...r..r. rr....rr..f...r.'],
   seoul: [118, 207.65, 950, 'K..p..h.p..h.p.. K..p.h..p.b...h.'],
   miami: [105, 82.41, 2150, 'K...h..p.K..h... ..p.h..p.K..h..h'],

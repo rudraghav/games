@@ -82,6 +82,12 @@ const outlines: Record<string, string> = {
   Marksman:
     'M-22 -5H-10V-7H-13V-10H0V-7H-4V-5H8V-4H20V-5H23V0H20V-1H10L8 1H0V5H-4V1H-8L-11 7H-15L-13 1L-22 6Z',
   Rail: 'M-23 -5H-12L-10 -8H4V-6H23V-3H12V0H23V3H0L-4 1H-7L-11 8H-16L-13 1L-23 4Z',
+  Pistol: 'M-16 -7H-10L-8 -9H-6V-7H12V-9H15V-7H18V-1H7L4 4H-3L-5 10H-14L-10 0H-16Z',
+  Laser:
+    'M-23 -5H-10L-7 -9H4L9 -5H14L21 -10H24L19 -3H7V0H19L24 6H21L13 3H-3L-6 9H-13L-10 2H-16L-23 5Z',
+  Ray: 'M-19 -2Q-14 -12 -3 -6H2V-10H5V-6H9V-9H12V-4H17L21 -7V2L17 0H12V5H9V1H5V6H2V2H-2L-7 11H-14L-11 3Z',
+  Oddity:
+    'M-22 -5H-12L-8 -8H5L9 -11L12 -8L16 -10L18 -6L22 -4L20 0L22 4L17 6L12 9L7 6L5 3H-5L-9 9H-16L-13 2L-22 4Z',
   Revolver: 'M-16 -6H-11L-8 -9H0L3 -6H17L20 -8V0H2L0 3H-4L-9 11H-17L-12 1H-16Z',
   Launcher: 'M-22 -4H-14V-8H4L8 -6H17L18 -8H23V4H18V2H8L5 6H0V2H-6L-9 9H-14L-12 2H-17L-22 5Z',
   LMG: 'M-23 -4H-11L-8 -8H2L4 -6H15V-4H23V0H15V2H8V9H-2V2H-6L-9 8H-14L-12 2L-23 6Z',
@@ -105,7 +111,7 @@ function silhouette(c: Pen, gun: Gun, forged: boolean) {
   c.fillRect(5, -4, heavy ? 10 : 5, heavy ? 5 : 2.1);
   c.fillStyle = white;
   c.fillRect(-9, -4.8, 11, 1.2);
-  if (shape !== outlines.Revolver)
+  if (cls !== 'Pistol' && cls !== 'Revolver')
     c.fillRect(-20, cls === 'Shotgun' || cls === 'Scatter' ? -2 : -3, 7, 1.8);
 }
 
@@ -185,11 +191,17 @@ function mark(
   const forged = atForge || (kind === 'gun' && !!s.gunBag[id]?.upgraded);
   const pixel = v.project(position, atForge ? 0.28 : 0);
   if (pixel.x < -60 || pixel.x > v.width + 60 || pixel.y < -60 || pixel.y > v.height + 140) return;
-  const scale = kind === 'gun' ? gunScale(v) : clamp(v.scale / 39, 0.81, 1.55);
+  const scale =
+    kind === 'gun' ? gunScale(v) : clamp(v.scale / (arcade ? 46 : 39), arcade ? 0.68 : 0.81, 1.55);
   const ring = forged ? trim.ammo : trim[kind];
   const bob = still ? 0 : Math.sin(3.7 * s.time + id * 1.91);
   const rx = kind === 'gun' ? 31 : 16;
   c.save();
+  if (arcade && !forged && !atForge) {
+    const range = Math.hypot(position.x - s.player.x, position.y - s.player.y);
+    if (range > 4.5)
+      c.globalAlpha *= 1 - clamp((range - 4.5) * 0.085, 0, kind === 'gun' ? 0.35 : 0.46);
+  }
   c.translate(pixel.x, pixel.y);
   c.scale(scale, scale);
   c.lineCap = 'round';

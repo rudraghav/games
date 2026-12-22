@@ -1,7 +1,7 @@
 import { crossing, clamp } from './sim-geometry';
 import { held, type Bullet, type SimState } from './sim-model';
 import type { Cue, Point } from './types';
-import { tilt, type View } from './world';
+import type { View } from './world';
 
 type Canvas = CanvasRenderingContext2D;
 type Timed = Cue & { at: number; life: number };
@@ -45,16 +45,88 @@ function bolt(c: Canvas, x: number, y: number, dx: number, dy: number, color: st
   stroke(c, ivory, 1.25);
 }
 
+// The payload stays identifiable after swapping weapons. Fragments inherit the
+// family, but the simulation tags them "plain" so they don't spawn full discs.
+function payload(
+  c: Canvas,
+  b: Bullet,
+  x: number,
+  y: number,
+  dx: number,
+  dy: number,
+  still: boolean,
+) {
+  const { effect, color } = b;
+  if (effect === 'burn') {
+    stroke(c, '#ff682b83', still ? 5 : 8);
+    stroke(c, color, 3.6);
+    disc(c, x, y, 2.4, ivory);
+    if (!still) disc(c, x + dx * 1.26 - dy * 0.19, y + dy * 1.26 + dx * 0.19, 1.65, '#ffbb56');
+    return;
+  }
+  stroke(c, color, 2.6);
+  if (effect === 'plain') return disc(c, x, y, 2.2, ivory);
+  c.save();
+  c.translate(x, y);
+  // Remaining distance, rather than display time, drives rotation. A paused
+  // or reduced-motion view never spins the projectile.
+  if (!still) c.rotate(-b.range * 0.82);
+  if (effect === 'splash') {
+    c.fillStyle = ink;
+    c.fillRect(-5, -7, 10, 14);
+    c.fillStyle = color;
+    c.fillRect(-4, -5, 8, 10);
+    c.fillStyle = ivory;
+    c.fillRect(-3.5, -6, 7, 1.25);
+    c.fillRect(-3.5, 4.75, 7, 1.25);
+    c.rotate(-0.45);
+    c.fillRect(-3.5, -1.25, 7, 2.5);
+  } else if (effect === 'bounce') {
+    // Serrated cutter with a dark hub. Cache no bitmaps or animation frames.
+    c.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i * tau) / 8;
+      c.lineTo(5.1 * Math.cos(a), 5.1 * Math.sin(a));
+      c.lineTo(7.6 * Math.cos(a + 0.19), 7.6 * Math.sin(a + 0.19));
+    }
+    c.closePath();
+    stroke(c, ink, 2.5);
+    c.fillStyle = ivory;
+    c.fill();
+    disc(c, 0, 0, 3.9, color);
+    disc(c, 0, 0, 1.9, ink);
+  } else if (effect === 'vortex') {
+    disc(c, 0, 0, 6, ink);
+    c.beginPath();
+    c.arc(0, 0, 7, 0, 3.5);
+    c.arc(0, 0, 4, 3.5, 6.6);
+    stroke(c, color, 2.6);
+    disc(c, 0, 0, 1.8, ivory);
+  } else {
+    disc(c, 0, 0, 7, color);
+    disc(c, 0, 0, 6, '#141220');
+    c.beginPath();
+    c.arc(0, 0, 4.45, 0.2, 1.4);
+    c.moveTo(-4.36, -0.88);
+    c.arc(0, 0, 4.45, Math.PI + 0.2, Math.PI + 1.4);
+    stroke(c, '#aaa5c0', 1.25);
+    disc(c, 0, 0, 3, color);
+    disc(c, 0, 0, 1, ivory);
+  }
+  c.restore();
+}
+
 // Widths are CSS pixels. Scale length with the projected velocity, even on a
 // ricochet. Keep the family of an in-flight round through weapon swaps.
-function round(c: Canvas, v: View, b: Bullet, still: boolean) {
+function round(c: Canvas, v: View, b: Bullet, still: boolean, s: SimState) {
   const { x, y } = v.project(b, height);
-  if (x < -70 || x > v.width + 70 || y < -70 || y > v.height + 70) return;
+  const margin = b.family === 'Laser' ? 240 : 70;
+  if (x < -margin || x > v.width + margin || y < -margin || y > v.height + margin) return;
   if (b.hostile) {
     // A short tail distinguishes incoming fire from stationary drops and shows travel direction.
-    const tail = (still ? 7 : 13) / Math.max(1, Math.hypot(b.vx, b.vy * tilt));
+    const tail = (still ? 7 : 13) / Math.max(1, Math.hypot(b.vx, b.vy * v.squash));
     c.beginPath();
-    c.moveTo(x - b.vx * tail, y - b.vy * tilt * tail);
+    c.moveTo(x - b.vx * tail, y - b.vy * v.squash * tail);
     c.lineTo(x, y);
     stroke(c, ink, 6);
     stroke(c, '#ff8765', 3);
@@ -64,6 +136,25 @@ function round(c: Canvas, v: View, b: Bullet, still: boolean) {
     return;
   }
   const { family, color } = b;
+  if (family === 'Laser') {
+    // A short pulse trails the simulated cutting head. Trim the tail against
+    // cover after a ricochet, and avoid projecting it behind the firing hand.
+    const speed = Math.hypot(b.vx, b.vy) || 1;
+    const ahead = ((b.x - s.player.x) * b.vx + (b.y - s.player.y) * b.vy) / speed;
+    const length = Math.min(speed * (still ? 0.018 : 0.055), 240 / v.scale);
+    const returning = (b.effect === 'bounce' || b.extra === 'bounce') && !b.bounce;
+    const span = returning ? length : Math.min(length, Math.max(0.14, ahead - 0.83));
+    const tail = v.project(sightLine(s, b, Math.atan2(-b.vy, -b.vx), span), height);
+    c.beginPath();
+    c.moveTo(tail.x, tail.y);
+    c.lineTo(x, y);
+    stroke(c, ink, 6);
+    stroke(c, color, 4.6);
+    stroke(c, '#f7ffff', 1.55);
+    disc(c, x, y, 3, color);
+    disc(c, x, y, 1.8, ivory);
+    return;
+  }
   const fan = family === 'Shotgun' || family === 'Scatter';
   const rail = family === 'Rail' || family === 'Marksman';
   const heavy = family === 'Revolver' || family === 'LMG';
@@ -71,12 +162,28 @@ function round(c: Canvas, v: View, b: Bullet, still: boolean) {
     Math.min(v.scale, 60) *
     (still || fan ? 0.011 : rail ? 0.028 : family === 'SMG' ? 0.016 : 0.022);
   const dx = -b.vx * scale,
-    dy = -b.vy * scale * tilt;
+    dy = -b.vy * scale * v.squash;
   if (family === 'Arc') return bolt(c, x, y, dx, dy, color);
   c.beginPath();
   c.moveTo(x, y);
   c.lineTo(x + dx, y + dy);
-  if (family === 'Launcher') {
+  if (family === 'Oddity') return payload(c, b, x, y, dx, dy, still);
+  if (family === 'Pistol') {
+    stroke(c, ink, 4.7);
+    stroke(c, color, 2.9);
+    disc(c, x, y, b.effect === 'shove' ? 3.8 : 2.8, color);
+    disc(c, x, y, 1.45, ivory);
+  } else if (family === 'Ray') {
+    // Retro plasma with a tilted orbital ring and a glass highlight.
+    stroke(c, color, 4.3);
+    const radius = b.effect === 'splash' || b.effect === 'vortex' ? 7 : 5.4;
+    disc(c, x, y, radius + 1.4, ink);
+    disc(c, x, y, radius, color);
+    c.beginPath();
+    c.ellipse(x, y, radius + 4, radius * 0.47, -0.63, 0, tau);
+    stroke(c, ivory, 1.25);
+    disc(c, x - 1, y - 1.3, 2.1, ivory);
+  } else if (family === 'Launcher') {
     stroke(c, '#e2c19988', 3);
     disc(c, x, y, 5.7, color);
     disc(c, x, y, 3.6, ink);
@@ -116,7 +223,7 @@ function impact(c: Canvas, v: View, f: Timed, age: number, still: boolean) {
   if (f.type === 'blast') {
     const r = u * (still ? 1.55 : (1 - (1 - age) ** 3) * 2.2);
     c.beginPath();
-    c.ellipse(x, y, r, r * tilt, 0, 0, tau);
+    c.ellipse(x, y, r, r * v.squash, 0, 0, tau);
     stroke(c, color, 2.5 - age);
     return;
   }
@@ -153,7 +260,7 @@ function impact(c: Canvas, v: View, f: Timed, age: number, still: boolean) {
   for (let i = 0; i < n; i++) {
     const a = f.x * 4 + f.y + (i * tau) / n;
     const dx = Math.cos(a) * radius,
-      dy = Math.sin(a) * radius * tilt;
+      dy = Math.sin(a) * radius * v.squash;
     const d = still ? 0.37 : (kill ? 0.46 : 0.12) + age * (i % 2 ? 0.7 : 0.45);
     c.moveTo(x + dx * d, y + dy * d);
     c.lineTo(x + dx * (d + 0.26), y + dy * (d + 0.26));
@@ -259,8 +366,8 @@ export function combatVfx(c: Canvas) {
       }
       queue.length = kept;
       c.globalAlpha = 1;
-      for (const b of s.shots) if (!b.hostile && b.delay <= 0) round(c, v, b, still);
-      for (const b of s.shots) if (b.hostile && b.delay <= 0) round(c, v, b, still);
+      for (const b of s.shots) if (!b.hostile && b.delay <= 0) round(c, v, b, still, s);
+      for (const b of s.shots) if (b.hostile && b.delay <= 0) round(c, v, b, still, s);
       const kill = s.time - killAt < 0.16,
         hit = kill || s.time - hitAt < 0.11;
       const gun = held(s).gun;

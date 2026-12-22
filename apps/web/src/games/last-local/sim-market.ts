@@ -14,8 +14,18 @@ export function drop(s: SimState, where: Point, kind: Pickup['kind'], saved?: Sl
   if (kind === 'gun') {
     const skip = (s.player.primary ?? s.forging)?.gun.id;
     const index = Math.floor(random(s) * guns.length);
-    item.gun =
-      saved?.gun ?? (guns[index].id === skip ? guns[(index + 1) % guns.length] : guns[index]);
+    if (s.map.id === 'field' && !saved) {
+      // Offer a different weapon family from both the held gun and nearby choices.
+      const families = new Set(s.pickups.map((p) => p.gun?.family));
+      families.add(s.player.primary?.gun.family);
+      item.gun =
+        guns.slice(index).find((g) => !families.has(g.family)) ??
+        guns.find((g) => !families.has(g.family)) ??
+        guns[index];
+    } else {
+      item.gun =
+        saved?.gun ?? (guns[index].id === skip ? guns[(index + 1) % guns.length] : guns[index]);
+    }
     if (saved) s.gunBag[item.id] = saved;
   }
   s.pickups.push(item);
@@ -27,7 +37,7 @@ export function supplies(s: SimState) {
   for (const [kind, angle] of [
     ['gun', -0.65],
     ['ammo', 0.73],
-    ['health', 3.65],
+    [s.map.id === 'field' ? 'gun' : 'health', 3.65],
   ] as const) {
     for (let i = 0; i < 24; i++) {
       const a = angle + (i * Math.PI) / 12,
@@ -59,12 +69,12 @@ const gunName = (slot: Slot) => (slot.upgraded ? slot.gun.evo : slot.gun.name);
 export function action(s: SimState): Action | undefined {
   const p = s.player,
     m = s.map;
-  if (distance(p, m.press) <= 1.6 && p.primary && !p.primary.upgraded) {
+  if (m.id !== 'field' && distance(p, m.press) <= 1.6 && p.primary && !p.primary.upgraded) {
     return { kind: 'press', text: 'Forge ' + p.primary.gun.evo, price: 200 };
   }
-  if (!s.gateOpen && inside(p, m.gate, 1.35))
+  if (m.id !== 'field' && !s.gateOpen && inside(p, m.gate, 1.35))
     return { kind: 'gate', text: 'Open shortcut', price: 50 };
-  if (distance(p, m.shop) <= 1.65) {
+  if (m.id !== 'field' && distance(p, m.shop) <= 1.65) {
     const slot = p.primary;
     const low = slot && slot.reserve < slot.gun.reserve;
     if (!p.perk && (p.scrap >= 100 || !low))

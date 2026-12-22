@@ -970,3 +970,36 @@ export const maps: Arena[] = [
     perkKind: 'speed',
   },
 ];
+
+
+// Arcade-exclusive. The central workshop has two shoot-through barricades,
+// a southern service entrance and a locked northern passage to the shop.
+export const yard: Arena = {
+  id:'yard',overhead:true,name:'Signal Yard',location:'Mumbai, India',
+  description:'Hold the workshop. Fire through the boards and stand beside a clear doorway to repair it.',
+  accent:'#f2b747',floor:'#384342',trim:'#5a787a',
+  spawn:at(20,15),press:at(25,12),shop:at(15,5),
+  portals:[at(20,1),at(39,15),at(20,29),at(1,15)],
+  gate:box(20,8,4,1),
+  blocks:[
+    landmark(21,23,5,2.5),
+    ...[11,29].flatMap(x=>[cover(x,8,1,10),cover(x,22,1,10)]),
+    ...[15,25].flatMap(x=>[cover(x,3,7,1),cover(x,27,7,1),cover(x,8,6,1)]),
+    post(15,11),post(25,19),post(15,20),post(6,11),post(34,18),post(35,5),post(5,25)
+  ],
+  eventName:'Rail surge',
+  eventHint:'The side tracks electrify in turns. Stand beside a clear barricade for 1.2s to repair it. The south entrance stays open.',
+  hazards:[pulse('shock',box(7,15,3,6),5,12,2.5),pulse('shock',box(33,15,3,6),11,12,2.5)],
+  perk:'Night shift',perkKind:'reload',
+};
+// The field has no physical stations. Economics, collision and HUD each
+// opt out. Keep the unused coordinates outside the playable 40 × 30 area.
+export const grass: Arena = {
+  id: 'field', overhead: true, name: 'Open Field', location: 'Deccan Plateau, India',
+  description: 'Endless waves on open grass. Run over ammo and take guns from the ground.',
+  accent: '#e3c379', floor: '#4c5c43', trim: '#758159',
+  spawn: at(20, 15), portals: [at(20, 1), at(39, 15), at(20, 29), at(1, 15)],
+  blocks: [], hazards: [], press: at(-100, -100), shop: at(-100, -100), gate: box(-100, -100, 0, 0),
+  eventName: '', eventHint: '', perk: '', perkKind: 'reload',
+};
+export const arcadeMaps = [yard, grass, ...maps];

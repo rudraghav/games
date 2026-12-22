@@ -11,7 +11,17 @@ type Chip = Point & {
   dx: number;
   dy: number;
   kind:
-    'drop' | 'shell' | 'metal' | 'petal' | 'paper' | 'shard' | 'bangle' | 'chip' | 'film' | 'leaf' | 'wire';
+    | 'drop'
+    | 'shell'
+    | 'metal'
+    | 'petal'
+    | 'paper'
+    | 'shard'
+    | 'bangle'
+    | 'chip'
+    | 'film'
+    | 'leaf'
+    | 'wire';
   size: number;
   spin: number;
   color: string;
@@ -25,10 +35,15 @@ type Mark = Point & {
   fallen: boolean;
   ink: boolean;
 };
-type Litter = [kind: Exclude<Chip['kind'], 'drop' | 'shell' | 'metal'>, first: string, second: string];
+type Litter = [
+  kind: Exclude<Chip['kind'], 'drop' | 'shell' | 'metal'>,
+  first: string,
+  second: string,
+];
 
 // The scraps match each district's breakable-looking surfaces, plants and decorations.
 const streets: Record<string, Litter> = {
+  field: ['leaf', '#86894b', '#889e61'],
   wedding: ['petal', '#ffac21', '#ffc254'],
   dubai: ['shard', '#76dde6', '#83b8c9'],
   bali: ['petal', '#ffeac2', '#6bb981'],
@@ -72,7 +87,7 @@ function noise(seed: number) {
 // Eight ink and eight fallen-equipment stamps, drawn once per graphics mode.
 // The transparent edges let the surface show through even under a large pack.
 const forms = 8;
-function makeSheet(arcade: boolean) {
+function makeSheet(arcade: boolean, field: boolean) {
   const cell = arcade ? 32 : 96;
   const canvas = document.createElement('canvas');
   canvas.width = cell * forms;
@@ -82,11 +97,19 @@ function makeSheet(arcade: boolean) {
   c.scale(cell / 32, cell / 32);
   function dab(x: number, y: number, w: number, h: number, color: string) {
     c.fillStyle = color;
-    if (arcade) {
+    if (field && w >= 4) {
+      // Feather the edges of larger pools instead of a rectangular pixel stamp.
+      for (let j = 0; j < Math.ceil(h); j++) {
+        const z = (j + 0.5) / Math.ceil(h) * 2 - 1;
+        const a = Math.max(1, Math.round(w * Math.sqrt(1 - z * z)));
+        c.fillRect(Math.round(x - a / 2), Math.round(y - h / 2) + j, a, 1);
+      }
+    } else if (arcade) {
       const a = Math.max(1, Math.round(w)),
         b = Math.max(1, Math.round(h));
       c.fillRect(Math.round(x - a / 2), Math.round(y - b / 2), a, b);
-      if (a > 4 && b > 3) c.fillRect(Math.round(x - a / 2) + 1, Math.round(y - b / 2) - 1, a - 2, b + 2);
+      if (a > 4 && b > 3)
+        c.fillRect(Math.round(x - a / 2) + 1, Math.round(y - b / 2) - 1, a - 2, b + 2);
     } else {
       c.beginPath();
       c.ellipse(x, y, w / 2, h / 2, 0, 0, tau);
@@ -212,7 +235,10 @@ export function splatter() {
         family === 'Frost' ||
         family === 'Flame' ||
         family === 'Launcher' ||
-        family === 'Rail'
+        family === 'Rail' ||
+        family === 'Ray' ||
+        family === 'Laser' ||
+        family === 'Oddity'
       )
         return;
       const shotgun = family === 'Shotgun' || family === 'Scatter';
@@ -231,14 +257,16 @@ export function splatter() {
     // A wall spark never produces a wound. Collapse pellets on the same body.
     if (!fallen && !(f.type === 'hit' && f.to)) return;
     const p = f.to ?? f;
-    if (!fallen && lastImpact === s.time && Math.abs(p.x - lastX) + Math.abs(p.y - lastY) < 0.25) return;
+    if (!fallen && lastImpact === s.time && Math.abs(p.x - lastX) + Math.abs(p.y - lastY) < 0.25)
+      return;
     let angle = Math.atan2(p.y - hero.y, p.x - hero.x);
     if (!fallen) {
       lastImpact = s.time;
       lastX = p.x;
       lastY = p.y;
       // Surface normal at the entry point preserves deflection from bank shots.
-      if (Math.abs(p.x - f.x) + Math.abs(p.y - f.y) > 0.03) angle = Math.atan2(p.y - f.y, p.x - f.x);
+      if (Math.abs(p.x - f.x) + Math.abs(p.y - f.y) > 0.03)
+        angle = Math.atan2(p.y - f.y, p.x - f.x);
     } else {
       for (let i = marks.length - 1; i >= 0; i--) {
         const prev = marks[i];
@@ -249,15 +277,15 @@ export function splatter() {
         }
       }
     }
-    const size = fallen ? 2.3 + rand() * 0.7 : 0.84 + rand() * 0.38;
-    if (marks.length >= 72) marks.shift();
+    const size = fallen ? (s.map.overhead?1.8:2.3) + rand() * 0.7 : 0.84 + rand() * 0.38;
+    if (marks.length >= (s.map.overhead?125:72)) marks.shift();
     marks.push({
       x: p.x,
       y: p.y,
       angle,
       size,
       born: s.time,
-      life: fallen ? 13 + rand() * 4 : 3.1,
+      life: fallen ? (s.map.overhead?29:13) + rand() * 4 : 3.1,
       variant: Math.floor(rand() * forms),
       fallen,
       ink: true,
@@ -277,13 +305,29 @@ export function splatter() {
     if (!fallen) return;
     const [kind, a, b] = streets[s.map.id] ?? streets.depot;
     for (let i = 0; i < 4; i++)
-      toss(s, p, kind, i % 2 ? a : b, angle + rand() * tau, 0.57 + rand() * 1.26, 0.085 + rand() * 0.105);
+      toss(
+        s,
+        p,
+        kind,
+        i % 2 ? a : b,
+        angle + rand() * tau,
+        0.57 + rand() * 1.26,
+        0.085 + rand() * 0.105,
+      );
     toss(s, p, 'metal', '#687489', angle + 0.7 + rand() * 1.2, 0.56 + rand() * 0.83, 0.219);
   }
 
-  function ground(c: Canvas, v: View, s: SimState, still: boolean, arcade: boolean, blood: boolean) {
+  function ground(
+    c: Canvas,
+    v: View,
+    s: SimState,
+    still: boolean,
+    arcade: boolean,
+    blood: boolean,
+  ) {
     if (!marks.length) return;
-    const { canvas, cell } = (sheets[+arcade] ??= makeSheet(arcade));
+    const field = s.map.id === 'field';
+    const { canvas, cell } = (sheets[field ? 2 : +arcade] ??= makeSheet(arcade, field));
     if (!arcade) {
       occupied.fill(0);
       protect(s.player);
@@ -305,10 +349,11 @@ export function splatter() {
       const d = span * (0.58 + 0.42 * fall);
       c.save();
       c.translate(arcade ? Math.round(p.x) : p.x, arcade ? Math.round(p.y) : p.y);
-      c.scale(1, 0.823);
+      c.scale(1, v.squash);
       c.rotate(m.angle);
       if (m.ink) {
-        c.globalAlpha = alpha * (m.fallen ? 1 : 0.83);
+        const soak = field ? 0.42 + 0.58 * Math.max(0, 1 - age / 4) : 1;
+        c.globalAlpha = alpha * soak * (m.fallen ? 1 : 0.83);
         c.drawImage(canvas, m.variant * cell, 0, cell, cell, (-d * 11) / 32, -d / 2, d, d);
       }
       if (m.fallen && age < 9) {
@@ -316,7 +361,17 @@ export function splatter() {
         c.translate(span * 0.147 * fall, span * 0.031);
         c.rotate(((m.variant % 4) - 1.5) * 0.44 * fall);
         const body = span * (0.62 - 0.12 * fall);
-        c.drawImage(canvas, m.variant * cell, cell, cell, cell, -body * 0.34, -body / 2, body, body);
+        c.drawImage(
+          canvas,
+          m.variant * cell,
+          cell,
+          cell,
+          cell,
+          -body * 0.34,
+          -body / 2,
+          body,
+          body,
+        );
       }
       c.restore();
     }
@@ -353,13 +408,18 @@ export function splatter() {
       if (floor !== landed) continue;
       const t = landed ? 1 : age / chip.airtime;
       const flutter =
-        chip.kind === 'petal' || chip.kind === 'paper' || chip.kind === 'film' || chip.kind === 'leaf';
+        chip.kind === 'petal' ||
+        chip.kind === 'paper' ||
+        chip.kind === 'film' ||
+        chip.kind === 'leaf';
       const z = landed ? 0 : (1 - t) * (0.87 + 11 * chip.airtime * chip.airtime * t);
       const spot = v.project(chip, z);
       const dist = t * (1.22 - 0.22 * t);
       const x =
-        spot.x + chip.dx * dist * v.scale + (flutter && !landed ? Math.sin(t * 8) * v.scale * 0.095 : 0);
-      const y = spot.y + chip.dy * dist * v.scale * 0.823;
+        spot.x +
+        chip.dx * dist * v.scale +
+        (flutter && !landed ? Math.sin(t * 8) * v.scale * 0.095 : 0);
+      const y = spot.y + chip.dy * dist * v.scale * v.squash;
       if (x < -12 || y < -12 || x > v.width + 12 || y > v.height + 12) continue;
       const d = Math.max(1.4, chip.size * v.scale);
       c.globalAlpha = landed ? (arcade ? 0.69 : 0.42) * Math.min(1, (chip.life - age) * 1.4) : 0.9;
@@ -378,7 +438,8 @@ export function splatter() {
             );
         } else {
           // Stretch droplets along their velocity, including the late fall.
-          const vy = chip.dy * 0.823 + 0.57 * (0.87 - 11 * chip.airtime * chip.airtime * (1 - 2 * t));
+          const vy =
+            chip.dy * v.squash + 0.57 * (0.87 - 11 * chip.airtime * chip.airtime * (1 - 2 * t));
           c.beginPath();
           c.ellipse(x, y, r * (landed ? 0.78 : 1.12), r * 0.44, Math.atan2(vy, chip.dx), 0, tau);
           c.fill();

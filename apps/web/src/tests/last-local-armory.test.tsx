@@ -6,9 +6,9 @@ import { createState } from '@/games/last-local/simulation';
 import { guns } from '@/games/last-local/weapons';
 
 it('lists every gun exactly once and keeps the chosen starter when filtering', () => {
-  const panel = armoryPanel(59, '');
-  expect(panel.match(/data-gun-index=/g)).toHaveLength(60);
-  expect(panel).toContain('data-gun-index="59" aria-pressed="true"');
+  const panel = armoryPanel(79, '');
+  expect(panel.match(/data-gun-index=/g)).toHaveLength(80);
+  expect(panel).toContain('data-gun-index="79" aria-pressed="true"');
   const families = [...new Set(guns.map((g) => g.family))];
   const ids = families.flatMap((family) => {
     const set = rack(family);
@@ -44,7 +44,7 @@ it.each(guns.map((g, i) => [g.name, i] as const))(
         expect(s.player.cooldown + dt).toBeCloseTo(1 / stats[1][1]);
         expect(slot.ammo + 1).toBe(stats[2][1]);
         expect(reloadDuration(s)).toBeCloseTo(stats[3][1]);
-        const info = gunDetail(i, 0, swarm, forged, '01 / 60');
+        const info = gunDetail(i, 0, swarm, forged, '01 / 80');
         expect(info).toContain('>' + (forged ? g.evo : g.name) + '</h3>');
         expect(info).toContain((i ? 'Equip ' : 'Keep ') + g.name);
         if (forged) expect(info).toContain('Compared with ' + g.name);

@@ -32,9 +32,23 @@ The speaker button toggles sound. Use settings to turn blood splashes and
 stains off independently of aim assist and motion. Each map has its own
 background loop. Ambience and combat pause when the game loses focus.
 
+## Open Field · Arcade 2D only
+
+Choose **Arcade 2D → All maps → Open Field**. Pick the horde size and any standard gun. Two more weapons and a pack of ammunition start near you. Shoot a gap in the ring, run through it and turn to fire behind you. Run over ammo or approach a gun and tap Take (E on desktop). Your backup pistol always has reserve ammo.
+
+Look at the plan on pause to find drops. Every clear gives you 1.5 seconds to reposition. There are no purchases, obstacles, hazards, bosses, contracts, upgrades or extraction stops. The sections about them below apply to the other 29 maps.
+
+## Signal Yard · Arcade 2D only
+
+Pick **Arcade 2D → All maps → Signal Yard** for a straight-down view. Move with your left thumb and aim with your right. Push farther to fire through the boards. In landscape on wider phones the radar shows the workshop and live enemies until a boss arrives. Check the full plan on pause.
+
+Two barricades guard the side doors. Each has four amber lights. Shoot the pack to stop the damage. Stand beside an unoccupied doorway for 1.2 seconds to repair it, even while firing. The south passage stays open. Spending 50 scrap on the northern gate gives you and the horde a shortcut. Siege uses the same wave counts and enemy squads with entrances specific to this building.
+
 ## Choose a gun
 
 Open **Armory** below Play solo. Filter by family, then tap a gun. On a narrow phone the details fill the screen. Use the arrows to compare neighbouring guns or tap **Armory** to go back to your place. On wider screens the rack stays beside the preview.
+
+Tap **Test fire** for a short burst at stationary targets. Switch to **Forged** and test again. Try the tight laser pulses of **Redline**, the slower guiding orb of **Saucer** and the fire fan of **Dragon Jaw**. The test uses no scrap or ammunition from a run. The five selectable pistols take the primary slot. Only Keepsake has unlimited refills.
 
 **Standard** compares a gun with your starter. **Forged** compares it with its own base model. The numbers reflect the selected horde size. Volley assumes every pellet and round connects, before perks or secondary effects. A shorter reload is better. Equip always selects the standard gun. To get its upgrade, spend 200 scrap at the forge during play and return six seconds later.
 
@@ -70,7 +84,7 @@ and Neon Strip introduce Mortars, Guards and Callers in that order.
 ## Pick a route
 
 Turn **World Tour** on for three destinations and 15 rounds at any horde
-size. Choose your start from all 28 maps and check the route before pressing
+size. Choose any map available in your edition and check the route before pressing
 **Play solo**. From Night Bazaar, the route goes to Floating Market, then
 Neon Strip. Each stop has a different boss.
 
@@ -143,6 +157,7 @@ is coming, then trigger Dhol blast to clear a path.
 
 | Destination | Power | Tactic |
 | --- | --- | --- |
+| Signal Yard | Trip coil | Repel nearby attackers and restore intact boards before a breach. |
 | Indian Wedding | Dhol blast | Repel the circle around you and knock incoming shots out of the air. |
 | Dubai Mall | Tank breach | Aim a freezing surge of aquarium water at the front rank. |
 | Bali Island | Spring tide | Restore 28 health and slow the crowd around the pool. |
@@ -242,6 +257,7 @@ with the base gun first, then see what changes after a trip to the forge.
 
 | Arena and event | Primary → upgrade | Move to try |
 | --- | --- | --- |
+| Signal Yard · Rail surge | Main Stage → Headliner | Pour fire through the boards, then retreat around the fans to flank the next group. |
 | Indian Wedding • Dhol beats | First Light → Sun Lance | Sweep the east dance floor, then shoot through pairs at the west gate. |
 | Dubai Mall • Aquarium leak | Glacier → Icebreaker | Slow a charger in the west aisle. Push it back onto the live floor from dry ground. |
 | Bali Island • Tidal pools | Salt Spray → Ice Shelf | Heal west of the gate. Chill the front row and cut through to the next pool below the shop. |

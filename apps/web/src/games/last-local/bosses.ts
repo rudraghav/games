@@ -86,7 +86,7 @@ const bosses: Boss[] = [
     name: 'Breaker',
     hint: 'Dodge across the rush. Below half health it charges twice.',
     color: '#ff6239',
-    maps: ['rome', 'cairo', 'depot', 'mexico', 'antarctica'],
+    maps: ['rome', 'cairo', 'depot', 'yard', 'mexico', 'antarctica'],
     holdDistance: 0,
     first: ['rush', 'shockwave'],
     second: ['rush', 'rush', 'shockwave'],

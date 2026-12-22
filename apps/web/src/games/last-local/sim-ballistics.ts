@@ -176,6 +176,7 @@ function hit(s: SimState, b: Bullet, e: Mob) {
     !has(b, 'pierce') &&
     b.vx * Math.cos(e.angle) + b.vy * Math.sin(e.angle) < 0;
   damage(e, blocked ? b.damage * 0.3 : b.damage);
+  if (has(b, 'reap') && !blocked && e.kind !== 'boss' && e.hp <= e.maxHp * 0.2) e.hp = 0;
   s.run.hits++;
   cue(s, 'hit', b, undefined, blocked ? elites.guard.color : b.color, e);
   if (has(b, 'frost')) e.frozen = 1.3;
@@ -209,6 +210,26 @@ function hit(s: SimState, b: Bullet, e: Mob) {
         extra: 'plain',
         damage: b.damage * 0.6,
         bounce: false,
+      });
+    }
+  }
+  // Only the original rounds blossom. Shards cannot spawn another ring,
+  // damage their parent target twice, or inherit an upgraded status effect.
+  if (has(b, 'nova') && b.hitId < 0) {
+    const heading = Math.atan2(b.vy, b.vx);
+    for (let j = 0; j < 6; j++) {
+      const a = heading + ((j + 0.5) * Math.PI) / 3;
+      s.shots.push({
+        ...b,
+        vx: Math.cos(a) * 17,
+        vy: Math.sin(a) * 17,
+        range: 3.1,
+        hitId: e.id,
+        effect: 'plain',
+        extra: 'plain',
+        damage: b.damage * 0.23,
+        bounce: false,
+        delay: 0,
       });
     }
   }

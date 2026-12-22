@@ -99,7 +99,7 @@ const steel = {
   G: '#9098a3',
   Y: '#ffbf43',
   W: '#ffefd2',
-  h: '#080711a8',
+  h: '#050411bc',
   r: '#c5353d',
   e: '#ac3813',
   E: '#fff6b8',
@@ -108,8 +108,11 @@ const steel = {
 };
 const amber = {
   ...steel,
-  a: '#ffa021',
-  b: '#ffdb57',
+  a: '#ffaf23',
+  b: '#ffe574',
+  r: '#fa441e',
+  Y: '#ffbd32',
+  W: '#fffbe3',
   d: '#b4571e',
   m: '#ad543b',
   s: '#e9975a',
@@ -265,13 +268,14 @@ function infected(
   boots(stamp, dx, dy, gait);
   const arm = (sign: number) => {
     const swing = sign * gait * 2;
-    const x = tx + sign * (big ? 7 : 6);
+    const x = tx + sign * (e.kind === 'boss' ? 9 : big ? 7 : 6);
     const ax = Math.min(20, x + dx * (3 + reach + swing));
     const ay = ty + 4 + (dy || 0.5) * (reach + swing) - (rusher ? 1 : 0);
     stamp('sleeve', x, ty + 1);
     if (dx) stamp('claw', x + dx * (2 + reach * 0.5), ay + 1);
     stamp('claw', ax, ay + 2);
-    if (big || e.kind === 'charger') stamp('pauldron', x, ty - 1);
+    if (e.kind === 'boss') stamp('mantle', x, ty - 5);
+    else if (big || e.kind === 'charger') stamp('pauldron', x, ty - 1);
     if (e.kind === 'spitter') stamp('spray', x, ty - 2);
   };
   arm(1);
@@ -311,7 +315,7 @@ export function arcadeActors() {
       vy = Math.sin(e.angle);
     const turn = Math.round((Math.atan2(vy, Math.abs(vx)) * 4) / Math.PI);
     const flip = vx < 0;
-    const skin = e.kind === 'walker' ? e.id % 3 : 1;
+    const skin = e.kind === 'walker' ? e.id % 5 : 1;
     const phase = e.kind === 'boss' && bossPhase(e) === 2;
     const effect = e.hit > 0 && !still ? 'hit' : e.frozen > 0 ? 'ice' : e.burn > 0 ? 'burn' : '';
     const frame =
@@ -333,12 +337,27 @@ export function arcadeActors() {
     const idx = bank.get(key, () => {
       const [shirt, trim, hat] = wardrobe[s.map.id] ?? wardrobe.wedding;
       const palette = { ...sick, ...costumes[e.kind] };
+      let accessory: Piece | string[] | undefined;
       if (e.kind === 'walker') {
+        if (skin === 0) accessory = hat;
         palette.a = skin === 1 ? '#545577' : shirt;
         palette.b = skin === 1 ? '#8e9ca9' : trim;
         if (skin === 2) {
           palette.s = '#9cada4';
           palette.p = '#d4d6bc';
+        } else if (skin === 3) {
+          accessory = 'shag';
+          palette.a = '#307574';
+          palette.m = '#526773';
+          palette.s = '#9bbabb';
+          palette.p = '#d2dcdc';
+        } else if (skin === 4) {
+          accessory = 'wraps';
+          palette.a = '#774756';
+          palette.m = '#746558';
+          palette.s = '#a9977c';
+          palette.p = '#cbb896';
+          palette.W = '#ebd6aa';
         }
       }
       if (e.kind === 'boss') {
@@ -347,7 +366,7 @@ export function arcadeActors() {
         palette.i = phase ? '#fff3a4' : boss.color;
       }
       if (flip) bank.c.scale(-1, 1);
-      infected(bank.stamps(palette), e, boss, skin === 0 ? hat : undefined, turn, frame);
+      infected(bank.stamps(palette), e, boss, accessory, turn, frame);
       if (effect)
         bank.wash(effect === 'hit' ? '#ffe6d6a8' : effect === 'ice' ? '#6feaff99' : '#fa69275e');
     });
@@ -370,7 +389,9 @@ export function arcadeActors() {
       still || Math.abs(p.vx) + Math.abs(p.vy) < 0.1
         ? 0
         : [0, 1, 0, -1][Math.floor(s.time * 13) % 4];
-    const u = v.scale / 25;
+    // Enlarge the operator from the feet. Keep the barrel in projectile coordinates.
+    const u = v.scale / 22;
+    const gunUnit = v.scale / 25;
     const foot = v.project(p);
     const center = v.project(p, 1.04);
     const weapon = weapons[gun.family] ?? weapons.Rifle;
@@ -391,15 +412,15 @@ export function arcadeActors() {
       c.scale(sign, 1);
       c.rotate(Math.atan2(Math.sin(angle) * tilt, Math.abs(Math.cos(angle))));
       const end = Math.floor(weapon[0].length / 2);
-      const anchor = (end + 3 - kick * 3) * u;
+      const anchor = (end + 3 - kick * 3) * gunUnit;
       const arm = bank.get('arm', () => paint('arm', 0, -3));
       const glove = bank.get('glove', () => paint('glove', 0, -2));
       bank.draw(c, arm, (3 - kick) * u, 3 * u, u);
-      bank.draw(c, gunIndex, anchor, 0, u);
+      bank.draw(c, gunIndex, anchor, 0, gunUnit);
       bank.draw(c, glove, (7 - kick * 2) * u, 2.5 * u, u);
       if (kick > 0.25) {
-        const flash = bank.get('spark', () => paint('spark', 0, -3));
-        bank.draw(c, flash, anchor + (end + 3) * u, 0, u * (kick + 0.45));
+        const flash = bank.get('spark', () => paint('spark', 8, -5));
+        bank.draw(c, flash, anchor + end * gunUnit, 0, gunUnit * (kick + 0.36));
       }
       c.restore();
     };
@@ -438,6 +459,14 @@ export function arcadeActors() {
       });
       bank.draw(c, bootsRim, foot.x, foot.y, u);
       bank.draw(c, rim, foot.x, bodyY, u);
+    } else {
+      const light = bank.get('light' + turn + sign, () => {
+        bank.c.scale(sign, 1);
+        torso(edge, -1, 0);
+        torso(edge, 1, 0);
+        torso(edge, 0, -1);
+      });
+      bank.draw(c, light, foot.x, bodyY, u);
     }
     if (up) fire();
     const legs = bank.get('legs' + walk + ':' + stride, () =>
@@ -478,7 +507,7 @@ export function arcadeActors() {
       }
       visible.length = n;
       const hero = v.project(s.player);
-      bank.draw(c, shadow, hero.x, hero.y, u * 1.24);
+      bank.draw(c, shadow, hero.x, hero.y, u * 1.37);
       visible.sort(byDepth);
       for (const { e, p } of visible) drawMob(c, e, p, u, s, still, boss);
       const ring = bank.get('ring', () => paint('operatorRing', 0, -6));

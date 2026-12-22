@@ -42,6 +42,7 @@ const locals: Record<string, EliteKind> = {
   rome: 'guard',
   london: 'mortar',
   venice: 'guard',
+  yard:'guard',
   depot: 'guard',
   seoul: 'caller',
   miami: 'mortar',

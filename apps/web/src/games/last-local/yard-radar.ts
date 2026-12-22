@@ -1,0 +1,43 @@
+import type { View } from './world';
+import type { SimState } from './sim-model';
+
+// North is up. Only draw living enemies that have actually spawned.
+// The boss bar takes this slot during boss fights.
+export function yardRadar(c: CanvasRenderingContext2D, v: View, s: SimState) {
+  c.save();
+  const x = Math.round(v.width * 0.5) - 40;
+  c.translate(x - 5, 9);
+  c.fillStyle = '#090d12da';
+  c.fillRect(-3, -3, 74, 57);
+  c.strokeStyle = '#a9d3ca75';
+  c.lineWidth = 1;
+  c.strokeRect(-2.5, -2.5, 73, 56);
+  const block = (x: number, y: number, w: number, h: number) =>
+    c.fillRect((x - w / 2) * 1.7, (y - h / 2) * 1.7, w * 1.7, h * 1.7);
+  c.fillStyle = '#56636b';
+  for (const b of s.map.blocks) block(b.x, b.y, b.w, b.h);
+  if (s.doors && !s.gateOpen) {
+    c.fillStyle = '#e5b264';
+    block(20, 8, 4, 1);
+  }
+  for (const d of s.doors ?? []) {
+    c.fillStyle = d.hp ? '#87e8ce' : '#f08651';
+    block(d.x, d.y, 1.4, 4);
+  }
+  c.fillStyle = '#fb6953cf';
+  for (const e of s.enemies) block(e.x, e.y, 1.15, 1.15);
+  c.translate(s.player.x * 1.7, s.player.y * 1.7);
+  c.rotate(s.player.angle);
+  c.fillStyle = '#ffea9c';
+  c.strokeStyle = '#07090d';
+  c.lineWidth = 1.8;
+  c.beginPath();
+  c.moveTo(5, 0);
+  c.lineTo(-2.5, -3);
+  c.lineTo(-1.4, 0);
+  c.lineTo(-2.5, 3);
+  c.closePath();
+  c.stroke();
+  c.fill();
+  c.restore();
+}

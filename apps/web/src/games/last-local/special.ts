@@ -49,6 +49,7 @@ const powers: Record<string, Power> = {
     'line',
     10,
   ),
+  yard: power('Trip coil','Stun and repel the pack. Reinforce intact barricades.', '#7aebeb', 'ring', 7.8),
   depot: power('Express', 'Send two electrified rails through the horde ahead.', '#ffcc72', 'line', 14),
   seoul: power('Double chorus', 'Send out two staggered bursts of homing notes.', '#f594dc', 'nova', 7),
   miami: power('Afterburn', 'Light a wide fan of targets on fire.', '#ff816a', 'cone', 8.2),
@@ -149,7 +150,7 @@ const powers: Record<string, Power> = {
 };
 export const powerFor = (a: Arena) => powers[a.id];
 export const cost = (swarm: boolean) => (swarm ? 22 : 8);
-export const charge = (s: SimState) => Math.min(cost(s.swarm), s.kills - s.special.spent);
+export const charge = (s: SimState) => s.map.id === 'field' ? 0 : Math.min(cost(s.swarm), s.kills - s.special.spent);
 export const ready = (s: SimState) => charge(s) >= cost(s.swarm) && s.time - s.special.usedAt >= 3;
 
 export function unleash(s: SimState) {
@@ -220,6 +221,9 @@ export function unleash(s: SimState) {
     slot.ammo += fill;
     if (slot !== p.backup) slot.reserve -= fill;
     p.reload = 0;
+  }
+  if (id === 'yard') for (const d of s.doors ?? []) {
+    if (d.hp > 0) {d.hp=100; d.repair=0;}
   }
   if (id === 'bali') heal(28);
   if (id === 'moon') shield(1.25);
@@ -312,6 +316,9 @@ export function unleash(s: SimState) {
           break;
         case 'venice':
           if (along >= 0 && side <= 3.1) hit(e, 55, 23);
+          break;
+        case 'yard':
+          hit(e,38,21,2.4);
           break;
         case 'depot':
           if (along >= 0 && Math.abs(side - 1.5) <= 1.05) hit(e, 115, 0, 2);

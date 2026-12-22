@@ -1,4 +1,4 @@
-import { maps } from './maps';
+import { maps, yard } from './maps';
 import { bossFor } from './bosses';
 import { createArena } from './simulation';
 import { choose, decision } from './survival';
@@ -9,12 +9,14 @@ export const newMaps = maps.slice(maps.findIndex((a) => a.id === 'charminar'));
 
 // Start anywhere and visit two of the new arenas. Avoid repeating bosses.
 export function itinerary(origin: string) {
-  const first = maps.find((a) => a.id === origin) ?? newMaps[0];
+  const first = origin === yard.id ? yard : (maps.find((a) => a.id === origin) ?? newMaps[0]);
   const route = [first];
-  const offset = newMaps.includes(first) ? newMaps.indexOf(first) + 1 : maps.indexOf(first);
+  const offset =
+    first === yard ? 0 : newMaps.includes(first) ? newMaps.indexOf(first) + 1 : maps.indexOf(first);
   for (let i = 0; i < newMaps.length && route.length < tourStops; i++) {
     const a = newMaps[(i + offset) % newMaps.length];
-    if (route.every((b) => bossFor(a).name !== bossFor(b).name && a.location !== b.location)) route.push(a);
+    if (route.every((b) => bossFor(a).name !== bossFor(b).name && a.location !== b.location))
+      route.push(a);
   }
   return route;
 }

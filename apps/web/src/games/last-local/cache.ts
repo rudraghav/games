@@ -21,6 +21,7 @@ const supplies: Record<string, Supply> = {
   rome: spot('Gladiator kit', 'trunk', 18, 12.5),
   london: spot('Royal parcel', 'parcel', 10.5, 14),
   venice: spot('Gondola cargo', 'crate', 16, 18.5),
+  yard: spot('Signal locker','trunk',13,17.6),
   depot: spot('Platform trunk', 'trunk', 11, 22),
   seoul: spot('Fan mail', 'parcel', 16, 18.5),
   miami: spot('Beach cooler', 'cooler', 16.5, 16.5),

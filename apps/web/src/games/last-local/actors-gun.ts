@@ -13,11 +13,17 @@ export function carriedGun(rig: Rig, frame: Matrix4, slot: Slot, kick: number, r
   const { family, color } = gun;
   const light = upgraded ? 0x63fff0 : color;
   const short = family === 'Pistol' || family === 'Revolver' || family === 'SMG';
-  const heavy = family === 'Launcher' || family === 'LMG' || family === 'Flame';
+  const heavy =
+    family === 'Launcher' || family === 'LMG' || family === 'Flame' || family === 'Oddity';
   const aim = short ? 0.33 : 0.46;
   const width = heavy ? 0.2 : 0.13;
-  const muzzle = short ? 0.49 : family === 'Marksman' ? 0.75 : 0.69;
-  const energy = family === 'Rail' || family === 'Arc' || family === 'Frost';
+  const muzzle = short ? 0.49 : family === 'Laser' ? 0.86 : family === 'Marksman' ? 0.75 : 0.69;
+  const energy =
+    family === 'Rail' ||
+    family === 'Arc' ||
+    family === 'Frost' ||
+    family === 'Laser' ||
+    family === 'Ray';
   const slide = 0.07 * kick;
   const magY = -0.082 - 0.156 * reload;
   // Origin is the trigger hand. This frame follows both recoil and reload.
@@ -35,13 +41,34 @@ export function carriedGun(rig: Rig, frame: Matrix4, slot: Slot, kick: number, r
     rig.part('plate', color, frame, 0, 0.073, 0.355, 0.127, 0.128, 0.231);
   }
   // The rear sight shows an empty chamber before the next round is seated.
-  rig.part('light', slot.ammo ? light : 0xff4627, frame, 0, 0.148, -0.076 - slide, 0.087, 0.035, 0.055);
+  rig.part(
+    'light',
+    slot.ammo ? light : 0xff4627,
+    frame,
+    0,
+    0.148,
+    -0.076 - slide,
+    0.087,
+    0.035,
+    0.055,
+  );
   switch (family) {
     case 'Shotgun':
     case 'Scatter':
       for (const side of sides) {
         rig.part('shaft', body, frame, 0.057 * side, 0.079, 0.47, 0.097, 0.45, 0.097, Math.PI / 2);
-        rig.part('shaft', bevel, frame, 0.057 * side, 0.079, 0.654, 0.111, 0.077, 0.111, Math.PI / 2);
+        rig.part(
+          'shaft',
+          bevel,
+          frame,
+          0.057 * side,
+          0.079,
+          0.654,
+          0.111,
+          0.077,
+          0.111,
+          Math.PI / 2,
+        );
       }
       if (family === 'Scatter')
         rig.part('shaft', color, frame, 0, 0.022, 0.575, 0.26, 0.13, 0.26, Math.PI / 2);
@@ -68,10 +95,95 @@ export function carriedGun(rig: Rig, frame: Matrix4, slot: Slot, kick: number, r
         0.101,
         Math.PI / 2,
       );
-      rig.part('light', light, frame, 0, 0.184, family === 'Rifle' ? 0.11 : 0.204, 0.085, 0.085, 0.03);
+      rig.part(
+        'light',
+        light,
+        frame,
+        0,
+        0.184,
+        family === 'Rifle' ? 0.11 : 0.204,
+        0.085,
+        0.085,
+        0.03,
+      );
       if (family === 'Marksman')
         rig.part('shaft', body, frame, 0, 0.075, 0.64, 0.107, 0.224, 0.107, Math.PI / 2);
       break;
+    case 'Laser':
+      // Exposed optical channel and two collars around the focusing lens.
+      rig.part('plate', rubber, frame, 0, 0.087, 0.39, 0.19, 0.125, 0.54);
+      rig.part('light', light, frame, 0, 0.154, 0.44, 0.086, 0.049, 0.56);
+      for (const side of sides) {
+        rig.part('plate', bevel, frame, side * 0.103, 0.122, 0.32, 0.042, 0.089, 0.31);
+        rig.part(
+          'shaft',
+          body,
+          frame,
+          0,
+          0.08,
+          0.69 + side * 0.094,
+          0.226,
+          0.072,
+          0.226,
+          Math.PI / 2,
+        );
+      }
+      rig.part('light', light, frame, 0, 0.08, 0.714, 0.128, 0.13, 0.35);
+      break;
+    case 'Ray':
+      // A rounded pressure vessel, swept fins and stepped emitter.
+      rig.part('cloth', color, frame, 0, 0.094, 0.252, 0.34, 0.286, 0.52);
+      rig.part('light', light, frame, 0, 0.22, 0.286, 0.109, 0.082, 0.216);
+      for (const side of sides)
+        rig.part(
+          'fang',
+          bevel,
+          frame,
+          side * 0.138,
+          0.105,
+          0.216,
+          0.106,
+          0.39,
+          0.151,
+          -Math.PI / 2,
+          0,
+          -side * 0.41,
+        );
+      rig.part('shaft', bevel, frame, 0, 0.08, 0.495, 0.35, 0.055, 0.35, Math.PI / 2);
+      rig.part('shaft', body, frame, 0, 0.08, 0.61, 0.248, 0.056, 0.248, Math.PI / 2);
+      rig.part('light', light, frame, 0, 0.08, 0.606, 0.166, 0.164, 0.306);
+      break;
+    case 'Oddity': {
+      const rotary = gun.effect === 'bounce' || gun.effect === 'split';
+      // A broad disc feed, pressurised bottle or oversized bell on a common grip.
+      rig.part('shaft', rubber, frame, 0, 0.08, 0.471, 0.269, 0.409, 0.269, Math.PI / 2);
+      if (rotary) {
+        rig.part(
+          'shaft',
+          gun.effect === 'bounce' ? bevel : rubber,
+          frame,
+          0,
+          0.146,
+          0.365,
+          0.46,
+          0.169,
+          0.46,
+        );
+        rig.part('shaft', color, frame, 0, 0.235, 0.365, 0.221, 0.036, 0.221);
+        rig.part('light', light, frame, 0, 0.258, 0.365, 0.097, 0.044, 0.097);
+      } else if (gun.effect === 'splash') {
+        rig.part('shaft', color, frame, 0, 0.151, 0.286, 0.323, 0.374, 0.323);
+        rig.part('shaft', bevel, frame, 0, 0.342, 0.286, 0.27, 0.034, 0.27);
+        rig.part('plate', rubber, frame, 0, 0.365, 0.29, 0.072, 0.021, 0.133);
+      } else {
+        rig.part('shaft', color, frame, 0, 0.075, 0.583, 0.4, 0.163, 0.4, Math.PI / 2);
+        rig.part('light', light, frame, 0, 0.075, 0.67, 0.25, 0.25, 0.115);
+        if (gun.effect === 'burn')
+          for (const side of sides)
+            rig.part('fang', gold, frame, side * 0.147, 0.164, 0.405, 0.091, 0.414, 0.132, -1.22);
+      }
+      break;
+    }
     case 'Frost':
     case 'Arc':
     case 'Rail':
@@ -85,6 +197,30 @@ export function carriedGun(rig: Rig, frame: Matrix4, slot: Slot, kick: number, r
         rig.part('shaft', color, frame, 0, 0.111, 0.42, 0.32, 0.15, 0.32, Math.PI / 2);
       break;
     case 'Pistol':
+      if (gun.id !== 'pistol') {
+        rig.part('plate', color, frame, 0, 0.155, 0.128 - slide, 0.153, 0.054, 0.322);
+        rig.part('shaft', body, frame, 0, 0.08, 0.426, 0.176, 0.142, 0.176, Math.PI / 2);
+        if (gun.effect === 'bounce')
+          rig.part('shaft', gold, frame, 0, 0.113, 0.13, 0.234, 0.135, 0.234, Math.PI / 2);
+        if (gun.effect === 'shove')
+          rig.part('plate', color, frame, 0, -0.056, 0.283, 0.211, 0.22, 0.139, 0.23);
+        if (gun.effect === 'seek')
+          for (const side of sides)
+            rig.part(
+              'shaft',
+              color,
+              frame,
+              0.081 * side,
+              0.084,
+              0.36,
+              0.081,
+              0.224,
+              0.081,
+              Math.PI / 2,
+            );
+        if (gun.id === 'black-ice')
+          rig.part('shaft', rubber, frame, 0, 0.211, 0.101, 0.101, 0.267, 0.101, Math.PI / 2);
+      }
       rig.part('plate', bevel, frame, 0, 0.089, 0.217 - slide, 0.145, 0.102, 0.29);
       rig.part('plate', color, frame, 0, 0.147, 0.308 - slide, 0.044, 0.056, 0.068);
       rig.part('plate', bevel, frame, 0, magY - 0.075, 0.018, 0.109, 0.053, 0.101);
@@ -133,10 +269,21 @@ export function carriedGun(rig: Rig, frame: Matrix4, slot: Slot, kick: number, r
   }
   if (kick > 0.42) {
     const flare = energy || upgraded ? light : family === 'Flame' ? 0xff5421 : 0xffad35;
-    const length = kick * (family === 'Rail' ? 0.91 : heavy ? 0.67 : short ? 0.36 : 0.52);
+    const length =
+      kick * (family === 'Rail' || family === 'Laser' ? 0.91 : heavy ? 0.67 : short ? 0.36 : 0.52);
     const width = kick * (energy ? 0.09 : heavy ? 0.25 : 0.15);
     rig.part('light', flare, frame, 0, 0.075, muzzle + length * 0.42, width, width, length);
-    rig.part('light', 0xfff4cf, frame, 0, 0.075, muzzle + 0.069, width * 1.4, width * 1.4, length * 0.45);
+    rig.part(
+      'light',
+      0xfff4cf,
+      frame,
+      0,
+      0.075,
+      muzzle + 0.069,
+      width * 1.4,
+      width * 1.4,
+      length * 0.45,
+    );
     if (family === 'Scatter' || family === 'Shotgun') {
       for (const s of sides) {
         rig.part(

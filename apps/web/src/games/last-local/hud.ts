@@ -3,9 +3,10 @@ import type { splatter } from './splatter';
 import { powerTrace } from './special-art';
 import type { Cue, Enemy, Point } from './types';
 import type { controls as createControls, Thumb } from './input';
+import { yardRadar } from './yard-radar';
 import { phase, type SimState } from './simulation';
 import { clamp } from './sim-geometry';
-import { tilt, type View } from './world';
+import type { View } from './world';
 import { drawElite } from './elites-art';
 import { drawLoot } from './loot';
 import { treatments, type Treatment } from './direction';
@@ -56,7 +57,7 @@ export function effects(canvas: HTMLCanvasElement) {
     c.save();
     c.lineCap = 'round';
     c.beginPath();
-    c.ellipse(ground.x, ground.y, radius, radius * tilt, 0, 0, 2 * Math.PI);
+    c.ellipse(ground.x, ground.y, radius, radius * v.squash, 0, 0, 2 * Math.PI);
     c.strokeStyle = ink;
     c.lineWidth = 4.5;
     c.stroke();
@@ -66,7 +67,7 @@ export function effects(canvas: HTMLCanvasElement) {
 
     // Keep lanes fixed to the locked attack direction until it releases.
     // A rush is drawn on the ground, a volley at the projectile's height.
-    const stretch = rush ? tilt : 1;
+    const stretch = rush ? v.squash : 1;
     c.scale(1, stretch);
     c.beginPath();
     for (const angle of angles) {
@@ -169,23 +170,53 @@ export function effects(canvas: HTMLCanvasElement) {
       if (!arcade) stains?.draw(c, v, s, still, false, blood, 'ground');
       stains?.draw(c, v, s, still, arcade, blood, 'air');
       powerTrace(c, v, s, still);
+      const hero = v.project(p, 1.04);
+      const { left, right, cursor } = controls.sticks();
+      const touch = controls.onTouch(coarse.matches);
+      const compact = h <= 660 && w >= 520 && w > h;
+      // A label is optional. Keep it off targets, held thumbs and the status bar.
+      const spaceFor = (x: number, y: number, half: number) => {
+        if (x < half + 4 || x > w - half - 4 || y < (compact ? 69 : 105) || y > h - 16)
+          return false;
+        if (Math.abs(x - hero.x) < half + u && Math.abs(y - hero.y) < u * 1.35) return false;
+        if (
+          touch &&
+          (Math.hypot(x - (left?.x ?? stickLeft), y - (left?.y ?? h - stickFloor)) < half + 50 ||
+            Math.hypot(x - (right?.x ?? w - stickRight), y - (right?.y ?? h - stickFloor)) <
+              half + 50)
+        )
+          return false;
+        if (y > h - 82 && (x < half + 124 || x > w - half - 86)) return false;
+        if (
+          s.enemies.some((e) => {
+            if (Math.abs(e.x - v.x - (x - w / 2) / u) * u > half + u) return false;
+            const pos = v.project(e, 1.04);
+            return Math.abs(y - pos.y) < u * (e.radius + 0.47) + 10;
+          })
+        )
+          return false;
+        return true;
+      };
       for (const z of m.hazards) {
         const condition = phase(z, s.time);
         if (condition === 'off') continue;
         const { x, y } = v.project(z),
           a = u * z.w,
-          b = u * z.h * tilt;
+          b = u * z.h * v.squash;
         const safe = ['heal', 'haste'].includes(z.kind),
           warn = condition === 'warn';
         const col = safe ? '#7ae6b2' : warn ? gold : '#ff654c';
-        c.fillStyle = col + (warn ? '14' : '34');
+        c.fillStyle = col + (warn ? '14' : safe && arcade ? '15' : '34');
         c.strokeStyle = col;
         c.lineWidth = 1.5;
         c.setLineDash(warn ? [5, 6] : []);
         c.fillRect(x - a / 2, y - b / 2, a, b);
         c.strokeRect(x - a / 2, y - b / 2, a, b);
         c.setLineDash([]);
-        pill(x, y - b / 2, (safe ? '+ ' : '! ') + m.eventName, col);
+        const top = safe ? y - b / 2 : Math.max(y - b / 2, compact ? 73 : 108);
+        if (!safe && y + b / 2 >= top && top < h - 18 && x + a / 2 > 0 && x - a / 2 < w)
+          pill(clamp(x, 63, w - 63), top, '! ' + m.eventName, col);
+        else if (safe && spaceFor(x, top, 66)) pill(x, top, '+ ' + m.eventName, col);
       }
       const grad = c.createRadialGradient(
         w / 2,
@@ -232,44 +263,53 @@ export function effects(canvas: HTMLCanvasElement) {
         }
         c.globalAlpha = 1;
       }
-      const label = (q: Point, title: string, color: string, high: number) => {
-        const { x, y } = v.project(q, high);
-        if (Math.hypot(q.x - p.x, q.y - p.y) > 1.1 || (q === m.press && s.forging))
-          pill(x, y - 15, title, color);
-      };
-      label(
-        m.press,
-        s.forging ? (s.forgeTime ? 'Forge ' + Math.ceil(s.forgeTime) + 's' : 'Collect') : 'Forge',
-        gold,
-        1.9,
-      );
-      if (s.forging || (p.scrap >= 200 && p.primary && !p.primary.upgraded)) {
-        const { x, y } = v.project(m.press, 1.9);
-        if (x < 25 || y < 38 || x > w - 25 || y > h - 10) {
-          const sx = clamp(x, 50, w - 50),
-            sy = clamp(y, Math.min(h * 0.29, 113), h - 47);
-          const direction = Math.atan2(y - sy, x - sx);
-          c.save();
-          c.translate(sx, sy);
-          c.rotate(direction);
-          c.fillStyle = gold;
-          c.beginPath();
-          c.moveTo(39, 0);
-          c.lineTo(30, -5);
-          c.lineTo(30, 5);
-          c.closePath();
-          c.fill();
-          c.restore();
-          pill(sx, sy, 'Forge', gold);
+      if (m.id !== 'field') {
+        const label = (q: Point, title: string, color: string, high: number) => {
+          const { x, y } = v.project(q, high);
+          const captionY = y - (s.map.overhead ? u * 0.69 : 0);
+          if (
+            spaceFor(x, captionY - 15, title.length * 3.7 + 9) &&
+            (Math.hypot(q.x - p.x, q.y - p.y) > 1.1 || (q === m.press && s.forging))
+          )
+            pill(x, captionY - 15, title, color);
+        };
+        label(
+          m.press,
+          s.forging ? (s.forgeTime ? 'Forge ' + Math.ceil(s.forgeTime) + 's' : 'Collect') : 'Forge',
+          gold,
+          1.9,
+        );
+        if (s.forging || (p.scrap >= 200 && p.primary && !p.primary.upgraded)) {
+          const { x, y } = v.project(m.press, 1.9);
+          if (x < 25 || y < 38 || x > w - 25 || y > h - 10) {
+            const sx = clamp(x, 50, w - 50),
+              sy = clamp(y, Math.min(h * 0.29, 113), h - 47);
+            const direction = Math.atan2(y - sy, x - sx);
+            c.save();
+            c.translate(sx, sy);
+            c.rotate(direction);
+            c.fillStyle = gold;
+            c.beginPath();
+            c.moveTo(39, 0);
+            c.lineTo(30, -5);
+            c.lineTo(30, 5);
+            c.closePath();
+            c.fill();
+            c.restore();
+            pill(sx, sy, 'Forge', gold);
+          }
         }
+        label(m.shop, 'Shop', '#7ee7d2', 1.8);
+        if (!s.gateOpen) label(m.gate, 'Gate · 50', white, 1.4);
+        drawCache(c, v, s, arcade, still);
       }
-      label(m.shop, 'Shop', '#7ee7d2', 1.8);
-      if (!s.gateOpen) label(m.gate, 'Gate · 50', white, 1.4);
-      drawCache(c, v, s, arcade, still);
-      const hero = v.project(p, 1.04);
-      const { left, right, cursor } = controls.sticks();
-      const touch = controls.onTouch(coarse.matches);
       drawLoot(c, v, s, still, arcade, left, right);
+      const showRadar =
+        !!s.map.overhead &&
+        w >= 780 &&
+        w > h &&
+        h <= 660 &&
+        !s.enemies.some((e) => e.kind === 'boss');
       const hiddenBosses: Point[] = [];
       for (const en of s.enemies) {
         const point = v.project(en, 1.32);
@@ -281,12 +321,13 @@ export function effects(canvas: HTMLCanvasElement) {
           continue;
         }
         if (x < 0 || y < 0 || x > w || y > h) {
+          if (showRadar) continue;
           c.fillStyle = '#e37764c9';
           circle(clamp(x, 8, w - 8), clamp(y, 8, h - 8), 3.5);
           c.fill();
         } else if (en.hp < en.maxHp) {
           const bw = en.kind === 'brute' ? 32 : 24;
-          const y0 = y - u * en.radius * 0.78;
+          const y0 = y - u * en.radius * (s.map.overhead ? 1.6 : 0.78);
           c.fillStyle = ink;
           c.fillRect(x - bw / 2 - 1, y0 - 1, bw + 2, 5);
           c.fillStyle = en.frozen > 0 ? '#7dc7ff' : en.burn > 0 ? '#ffa057' : '#ff7657';
@@ -304,20 +345,23 @@ export function effects(canvas: HTMLCanvasElement) {
         );
       }
       for (const boss of hiddenBosses) bossPointer(v, hero, boss, touch);
-      const marker = v.project(p, 1.9);
-      c.fillStyle = ink;
-      c.beginPath();
-      c.moveTo(marker.x - 8, marker.y - 12);
-      c.lineTo(marker.x + 8, marker.y - 12);
-      c.lineTo(marker.x, marker.y - 2);
-      c.closePath();
-      c.fill();
-      c.fillStyle = gold;
-      c.beginPath();
-      c.moveTo(marker.x - 6, marker.y - 11);
-      c.lineTo(marker.x + 6, marker.y - 11);
-      c.lineTo(marker.x, marker.y - 4);
-      c.fill();
+      const marker = v.project(p, arcade ? 2.25 : 1.9);
+      if (s.map.overhead) marker.y -= u * 0.8;
+      if (!s.map.overhead) {
+        c.fillStyle = ink;
+        c.beginPath();
+        c.moveTo(marker.x - 8, marker.y - 12);
+        c.lineTo(marker.x + 8, marker.y - 12);
+        c.lineTo(marker.x, marker.y - 2);
+        c.closePath();
+        c.fill();
+        c.fillStyle = gold;
+        c.beginPath();
+        c.moveTo(marker.x - 6, marker.y - 11);
+        c.lineTo(marker.x + 6, marker.y - 11);
+        c.lineTo(marker.x, marker.y - 4);
+        c.fill();
+      }
       if (p.invulnerable > 0.65) {
         c.strokeStyle = '#78d9ff';
         c.lineWidth = 2;
@@ -333,7 +377,7 @@ export function effects(canvas: HTMLCanvasElement) {
             floor.x,
             floor.y,
             u * 0.88,
-            u * 0.88 * tilt,
+            u * 0.88 * v.squash,
             0,
             2.32,
             2.32 - 1.5 * fraction,
@@ -387,23 +431,44 @@ export function effects(canvas: HTMLCanvasElement) {
         }
         const dx = b?.dx || 0,
           dy = b?.dy || 0;
-        c.fillStyle = '#090b1440';
-        c.strokeStyle = '#f9eddcb0';
+        const accent = aim ? '#ffdb91' : '#fbf3de';
+        c.fillStyle = '#090b1430';
+        c.strokeStyle = accent + '87';
         c.lineWidth = 1.4;
         circle(x, y, 45);
         c.fill();
         c.stroke();
-        c.fillStyle = b ? (aim ? '#ffd078c7' : '#ffffffbf') : '#f0efed38';
-        circle(x + dx, y + dy, 19);
+        c.lineWidth = 2;
+        for (let i = 0; i < 4; i++) {
+          const a = i * Math.PI * 0.5;
+          c.beginPath();
+          c.arc(x, y, 42, a - 0.17, a + 0.17);
+          c.stroke();
+        }
+        if (b && Math.hypot(dx, dy) > 6) {
+          const a = Math.atan2(dy, dx);
+          c.strokeStyle = accent;
+          c.beginPath();
+          c.arc(x, y, 45, a - 0.32, a + 0.32);
+          c.stroke();
+        }
+        c.fillStyle = b ? (aim ? '#ffbd586e' : '#ffffff56') : '#f0efed26';
+        c.lineWidth = 1.5;
+        circle(x + dx, y + dy, 18);
         c.fill();
         c.stroke();
+        c.fillStyle = accent + 'ab';
+        circle(x + dx, y + dy, 3);
+        c.fill();
       };
+      if (showRadar) yardRadar(c, v, s);
       if (touch) {
         stick(left, stickLeft, h - stickFloor, false);
         stick(right, w - stickRight, h - stickFloor, true);
         if (s.time < 6 && s.wave === 1 && !left && !right && !s.run.volleys) {
-          pill(stickLeft, h - stickFloor - 57, 'Move', white);
-          pill(w - stickRight, h - stickFloor - 57, 'Aim & fire', gold);
+          const hintY = h - stickFloor - (s.map.overhead ? 28 : 57);
+          pill(stickLeft, hintY, 'Move', white);
+          pill(w - stickRight, hintY, 'Aim & fire', gold);
         }
       }
       c.restore();

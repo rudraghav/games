@@ -38,28 +38,33 @@ export class View {
   scale = 1;
   x = 20;
   y = 15;
-  follow(p: Point, w: number, h: number) {
+  squash = tilt;
+  follow(p: Point, w: number, h: number, overhead = false) {
+    this.squash = overhead ? 1 : tilt;
+    const aspect = this.squash;
     this.width = w;
     this.height = h;
     this.scale = Math.min(
       w / Math.min(35, Math.max(16, 24 * Math.sqrt(w / h / 1.6))),
-      h / (13.5 * tilt),
+      h / (13.5 * aspect),
     );
-    this.scale = Math.max(this.scale, Math.min(w / 42, h / 30), h / (32 * tilt));
+    this.scale = Math.max(this.scale, Math.min(w / 42, h / 30), h / (32 * aspect));
     // Make room for the HUD above the upper wall and thumbs below the lower
     // wall. The bounds are in projected units, including the character's head.
-    const halfHeight = h / (2 * this.scale * tilt);
+    const halfHeight = h / (2 * this.scale * aspect);
     const edgeX = w / (2 * this.scale) - clamp(54 / this.scale, 1.55, 2.75);
     const compact = h <= 490 && w > h;
-    const top = clamp((compact ? 67 : 107) / (this.scale * tilt) + 0.82, 2.5, 7.9);
-    const bottom = clamp((w <= 1050 ? 121 : 68) / (this.scale * tilt) - 0.6, 1.75, 7);
+    const top = clamp((compact ? 67 : 107) / (this.scale * aspect) + 0.82, 2.5, 7.9);
+    const bottom = clamp((w <= 1050 ? 121 : 68) / (this.scale * aspect) - 0.6, 1.75, 7);
     this.x = frame(p.x, edgeX, 40 - edgeX);
     this.y = frame(p.y, halfHeight - top, 30 - halfHeight + bottom);
   }
   project(p: Point, height = 0) {
     return {
       x: this.width / 2 + (p.x - this.x) * this.scale,
-      y: this.height / 2 + ((p.y - this.y) * tilt - lift * height) * this.scale,
+      y:
+        this.height / 2 +
+        ((p.y - this.y) * this.squash - (this.squash === 1 ? 0 : lift * height)) * this.scale,
     };
   }
 }

@@ -71,7 +71,7 @@ test('the catalogue opens Last Local from Solo and search without creating a roo
   await expect(tile).toHaveCount(1);
 });
 
-test('Last Local lets a guest choose the final map and gun, fight, pause and leave', async ({
+test('Last Local lets a guest choose the final map and a scatter gun, fight, pause and leave', async ({
   page,
 }, info) => {
   const touch = Boolean(info.project.use.hasTouch);
@@ -96,13 +96,17 @@ test('Last Local lets a guest choose the final map and gun, fight, pause and lea
   await choose(preview, touch);
   await expect(preview).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.ll-vs')).toContainText('Fireflies');
+  await choose(action('test-fire'), touch);
+  await expect(page.locator('.ll-bench canvas')).toBeVisible();
+  await choose(action('test-fire'), touch);
+  await expect(page.locator('.ll-bench canvas')).toHaveCount(0);
   await expect(action('equip')).toBeInViewport({ ratio: 0.98 });
   if (touch) {
     await choose(action('rack'), true);
     await expect(gun).toBeInViewport();
     await choose(gun, true);
     await choose(page.getByRole('button', { name: 'Next weapon' }), true);
-    await expect(page.locator('.ll-file h3')).toHaveText('First Light');
+    await expect(page.locator('.ll-file h3')).toHaveText('Switchblade');
     await choose(page.getByRole('button', { name: 'Previous weapon' }), true);
     await page.setViewportSize({ width: 568, height: 320 });
     await expect(gun).toBeInViewport();
@@ -173,8 +177,32 @@ test('Arcade uses its own renderer, supports three horde sizes and returns to Mo
   await choose(action('pace'), touch);
   await expect(action('pace')).toContainText('Siege');
   await choose(action('maps'), touch);
-  await expect(page.locator('.ll-grid [data-map]')).toHaveCount(28);
-  await choose(page.locator('.ll-grid [data-map="20"]'), touch);
+  await expect(page.locator('.ll-grid [data-map]')).toHaveCount(30);
+  await choose(page.locator('.ll-grid [data-map]').filter({ hasText: 'Open Field' }), touch);
+  await expect(action('tour')).toHaveCount(0);
+  await expect(action('contracts')).toHaveCount(0);
+  await choose(action('guide'), touch);
+  await expect(page.getByRole('dialog')).toContainText('1.5 seconds');
+  await expect(page.getByRole('dialog')).not.toContainText(/Forge|shop|local power/i);
+  await choose(page.getByRole('button', { name: 'Got it' }), touch);
+  await choose(action('start'), touch);
+  await expect(field).toHaveAttribute('data-map', 'field');
+  await expect(field).toHaveAttribute('data-renderer', 'arcade');
+  await expect(action('special')).toBeHidden();
+  await expect(page.locator('.ll-wallet')).toBeHidden();
+  await choose(action('pause'), touch);
+  await expect(page.getByRole('img', { name: 'Open Field floor plan' })).toBeVisible();
+  await choose(action('leave'), touch);
+  await choose(action('maps'), touch);
+  await choose(page.locator('.ll-grid [data-map]').filter({hasText:'Signal Yard'}), touch);
+  await choose(action('start'),touch);
+  await expect(field).toHaveAttribute('data-map','yard');
+  await expect(field).toHaveAttribute('data-renderer','arcade');
+  await choose(action('pause'),touch);
+  await expect(page.getByRole('img',{name:'Signal Yard floor plan'})).toBeVisible();
+  await choose(action('leave'),touch);
+  await choose(action('maps'),touch);
+  await choose(page.locator('.ll-grid [data-map]').filter({hasText:'Night Bazaar'}), touch);
   await choose(action('tour'), touch);
   await expect(action('tour')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.ll-target')).toContainText('Hyderabad → Bangkok → Las Vegas');

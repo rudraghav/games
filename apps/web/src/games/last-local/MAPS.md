@@ -2,7 +2,15 @@
 
 Each district is an original, compact survival course. Real names describe
 the setting. The floor plans are fictional and sized for play with two thumbs.
-All 28 share the same movement, gun and upgrade rules.
+The 28 shared maps and the Arcade-only Signal Yard use the same movement, gun and upgrade rules.
+
+## Open Field · Deccan Plateau
+
+Open Field is a separate overhead Arcade map. Its entire 40 × 30 area is open. The clumps of grass and patches of dry soil in `field-terrain.ts` are purely visual. The shaded grass marks the perimeter. Only guns and ammunition appear. The pause map shows the remaining enemies and pickups. The arena has no stations, collision walls, ambient damage or upgrade choices. The authoring rules for landmarks, stations and hazards below apply only to the other maps.
+
+## Signal Yard · Mumbai
+
+The workshop has two boarded side entrances, an open south passage past the fan housing, and a locked north gate. Opening the gate saves the trip around the tracks to the shop but gives the horde a fourth way in. Watch the rail warnings and clear the doorway before repairing it. Breaches persist into the next round. The camera looks straight down.
 
 ## Authoring
 

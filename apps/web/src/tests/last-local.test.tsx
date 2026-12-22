@@ -154,6 +154,9 @@ describe('Last Local practice', () => {
           slot = held(s),
           target = s.enemies[0];
         slot.upgraded = upgraded;
+        // Inspect the projectile before impact, even for the fastest light pulse.
+        // The separate laser test covers point-blank contact in the first frame.
+        target.x = Math.max(target.x, s.player.x + gun.speed * dt + target.radius + 0.25);
         step(s, fire, dt);
         expect(slot.ammo).toBe(gun.mag - 1);
         expect(s.shots.length).toBeGreaterThanOrEqual(gun.pellets);
