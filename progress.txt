@@ -1,3 +1,9 @@
+## 22 December 2026 · Last Local V15 live
+
+Pushed 83284a8 to main and deployed once to Games production in Mumbai. V13 visuals and V15 Open Field bot practice are live. Human co-op still requires the separate LAN server. V14 progression remains a proposal. All 123 hosted checks passed. Live Chrome verified team kills, pause, return to map select and Modern Indian Wedding. The production alias, settings, signed voice assets and 6,782 runtime files matched expectations. The owner database connection failed, so there is no owner fingerprint comparison. No Lounge, backend or database changes.
+
+Retired only the verified upload clone (.vercel/llship/provider/work-lastlocal15/games, 393,932 KiB allocated). Kept the application commit on last-local-duo-v15 and origin/main, release receipts, attempt marker and QA logs. See docs/evidence/lastlocal15-2026-12-22/README.md. Verification notes stay local.
+
 ## 22 December 2026 · Last Local V12 live, V13 and V15 development
 
 V12 was pushed and deployed from 1d1d7f8. Verify and retain the deployment receipt in docs/evidence/lastlocal12-2026-12-22. Retire only the verified upload copy under .vercel/llship/provider/work-lastlocal12/games.

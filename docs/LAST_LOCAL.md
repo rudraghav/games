@@ -1,8 +1,8 @@
 # Last Local
 
-[Live V12](https://games-seven-black.vercel.app/games/last-local) is an unranked solo shooter. Pick a destination and a primary gun, move and aim independently, and survive the waves. On every map except Open Field, risk six seconds with a pistol to forge your gun. Extract after a boss round or stay for another five.
+[Live V15](https://games-seven-black.vercel.app/games/last-local) offers solo survival on every map and bot co-op on Open Field. Pick a destination and a primary gun, move and aim independently, and survive the waves. On every map except Open Field, risk six seconds with a pistol to forge your gun. Extract after a boss round or stay for another five.
 
-V13 and V15 are local development builds. V13 sharpens character silhouettes and weapon feedback. V15 adds a teammate on Open Field. V14 progression remains a proposal. All 80 standard guns are available from the start.
+V15 includes the sharper character silhouettes and weapon feedback introduced in V13. Friend invites require the separate local server described below. V14 progression remains a proposal. All 80 standard guns are available from the start.
 
 ## Choosing a weapon
 
@@ -39,7 +39,7 @@ Choose the pace before starting. Scrap, powers and bosses in the table apply onl
 
 ## Open Field co-op
 
-In local V15 choose **Arcade 2D → All maps → Top-down → Open Field → Co-op**. Select **Play with bot** for practice, including in the standalone HTML. The bot sees the same gameplay information as a human teammate, fires at nearby attackers and returns to help when you fall.
+Choose **Arcade 2D → Open Field → Co-op**. To find the map in the full list, open **All maps → Top-down**. Select **Play with bot** for practice, including in the standalone HTML. The bot sees the same gameplay information as a human teammate, fires at nearby attackers and returns to help when you fall.
 
 Follow the teal diamond. Keep within 1.8 world units of a downed partner for 1.5 seconds. You can keep shooting. Moving out of range resets the timer. A revive restores 45 HP with two seconds of protection. Both down ends the run. You share enemies, drops and team kills. Each player has a separate gun and ammo reserve.
 

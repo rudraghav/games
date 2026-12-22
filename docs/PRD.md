@@ -9,8 +9,9 @@ ready → play → results → rematch/change game. The catalogue now contains 3
 ## Last Local
 
 [Last Local](LAST_LOCAL.md) is an unranked twin-stick survival game available
-from All and Solo. [Live V12](evidence/lastlocal12-2026-12-22/README.md) is
-solo. Arcade 2D opens with Swarm and Modern 3D with Classic. Both support
+from All and Solo. [Live V15](evidence/lastlocal15-2026-12-22/README.md) supports
+solo play on every map and bot practice on Open Field. Arcade 2D opens with
+Swarm and Modern 3D with Classic. Both support
 Classic, Swarm and Siege, 28 shared arenas and 80 primary weapons. Arcade adds
 six top-down arenas with crawlers, sprinters, frontal armour and flanking
 groups. Their Siege limit reaches 160 active enemies by round eight.
@@ -22,7 +23,7 @@ a weapon forge and a choice of upgrades after rounds two and four of each
 five-round set. Extract after a boss round or stay. World Tour connects
 three destinations over 15 rounds. See the [playbook](../apps/web/src/games/last-local/PLAYBOOK.md).
 
-Local V13 improves character and weapon clarity and adapts resolution to
+V15 includes the V13 character and weapon improvements and adapts resolution to
 frame times. Blood and reduced motion remain independent. V14 progression
 is a proposal only. V15 adds Open Field practice with a bot and a separate
 private two-player server for a trusted local network. The server owns
