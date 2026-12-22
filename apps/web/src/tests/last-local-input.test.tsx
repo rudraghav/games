@@ -26,6 +26,17 @@ function pad() {
   const c = controls(surface as unknown as HTMLElement, vi.fn());
   return {
     sample: () => c.sample({ x: 200, y: 100 }, 1),
+    mouse: (type: string, x: number, y: number, button: number, buttons: number) =>
+      surface.dispatchEvent(
+        Object.assign(new Event(type), {
+          pointerId: 3,
+          pointerType: 'mouse',
+          clientX: x,
+          clientY: y,
+          button,
+          buttons,
+        }),
+      ),
     send: (type: string, x: number, y: number, id = 1) =>
       surface.dispatchEvent(
         Object.assign(new Event(type), {
@@ -113,4 +124,91 @@ it('accepts one early dodge without bypassing its cooldown', () => {
     step(s, buffer.sample({ ...idle, dash: i === 0 }, s.player, dt), dt);
     expect(s.cues.filter((c) => c.type === 'dash')).toHaveLength(i === 3 ? 1 : 0);
   }
+});
+
+it('fires a quick click at its original target when the mouse has already moved away', () => {
+  const p = pad();
+  p.mouse('pointerdown', 350, 100, 0, 1);
+  p.mouse('pointerup', 350, 100, 0, 0);
+  p.mouse('lostpointercapture', 350, 100, -1, 0);
+  p.mouse('pointermove', 200, 10, -1, 0);
+  expect(p.sample()).toMatchObject({ pressed: true, fire: true, ax: 1, ay: 0 });
+  expect(p.sample()).toMatchObject({ fire: false, ax: 0, ay: -1 });
+  p.close();
+});
+
+it('tracks held fire live and preserves a tap while the right button stays down', () => {
+  const p = pad();
+  p.mouse('pointerdown', 350, 100, 0, 1);
+  p.mouse('pointermove', 200, 10, -1, 1);
+  expect(p.sample()).toMatchObject({ fire: true, ax: 0, ay: -1 });
+  p.mouse('pointermove', 200, 10, 2, 3);
+  p.mouse('pointermove', 200, 10, 0, 2);
+  expect(p.sample()).toMatchObject({ fire: false, dash: true });
+  p.mouse('pointermove', 100, 100, 0, 3);
+  p.mouse('pointermove', 100, 100, 0, 2);
+  p.mouse('pointermove', 200, 10, -1, 2);
+  expect(p.sample()).toMatchObject({ fire: true, ax: -1, ay: 0 });
+  expect(p.sample().fire).toBe(false);
+  p.close();
+});
+
+it.each(['pointercancel', 'lostpointercapture', 'blur'])(
+  'drops an unfinished mouse press on %s',
+  (type) => {
+    const p = pad();
+    p.mouse('pointerdown', 350, 100, 0, 1);
+    if (type === 'blur') window.dispatchEvent(new Event('blur'));
+    else p.mouse(type, 350, 100, -1, 1);
+    expect(p.sample()).toMatchObject({ fire: false, pressed: false });
+    p.close();
+  },
+);
+
+it('keeps a left-thumb dodge and right-thumb flick independent across cooldowns', () => {
+  const p = pad(),
+    s = createState(maps[0], guns[0], 35),
+    buffer = pressBuffer();
+  s.player.dashCooldown = s.player.cooldown = 0.06;
+  p.send('pointerdown', 80, 100, 2);
+  p.send('pointermove', 30, 100, 2);
+  p.send('pointerup', 30, 100, 2);
+  p.send('pointerdown', 30, 100, 2);
+  p.send('pointerdown', 240, 75);
+  p.send('pointermove', 280, 75);
+  p.send('pointerup', 280, 75);
+  const first = buffer.sample(p.sample(), s.player, dt);
+  expect(first).toMatchObject({ mx: 0, my: 0, ax: 1, ay: 0 });
+  step(s, first, dt);
+  for (let i = 1; i <= 3; i++) {
+    const input = buffer.sample({ ...idle, my: 1, ax: 0, ay: -1 }, s.player, dt);
+    expect(input.my).toBe(1);
+    if (i === 3) expect(input).toMatchObject({ fire: true, dash: true, ax: 1, ay: 0 });
+    step(s, input, dt);
+  }
+  expect(s.player.dashAngle).toBeCloseTo(Math.PI);
+  expect(s.player.vx).toBeLessThan(0);
+  expect(s.run.volleys).toBe(1);
+  p.close();
+});
+
+it('uses current aim for a stationary dodge when an older shot comes due', () => {
+  const s = createState(maps[0], guns[0], 35),
+    buffer = pressBuffer();
+  s.player.cooldown = 2 * dt;
+  step(s, buffer.sample({ ...idle, fire: true, pressed: true }, s.player, dt), dt);
+  step(s, buffer.sample({ ...idle, ax: 0, ay: -1, dash: true }, s.player, dt), dt);
+  expect(s.player.dashAngle).toBeCloseTo(-Math.PI / 2);
+  expect(s.player.angle).toBeCloseTo(0);
+  expect(s.run.volleys).toBe(1);
+});
+
+it('clears a queued dodge on pause', () => {
+  const s = createState(maps[0], guns[0], 35),
+    buffer = pressBuffer();
+  s.player.dashCooldown = 0.06;
+  buffer.sample({ ...idle, dash: true, mx: -1 }, s.player, dt);
+  buffer.reset();
+  s.player.dashCooldown = 0;
+  expect(buffer.sample({ ...idle }, s.player, dt).dash).toBeFalsy();
 });

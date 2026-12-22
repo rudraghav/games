@@ -10,7 +10,7 @@ import { drawElite } from './elites-art';
 import { drawLoot } from './loot';
 import { treatments, type Treatment } from './direction';
 import { combatVfx, sightLine } from './combat-vfx';
-import { reloadDuration } from './sim-ballistics';
+import { reloadMeter } from './sim-ballistics';
 import { BOSS_RUSH_RANGE, BOSS_SHOT_RANGE, bossRushing, bossWarnings } from './bosses';
 
 const ink = '#101218',
@@ -19,6 +19,7 @@ const ink = '#101218',
 export function effects(canvas: HTMLCanvasElement) {
   const c = canvas.getContext('2d')!;
   const combat = combatVfx(c);
+  let quickUntil = 0;
   let defeat: (Point & { text: string; color: string; until: number }) | undefined;
   const coarse = window.matchMedia('(pointer:coarse)');
   const circle = (x: number, y: number, r: number) => {
@@ -129,6 +130,7 @@ export function effects(canvas: HTMLCanvasElement) {
 
   return {
     clear() {
+      quickUntil = 0;
       defeat = undefined;
       combat.clear();
     },
@@ -136,6 +138,7 @@ export function effects(canvas: HTMLCanvasElement) {
       if (f.type === 'kill' && f.text && !f.text.startsWith('+')) {
         defeat = { x: f.x, y: f.y, text: f.text, color: f.color ?? gold, until: at + 0.8 };
       }
+      if (f.signal === 'quick') quickUntil = at + 0.58;
       combat.add(f, at);
     },
     draw(
@@ -147,6 +150,7 @@ export function effects(canvas: HTMLCanvasElement) {
       stains?: ReturnType<typeof splatter>,
       arcade = false,
       blood = true,
+      stickFloor = 135,
     ) {
       const { width: w, height: h, scale: u } = v,
         d = Math.min(devicePixelRatio || 1, 1.5);
@@ -340,18 +344,35 @@ export function effects(canvas: HTMLCanvasElement) {
         arc(1, 5, ink);
         arc(progress, 2.5, '#7fe6e4');
       }
-      if (p.reload > 0 && p.hp > 0) {
-        // Use the simulation's duration, including map perks, upgrades and mods.
-        const loaded = clamp(1 - p.reload / reloadDuration(s), 0, 1);
-        const x = clamp(marker.x, 53, w - 53);
+      if ((p.reload > 0 || quickUntil > s.time) && p.hp > 0) {
+        const x = clamp(marker.x, 66, w - 66);
         const y =
           marker.y < (h <= 490 ? 101 : 151) ? v.project(p).y + u * 0.85 + 13 : marker.y - 26;
-        const seconds = (Math.ceil(p.reload * 10) / 10).toFixed(1);
-        pill(x, y, 'Reload ' + seconds + 's', white);
-        c.fillStyle = ink;
-        c.fillRect(x - 41, y + 9, 82, 5);
-        c.fillStyle = gold;
-        c.fillRect(x - 40, y + 10, 80 * loaded, 3);
+        const green = '#7af3ba';
+        if (!p.reload) pill(x, y, 'Quick reload', green);
+        else {
+          const { progress, start, end, ready, available } = reloadMeter(s);
+          const seconds = (Math.ceil(p.reload * 10) / 10).toFixed(1);
+          const label = ready ? (touch ? 'Tap ammo now' : 'Press R now') : 'Reload ' + seconds + 's';
+          pill(x, y, label, ready ? green : white);
+          const left = x - 50;
+          c.fillStyle = ink;
+          c.fillRect(left - 2, y + 9, 104, 10);
+          c.fillStyle = '#444a53';
+          c.fillRect(left, y + 11, 100, 6);
+          c.fillStyle = gold;
+          c.fillRect(left, y + 11, 100 * progress, 6);
+          if (available && progress <= end) {
+            c.fillStyle = green;
+            c.fillRect(left + 100 * start, y + 11, 100 * (end - start), 6);
+          }
+          // A contrasting moving tick keeps the target legible on pale floors.
+          const tick = Math.round(left + 100 * progress);
+          c.fillStyle = ink;
+          c.fillRect(tick - 3, y + 7, 6, 14);
+          c.fillStyle = white;
+          c.fillRect(tick - 1, y + 8, 2, 12);
+        }
       }
       const stick = (b: Thumb | undefined, x: number, y: number, aim: boolean) => {
         if (b) {
@@ -372,8 +393,8 @@ export function effects(canvas: HTMLCanvasElement) {
         c.stroke();
       };
       if (touch) {
-        stick(left, 79, h - 77, false);
-        stick(right, w - 79, h - 77, true);
+        stick(left, 79, h - stickFloor, false);
+        stick(right, w - 79, h - stickFloor, true);
       }
       c.restore();
     },

@@ -52,6 +52,7 @@ export type SimState = Omit<State, 'shots' | 'enemies'> & {
     forged: number;
     bosses: number;
     elites?: number;
+    quickLoads?: number;
     volleys: number;
     hits: number;
   };

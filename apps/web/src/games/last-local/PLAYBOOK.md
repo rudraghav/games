@@ -32,6 +32,14 @@ The speaker button toggles sound. Use settings to turn blood splashes and
 stains off independently of aim assist and motion. Each map has its own
 background loop. Ambience and combat pause when the game loses focus.
 
+## Reload under pressure
+
+Press **R** or tap the ammo counter to reload. An empty magazine starts automatically. Press once more while the moving line is in the green strip to finish early. The counter lights up and the prompt changes during that interval. A miss takes the usual time. The gun only uses ammunition you already have.
+
+If you leave a forged gun behind, look for the gold ring and twin marks. Approach it to see its upgraded name and remaining ammunition. An empty pickup keeps your pistol out. Collect ammo, then switch back with **Q** or the swap button.
+
+Pause to locate the gold diamond and see when the next map effect starts or ends. Shoot the marked supply once per wave and move onto the drop. A dashed zone is about to activate. A solid outline means it is active.
+
 ## Read the elite markers
 
 From round two, each destination promotes a few walkers to its signature

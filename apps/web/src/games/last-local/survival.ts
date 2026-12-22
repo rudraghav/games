@@ -26,18 +26,19 @@ export function aim(s: SimState, input: Input) {
   return angle + correction;
 }
 
+export function dodgeHeading(input: Input, facing: number) {
+  if (input.dashAngle !== undefined) return input.dashAngle;
+  if (input.mx || input.my) return Math.atan2(input.my, input.mx);
+  return input.ax || input.ay ? Math.atan2(input.ay, input.ax) : facing;
+}
+
 export function dodge(s: SimState, input: Input, dt: number) {
   const p = s.player;
   p.dashCooldown = Math.max(0, p.dashCooldown - dt);
   if (input.dash && !p.dashCooldown) {
     p.dashTime = 0.18;
     p.dashCooldown = p.dashPeriod;
-    p.dashAngle =
-      input.mx || input.my
-        ? Math.atan2(input.my, input.mx)
-        : input.ax || input.ay
-          ? Math.atan2(input.ay, input.ax)
-          : p.angle;
+    p.dashAngle = dodgeHeading(input, p.angle);
     p.invulnerable = Math.max(p.invulnerable, 0.24);
     if (s.run.mods.includes('aftershock')) {
       for (const e of s.enemies) {

@@ -1,17 +1,31 @@
 import type { Input, Player, Slot } from './types';
+import { dodgeHeading } from './survival';
 
 // One outstanding press at most. A held trigger doesn't deposit a spare round on release.
 // Timers mirror the next fixed step, which advances cooldowns before firing.
 export const pressWindow = 5 / 60;
 export function pressBuffer() {
   let shot: { slot: Slot; remaining: number; ax: number; ay: number; assist?: boolean } | undefined;
-  let dodge = 0;
+  let dodge: { remaining: number; angle: number } | undefined;
   return {
     reset() {
       shot = undefined;
-      dodge = 0;
+      dodge = undefined;
     },
-    sample(input: Input & { pressed?: boolean }, p: Player, dt: number) {
+    sample(input: Input, p: Player, dt: number) {
+      // Lock the dodge independently, before a queued shot can replace the current aim.
+      if (input.dash && p.dashCooldown <= pressWindow + dt)
+        dodge = { remaining: pressWindow, angle: dodgeHeading(input, p.angle) };
+      if (dodge) {
+        if (p.dashCooldown <= dt) {
+          input.dash = true;
+          input.dashAngle = dodge.angle;
+          dodge = undefined;
+        } else {
+          dodge.remaining -= dt;
+          if (dodge.remaining < -1e-7) dodge = undefined;
+        }
+      }
       const slot = p.sidearm || !p.primary ? p.backup : p.primary;
       if (input.reload || input.interact || input.swap || (shot && shot.slot !== slot))
         shot = undefined;
@@ -30,13 +44,6 @@ export function pressBuffer() {
           shot.remaining -= dt;
           if (shot.remaining < -1e-7) shot = undefined;
         }
-      }
-      if (input.dash) dodge = pressWindow + dt;
-      if (dodge > 0) {
-        if (p.dashCooldown <= dt) {
-          input.dash = true;
-          dodge = 0;
-        } else dodge = Math.max(0, dodge - dt);
       }
       return input;
     },

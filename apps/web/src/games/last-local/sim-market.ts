@@ -1,7 +1,7 @@
 import { guns } from './weapons';
 import { buildNav, clear, distance, inside } from './sim-geometry';
 import { cue, loadGun, random, type SimState } from './sim-model';
-import type { Pickup, Point, Slot, State } from './types';
+import type { Pickup, Point, Slot } from './types';
 
 export function drop(s: SimState, where: Point, kind: Pickup['kind'], saved?: Slot) {
   const item: Pickup = {
@@ -53,7 +53,10 @@ type Action = {
   price: number;
   item?: Pickup;
 };
-function action(s: State): Action | undefined {
+const empty = (slot: Slot) => slot.ammo === 0 && slot.reserve === 0;
+const gunName = (slot: Slot) => (slot.upgraded ? slot.gun.evo : slot.gun.name);
+
+function action(s: SimState): Action | undefined {
   const p = s.player,
     m = s.map;
   if (distance(p, m.press) <= 1.6 && p.primary && !p.primary.upgraded) {
@@ -84,20 +87,27 @@ function action(s: State): Action | undefined {
         nearest = d;
       }
     }
-    if (closest?.gun)
-      return { kind: 'gun', text: 'Take ' + closest.gun.name, price: 0, item: closest };
+    if (closest?.gun) {
+      const saved = s.gunBag[closest.id];
+      const label = saved
+        ? gunName(saved) + (empty(saved) ? ' · Empty' : ` · ${saved.ammo}/${saved.reserve}`)
+        : closest.gun.name;
+      return { kind: 'gun', text: 'Take ' + label, price: 0, item: closest };
+    }
   }
   return undefined;
 }
 
-export function prompt(s: State): string {
+export function prompt(s: SimState): string {
   const a = action(s);
   return a ? a.text + (a.price ? ' · ' + a.price : '') : '';
 }
 
 function equip(s: SimState, slot: Slot) {
   s.player.primary = slot;
-  s.player.sidearm = false;
+  // Recovering a dry gun must not interrupt a pistol reload or leave fire disabled.
+  if (s.player.sidearm && empty(slot)) return;
+  s.player.sidearm = empty(slot);
   s.player.reload = 0;
   s.player.cooldown = 0.1;
 }
@@ -129,10 +139,11 @@ export function interact(s: SimState) {
     cue(s, 'buy', p, 'Shortcut open');
   } else if (a.kind === 'gun' && a.item?.gun) {
     if (p.primary) drop(s, a.item, 'gun', p.primary);
-    equip(s, s.gunBag[a.item.id] ?? loadGun(a.item.gun));
+    const slot = s.gunBag[a.item.id] ?? loadGun(a.item.gun);
+    equip(s, slot);
     delete s.gunBag[a.item.id];
     s.pickups.splice(s.pickups.indexOf(a.item), 1);
-    cue(s, 'pickup', p, a.item.gun.name, a.item.gun.color);
+    cue(s, 'pickup', p, gunName(slot) + (empty(slot) ? ' empty · Pistol' : ''), slot.gun.color);
   } else {
     if (a.kind === 'perk') {
       p.perk = true;

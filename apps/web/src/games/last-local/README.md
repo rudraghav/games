@@ -37,6 +37,10 @@ Each includes both renderers, all three horde sizes, both routes, the complete a
 
 The 28 menu pictures in `atlas.json` follow the order in `maps.ts`. Original generated 2 × 2 landscape sheets were split at their midpoints with a nine-pixel inner crop on each edge, then packed as embedded WebP. See [art notes](ART.md). The playable spaces use a separate mesh and painted floor for each theme. `weapon-art.ts` draws the 60 base weapons, 60 transformations and Keepsake. The audio bank synthesizes weapon, forge, event and boss cues on demand. A twelve-voice limit bounds busy encounters. A separate scene loop stops on pause and mute. The portable builds start with audio and blood enabled, subject to saved preferences. The web entry respects the Games sound setting. `icons.json` contains bundled Lucide icons. The export includes the installed Three.js and Lucide license texts.
 
+## Reload and input
+
+The live reload timer and its optional second press use one window from `reloadMeter` in `sim-ballistics.ts`. The timer stores its original duration. The meter and ammo button show the same opportunity. A successful press completes the usual ammunition transfer and adds a run-local count. A missed press only consumes that attempt. The input buffer captures a dodge heading independently of a pending shot. The pause plan reads the simulation clock and sealed supplies directly.
+
 ## Checks
 
 Run `pnpm exec vitest run apps/web/src/tests/last-local` and the repository verification groups described in [the workflow](../../../../../docs/WORKFLOW_VERIFICATION.md). With the development server available on the configured test port, run `python3 -B scripts/verify.py browser --browser-file tests/browser/last-local.spec.ts`. Browser journeys cover edition and pace changes, the blood toggle, the last arena, Fireflies, a dual-pointer or keyboard/mouse firing gesture, a dodge, the backup pistol, pause, resume and exit. A passing simulation test cannot establish smooth frame pacing, real touch behaviour or audio quality.

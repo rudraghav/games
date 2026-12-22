@@ -1,3 +1,4 @@
+import { reloadMeter } from './sim-ballistics';
 import { pressBuffer, pressWindow } from './input-buffer';
 import { advanceBoard, startBoard, boardRows } from './board';
 import { makeArcade } from './arcade';
@@ -56,6 +57,7 @@ export function playfield(
     health = el('.ll-meter i'),
     cash = el('[data-scrap]'),
     weapon = el('[data-gun]'),
+    reloadButton = el('[data-action="reload"]'),
     ammo = el('[data-ammo]'),
     title = el('[data-title]'),
     wave = el('[data-wave]'),
@@ -172,7 +174,21 @@ export function playfield(
       weapon.innerHTML = gunArt(g.gun, g.upgraded);
     }
     show(ammo, g.ammo + ' / ' + (g === p.backup ? '∞' : g.reserve));
-    show(title, p.reload ? 'Reloading…' : g.upgraded ? g.gun.evo : g.gun.name);
+    const quick = p.reload > 0 && reloadMeter(s).ready;
+    if (reloadButton.hasAttribute('data-quick') !== quick)
+      reloadButton.toggleAttribute('data-quick', quick);
+    show(
+      title,
+      quick
+        ? coarse.matches
+          ? 'Tap now'
+          : 'R · Now'
+        : p.reload
+          ? 'Reloading…'
+          : g.upgraded
+            ? g.gun.evo
+            : g.gun.name,
+    );
     const hint = prompt(s);
     use.hidden = !hint;
     if (hint) show(use, (coarse.matches ? '' : 'E   ') + hint);
@@ -203,11 +219,15 @@ export function playfield(
     alertUntil = s.time + life;
   }
   let width = 0,
-    height = 0;
+    height = 0,
+    stickFloor = 135;
   function resize() {
     if (!width || !height) {
       width = root.clientWidth || innerWidth;
       height = root.clientHeight || innerHeight;
+      // Only measure on layout changes. Bottom insets can put the old stick centre
+      // inside the power button, so leave room for the full 45px stick radius.
+      stickFloor = height - Math.min(special.offsetTop, dash.offsetTop) + 53;
     }
     view.follow(s.player, width, height);
   }
@@ -223,6 +243,7 @@ export function playfield(
       stains,
       pixel,
       prefs.blood,
+      stickFloor,
     );
     hud();
   }
@@ -356,13 +377,22 @@ export function playfield(
     opts,
   );
   window.screen.orientation?.addEventListener('change', suspend, opts);
+  // Count the press, not the end of a tap. A fast reload can have a short
+  // window on touch. Keyboard and assistive clicks have detail zero.
+  reloadButton.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (active && e.button === 0) controller.action('reload');
+    },
+    opts,
+  );
   root.addEventListener(
     'click',
     (e) => {
       const name = (e.target as HTMLElement).closest('button')?.dataset.action;
       if (name === 'pause') suspend();
       else if (
-        name === 'reload' ||
+        (name === 'reload' && e.detail === 0) ||
         name === 'interact' ||
         name === 'swap' ||
         (name === 'special' && ready(s)) ||

@@ -25,3 +25,11 @@ Run `node scripts/last-local/benchmark.mjs` with the same harness and Node versi
 | 95th percentile | 0.718 ms | 0.412 ms |
 
 The measured reduction at the 95th percentile was 42.6%. This excludes rendering, audio, event delivery and display latency. No frame rate or real-device input latency claim follows from this test.
+
+## Production release
+
+The owner approved V6. GitHub main advanced from 8315c2a to 6e1004d0051c4b16383335325e50ae7eadd33756. One production deployment, dpl_969VBhm6Z4ZKUg4akVNrtqHJBJpy in Mumbai, served the [public game](https://games-seven-black.vercel.app/games/last-local). Both commit metadata fields matched. The Next runtime fingerprint matched before and after across 6,749 files. The signed LiveKit distribution and provider settings matched V5. No lounge, backend, deployment configuration or schema changes.
+
+- The home, game and lounge routes returned 200. All 123 hosted checks passed. At inspection the provider reported zero runtime errors or warnings and zero 5xx responses.
+- Chrome opened the game through Solo and a zombies search. The live Modern wedding at 844 × 390 paid 20 scrap on collecting the opened mithai box. Both pause actions were visible. Tokyo in Arcade Siege at 390 × 844 started with 144 targets. A burst brought the count to 141 and the magazine to 20, followed by a reload, dodge and pause. No app console errors. Browser extension warnings were unrelated.
+- Reused the matching local checks above and unchanged backend checks from the [original integration](../lastlocal4-2026-12-22/README.md). Direct database DNS still failed, so no fresh owner or QA database comparison. No room or account actions. The separate automated browser launcher was unavailable. Connected desktop Chrome was used for live play and resized viewports. No physical phone or signed-in voice check.

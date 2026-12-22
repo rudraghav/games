@@ -120,6 +120,12 @@ const signals = {
     tone(816, 780, 0.23, 0.23, 0.091),
     tone(245, 110, 0.24, 0.26, 0.092),
   ],
+  quick: [
+    grit(5200, 0.054, 0.48),
+    tone(870, 370, 0.055, 0.23),
+    grit(2800, 0.062, 0.57, 0.056),
+    tone(1320, 1290, 0.17, 0.16, 0.068),
+  ],
   contract: [...notes([587, 740, 880], 0.064, 0.31, 0.21), tone(1760, 1760, 0.26, 0.054, 0.13)],
 } satisfies Record<NonNullable<Cue['signal']>, Layer[]>;
 
@@ -441,7 +447,7 @@ export function soundBank() {
     mix ??= mixer(encode, arcade, blood);
     // The fixed camera keeps +X on screen right regardless of weapon facing.
     let pan = 0;
-    if (listener && cue.signal && cue.signal !== 'contract' && typeof ctx.createStereoPanner === 'function') {
+    if (listener && cue.signal && cue.signal !== 'contract' && cue.signal !== 'quick' && typeof ctx.createStereoPanner === 'function') {
       const dx = cue.x - listener.x;
       pan = (0.82 * dx) / Math.hypot(dx, cue.y - listener.y, 2);
     }

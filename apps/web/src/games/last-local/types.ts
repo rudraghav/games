@@ -91,6 +91,8 @@ export type Player = Body & {
   sidearm: boolean;
   cooldown: number;
   reload: number;
+  reloadTotal?: number;
+  reloadTried?: boolean;
   scrap: number;
   perk: boolean;
   invulnerable: number;
@@ -110,7 +112,7 @@ export type Shot = Point & {
 };
 export type EliteKind = 'mortar' | 'guard' | 'caller';
 export type Cue = Point & {
-  signal?: EliteKind | 'contract';
+  signal?: EliteKind | 'contract' | 'quick';
   type:
     | 'dash'
     | 'mod'
@@ -135,6 +137,8 @@ export type Cue = Point & {
 export type Input = {
   special?: boolean;
   dash?: boolean;
+  dashAngle?: number;
+  pressed?: boolean;
   assist?: boolean;
   mx: number;
   my: number;

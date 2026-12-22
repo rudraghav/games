@@ -6,7 +6,7 @@ import atlas from './atlas.json';
 import { powerFor, cost } from './special';
 import { bossFor } from './bosses';
 import icons from './icons.json';
-import { radar } from './radar';
+import { eventClock, radar } from './radar';
 import { decision, MODS } from './survival';
 import type { SimState } from './sim-model';
 import { gunArt } from './weapon-art';
@@ -72,7 +72,7 @@ export function runMenu(s: SimState, sound: string, objectives = '') {
     <h2 id="ll-heading">${won ? (s.tour?.stage === tourStops ? 'Tour complete' : 'Extracted') : 'Run over'}</h2>
     ${report(s)}
     ${slot ? `<div class="ll-loadout">${gunArt(slot.gun, slot.upgraded)}<div><small>${slot.upgraded ? 'Forged' : slot.gun.family}</small><strong>${slot.upgraded ? slot.gun.evo : slot.gun.name}</strong></div></div>` : ''}
-    <p>${s.run.bosses} bosses defeated · ${s.run.elites ?? 0} elites · ${s.run.hits} hits · ${s.run.forged} forged</p>
+    <p>${s.run.bosses} bosses defeated · ${s.run.elites ?? 0} elites · ${s.run.hits} hits · ${s.run.forged} forged${s.run.quickLoads ? ' · ' + s.run.quickLoads + (s.run.quickLoads === 1 ? ' quick reload' : ' quick reloads') : ''}</p>
     ${objectives}
     ${mods ? `<p class="ll-owned">${mods}</p>` : ''}
     <button class="ll-start" data-action="start">${icons.RotateCcw} ${won ? 'Play again' : 'Try again'}</button>
@@ -81,7 +81,9 @@ export function runMenu(s: SimState, sound: string, objectives = '') {
   const advice = s.enemies.some((e) => e.kind === 'boss')
     ? boss.hint
     : s.forging
-      ? 'Return to the forge when the timer ends.'
+      ? s.forgeTime > 0
+        ? `${slot?.gun.evo} ready in ${Math.ceil(s.forgeTime)}s. Return to the forge.`
+        : `Collect ${slot?.gun.evo} at the forge.`
       : slot?.upgraded
         ? slot.gun.upgrade
         : 'Forge ' +
@@ -90,7 +92,7 @@ export function runMenu(s: SimState, sound: string, objectives = '') {
   return `<div class="ll-panel ll-paused">${location}<h2 id="ll-heading">Paused</h2>
    ${report(s)}
    <div class="ll-layout">${radar(a, s)}
-    <div>${s.siege && !s.intermission ? '<p><b>' + formation(s).name + '</b> · ' + formation(s).hint + '</p>' : ''}<p><b>${a.eventName}</b> · ${a.eventHint}</p><p>${advice}</p><p><b>${eliteFor(a).name}</b> · ${eliteFor(a).hint}</p><p><b>${powerFor(a).name}</b> · ${cost(s.swarm)} kills · F or tap. ${powerFor(a).hint}</p>${mods ? `<p class="ll-owned">${mods}</p>` : ''}</div></div>
+    <div>${s.siege && !s.intermission ? '<p><b>' + formation(s).name + '</b> · ' + formation(s).hint + '</p>' : ''}<p><b>${a.eventName}${eventClock(s)}</b> · ${a.eventHint}</p><p>${advice}</p><p><b>${eliteFor(a).name}</b> · ${eliteFor(a).hint}</p><p><b>${powerFor(a).name}</b> · ${cost(s.swarm)} kills · F or tap. ${powerFor(a).hint}</p>${mods ? `<p class="ll-owned">${mods}</p>` : ''}</div></div>
     ${objectives}
     <div class="ll-resume-actions"><button class="ll-start" data-action="resume">${icons.Play} Resume</button>
     <div class="ll-row"><button data-action="leave">${icons.ArrowLeft} Map select</button>${sound}</div></div></div>`;

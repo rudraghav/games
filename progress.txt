@@ -1,3 +1,15 @@
+## 22 December 2026 · Last Local V6 live and V7 development
+
+V6 was pushed, deployed and live-verified at 6e1004d. See [the production checks](docs/evidence/lastlocal6-2026-12-22/README.md).
+
+Local follow-up only. Preserve the movement direction on buffered dodges and the target of quick mouse clicks, tag recoverable forged weapons, keep the sidearm usable when picking up a dry gun, locate supplies and time map effects on pause. Add an optional timed reload with the same ammunition accounting and no delay on a miss. Test both renderers, the 60 primary weapons, normal and accelerated reloads, tour and pause transitions, and narrow screens. Retain the solo game boundary with no room, account or lounge changes. Keep isolated checks under .vercel/llship/qa and the portable export in releases.
+
+V7 is local on `last-local-reload-v7`. The 1,567 frontend checks, type checks, lint, Next production build, lounge budgets and tooling passed (reports verify-241fc7b6210f4cfba6108a5f06f50244 and verify-679057b616594cc1aaefef660d8e8b71). A focused Last Local run passed all 488 cases in 17 files, including reload timing with and without speed upgrades on 60 guns. Three seeded Siege tours reached round 15, 4,316 kills and six bosses each.
+
+Chrome played the portable build on loopback. At 844 × 390 two early taps allowed normal wedding reloads to continue. The next timed press produced the green Quick reload confirmation and 30/136 rounds. Opening the mithai box removed the supply hint, and the paused countdown changed from upcoming beats to active time remaining. At 390 × 844 after rotation, Tokyo remained selected in the centre, Arcade Swarm showed 72 enemies, and the pause plan showed the manga bundle, speed lines timer and both navigation actions. No game console errors. Physical touch, real phone audio and signed-in rooms were outside this check.
+
+The retained V7 portable HTML matches the tested file byte for byte (SHA-256 11f5298ddbf54e24314f2e4f7245aca10f75c81b7104dae43cd829538c7f76aa). No V7 push or deployment. The server stopped and the Chrome viewport was restored. Removed the verified V6 upload copy, duplicate test HTML, isolated build cache, test key, empty types log and temporary environment link, releasing 634,192 KiB of task file allocation. Kept the original backend environment, independent checkout for local V7, portable releases, deployment receipts, small QA logs and release helpers. The other checkout was left untouched.
+
 ## 22 December 2026 · Last Local combat and map feedback
 
 Contracts and elites were pushed, deployed and live-verified on 8315c2a. See [the release record](docs/evidence/lastlocal5-2026-12-22/README.md). Follow-up work covers trigger timing, spatial threats, map supplies and horde CPU cost. Retain the same solo boundary. Compare a seeded benchmark, replays, keyboard and touch events, live or local Chrome and release status separately.

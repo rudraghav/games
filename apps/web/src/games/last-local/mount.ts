@@ -193,6 +193,11 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
      </div>
      <div class="ll-track">${maps.map((_, i) => mapButton(i)).join('')}</div>
     </footer>`;
+    centerDestination();
+  }
+  // Keep the selected tile on screen when a phone turns or the browser changes size.
+  function centerDestination() {
+    if (home.hidden) return;
     const t = get('.ll-track'),
       target = get('.ll-tile[aria-pressed=true]');
     t.scrollLeft = target.offsetLeft - (t.clientWidth - target.offsetWidth) / 2;
@@ -259,6 +264,8 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     <dl><dt>Move</dt><dd>WASD, arrows or drag on the left</dd><dt>Aim & fire</dt><dd>Hold click or drag on the right</dd><dt>Local power</dt><dd>F or tap the charged power</dd><dt>Use</dt><dd>E or tap the prompt</dd><dt>Dodge</dt><dd>Shift, right click or tap Dodge</dd><dt>Swap</dt><dd>Q or tap the arrows</dd><dt>Reload</dt><dd>R or tap ammo</dd><dt>Pause</dt><dd>Esc or tap pause</dd></dl>
     <h3>${icons.Zap} ${powerFor(a).name}</h3><p>Charge with ${cost(prefs.swarm)} kills. ${powerFor(a).hint} Hold one charge at a time.</p>
     <p>Run over ammo, scrap, shields and health. Use the prompt to pick up guns. Your pistol has unlimited reserves.</p>
+    <h3>Quick reload</h3>
+    <p>Press R or tap ammo as the marker crosses the green strip to finish early. You get one try per reload. Miss it and your gun reloads normally.</p>
     <h3>${icons.Hammer} The forge</h3><p>Deposit your gun for 200 scrap. Survive six seconds with your pistol, then circle back to collect <b>${guns[equipped].evo}</b>.</p>
     <h3>${icons.Crosshair} ${cacheName(a.id)}</h3>
     <p>Shoot the gold seal by the event zone, then collect the drop. It gives health first, then ammo if needed, otherwise scrap. A fresh supply arrives each round.</p>
@@ -465,6 +472,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     { ...opts, capture: true },
   );
   menu();
+  window.addEventListener('resize', centerDestination, opts);
   return () => {
     abort.abort();
     game.destroy();

@@ -17,11 +17,31 @@ export function reloadDuration(s: SimState) {
     (s.run.mods.includes('reload') ? 0.76 : 1)
   );
 }
+// Read the bar at the last displayed step, before advancing the timer.
+// Keep a usable target even on a fast forged gun with stacked reload perks.
+export function reloadMeter(s: SimState) {
+  const p = s.player;
+  const duration = p.reloadTotal ?? reloadDuration(s);
+  const progress = clamp(1 - p.reload / duration, 0, 1);
+  const half = clamp(0.15 / duration, 0.095, 0.205);
+  const start = 0.58 - half;
+  const end = 0.58 + half;
+  const available = p.reload > 0 && !p.reloadTried;
+  return {
+    progress,
+    start,
+    end,
+    available,
+    ready: available && progress >= start && progress <= end,
+  };
+}
+
 function reload(s: SimState) {
   const p = s.player,
     slot = held(s);
   if (p.reload > 0 || slot.ammo === slot.gun.mag || (slot !== p.backup && !slot.reserve)) return;
-  p.reload = reloadDuration(s);
+  p.reloadTotal = p.reload = reloadDuration(s);
+  p.reloadTried = false;
   cue(s, 'reload', p);
 }
 export function shoot(s: SimState, input: Input, dt: number, haste: boolean) {
@@ -35,11 +55,18 @@ export function shoot(s: SimState, input: Input, dt: number, haste: boolean) {
     g = slot.gun;
   p.cooldown = Math.max(-dt, p.cooldown - dt);
   if (p.reload > 0) {
-    p.reload = Math.max(0, p.reload - dt);
+    // One attempt per magazine. A miss leaves the normal timer untouched.
+    const quick = input.reload && reloadMeter(s).ready;
+    if (input.reload) p.reloadTried = true;
+    p.reload = quick ? 0 : Math.max(0, p.reload - dt);
     if (!p.reload) {
       const amount = Math.min(g.mag - slot.ammo, slot === p.backup ? g.mag : slot.reserve);
       slot.ammo += amount;
       if (slot !== p.backup) slot.reserve -= amount;
+      if (quick && amount > 0) {
+        s.run.quickLoads = (s.run.quickLoads ?? 0) + 1;
+        s.cues.push({ type: 'message', signal: 'quick', x: p.x, y: p.y });
+      }
     }
   }
   if (input.reload || !slot.ammo) reload(s);

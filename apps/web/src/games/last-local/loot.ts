@@ -1,4 +1,5 @@
-import type { Gun, Pickup, Point, State } from './types';
+import type { SimState } from './sim-model';
+import type { Gun, Pickup, Point } from './types';
 import type { View } from './world';
 
 type Pen = CanvasRenderingContext2D;
@@ -102,17 +103,18 @@ function weapon(c: Pen, gun: Gun, forged: boolean) {
 function mark(
   c: Pen,
   v: View,
-  s: State,
+  s: SimState,
   still: boolean,
   position: Point,
   kind: Pickup['kind'],
   id: number,
   ttl: number,
   gun?: Gun,
-  forged = false,
+  atForge = false,
 ) {
   if (kind === 'gun' && !gun) return;
-  const pixel = v.project(position, forged ? 0.28 : 0);
+  const forged = atForge || (kind === 'gun' && !!s.gunBag[id]?.upgraded);
+  const pixel = v.project(position, atForge ? 0.28 : 0);
   if (pixel.x < -60 || pixel.x > v.width + 60 || pixel.y < -60 || pixel.y > v.height + 140) return;
   const scale = Math.min(1.55, Math.max(kind === 'gun' ? 1 : 0.81, v.scale / 39));
   const ring = forged ? trim.ammo : trim[kind];
@@ -150,7 +152,7 @@ function mark(
   c.lineWidth = 1.6;
   c.stroke();
   // Place the forged gun inside the press, below the Collect prompt.
-  const lift = forged ? (pixel.y - v.project(position, 0.89).y) / scale : 14;
+  const lift = atForge ? (pixel.y - v.project(position, 0.89).y) / scale : 14;
   c.translate(0, -lift - bob * 2.5);
   if (kind === 'gun' && gun) weapon(c, gun, forged);
   else if (kind === 'health' || kind === 'ammo') supply(c, kind === 'health');
@@ -158,7 +160,7 @@ function mark(
   c.restore();
 }
 
-export function drawLoot(ctx: CanvasRenderingContext2D, v: View, s: State, still: boolean): void {
+export function drawLoot(ctx: CanvasRenderingContext2D, v: View, s: SimState, still: boolean): void {
   for (const p of s.pickups) mark(ctx, v, s, still, p, p.kind, p.id, p.ttl, p.gun);
   if (s.forging && s.forgeTime <= 0) {
     mark(ctx, v, s, still, s.map.press, 'gun', 0, Infinity, s.forging.gun, true);

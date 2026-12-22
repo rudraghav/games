@@ -9,7 +9,8 @@ export function controls(surface: HTMLElement, pause: () => void) {
   let right: Thumb | undefined;
   let cursor: Point | undefined;
   let firing = false,
-    pendingClick = false;
+    pendingSpace = false;
+  let clickTarget: Point | undefined;
   // Latch a deliberate flick even when pointerup arrives before the next simulation step.
   let flick: Point | undefined;
   let stickHeld = false;
@@ -32,7 +33,7 @@ export function controls(surface: HTMLElement, pause: () => void) {
       if (e.button === 2 && e.buttons & 2) actions.add('dash');
       if (e.button === 0) {
         firing = Boolean(e.buttons & 1);
-        if (firing) pendingClick = true;
+        if (firing) clickTarget = cursor;
       }
       return;
     }
@@ -64,7 +65,7 @@ export function controls(surface: HTMLElement, pause: () => void) {
         mouse(e);
         if (e.button === 0) {
           firing = true;
-          pendingClick = true;
+          clickTarget = cursor;
         }
         if (e.button === 2) actions.add('dash');
         return;
@@ -92,8 +93,12 @@ export function controls(surface: HTMLElement, pause: () => void) {
   );
   surface.addEventListener('pointermove', drag, opts);
   const up = (e: PointerEvent) => {
-    if (e.pointerType === 'mouse') firing = Boolean(e.buttons & 1);
-    if (e.type === 'pointercancel' && e.pointerType === 'mouse') pendingClick = false;
+    if (e.pointerType === 'mouse') {
+      // A normal release also emits lostpointercapture. Keep a completed click.
+      if (e.type === 'pointercancel' || (e.type === 'lostpointercapture' && firing))
+        clickTarget = undefined;
+      firing = false;
+    }
     if (left?.id === e.pointerId) {
       recentLift =
         e.type === 'pointerup' && Math.hypot(left.dx, left.dy) > 8
@@ -124,7 +129,7 @@ export function controls(surface: HTMLElement, pause: () => void) {
       e.preventDefault();
       keys.add(e.code);
       if (!e.repeat) {
-        if (e.code === 'Space') pendingClick = true;
+        if (e.code === 'Space') pendingSpace = true;
         if (e.code === 'KeyQ') actions.add('swap');
         if (e.code === 'KeyE') actions.add('interact');
         if (e.code === 'KeyF') actions.add('special');
@@ -138,8 +143,8 @@ export function controls(surface: HTMLElement, pause: () => void) {
   const reset = () => {
     keys.clear();
     actions.clear();
-    left = right = cursor = flick = undefined;
-    firing = pendingClick = stickHeld = false;
+    left = right = cursor = flick = clickTarget = undefined;
+    firing = pendingSpace = stickHeld = false;
     lastMove = recentLift = dashDirection = undefined;
   };
   window.addEventListener('blur', reset, opts);
@@ -162,28 +167,29 @@ export function controls(surface: HTMLElement, pause: () => void) {
         mx = left.dx * m;
         my = left.dy * m;
       }
-      if (dashDirection && !mx && !my) {
-        mx = dashDirection.x;
-        my = dashDirection.y;
-      }
+      const dashAngle =
+        dashDirection && !mx && !my ? Math.atan2(dashDirection.y, dashDirection.x) : undefined;
       dashDirection = undefined;
       const d = Math.max(1, length(mx, my));
-      const x = flick?.x ?? right?.dx ?? (cursor ? cursor.x - origin.x : 0);
-      const y = (flick?.y ?? right?.dy ?? (cursor ? cursor.y - origin.y : 0)) / squash;
+      // A quick click can finish and move away between frames. Held fire tracks live motion.
+      const target = !firing && clickTarget ? clickTarget : cursor;
+      const x = flick?.x ?? right?.dx ?? (target ? target.x - origin.x : 0);
+      const y = (flick?.y ?? right?.dy ?? (target ? target.y - origin.y : 0)) / squash;
       const r = length(x, y);
       if (r > 3) dir = { x: x / r, y: y / r };
+      const pressed = pendingSpace || !!clickTarget || !!flick;
       const input = {
         mx: mx / d,
         my: my / d,
         ax: dir.x,
         ay: dir.y,
         assist: !!(right || flick),
-        pressed: pendingClick || !!flick,
+        pressed,
         dash: actions.has('dash'),
+        dashAngle,
         special: actions.has('special'),
         fire:
-          !!flick ||
-          pendingClick ||
+          pressed ||
           firing ||
           keys.has('Space') ||
           !!(right && Math.hypot(right.dx, right.dy) > 13),
@@ -192,8 +198,8 @@ export function controls(surface: HTMLElement, pause: () => void) {
         reload: actions.has('reload'),
       };
       actions.clear();
-      pendingClick = false;
-      flick = undefined;
+      pendingSpace = false;
+      flick = clickTarget = undefined;
       return input;
     },
   };
