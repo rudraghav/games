@@ -26,6 +26,25 @@ export function carriedGun(rig: Rig, frame: Matrix4, slot: Slot, kick: number, r
     family === 'Ray';
   const slide = 0.07 * kick;
   const magY = -0.082 - 0.156 * reload;
+  // Read ammo status from above. The last few rounds turn the strip
+  // amber and a dry gun shows a dark rail behind the red rear sight.
+  const fill = slot.ammo / gun.mag;
+  if (family === 'LMG' || family === 'SMG' || family === 'Rifle' || energy) {
+    const rail = heavy ? 0.126 : 0.092;
+    rig.part('plate', rubber, frame, rail, 0.115, 0.097, 0.061, 0.056, 0.301);
+    if (fill > 0)
+      rig.part(
+        'light',
+        fill <= 0.2 ? 0xff6a2b : light,
+        frame,
+        rail,
+        0.146,
+        0.24 - 0.14 * fill,
+        0.046,
+        0.026,
+        0.28 * fill,
+      );
+  }
   // Origin is the trigger hand. This frame follows both recoil and reload.
   rig.part('plate', rubber, frame, 0, -0.065, 0, 0.09, 0.21, 0.105, -0.25);
   rig.part('plate', body, frame, 0, 0.052, 0.065, width, 0.155, aim, 0);
@@ -76,6 +95,36 @@ export function carriedGun(rig: Rig, frame: Matrix4, slot: Slot, kick: number, r
       break;
     case 'Launcher':
     case 'Flame':
+      for (const side of sides) {
+        // Split top rails, with vents on the thrower and fins on the launcher.
+        if (family === 'Flame') {
+          for (let i = 0; i < 3; i++)
+            rig.part(
+              'light',
+              0xff7634,
+              frame,
+              0.097 * side,
+              0.186,
+              0.352 + i * 0.088,
+              0.048,
+              0.053,
+              0.048,
+            );
+        } else
+          rig.part(
+            'plate',
+            bevel,
+            frame,
+            0.123 * side,
+            0.128,
+            0.29,
+            0.051,
+            0.131,
+            0.27,
+            0,
+            side * 0.35,
+          );
+      }
       rig.part('shaft', rubber, frame, 0, 0.089, 0.392, 0.243, 0.556, 0.243, Math.PI / 2);
       rig.part('shaft', color, frame, 0, 0.089, 0.47, 0.26, 0.245, 0.26, Math.PI / 2);
       rig.part('shaft', bevel, frame, 0, 0.089, 0.66, 0.293, 0.079, 0.293, Math.PI / 2);
@@ -225,11 +274,49 @@ export function carriedGun(rig: Rig, frame: Matrix4, slot: Slot, kick: number, r
       rig.part('plate', color, frame, 0, 0.147, 0.308 - slide, 0.044, 0.056, 0.068);
       rig.part('plate', bevel, frame, 0, magY - 0.075, 0.018, 0.109, 0.053, 0.101);
       break;
-    case 'Revolver':
-      rig.part('shaft', gold, frame, 0, 0.055, 0.102, 0.184, 0.143, 0.184, Math.PI / 2);
+    case 'Revolver': {
+      // Swing the cylinder out toward the support hand during reload.
+      const swing = 0.147 * reload;
+      rig.part('shaft', 0x6c4a39, frame, swing, 0.075, 0.102, 0.218, 0.178, 0.218, Math.PI / 2);
+      for (let i = 0; i < 6; i++) {
+        const wheel = ((i + kick) * Math.PI) / 3;
+        rig.part(
+          'shaft',
+          i < Math.ceil(fill * 6) ? gold : rubber,
+          frame,
+          swing + 0.089 * Math.cos(wheel),
+          0.075 + 0.089 * Math.sin(wheel),
+          0.102,
+          0.064,
+          0.185,
+          0.064,
+          Math.PI / 2,
+        );
+      }
+      rig.part('plate', bevel, frame, 0, 0.145, 0.343, 0.079, 0.045, 0.324);
       break;
+    }
     case 'LMG':
     case 'SMG':
+      if (family === 'LMG') {
+        // Short, offset brass belt; links travel into the receiver on recoil.
+        rig.part('plate', rubber, frame, -0.182, 0.072, 0.122, 0.21, 0.059, 0.139);
+        for (let i = 0; i < Math.min(4, slot.ammo); i++) {
+          const x = -0.125 - 0.048 * (i + 1 - kick);
+          rig.part(
+            'shaft',
+            0xdbae60,
+            frame,
+            x,
+            0.106 - 0.008 * i * i,
+            0.123,
+            0.041,
+            0.119,
+            0.041,
+            Math.PI / 2,
+          );
+        }
+      }
       rig.part('shaft', color, frame, 0, magY + 0.05, 0.123, 0.243, 0.36, 0.243, 0, Math.PI / 2);
       for (const side of sides)
         rig.part(

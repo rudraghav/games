@@ -1,3 +1,6 @@
+import { angledPart } from './angled-art';
+import { flare } from './carried-art';
+import { brushes } from './actor-paint';
 import { recoil } from './combat-motion';
 import { parts, weapons } from './arcade-sprites';
 import { bossFor, bossPhase } from './bosses';
@@ -136,15 +139,19 @@ const costumes: Record<string, Partial<typeof sick>> = {
   boss: { m: '#6d4565', s: '#c78294', p: '#ffd2ae' },
 };
 const size = 48,
-  columns = 24,
+  density = 2,
+  cell = size * density,
+  columns = 20,
   capacity = columns * columns;
 
 // Batch each full enemy pose into a single blit. The same bounded sheet also
 // keeps the separate operator layers so aim and running never lock together.
 function sheet() {
   const page = document.createElement('canvas');
-  page.width = page.height = columns * size;
+  page.width = page.height = columns * cell;
   const c = page.getContext('2d')!;
+  const b = brushes(c);
+  c.lineCap = c.lineJoin = 'round';
   const slots = new Map<string, number>();
   const owners: string[] = [];
   let next = 0;
@@ -157,7 +164,11 @@ function sheet() {
     owners[slot] = key;
     slots.set(key, slot);
     c.save();
-    c.translate((slot % columns) * size, Math.floor(slot / columns) * size);
+    c.translate((slot % columns) * cell, Math.floor(slot / columns) * cell);
+    c.scale(density, density);
+    c.beginPath();
+    c.rect(0, 0, size, size);
+    c.clip();
     c.clearRect(0, 0, size, size);
     c.translate(24, 37);
     paint();
@@ -166,6 +177,7 @@ function sheet() {
   }
   function stamps(palette: Palette): Stamp {
     return (piece, x, y) => {
+      if (typeof piece === 'string' && angledPart(b, palette, piece, x, y)) return;
       const rows = typeof piece === 'string' ? parts[piece] : piece;
       const left = Math.round(x) - Math.floor(rows[0].length / 2);
       for (let j = 0; j < rows.length; j++) {
@@ -189,10 +201,10 @@ function sheet() {
   function draw(dest: Canvas, index: number, x: number, y: number, u: number) {
     dest.drawImage(
       page,
-      (index % columns) * size,
-      Math.floor(index / columns) * size,
-      size,
-      size,
+      (index % columns) * cell,
+      Math.floor(index / columns) * cell,
+      cell,
+      cell,
       x - 24 * u,
       y - 37 * u,
       size * u,
@@ -256,11 +268,11 @@ function infected(
     side = Math.abs(turn) < 2;
   const dx = side ? 1 : 0,
     dy = Math.sign(turn);
-  const gait = [0, 1, 0, -1][frame];
+  const gait = frame;
   const reach = e.windup > 0 ? 3 : e.charge > 0 ? 6 : 0;
   const big = e.kind === 'boss' || e.kind === 'brute';
   const rusher = e.kind === 'runner' || e.kind === 'charger';
-  const bob = gait ? 0 : -1;
+  const bob = Math.abs(gait) - 1;
   const lean = (rusher ? 3 : 2) * dx + (reach ? dx : 0);
   const tx = lean + gait,
     ty = -17 + bob;
@@ -291,6 +303,39 @@ function infected(
   else if (e.kind === 'spitter') stamp('spray', hx, hy - 3);
   else if (e.kind === 'brute') stamp('horns', hx, hy - 2);
   else if (hat) stamp(hat, hx, hy - (hat === 'cap' ? 2 : 3));
+  if (e.elite === 'caller') {
+    stamp(
+      ['.......##', '....###b#', '####Wbaa#', '#baaaagd#', '####dddg#', '....###d#', '.......##'],
+      tx + 8,
+      ty - 2,
+    );
+  } else if (e.elite === 'guard') {
+    stamp(
+      [
+        '.#########.',
+        '#WWbbbbbbg#',
+        '#Gaaaaaaag#',
+        '#gaaakkiag#',
+        '#gagkiWiag#',
+        '#gagaakiag#',
+        '#gagaaaaag#',
+        '#gaggaaagg#',
+        '.#gaggaag#.',
+        '..#gaagg#..',
+        '...#ggg#...',
+        '....###....',
+      ],
+      tx + 6,
+      ty + 3,
+    );
+  } else if (e.elite === 'mortar') {
+    for (const side of [-1, 1])
+      stamp(
+        ['.#####.', '#bbbbb#', '#gkaaag', '#gaaiag', '#gaaaag', '#ggggg#', '.#####.'],
+        tx + side * 8,
+        ty - 6,
+      );
+  }
 }
 
 const scale = { walker: 1, runner: 0.94, spitter: 1.04, charger: 1.13, brute: 1.36, boss: 1.67 };
@@ -319,22 +364,15 @@ export function arcadeActors() {
     const skin = e.kind === 'walker' ? e.id % 5 : 1;
     const phase = e.kind === 'boss' && bossPhase(e) === 2;
     const effect = e.hit > 0 && !still ? 'hit' : e.frozen > 0 ? 'ice' : e.burn > 0 ? 'burn' : '';
-    const frame =
-      still || Math.abs(e.vx) + Math.abs(e.vy) < 0.05
-        ? 0
-        : Math.floor(s.time * (e.kind === 'runner' ? 13 : 8) + e.id * 1.7) % 4;
+    const moving = !still && e.frozen <= 0 && Math.abs(e.vx) + Math.abs(e.vy) >= 0.05;
+    const gait = moving ? Math.sin(s.time * (e.kind === 'runner' ? 18 : 10) + e.id * 2.37) : 0;
+    // The cached stance supplies the feet. Continuously offset its centre
+    // so the head doesn't jump one pixel when a boot touches down.
+    const frame = Math.round(gait * 2) / 2;
     const attack = e.windup > 0 ? 1 : e.charge > 0 ? 2 : 0;
-    const key = [
-      s.map.id,
-      e.kind,
-      skin,
-      turn,
-      +flip,
-      frame === 2 ? 0 : frame,
-      attack,
-      +phase,
-      effect,
-    ].join(':');
+    const key = [s.map.id, e.kind, skin, turn, +flip, frame, attack, e.elite, +phase, effect].join(
+      ':',
+    );
     const idx = bank.get(key, () => {
       const [shirt, trim, hat] = wardrobe[s.map.id] ?? wardrobe.wedding;
       const palette = { ...sick, ...costumes[e.kind] };
@@ -361,6 +399,17 @@ export function arcadeActors() {
           palette.W = '#ebd6aa';
         }
       }
+      if (e.elite) {
+        const [cloth, trim] =
+          e.elite === 'guard'
+            ? ['#416c9d', '#88cbea']
+            : e.elite === 'caller'
+              ? ['#cc7b29', '#ffe09b']
+              : ['#b64334', '#ff9973'];
+        palette.a = cloth;
+        palette.b = trim;
+        accessory = 'helmet';
+      }
       if (e.kind === 'boss') {
         palette.a = phase ? '#df3749' : boss.color;
         palette.b = phase ? '#ffbe69' : '#faedc7';
@@ -371,7 +420,10 @@ export function arcadeActors() {
       if (effect)
         bank.wash(effect === 'hit' ? '#ffe6d6a8' : effect === 'ice' ? '#6feaff99' : '#fa69275e');
     });
-    bank.draw(c, idx, p.x, p.y, u * scale[e.kind]);
+    const unit = u * scale[e.kind];
+    const sway = (flip ? -1 : 1) * (gait - Math.round(frame)) * unit;
+    const bob = (Math.abs(gait) - Math.round(Math.abs(frame))) * unit;
+    bank.draw(c, idx, p.x + sway, p.y + bob, unit);
   }
 
   function operator(c: Canvas, v: View, s: SimState, still: boolean, crowded: boolean) {
@@ -390,10 +442,8 @@ export function arcadeActors() {
       sign = Math.cos(angle) < 0 ? -1 : 1;
     const turn = up ? 'rear' : Math.abs(Math.sin(angle)) < 0.55 ? 'profile' : 'pilot';
     const walk = (Math.round((Math.atan2(p.vy, p.vx) * 4) / Math.PI) * Math.PI) / 4;
-    const stride =
-      still || Math.abs(p.vx) + Math.abs(p.vy) < 0.1
-        ? 0
-        : [0, 1, 0, -1][Math.floor(s.time * 13) % 4];
+    const gait = still || Math.abs(p.vx) + Math.abs(p.vy) < 0.1 ? 0 : Math.sin(s.time * 17);
+    const stride = Math.round(gait * 4) / 4;
     // Enlarge the operator from the feet. Keep the barrel in projectile coordinates.
     const u = v.scale / 22;
     const gunUnit = v.scale / 25;
@@ -423,8 +473,22 @@ export function arcadeActors() {
       bank.draw(c, arm, (3 - kick) * u, 3 * u, u);
       bank.draw(c, gunIndex, anchor, 0, gunUnit);
       bank.draw(c, glove, (7 - kick * 2) * u, 2.5 * u, u);
-      if (kick > 0.25) {
-        const flash = bank.get('spark', () => paint('spark', 8, -5));
+      if (reload > 0.15) {
+        const clip = bank.get('mag:' + gun.id, () => {
+          const pen = bank.stamps({ ...steel, a: gun.color });
+          pen(['.###.', '#Gaa#', '#aaa#', '#gkg#', '#gkg#', '#kkk#', '.###.'], 0, -3);
+        });
+        bank.draw(c, clip, anchor - 2 * u, (5 + reload * 4) * u, gunUnit);
+        bank.draw(c, glove, anchor - 4 * u, (4 + reload * 5) * u, gunUnit);
+      }
+      if (kick > 0.2) {
+        const flash = bank.get('spark:' + gun.id, () => {
+          bank.c.save();
+          bank.c.translate(0, -1);
+          bank.c.scale(0.87, 0.87);
+          flare(brushes(bank.c), gun);
+          bank.c.restore();
+        });
         bank.draw(c, flash, anchor + end * gunUnit, 0, gunUnit * (kick + 0.36));
       }
       c.restore();
@@ -438,7 +502,7 @@ export function arcadeActors() {
       if (turn === 'profile') stamp('arm', x - 2, y - 14);
       stamp(turn, x + (turn === 'profile' ? 2 : 0), y - 30);
     };
-    const bodyY = foot.y + u * (stride ? 1 : 0);
+    const bodyY = foot.y + u * (Math.abs(gait) - 0.82 * kick);
     if (crowded) {
       const rim = bank.get('rim' + turn + sign, () => {
         bank.c.scale(sign, 1);
@@ -489,6 +553,7 @@ export function arcadeActors() {
   }
   return {
     draw(c: Canvas, v: View, s: SimState, still: boolean) {
+      c.imageSmoothingEnabled = true;
       const u = v.scale / 25;
       const boss = bossFor(s.map);
       const shadow = bank.get('shadow', () => paint('shadow', 0, -4));

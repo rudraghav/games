@@ -369,7 +369,7 @@ function station(p: Pixels, point: Point, shop: boolean) {
   }
 }
 export function arcadeTerrain(a: Arena, look: Treatment) {
-  const base = new Pixels(W + margin * 2 * X, H + margin * 2 * Y);
+  const base = new Pixels(W + margin * 2 * X, H + margin * 2 * Y, 2);
   base.c.translate(margin * X, margin * Y);
   ground(base, a, look);
   for (const b of a.blocks) {
@@ -378,7 +378,7 @@ export function arcadeTerrain(a: Arena, look: Treatment) {
       w = Math.round(b.w * X),
       h = Math.round(b.h * Y);
     const vertical = b.prop === 1 && b.h > b.w;
-    const tile = new Pixels(vertical ? h : w, vertical ? w : h);
+    const tile = new Pixels(vertical ? h : w, vertical ? w : h, 2);
     const special = venueLandmarks[a.id];
     if (b.prop === 0) (special ?? landmark)(tile, a.id);
     else if (b.prop === 1) (special ? venueCover : cover)(tile, a.id);
@@ -388,7 +388,7 @@ export function arcadeTerrain(a: Arena, look: Treatment) {
     base.c.save();
     base.c.translate(Math.round(x), Math.round(y));
     if (vertical) base.c.rotate(Math.PI / 2);
-    base.c.drawImage(tile.canvas, -Math.round(tile.w / 2), -Math.round(tile.h / 2));
+    base.c.drawImage(tile.canvas, -Math.round(tile.w / 2), -Math.round(tile.h / 2), tile.w, tile.h);
     base.c.restore();
     tile.dispose();
   }
@@ -411,12 +411,12 @@ export function arcadeTerrain(a: Arena, look: Treatment) {
       const origin = view.project({ x: 0, y: 0 }),
         end = view.project({ x: 40, y: 30 });
       c.save();
-      c.imageSmoothingEnabled = false;
+      c.imageSmoothingEnabled = true;
       c.fillStyle = ink;
       c.fillRect(0, 0, view.width, view.height);
       c.translate(origin.x, origin.y);
       c.scale((end.x - origin.x) / W, (end.y - origin.y) / H);
-      c.drawImage(base.canvas, -margin * X, -margin * Y);
+      c.drawImage(base.canvas, -margin * X, -margin * Y, base.w, base.h);
       if (!s.gateOpen) c.drawImage(door.canvas, g.x * X - door.w / 2, g.y * Y - door.h / 2);
       if (!still) {
         const t = Math.floor(s.time * 6);

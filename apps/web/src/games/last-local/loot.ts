@@ -108,6 +108,10 @@ function silhouette(c: Pen, gun: Gun, forged: boolean) {
   plate(c, shape, deep, forged ? trim.ammo : trim.gun, 3.2);
   c.fillStyle = forged ? trim.gun : gun.color;
   c.fillRect(-9, -4.4, 12, 4);
+  c.fillStyle = '#8898aa';
+  c.fillRect(-8, -0.6, 6, 0.9);
+  c.fillRect(-14, -3, 3, 1);
+  c.fillStyle = forged ? trim.gun : gun.color;
   c.fillRect(5, -4, heavy ? 10 : 5, heavy ? 5 : 2.1);
   c.fillStyle = white;
   c.fillRect(-9, -4.8, 11, 1.2);
@@ -116,12 +120,12 @@ function silhouette(c: Pen, gun: Gun, forged: boolean) {
 }
 
 // Bake the armory drawing once per model. Until decode completes (or if it
-// fails), draw the family's vector silhouette immediately. Arcade uses a
-// low-resolution stamp; Modern retains detail on a high-density display.
+// fails), draw the family's vector silhouette immediately. Both views share
+// the same high-density stamp and its bounded cache.
 const stamps = new Map<string, HTMLCanvasElement | null>();
-function stamp(gun: Gun, forged: boolean, arcade: boolean) {
+function stamp(gun: Gun, forged: boolean) {
   if (typeof Image === 'undefined' || typeof document === 'undefined') return;
-  const key = gun.id + (forged ? ':forge' : '') + (arcade ? ':pixel' : '');
+  const key = gun.id + (forged ? ':forge' : '');
   if (stamps.has(key)) return stamps.get(key);
   if (stamps.size >= 24) stamps.delete(stamps.keys().next().value!);
   stamps.set(key, null);
@@ -129,7 +133,7 @@ function stamp(gun: Gun, forged: boolean, arcade: boolean) {
   image.onload = () => {
     if (!stamps.has(key)) return;
     const canvas = document.createElement('canvas');
-    const ratio = arcade ? 0.75 : 3;
+    const ratio = 3;
     canvas.width = 72 * ratio;
     canvas.height = 32 * ratio;
     const brush = canvas.getContext('2d');
@@ -153,10 +157,10 @@ function stamp(gun: Gun, forged: boolean, arcade: boolean) {
 }
 
 function weapon(c: Pen, gun: Gun, forged: boolean, arcade: boolean) {
-  const sprite = stamp(gun, forged, arcade);
-  if (!arcade) c.rotate(-0.22);
+  const sprite = stamp(gun, forged);
+  c.rotate(arcade ? -0.14 : -0.22);
   if (sprite) {
-    c.imageSmoothingEnabled = !arcade;
+    c.imageSmoothingEnabled = true;
     c.drawImage(sprite, -36, -16, 72, 32);
   } else {
     silhouette(c, gun, forged);

@@ -1,6 +1,8 @@
 # Last Local
 
-Last Local is an unranked web practice game. A player picks a destination and a primary gun, fights waves of enemies, and risks a six-second stretch with just a pistol to transform that gun. Clear a boss round to extract or stay for another five. Defeat also ends the run. The next run starts with a fresh economy.
+[Live V12](https://games-seven-black.vercel.app/games/last-local) is an unranked solo shooter. Pick a destination and a primary gun, move and aim independently, and survive the waves. On every map except Open Field, risk six seconds with a pistol to forge your gun. Extract after a boss round or stay for another five.
+
+V13 and V15 are local development builds. V13 sharpens character silhouettes and weapon feedback. V15 adds a teammate on Open Field. V14 progression remains a proposal. All 80 standard guns are available from the start.
 
 ## Choosing a weapon
 
@@ -12,7 +14,7 @@ Both editions use the same weapon art on the ground and in the armory. The close
 
 Both editions share 28 maps, upgrades, extraction and controls. Arcade also has **Signal Yard**, an original workshop in Mumbai. Its separate top-down camera projects both axes equally. The player can strafe while shooting through either side barricade. Stand beside a clear opening for 1.2 seconds to repair it, or use Trip coil to restore intact boards and repel the pack. The north gate is a shortcut for both sides. The horde enters through the sides and the open south entrance even before the gate opens.
 
-**Open Field** is the second overhead Arcade-only map. It is an endless grassland survival run, with a choice of all three horde sizes. The player can walk and shoot anywhere inside the perimeter. Only standard guns and ammo drop. The pause plan shows their positions. Each round starts 1.5 seconds after a clear. There are no hazards, bosses, stations, upgrades, contracts, powers or tour stops. The economy, boss and tour rules below apply only to the other 33 destinations. A record is saved locally for each pace after a run ends. A low-ammo indicator points to a refill once the primary is down to its final rounds.
+**Open Field** is the second overhead Arcade-only map. It is an endless grassland survival run, with a choice of all three horde sizes. The player can walk and shoot anywhere inside the perimeter. Only standard guns and ammo drop. The pause plan shows their positions. Each round starts 1.5 seconds after a clear. There are no hazards, bosses, stations, upgrades, contracts, powers or tour stops. The economy, boss and tour rules below apply only to the other 33 destinations. Only completed solo runs update the local kill record for each pace. A low-ammo indicator points to a refill once the primary is down to its final rounds.
 
 **Top-down** in the Arcade map picker lists six arenas. Ward Nine has alternating medical pads, Fort Kestrel has staggered shell impacts, Red Harvest has burning crop strips, and Black Hollow has a monochrome graveyard and moving mist. The four additions have individual layouts, caches, powers, three contracts each and separate soundscapes. Full routes are in the [atlas](../apps/web/src/games/last-local/MAPS.md).
 
@@ -20,7 +22,9 @@ In all six overhead arenas, watch for green crawlers in the first wave. Round tw
 
 The [iPhone twin-stick controls](https://www.148apps.com/zombies/sas-zombie-assault-4-review/) and [mobile horde scale](https://amt-games.com/news/news/sas-zombie-assault-3-released-on-ios-and-android/) informed the separate arena. The map geometry, terrain, characters, weapon art and sound are original.
 
- The edition buttons set an initial pace, which the player can change before starting. The new Arcade renderer uses original low-resolution tiles and character sprites with a separate high-resolution interface. Modern uses Three.js and includes animated scenery, local costumes and lighting that responds to map events. Light graphics is the fallback for Modern.
+The six straight-down maps use layered character illustrations in V13. The other 28 Arcade views use illustrated faces, armour and clothing from the original angled view. Both render the arena and controls at higher resolution on supported displays. Modern uses Three.js, with Light graphics as a fallback. In local V13, resolution drops under sustained load and recovers when frames stabilise. The camera and aim stay fixed relative to the controls. Modern adds a dark-edged player ring, clearer silhouettes and brief light from gunfire. Reduced motion suppresses the flash and extra body movement.
+
+Choose the pace before starting. Scrap, powers and bosses in the table apply only outside Open Field.
 
 | | Classic | Swarm | Siege |
 | --- | --- | --- | --- |
@@ -32,6 +36,30 @@ The [iPhone twin-stick controls](https://www.148apps.com/zombies/sas-zombie-assa
 | Local power charge | 8 kills | 22 kills | 22 kills |
 | Bosses every five rounds | 1 | 1 | 2 |
 | Enemies over 15 rounds, excluding forge guests | 555 | 2,872 | 4,316 |
+
+## Open Field co-op
+
+In local V15 choose **Arcade 2D → All maps → Top-down → Open Field → Co-op**. Select **Play with bot** for practice, including in the standalone HTML. The bot sees the same gameplay information as a human teammate, fires at nearby attackers and returns to help when you fall.
+
+Follow the teal diamond. Keep within 1.8 world units of a downed partner for 1.5 seconds. You can keep shooting. Moving out of range resets the timer. A revive restores 45 HP with two seconds of protection. Both down ends the run. You share enemies, drops and team kills. Each player has a separate gun and ammo reserve.
+
+### Play with a friend on the same Wi-Fi
+
+Use the V15 checkout with dependencies installed. Run these commands from the repository root on the host Mac. Set `LAN_IP` to its Wi-Fi IPv4 address if the Wi-Fi interface differs from `en0`.
+
+```sh
+LAN_IP="$(ipconfig getifaddr en0)"
+DUO_HTML="$PWD/.vercel/last-local-lan.html"
+test -n "$LAN_IP" &&
+  mkdir -p .vercel && node scripts/last-local/build.mjs "$DUO_HTML" arcade &&
+  HOST="$LAN_IP" DUO_HTML="$DUO_HTML" node scripts/last-local/duo-server.mjs
+```
+
+1. Open the printed address on the host. Choose a gun and horde size, then **Co-op → Host a run**. Leave the server running.
+2. Share **Copy invite link** privately. If copying is unavailable, the other player opens the same address and enters the 12-character code under **Join a friend**. The invite expires after ten minutes. The guest can equip a different gun. Combat starts once both players are ready.
+3. Either player can pause both. Leaving, disconnecting or a five-minute pause ends the session. Start a new run to play again. Stop the server with Ctrl+C.
+
+The server uses HTTP and WebSockets on port 3315 by default. Use a trusted local network only. Without `HOST` it listens on loopback for same-computer tests. Directly opening the HTML or the regular Games route does not enable friend invites. The dedicated server simulates both players at 60 Hz and sends public state at 20 Hz. Sessions live in memory with no account, Lounge, database, reconnect or permanent results.
 
 ## World Tour
 
@@ -49,14 +77,14 @@ Each weapon family has its own recoil curve, mechanical sound and reload. Shot t
 
 Each destination except Open Field offers three contracts. A field goal teaches the local hazard, and two more reward combat or a map interaction. Each pays 20 scrap once per visit, including repeat runs. Pause to see current progress. All maps shows up to 84 lifetime stars in Modern and 99 in Arcade on this device. Stars have no account value.
 
-Starting on round two, watch for the local elite. Flank a Guard, step clear of the Mortar's filling circle or take out a Caller before it rallies its pack. A kill pays extra scrap. Elites replace walkers, preserving wave sizes.
+Outside Open Field, watch for the local elite starting on round two. Flank a Guard, step clear of the Mortar's filling circle or take out a Caller before it rallies its pack. A kill pays extra scrap. Elites replace walkers, preserving wave sizes.
 
 - **Keep moving while firing.** Dodge with Shift, right-click or the touch button. A quick lift and return on the movement stick also works. The dodge travels up to 3.15 world units over 0.18 seconds and protects for 0.24 seconds. Touch assistance works only while firing, within about seven degrees and with a clear line of sight.
 - **Time a reload.** Press R or tap the ammo counter while the marker crosses the green strip. A successful attempt finishes the reload immediately. Missing the strip costs no extra time. The normal reload works without the second press.
 - **Recover a weapon.** A gold ring marks a dropped forged gun. Its prompt shows the evolved name and ammo left. Picking up an empty gun keeps the pistol active until you collect ammunition and switch back.
-- **Read the pause map.** A gold diamond identifies this round's unopened supply. The local event clock shows the next change. A dashed outline warns of an upcoming effect and a solid border marks one already in progress.
-- **Pick a build.** Each set of five rounds offers upgrades after the second and fourth clear until all nine have been collected. Time stops for the choice. Try Quickstep and Cold snap to control the crowd or Plate carrier and Second wind for survival. The shop perk and weapon forge are separate.
-- **Learn a boss.** Each destination has one of five boss types. They share 13 named attacks between them and change their sequence at half health. Markers show the locked direction. The pause screen gives a hint and shows the map.
+- **Read the pause map.** Outside Open Field, a gold diamond identifies this round's unopened supply. The local event clock shows the next change. A dashed outline warns of an upcoming effect and a solid border marks one already in progress.
+- **Pick a build.** Outside Open Field, each set of five rounds offers upgrades after the second and fourth clear until all nine have been collected. Time stops for the choice. Try Quickstep and Cold snap to control the crowd or Plate carrier and Second wind for survival. The shop perk and weapon forge are separate.
+- **Learn a boss.** Each destination except Open Field has one of five boss types. They share 13 named attacks between them and change their sequence at half health. Markers show the locked direction. The pause screen gives a hint and shows the map.
 - **Choose an ending.** Extract after each boss round or keep your equipment and continue. The report shows time, kills, best streak, hits, bosses, forged weapons and upgrades. A retry resets the run.
 - **Read the arena.** Shots, reload timing, hit feedback and warning lines sit above the scenery. Pickup art fades around enemies. The new sound bank distinguishes guns, destination events and boss attacks. The portable game starts sound on the first play gesture unless muted.
 
@@ -96,12 +124,12 @@ Visual references reviewed include [No Rest for the Wicked](https://store.steamp
 - [SHMUP Creator's readability notes](https://www.shmupcreator.com/doc/?docs=shmupcreator/getting-started/gameplay-best-practices) informed distinct incoming tails. Elite attacks also have separate directional audio cues. No direction or timing information requires audio.
 - [Input delay](https://web.dev/articles/optimize-input-delay) informed the visibility checks and HUD update work. The benchmark excludes painting, audio, device and display delay. Use hardware measurements to assess end-to-end latency.
 
-## Release sequence
+## Further release checks
 
 1. **Solo feel.** Try the first run with five new players on mouse and on two thumbs. Look for four who strafe and aim independently within a minute, and three who voluntarily restart. Record missed pickups and the moments enemies disappear behind props. These are targets.
 2. **Visual test.** Run the same weapons and map in two looks. Check the operator, brutes, projectiles and event boundaries at phone size in normal light. Tune contrast before adding more detail. Measure a ten-minute session on iPhone Safari, a midrange Android phone and a laptop. Aim for 60 fps around 50 enemies, with a usable 30 fps fallback. Repeat under Swarm and Siege load at 125 visible enemies.
 3. **Release candidate.** Check the complete production build, route budgets, browser journeys, real audio, orientation changes, WebGL context loss and resuming from the background. Keep unrelated Games entry points free of the art and game bundle. A mobile wrapper is still an option once those measurements exist.
 4. **Online competitive entry.** Follow the [new game checklist](process/add-a-game.md) before listing. Register modes, tutorial and history. Use a server-owned real-time simulation for hits, spawn decisions, drops, purchases and results. Validate generated contracts at the client boundary. Persist outcomes exactly once. No offline score import.
-5. **Two players.** Reuse Games accounts and invitations. Exchange sequenced input over a dedicated session connection with client prediction and reconciliation. Use a shared wave budget, labelled ownership of forged guns and a timed revive. Test contested pickups, duplicate commands, disconnects, a rejoin during forging and a one-human match with a bounded companion restricted to its own authorized view.
+5. **Public co-op.** Before wider hosting, add encrypted transport, invitation and reconnect handling for internet play, then measure latency on separate networks. Test contested pickups, stale controls, disconnects and a full run with a bot. Any Games room integration needs its own review.
 
 See the [module guide](../apps/web/src/games/last-local/README.md) for implementation and verification.

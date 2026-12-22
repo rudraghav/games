@@ -1,0 +1,256 @@
+import { seam, steel, trim, type Brush } from './actor-paint';
+import type { bossFor } from './bosses';
+
+type Boss = ReturnType<typeof bossFor>['id'];
+type Ink = {
+  a: string;
+  b: string;
+  d: string;
+  s: string;
+  p: string;
+  m: string;
+  i: string;
+  E: string;
+};
+const brass = '#cf9442';
+const bone = '#edddad';
+
+// All stances use a common shoulder pivot and the same forward axis, so
+// switching to a locked charge never changes the centre of the hit circle.
+export function infected(b: Brush, ink: Ink, skin: number, pose: number, map: string, boss: Boss) {
+  const { c, shape, oval, line, box, dome, shade } = b;
+  const crouch = pose === 8,
+    leap = pose === 9;
+  const swing = pose < 8 ? Math.sin((pose * Math.PI) / 4) : 0;
+  const foot = pose < 8 ? Math.cos((pose * Math.PI) / 4) : 0;
+  const runner = skin === 4 || skin === 11;
+  const crawl = skin === 10;
+  const titan = skin === 8 || skin === 9;
+  const heavy = skin === 6 || skin === 7 || titan;
+  const span = heavy ? 9 : crawl ? 8 : 7;
+  const skinTone = dome(0, 0, 5, ink.p, ink.s, ink.m);
+  const cloth = shade(-8, 16, ink.b, ink.a, ink.d);
+  const sleeve = shade(-3, 6, ink.b, ink.a, ink.d);
+  const muscle = shade(-3, 6, ink.p, ink.s, ink.m);
+  const metal = shade(-4, 8, trim, steel, '#26303c');
+  for (const side of [-1, 1]) {
+    const stride = swing * side;
+    c.save();
+    c.translate(-4 + (crawl ? -7 : stride * 5), side * (crawl ? 2 : 3.5));
+    c.rotate(side * (crawl ? 0.2 : 0.1 * foot));
+    box(-6, -2.1, 10, 4.2, 2, crawl ? muscle : '#2c313b');
+    line(-4.5, -1.3, -4.5, 1.3, crawl ? ink.m : steel);
+    c.restore();
+  }
+  for (const side of [-1, 1]) {
+    const stride = side * swing;
+    c.save();
+    c.scale(1, side);
+    c.translate(-0.5, span);
+    c.rotate(crouch ? 0.43 : leap ? -0.25 : stride * (runner ? 0.29 : 0.11));
+    const reach =
+      (crawl ? 12 : heavy ? 10 : 9) -
+      stride * (runner ? 4 : crawl ? 3 : 1.8) +
+      (leap ? 3 : crouch ? -2 : 0);
+    box(-2.5, -2.3, reach + 4, 4.6, 2.2, muscle);
+    if (!crawl) {
+      shape('M-3-2Q1-4 5-2L6 0L4 0L5 2L2 2.4L0 3L-4 2Q-6 0-3-2Z', sleeve);
+      line(1, -2, 3, -1, ink.b);
+    }
+    if (heavy) {
+      oval(0, 0, 5.2, 3.9, skin === 6 ? muscle : sleeve);
+      line(-3, 0.6, 3, 0.6, ink.d, 1.1);
+    }
+    if (skin === 5) {
+      oval(0, 1, 3.8, 3.1, dome(0, 1, 3.8, '#eaffaa', '#78bb46', '#2b5a45'));
+      oval(-2.5, -1, 1.65, 1.8, '#7bb74f');
+    }
+    if (skin === 11) {
+      shape('M4 1Q-4 7-17 3L-10 2L-16 0Q-8 1-4-2Z', sleeve);
+      line(-7, 1, -2, 1, '#f4dcad', 1);
+    }
+    c.translate(reach, 0);
+    c.rotate(-0.19 + 0.14 * stride);
+    if (heavy) {
+      box(-0.5, -3, 5.8, 6, 2.4, muscle);
+      for (let i = -1; i <= 1; i++) line(3, i * 1.4, 4.9, i * 1.4 + 0.2, ink.m);
+      box(-2.6, -2.8, 2, 5.6, 0.65, sleeve);
+    } else {
+      oval(1, 0, 2.35, 2.5, muscle);
+      for (let i = -1; i <= 1; i++) {
+        const tip = (crawl ? 7.2 : 5.8) - Math.abs(i);
+        line(1.3, i * 1.2, tip, i * 2.1, seam, 2.25);
+        line(1.3, i * 1.2, tip, i * 2.1, ink.p, 1.1);
+      }
+    }
+    c.restore();
+  }
+
+  if (crawl) {
+    shape('M-15-1L-7-3Q3-10 7-3L7 3Q3 9-8 3L-15 1Z', cloth);
+    for (let n = -3; n <= 1; n++) {
+      line(n * 2, 0, n * 2 + 1, -3, ink.s, 1.1);
+      line(n * 2, 0, n * 2 + 1, 3, ink.s, 1.1);
+    }
+    line(-11, 0, 2, 0, ink.p, 1.6);
+  } else {
+    shape('M-8-4Q-6-10 1-9L5-6L6 3L4 8Q-3 12-8 5L-7 3L-9 1L-7-1Z', cloth);
+    // The back seam and exposed undershirt give the torn cloth a
+    // different silhouette and surface from the operator's armour.
+    shape('M-7-3 L-4-4.4 L-1-3 L-1 1 L-5 3 L-7 2 L-6 1 L-8 0 Z', ink.d, seam, 0.4);
+    line(-4, -7, -1, -5.8, ink.d, 1.1);
+    line(-3.6, -7.4, -0.6, -6.2, ink.b, 0.6);
+    line(-5, -2.5, -3, -3.3, ink.s, 1);
+    line(-7, 0, -4.8, 1.4, '#843b37', 1.4);
+    line(-6, -4, -3, -6, ink.b, 0.9);
+    line(-6, 3, -3, 6, ink.d, 1.2);
+    if (skin === 3 || skin === 6 || skin === 11) {
+      line(-7, -5, -3, 6, '#242730', 2.25);
+      line(-7, -5, -3, 6, skin === 11 ? bone : steel, 0.95);
+    }
+    if (skin === 4) {
+      shape('M-3-3Q-7-3-13 1L-8 1L-12 5L-2 3Z', sleeve);
+      line(-9, 1, -6, 0, ink.b, 1.3);
+    }
+  }
+  // The skull has a fixed eye line and articulated neck. Muted planes with
+  // two luminous sockets keep the facing readable over dark terrain.
+  c.save();
+  c.translate((crawl ? 5 : 2) + (leap ? 1.4 : crouch ? -1.6 : 0) + foot * 0.5, swing * 0.7);
+  oval(0, 0, 5.7, 5.15, skinTone, seam, 1);
+  shape('M-4-2Q-2-5 1-4L3-3L1-2Q-1-4-4-2Z', ink.p, seam, 0);
+  line(-2, 3, 0, 2, '#794647', 0.9);
+  line(-1, 3, 0, 3.5, '#693641', 0.7);
+  for (const side of [-1, 1]) {
+    oval(4.3, side * 2.1, 1.65, 1.5, seam, seam, 0);
+    line(4.5, side * 1.45, 4.1, side * 2.9, ink.i, 1.52);
+    line(4.5, side * 1.9, 4.3, side * 2.3, ink.E, 0.65);
+    line(3.3, side * 1.15, 2.6, side * 3.8, ink.m, 1.05);
+    line(3.4, side * 1.25, 2.7, side * 3.4, ink.p, 0.52);
+  }
+  box(5.3, -1.4, 1.35, 2.8, 0.48, '#5d383b', seam, 0.45);
+  for (const y of [-0.9, 0, 0.8]) line(5.4, y, 6.1, y, bone, 0.42);
+  line(-3, -2, -1, -0.4, ink.m, 0.52);
+  line(-1.3, -0.8, -0.8, -1.8, ink.m, 0.4);
+  if (skin === 1) {
+    shape('M2-4L-1-3L0-2L-2 0L0 2L-2 2L2 5L-2 5L-6 2L-6-1L-5-4L-2-5Z', '#2d3641');
+    line(-4, -3, -1, -4, steel);
+  }
+  if (skin === 2 || skin === 5) {
+    shape('M4-4Q-3-9-7-1Q-7 5 3 5Q-3 0 4-4Z', cloth);
+    if (skin === 5) oval(-2, 0, 3, 2.8, dome(-2, 0, 3.1, '#e9f97a', '#79b140', '#265c32'));
+  }
+  if (skin === 3) {
+    for (const x of [-2, 0]) line(x - 1, -4, x + 1, 4, '#dad5b7', 1.35);
+  }
+  if (skin === 4 || skin === 11) {
+    shape('M-6-1L-2-3L-1-2L2-3L2 2Q-2 3-6 1Z', cloth);
+    line(-5, 0, 1, 0, skin === 11 ? '#fff2cb' : ink.b, 1.45);
+  }
+  if (skin === 0) {
+    if (map === 'ward') {
+      box(-6, -4.4, 7.8, 8.8, 2.5, '#c9dfd7');
+      line(-2, -2.4, -2, 2.4, '#93383a', 1.7);
+      line(-4.2, 0, 0, 0, '#93383a', 1.7);
+    } else if (map === 'base' || map === 'yard') {
+      oval(-1.5, 0, 5.7, 5.7, dome(-2, 0, 6, ink.b, ink.a, ink.d));
+      line(-1, -5.3, -1, 5.3, seam, 1.45);
+      box(1, -4.7, 2, 9.4, 0.6, metal);
+    } else if (map === 'farm') {
+      oval(-3, 0, 6.1, 6.7, '#97713e');
+      oval(-3, 0, 4.7, 4.8, dome(-3, 0, 5, '#c7ac78', '#a18752', '#67503d'));
+      line(-1, -4, -1, 4, '#4b3c2e', 1.2);
+    } else if (map === 'hollow') {
+      shape('M4-4Q-3-8-9 0Q-3 8 4 4L2 2L1 0L2-2Z', shade(-5, 10, '#b6aa9e', '#625867', '#292534'));
+      line(-5, -3, 0, -4.5, '#cabda2');
+    }
+  }
+  c.restore();
+  if (skin === 7 || titan) regalia(b, skin === 7 ? 'breaker' : boss, ink, skin === 9, crouch);
+  if (skin >= 12) kit(b, skin, ink, crouch);
+}
+
+function kit(b: Brush, skin: number, ink: Ink, crouch: boolean) {
+  const { c, shape, oval, line, box, dome, shade } = b;
+  const plate = shade(-6, 12, ink.b, ink.a, ink.d);
+  const shield = skin === 12 || skin === 15;
+  for (const side of [-1, 1]) {
+    c.save();
+    c.scale(1, side);
+    if (shield || skin === 13) {
+      box(-6, 6, 8.3, 6.1, 2, plate);
+      line(-4, 10.7, 0, 10.7, ink.b, 1.3);
+      if (skin === 15) line(-4, 8.2, 0, 8.2, ink.b, 1.3);
+    } else if (skin === 14) {
+      oval(-6, 6.8, 5.4, 5.4, dome(-6, 6.8, 5.4, trim, ink.a, ink.d));
+      oval(-6, 6.8, crouch ? 4 : 3.4, crouch ? 4 : 3.4, '#23232c', ink.b);
+      oval(-6, 6.8, 1.7, 1.7, crouch ? '#ffe0aa' : '#8e3531');
+    } else if (skin === 16) {
+      shape('M-4 8L1 6L6 12L-1 14Z', plate);
+      oval(3, 12, 4.8, 2, seam, brass, 1.45);
+    }
+    c.restore();
+  }
+  if (shield) {
+    oval(0, 0, 6, 5.7, dome(0, 0, 6, ink.b, ink.a, ink.d));
+    box(1.8, -4.6, 3.7, 9.2, 1.4, seam);
+    line(4, -2.2, 4, 2.2, ink.E, 1.2);
+    c.save();
+    c.translate(crouch ? 1 : 0, 0);
+    shape(
+      'M6-11L10-10Q16 0 10 10L6 11Q9 0 6-11Z',
+      shade(-10, 20, trim, ink.a, '#253446'),
+      seam,
+      1.2,
+    );
+    line(9, -7, 9, -3, ink.b, 1.5);
+    line(9, 3, 9, 7, ink.b, 1.5);
+    if (skin === 15) line(10, -1, 10, 1, ink.i, 1.8);
+    c.restore();
+  } else if (skin === 13) {
+    shape('M-7-4Q-4-7 1-5L-1-2L-3-3L-5 2L-8 1Z', plate);
+  }
+}
+
+function regalia(b: Brush, boss: Boss, ink: Ink, enraged: boolean, crouch: boolean) {
+  const { c, shape, oval, line, box, dome, shade } = b;
+  const gold = shade(0, 11, bone, ink.a, ink.d);
+  for (const side of [-1, 1]) {
+    c.save();
+    c.scale(1, side);
+    c.translate(0, crouch ? 2 : 0);
+    switch (boss) {
+      case 'breaker':
+        shape('M-4 7Q5 10 15 12Q10 5 2 4L-4 5Z', shade(5, 8, bone, brass, '#622934'), seam, 1);
+        line(1, 6, 8, 9, '#fff0c3', 0.8);
+        break;
+      case 'bellkeeper':
+        shape('M-8 7Q-3 0 2 5L6 7V13L2 15Q-7 17-8 7Z', dome(-1, 10, 7.5, bone, brass, '#532832'));
+        oval(5, 10, 2.4, 6, seam, ink.b);
+        oval(6, 10, 1.7, 1.7, brass);
+        break;
+      case 'mirage':
+        shape('M-13 13L-7 5L2 3L6 6L2 12L-13 13Z', gold);
+        shape('M-13 13L-4 8L5 6L1 12Z', ink.a, ink.b, 0.55);
+        break;
+      case 'undertow':
+        shape('M3 5Q-4 4-15 9L-9 10L-12 15L-5 12L-3 14L4 10Z', gold);
+        line(-10, 9, 1, 7, ink.b);
+        line(-9, 13, 1, 8, ink.b);
+        break;
+      case 'headliner':
+        box(-6, 5, 11, 9, 3, gold);
+        oval(-1, 9.5, 3.8, 3.8, seam, steel);
+        oval(-1, 9.5, 2.2, 2.2, ink.a);
+        break;
+    }
+    c.restore();
+  }
+  shape(
+    'M-6-5L-2-4L1-6L2-4L6-4L5 0L6 4L2 4L1 6L-2 4L-6 5Q-4 0-6-5Z',
+    dome(-1, 0, 7, ink.b, ink.a, ink.d),
+  );
+  box(2, -4, 5, 8, 1.6, seam);
+  line(5, -2, 5, 2, enraged ? '#fff4cf' : ink.b, 1.6);
+  if (enraged) shape('M-6 0L-2-3L1 0L-2 3Z', '#fff2c7', '#eb582b', 1);
+}

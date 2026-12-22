@@ -92,7 +92,7 @@ export class Rig {
       'player marker',
       new RingGeometry(0.463, 0.5, 48).rotateX(-Math.PI / 2),
       this.glow,
-      1,
+      3,
     ),
     shadow: new Batch('contacts', softContact(), this.shade, 400),
   };

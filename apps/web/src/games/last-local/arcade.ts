@@ -1,3 +1,4 @@
+import { surfaceRatio } from './presentation';
 import { fieldTerrain } from './field-terrain';
 import { drawDoors } from './yard-doors';
 import { classicTerrain } from './classic-terrain';
@@ -11,18 +12,18 @@ import type { splatter } from './splatter';
 import type { Arena } from './types';
 import type { View } from './world';
 
-// One low-resolution world, independently projected high-resolution touch
-// and interface layers. Terrain stays fixed while the sprite atlas animates.
+// Keep scene geometry in CSS pixels. Increase only raster density, so thumb
+// travel, sight lines and hitboxes agree at every quality level.
 export function makeArcade(
   canvas: HTMLCanvasElement,
   stains: ReturnType<typeof splatter>,
   blood: () => boolean,
 ) {
   const c = canvas.getContext('2d', { alpha: false })!;
-  canvas.style.imageRendering = 'pixelated';
+  canvas.style.imageRendering = 'auto';
   let terrain: ReturnType<typeof arcadeTerrain> | undefined;
   let figures: ReturnType<typeof arcadeActors> | undefined;
-  let low = false;
+  let quality = 0;
   function clear() {
     terrain?.dispose();
     figures?.dispose();
@@ -31,7 +32,7 @@ export function makeArcade(
   return {
     setup(map: Arena, look: Treatment) {
       clear();
-      low = false;
+      quality = 0;
       const paint =
         map.id === 'field'
           ? fieldTerrain
@@ -45,7 +46,7 @@ export function makeArcade(
     },
     draw(v: View, s: SimState, still: boolean) {
       if (!terrain || !figures || v.width < 1 || v.height < 1) return;
-      const scale = Math.min(1, (low ? 19 : 25) / v.scale);
+      const scale = surfaceRatio(v.width, v.height, window.devicePixelRatio, quality);
       const w = Math.max(1, Math.round(v.width * scale)),
         h = Math.max(1, Math.round(v.height * scale));
       if (canvas.width !== w || canvas.height !== h) {
@@ -53,7 +54,8 @@ export function makeArcade(
         canvas.height = h;
       }
       c.setTransform(w / v.width, 0, 0, h / v.height, 0, 0);
-      c.imageSmoothingEnabled = false;
+      c.imageSmoothingEnabled = true;
+      c.imageSmoothingQuality = 'medium';
       c.fillStyle = '#0c0c13';
       c.fillRect(0, 0, v.width, v.height);
       c.save();
@@ -68,7 +70,10 @@ export function makeArcade(
       c.restore();
     },
     lower() {
-      low = true;
+      quality = Math.min(3, quality + 1);
+    },
+    raise() {
+      quality = Math.max(0, quality - 1);
     },
     clear,
     dispose: clear,

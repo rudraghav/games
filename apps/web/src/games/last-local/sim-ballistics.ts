@@ -64,7 +64,13 @@ export function shoot(s: SimState, input: Input, dt: number, haste: boolean) {
       if (slot !== p.backup) slot.reserve -= amount;
       if (quick && amount > 0) {
         s.run.quickLoads = (s.run.quickLoads ?? 0) + 1;
-        s.cues.push({ type: 'message', signal: 'quick', x: p.x, y: p.y });
+        s.cues.push({
+          type: 'message',
+          signal: 'quick',
+          x: p.x,
+          y: p.y,
+          ...(s.partner && { owner: p.id }),
+        });
       }
     }
   }
@@ -99,6 +105,7 @@ export function shoot(s: SimState, input: Input, dt: number, haste: boolean) {
         color,
         hostile: false,
         family: g.family,
+        ...(s.partner && { owner: p.id }),
         effect: g.effect,
         extra: fx,
         damage:
@@ -115,7 +122,8 @@ export function shoot(s: SimState, input: Input, dt: number, haste: boolean) {
   if (!slot.ammo && !slot.reserve && slot !== p.backup) {
     p.sidearm = true;
     p.cooldown = 0.12;
-    cue(s, 'message', p, 'Out of ammo · Sidearm');
+    const message = cue(s, 'message', p, 'Out of ammo · Sidearm');
+    if (s.partner) message.owner = p.id;
   } else if (!slot.ammo) reload(s);
 }
 
@@ -202,7 +210,10 @@ function hit(s: SimState, b: Bullet, e: Mob) {
     e.burn = 2;
     e.burnDps = Math.min(65, e.burnDps + b.damage * 0.22);
   }
-  if (has(b, 'drain')) s.player.hp = Math.min(s.player.maxHp, s.player.hp + b.damage * 0.035);
+  if (has(b, 'drain')) {
+    const p = shooter(s, b);
+    if (p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + b.damage * 0.035);
+  }
   if (has(b, 'shove')) {
     const shove = Math.min(12, b.damage * 0.19) / Math.hypot(b.vx, b.vy);
     e.impulseX += b.vx * shove;
@@ -283,12 +294,18 @@ function contact(p: Point, dx: number, dy: number, target: Body) {
   return disc < 0 ? Infinity : (dot - Math.sqrt(disc)) / speed2;
 }
 
+function shooter(s: SimState, b: Bullet) {
+  return s.partner && s.partner.id === b.owner ? s.partner : s.player;
+}
+
 function travel(s: SimState, b: Bullet, dt: number) {
   if (b.delay > 0) {
     b.delay -= dt;
     if (b.delay > 0) return true;
-    b.x = s.player.x;
-    b.y = s.player.y;
+    const p = shooter(s, b);
+    if (p.hp <= 0) return false;
+    b.x = p.x;
+    b.y = p.y;
   }
   if (has(b, 'seek')) guide(s, b, dt);
   const speed = Math.hypot(b.vx, b.vy);

@@ -165,7 +165,7 @@ export function effects(canvas: HTMLCanvasElement) {
       stickRight = 79,
     ) {
       const { width: w, height: h, scale: u } = v,
-        d = Math.min(devicePixelRatio || 1, 1.5);
+        d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3600000 / Math.max(1, w * h)));
       if (canvas.width !== Math.round(w * d) || canvas.height !== Math.round(h * d)) {
         canvas.width = Math.round(w * d);
         canvas.height = Math.round(h * d);
@@ -377,7 +377,8 @@ export function effects(canvas: HTMLCanvasElement) {
         }
       }
       combat.draw(v, s, still, right ? undefined : cursor);
-      if (m.id === 'field') pointToAmmo(c, v, s);
+      if (m.id === 'field' && p.hp > 0) pointToAmmo(c, v, s);
+      if (s.partner) mateDirection(c, v, s.partner, compact);
       if (defeat && defeat.until > s.time) {
         const at = v.project(defeat, 1.8);
         pill(
@@ -390,7 +391,7 @@ export function effects(canvas: HTMLCanvasElement) {
       for (const boss of hiddenBosses) bossPointer(v, hero, boss, touch);
       const marker = v.project(p, arcade ? 2.25 : 1.9);
       if (s.map.overhead) marker.y -= u * 0.8;
-      if (s.map.overhead) {
+      if (s.map.overhead && p.hp > 0) {
         // Two broken arcs protect the operator's silhouette against gore and
         // muzzle flashes. The gap faces the aim vector even when backpedalling.
         c.save();
@@ -409,7 +410,7 @@ export function effects(canvas: HTMLCanvasElement) {
         c.lineWidth = 1.45;
         c.stroke();
         c.restore();
-      } else {
+      } else if (!s.map.overhead) {
         c.fillStyle = ink;
         c.beginPath();
         c.moveTo(marker.x - 8, marker.y - 12);
@@ -430,7 +431,7 @@ export function effects(canvas: HTMLCanvasElement) {
         circle(hero.x, hero.y, u * 0.84);
         c.stroke();
       }
-      if (p.dashCooldown > 0) {
+      if (p.dashCooldown > 0 && p.hp > 0) {
         const floor = v.project(p);
         const progress = clamp(1 - p.dashCooldown / p.dashPeriod, 0, 1);
         const arc = (fraction: number, width: number, color: string) => {
@@ -539,4 +540,44 @@ export function effects(canvas: HTMLCanvasElement) {
 }
 function randomSlope(i: number) {
   return 0.08 + 0.06 * Math.sin(i * 15);
+}
+
+// A directional tag stays inside the usable area, away from the edge
+// reserved for the pause button and dodge stick. The diamond matches radar.
+function mateDirection(
+  c: CanvasRenderingContext2D,
+  v: View,
+  mate: SimState['player'],
+  compact: boolean,
+) {
+  const { x, y } = v.project(mate);
+  const tx = clamp(x, 24, v.width - 24),
+    ty = clamp(y, compact ? 81 : 123, v.height - 92);
+  if (Math.abs(x - tx) < 19 && Math.abs(y - ty) < 19) return;
+  const angle = Math.atan2(y - ty, x - tx);
+  const color = mate.hp > 0 ? '#74efda' : '#ffb298';
+  c.save();
+  c.translate(tx, ty);
+  c.rotate(angle);
+  c.beginPath();
+  c.moveTo(19, 0);
+  c.lineTo(9, -6);
+  c.lineTo(9, 6);
+  c.closePath();
+  c.strokeStyle = ink;
+  c.lineWidth = 3;
+  c.stroke();
+  c.fillStyle = color;
+  c.fill();
+  c.rotate(Math.PI / 4 - angle);
+  c.fillStyle = ink;
+  c.fillRect(-8, -8, 16, 16);
+  c.fillStyle = color;
+  if (mate.hp > 0) c.fillRect(-5, -5, 10, 10);
+  else {
+    c.rotate(-Math.PI / 4);
+    c.fillRect(-6, -2, 12, 4);
+    c.fillRect(-2, -6, 4, 12);
+  }
+  c.restore();
 }

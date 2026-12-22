@@ -222,7 +222,7 @@ function station(p: Pixels, q: Point, shop: boolean) {
   );
 }
 function bake(a: Arena, look: Treatment) {
-  const base = new Pixels(W + 2 * margin, H + 2 * margin);
+  const base = new Pixels(W + 2 * margin, H + 2 * margin, 2);
   base.c.translate(margin, margin);
   foundation(base, a, look);
   station(base, a.press, false);
@@ -250,10 +250,10 @@ export function classicTerrain(a: Arena, look: Treatment) {
       c.save();
       c.fillStyle = black;
       c.fillRect(0, 0, view.width, view.height);
-      c.imageSmoothingEnabled = false;
+      c.imageSmoothingEnabled = true;
       c.translate(origin.x, origin.y);
       c.scale(view.scale / U, view.scale / U);
-      c.drawImage(base.canvas, -margin, -margin);
+      c.drawImage(base.canvas, -margin, -margin, base.w, base.h);
       drawEvent(c, s, U, still);
       if (!s.gateOpen) opened = undefined;
       else opened ??= s.time;
@@ -276,12 +276,12 @@ export function classicTerrain(a: Arena, look: Treatment) {
           );
         }
       if (!still) {
-        const tick = Math.floor(s.time * 12),
+        const tick = s.time * 12,
           farm = a.id === 'farm',
           hollow = a.id === 'hollow';
         c.fillStyle = farm ? '#f5b5619b' : hollow ? '#dddddd61' : '#bcdfed52';
         for (let i = 0; i < 46; i++) {
-          const x = (i * 213 + Math.floor((tick * ((i % 3) + 1)) / 2)) % W;
+          const x = (i * 213 + (tick * ((i % 3) + 1)) / 2) % W;
           const y = (i * 139 + (farm ? H - (tick % H) : tick % H)) % H;
           c.fillRect(x, y, hollow ? 4 : 1, a.id === 'base' ? 4 : 1);
         }

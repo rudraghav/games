@@ -73,6 +73,42 @@ function pasture(p: Pixels, map: Arena, look: Treatment) {
       if (i % 13 === 0) p.box(u + 1, v - h, 2, 1, i % 2 ? '#cdc899' : '#c59c67');
     }
   }
+  // High-resolution bent stems, dry awns and long washes of shade. Bake
+  // once at field coordinates so panning cannot make fine grass shimmer.
+  const c = p.c;
+  c.save();
+  for (let i = 0; i < 160; i++) {
+    const x = pick(p.w),
+      y = pick(p.h),
+      r = 26 + pick(113);
+    const light = i % 3 === 0;
+    const shade = c.createRadialGradient(x, y, 0, x, y, r);
+    shade.addColorStop(0, light ? '#a48d4025' : '#0e2a2c32');
+    shade.addColorStop(1, light ? '#a48d4000' : '#0e2a2c00');
+    c.fillStyle = shade;
+    c.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  c.lineCap = 'round';
+  for (let j = 0; j < 55; j++) {
+    const colors = ['#142d2982', '#20362670', '#d3c67554', '#b1be664d', '#c6b9746d'];
+    c.strokeStyle = colors[j % 5];
+    c.lineWidth = j % 5 === 0 ? 0.75 : 0.47;
+    c.beginPath();
+    for (let i = 0; i < 155; i++) {
+      const x = pick(p.w),
+        y = pick(p.h);
+      const lean = 1.8 * Math.sin(x * 0.046 + y * 0.019) + 0.8;
+      for (let k = 0; k < 4; k++) {
+        const px = x + pick(9),
+          py = y + pick(5),
+          h = 1.4 + pick(34) * 0.1;
+        c.moveTo(px, py);
+        c.quadraticCurveTo(px + 0.4 * k - 0.7, py - h * 0.65, px + lean + k * 0.9 - 1.4, py - h);
+      }
+    }
+    c.stroke();
+  }
+  c.restore();
   p.box(0, 0, p.w, p.h, treatments[look].ink + '19');
   // Long grass falls into shadow just beyond the movement limit. Keep the
   // transition at the real boundary even where wind-blown tips cross it.
@@ -94,7 +130,7 @@ function pasture(p: Pixels, map: Arena, look: Treatment) {
 }
 
 export function fieldTerrain(map: Arena, look: Treatment) {
-  const base = new Pixels(width + pad * 2, height + pad * 2);
+  const base = new Pixels(width + pad * 2, height + pad * 2, 2);
   pasture(base, map, look);
   // Short-lived flattened blades trace the actual path of the boots.
   // The fixed buffer is visual only. Nothing affects terrain or navigation.
@@ -108,10 +144,10 @@ export function fieldTerrain(map: Arena, look: Treatment) {
       c.save();
       c.fillStyle = '#142324';
       c.fillRect(0, 0, view.width, view.height);
-      c.imageSmoothingEnabled = false;
+      c.imageSmoothingEnabled = true;
       c.translate(origin.x, origin.y);
       c.scale(view.scale / unit, view.scale / unit);
-      c.drawImage(base.canvas, -pad, -pad);
+      c.drawImage(base.canvas, -pad, -pad, base.w, base.h);
       const a = s.player;
       if (!still && Math.hypot(lastX - a.x, lastY - a.y) > 0.72) {
         const mark = prints[next];

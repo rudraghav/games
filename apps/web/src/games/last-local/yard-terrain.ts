@@ -345,7 +345,7 @@ function perimeter(p: Pixels, a: Arena) {
   }
 }
 export function yardTerrain(a: Arena, look: Treatment) {
-  const base = new Pixels(W + margin * 2, H + margin * 2);
+  const base = new Pixels(W + margin * 2, H + margin * 2, 2);
   base.c.translate(margin, margin);
   foundation(base, a, look);
   perimeter(base, a);
@@ -371,10 +371,10 @@ export function yardTerrain(a: Arena, look: Treatment) {
       c.save();
       c.fillStyle = soot;
       c.fillRect(0, 0, view.width, view.height);
-      c.imageSmoothingEnabled = false;
+      c.imageSmoothingEnabled = true;
       c.translate(origin.x, origin.y);
       c.scale(view.scale / U, view.scale / U);
-      c.drawImage(base.canvas, -margin, -margin);
+      c.drawImage(base.canvas, -margin, -margin, base.w, base.h);
       if (!s.gateOpen) opening = undefined;
       else if (opening === undefined) opening = s.time;
       const left =

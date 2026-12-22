@@ -1,4 +1,4 @@
-import type { Cue, Effect, Enemy, Gun, Point, Shot, Slot, State } from './types';
+import type { Cue, Effect, Enemy, Gun, Player, Point, Shot, Slot, State } from './types';
 import type { EliteKind } from './elites';
 import type { Navigation } from './sim-geometry';
 
@@ -28,6 +28,7 @@ export type Mob = Enemy & {
   ralliedUntil?: number;
 };
 export type Bullet = Shot & {
+  owner?: number;
   family?: string;
   extra: Effect;
   damage: number;
@@ -37,6 +38,8 @@ export type Bullet = Shot & {
   delay: number;
 };
 export type SimState = Omit<State, 'shots' | 'enemies'> & {
+  partner?: Player;
+  revive?: number;
   doors?: (Point & { hp: number; repair: number })[];
   swarm: boolean;
   siege: boolean;
@@ -89,11 +92,22 @@ export function cue(
   to?: Point,
 ) {
   const event: Cue = { type, x: at.x, y: at.y, text, color, to: to && { x: to.x, y: to.y } };
+  if (
+    s.partner &&
+    (type === 'shot' ||
+      type === 'reload' ||
+      type === 'pickup' ||
+      type === 'dash' ||
+      type === 'hurt')
+  ) {
+    event.owner = at === s.partner ? s.partner.id : s.player.id;
+  }
   if (type === 'kill' && s.map.overhead && 'kind' in at) {
     const { angle, radius, kind, id, strain, plate, impactAngle } = at;
     event.fallen = { angle, radius, kind, id, strain, plate, impactAngle };
   }
   s.cues.push(event);
+  return event;
 }
 export function loadGun(gun: Gun): Slot {
   return { gun, upgraded: false, ammo: gun.mag, reserve: gun.reserve };
@@ -102,8 +116,7 @@ export function held(s: SimState): Slot {
   const p = s.player;
   return p.sidearm || !p.primary ? p.backup : p.primary;
 }
-export function hurt(s: SimState, damage: number) {
-  const p = s.player;
+export function hurt(s: SimState, damage: number, p = s.player) {
   if (p.invulnerable > 0 || p.hp <= 0) return;
   p.hp = Math.max(0, p.hp - damage);
   p.hit = 0.21;

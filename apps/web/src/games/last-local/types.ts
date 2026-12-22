@@ -119,6 +119,7 @@ export type Shot = Point & {
 };
 export type EliteKind = 'mortar' | 'guard' | 'caller';
 export type Cue = Point & {
+  owner?: number;
   fallen?: Pick<Mob, 'angle' | 'radius' | 'kind' | 'id' | 'strain' | 'plate' | 'impactAngle'>;
   signal?: EliteKind | 'contract' | 'quick';
   type:

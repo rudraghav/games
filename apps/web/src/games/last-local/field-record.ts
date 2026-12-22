@@ -21,7 +21,7 @@ export function fieldRecords() {
     return value;
   }
   function finish(s: SimState) {
-    if (!s.over || s.map.id !== 'field' || s.kills <= best(s)) return false;
+    if (s.partner || !s.over || s.map.id !== 'field' || s.kills <= best(s)) return false;
     scores.set(key(s), s.kills);
     try {
       localStorage.setItem(key(s), String(s.kills));

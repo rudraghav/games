@@ -28,16 +28,10 @@ export function createState(
   return s;
 }
 
-export function createArena(
-  map: Arena,
-  gun: Gun,
-  seed: number,
-  swarm: boolean,
-  siege: boolean,
-): SimState {
-  const player: Player = {
+function createPlayer(map: Arena, gun: Gun, id: number): Player {
+  return {
     ...map.spawn,
-    id: 0,
+    id,
     vx: 0,
     vy: 0,
     angle: 0,
@@ -58,6 +52,17 @@ export function createArena(
     perk: false,
     invulnerable: 0,
   };
+}
+
+export function createArena(
+  map: Arena,
+  gun: Gun,
+  seed: number,
+  swarm: boolean,
+  siege: boolean,
+  partnerGun?: Gun,
+): SimState {
+  const player = createPlayer(map, gun, 0);
   const s: SimState = {
     map,
     doors: map.id === 'yard' ? [11, 29].map((x) => ({ x, y: 15, hp: 100, repair: 0 })) : undefined,
@@ -101,13 +106,17 @@ export function createArena(
       hits: 0,
     },
   };
+  if (partnerGun) {
+    s.partner = createPlayer(map, partnerGun, 1);
+    s.revive = 0;
+  }
   supplies(s);
   return s;
 }
 
-function tick(s: SimState, input: Input, dt: number) {
+// Each living player moves and shoots. In co-op, floor pickups age only once.
+export function tickPlayer(s: SimState, input: Input, dt: number, pickupTime = dt) {
   const p = s.player;
-  s.time += dt;
   p.hit = Math.max(0, p.hit - dt);
   p.invulnerable = Math.max(0, p.invulnerable - dt);
   const sprint = dodge(s, input, dt);
@@ -127,8 +136,16 @@ function tick(s: SimState, input: Input, dt: number) {
     if (input.ax || input.ay) p.angle = aim(s, input);
     else if (!input.fire && (input.mx || input.my)) p.angle = Math.atan2(input.my, input.mx);
     if (input.special) unleash(s);
-    updateMarket(s, dt);
+    updateMarket(s, pickupTime);
     shoot(s, input, dt, haste);
+  }
+}
+
+function tick(s: SimState, input: Input, dt: number) {
+  const p = s.player;
+  s.time += dt;
+  tickPlayer(s, input, dt);
+  if (p.hp > 0) {
     advanceShots(s, dt);
     const previousWave = s.wave;
     if (p.hp > 0) horde(s, dt);
@@ -154,7 +171,12 @@ export function step(s: SimState, input: Input, dt: number): void {
   const count = Math.ceil(dt * 60);
   tick(s, input, dt / count);
   if (count === 1) return;
-  const held = {
+  const held = heldInput(input);
+  for (let i = 1; i < count && !s.over; i++) tick(s, held, dt / count);
+}
+
+export function heldInput(input: Input) {
+  return {
     ...input,
     interact: false,
     swap: false,
@@ -162,5 +184,4 @@ export function step(s: SimState, input: Input, dt: number): void {
     dash: false,
     special: false,
   };
-  for (let i = 1; i < count && !s.over; i++) tick(s, held, dt / count);
 }

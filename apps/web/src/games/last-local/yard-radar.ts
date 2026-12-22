@@ -35,6 +35,16 @@ export function yardRadar(c: CanvasRenderingContext2D, v: View, s: SimState) {
       block(item.x, item.y, 1.7, 1.7);
     }
   }
+  if (s.partner) {
+    c.save();
+    c.translate(s.partner.x * 1.7, s.partner.y * 1.7);
+    c.rotate(Math.PI / 4);
+    c.fillStyle = '#0a1e23';
+    c.fillRect(-4, -4, 8, 8);
+    c.fillStyle = s.partner.hp > 0 ? '#7affdc' : '#ff654c';
+    c.fillRect(-2.8, -2.8, 5.6, 5.6);
+    c.restore();
+  }
   c.translate(s.player.x * 1.7, s.player.y * 1.7);
   c.rotate(s.player.angle);
   c.fillStyle = '#ffea9c';

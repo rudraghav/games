@@ -255,7 +255,13 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
   e.special -= dt;
   let pace = 1,
     blinded = false;
-  const p = s.player;
+  // Open Field has no walls. Chase the nearest standing operator without
+  // changing the angle of a sprinter that has already committed to a rush.
+  const ally = s.partner;
+  const p =
+    ally && ally.hp > 0 && (s.player.hp <= 0 || distance(e, ally) < distance(e, s.player))
+      ? ally
+      : s.player;
   let goal: Point = p;
   for (const h of fields) {
     if (h.kind === 'lure' && distance(e, h) < 10 && clear(e, h, s.nav.walls, 0.42)) {
@@ -377,7 +383,7 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
   const d2 = distance(e, p);
   if (d2 < reach && clear(p, e, s.nav.walls)) {
     const bite = traits[e.kind][3];
-    hurt(s, s.swarm && e.kind !== 'boss' ? Math.ceil(bite * 0.5) : bite);
+    hurt(s, s.swarm && e.kind !== 'boss' ? Math.ceil(bite * 0.5) : bite, p);
     if (committed) return;
     const nudge = Math.min(0.1, reach - d2);
     const a = Math.atan2(e.y - p.y, e.x - p.x);
@@ -543,7 +549,7 @@ export function harvest(s: SimState) {
     else if (roll < loot.shield) drop(s, e, 'shield');
   }
   s.enemies.length = alive;
-  if (!s.remaining && !s.intermission && s.player.hp > 0) {
+  if (!s.remaining && !s.intermission && (s.player.hp > 0 || (s.partner?.hp ?? 0) > 0)) {
     s.intermission = s.map.id === 'field' ? 1.5 : 4;
     cue(s, 'message', s.player, 'Round ' + s.wave + ' clear');
   }

@@ -1,3 +1,4 @@
+import { battlefield } from './battlefield';
 import { crossing } from './sim-geometry';
 import type { SimState } from './sim-model';
 import type { Cue, Point } from './types';
@@ -89,11 +90,11 @@ function noise(seed: number) {
   };
 }
 
-// Eight ink and eight fallen-equipment stamps, drawn once per graphics mode.
+// Eight ink and eight fallen-equipment stamps, drawn once for both renderers.
 // The transparent edges let the surface show through even under a large pack.
 const forms = 8;
-function makeSheet(arcade: boolean, field: boolean) {
-  const cell = arcade ? 32 : 96;
+function makeSheet() {
+  const cell = 128;
   const canvas = document.createElement('canvas');
   canvas.width = cell * forms;
   canvas.height = cell * 2;
@@ -102,24 +103,9 @@ function makeSheet(arcade: boolean, field: boolean) {
   c.scale(cell / 32, cell / 32);
   function dab(x: number, y: number, w: number, h: number, color: string) {
     c.fillStyle = color;
-    if (field && w >= 4) {
-      // Feather the edges of larger pools instead of a rectangular pixel stamp.
-      for (let j = 0; j < Math.ceil(h); j++) {
-        const z = (j + 0.5) / Math.ceil(h) * 2 - 1;
-        const a = Math.max(1, Math.round(w * Math.sqrt(1 - z * z)));
-        c.fillRect(Math.round(x - a / 2), Math.round(y - h / 2) + j, a, 1);
-      }
-    } else if (arcade) {
-      const a = Math.max(1, Math.round(w)),
-        b = Math.max(1, Math.round(h));
-      c.fillRect(Math.round(x - a / 2), Math.round(y - b / 2), a, b);
-      if (a > 4 && b > 3)
-        c.fillRect(Math.round(x - a / 2) + 1, Math.round(y - b / 2) - 1, a - 2, b + 2);
-    } else {
-      c.beginPath();
-      c.ellipse(x, y, w / 2, h / 2, 0, 0, tau);
-      c.fill();
-    }
+    c.beginPath();
+    c.ellipse(x, y, w / 2, h / 2, 0, 0, tau);
+    c.fill();
   }
   for (let i = 0; i < forms; i++) {
     c.save();
@@ -182,9 +168,10 @@ function makeSheet(arcade: boolean, field: boolean) {
 }
 
 export function splatter() {
+  const damage = battlefield();
   const marks: Mark[] = [];
   const chips: Chip[] = [];
-  const sheets: ReturnType<typeof makeSheet>[] = [];
+  let sheet: ReturnType<typeof makeSheet> | undefined;
   let rand = noise(98177);
   let lastImpact = -Infinity,
     lastX = 0,
@@ -232,7 +219,8 @@ export function splatter() {
   }
 
   function add(f: Cue, s: SimState) {
-    const hero = s.player;
+    damage.add(f, s);
+    const hero = s.partner && f.owner === s.partner.id ? s.partner : s.player;
     if (f.type === 'shot') {
       const family = hero.sidearm ? 'Pistol' : hero.primary?.gun.family;
       if (
@@ -282,15 +270,15 @@ export function splatter() {
         }
       }
     }
-    const size = fallen ? (s.map.overhead?1.8:2.3) + rand() * 0.7 : 0.84 + rand() * 0.38;
-    if (marks.length >= (s.map.overhead?125:72)) marks.shift();
+    const size = fallen ? (s.map.overhead ? 1.8 : 2.3) + rand() * 0.7 : 0.84 + rand() * 0.38;
+    if (marks.length >= (s.map.overhead ? 125 : 72)) marks.shift();
     marks.push({
       x: p.x,
       y: p.y,
       angle,
       size,
       born: s.time,
-      life: fallen ? (s.map.overhead?29:13) + rand() * 4 : 3.1,
+      life: fallen ? (s.map.overhead ? 29 : 13) + rand() * 4 : 3.1,
       variant: Math.floor(rand() * forms),
       fallen,
       victim: f.fallen,
@@ -333,13 +321,13 @@ export function splatter() {
   ) {
     if (!marks.length) return;
     const field = s.map.id === 'field';
-    const { canvas, cell } = (sheets[field ? 2 : +arcade] ??= makeSheet(arcade, field));
+    const { canvas, cell } = (sheet ??= makeSheet());
     if (!arcade) {
       occupied.fill(0);
       protect(s.player);
       for (const enemy of s.enemies) protect(enemy);
     }
-    c.imageSmoothingEnabled = !arcade;
+    c.imageSmoothingEnabled = true;
     let keep = 0;
     for (const m of marks) {
       const age = s.time - m.born;
@@ -354,7 +342,7 @@ export function splatter() {
       const alpha = fade * (arcade ? 0.95 : occupied[index(m.x, m.y)] ? 0.17 : 0.68);
       const d = span * (0.58 + 0.42 * fall);
       c.save();
-      c.translate(arcade ? Math.round(p.x) : p.x, arcade ? Math.round(p.y) : p.y);
+      c.translate(p.x, p.y);
       c.scale(1, v.squash);
       c.rotate(m.angle);
       if (m.ink) {
@@ -402,6 +390,7 @@ export function splatter() {
       c.beginPath();
       c.rect(start.x, start.y, end.x - start.x, end.y - start.y);
       c.clip();
+      damage.draw(c, v, s, still);
       ground(c, v, s, still, arcade, blood);
     }
     let keep = 0;
@@ -432,30 +421,26 @@ export function splatter() {
       c.fillStyle = landed && drop ? '#7b122a' : chip.color;
       if (drop) {
         const r = d * (landed ? 0.63 : 1);
-        if (arcade) {
-          const n = Math.ceil(r);
-          c.fillRect(Math.round(x), Math.round(y), n, n);
-          if (!landed)
-            c.fillRect(
-              Math.round(x - chip.dx * n * 0.64),
-              Math.round(y - chip.dy * n * 0.53),
-              Math.ceil(n * 0.65),
-              Math.ceil(n * 0.65),
-            );
-        } else {
-          // Stretch droplets along their velocity, including the late fall.
-          const vy =
-            chip.dy * v.squash + 0.57 * (0.87 - 11 * chip.airtime * chip.airtime * (1 - 2 * t));
-          c.beginPath();
-          c.ellipse(x, y, r * (landed ? 0.78 : 1.12), r * 0.44, Math.atan2(vy, chip.dx), 0, tau);
-          c.fill();
-        }
+        // Stretch droplets along their velocity, including the late fall.
+        const vy =
+          chip.dy * v.squash + 0.57 * (0.87 - 11 * chip.airtime * chip.airtime * (1 - 2 * t));
+        c.beginPath();
+        c.ellipse(
+          x,
+          y,
+          r * (landed ? 0.81 : 1.25),
+          r * (landed ? 0.58 : 0.46),
+          Math.atan2(vy, chip.dx),
+          0,
+          tau,
+        );
+        c.fill();
         continue;
       }
       c.save();
-      c.translate(arcade ? Math.round(x) : x, arcade ? Math.round(y) : y);
+      c.translate(x, y);
       const turn = chip.spin * t;
-      c.rotate(arcade ? (Math.round((turn * 4) / Math.PI) * Math.PI) / 4 : turn);
+      c.rotate(turn);
       if (chip.kind === 'chip' || chip.kind === 'bangle') {
         // Keep a clear centre in bangles and narrow white edge inlays on chips.
         const radius = Math.max(2, d * 0.68);
@@ -486,7 +471,7 @@ export function splatter() {
         c.stroke();
       } else if (flutter || chip.kind === 'shard') {
         const h = d * (0.31 + 0.39 * Math.abs(Math.cos(turn)));
-        if (arcade || chip.kind === 'paper') c.fillRect(-d / 2, -h / 2, d, h);
+        if (chip.kind === 'paper') c.fillRect(-d / 2, -h / 2, d, h);
         else {
           c.beginPath();
           c.moveTo(-d / 2, 0);
@@ -511,6 +496,7 @@ export function splatter() {
   }
 
   function clear() {
+    damage.clear();
     marks.length = 0;
     chips.length = 0;
     lastImpact = -Infinity;

@@ -18,6 +18,7 @@ export function drop(s: SimState, where: Point, kind: Pickup['kind'], saved?: Sl
       // Offer a different weapon family from both the held gun and nearby choices.
       const families = new Set(s.pickups.map((p) => p.gun?.family));
       families.add(s.player.primary?.gun.family);
+      if (s.partner) families.add(s.partner.primary?.gun.family);
       item.gun =
         guns.slice(index).find((g) => !families.has(g.family)) ??
         guns.find((g) => !families.has(g.family)) ??

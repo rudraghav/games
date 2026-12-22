@@ -6,20 +6,28 @@ private match. Two-player games show their single bot and start directly.
 Friends use game → setup → invite lobby →
 ready → play → results → rematch/change game. The catalogue now contains 39 entries, including 38 games and Secret Santa, a name draw run by one organiser (29 November 2026: 29, Would you rather and Two truths and a lie, each with its own table).
 
-## Last Local solo practice
+## Last Local
 
-[Last Local](LAST_LOCAL.md) is an unranked twin-stick survival game
-available from All and Solo. Arcade 2D opens with Swarm. Modern 3D opens with
-Classic. Both offer Classic, Swarm and Siege. Each destination except Open Field has a local
-power charged by kills, a soundscape and an environmental event. The
-blood setting is independent of reduced motion. Choose from 28 shared arenas, six Arcade-only overhead arenas (Signal Yard, Open Field, Ward Nine, Fort Kestrel, Red Harvest and Black Hollow) and 80 primary weapons. Open Field is endless, with only gun and ammo drops. It tracks a local best per pace. All six overhead arenas introduce crawlers, sprinters, frontal armour and flanking groups. In Siege, their simultaneous enemy limit rises to 160 by round eight. On the other maps, move
-and aim independently, dodge and spend scrap on shortcuts, supplies or a
-weapon upgrade. Choose a run upgrade after rounds 2 and 4 of each five-round
-set while choices remain. Clear the boss round to extract or keep fighting. World Tour connects three destinations over 15 rounds, with two boss arrivals per stop in Siege.
-The [playbook](../apps/web/src/games/last-local/PLAYBOOK.md)
-walks through the first boss. Runs stay on the device and award no XP.
-Official results and online co-op require a separate
-release with server-owned combat and the usual game checks.
+[Last Local](LAST_LOCAL.md) is an unranked twin-stick survival game available
+from All and Solo. [Live V12](evidence/lastlocal12-2026-12-22/README.md) is
+solo. Arcade 2D opens with Swarm and Modern 3D with Classic. Both support
+Classic, Swarm and Siege, 28 shared arenas and 80 primary weapons. Arcade adds
+six top-down arenas with crawlers, sprinters, frontal armour and flanking
+groups. Their Siege limit reaches 160 active enemies by round eight.
+
+Open Field is endless survival with standard guns and ammo. No upgrades,
+environmental interactions or progression. Only solo runs update the local
+best per pace. The other 33 destinations have powers, hazards, contracts,
+a weapon forge and a choice of upgrades after rounds two and four of each
+five-round set. Extract after a boss round or stay. World Tour connects
+three destinations over 15 rounds. See the [playbook](../apps/web/src/games/last-local/PLAYBOOK.md).
+
+Local V13 improves character and weapon clarity and adapts resolution to
+frame times. Blood and reduced motion remain independent. V14 progression
+is a proposal only. V15 adds Open Field practice with a bot and a separate
+private two-player server for a trusted local network. The server owns
+combat for connected runs. Neither mode uses Games rooms, Lounge, profiles,
+match history or XP. Friend invites are unavailable on the public site.
 
 ## House parties
 

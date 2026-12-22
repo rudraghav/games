@@ -15,7 +15,7 @@ const clock = (t: number) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60
 function report(s: SimState) {
   const rows: [string, number | string][] = [
     ['Round', s.wave],
-    ['Kills', s.kills],
+    [s.partner ? 'Team kills' : 'Kills', s.kills],
     ['Best streak', s.run.bestStreak],
     ['Time', clock(s.time + (s.tour?.elapsed ?? 0))],
   ];
@@ -67,6 +67,13 @@ export function runMenu(s: SimState, sound: string, objectives = '', record = ''
      <div class="ll-exit"><button class="ll-start" data-choice="leave">${icons.MoveRight} Extract</button><button data-choice="continue">${icons.ChevronsRight} Keep fighting</button></div>
      </div>`;
   }
+  if (s.partner && s.over) {
+    return `<div class="ll-panel ll-milestone">${location}<h2 id="ll-heading">Squad down</h2>
+    ${report(s)}
+    <p>Team run complete. Your solo best stays separate.</p>
+    <button class="ll-start" data-action="duo">${icons.RotateCcw} New team run</button>
+    <div class="ll-row"><button data-action="leave">${icons.ArrowLeft} Map select</button>${sound}</div></div>`;
+  }
   if (s.over) {
     const won = s.run.extracted;
     return `<div class="ll-panel ll-milestone">${location}
@@ -95,7 +102,7 @@ export function runMenu(s: SimState, sound: string, objectives = '', record = ''
    ${report(s)}
    ${field && record ? '<p class="ll-personal-best">' + record + '</p>' : ''}
    <div class="ll-layout">${radar(a, s)}
-    ${field ? '<div><p><b>Open ground</b></p><p>Run over ammo. Tap Take or press E to trade your gun. Your backup pistol always has reserve rounds.</p></div>' : `<div>${s.siege && !s.intermission ? '<p><b>' + formation(s).name + '</b> · ' + formation(s).hint + '</p>' : ''}<p><b>${a.eventName}${eventClock(s)}</b> · ${a.eventHint}</p><p>${advice}</p><p><b>${eliteFor(a).name}</b> · ${eliteFor(a).hint}</p><p><b>${powerFor(a).name}</b> · ${cost(s.swarm)} kills · F or tap. ${powerFor(a).hint}</p>${mods ? `<p class="ll-owned">${mods}</p>` : ''}</div>`}</div>
+    ${s.partner ? '<div><p><b>Co-op · Both players paused</b></p><p>Look for the teal diamond. Stay close to a downed teammate for 1.5s to revive them. Leaving ends this team run.</p></div>' : field ? '<div><p><b>Open ground</b></p><p>Run over ammo. Tap Take or press E to trade your gun. Your backup pistol always has reserve rounds.</p></div>' : `<div>${s.siege && !s.intermission ? '<p><b>' + formation(s).name + '</b> · ' + formation(s).hint + '</p>' : ''}<p><b>${a.eventName}${eventClock(s)}</b> · ${a.eventHint}</p><p>${advice}</p><p><b>${eliteFor(a).name}</b> · ${eliteFor(a).hint}</p><p><b>${powerFor(a).name}</b> · ${cost(s.swarm)} kills · F or tap. ${powerFor(a).hint}</p>${mods ? `<p class="ll-owned">${mods}</p>` : ''}</div>`}</div>
     ${objectives}
     <div class="ll-resume-actions"><button class="ll-start" data-action="resume">${icons.Play} Resume</button>
     <div class="ll-row"><button data-action="leave">${icons.ArrowLeft} Map select</button>${sound}</div></div></div>`;

@@ -135,6 +135,51 @@ export function machinery(scene: Scene, a: Arena) {
   gate.flush(scene);
   return scene.children.slice(idx);
 }
+// Budget only the world. HUD, input, camera framing and aim stay in CSS
+// pixels. A quality change acts on the *actual* backing resolution, even
+// when the pixel limit, rather than the panel density, is the bottleneck.
+export function worldResolution(light = false) {
+  let level = 0;
+  const scales = [1, 0.62, 0.28, 0];
+  return {
+    reset() {
+      level = 0;
+    },
+    lower() {
+      level = Math.min(level + 1, scales.length - 1);
+    },
+    raise() {
+      level = Math.max(level - 1, 0);
+    },
+    compact() {
+      return level > 0;
+    },
+    ratio(w: number, h: number, density: number) {
+      const peak = Math.min(
+        density || 1,
+        light ? 1.75 : 2,
+        Math.sqrt((light ? 1_690_000 : 2_400_000) / (w * h)),
+        4096 / Math.max(w, h),
+      );
+      // Maintain legibility on smaller panels while leaving headroom on
+      // displays whose pixel budget starts below the native density.
+      const floor = Math.min(light ? 0.76 : 0.86, peak * 0.74);
+      return floor + (peak - floor) * scales[level];
+    },
+  };
+}
+
+// The warm pool changes direction briefly with a shot. Reusing the
+// character lamp keeps the light count and shader program constant.
+export function muzzleLight(s: State, still: boolean) {
+  const p = s.player;
+  const slot = p.sidearm || !p.primary ? p.backup : p.primary;
+  const age = s.time - (p.lastShotAt ?? -1);
+  if (still || p.hp <= 0 || p.lastShotGun !== slot.gun.id || age < 0 || age >= 0.09) return 0;
+  const strength = Math.min(1, 0.32 + 0.015 * slot.gun.damage * slot.gun.pellets);
+  return strength * (1 - age / 0.09) ** 2;
+}
+
 export function makeWorld(canvas: HTMLCanvasElement) {
   const renderer = new WebGLRenderer({
     canvas,
@@ -152,7 +197,8 @@ export function makeWorld(canvas: HTMLCanvasElement) {
     animate: ReturnType<typeof movingLights> | undefined,
     gate: ReturnType<typeof machinery>;
   const camera = new OrthographicCamera(-12, 12, 8, -8, 0.1, 140);
-  let targetDpr = 1.5,
+  const resolution = worldResolution();
+  let ratio = 0,
     width = 0,
     height = 0;
   function clear() {
@@ -190,30 +236,27 @@ export function makeWorld(canvas: HTMLCanvasElement) {
       scene.add(sky, sun);
       // Preserve the grade of each district, with a low backlight on the
       // silhouette and a warm pool moving only with nearby characters.
-      const rim = new DirectionalLight(new Color(style.sky).lerp(new Color(0xbad7ff), 0.5), 0.93);
-      rim.position.set(4, 3, -7);
+      const rim = new DirectionalLight(new Color(style.sky).lerp(new Color(0xaff0ff), 0.68), 1.15);
+      rim.position.set(4, 2.4, -7);
       lamp = new PointLight(0xffebcf, 3.1, 5.7, 1.35);
       figures.add(sky.clone(), sun.clone(), rim, lamp);
       dress = buildScenery(scene, a);
       gate = machinery(scene, a);
       animate = movingLights(scene);
       stepActors = createActors(figures);
-      targetDpr = Math.min(devicePixelRatio || 1, 1.65);
+      resolution.reset();
       width = 0;
     },
-    lower() {
-      if (targetDpr > 0.82) {
-        targetDpr = Math.max(0.82, targetDpr - 0.24);
-        width = 0;
-      }
-    },
+    lower: resolution.lower,
+    raise: resolution.raise,
     draw(v: View, s: State, still: boolean) {
       if (!scene || !figures || v.width <= 0 || v.height <= 0) return;
-      if (width !== v.width || height !== v.height) {
+      const next = resolution.ratio(v.width, v.height, devicePixelRatio);
+      if (width !== v.width || height !== v.height || next !== ratio) {
         width = v.width;
         height = v.height;
-        renderer.setPixelRatio(Math.min(targetDpr, Math.sqrt(2400000 / (width * height))));
-        renderer.setSize(width, height, false);
+        ratio = next;
+        renderer.setDrawingBufferSize(width, height, ratio);
         camera.right = width / v.scale / 2;
         camera.top = height / v.scale / 2;
         camera.bottom = -camera.top;
@@ -223,10 +266,17 @@ export function makeWorld(canvas: HTMLCanvasElement) {
       camera.position.set(v.x, 54 * tilt, v.y + 54 * lift);
       camera.lookAt(v.x, 0, v.y);
       for (const o of gate) o.visible = !s.gateOpen;
-      lamp.position.set(s.player.x, 2.8, s.player.y + 0.5);
+      const flash = muzzleLight(s, still);
+      const p = s.player;
+      lamp.intensity = 2.8 + flash * 2.2;
+      lamp.position.set(
+        p.x + Math.cos(p.angle) * flash * 1.25,
+        2.8 - flash * 0.61,
+        p.y + 0.5 * (1 - flash) + Math.sin(p.angle) * flash * 1.25,
+      );
       dress(still ? 0 : s.time);
       animate?.(s, still);
-      stepActors(s, still, v);
+      stepActors(s, still, v, resolution.compact());
       // Keep depth testing within each layer. A high roof, arch or lift gate
       // can never cover a running figure, including a threat behind the player.
       // Each batch is drawn exactly once and both layers use the same camera.

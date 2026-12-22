@@ -348,7 +348,7 @@ export function combatVfx(c: Canvas) {
         dy = end.y - here.y;
       const distance = Math.hypot(dx, dy);
       const start = Math.min(1, v.scale / (distance || 1));
-      if (start < 1) {
+      if (p.hp > 0 && start < 1) {
         c.beginPath();
         c.moveTo(here.x + dx * start, here.y + dy * start);
         c.lineTo(end.x, end.y);
@@ -356,8 +356,10 @@ export function combatVfx(c: Canvas) {
         stroke(c, p.reload ? '#ffcf7f80' : '#f5fbff83', 1.4);
         c.setLineDash([]);
       }
-      disc(c, end.x, end.y, 3.5, ink);
-      disc(c, end.x, end.y, 2.1, gold);
+      if (p.hp > 0) {
+        disc(c, end.x, end.y, 3.5, ink);
+        disc(c, end.x, end.y, 2.1, gold);
+      }
       let kept = 0;
       for (const f of queue) {
         const age = (s.time - f.at) / f.life;
@@ -369,6 +371,10 @@ export function combatVfx(c: Canvas) {
       c.globalAlpha = 1;
       for (const b of s.shots) if (!b.hostile && b.delay <= 0) round(c, v, b, still, s);
       for (const b of s.shots) if (b.hostile && b.delay <= 0) round(c, v, b, still, s);
+      if (p.hp <= 0) {
+        c.restore();
+        return;
+      }
       const kill = s.time - killAt < 0.16,
         hit = kill || s.time - hitAt < 0.11;
       const gun = held(s).gun;

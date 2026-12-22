@@ -122,7 +122,7 @@ it('keeps every mobile caption on screen and clear of occupied sticks', () => {
   }
 });
 
-it('falls back immediately, then reuses the matching armory stamp for each edition and upgrade', () => {
+it('falls back immediately, then shares one high-density armory stamp per upgrade across editions', () => {
   const { s, view } = field();
   const images: { src: string; onload: () => void }[] = [];
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => capture().pen }) });
@@ -137,24 +137,22 @@ it('falls back immediately, then reuses the matching armory stamp for each editi
     },
   );
   const { pen, sprites } = capture();
-  for (const arcade of [false, true]) {
-    for (const upgraded of [false, true]) {
-      const item = s.pickups[0];
-      s.gunBag[item.id] = { ...loadGun(item.gun!), upgraded };
-      const count = sprites.length;
-      drawLoot(pen, view, s, true, arcade);
-      expect(sprites).toHaveLength(count);
-      const image = images.at(-1)!;
-      expect(
-        decodeURIComponent(image.src.split(',')[1]).replace(' width="320" height="112"', ''),
-      ).toBe(gunArt(item.gun!, upgraded));
-      image.onload();
-      drawLoot(pen, view, s, true, arcade);
-      drawLoot(pen, view, s, true, arcade);
-      expect(sprites).toHaveLength(count + 2);
-      expect(sprites[count]).toBe(sprites[count + 1]);
-      expect(sprites[count].width).toBe(arcade ? 54 : 216);
-    }
+  const item = s.pickups[0];
+  for (const upgraded of [false, true]) {
+    s.gunBag[item.id] = { ...loadGun(item.gun!), upgraded };
+    const count = sprites.length;
+    for (const arcade of [false, true]) drawLoot(pen, view, s, true, arcade);
+    expect(sprites).toHaveLength(count);
+    const image = images.at(-1)!;
+    expect(
+      decodeURIComponent(image.src.split(',')[1]).replace(' width="320" height="112"', ''),
+    ).toBe(gunArt(item.gun!, upgraded));
+    image.onload();
+    for (const arcade of [false, true]) drawLoot(pen, view, s, true, arcade);
+    expect(sprites).toHaveLength(count + 2);
+    expect(sprites[count]).toBe(sprites[count + 1]);
+    expect(sprites[count]).toMatchObject({ width: 216, height: 96 });
   }
-  expect(images).toHaveLength(4);
+  expect(sprites[0]).not.toBe(sprites[2]);
+  expect(images).toHaveLength(2);
 });

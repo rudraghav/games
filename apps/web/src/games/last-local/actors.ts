@@ -57,12 +57,18 @@ class Cast extends Rig {
   private readonly motion = new Matrix4();
   private still = false;
   private compact = false;
-  private readonly strides = new WeakMap<Body, Gait>();
+  // A fractional frame can supply a presentation copy of an actor. Keep
+  // one continuous gait for its ID, even when a neighbouring mob dies.
+  private readonly strides = new Map<number, Gait>();
+
+  retire(time: number) {
+    for (const [id, stride] of this.strides) if (stride.time !== time) this.strides.delete(id);
+  }
 
   // The front foot plants, rolls through a straight support phase and swings
   // back to the front. Match the duration of foot contact to travel speed.
   private walk(body: Body, scale: number, time: number, heavy: boolean, hero: boolean, dash = 0) {
-    let step = this.strides.get(body);
+    let step = this.strides.get(body.id);
     if (!step || time < step.time) {
       step = {
         phase: (body.id * 0.382) % 1,
@@ -74,24 +80,34 @@ class Cast extends Rig {
         contact: 0.5,
         reach: 0,
       };
-      this.strides.set(body, step);
+      this.strides.set(body.id, step);
+    }
+    // Keep aim authoritative under reduced motion. A running phase left over
+    // from a previous setting must not keep pumping the shoulders or legs.
+    if (this.still) {
+      step.energy = step.reach = 0;
+      step.yaw = body.angle;
+      step.time = time;
+      step.x = step.y = 0;
+      return this.legs(this.ground, step, heavy, hero, 0);
     }
     const dt = Math.min(0.08, time - step.time);
     step.time = time;
     const speed = Math.hypot(body.vx, body.vy);
     if (speed > 0.01) {
-      step.x = body.vx / speed;
-      step.y = body.vy / speed;
+      // Passing through a neutral stance on a hard reversal keeps planted
+      // boots from snapping across one another. Never filter the barrel.
+      const blend = step.energy < 0.02 ? 1 : 1 - Math.exp(-dt * 28);
+      step.x += (body.vx / speed - step.x) * blend;
+      step.y += (body.vy / speed - step.y) * blend;
     }
     const travel = Math.min(speed / scale, hero ? 7.4 : 6.5);
     const gain = Math.min(1, travel / (hero ? 3.7 : 2.4));
     step.energy += (gain - step.energy) * (1 - Math.exp(-dt * 20));
     step.contact = 0.5 - 0.23 * Math.min(1, travel / 5.8);
     const frequency = Math.min(3.2, (heavy ? 0.8 : 1.1) + 0.245 * travel);
-    step.reach =
-      travel > 0
-        ? Math.min(0.337, (travel * step.contact) / (2 * frequency))
-        : step.reach * Math.exp(-dt * 23);
+    const reach = Math.min(0.337, (travel * step.contact) / (2 * frequency));
+    step.reach += (reach - step.reach) * (1 - Math.exp(-dt * 23));
     step.phase = (step.phase + dt * frequency * Math.min(1, step.energy * 6) * (1 - dash)) % 1;
 
     // Legs can sidestep while the rifle follows the cursor without filtering.
@@ -130,17 +146,18 @@ class Cast extends Rig {
       const ankle = this.end.set(footX, footY, footZ + 0.095 * lift * Math.abs(lateral));
       const knee = this.hinge(this.bend, hip, ankle, 0.378, s * 0.28, 0, 1);
       this.bone('shaft', cloth, g, knee, hip, width * 1.12, -0.12, 1.12);
-      this.part(
-        'cloth',
-        hero ? 0x4c5264 : slate,
-        g,
-        knee.x,
-        knee.y,
-        knee.z + 0.021,
-        width,
-        width * 1.06,
-        width,
-      );
+      if (!this.compact)
+        this.part(
+          'cloth',
+          hero ? 0x4c5264 : slate,
+          g,
+          knee.x,
+          knee.y,
+          knee.z + 0.021,
+          width,
+          width * 1.06,
+          width,
+        );
       this.bone('shaft', hero ? cloth : 0x835b63, g, ankle, knee, width * 0.76, 0, 1.06);
       this.bone('shaft', boot, g, ankle, knee, width * 0.91, -0.09, 0.54);
       if (!this.compact)
@@ -190,9 +207,9 @@ class Cast extends Rig {
     this.still = still;
     this.compact = false;
     const slot = player.sidearm || !player.primary ? player.backup : player.primary;
-    const pistol = slot === player.backup;
+    const pistol = slot.gun.family === 'Pistol' || slot.gun.family === 'Revolver';
     const dead = player.hp <= 0;
-    const hit = Math.min(1, player.hit / 0.21);
+    const hit = still ? 0 : Math.min(1, player.hit / 0.21);
     const reload = still
       ? 0
       : Math.sin(Math.PI * Math.min(1, player.reload / (player.reloadTotal || slot.gun.reload)));
@@ -201,13 +218,17 @@ class Cast extends Rig {
       time - (player.lastShotAt ?? -Infinity),
       still || player.lastShotGun !== slot.gun.id,
     );
-    const dash = Math.sin(Math.PI * Math.min(1, player.dashTime / 0.18));
+    const dash = still ? 0 : Math.sin(Math.PI * Math.min(1, player.dashTime / 0.18));
     const g = this.frame(this.ground, null, player.x, 0, player.y, halfPi - player.angle);
     this.wash(0xff6438, still ? 0 : hit * 0.5);
     this.part('shadow', 0x0e0e21, g, 0.055, 0.013, -0.06, 1.57, 1, 1.41);
+    // Slim dark keylines improve contrast over marble, bright pickups and
+    // floor lighting without adding another draw or a postprocess pass.
+    this.part('ring', ink, g, 0, 0.033, 0, 1.36, 1, 1.36);
+    this.part('ring', ink, g, 0, 0.033, 0, 1.565, 1, 1.565);
     this.part(
       'ring',
-      hit ? 0xff7849 : player.invulnerable > 0 ? 0x53f6ff : 0xfffaf0,
+      player.hit ? 0xff7849 : player.invulnerable > 0 ? 0x53f6ff : 0xfffaf0,
       g,
       0,
       0.034,
@@ -254,7 +275,7 @@ class Cast extends Rig {
       }
     }
     const waist = this.walk(player, 1, time, false, true, dash);
-    const step = this.strides.get(player)!;
+    const step = this.strides.get(player.id)!;
     const lean = 0.14 * step.energy + 0.38 * dash;
     const sideLean = lean * (step.x * Math.sin(player.angle) - step.y * Math.cos(player.angle));
     const push = lean * (step.x * Math.cos(player.angle) + step.y * Math.sin(player.angle));
@@ -349,7 +370,38 @@ class Cast extends Rig {
     // A reflective headlamp band remains visible when the shoulders hide the gun.
     this.part('shaft', seam, head, 0, 0.15, -0.015, 0.521, 0.074, 0.523, -0.18);
     this.part('plate', ink, head, 0, 0.19, 0.223, 0.169, 0.11, 0.099, -0.23);
-    this.part('light', pearl, head, 0, 0.203, 0.268, 0.141, 0.095, 0.074);
+    this.part('light', pearl, head, 0, 0.203, 0.268, 0.165, 0.107, 0.09);
+    // Crossed reflective tape visible at the steep camera angle.
+    for (const side of sides) {
+      this.part(
+        'plate',
+        ink,
+        head,
+        side * 0.123,
+        0.289,
+        0.036,
+        0.099,
+        0.038,
+        0.204,
+        -0.15,
+        side * -0.33,
+        side * -0.55,
+      );
+      this.part(
+        'light',
+        yolk,
+        head,
+        side * 0.123,
+        0.309,
+        0.036,
+        0.056,
+        0.035,
+        0.173,
+        -0.15,
+        side * -0.33,
+        side * -0.55,
+      );
+    }
     this.part('cloth', ink, head, -0.034, 0.136, -0.251, 0.205, 0.21, 0.192);
     this.part('shaft', seam, head, -0.034, 0.139, -0.184, 0.158, 0.059, 0.158, halfPi);
 
@@ -669,7 +721,7 @@ class Cast extends Rig {
     const g = this.frame(this.ground, null, e.x, 0, e.y, halfPi - e.angle, 0, 0, size);
     this.part('shadow', 0x0d071b, g, 0.039, 0.012, -0.048, heavy ? 1.88 : 1.26, 1, 1.25);
     const hip = this.walk(e, size, time, heavy, false);
-    const step = this.strides.get(e)!;
+    const step = this.strides.get(e.id)!;
     const swing = Math.cos(step.phase * tau) * step.energy;
     const lean =
       (rush ? 0.83 : charging ? 0.58 : runner ? 0.62 : heavy ? 0.34 : 0.46) -
@@ -732,7 +784,17 @@ class Cast extends Rig {
       const arm = heavy ? 0.259 : 0.149;
       this.bone('shaft', hide, torso, elbow, shoulder, arm * 1.19, -0.115, 1.044);
       this.bone('shaft', heavy ? 0x332f50 : 0x9e727b, torso, elbow, wrist, arm, -0.071, 1.055);
-      this.bone('shaft', heavy ? accent : 0x65364a, torso, elbow, wrist, arm * 1.198, 0.677, 0.947);
+      if (!compact || heavy)
+        this.bone(
+          'shaft',
+          heavy ? accent : 0x65364a,
+          torso,
+          elbow,
+          wrist,
+          arm * 1.198,
+          0.677,
+          0.947,
+        );
       this.part(
         'cloth',
         heavy ? ink : 0x5f3448,
@@ -821,9 +883,9 @@ class Cast extends Rig {
     );
     this.part('cloth', ink, head, 0, 0.022, -0.072, 0.492, 0.487, 0.436);
     this.part('cloth', 0xf1ddd3, head, 0, 0.018, 0.088, 0.453, 0.489, 0.374);
-    this.part('cloth', 0xd1b4b2, head, 0, -0.113, 0.099, 0.313, 0.303, 0.281);
+    if (!compact) this.part('cloth', 0xd1b4b2, head, 0, -0.113, 0.099, 0.313, 0.303, 0.281);
     this.part('plate', accent, head, 0, 0.193, 0.187, 0.041, 0.146, 0.051, -0.586);
-    this.part('plate', ink, head, 0, -0.114, 0.236, 0.132, 0.064, 0.025);
+    if (!compact) this.part('plate', ink, head, 0, -0.114, 0.236, 0.132, 0.064, 0.025);
     // Glow from the deep sockets shows above the brow as well as in front.
     for (const side of sides) {
       this.part(
@@ -905,15 +967,17 @@ class Cast extends Rig {
 
 const identity = new Matrix4();
 
-export function createActors(scene: Scene): (state: State, still?: boolean, view?: View) => void {
+export function createActors(
+  scene: Scene,
+): (state: State, still?: boolean, view?: View, reducedDetail?: boolean) => void {
   const cast = new Cast();
   scene.add(...cast.meshes);
-  return ({ player, enemies, time, map }, still = false, view) => {
+  return ({ player, enemies, time, map }, still = false, view, reducedDetail = false) => {
     for (const mesh of cast.meshes) mesh.count = 0;
     cast.hero(player, time, still);
     // Only pose visible enemies. Include tilted headroom and the widest
     // boss appendage, so nothing pops at an edge during a charge.
-    const dense = enemies.length > 65;
+    const dense = reducedDetail || enemies.length > 65;
     for (const enemy of enemies) {
       if (view) {
         const p = view.project(enemy);
@@ -929,6 +993,7 @@ export function createActors(scene: Scene): (state: State, still?: boolean, view
       const distant = (enemy.x - player.x) ** 2 + (enemy.y - player.y) ** 2 > 25;
       cast.infected(enemy, time, map, dense && distant && enemy.kind !== 'boss');
     }
+    cast.retire(time);
     for (const mesh of cast.meshes) mesh.upload();
   };
 }

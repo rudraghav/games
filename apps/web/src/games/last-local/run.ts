@@ -1,3 +1,5 @@
+import { frameBudget, motionView } from './presentation';
+import type { DuoSession } from './duo-client';
 import { reloadMeter } from './sim-ballistics';
 import { pressBuffer, pressWindow } from './input-buffer';
 import { advanceBoard, startBoard, boardRows } from './board';
@@ -50,6 +52,7 @@ export function playfield(
   <div class="ll-boss" hidden><b></b><div><i></i></div></div>
   <button class="ll-special" data-action="special"><span>${icons.Zap}<b></b></span><small></small></button>
   <button class="ll-dash" data-action="dash" aria-label="Dodge">${icons.ChevronsRight}<span>Shift</span></button>
+  <div class="ll-pair-notice" role="status" hidden></div>
   <div class="ll-streak" hidden></div>
   <div data-msg></div><button class="ll-action" data-action="interact" hidden></button>
   <div class="ll-feedback" data-foot></div>`;
@@ -84,7 +87,7 @@ export function playfield(
   const buffer = pressBuffer();
   const stains = splatter();
   let world: ReturnType<typeof makeWorld> | ReturnType<typeof makeArcade> | undefined;
-  let pixel = false;
+  let arcade = false;
   let chargeLevel = -1,
     powerActive = false;
   let active = false,
@@ -93,13 +96,23 @@ export function playfield(
     alertUntil = 0,
     tacticalUntil = 0,
     carry = 0,
-    slow = 0,
-    frames = 0,
     gunKey = '',
     offerKey = '',
     simple = false,
     alive = true;
+  const notice = el('.ll-pair-notice');
+  let session: DuoSession | undefined;
+  let peerPaused = false;
+  function stopDuo() {
+    session?.close();
+    session = undefined;
+    peerPaused = false;
+    notice.hidden = true;
+    root.setAttribute('aria-label', 'Solo survival');
+  }
   let s: SimState;
+  const budget = frameBudget(),
+    pose = motionView();
   let board: ReturnType<typeof startBoard>;
   const show = (node: HTMLElement, t: string) => {
     if (node.textContent !== t) node.textContent = t;
@@ -162,6 +175,10 @@ export function playfield(
           ? s.map.perk
           : '',
     );
+    if (s.partner) {
+      const label = s.kills + ' team kills';
+      if (perk.getAttribute('aria-label') !== label) perk.setAttribute('aria-label', label);
+    } else if (perk.hasAttribute('aria-label')) perk.removeAttribute('aria-label');
     const arriving = s.tour && s.wave === (s.tour.stage - 1) * 5 && s.intermission > 0;
     show(wave, 'Round ' + (arriving ? s.wave + 1 : s.wave));
     show(
@@ -209,7 +226,22 @@ export function playfield(
               ? g.gun.evo
               : g.gun.name,
     );
-    const offer = action(s);
+    const mate = s.partner;
+    const noticeText =
+      !mate || s.over
+        ? ''
+        : peerPaused
+          ? 'Teammate paused'
+          : (s.revive ?? 0) > 0
+            ? (p.hp > 0 ? 'Reviving' : 'Being revived') + ' · ' + Math.floor(100 * s.revive!) + '%'
+            : p.hp <= 0
+              ? 'Down · Waiting for help'
+              : mate.hp <= 0
+                ? 'Teammate down · Stay close for 1.5s'
+                : '';
+    notice.hidden = !noticeText;
+    show(notice, noticeText);
+    const offer = p.hp > 0 && !peerPaused ? action(s) : undefined;
     use.hidden = !offer;
     if (offer) {
       const item = offer.item;
@@ -271,7 +303,8 @@ export function playfield(
                   : 'WASD move · Hold click to fire · Shift dodge · E use'
                 : ''),
     );
-    if (s.time >= alertUntil) show(msg, '');
+    if (s.time >= alertUntil || noticeText) show(msg, '');
+    if (noticeText) show(foot, '');
   }
   function alert(t: string, life = 1.5) {
     show(msg, t);
@@ -282,7 +315,7 @@ export function playfield(
     stickFloor = 135,
     stickLeft = 79,
     stickRight = 79;
-  function resize() {
+  function resize(anchor = s.player) {
     if (!width || !height) {
       width = root.clientWidth || innerWidth;
       height = root.clientHeight || innerHeight;
@@ -293,19 +326,26 @@ export function playfield(
       stickLeft = Math.max(79, special.offsetLeft + 54);
       stickRight = Math.max(79, width - dash.offsetLeft - dash.offsetWidth + 54);
     }
-    view.follow(s.player, width, height, !!s.map.overhead);
+    view.follow(anchor, width, height, !!s.map.overhead);
   }
   function draw() {
-    resize();
-    world?.draw(view, s, prefs.still);
+    const drawing = active && !peerPaused;
+    const visible = pose(
+      s,
+      drawing ? carry : 0,
+      prefs.still,
+      drawing ? session?.visualLead?.() : 0,
+    );
+    resize(visible.player);
+    world?.draw(view, visible, prefs.still);
     fx.draw(
       view,
-      s,
+      visible,
       controller,
       grade(s.map.id, prefs.style),
       prefs.still,
       stains,
-      pixel,
+      arcade,
       prefs.blood,
       stickFloor,
       stickLeft,
@@ -317,12 +357,9 @@ export function playfield(
     if (!active) return;
     const ms = prev ? now - prev : 16.7;
     prev = now;
-    frames++;
-    if (ms > 25) slow++;
-    if (frames >= 110) {
-      if (slow > 19) world?.lower();
-      frames = slow = 0;
-    }
+    const quality = budget.sample(ms);
+    if (quality < 0) world?.lower();
+    if (quality > 0) world?.raise();
     carry += Math.min(ms / 1000, 0.105);
     while (carry >= 1 / 60) {
       const input = buffer.sample(
@@ -332,25 +369,35 @@ export function playfield(
       );
       if (!prefs.assist) input.assist = false;
       const previous = held(s);
-      step(s, input, 1 / 60);
+      if (session) session.sample(s, input, 1 / 60);
+      else step(s, input, 1 / 60);
+      // A failed send can synchronously end the session and dispose the world.
+      if (!active) return;
       carry -= 1 / 60;
       for (const cue of s.cues) {
         if (cue.type === 'wave' && (s.siege || s.map.overhead)) tacticalUntil = s.time + 4;
-        fx.add(cue, s.time);
+        const ally = s.partner && cue.owner === s.partner.id ? s.partner : undefined;
+        if (!ally || !['dash', 'shot', 'pickup', 'message', 'hurt'].includes(cue.type))
+          fx.add(cue, s.time);
         stains.add(cue, s);
-        if (cue.text && !['over', 'hurt', 'kill'].includes(cue.type))
+        if (!ally && cue.text && !['over', 'hurt', 'kill'].includes(cue.type))
           alert(
             cue.text === 'Boss incoming' ? bossFor(s.map).hint : cue.text,
             cue.type === 'pickup' ? 0.89 : 1.55,
           );
         if (prefs.audio) {
-          const slot =
-            cue.type === 'shot' && previous.ammo === 0 && !input.swap ? previous : held(s);
+          const slot = ally
+            ? ally.sidearm || !ally.primary
+              ? ally.backup
+              : ally.primary
+            : cue.type === 'shot' && previous.ammo === 0 && !input.swap
+              ? previous
+              : held(s);
           bank.play(cue, slot.gun, slot.upgraded, s.map, s.player);
         }
       }
       if (input.special && s.special.usedAt === s.time) alert(powerFor(s.map).name, 1.1);
-      const bounty = advanceBoard(s, board);
+      const bounty = session ? undefined : advanceBoard(s, board);
       if (bounty) {
         mark(s.map.id, board.mask);
         if (prefs.audio)
@@ -379,6 +426,8 @@ export function playfield(
     controller.reset();
     buffer.reset();
     bank.suspend();
+    if (s.over) session?.close();
+    else session?.pause(true);
     stop(s);
   }
   function resume() {
@@ -386,19 +435,20 @@ export function playfield(
     if (prefs.audio) bank.unlock();
     controller.reset();
     buffer.reset();
+    session?.pause(false);
     active = true;
     prev = carry = 0;
     resize();
     raf = requestAnimationFrame(tick);
   }
-  function create(low: boolean, retro = false) {
+  function create(low: boolean, flat = false) {
     world?.dispose();
     const canvas = document.createElement('canvas');
     canvas.className = 'll-ground';
     el('.ll-ground').replaceWith(canvas);
     simple = low;
-    pixel = retro;
-    if (retro) {
+    arcade = flat;
+    if (flat) {
       world = makeArcade(canvas, stains, () => prefs.blood);
       return;
     }
@@ -431,7 +481,19 @@ export function playfield(
     },
     opts,
   );
-  window.addEventListener('blur', suspend, opts);
+  window.addEventListener(
+    'blur',
+    () => {
+      // Visible companion windows may legitimately trade keyboard focus.
+      // Hidden documents always suspend, even in a private room.
+      if (!session || document.hidden) suspend();
+      else {
+        controller.reset();
+        buffer.reset();
+      }
+    },
+    opts,
+  );
   window.addEventListener(
     'resize',
     () => {
@@ -487,11 +549,11 @@ export function playfield(
     root.dataset.pace = s.siege ? 'siege' : s.swarm ? 'swarm' : 'classic';
     root.dataset.look = grade(a.id, prefs.style);
     fx.clear();
-    frames = slow = 0;
+    budget.reset();
     gunKey = '';
     const low =
       !prefs.arcade && (prefs.light || typeof window.WebGL2RenderingContext === 'undefined');
-    if (!world || simple !== low || pixel !== prefs.arcade) create(low, prefs.arcade);
+    if (!world || simple !== low || arcade !== prefs.arcade) create(low, prefs.arcade);
     try {
       world!.setup(a, grade(a.id, prefs.style));
       draw();
@@ -502,7 +564,7 @@ export function playfield(
       world!.setup(a, grade(a.id, prefs.style));
       draw();
     }
-    root.dataset.renderer = pixel ? 'arcade' : simple ? 'canvas' : 'webgl';
+    root.dataset.renderer = arcade ? 'arcade' : simple ? 'canvas' : 'webgl';
     alert(
       a.name +
         (s.intermission
@@ -522,7 +584,32 @@ export function playfield(
       if (s.map.id === 'field') return '';
       return boardRows(s.map, s.swarm, board.mask, { s, board });
     },
+    startDuo(state: SimState, link: DuoSession) {
+      active = false;
+      cancelAnimationFrame(raf);
+      stopDuo();
+      session = link;
+      root.setAttribute('aria-label', 'Co-op survival');
+      s = state;
+      prepare(s.map);
+      alert(
+        'Open Field · ' + (s.siege ? 'Siege' : s.swarm ? 'Swarm' : 'Classic') + ' · Team kills',
+        2.2,
+      );
+      resume();
+      if (document.hidden) suspend();
+    },
+    peerPause(value: boolean) {
+      if (!session) return;
+      peerPaused = value;
+      controller.reset();
+      buffer.reset();
+      if (value) bank.suspend();
+      else if (active && prefs.audio) bank.unlock();
+      hud();
+    },
     start(a: Arena, g: Gun) {
+      stopDuo();
       active = false;
       cancelAnimationFrame(raf);
       s = createState(a, g, Math.floor(Math.random() * 4294967295), prefs.swarm, prefs.siege);
@@ -548,6 +635,7 @@ export function playfield(
     },
     resume,
     end() {
+      stopDuo();
       bank.suspend();
       stains.clear();
       active = false;
@@ -557,6 +645,7 @@ export function playfield(
       fx.clear();
     },
     destroy() {
+      stopDuo();
       stains.clear();
       alive = false;
       active = false;

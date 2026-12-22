@@ -17,13 +17,14 @@ import { playfield, type Preferences } from './run';
 import type { SimState, Mod } from './sim-model';
 import { decision } from './survival';
 import { fieldRecords } from './field-record';
+import { lobby, inviteCode, networkEnabled } from './duo-lobby';
 import { runMenu } from './run-menu';
 import { bossFor } from './bosses';
 import icons from './icons.json';
 import atlas from './atlas.json';
 
 type HostAudio = { soundsOn(): boolean; setSounds(value: boolean): void };
-type Sheet = 'contracts' | 'maps' | 'armory' | 'guide' | 'settings' | 'pause';
+type Sheet = 'duo' | 'contracts' | 'maps' | 'armory' | 'guide' | 'settings' | 'pause';
 type Icon = keyof typeof icons;
 const num = (n: number) => String(n).padStart(2, '0');
 const icon = (action: string, label: string, id: Icon) =>
@@ -147,13 +148,41 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
           /* Session only. */
         }
       }
-      personalBest = recordsOnGrass.finish(s);
+      personalBest = !s.partner && recordsOnGrass.finish(s);
       paused = s;
       open('pause');
     },
     ledger.add,
   );
-  const overheadCount = arcadeMaps.filter(a=>a.overhead).length;
+  let invite =
+    networkEnabled() && location.hash.startsWith('#duo=') ? inviteCode(location.hash) : '';
+  if (invite) {
+    history.replaceState(history.state, '', location.pathname + location.search);
+    prefs.arcade = true;
+    maps = arcadeMaps;
+    index = maps.indexOf(grass);
+  }
+  const pair = lobby(overlay, {
+    unlock() {
+      if (prefs.audio) bank.unlock();
+    },
+    start(s, session) {
+      invite = '';
+      close(true);
+      paused = undefined;
+      home.hidden = true;
+      field.hidden = false;
+      game.startDuo(s, session);
+    },
+    error(reason) {
+      leave();
+      open('duo', reason);
+    },
+    pause(value) {
+      game.peerPause(value);
+    },
+  });
+  const overheadCount = arcadeMaps.filter((a) => a.overhead).length;
   const mapButton = (i: number) =>
     `<button class="ll-tile" data-map="${i}" aria-pressed="${index === i}">${poster(maps[i], 'll-post')}<small>${maps[i].overhead ? '2D only' : num(i + 1)}${clears.has(maps[i].id) ? ' · Cleared' : newMaps.includes(maps[i]) ? ' · New' : ''}</small>${ledger.read(maps[i].id) ? '<span class="ll-stars">' + '★'.repeat(stars(ledger.read(maps[i].id))) + '</span>' : ''}<b>${maps[i].name}</b></button>`;
   const pace = () => (prefs.siege ? 'Siege' : prefs.swarm ? 'Swarm' : 'Classic');
@@ -175,7 +204,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     </header>
     <div class="ll-stage">
      <div class="ll-brief">
-      <div class="ll-postmark"><div class="ll-loc">${icons.MapPin}${a.location}</div>${a === grass ? '' : `<button data-action="contracts"  aria-label="Map contracts, ${stars(ledger.read(a.id))} of 3 complete">${icons.Trophy} Contracts ${stars(ledger.read(a.id))}/3</button>`}</div>
+      <div class="ll-postmark"><div class="ll-loc">${icons.MapPin}${a.location}</div>${a === grass ? `<button data-action="duo">${icons.Gamepad2} Co-op</button>` : `<button data-action="contracts"  aria-label="Map contracts, ${stars(ledger.read(a.id))} of 3 complete">${icons.Trophy} Contracts ${stars(ledger.read(a.id))}/3</button>`}</div>
       <h1>${a.name}</h1>
       <p>${a.description}</p>
       ${
@@ -238,22 +267,32 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     ${prefs.arcade ? '' : '<label><input type="checkbox" data-opt="light" ' + (prefs.light ? 'checked' : '') + '> Light graphics for slower devices</label>'}
     <button class="ll-start" data-action="close">Done</button></div>`;
   }
-  function open(which: Sheet) {
+  function open(which: Sheet, problem = '') {
     if (!sheet) focusTarget = document.activeElement as HTMLElement | null;
     sheet = which;
     home.inert = field.inert = true;
     overlay.hidden = false;
     const a = maps[index];
+    if (which === 'duo')
+      pair.show(
+        header('Co-op'),
+        guns[equipped],
+        prefs.siege ? 'siege' : prefs.swarm ? 'swarm' : 'classic',
+        invite,
+        problem,
+      );
     if (which === 'armory') {
       armory();
     }
     if (which === 'settings') settings();
     if (which === 'maps') {
       const missions = maps.filter((m) => m !== grass);
-      const filters = prefs.arcade ? `<div class="ll-ways ll-map-filters" role="group" aria-label="Map view">
+      const filters = prefs.arcade
+        ? `<div class="ll-ways ll-map-filters" role="group" aria-label="Map view">
         <button data-view="all" aria-pressed="true">All · ${maps.length}</button>
         <button data-view="top" aria-pressed="false">Top-down · ${overheadCount}</button>
-        <button data-view="shared" aria-pressed="false">Shared · ${sharedMaps.length}</button></div>` : '';
+        <button data-view="shared" aria-pressed="false">Shared · ${sharedMaps.length}</button></div>`
+        : '';
       overlay.innerHTML = `<div class="ll-panel ll-wide">${header('All maps')}${filters}<p>${missions.filter((m) => clears.has(m.id)).length} / ${missions.length} cleared · ${missions.reduce((sum, map) => sum + stars(ledger.read(map.id)), 0)}/${missions.length * 3} contracts · Clear round 5 to mark a destination.${prefs.arcade ? ' Open Field has no contracts or clear mark.' : ''}</p><div class="ll-grid">${maps.map((_, i) => mapButton(i)).join('')}</div></div>`;
     }
     if (which === 'contracts' && a !== grass)
@@ -300,14 +339,20 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     <p>Press R or tap ammo as the marker crosses the green strip to finish early. You get one try per reload. Miss it and your gun reloads normally.</p>
     <button class="ll-start" data-action="close">Got it</button></div>`;
     if (which === 'pause' && paused)
-      overlay.innerHTML = runMenu(paused, audio(), game.objectives(), paused.map === grass ? recordsOnGrass.label(paused, personalBest) : '');
+      overlay.innerHTML = runMenu(
+        paused,
+        audio(),
+        game.objectives(),
+        paused.map === grass && !paused.partner ? recordsOnGrass.label(paused, personalBest) : '',
+      );
     if (which === 'maps')
       overlay.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });
     overlay
       .querySelector<HTMLElement>(which === 'armory' ? 'select' : 'button')
       ?.focus({ preventScroll: true });
   }
-  function close() {
+  function close(playing = false) {
+    if (sheet === 'duo' && !playing) pair.dispose();
     inspector?.stop();
     inspector = undefined;
     sheet = undefined;
@@ -323,6 +368,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     menu();
   }
   function leave() {
+    pair.dispose();
     close();
     game.end();
     paused = undefined;
@@ -371,10 +417,10 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       const d = b.dataset;
       if (d.view) {
         for (const tab of overlay.querySelectorAll<HTMLElement>('[data-view]'))
-          tab.setAttribute('aria-pressed', String(tab===b));
+          tab.setAttribute('aria-pressed', String(tab === b));
         for (const tile of overlay.querySelectorAll<HTMLElement>('[data-map]')) {
           const top = !!maps[Number(tile.dataset.map)].overhead;
-          tile.hidden = d.view!=='all' && (d.view==='top')!==top;
+          tile.hidden = d.view !== 'all' && (d.view === 'top') !== top;
         }
         return;
       }
@@ -446,6 +492,10 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         case 'next':
           select(index + (d.action === 'next' ? 1 : -1));
           get('[data-action="' + d.action + '"]').focus({ preventScroll: true });
+          break;
+        case 'duo':
+          if (paused) leave();
+          if (maps[index] === grass) open('duo');
           break;
         case 'start':
           close();
@@ -524,6 +574,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     { ...opts, capture: true },
   );
   menu();
+  if (invite) open('duo');
   window.addEventListener(
     'resize',
     () => {
@@ -535,6 +586,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
   return () => {
     abort.abort();
     inspector?.stop();
+    pair.dispose();
     game.destroy();
     bank.close();
     app.remove();

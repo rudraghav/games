@@ -7,7 +7,7 @@ import { reflectedLights } from './scenery-motion';
 import { buildScenery } from './scenery';
 import { bake } from './scenery-bake';
 import type { Arena, Body, Enemy, EnemyKind, Player, State } from './types';
-import { machinery, tilt, type View } from './world';
+import { machinery, tilt, worldResolution, type View } from './world';
 
 const dark = '#121322';
 const pearl = '#ffeccc';
@@ -98,8 +98,8 @@ function fang(c: Canvas, x: number, y: number, dx: number, dy: number, color: st
 
 // Footfall follows travel direction even when strafing or backpedalling.
 // The shoulders turn separately to keep the barrel exactly on the HUD ray.
-function stride(c: Canvas, body: Body, time: number, size: number) {
-  const speed = Math.hypot(body.vx, body.vy);
+function stride(c: Canvas, body: Body, time: number, size: number, still: boolean) {
+  const speed = still ? 0 : Math.hypot(body.vx, body.vy);
   const step = Math.sin(body.id * 2.7 + time * (6 + speed * 1.85)) * Math.min(1, speed * 0.52);
   const heading = speed > 0.1 ? Math.atan2(body.vy, body.vx) : body.angle;
   c.save();
@@ -127,8 +127,8 @@ function stride(c: Canvas, body: Body, time: number, size: number) {
   return step;
 }
 
-function hero(c: Canvas, p: Player, time: number, kick: number) {
-  const step = stride(c, p, time, 1);
+function hero(c: Canvas, p: Player, time: number, kick: number, still: boolean) {
+  const step = stride(c, p, time, 1, still);
   c.beginPath();
   c.arc(0, 0, 0.73, 0, Math.PI * 2);
   c.strokeStyle = '#101218c0';
@@ -162,7 +162,8 @@ function hero(c: Canvas, p: Player, time: number, kick: number) {
   }
   c.save();
   c.translate(0.29 - 0.1 * kick, 0);
-  c.rotate(-0.68 * Math.sin(Math.PI * Math.min(1, p.reload / reload)));
+  if (!still)
+    c.rotate(-0.68 * Math.sin(Math.PI * Math.min(1, p.reload / (p.reloadTotal || reload))));
   const length =
     family === 'Pistol'
       ? active === p.backup
@@ -243,8 +244,8 @@ function crest(c: Canvas, boss: ReturnType<typeof bossFor>, time: number, angry:
   }
 }
 
-function infected(c: Canvas, e: Enemy, time: number, map: Arena) {
-  const step = stride(c, e, time, e.radius / 0.44);
+function infected(c: Canvas, e: Enemy, time: number, map: Arena, still: boolean) {
+  const step = stride(c, e, time, e.radius / 0.44, still);
   const { kind, windup } = e;
   const [base, detail, eyes] = colours[kind];
   const costume = costumes[map.id];
@@ -291,7 +292,7 @@ export function makeFallback(canvas: HTMLCanvasElement) {
   const c = canvas.getContext('2d', { alpha: false })!;
   const animate = reflectedLights(c, Math.sqrt(1 - tilt * tilt) / tilt);
   let art: ReturnType<typeof backdrop> | undefined;
-  let quality = 1;
+  const resolution = worldResolution(true);
   let sky = dark;
   function clear() {
     if (art) {
@@ -308,20 +309,15 @@ export function makeFallback(canvas: HTMLCanvasElement) {
       sky = treatments[look].ink;
       canvas.style.filter = treatments[look].filter;
       art = backdrop(a, look);
-      quality = Math.min(devicePixelRatio || 1, 1.5);
+      resolution.reset();
     },
-    lower() {
-      quality = Math.max(0.72, quality - 0.22);
-    },
+    lower: resolution.lower,
+    raise: resolution.raise,
     draw(v: View, s: State, still: boolean) {
       if (!art || v.width <= 0 || v.height <= 0) return;
-      const ratio = Math.min(
-        quality,
-        Math.sqrt(1690000 / (v.width * v.height)),
-        4096 / Math.max(v.width, v.height),
-      );
-      const w = Math.max(1, Math.round(v.width * ratio)),
-        h = Math.max(1, Math.round(v.height * ratio));
+      const ratio = resolution.ratio(v.width, v.height, devicePixelRatio);
+      const w = Math.max(1, Math.floor(v.width * ratio)),
+        h = Math.max(1, Math.floor(v.height * ratio));
       if (canvas.width !== w) canvas.width = w;
       if (canvas.height !== h) canvas.height = h;
       const p = v.project({ x: 0, y: 0 });
@@ -341,7 +337,7 @@ export function makeFallback(canvas: HTMLCanvasElement) {
         const q = v.project(enemy);
         const margin = 2.25 * v.scale;
         if (q.x > -margin && q.y > -margin && q.x < v.width + margin && q.y < v.height + margin)
-          infected(c, enemy, time, s.map);
+          infected(c, enemy, time, s.map, still);
       }
       const player = s.player;
       const gun = (player.sidearm || !player.primary ? player.backup : player.primary).gun;
@@ -354,6 +350,7 @@ export function makeFallback(canvas: HTMLCanvasElement) {
           s.time - (player.lastShotAt ?? -Infinity),
           still || gun.id !== player.lastShotGun,
         ),
+        still,
       );
     },
     clear,

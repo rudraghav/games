@@ -25,11 +25,13 @@ export class Pixels {
   constructor(
     public w: number,
     public h: number,
+    public density = 1,
   ) {
-    this.canvas.width = w;
-    this.canvas.height = h;
+    this.canvas.width = w * density;
+    this.canvas.height = h * density;
     this.c = this.canvas.getContext('2d')!;
-    this.c.imageSmoothingEnabled = false;
+    this.c.imageSmoothingEnabled = density > 1;
+    if (density > 1) this.c.scale(density, density);
   }
   box(x: number, y: number, w: number, h: number, color: string) {
     this.c.fillStyle = color;
@@ -39,11 +41,29 @@ export class Pixels {
     this.box(x, y, 1, 1, color);
   }
   line(x: number, y: number, u: number, v: number, color: string, width = 1) {
+    if (this.density > 1) {
+      const r = width / 2;
+      this.c.beginPath();
+      this.c.moveTo(x + r, y + r);
+      this.c.lineTo(u + r, v + r);
+      this.c.lineCap = 'round';
+      this.c.lineWidth = width;
+      this.c.strokeStyle = color;
+      this.c.stroke();
+      return;
+    }
     const n = Math.max(1, Math.ceil(Math.max(Math.abs(x - u), Math.abs(y - v))));
     for (let i = 0; i <= n; i++)
       this.box(x + ((u - x) * i) / n, y + ((v - y) * i) / n, width, width, color);
   }
   oval(x: number, y: number, r: number, h: number, color: string) {
+    if (this.density > 1) {
+      this.c.beginPath();
+      this.c.ellipse(x + 0.5, y + 0.5, Math.abs(r) + 0.5, Math.abs(h) + 0.5, 0, 0, Math.PI * 2);
+      this.c.fillStyle = color;
+      this.c.fill();
+      return;
+    }
     h = round(h);
     for (let j = -h; j <= h; j++) {
       const a = round(r * Math.sqrt(1 - (j / (h + 0.175)) ** 2));
@@ -51,6 +71,14 @@ export class Pixels {
     }
   }
   ring(x: number, y: number, w: number, h: number, color: string, weight = 1) {
+    if (this.density > 1) {
+      this.c.beginPath();
+      this.c.ellipse(x + 0.5, y + 0.5, w, h, 0, 0, Math.PI * 2);
+      this.c.lineWidth = weight;
+      this.c.strokeStyle = color;
+      this.c.stroke();
+      return;
+    }
     const n = Math.ceil(Math.max(w, h) * 7);
     for (let j = 0; j < n; j++)
       this.box(
