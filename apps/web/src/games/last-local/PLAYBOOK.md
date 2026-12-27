@@ -45,7 +45,7 @@ Choose **Arcade 2D → All maps → Top-down**. The gold arcs mark your shoulder
 
 ## Open Field · Arcade 2D only
 
-Choose **Arcade 2D → All maps → Open Field**. Pick the horde size and any standard gun. Two more weapons and a pack of ammunition start near you. Shoot a gap in the ring, run through it and turn to fire behind you. Run over ammo or approach a gun and tap Take (E on desktop). Your backup pistol always has reserve ammo.
+Choose **Arcade 2D → All maps → Open Field**. Pick the horde size and any standard gun. Two more weapons and a pack of ammunition start near you. Shoot a gap in the ring, run through it and turn to fire behind you. Solo runs have no outer wall. Run over a gun or ammo to collect it by default. Your radar follows you. You can walk straight past the starting area and keep fighting. Your backup pistol always has reserve ammo.
 
 Look at the plan on pause to find drops. Every clear gives you 1.5 seconds to reposition. There are no purchases, obstacles, hazards, bosses, contracts, upgrades or extraction stops. The sections about them below apply to the other 33 maps.
 
@@ -65,7 +65,7 @@ Tap **Test fire** for a short burst at stationary targets. Switch to **Forged** 
 
 **Standard** compares a gun with your starter. **Forged** compares it with its own base model. The numbers reflect the selected horde size. Volley assumes every pellet and round connects, before perks or secondary effects. A shorter reload is better. Equip always selects the standard gun. To get its upgrade, spend 200 scrap at the forge during play and return six seconds later.
 
-Watch for a weapon above a blue ring. Its name appears when there is space clear of enemies and incoming fire. Get close to see the ammunition and tap **Take** or press **E**. Walking over a gun leaves your current weapon in hand.
+Watch for a weapon above a blue ring. Its name appears when there is space clear of enemies and incoming fire. In solo play, walking over a new gun packs it without changing what you are firing. Tap **Next** or press **X** to draw the next loaded gun. If you turn off automatic gun pickup, approach a weapon and tap **Take** or press **E** to equip it. Team games still use manual trades.
 
 ## Reload under pressure
 
@@ -75,7 +75,7 @@ Press **R** or tap the ammo counter to reload. An empty magazine starts automati
 
 With a forged primary, a successful quick reload puts a lightning mark beside its name. Your next shot adds a bonus volley for the same ammo cost. For example, Sun Lance adds three piercing shots that push enemies back. A forged shotgun adds a freezing slug in the centre of the spread. Open **Armory → Forged → Test fire** to see the first charged volley before spending scrap.
 
-If you leave a forged gun behind, look for the gold ring and twin marks. Approach it to see its upgraded name and remaining ammunition. An empty pickup keeps your pistol out. Collect ammo, then switch back with **Q** or the swap button.
+If a teammate leaves a forged gun behind, look for the gold ring and twin marks. Approach it to see its upgraded name and remaining ammunition. An empty pickup keeps your pistol out. Collect ammo, then switch back with **Q** or the swap button.
 
 Pause to locate the gold diamond and see when the next map effect starts or ends. Shoot the marked supply once per wave and move onto the drop. A dashed zone is about to activate. A solid outline means it is active.
 
@@ -151,18 +151,19 @@ The second arrives even if the first is still alive.
 
 ## Two thumbs, two jobs
 
-Use **Settings → Touch controls** or the gamepad button on pause. **Floating** places each stick under your thumb. **Low** and **High** keep the centres fixed. Try **Small** for short thumb movements or **Large** for more room to aim. Gentle aim assist starts on and manual fire is the default.
+Use **Settings → Controls & pickups** or the gamepad button on pause. **Floating** places each stick under your thumb. **Low** and **High** keep the centres fixed. Try **Small** for short thumb movements or **Large** for more room to aim. Gentle aim assist starts on and manual fire is the default.
 
-With **Auto fire** enabled, holding the left stick fires at a visible enemy in range. It uses your actual ammunition. Touch the right stick to take over, then lift both thumbs to stop. **Haptics** gives short pulses for shots, pickups, dodges, quick reloads and damage on supported browsers. Keyboard and mouse controls stay manual.
+With **Auto fire** enabled, holding the left stick fires at a visible enemy in range. It uses your actual ammunition. Touch the right stick to take over, then lift both thumbs to stop. **Haptics** gives short pulses for shots, pickups, dodges, quick reloads and damage on supported browsers. On a laptop, G toggles auto fire in play.
 
 | Action | Phone in either orientation | Keyboard and mouse |
 | --- | --- | --- |
-| Move | Drag on the left half. | WASD or arrow keys |
-| Aim and fire | Drag a little on the right to aim. Push farther to fire. Release or centre the stick to stop. | Aim with the mouse. Hold left click or Space to fire. |
+| Move | Drag on the left half. | WASD |
+| Aim and fire | Drag a little on the right to aim. Push farther to fire. Release or centre the stick to stop. | Aim with the mouse or press the arrow keys together for diagonals. Hold left click or Space to fire. |
 | Dodge | Tap Dodge, or lift and quickly press the movement stick again. | Shift or right-click, even while firing |
 | Use your local power | Tap the charged power at lower left. | F |
 | Choose an upgrade | Tap the card. | Click a card or press its number. |
-| Take a gun, buy or forge | Approach and tap the action that appears. | E |
+| Open a gate, buy, forge or take a manual pickup | Approach and tap the action that appears. | E |
+| Cycle carried guns in solo play | Tap Next. | Z or X, or turn the scroll wheel. |
 | Change to pistol or back | Tap the spare gun. | Q |
 | Reload early | Tap the ammo count. | R |
 | Pause | Tap the pause icon. | P or Esc |
@@ -268,9 +269,10 @@ boss changes phase during a windup. In single-map Swarm, Siege and straight-down
 - **Walk over supplies.** A medkit restores up to 32 health. A shield gives
   four seconds of safety. Ammo replaces about a third of your primary reserve in Classic or half in Swarm and Siege.
   Loose scrap adds 20. Supplies disappear after 19 seconds.
-- **Look before swapping.** A gun stays on the ground for 32 seconds.
-  Taking it drops your current primary, including any upgrade. You can pick
-  it back up. Gun swaps on the ground are locked during forging.
+- **Carry a selection.** Each different gun in a solo run keeps its ammunition
+  and upgrades. Use Pause → Guns and pick one to equip on Resume. Back cancels.
+  Turn automatic gun and ammo pickups off independently for manual control.
+  Team games still trade a primary on the ground. Gun swaps lock during forging.
 - **Keep shooting.** Empty magazines reload automatically. The pistol gets
   endless refills, twelve rounds at a time. If the game switches to it because
   your primary ran dry, grab ammo and switch back. Swapping cancels a reload.

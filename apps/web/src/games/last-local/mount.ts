@@ -1,4 +1,4 @@
-import { touchOptions, touchPanel } from './touch-controls';
+import { pickupHelp, touchOptions, touchPanel } from './touch-controls';
 import { cacheName } from './cache';
 import { boardRows, records, stars, bonus } from './board';
 import { eliteFor } from './elites';
@@ -19,7 +19,8 @@ import type { SimState, Mod } from './sim-model';
 import { decision } from './survival';
 import { fieldRecords } from './field-record';
 import { lobby, inviteCode, networkEnabled } from './duo-lobby';
-import { runMenu } from './run-menu';
+import { carriedGuns, navigatePack, runMenu } from './run-menu';
+import { drawPrimary, empty, gunName, owned } from './inventory';
 import { bossFor } from './bosses';
 import icons from './icons.json';
 import atlas from './atlas.json';
@@ -30,7 +31,8 @@ type HostAudio = {
   back?: () => void;
   challenge?: { seed: number; observe?: (s: SimState, now: number) => void };
 };
-type Sheet = 'duo' | 'contracts' | 'maps' | 'armory' | 'guide' | 'settings' | 'touch' | 'pause';
+type Sheet =
+  'duo' | 'contracts' | 'maps' | 'armory' | 'guide' | 'settings' | 'touch' | 'pause' | 'pack';
 type Icon = keyof typeof icons;
 const num = (n: number) => String(n).padStart(2, '0');
 const icon = (action: string, label: string, id: Icon) =>
@@ -172,6 +174,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     },
     ledger.add,
     challenge?.observe,
+    save,
   );
   let invite =
     networkEnabled() && location.hash.startsWith('#duo=') ? inviteCode(location.hash) : '';
@@ -219,7 +222,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         <button data-mode="arcade" aria-pressed="${prefs.arcade}">Arcade 2D</button>
         <button data-action="pace" title="Switch horde size" aria-label="Horde size, ${pace()}. Switch to ${prefs.siege ? 'Classic' : prefs.swarm ? 'Siege' : 'Swarm'}">${icons.Skull}${pace()}${icons.Repeat2}</button>
      </div>
-     <nav><button data-action="guide" aria-label="How to play">${icons.CircleHelp}<span>How to play</span></button>${audio()}${icon('settings', 'Visual and touch settings', 'Settings2')}</nav>
+     <nav><button data-action="guide" aria-label="How to play">${icons.CircleHelp}<span>How to play</span></button>${audio()}${icon('settings', 'Settings', 'Settings2')}</nav>
     </header>
     <div class="ll-stage">
      <div class="ll-brief">
@@ -278,7 +281,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
   }
   function settings() {
     overlay.innerHTML = `<div class="ll-panel ll-prefs">${header('Settings')}
-    <button class="ll-open-touch" data-action="touch" aria-label="Touch controls">${icons.Gamepad2}<span>Touch controls<small>${prefs.touch.autoFire ? 'Auto fire' : 'Manual fire'} · ${prefs.touch.size} sticks</small></span>${icons.ChevronRight}</button>
+    <button class="ll-open-touch" data-action="touch" aria-label="Controls &amp; pickups">${icons.Gamepad2}<span>Controls &amp; pickups<small>${prefs.touch.autoFire ? 'Auto fire' : 'Manual fire'} · ${prefs.touch.size} sticks</small></span>${icons.ChevronRight}</button>
     <h3>Visuals</h3>
     <p>Choose a look for every run or let each destination set the mood.</p>
     <div class="ll-styles">${styles.map((id) => `<button data-style="${id}" aria-pressed="${prefs.style === id}">${poster(maps[index], 'll-post', id)}<b>${id === 'auto' ? 'By map' : treatments[id].name}</b></button>`).join('')}</div>
@@ -288,6 +291,12 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     <button class="ll-start" data-action="close">Done</button></div>`;
   }
   function open(which: Sheet, problem = '') {
+    if (which === 'pack') {
+      if (!paused || sheet !== 'pause' || decision(paused)) return;
+      const menu = carriedGuns(paused);
+      if (!menu) return;
+      overlay.innerHTML = menu;
+    }
     if (!sheet) focusTarget = document.activeElement as HTMLElement | null;
     sheet = which;
     home.inert = field.inert = true;
@@ -307,10 +316,11 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     if (which === 'settings') settings();
     if (which === 'touch')
       overlay.innerHTML = touchPanel(
-        header('Touch controls'),
+        header('Controls &amp; pickups'),
         prefs.touch,
         prefs.assist,
         typeof navigator.vibrate === 'function',
+        !!paused?.partner,
       );
     if (which === 'maps') {
       const missions = maps.filter((m) => m !== grass);
@@ -335,25 +345,26 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     <button data-input="touch" aria-pressed="${matchMedia('(pointer:coarse)').matches}">Touch</button>
     <button data-input="keys" aria-pressed="${!matchMedia('(pointer:coarse)').matches}">Mouse & keys</button></div>
     <div class="ll-touch-help">
-    <p>${prefs.touch.position === 'floating' ? 'Drag anywhere on the left half to move.' : 'Push the left stick to move.'} Use the right stick to aim. Push farther and hold to fire. ${prefs.touch.autoFire ? 'With auto fire, lift both thumbs to stop.' : 'Return to the centre or lift to stop.'} Adjust the sticks and auto fire in Settings or Pause.</p>
-    <dl><dt>Dodge</dt><dd>Tap Dodge, or lift and quickly retouch the move stick</dd><dt>Pickup</dt><dd>Walk up and tap Take</dd><dt>Swap</dt><dd>Tap the spare gun</dd><dt>Reload</dt><dd>Tap the ammo counter</dd>${a === grass ? '' : '<dt>Local power</dt><dd>Tap the charged power</dd>'}<dt>Pause</dt><dd>Tap the pause icon</dd></dl></div>
+    <p>${prefs.touch.position === 'floating' ? 'Drag anywhere on the left half to move.' : 'Push the left stick to move.'} ${prefs.touch.autoFire ? 'Hold the left stick to fire at visible enemies. Use the right stick to take over. Lift both thumbs to stop.' : 'Use the right stick to aim. Push farther and hold to fire. Return to the centre or lift to stop.'} Adjust Controls &amp; pickups in Settings or Pause.</p>
+    <dl><dt>Dodge</dt><dd>Tap Dodge, or lift and quickly retouch the move stick</dd><dt>Solo loot</dt><dd>${pickupHelp(prefs.touch, true)}</dd>${a === grass ? '' : '<dt>Use</dt><dd>Tap the prompt at a gate or station</dd>'}<dt>Cycle</dt><dd>Tap Next to change guns in solo play</dd><dt>Swap</dt><dd>Tap the spare gun</dd><dt>Reload</dt><dd>Tap the ammo counter</dd>${a === grass ? '' : '<dt>Local power</dt><dd>Tap the charged power</dd>'}<dt>Pause</dt><dd>Tap the pause icon</dd></dl></div>
     <div class="ll-keys-help">
-    <p>Aim with the mouse. Hold left click or Space to keep firing. Release to stop.</p>
-    <dl><dt>Move</dt><dd>WASD or arrow keys</dd><dt>Dodge</dt><dd>Shift or right click</dd><dt>Pickup / use</dt><dd>E</dd><dt>Swap</dt><dd>Q</dd><dt>Reload</dt><dd>R</dd>${a === grass ? '' : '<dt>Local power</dt><dd>F</dd>'}<dt>Pause</dt><dd>Esc or P</dd></dl></div>
+    <p>Move with WASD. Aim with the mouse or arrow keys, including diagonals. Hold left click or Space to fire. Press G to toggle automatic fire.</p>
+    <dl><dt>Move</dt><dd>WASD</dd><dt>Dodge</dt><dd>Shift or right click</dd><dt>Solo loot</dt><dd>${pickupHelp(prefs.touch, false)}</dd>${a === grass ? '' : '<dt>Use</dt><dd>E at a gate or station</dd>'}<dt>Cycle guns</dt><dd>Z / X or scroll wheel in solo play</dd><dt>Sidearm</dt><dd>Q</dd><dt>Reload</dt><dd>R</dd>${a === grass ? '' : '<dt>Local power</dt><dd>F</dd>'}<dt>Pause</dt><dd>Esc or P</dd></dl></div>
+    <p>In solo play, automatic pickups pack new guns without changing your weapon. Pause and choose Guns to equip one on resume. Cycling skips empty guns until you find ammo.</p>
     <p>Brackets mark the first enemy in your sights. A red arc shows where a hit came from. Amber marks below you mean your magazine is almost empty.</p>
     <h3>${prefs.arcade ? 'Arcade 2D' : 'Modern 3D'} · ${pace()}</h3>
     ${a.overhead ? '<p><b>Round 1</b> · Green crawlers lunge in short bursts. <b>Round 2</b> · Sidestep a sprinter’s dashed line and watch your flanks. <b>Round 3</b> · Circle behind blue plates or use piercing rounds.</p>' : ''}
     ${
       a === grass
         ? `<h3>Open Field</h3>
-    <p>Waves close in from all sides. Run over ammunition and use Take or E to trade guns. Swap to Keepsake for unlimited reserve ammo. Pause to locate guns and ammunition.</p>
+    <p>Run in any direction in solo play. Hordes approach from beyond the screen. Pause for a map of nearby supplies. In co-op, stay in the shared arena and use Take or E to trade guns.</p>
     <p>Choose Classic for a slower start, Swarm for big groups or Siege for the largest hordes. You have 1.5 seconds between waves.</p>`
         : `
     <p>${prefs.siege ? 'Siege opens with 144 enemies. Watch for 15 attack formations and a second boss every fifth round.' : prefs.swarm ? 'Swarm sends large packs from the opening seconds. Lethal hits punch through and reloads are faster.' : 'Classic builds from smaller groups, leaving you time to learn the map.'} Change the horde size beside the edition buttons.</p><p>Keep moving and shoot behind you. Choose upgrades after rounds 2 and 4. Every fifth round you can extract. Stay on a single map to fight endlessly.</p><h3>World Tour</h3><p>Turn on World Tour to visit three destinations in 15 rounds. After each boss wave, travel with your gun, scrap and upgrades. Health and ammo refill. Shop perks and local powers change with each map.</p>
 
     ${a === yard ? '<h3>Signal Yard</h3><p>Fire through the side barricades. When the opening is clear, stand next to it for 1.2 seconds to repair it. You can shoot while repairing. Keep an eye on the south entrance.</p>' : ''}
     <h3>${icons.Zap} ${powerFor(a).name}</h3><p>Charge with ${cost(prefs.swarm)} kills. ${powerFor(a).hint} Hold one charge at a time.</p>
-    <p>Run over ammo, scrap, shields and health. Use the prompt to pick up guns. Only your backup pistol, Keepsake, has unlimited reserves.</p>
+    <p>Run over scrap, shields and health. Only your backup pistol, Keepsake, has unlimited reserves.</p>
     <h3>${icons.Hammer} The forge</h3><p>Deposit your gun for 200 scrap. Survive six seconds with your pistol, then circle back to collect <b>${guns[equipped].evo}</b>.</p>
     <h3>${icons.Crosshair} ${cacheName(a.id)}</h3>
     <p>Shoot the gold seal by the event zone, then collect the drop. It gives health first, then ammo if needed, otherwise scrap. A fresh supply arrives each round.</p>
@@ -385,8 +396,10 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       ?.focus({ preventScroll: true });
   }
   function close(playing = false) {
-    if (sheet === 'touch' && !playing && paused && !paused.over) {
+    if ((sheet === 'touch' || sheet === 'pack') && !playing && paused && !paused.over) {
+      const fromPack = sheet === 'pack';
       open('pause');
+      if (fromPack) overlay.querySelector<HTMLElement>('[data-action="pack"]')?.focus();
       return;
     }
     if (sheet === 'duo' && !playing) pair.dispose();
@@ -424,7 +437,11 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
   }
   function resume() {
     if (!paused || paused.over || decision(paused)) return;
-    close();
+    if (sheet === 'pack') {
+      const choice = overlay.querySelector<HTMLElement>('[data-packed][aria-pressed="true"]');
+      if (choice?.dataset.packed) drawPrimary(paused, choice.dataset.packed);
+    }
+    close(true);
     paused = undefined;
     game.resume();
   }
@@ -435,6 +452,8 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       if (n instanceof HTMLSelectElement) inspector?.filter();
       if (n instanceof HTMLInputElement) {
         if (n.dataset.opt === 'autoFire') prefs.touch.autoFire = n.checked;
+        if (n.dataset.opt === 'autoGuns') prefs.touch.autoGuns = n.checked;
+        if (n.dataset.opt === 'autoAmmo') prefs.touch.autoAmmo = n.checked;
         if (n.dataset.opt === 'haptics') prefs.touch.haptics = n.checked;
         if (n.dataset.opt === 'still') prefs.still = n.checked;
         if (n.dataset.opt === 'assist') prefs.assist = n.checked;
@@ -455,6 +474,19 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         return;
       }
       const d = b.dataset;
+      if (d.packed && paused && sheet === 'pack') {
+        const selected = owned(paused.player, d.packed);
+        if (!selected || empty(selected)) return;
+        overlay
+          .querySelector('[data-packed][aria-pressed="true"]')
+          ?.setAttribute('aria-pressed', 'false');
+        const prior = overlay.querySelector<HTMLElement>('[data-packed][tabindex="0"]');
+        if (prior) prior.tabIndex = -1;
+        b.tabIndex = 0;
+        b.setAttribute('aria-pressed', 'true');
+        get('[data-picked]').textContent = gunName(selected);
+        return;
+      }
       if (d.stick === 'size' || d.stick === 'position') {
         const next = touchOptions({ ...prefs.touch, [d.stick]: d.value });
         Object.assign(prefs.touch, next);
@@ -589,6 +621,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
           open('settings');
           break;
         case 'touch':
+        case 'pack':
         case 'settings':
         case 'armory':
         case 'maps':
@@ -608,7 +641,16 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         shared.back();
         return;
       }
-      if (e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (
+        sheet === 'pack' &&
+        e.target instanceof HTMLButtonElement &&
+        navigatePack(e.key, e.target)
+      ) {
+        e.preventDefault();
+        return;
+      }
+      if (e.repeat) return;
       if (sheet === 'pause' && paused && /^Digit[1-3]$/.test(e.code)) {
         const options = decision(paused);
         if (options?.kind === 'mods') {
@@ -618,6 +660,11 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
             settle(id);
           }
         }
+        return;
+      }
+      if (e.code === 'KeyP' && sheet === 'pack') {
+        e.preventDefault();
+        resume();
         return;
       }
       if ((e.key === 'Escape' || (e.code === 'KeyP' && sheet === 'pause')) && sheet) {

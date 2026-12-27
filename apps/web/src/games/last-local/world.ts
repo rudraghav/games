@@ -18,7 +18,7 @@ import { buildScenery } from './scenery';
 import { Kit } from './scenery-kit';
 import { treatments, type Treatment } from './direction';
 import type { Arena, State, Point } from './types';
-import { clamp } from './sim-geometry';
+import { clamp, fieldViewRadius } from './sim-geometry';
 
 export const tilt = 0.823;
 const lift = Math.sqrt(1 - tilt * tilt);
@@ -40,7 +40,7 @@ export class View {
   x = 20;
   y = 15;
   squash = tilt;
-  follow(p: Point, w: number, h: number, overhead = false) {
+  follow(p: Point, w: number, h: number, overhead = false, open = false) {
     this.squash = overhead ? 1 : tilt;
     const aspect = this.squash;
     this.width = w;
@@ -50,6 +50,14 @@ export class View {
       h / (13.5 * aspect),
     );
     this.scale = Math.max(this.scale, Math.min(w / 42, h / 30), h / (32 * aspect));
+    // A fixed maximum diagonal lets the same offscreen wave arrive on
+    // every display, including ultrawide monitors and rotated phones.
+    if (open) {
+      this.scale = Math.max(this.scale, Math.hypot(w, h) / (2 * fieldViewRadius));
+      this.x = p.x;
+      this.y = p.y;
+      return;
+    }
     // Make room for the HUD above the upper wall and thumbs below the lower
     // wall. The bounds are in projected units, including the character's head.
     const halfHeight = h / (2 * this.scale * aspect);

@@ -1,3 +1,4 @@
+import { localX, localY, roaming } from './sim-geometry';
 import { cacheName } from './cache';
 import { phase } from './sim-horde';
 import type { SimState } from './sim-model';
@@ -45,6 +46,9 @@ function zone(h: Hazard, time?: number) {
 export function radar(map: Arena, state?: SimState) {
   const field = map.id === 'field';
   const player = state?.player ?? map.spawn;
+  const open = state && roaming(state);
+  const relative = (point: Point) =>
+    open ? { x: localX(point.x, player.x), y: localY(point.y, player.y) } : point;
   const position = state ? 'You' : 'Start';
   const cache = state?.supplyCache;
   const sealed = cache && !cache.opened && cache.wave === state?.wave;
@@ -58,21 +62,22 @@ export function radar(map: Arena, state?: SimState) {
   return `<figure class="ll-plan">
  <svg viewBox="-1 -1 42 32" role="img" aria-label="${map.name} floor plan">
  <rect x="0" y="0" width="40" height="30" rx=".6" stroke="#9aa7bd60" stroke-width=".2" fill="#090c10"/>
+ ${open ? '<path d="M 20 0 V 30 M 0 15 H 40" stroke="#a7cebf35" stroke-width=".12"/><circle cx="20" cy="15" r="9" stroke="#a7cebf65" fill="none" stroke-dasharray=".55 .55" stroke-width=".13"/>' : ''}
  ${zones.map((h) => zone(h, state?.time)).join('')}
  ${map.blocks.map((b) => box(b, b.prop === 0 ? '#929aa5' : '#47525f')).join('')}
  ${(state?.doors ?? []).map((d) => box({ ...d, w: 1, h: 4 }, d.hp > 0 ? '#70e5be' : '#ff6344')).join('')}
  ${field || state?.gateOpen ? '' : box(map.gate, '#ad8951')}
- ${(state?.enemies ?? []).map((e) => dot(e, 0.33, '#fa8066')).join('')}
+ ${(state?.enemies ?? []).map((e) => dot(relative(e), 0.33, '#fa8066')).join('')}
  ${
    field
      ? (state?.pickups ?? [])
-         .map((item) => dot(item, 0.65, item.gun ? '#efab52' : '#6be2cc'))
+         .map((item) => dot(relative(item), 0.65, item.gun ? '#efab52' : '#6be2cc'))
          .join('')
      : dot(map.shop, 1.02, '#6be2cc') + dot(map.press, 1.02, '#efab52')
  }
  ${sealed ? `<path transform="translate(${cache.x} ${cache.y})" d="M0 -1.5 1.5 0 0 1.5 -1.5 0Z" stroke="#ffc967" stroke-width=".55" fill="#19131a"><title>${name}</title></path>` : ''}
  ${state?.partner ? `<path transform="translate(${state.partner.x} ${state.partner.y})" d="M0 -1.3 1.3 0 0 1.3 -1.3 0Z" fill="#7fffe2" stroke="#142320" stroke-width=".38"><title>Teammate</title></path>` : ''}
- ${dot(player, 0.98, '#0f1114')}${dot(player, 0.66, '#fff')}
+ ${dot(relative(player), 0.98, '#0f1114')}${dot(relative(player), 0.66, '#fff')}
  </svg>
  <figcaption><span>${position}</span><span>${field ? 'Guns' : 'Forge'}</span><span>${field ? 'Ammo' : 'Shop'}</span></figcaption>
  ${sealed ? `<div class="ll-supply-hint"><b aria-hidden="true">◇</b> Shoot the ${name.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}</div>` : ''}

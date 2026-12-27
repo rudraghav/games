@@ -1,3 +1,4 @@
+import { configureGear, nextPrimary } from './inventory';
 import { autoTarget, stickGeometry, vibration, type TouchOptions } from './touch-controls';
 import { frameBudget, motionView } from './presentation';
 import type { DuoSession } from './duo-client';
@@ -46,12 +47,13 @@ export function playfield(
   stop: (s: SimState) => void,
   mark: (id: string, mask: number) => void,
   observe?: (s: SimState, now: number) => void,
+  saveControls?: () => void,
 ) {
   root.innerHTML = `<canvas class="ll-ground"></canvas><canvas class="ll-fx"></canvas>
   <div class="ll-hud">
    <div class="ll-health"><b>${icons.Heart}<span data-hp>100</span></b><div class="ll-meter"><i></i></div><span class="ll-wallet">${icons.Coins}<span data-scrap>0</span></span><span data-perk></span></div>
    <div class="ll-round"><span data-wave></span><small data-left></small><span data-formation></span></div>
-   <div class="ll-side"><button data-action="reload" aria-label="Reload"><span data-gun></span><strong data-ammo></strong><small data-title></small></button><button data-action="swap" aria-label="Swap guns"><span data-alternate></span><span class="ll-swap-caption">${icons.Repeat2}<b data-swap-key></b></span></button><button data-action="pause" aria-label="Pause">${icons.Pause}</button></div>
+   <div class="ll-side"><button data-action="reload" aria-label="Reload"><span data-gun></span><strong data-ammo></strong><small data-title></small></button><button data-action="cycle" hidden aria-label="Cycle guns"><span data-next-gun></span><b data-pack></b></button><button data-action="swap" aria-label="Swap guns"><span data-alternate></span><span class="ll-swap-caption">${icons.Repeat2}<b data-swap-key></b></span></button><button data-action="pause" aria-label="Pause">${icons.Pause}</button></div>
   </div>
   <div class="ll-boss" hidden><b></b><div><i></i></div></div>
   <button class="ll-special" data-action="special"><span>${icons.Zap}<b></b></span><small></small></button>
@@ -66,6 +68,9 @@ export function playfield(
     cash = el('[data-scrap]'),
     weapon = el('[data-gun]'),
     swapButton = root.querySelector<HTMLButtonElement>('[data-action="swap"]')!,
+    cycleButton = el('[data-action="cycle"]'),
+    nextArt = el('[data-next-gun]'),
+    pack = el('[data-pack]'),
     alternate = el('[data-alternate]'),
     swapKey = el('[data-swap-key]'),
     reloadButton = el('[data-action="reload"]'),
@@ -90,7 +95,10 @@ export function playfield(
   const coarse = matchMedia('(pointer:coarse)');
   const view = new View(),
     fx = effects(root.querySelector<HTMLCanvasElement>('.ll-fx')!);
-  const controller = controls(root, suspend, prefs.touch);
+  const controller = controls(root, suspend, prefs.touch, (enabled) => {
+    saveControls?.();
+    alert(enabled ? 'Auto fire on' : 'Manual fire · Hold click or Space', 1.35);
+  });
   const target = autoTarget();
   const pulse = vibration();
   const buffer = pressBuffer();
@@ -107,6 +115,7 @@ export function playfield(
     carry = 0,
     gunKey = '',
     alternateKey = '',
+    cycleKey = '',
     offerKey = '',
     simple = false,
     alive = true;
@@ -232,6 +241,21 @@ export function playfield(
       weapon.innerHTML = gunArt(g.gun, g.upgraded);
     }
     show(ammo, g.ammo + ' / ' + (g === p.backup ? '∞' : g.reserve));
+    const next = !s.partner && p.stowed?.length ? nextPrimary(p) : undefined;
+    visible(cycleButton, !!next);
+    if (next) {
+      const key = next.gun.id + next.upgraded;
+      if (key !== cycleKey) {
+        cycleKey = key;
+        nextArt.innerHTML = gunArt(next.gun, next.upgraded);
+        const name = next.upgraded ? next.gun.evo : next.gun.name;
+        cycleButton.title = 'Next gun · ' + name + ' (X / wheel)';
+        cycleButton.setAttribute('aria-label', 'Cycle guns, next ' + name);
+      }
+      show(pack, (touch ? 'Next ' : 'X · ') + (1 + (p.stowed?.length ?? 0)));
+    }
+    if (reloadButton.hasAttribute('data-auto') !== prefs.touch.autoFire)
+      reloadButton.toggleAttribute('data-auto', prefs.touch.autoFire);
     const standby = g === p.backup ? p.primary : p.backup;
     const standbyId = standby ? standby.gun.id + standby.upgraded : 'none';
     const available = !!standby && (standby === p.backup || standby.ammo + standby.reserve > 0);
@@ -303,7 +327,7 @@ export function playfield(
       if (offerKey !== offerId) {
         offerKey = offerId;
         const key = touch ? '' : '<kbd>E</kbd>';
-        const gun = item?.gun;
+        const gun = offer.kind === 'gun' ? item?.gun : undefined;
         use.toggleAttribute('data-weapon', !!gun);
         if (gun) {
           const count = saved ? saved.ammo + '/' + saved.reserve : gun.mag + '/' + gun.reserve;
@@ -355,7 +379,7 @@ export function playfield(
                     : prefs.touch.autoFire
                       ? 'Hold move to auto fire'
                       : 'Drag to aim · Hold to fire'
-                  : 'WASD move · Hold click to fire · Shift dodge · E use'
+                  : prefs.touch.autoFire ? 'Auto fire · Arrows aim · G manual' : 'WASD move · Arrows aim · Click or Space fire · G auto'
                 : ''),
     );
     if (s.time >= alertUntil || noticeText) show(msg, '');
@@ -393,7 +417,8 @@ export function playfield(
         { x: width - stickRight, y: height - stickFloor },
       );
     }
-    view.follow(anchor, width, height, !!s.map.overhead);
+    if (!s.partner) configureGear(s.player, prefs.touch);
+    view.follow(anchor, width, height, !!s.map.overhead, s.map.id === 'field' && !s.partner);
   }
   function draw() {
     const drawing = active && !peerPaused;
@@ -590,6 +615,7 @@ export function playfield(
     if (
       name === 'reload' ||
       name === 'swap' ||
+      name === 'cycle' ||
       (name === 'interact' && !use.hidden) ||
       (name === 'special' && ready(s)) ||
       (name === 'dash' && s.player.dashCooldown <= pressWindow)

@@ -48,6 +48,7 @@ export type SimState = Omit<State, 'shots' | 'enemies'> & {
   siege: boolean;
   tour?: { origin: string; stage: number; elapsed: number };
   stragglerTime: number;
+  fieldTrail?: { distance: number; drops: number };
   promoted?: number;
   supplyCache?: Point & { wave: number; opened: boolean };
   special: { usedAt: number; spent: number; x: number; y: number; aim: number };

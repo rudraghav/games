@@ -1,3 +1,4 @@
+import { localX, localY, roaming } from './sim-geometry';
 import type { View } from './world';
 import type { SimState } from './sim-model';
 
@@ -12,8 +13,14 @@ export function yardRadar(c: CanvasRenderingContext2D, v: View, s: SimState) {
   c.strokeStyle = '#a9d3ca75';
   c.lineWidth = 1;
   c.strokeRect(-2.5, -2.5, 73, 56);
-  const block = (x: number, y: number, w: number, h: number) =>
+  const open = roaming(s);
+  const block = (x: number, y: number, w: number, h: number) => {
+    if (open) {
+      x = localX(x, s.player.x);
+      y = localY(y, s.player.y);
+    }
     c.fillRect((x - w / 2) * 1.7, (y - h / 2) * 1.7, w * 1.7, h * 1.7);
+  };
   c.fillStyle = '#56636b';
   for (const b of s.map.blocks) block(b.x, b.y, b.w, b.h);
   if (s.map.id !== 'field' && !s.gateOpen) {
@@ -31,7 +38,7 @@ export function yardRadar(c: CanvasRenderingContext2D, v: View, s: SimState) {
   }
   if (s.map.id === 'field') {
     for (const item of s.pickups) {
-      c.fillStyle = item.gun ? '#78ffd4' : '#e6bb5f';
+      c.fillStyle = item.gun ? '#efab52' : '#6be2cc';
       block(item.x, item.y, 1.7, 1.7);
     }
   }
@@ -45,7 +52,7 @@ export function yardRadar(c: CanvasRenderingContext2D, v: View, s: SimState) {
     c.fillRect(-2.8, -2.8, 5.6, 5.6);
     c.restore();
   }
-  c.translate(s.player.x * 1.7, s.player.y * 1.7);
+  c.translate((open ? 20 : s.player.x) * 1.7, (open ? 15 : s.player.y) * 1.7);
   c.rotate(s.player.angle);
   c.fillStyle = '#ffea9c';
   c.strokeStyle = '#07090d';

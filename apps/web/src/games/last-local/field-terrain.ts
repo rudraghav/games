@@ -1,3 +1,4 @@
+import { roaming } from './sim-geometry';
 import { Pixels } from './arcade-tiles';
 import { treatments, type Treatment } from './direction';
 import type { Arena } from './types';
@@ -11,8 +12,7 @@ const unit = 20,
 
 // Paint once, in world space. Neither camera movement nor a restart should
 // move a clump of grass, and painting must never advance the loot sequence.
-function brush() {
-  let seed = 975144;
+function brush(seed = 975144) {
   return (range: number) => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return Math.floor((seed / 4294967296) * range);
@@ -112,6 +112,11 @@ function pasture(p: Pixels, map: Arena, look: Treatment) {
   }
   c.restore();
   p.box(0, 0, p.w, p.h, treatments[look].ink + '19');
+}
+
+// Co-op still uses a finite shared enclosure.
+function perimeter(p: Pixels) {
+  const pick = brush();
   // Long grass falls into shadow just beyond the movement limit. Keep the
   // transition at the real boundary even where wind-blown tips cross it.
   for (let i = 0; i < 4; i++) {
@@ -131,9 +136,130 @@ function pasture(p: Pixels, map: Arena, look: Treatment) {
   }
 }
 
+// Wrap both axes once, at setup. The overlap uses actual grass from the
+// opposite edge, so even the broad light bands meet without a seam.
+function wrapPasture(p: Pixels) {
+  const d = p.density;
+  for (const vertical of [false, true]) {
+    const w = vertical ? p.w : pad,
+      h = vertical ? pad : p.h;
+    const overlap = new Pixels(w, h, d);
+    const c = overlap.c;
+    c.drawImage(
+      p.canvas,
+      vertical ? 0 : (p.w - w) * d,
+      vertical ? (p.h - h) * d : 0,
+      w * d,
+      h * d,
+      0,
+      0,
+      w,
+      h,
+    );
+    const fade = c.createLinearGradient(0, 0, vertical ? 0 : w, vertical ? h : 0);
+    fade.addColorStop(0, '#fff');
+    fade.addColorStop(0.07, '#fff');
+    fade.addColorStop(0.92, '#fff0');
+    c.globalCompositeOperation = 'destination-in';
+    c.fillStyle = fade;
+    c.fillRect(0, 0, w, h);
+    p.c.drawImage(overlap.canvas, 0, 0, w, h);
+    overlap.dispose();
+  }
+}
+
+// One small sheet of grasses, dried seed heads and wildflowers. A hash of
+// signed world cells varies their placement independently of the base tile.
+// No per-cell cache, canvas or random gameplay state accumulates on travel.
+const patch = 104;
+function meadowDetails() {
+  const sheet = new Pixels(4 * patch, patch, 2),
+    c = sheet.c;
+  const pick = brush(56932);
+  for (let k = 0; k < 4; k++) {
+    c.save();
+    c.translate((k + 0.5) * patch, patch / 2);
+    c.rotate((k - 2) * 0.47);
+    c.scale(1, 0.68);
+    const light = c.createRadialGradient(0, 0, 1, 0, 0, 49);
+    light.addColorStop(0, ['#8f633b82', '#20382d9b', '#83974573', '#46553a80'][k]);
+    light.addColorStop(1, '#433f2900');
+    c.fillStyle = light;
+    c.fillRect(-50, -50, 100, 100);
+    for (let i = 0; i < 55; i++) {
+      const a = pick(628) / 100,
+        r = pick(34),
+        x = Math.cos(a) * r,
+        y = Math.sin(a) * r * 0.68;
+      c.fillStyle = k === 0 ? '#af92503b' : '#253a2582';
+      c.beginPath();
+      c.ellipse(x, y, 2 + pick(8), 0.5 + pick(19) / 10, -0.25, 0, Math.PI * 2);
+      c.fill();
+      if (k === 0 && i % 4) continue;
+      const stem = 2 + pick(8),
+        tilt = pick(8) - 2;
+      for (let j = -1; j <= 1; j++) {
+        c.beginPath();
+        c.moveTo(x + j, y);
+        c.quadraticCurveTo(x + j, y - stem * 0.75, x + tilt + 2.1 * j, y - stem + Math.abs(j) * 2);
+        c.strokeStyle = j < 0 ? '#233922b0' : j === 0 ? '#b7a067ae' : '#a0ac609e';
+        c.lineWidth = j === 0 ? 1.05 : 0.75;
+        c.stroke();
+      }
+      if (i % 3 === 0 && k !== 2) {
+        c.fillStyle = ['#dec779d6', '#a8afe9d6', '', '#d7874db0'][k];
+        c.beginPath();
+        c.ellipse(x + tilt, y - stem, 1.7, 1, -0.5, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+    c.restore();
+  }
+  return sheet;
+}
+
+function meadow(c: CanvasRenderingContext2D, v: View, base: Pixels, sheet: Pixels) {
+  const w = base.w - pad,
+    h = base.h - pad;
+  const left = v.x * unit - (v.width * unit) / (2 * v.scale);
+  const top = v.y * unit - (v.height * unit) / (2 * v.scale);
+  const bottom = 2 * v.y * unit - top,
+    right = 2 * v.x * unit - left;
+  // The extra two texels cover fractional canvas edges. Only the two
+  // immediately adjacent rows and columns can intersect this viewport.
+  for (let y = Math.floor(top / h) * h; y < bottom; y += h) {
+    for (let x = Math.floor(left / w) * w; x < right; x += w) {
+      c.drawImage(
+        base.canvas,
+        0,
+        0,
+        (w + 1) * base.density,
+        (h + 1) * base.density,
+        x,
+        y,
+        w + 1,
+        h + 1,
+      );
+    }
+  }
+  const cell = 7 * unit;
+  for (let iy = Math.floor((top - patch / 2) / cell); iy * cell < bottom + patch / 2; iy++) {
+    for (let ix = Math.floor((left - patch / 2) / cell); ix * cell < right + patch / 2; ix++) {
+      let n = Math.imul(ix, 73856093) ^ Math.imul(iy, 19349663);
+      n = Math.imul(n ^ (n >>> 15), 0x85ebca6b);
+      n ^= n >>> 16;
+      if (n & 1) continue;
+      const x = ix * cell + ((n >>> 9) & 127) - patch / 2;
+      const y = iy * cell + ((n >>> 17) & 127) - patch / 2;
+      const size = patch * sheet.density;
+      c.drawImage(sheet.canvas, ((n >>> 5) & 3) * size, 0, size, size, x, y, patch, patch);
+    }
+  }
+}
+
 export function fieldTerrain(map: Arena, look: Treatment) {
   const base = new Pixels(width + pad * 2, height + pad * 2, 2);
-  pasture(base, map, look);
+  let open: boolean | undefined, details: Pixels | undefined;
   // Short-lived flattened blades trace the actual path of the boots.
   // The fixed buffer is visual only. Nothing affects terrain or navigation.
   const prints = Array.from({ length: 12 }, () => ({ x: 0, y: 0, angle: 0, born: -10 }));
@@ -142,14 +268,23 @@ export function fieldTerrain(map: Arena, look: Treatment) {
     lastY = map.spawn.y;
   return {
     draw(c: CanvasRenderingContext2D, view: View, s: SimState, still: boolean) {
+      if (open !== roaming(s)) {
+        open = roaming(s);
+        pasture(base, map, look);
+        if (open) {
+          wrapPasture(base);
+          details ??= meadowDetails();
+        } else perimeter(base);
+      }
       const origin = view.project({ x: 0, y: 0 });
       c.save();
       const margin = (view.scale * pad) / unit;
       if (
-        origin.x > margin ||
-        origin.y > margin ||
-        origin.x + 40 * view.scale + margin < view.width ||
-        origin.y + 30 * view.scale + margin < view.height
+        !open &&
+        (origin.x > margin ||
+          origin.y > margin ||
+          origin.x + 40 * view.scale + margin < view.width ||
+          origin.y + 30 * view.scale + margin < view.height)
       ) {
         c.fillStyle = '#142324';
         c.fillRect(0, 0, view.width, view.height);
@@ -157,7 +292,8 @@ export function fieldTerrain(map: Arena, look: Treatment) {
       c.imageSmoothingEnabled = true;
       c.translate(origin.x, origin.y);
       c.scale(view.scale / unit, view.scale / unit);
-      c.drawImage(base.canvas, -pad, -pad, base.w, base.h);
+      if (open && details) meadow(c, view, base, details);
+      else c.drawImage(base.canvas, -pad, -pad, base.w, base.h);
       const a = s.player;
       if (!still && Math.hypot(lastX - a.x, lastY - a.y) > 0.72) {
         const mark = prints[next];
@@ -191,6 +327,7 @@ export function fieldTerrain(map: Arena, look: Treatment) {
     },
     dispose() {
       base.dispose();
+      details?.dispose();
     },
   };
 }

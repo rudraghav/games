@@ -997,7 +997,7 @@ export const yard: Arena = {
 // opt out. Keep the unused coordinates outside the playable 40 × 30 area.
 export const grass: Arena = {
   id: 'field', overhead: true, name: 'Open Field', location: 'Deccan Plateau, India',
-  description: 'Endless waves on open grass. Run over ammo and take guns from the ground.',
+  description: 'Roam endless grassland solo. Collect guns and ammo as hordes close in from all sides.',
   accent: '#e3c379', floor: '#4c5c43', trim: '#758159',
   spawn: at(20, 15), portals: [at(20, 1), at(39, 15), at(20, 29), at(1, 15)],
   blocks: [], hazards: [], press: at(-100, -100), shop: at(-100, -100), gate: box(-100, -100, 0, 0),

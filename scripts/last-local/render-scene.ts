@@ -94,7 +94,7 @@ function frame(t: number) {
   const a = performance.now();
   run();
   const vis = pose(s, 0.008, false);
-  v.follow(vis.player, innerWidth, innerHeight, !!map.overhead);
+  v.follow(vis.player, innerWidth, innerHeight, !!map.overhead, map.id === 'field');
   const b = performance.now();
   calls = gradients = paints = 0;
   world.draw(v, vis, false);

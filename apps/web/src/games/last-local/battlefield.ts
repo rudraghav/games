@@ -1,3 +1,4 @@
+import { roaming } from './sim-geometry';
 import type { SimState } from './sim-model';
 import type { Cue, Point } from './types';
 import type { View } from './world';
@@ -32,7 +33,7 @@ export function battlefield() {
     if (magazine && !['Rifle', 'SMG', 'LMG', 'Pistol', 'Marksman'].includes(gun.family)) return;
     const x = f.x - (magazine ? 0.54 * Math.sin(p.angle) : 0);
     const y = f.y + (magazine ? 0.54 * Math.cos(p.angle) : 0);
-    if (x < 0 || x > 40 || y < 0 || y > 30) return;
+    if (!roaming(s) && (x < 0 || x > 40 || y < 0 || y > 30)) return;
     const kind = magazine ? 'magazine' : f.type === 'hit' ? 'scar' : 'burn';
     const last = tracks[(next + 95) % 96];
     if (last && kind === last.kind && Math.abs(last.x - x) + Math.abs(last.y - y) < 0.24) return;

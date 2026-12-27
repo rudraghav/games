@@ -4,6 +4,17 @@
 
 All 80 standard guns are available from the start. Pick **All** or **Solo** in Games, search for **shooter**, or open the arcade cabinet in a Lounge. V14 progression remains a proposal.
 
+## V21 · Local playtest
+
+- **Laptop.** Strafe with WASD. Aim with the mouse or combine arrow keys for eight directions. Hold left click or Space for manual fire. Press G to toggle automatic fire. Manual aim takes priority.
+- **Inventory.** In solo runs, walk over new guns to carry them. Use Z/X or the wheel to cycle loaded weapons, Q for the pistol and Pause → Guns for direct selection. Each primary remembers its magazine, reserve and forge state. Auto guns and ammo can be turned off separately under Controls & pickups. E handles explicit actions, including any pickup you switch to manual.
+- **Open Field.** The camera and the radar travel with you. Packs close in from beyond the screen in all eight sectors. Enemies left far behind rejoin the attack off-screen with their remaining health. Ammo and different weapon families travel with the moving play area. No stage unlocks or barriers. Existing team sessions keep their shared bounds and floor trades.
+- **Modern 3D.** Destination palettes, headgear, proportions and movement distinguish enemies within each role. Five lighting treatments and contact shading help place them against the ground. The batch count stays independent of the number of outfits.
+
+### Design notes
+
+[Game Maker’s Toolkit](https://www.youtube.com/watch?v=216_5nu4aVQ) links feedback to the action the player took. Use the actual magazine count, visible reserve and the switch preview when testing fire and pickup timing. [Out of Sight, Not Out of Bounds](https://last-minute-push.itch.io/survival-unleashed/devlog/1723683/out-of-sight-not-out-of-bounds) describes the corner-spawn problem. Test the diagonal of the widest allowed view as well as portrait. [Three.js instancing](https://threejs.org/docs/pages/InstancedMesh.html) informs the crowd renderer. Vary silhouette and colour in shared batches. Check both a lone enemy and a full wave.
+
 ## V20 combat
 
 - **Aim.** Brackets mark the first body along the centre line. Spread, movement and cover still matter. A shotgun gets a wider sight, laser pulses end at cover and a touch hit stays at the point of impact when the player turns.
@@ -15,7 +26,7 @@ All 80 standard guns are available from the start. Pick **All** or **Solo** in G
 ## V16–V19
 
 - **V16 · Combat.** Foot placement follows distance travelled. Defeated enemies fall along the impact direction and stop at cover. Reduced motion suppresses the falls. When you swap weapons, an earlier projectile still sounds like the gun that fired it.
-- **V17 · Touch.** Open **Settings → Touch controls** or use the gamepad icon in Pause. Choose Small, Medium or Large sticks. Floating sticks follow your thumbs. Low and High use fixed centres. Manual fire is the default. Gentle aim assist, auto fire and vibration are separate choices. Haptics appear on supported browsers.
+- **V17 · Touch.** Open **Settings → Controls & pickups** or use the gamepad icon in Pause. Choose Small, Medium or Large sticks. Floating sticks follow your thumbs. Low and High use fixed centres. Manual fire is the default. Gentle aim assist, auto fire and vibration are separate choices. Haptics appear on supported browsers.
 - **V18 · Single-map survival.** Outside Open Field, some runners anticipate movement in the aisles, circle wide near mortar teams or attack from both sides after a rally. The first promoted walker in rounds 3, 8, 13 and every fifth round thereafter becomes a crowned champion. Each of the five bosses has an extra second-phase volley. World Tour keeps its existing attack sequences. A successful quick reload on a forged weapon primes a family-specific bonus shot on either route.
 - **V19 · Lounge arcade.** Open **Arcade** in a connected Lounge or private house party. Choose **Play solo or with a bot** for the regular map selector. Use **Walk to the cabinet** to move your avatar there. The cabinet keeps the Lounge session open. The back arrow on the loadout screen returns to the Lounge.
 
@@ -37,7 +48,7 @@ Both editions use the same weapon art on the ground and in the armory. The close
 
 Both editions share 28 maps, upgrades, extraction and controls. Arcade also has **Signal Yard**, an original workshop in Mumbai. Its separate top-down camera projects both axes equally. The player can strafe while shooting through either side barricade. Stand beside a clear opening for 1.2 seconds to repair it, or use Trip coil to restore intact boards and repel the pack. The north gate is a shortcut for both sides. The horde enters through the sides and the open south entrance even before the gate opens.
 
-**Open Field** is the second overhead Arcade-only map. It is an endless grassland survival run, with a choice of all three horde sizes. The player can walk and shoot anywhere inside the perimeter. Only standard guns and ammo drop. The pause plan shows their positions. Each round starts 1.5 seconds after a clear. There are no hazards, bosses, stations, upgrades, contracts, powers or tour stops. The economy, boss and tour rules below apply only to the other 33 destinations. Only completed solo runs update the local kill record for each pace. A low-ammo indicator points to a refill once the primary is down to its final rounds.
+**Open Field** is the second overhead Arcade-only map. It is an endless grassland survival run, with a choice of all three horde sizes. Solo movement continues in any direction. Team practice keeps the original perimeter. Only standard guns and ammo drop. The pause plan shows their positions. Each round starts 1.5 seconds after a clear. There are no hazards, bosses, stations, upgrades, contracts, powers or tour stops. The economy, boss and tour rules below apply only to the other 33 destinations. Only completed solo runs update the local kill record for each pace. A low-ammo indicator points to a refill once the primary is down to its final rounds.
 
 **Top-down** in the Arcade map picker lists six arenas. Ward Nine has alternating medical pads, Fort Kestrel has staggered shell impacts, Red Harvest has burning crop strips, and Black Hollow has a monochrome graveyard and moving mist. The four additions have individual layouts, caches, powers, three contracts each and separate soundscapes. Full routes are in the [atlas](../apps/web/src/games/last-local/MAPS.md).
 

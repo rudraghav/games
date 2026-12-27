@@ -1,4 +1,4 @@
-import { clear } from './sim-geometry';
+import { roaming, clear } from './sim-geometry';
 import type { Mob, SimState } from './sim-model';
 
 export const MAX_CROWD = 160;
@@ -36,6 +36,6 @@ export function flankAngle(s: SimState, e: Mob, distance: number) {
   const angle = e.angle + e.flank * 0.56 * Math.min(1, (distance - 3) / 3);
   const x = e.x + 1.5 * Math.cos(angle);
   const y = e.y + 1.5 * Math.sin(angle);
-  if (x < 0.42 || y < 0.42 || x > 39.58 || y > 29.58) return e.angle;
+  if (!roaming(s) && (x < 0.42 || y < 0.42 || x > 39.58 || y > 29.58)) return e.angle;
   return clear(e, { x, y }, s.nav.walls, 0.42) ? angle : e.angle;
 }

@@ -36,10 +36,14 @@ describe('Open Field public projection', () => {
         delay: 0,
       });
     }
+    // The 4:3 projection now follows solo movement. One walker at the
+    // far corner proves both 10-bit axes still reach 1023 on the wire.
+    Object.assign(s.enemies[0], { x: 80, y: 60, kind: 'walker', strain: undefined });
     const frame = projectRun(s);
+    expect(frame.pack.slice(0, 4)).toBe('D___');
     expect(frame).toMatchObject({
-      x: 1023,
-      y: 1023,
+      x: 512,
+      y: 512,
       aim: 224,
       firing: true,
       wave: 9999,

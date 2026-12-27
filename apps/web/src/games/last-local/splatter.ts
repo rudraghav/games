@@ -1,5 +1,5 @@
 import { battlefield } from './battlefield';
-import { crossing, move } from './sim-geometry';
+import { roaming, crossing, move } from './sim-geometry';
 import type { SimState } from './sim-model';
 import type { Cue, Point } from './types';
 import type { View } from './world';
@@ -284,7 +284,7 @@ export function splatter() {
             ? 0.61
             : 0.44;
       landing = { x: p.x, y: p.y };
-      move(landing, reach * Math.cos(angle), reach * Math.sin(angle), s.nav.walls);
+      move(landing, reach * Math.cos(angle), reach * Math.sin(angle), s.nav.walls, roaming(s));
     }
     if (marks.length >= (s.map.overhead ? 125 : 72)) marks.shift();
     marks.push({
@@ -406,11 +406,13 @@ export function splatter() {
     if (still && !floor) return;
     c.save();
     if (floor) {
-      const start = v.project({ x: 0, y: 0 }),
-        end = v.project({ x: 40, y: 30 });
-      c.beginPath();
-      c.rect(start.x, start.y, end.x - start.x, end.y - start.y);
-      c.clip();
+      if (!roaming(s)) {
+        const start = v.project({ x: 0, y: 0 }),
+          end = v.project({ x: 40, y: 30 });
+        c.beginPath();
+        c.rect(start.x, start.y, end.x - start.x, end.y - start.y);
+        c.clip();
+      }
       damage.draw(c, v, s, still);
       ground(c, v, s, still, arcade, blood);
     }

@@ -1,3 +1,4 @@
+import { fieldViewRadius, roaming } from './sim-geometry';
 import { cue, random, type Mob, type SimState } from './sim-model';
 import { drop } from './sim-market';
 import type { EnemyKind, Point } from './types';
@@ -10,10 +11,82 @@ export function fieldKind(s: SimState): EnemyKind {
   return n < Math.min(0.35, (s.siege ? 0.16 : 0.08) + 0.025 * s.wave) ? 'runner' : 'walker';
 }
 
+// A viewport-independent ring keeps seeded challenges identical on any
+// screen. Even the largest permitted camera leaves two units of clearance.
+// Following ranks spill through staggered gaps instead of tracing a circle.
+const arrival = fieldViewRadius + 2;
+const tau = Math.PI * 2;
+const turn = Math.PI * (3 - Math.sqrt(5));
+function arrivalPoint(s: SimState, a: number, radius: number) {
+  return { x: s.player.x + Math.cos(a) * radius, y: s.player.y + Math.sin(a) * radius };
+}
+function enter(s: SimState, count: number, place: (s: SimState, q: Point) => void) {
+  const start = random(s) * tau;
+  for (let i = 0; i < count; i++) {
+    // Eight directions, with a slight drift between groups of eight.
+    // Changing the order by three sectors spaces even a Classic opening.
+    const angle = start + (i * 3 * tau) / 8 + Math.floor(i / 8) * turn + (random(s) - 0.5) * 0.54;
+    for (let tries = 0; tries < 12; tries++) {
+      const q = arrivalPoint(s, angle + tries * turn, arrival + random(s) * 5 + tries * 0.33);
+      if (s.enemies.some((e) => (q.x - e.x) ** 2 + (q.y - e.y) ** 2 < 1)) continue;
+      place(s, q);
+      break;
+    }
+  }
+}
+
+// A long sprint must not strand the wave behind the player. Bring a
+// pursuer back from beyond the camera, still wounded and still part
+// of the same wave. No new IDs, loot, free kills or difficulty changes.
+export function returnPursuer(s: SimState, e: Mob) {
+  const p = s.player;
+  const moving = p.vx || p.vy;
+  const direction = moving ? Math.atan2(p.vy, p.vx) : random(s) * tau;
+  const span = s.remaining < 4 ? 0.35 : 2.8;
+  const a = direction + (random(s) - 0.5) * span;
+  const q = arrivalPoint(s, a, arrival + random(s) * 4);
+  e.x = q.x;
+  e.y = q.y;
+  e.angle = a + Math.PI;
+  e.impulseX = e.impulseY = e.vx = e.vy = 0;
+}
+
+// Travelling players run across loose supplies without having to loop
+// back over old kills. Seeded cadence follows distance, never frame rate.
+// Only spawn over the horizon and keep the same per-kind floor budgets.
+export function fieldSupplies(s: SimState, dt: number) {
+  const p = s.player;
+  if (!p.vx && !p.vy) return;
+  const trail = (s.fieldTrail ??= { distance: 7, drops: 0 });
+  trail.distance += Math.hypot(p.vx, p.vy) * dt;
+  if (trail.distance < 8) return;
+  trail.distance -= 8;
+  // Ammo every 16 units. Three early guns give a runner choices in
+  // the first 20 seconds. After that, spread the next one out every
+  // 80 units so kill drops matter and the pack stays quick to cycle.
+  const beat = trail.drops++;
+  const kind = beat % 2 ? 'gun' : 'ammo';
+  const spacing = beat < 9 ? 4 : 10;
+  if (kind === 'gun' && (beat - 9) % spacing !== 0) return;
+  let kept = 0,
+    count = 0;
+  for (const item of s.pickups) {
+    if ((item.x - p.x) ** 2 + (item.y - p.y) ** 2 > 31 ** 2 && !s.gunBag[item.id]) continue;
+    s.pickups[kept++] = item;
+    if (item.kind === kind) count++;
+  }
+  s.pickups.length = kept;
+  if (count >= (kind === 'ammo' ? 8 : 6)) return;
+  const angle = Math.atan2(p.vy, p.vx) + (random(s) - 0.5) * 0.105;
+  const q = arrivalPoint(s, angle, arrival + random(s) * 1.75);
+  if (!s.pickups.some((item) => (q.x - item.x) ** 2 + (q.y - item.y) ** 2 < 3)) drop(s, q, kind);
+}
+
 // Open with loose groups separated by three escape lanes. Offset the
 // next line of attackers slightly, keeping a gap all the way through.
 // The rings extend far enough to fit a full wave even at a corner.
 export function fieldOpening(s: SimState, count: number, place: (s: SimState, q: Point) => void) {
+  if (roaming(s)) return enter(s, count, place);
   const center = !s.player.hp && s.partner ? s.partner : s.player;
   const second = center === s.player ? s.partner : s.player;
   const start = random(s) * Math.PI * 2;
@@ -47,6 +120,11 @@ export function fieldReinforcements(
 ) {
   const batch = s.siege ? 8 : s.swarm ? 5 : 1;
   let count = Math.min(batch, s.toSpawn, cap - s.enemies.length);
+  s.untilSpawn = Math.max(0.34, 0.65 - 0.03 * s.wave);
+  if (roaming(s)) {
+    if (count > 0) enter(s, count, place);
+    return;
+  }
   for (let i = 0; count > 0 && i < batch * 6; i++) {
     const side = s.portal++ % 4;
     const x = side % 2 ? (side === 1 ? 39.3 : 0.7) : 0.7 + random(s) * 38.6;
@@ -57,7 +135,6 @@ export function fieldReinforcements(
     place(s, { x, y });
     count--;
   }
-  s.untilSpawn = Math.max(0.34, 0.65 - 0.03 * s.wave);
 }
 
 export function fieldLoot(s: SimState, at: Mob) {

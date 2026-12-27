@@ -6,7 +6,7 @@ The 28 shared maps and five overhead destinations use the same movement, gun and
 
 ## Open Field · Deccan Plateau
 
-Open Field is a separate overhead Arcade map. Its entire 40 × 30 area is open. The clumps of grass and patches of dry soil in `field-terrain.ts` are purely visual. The shaded grass marks the perimeter. Only guns and ammunition appear. The pause map shows the remaining enemies and pickups. The arena has no stations, collision walls, ambient damage or upgrade choices. The authoring rules for landmarks, stations and hazards below apply only to the other maps.
+Open Field is a separate overhead Arcade map. Solo players can travel in any direction. Fresh packs approach from outside the camera. Grass tufts and patches of dry soil in `field-terrain.ts` are purely visual. Team runs stay on the shared 40 × 30 pitch. Only guns and ammunition appear. The pause map shows the remaining enemies and pickups. The arena has no stations, collision walls, ambient damage or upgrade choices. The authoring rules for landmarks, stations and hazards below apply only to the other maps.
 
 ## Signal Yard · Mumbai
 

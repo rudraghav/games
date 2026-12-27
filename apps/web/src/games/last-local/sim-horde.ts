@@ -1,7 +1,14 @@
-import { fieldOpening, fieldReinforcements, fieldKind, fieldLoot } from './field';
+import {
+  fieldOpening,
+  fieldReinforcements,
+  fieldKind,
+  fieldLoot,
+  fieldSupplies,
+  returnPursuer,
+} from './field';
 import { holdDoor, updateDoors, yardRanks } from './yard';
 import { formation, siegeKind, siegeSize, siegeRanks } from './siege';
-import { clamp, clear, distance, inside, move, pointNav, steer } from './sim-geometry';
+import { roaming, clamp, clear, distance, inside, move, pointNav, steer } from './sim-geometry';
 import { cue, hurt, random, type Mob, type SimState } from './sim-model';
 import { elites, holdForElite, promote } from './elites';
 import { assignWing, cutOff } from './pincer';
@@ -215,7 +222,7 @@ export function startWave(s: SimState) {
 
 function push(s: SimState, p: Point, h: Hazard, dt: number) {
   const a = Math.atan2(p.y - h.y, p.x - h.x);
-  move(p, Math.cos(a) * dt * 4, Math.sin(a) * dt * 4, s.nav.walls);
+  move(p, Math.cos(a) * dt * 4, Math.sin(a) * dt * 4, s.nav.walls, roaming(s));
 }
 
 export function environment(s: SimState, dt: number) {
@@ -320,7 +327,12 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
   }
   if (e.hp <= 0) return;
   if (e.kind === 'boss') checkBossPhase(s, e);
-  const d = distance(e, p);
+  let d = distance(e, p);
+  const open = roaming(s);
+  if (open && d > 30 && !committed && !e.frozen && !e.burn) {
+    returnPursuer(s, e);
+    d = distance(e, p);
+  }
   const ready = e.kind === 'spitter' || e.kind === 'charger' || e.kind === 'boss';
   if (e.strain === 'sprinter' && (blinded || e.frozen > 0)) e.charge = e.windup = 0;
   const charging = e.charge > 0;
@@ -356,6 +368,12 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
       speed = Math.max(speed, 4.8);
     e.angle = Math.atan2(target.y - e.y, target.x - e.x);
     if (target === goal && (goal === p ? d : distance(e, goal)) < 0.55 + e.radius * 0.5) speed = 0;
+    // Approach swiftly from the far ring, then ease into normal gait.
+    // A fleeing player can still outpace pursuers and make a clean break.
+    if (open && d > 8 && (e.x - p.x) * p.vx + (e.y - p.y) * p.vy > -2 * d) {
+      const t = Math.min(1, (d - 8) / 12);
+      speed += t * t * (3 - 2 * t) * (7.5 + (e.id % 7) * 0.95);
+    }
     if (e.strain === 'crawler') speed *= 1.03 + 0.8 * Math.sin(7.4 * s.time + e.id);
     if (target === p && !blinded) {
       if (e.wing) e.angle = cutOff(s, e, d);
@@ -393,7 +411,7 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
   const mass = committed ? 0 : e.kind === 'boss' ? 0.22 : e.kind === 'brute' ? 0.5 : 1;
   const dx = (Math.cos(e.angle) * speed + mass * e.impulseX) * dt;
   const dy = (Math.sin(e.angle) * speed + mass * e.impulseY) * dt;
-  move(e, dx, dy, s.nav.walls);
+  move(e, dx, dy, s.nav.walls, roaming(s));
   if (s.doors) holdDoor(s.doors, e, ox);
   // End a rush on impact instead of sliding along cover outside the warning lane.
   if (charging && (Math.abs(e.x - ox - dx) > 1e-6 || Math.abs(e.y - oy - dy) > 1e-6)) e.charge = 0;
@@ -410,7 +428,7 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
     if (committed) return;
     const nudge = Math.min(0.1, reach - d2);
     const a = Math.atan2(e.y - p.y, e.x - p.x);
-    move(e, Math.cos(a) * nudge, Math.sin(a) * nudge, s.nav.walls);
+    move(e, Math.cos(a) * nudge, Math.sin(a) * nudge, s.nav.walls, roaming(s));
   }
 }
 
@@ -422,6 +440,7 @@ export function horde(s: SimState, dt: number) {
   s.stragglerTime = s.swarm && s.remaining === 1 ? s.stragglerTime + dt : 0;
   s.untilSpawn -= dt;
   const limit = crowdLimit(s);
+  if (roaming(s)) fieldSupplies(s, dt);
   if (s.map.id === 'field') {
     if (s.toSpawn && s.untilSpawn <= 0) fieldReinforcements(s, limit, addOne);
   } else if (
@@ -484,23 +503,30 @@ function separate(s: SimState, e: Mob, b: Mob, dt: number) {
   const force = clamp((r - d) * dt * 13, 0, 0.11);
   const x = d > 1e-6 ? dx / d : 1,
     y = d > 1e-6 ? dy / d : 0;
-  if (!committedRush(e)) move(e, force * x, force * y, s.nav.walls);
-  if (!committedRush(b)) move(b, -force * x, -force * y, s.nav.walls);
+  if (!committedRush(e)) move(e, force * x, force * y, s.nav.walls, roaming(s));
+  if (!committedRush(b)) move(b, -force * x, -force * y, s.nav.walls, roaming(s));
 }
 
 // Two-unit cells are wider than a pair of bosses. Query just nine cells,
 // linking indices in reusable buffers without shuffling simulation order.
-const columns = 22;
 function separateCrowd(s: SimState, dt: number) {
+  // A sliding 64×64 window covers the incoming ring and all pursuers.
+  // Clamp the *cell*, never the body. Extreme knockback goes into the
+  // outermost cell and still passes the exact pair distance check.
+  const open = roaming(s);
+  const columns = open ? 34 : 22;
+  const rows = open ? 34 : 17;
   const { heads, next } = (s.crowd ??= {
-    heads: new Int16Array(columns * 17),
+    heads: new Int16Array(columns * rows),
     next: new Int16Array(MAX_CROWD),
   });
   heads.fill(-1);
   for (let i = 0; i < s.enemies.length; i++) {
     const e = s.enemies[i];
     if (e.hp <= 0) continue;
-    const index = 1 + Math.floor(e.x / 2) + columns * (1 + Math.floor(e.y / 2));
+    const col = open ? clamp(16 + Math.floor((e.x - s.player.x) / 2), 0, 31) : Math.floor(e.x / 2);
+    const row = open ? clamp(16 + Math.floor((e.y - s.player.y) / 2), 0, 31) : Math.floor(e.y / 2);
+    const index = 1 + col + columns * (1 + row);
     for (let y = index - columns; y <= index + columns; y += columns)
       for (let x = y - 1; x <= y + 1; x++)
         for (let j = heads[x]; j >= 0; j = next[j]) separate(s, e, s.enemies[j], dt);

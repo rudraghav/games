@@ -43,6 +43,13 @@ export function resolveChoice(s: SimState, choice: Mod | 'continue' | 'leave') {
   p.hp = p.maxHp = 100 + (s.run.mods.includes('armor') ? 35 : 0);
   p.scrap = s.player.scrap;
   p.dashPeriod = s.player.dashPeriod;
+  // Collected primaries stay with the operator, including any forged slots.
+  // Only the selected gun receives the regular travel refill.
+  if (s.player.stowed) {
+    p.stowed = s.player.stowed;
+    p.autoGuns = s.player.autoGuns;
+    p.autoAmmo = s.player.autoAmmo;
+  }
   // Boss clearance completes an outstanding, paid forge order.
   if (s.forging) arrived.run.forged++;
   p.primary!.upgraded = slot.upgraded || !!s.forging;

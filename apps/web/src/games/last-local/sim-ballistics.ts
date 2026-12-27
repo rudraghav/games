@@ -3,7 +3,7 @@ import { shotPower, triggerRate, reloadSeconds } from './weapon-stats';
 import { hitCache } from './cache';
 import type { Body, Effect, Input, Point } from './types';
 import { elites } from './elites';
-import { clamp, clear, crossing, distance } from './sim-geometry';
+import { roaming, clamp, clear, crossing, distance } from './sim-geometry';
 import { cue, held, hurt, perk, random } from './sim-model';
 import type { Bullet, Mob, SimState } from './sim-model';
 
@@ -328,11 +328,11 @@ function travel(s: SimState, b: Bullet, dt: number) {
       const edge = crossing(b, dx, dy, w);
       if (Math.abs(edge) < Math.abs(wall)) wall = edge;
     }
-    if (b.x + dx < 0 || b.x + dx > 40) {
+    if (!roaming(s) && (b.x + dx < 0 || b.x + dx > 40)) {
       const t = ((dx > 0 ? 40 : 0) - b.x) / dx;
       if (t < Math.abs(wall)) wall = t;
     }
-    if (b.y + dy < 0 || b.y + dy > 30) {
+    if (!roaming(s) && (b.y + dy < 0 || b.y + dy > 30)) {
       const t = ((dy > 0 ? 30 : 0) - b.y) / dy;
       if (t < Math.abs(wall)) wall = -t;
     }

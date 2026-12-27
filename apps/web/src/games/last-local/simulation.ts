@@ -1,11 +1,12 @@
 import { holdDoor } from './yard';
+import { cyclePrimary } from './inventory';
 import { setupCache } from './cache';
 // Deterministic offline practice. No network, profile, persistent result or reward.
 import type { Arena, Gun, Input, Player } from './types';
 import { dodge, aim, record } from './survival';
 import { unleash } from './special';
 import { pistol } from './weapons';
-import { buildNav, move } from './sim-geometry';
+import { roaming, buildNav, move } from './sim-geometry';
 import { cue, loadGun, perk, type SimState } from './sim-model';
 import { interact, supplies, updateMarket } from './sim-market';
 import { environment, harvest, horde, startWave } from './sim-horde';
@@ -121,6 +122,7 @@ export function tickPlayer(s: SimState, input: Input, dt: number, pickupTime = d
   p.invulnerable = Math.max(0, p.invulnerable - dt);
   const sprint = dodge(s, input, dt);
   if (input.interact) interact(s);
+  else if (input.cycle && !input.swap) cyclePrimary(s, input.cycle);
   const { pace, haste } = environment(s, dt);
   if (p.hp > 0) {
     const scale =
@@ -128,8 +130,14 @@ export function tickPlayer(s: SimState, input: Input, dt: number, pickupTime = d
     const ox = p.x,
       oy = p.y;
     if (sprint > 0)
-      move(p, Math.cos(p.dashAngle) * sprint, Math.sin(p.dashAngle) * sprint, s.nav.walls);
-    else move(p, input.mx * scale * dt, input.my * scale * dt, s.nav.walls);
+      move(
+        p,
+        Math.cos(p.dashAngle) * sprint,
+        Math.sin(p.dashAngle) * sprint,
+        s.nav.walls,
+        roaming(s),
+      );
+    else move(p, input.mx * scale * dt, input.my * scale * dt, s.nav.walls, roaming(s));
     if (s.doors) holdDoor(s.doors, p, ox);
     p.vx = (p.x - ox) / dt;
     p.vy = (p.y - oy) / dt;
@@ -178,6 +186,7 @@ export function step(s: SimState, input: Input, dt: number): void {
 export function heldInput(input: Input) {
   return {
     ...input,
+    cycle: undefined,
     interact: false,
     swap: false,
     reload: false,

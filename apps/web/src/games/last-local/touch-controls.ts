@@ -6,6 +6,8 @@ export type TouchOptions = {
   size: 'small' | 'medium' | 'large';
   position: 'floating' | 'low' | 'high';
   autoFire: boolean;
+  autoGuns?: boolean;
+  autoAmmo?: boolean;
   haptics: boolean;
 };
 
@@ -15,6 +17,8 @@ export function touchOptions(saved?: Partial<TouchOptions> | null): TouchOptions
     size: saved?.size === 'small' || saved?.size === 'large' ? saved.size : 'medium',
     position: saved?.position === 'low' || saved?.position === 'high' ? saved.position : 'floating',
     autoFire: saved?.autoFire === true,
+    ...(typeof saved?.autoGuns === 'boolean' ? { autoGuns: saved.autoGuns } : {}),
+    ...(typeof saved?.autoAmmo === 'boolean' ? { autoAmmo: saved.autoAmmo } : {}),
     haptics: saved?.haptics === true,
   };
 }
@@ -60,6 +64,7 @@ export function autoTarget() {
       input.assist ||
       input.fire ||
       input.swap ||
+      input.cycle ||
       input.reload ||
       input.interact ||
       s.intermission ||
@@ -152,11 +157,24 @@ export function vibration() {
   };
 }
 
+export function pickupHelp(options: TouchOptions, touch: boolean) {
+  const take = touch ? 'Tap Take' : 'Press E';
+  if (options.autoGuns === false) {
+    return options.autoAmmo === false
+      ? take + ' near guns or ammo'
+      : take + ' for guns. Walk over ammo';
+  }
+  return options.autoAmmo === false
+    ? 'Walk over guns. ' + take + ' for ammo'
+    : 'Walk over guns and ammo';
+}
+
 export function touchPanel(
   header: string,
   options: TouchOptions,
   assist: boolean,
   supported: boolean,
+  team = false,
 ) {
   const choices = (label: string, key: 'position' | 'size', labels: Record<string, string>) =>
     `<div class="ll-stick-options"><b>${label}</b><div role="group" aria-label="${label}">${Object.entries(
@@ -178,8 +196,16 @@ export function touchPanel(
       <div class="ll-touch-toggles">
         <label><input type="checkbox" data-opt="assist" ${assist ? 'checked' : ''}>Gentle aim assist</label>
         <p>Nudge right-stick shots toward nearby targets.</p>
-        <label><input type="checkbox" data-opt="autoFire" ${options.autoFire ? 'checked' : ''}>Auto fire</label>
-        <p>Hold the move stick to shoot the nearest visible enemy. Touch the right stick to take over.</p>
+        <label><input type="checkbox" data-opt="autoFire" ${options.autoFire ? 'checked' : ''}>Automatic fire</label>
+        <p>Press G during play. On touch, hold the move stick. Use the arrows or right stick to take over.</p>
+        ${
+          team
+            ? '<p>Team runs share supplies. Walk over ammo and press E or tap Take to trade guns.</p>'
+            : `
+        <label><input type="checkbox" data-opt="autoGuns" ${options.autoGuns !== false ? 'checked' : ''}>Collect guns</label>
+        <label><input type="checkbox" data-opt="autoAmmo" ${options.autoAmmo !== false ? 'checked' : ''}>Collect ammo</label>
+        <p>Solo runs only. Walk over supplies to collect them. Turn off to use E or tap Take.</p>`
+        }
         ${supported ? `<label><input type="checkbox" data-opt="haptics" ${options.haptics ? 'checked' : ''}>Haptics</label><p>Short pulses for shots, hits and dodges.</p>` : ''}
       </div>
     </div>

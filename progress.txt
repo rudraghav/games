@@ -1,3 +1,9 @@
+## 27 December 2026 · Last Local V21 solo playtest
+
+Local on last-local-v21-destinations in output/last-local. No push or deployment. Added independent keyboard aiming, manual and auto fire, solo gun inventory and pickup controls, new 3D crowd variants and five lighting treatments. Solo Open Field keeps supplying enemies and weapons outside the moving camera. Team and LAN bounds stay intact.
+
+Chrome checked a solo swarm, the G toggle, cycling from First Light to Confetti, and choosing Saucer from pause. A seeded simulation reached round 5 with 750 kills and a peak of 132 enemies. These are simulation counts, not frame rates. The frontend suite passed 1,982 tests, lint, type checks and a 54-page build. Standalone Last-Local-V21.html opened over local HTTP. Retest sustained play on physical touch hardware before release.
+
 ## 27 December 2026 · Last Local V20 live
 
 Pushed c8cced6 to personal Games main. One production deployment verified on games-seven-black.vercel.app. Played from the catalogue and the live salon cabinet and returned to the salon. Local 1,904 tests and 123 hosted checks passed. Busy simulation p95 fell from 432.08 to 180.71 microseconds. Display interval was unchanged in the desktop sample. See docs/evidence/lastlocal20-2026-12-27/README.md for full timing series, test limits and cleanup. The database owner comparison failed at DNS. No changes to the Lounge, backend or public assets.

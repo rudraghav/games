@@ -27,7 +27,13 @@ export function pressBuffer() {
         }
       }
       const slot = p.sidearm || !p.primary ? p.backup : p.primary;
-      if (input.reload || input.interact || input.swap || (shot && shot.slot !== slot))
+      if (
+        input.reload ||
+        input.interact ||
+        input.swap ||
+        input.cycle ||
+        (shot && shot.slot !== slot)
+      )
         shot = undefined;
       else if (input.pressed && Math.max(p.cooldown, p.reload) <= pressWindow + dt)
         shot = { slot, remaining: pressWindow, ax: input.ax, ay: input.ay, assist: input.assist };

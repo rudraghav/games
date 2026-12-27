@@ -1,6 +1,15 @@
-import type { Point, Rect } from './types';
+import type { Arena, Point, Rect } from './types';
+
+// Solo Open Field has no perimeter. A two-seat session and its presentation
+// copies keep their shared arena and all existing wire limits.
+export const roaming = (s: { map: Arena; partner?: Point }) => s.map.id === 'field' && !s.partner;
+export const fieldViewRadius = 18;
 
 export const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
+// Keep the existing 40 x 30 radar and spectator format. Its roaming
+// window is 80 x 60 units, following the player with north always up.
+export const localX = (x: number, center: number) => 20 + clamp((x - center) / 2, -20, 20);
+export const localY = (y: number, center: number) => 15 + clamp((y - center) / 2, -15, 15);
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export const inside = (p: Point, r: Rect, margin = 0) =>
   Math.abs(p.x - r.x) < r.w / 2 + margin && Math.abs(p.y - r.y) < r.h / 2 + margin;
@@ -29,7 +38,12 @@ function indexWalls(walls: Rect[]) {
   nearby.set(walls, { count: walls.length, cells });
 }
 
-export function move(p: Point, dx: number, dy: number, walls: Rect[]) {
+export function move(p: Point, dx: number, dy: number, walls: Rect[], open = false) {
+  if (open && !walls.length) {
+    p.x += dx;
+    p.y += dy;
+    return;
+  }
   // Axis sliding, resolving even very thin barricades by testing the leading edge.
   const ox = p.x,
     oy = p.y;
@@ -46,7 +60,7 @@ export function move(p: Point, dx: number, dy: number, walls: Rect[]) {
     if (index && index.count === walls.length)
       walls = index.cells[Math.floor(oy) * 40 + Math.floor(ox)] ?? empty;
   }
-  p.x = clamp(ox + dx, FOOT, 40 - FOOT);
+  p.x = open ? ox + dx : clamp(ox + dx, FOOT, 40 - FOOT);
   for (const w of walls) {
     if (Math.abs(oy - w.y) >= w.h / 2 + FOOT - EPS) continue;
     const l = w.x - w.w / 2 - FOOT,
@@ -54,7 +68,7 @@ export function move(p: Point, dx: number, dy: number, walls: Rect[]) {
     if (ox <= l + EPS && p.x > l) p.x = l;
     if (ox >= r - EPS && p.x < r) p.x = r;
   }
-  p.y = clamp(oy + dy, FOOT, 30 - FOOT);
+  p.y = open ? oy + dy : clamp(oy + dy, FOOT, 30 - FOOT);
   for (const w of walls) {
     if (Math.abs(p.x - w.x) >= w.w / 2 + FOOT - EPS) continue;
     const t = w.y - w.h / 2 - FOOT,

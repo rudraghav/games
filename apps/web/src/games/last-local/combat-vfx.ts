@@ -1,5 +1,5 @@
 import { recoil } from './combat-motion';
-import { crossing, clamp } from './sim-geometry';
+import { roaming, crossing, clamp } from './sim-geometry';
 import { held, type Bullet, type SimState } from './sim-model';
 import type { Cue, Gun, Point } from './types';
 import type { View } from './world';
@@ -18,8 +18,8 @@ export function sightLine(s: SimState, from: Point, angle: number, range: number
   const dx = Math.cos(angle) * range,
     dy = Math.sin(angle) * range;
   let t = 1;
-  if (dx) t = Math.min(t, ((dx > 0 ? 40 - pad : pad) - from.x) / dx);
-  if (dy) t = Math.min(t, ((dy > 0 ? 30 - pad : pad) - from.y) / dy);
+  if (!roaming(s) && dx) t = Math.min(t, ((dx > 0 ? 40 - pad : pad) - from.x) / dx);
+  if (!roaming(s) && dy) t = Math.min(t, ((dy > 0 ? 30 - pad : pad) - from.y) / dy);
   for (const wall of s.nav.walls) t = Math.min(t, Math.abs(crossing(from, dx, dy, wall, pad)));
   return { x: from.x + dx * t, y: from.y + dy * t };
 }

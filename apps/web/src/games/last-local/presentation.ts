@@ -1,4 +1,4 @@
-import { crossing, move } from './sim-geometry';
+import { roaming, crossing, move } from './sim-geometry';
 import type { SimState, Mob, Bullet } from './sim-model';
 import type { Body, Player } from './types';
 
@@ -102,7 +102,8 @@ export function motionView() {
         sources.set(out, body);
       } else Object.assign(out, body);
       const q = Math.min(dt, 0.106 / Math.max(1, Math.abs(body.vx), Math.abs(body.vy)));
-      if (body.hp > 0 && (body.vx || body.vy)) move(out, body.vx * q, body.vy * q, s.nav.walls);
+      if (body.hp > 0 && (body.vx || body.vy))
+        move(out, body.vx * q, body.vy * q, s.nav.walls, roaming(s));
       return out;
     };
     copy = { ...s };
@@ -115,7 +116,7 @@ export function motionView() {
       copyMob(src, dst);
       if (dst.hp > 0 && (dst.vx || dst.vy)) {
         const q = Math.min(dt, 0.106 / Math.max(1, Math.abs(dst.vx), Math.abs(dst.vy)));
-        move(dst, dst.vx * q, dst.vy * q, s.nav.walls);
+        move(dst, dst.vx * q, dst.vy * q, s.nav.walls, roaming(s));
       }
     }
     mobs.length = s.enemies.length;
@@ -134,8 +135,12 @@ export function motionView() {
       let travel = Math.min(1, src.range / Math.max(0.00001, Math.hypot(dx, dy)));
       for (const wall of s.nav.walls)
         travel = Math.min(travel, Math.abs(crossing(src, dx, dy, wall)));
-      b.x = Math.max(0, Math.min(40, src.x + dx * travel));
-      b.y = Math.max(0, Math.min(30, src.y + dy * travel));
+      b.x = src.x + dx * travel;
+      b.y = src.y + dy * travel;
+      if (!roaming(s)) {
+        b.x = Math.max(0, Math.min(40, b.x));
+        b.y = Math.max(0, Math.min(30, b.y));
+      }
     }
     shots.length = s.shots.length;
     copy.shots = shots;

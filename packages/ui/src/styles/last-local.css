@@ -4010,3 +4010,153 @@
   transform: scaleX(var(--chain, 1));
   transform-origin: left;
 }
+
+/* The spare pistol stays one tap away, even with a full pack. */
+.ll .ll-side [data-action='cycle']:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  gap: 2px;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--gold);
+}
+.ll .ll-side [data-next-gun] svg {
+  width: 38px;
+  height: 16px;
+  display: block;
+}
+.ll .ll-side [data-auto]::before {
+  content: 'AUTO';
+  color: #111712;
+  background: #96eccb;
+  position: absolute;
+  left: 3px;
+  top: 0;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  border-radius: 2px;
+  padding: 1px 3px;
+}
+.ll .ll-resume-primary {
+  display: flex;
+  gap: 8px;
+}
+.ll .ll-resume-primary .ll-start {
+  flex: 1;
+  gap: 5px;
+  padding-inline: 6px;
+}
+.ll .ll-resume-primary [data-action='pack'] {
+  padding-inline: clamp(8px, 2vw, 14px);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  color: var(--gold);
+  white-space: nowrap;
+}
+.ll .ll-panel.ll-pack {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(780px, 100%);
+  min-height: 0;
+  padding: clamp(12px, 3vw, 24px);
+  overflow: hidden;
+}
+.ll .ll-pack .ll-panel-head {
+  padding-bottom: 8px;
+}
+.ll .ll-pack h2 {
+  font-size: clamp(19px, 4.3vw, 30px);
+}
+.ll .ll-pack .ll-panel-head button {
+  flex: none;
+  gap: 4px;
+}
+.ll .ll-pack-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 222px), 1fr));
+  grid-auto-rows: max-content;
+  gap: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--gold) var(--felt);
+}
+.ll .ll-pack-list button {
+  display: grid;
+  grid-template-columns: minmax(58px, 32%) minmax(0, 1fr);
+  gap: 8px;
+  padding: 9px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: #ffffff08;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 45px;
+}
+.ll .ll-pack-list button:is(:hover, [aria-pressed='true']):enabled {
+  border-color: var(--gold);
+  background: #f2b76a12;
+}
+.ll .ll-pack-list button:disabled {
+  cursor: default;
+  opacity: 0.64;
+}
+.ll .ll-pack-list svg {
+  width: 100%;
+  height: auto;
+}
+.ll .ll-pack b {
+  display: block;
+  overflow-wrap: anywhere;
+  line-height: 1.16;
+  font-size: 14px;
+}
+.ll .ll-pack small {
+  display: block;
+  color: var(--mute);
+  padding-block: 3px;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.ll .ll-pack [aria-pressed='true'] b,
+.ll .ll-pack [data-picked] {
+  color: var(--gold);
+}
+.ll .ll-pack-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--rule);
+  padding-top: 10px;
+}
+.ll .ll-pack-actions .ll-start {
+  margin-top: 0;
+  width: auto;
+  font-size: 16px;
+  min-height: 44px;
+  padding-inline: clamp(12px, 4vw, 30px);
+  flex: none;
+  gap: 5px;
+}
+@media (max-width: 740px) and (orientation: portrait), (max-width: 519px) {
+  .ll .ll-hud .ll-side:has([data-action='cycle']:not([hidden])) {
+    grid-template-columns: repeat(3, minmax(0,1fr));
+    gap: 4px 1px;
+  }
+  .ll .ll-hud .ll-side:has([data-action='cycle']:not([hidden])) [data-action='reload'] {
+    grid-column:1/4;
+  }
+}
+@media (max-width: 740px) and (min-width: 520px) and (orientation: landscape) {
+  .ll .ll-hud .ll-side:has([data-action='cycle']:not([hidden])) [data-action='reload'] {
+    width:115px;
+    grid-template-columns: 26px minmax(0,1fr);
+  }
+}

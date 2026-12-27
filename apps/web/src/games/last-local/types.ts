@@ -94,6 +94,10 @@ export type Player = Body & {
   dashCooldown: number;
   dashAngle: number;
   primary: Slot | null;
+  // Solo only. Each distinct primary keeps its magazine, reserve and forge state.
+  stowed?: Slot[];
+  autoGuns?: boolean;
+  autoAmmo?: boolean;
   backup: Slot;
   sidearm: boolean;
   cooldown: number;
@@ -145,6 +149,7 @@ export type Cue = Point & {
   text?: string;
 };
 export type Input = {
+  cycle?: -1 | 1;
   special?: boolean;
   dash?: boolean;
   dashAngle?: number;

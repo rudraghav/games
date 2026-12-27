@@ -2,7 +2,6 @@ import {
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
-  CircleGeometry,
   Color,
   ConeGeometry,
   CylinderGeometry,
@@ -52,10 +51,15 @@ class Batch extends InstancedMesh {
 }
 
 function softContact() {
-  const disk = new CircleGeometry(0.5, 18).rotateX(-Math.PI / 2);
-  const color = new Float32Array(disk.getAttribute('position').count * 4).fill(1);
-  // Feather the edge using the vertex alpha at the perimeter.
-  for (let i = 7; i < color.length; i += 4) color[i] = 0;
+  // Concentrate weight under the boots and fade the penumbra before
+  // adjacent bodies overlap. One shared mesh, no shadow map or blur pass.
+  const disk = new RingGeometry(0, 0.5, 14, 3).rotateX(-Math.PI / 2);
+  const p = disk.getAttribute('position');
+  const color = new Float32Array(p.count * 4).fill(1);
+  for (let i = 0; i < p.count; i++) {
+    const r = Math.min(1, 2 * Math.hypot(p.getX(i), p.getZ(i)));
+    color[4 * i + 3] = 1 - r * r * (3 - 2 * r);
+  }
   disk.setAttribute('color', new BufferAttribute(color, 4));
   return disk;
 }
@@ -67,7 +71,7 @@ const up = new Vector3(0, 1, 0);
 // Dimensions are full extents. Poses face local +Z. The spine, weapon,
 // gait and mask use separate frames, so twists don't move the contact point.
 export class Rig {
-  private readonly solid = new MeshPhongMaterial({ specular: 0x151626, shininess: 14 });
+  private readonly solid = new MeshPhongMaterial({ specular: 0x212332, shininess: 25 });
   private readonly glow = new MeshBasicMaterial({ toneMapped: false });
   private readonly shade = new MeshBasicMaterial({
     transparent: true,

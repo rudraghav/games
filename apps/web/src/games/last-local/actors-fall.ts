@@ -1,6 +1,6 @@
 import { Matrix4 } from 'three';
 import type { Rig } from './actors-rig';
-import { costumes } from './actors-costume';
+import { appearanceCode, jacket, pallor } from './actors-wardrobe';
 import { falls, type splatter } from './splatter';
 import type { Arena } from './types';
 import type { View } from './world';
@@ -19,9 +19,10 @@ export function fallenCast(cast: Rig, stains?: ReturnType<typeof splatter>) {
         if (p.x < -m || p.y < -m || p.x > view.width + m || p.y > view.height + m) return;
       }
       const size = Math.min(1.62, 2.21 * a.radius) * (1 - 0.44 * drop);
+      const code = appearanceCode(a.id);
       const coat =
         a.kind === 'walker'
-          ? (costumes[map.id]?.coat ?? '#473c60')
+          ? jacket(map.id, code)
           : a.kind === 'spitter'
             ? '#285858'
             : a.kind === 'runner'
@@ -46,7 +47,7 @@ export function fallenCast(cast: Rig, stains?: ReturnType<typeof splatter>) {
       cast.part('cloth', coat, back, 0, 0.28, 0, 0.71, 0.82, 0.49);
       cast.part('plate', 0x383247, back, 0, 0.09, 0, 0.59, 0.15, 0.42);
       cast.frame(head, back, 0, 0.8, 0, turn * 0.35, 0.41 - 0.65 * drop);
-      cast.part('cloth', 0x82917a, head, 0, 0, 0, 0.53, 0.5, 0.54);
+      cast.part('cloth', pallor(code), head, 0, 0, 0, 0.53, 0.5, 0.54);
       cast.part('plate', 0x37333d, head, 0, 0.075, 0.2, 0.44, 0.087, 0.086);
       const reach = Math.sin(t * Math.PI);
       for (const side of [-1, 1]) {

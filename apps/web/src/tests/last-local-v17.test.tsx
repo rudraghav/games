@@ -53,7 +53,7 @@ it('keeps old saves on manual fire, tolerates invalid values and suppresses unsu
   expect(touchPanel('', prefs, true, false)).not.toContain('data-opt="haptics"');
   expect(touchPanel('', prefs, true, true)).toContain('data-opt="haptics"');
   const s = createArena(grass, guns[0], 1, true, false);
-  expect(runMenu(s, '')).toContain('aria-label="Touch controls"');
+  expect(runMenu(s, '')).toContain('aria-label="Controls &amp; pickups"');
 });
 it.each(['small', 'medium', 'large'] as const)(
   'scales stick response with the %s drawing and fixes the centre',

@@ -16,6 +16,8 @@ Classic, Swarm and Siege, 28 shared arenas and 80 primary weapons. Arcade adds
 six top-down arenas with crawlers, sprinters, frontal armour and flanking
 groups. Their Siege limit reaches 160 active enemies by round eight.
 
+V21 solo runs let players collect and cycle weapons. Movement and aim are independent on keyboards and touchscreens. The laptop supports manual or automatic fire. Open Field lets a solo player keep travelling while new packs arrive from beyond the screen. Bot and LAN runs keep their shared arena.
+
 Open Field is endless survival with standard guns and ammo. No upgrades,
 environmental interactions or progression. Only solo runs update the local
 best per pace. The other 33 destinations have powers, hazards, contracts,

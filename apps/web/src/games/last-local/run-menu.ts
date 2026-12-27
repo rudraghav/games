@@ -10,6 +10,7 @@ import { eventClock, radar } from './radar';
 import { decision, MODS } from './survival';
 import type { SimState } from './sim-model';
 import { gunArt } from './weapon-art';
+import { empty, gunName } from './inventory';
 
 const clock = (t: number) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 function report(s: SimState) {
@@ -21,10 +22,64 @@ function report(s: SimState) {
   ];
   return `<div class="ll-stats">${rows.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`;
 }
+function packSize(s: SimState) {
+  if (s.partner || s.over || s.forging || !s.player.primary || !s.player.stowed?.length) return 0;
+  return s.player.stowed.length + 1;
+}
+
+// Build the larger SVGs only on request. A long run may carry all 80 guns.
+export function carriedGuns(s: SimState) {
+  const p = s.player;
+  if (!packSize(s) || !p.primary || !p.stowed) return '';
+  const guns = [p.primary, ...p.stowed];
+  const first = guns.find((slot) => !empty(slot));
+  const cards = guns
+    .map((slot) => {
+      const holding = slot === p.primary && !p.sidearm;
+      const description = empty(slot) ? 'Empty' : slot.ammo + ' / ' + slot.reserve;
+      const state = holding ? 'In hand' : slot.upgraded ? 'Forged' : slot.gun.family;
+      return `<button data-packed="${slot.gun.id}" aria-pressed="${holding}" tabindex="${slot === first ? 0 : -1}" ${empty(slot) ? 'disabled' : ''}>
+      ${gunArt(slot.gun, slot.upgraded)}
+      <span><b>${gunName(slot)}</b><small>${state} · ${description}</small></span>
+      </button>`;
+    })
+    .join('');
+  return `<div class="ll-panel ll-pack">
+    <div class="ll-panel-head"><h2 id="ll-heading">Carried guns · ${guns.length}</h2>
+      <button data-action="close">${icons.ArrowLeft} Back</button></div>
+    <div class="ll-pack-list" role="group" aria-label="Equip on resume">${cards}</div>
+    <div class="ll-pack-actions">
+      <span aria-live="polite"><small>On resume</small><b data-picked>${gunName(p.sidearm ? p.backup : p.primary)}</b></span>
+      <button class="ll-start" data-action="resume">${icons.Play} Resume</button>
+    </div>
+  </div>`;
+}
+
+// One Tab stop for the list keeps Resume within reach even with a full pack.
+export function navigatePack(key: string, button: HTMLButtonElement) {
+  const list = button.parentElement;
+  if (!list || !button.dataset.packed || !/^(Arrow(Left|Right|Down|Up)|Home|End)$/.test(key))
+    return false;
+  const cards = Array.from(list.querySelectorAll<HTMLButtonElement>('[data-packed]'));
+  const columns = getComputedStyle(list).gridTemplateColumns.split(' ').length;
+  const step = key === 'ArrowLeft' || key === 'ArrowUp' || key === 'End' ? -1 : 1;
+  const stride = key === 'ArrowUp' || key === 'ArrowDown' ? columns : 1;
+  const index = cards.indexOf(button);
+  let i = key === 'Home' ? 0 : key === 'End' ? cards.length - 1 : index + stride * step;
+  while (cards[i]?.disabled) i += step;
+  if (cards[i]) {
+    button.tabIndex = -1;
+    cards[i].tabIndex = 0;
+    cards[i].focus();
+  }
+  return true;
+}
+
 export function runMenu(s: SimState, sound: string, objectives = '', record = '') {
   const a = s.map,
     d = decision(s);
   const field = a.id === 'field';
+  const pack = packSize(s);
   const boss = bossFor(a);
   const slot = s.player.primary ?? s.forging;
   const mods = s.run.mods.map((m) => MODS[m].title).join(' · ');
@@ -102,8 +157,9 @@ export function runMenu(s: SimState, sound: string, objectives = '', record = ''
    ${report(s)}
    ${field && record ? '<p class="ll-personal-best">' + record + '</p>' : ''}
    <div class="ll-layout">${radar(a, s)}
-    ${s.partner ? '<div><p><b>Co-op · Both players paused</b></p><p>Look for the teal diamond. Stay close to a downed teammate for 1.5s to revive them. Leaving ends this team run.</p></div>' : field ? '<div><p><b>Open ground</b></p><p>Run over ammo. Tap Take or press E to trade your gun. Your backup pistol always has reserve rounds.</p></div>' : `<div>${s.siege && !s.intermission ? '<p><b>' + formation(s).name + '</b> · ' + formation(s).hint + '</p>' : ''}<p><b>${a.eventName}${eventClock(s)}</b> · ${a.eventHint}</p><p>${advice}</p><p><b>${eliteFor(a).name}</b> · ${eliteFor(a).hint}</p><p><b>${powerFor(a).name}</b> · ${cost(s.swarm)} kills · F or tap. ${powerFor(a).hint}</p>${mods ? `<p class="ll-owned">${mods}</p>` : ''}</div>`}</div>
+    ${s.partner ? '<div><p><b>Co-op · Both players paused</b></p><p>Look for the teal diamond. Stay close to a downed teammate for 1.5s to revive them. Leaving ends this team run.</p></div>' : field ? '<div><p><b>Open ground</b></p><p>Keep running in any direction. Cycle collected guns with Z / X, the wheel or Next. Your backup pistol always has reserve rounds.</p></div>' : `<div>${s.siege && !s.intermission ? '<p><b>' + formation(s).name + '</b> · ' + formation(s).hint + '</p>' : ''}<p><b>${a.eventName}${eventClock(s)}</b> · ${a.eventHint}</p><p>${advice}</p><p><b>${eliteFor(a).name}</b> · ${eliteFor(a).hint}</p><p><b>${powerFor(a).name}</b> · ${cost(s.swarm)} kills · F or tap. ${powerFor(a).hint}</p>${mods ? `<p class="ll-owned">${mods}</p>` : ''}</div>`}</div>
     ${objectives}
-    <div class="ll-resume-actions"><button class="ll-start" data-action="resume">${icons.Play} Resume</button>
-    <div class="ll-row"><button data-action="leave">${icons.ArrowLeft} Map select</button><button class="ll-icon" data-action="touch" title="Touch controls" aria-label="Touch controls">${icons.Gamepad2}</button>${sound}</div></div></div>`;
+    <div class="ll-resume-actions"><div class="ll-resume-primary"><button class="ll-start" data-action="resume">${icons.Play} Resume</button>
+    ${pack ? `<button data-action="pack" title="Carried guns" aria-label="Carried guns">Guns · ${pack}</button>` : ''}</div>
+    <div class="ll-row"><button data-action="leave">${icons.ArrowLeft} Map select</button><button class="ll-icon" data-action="touch" title="Controls &amp; pickups" aria-label="Controls &amp; pickups">${icons.Gamepad2}</button>${sound}</div></div></div>`;
 }

@@ -3,7 +3,7 @@ import type { splatter } from './splatter';
 import { recoil } from './combat-motion';
 import { Matrix4, Vector3, type Scene } from 'three';
 import { carriedGun } from './actors-gun';
-import { costumes, headdress } from './actors-costume';
+import { headwear, appearanceCode, jacket as coat, locks, pallor } from './actors-wardrobe';
 import type { View } from './world';
 import { Rig } from './actors-rig';
 import { bossFor, bossPhase, bossRushing, bossWarnings } from './bosses';
@@ -107,7 +107,8 @@ class Cast extends Rig {
     const gain = Math.min(1, travel / (hero ? 3.7 : 2.4));
     step.energy += (gain - step.energy) * (1 - Math.exp(-dt * 20));
     step.contact = 0.5 - 0.23 * Math.min(1, travel / 5.8);
-    const frequency = Math.min(3.2, (heavy ? 0.8 : 1.1) + 0.245 * travel);
+    const cadence = hero ? 1 : 0.91 + ((appearanceCode(body.id) >>> 10) & 15) * 0.012;
+    const frequency = Math.min(3.2, ((heavy ? 0.8 : 1.1) + 0.245 * travel) * cadence);
     const reach = Math.min(0.337, (travel * step.contact) / (2 * frequency));
     step.reach += (reach - step.reach) * (1 - Math.exp(-dt * 23));
     step.phase = (step.phase + dt * frequency * Math.min(1, step.energy * 6) * (1 - dash)) % 1;
@@ -726,14 +727,19 @@ class Cast extends Rig {
     const { kind } = e;
     this.compact = compact;
     const { size, eyes } = monsters[kind];
-    const district = costumes[map.id];
-    const hide = kind === 'walker' && district ? district.coat : monsters[kind].hide;
+    const walker = kind === 'walker';
+    const code = appearanceCode(e.id);
+    const hide = walker ? coat(map.id, code) : monsters[kind].hide;
     const boss = kind === 'boss';
     const accent = boss ? bossFor(map).color : monsters[kind].accent;
     const heavy = kind === 'brute' || kind === 'boss';
     const runner = kind === 'runner';
     const spitter = kind === 'spitter';
     const charging = kind === 'charger';
+    const face = boss ? 0xf1ddd3 : pallor(code);
+    const lead = code & 0x4000 ? 1 : -1;
+    const slouch = walker ? ((code >>> 15) & 3) * 0.09 - 0.13 : 0;
+    const reach = walker ? ((code >>> 17) & 3) * 0.061 : 0;
     const attack = e.windup > 0;
     const rush = bossRushing(map, e) || (charging && (attack || Math.hypot(e.vx, e.vy) > 7));
     const wind = attack ? Math.max(0, 1 - e.windup / (charging ? 0.58 : 0.95)) : 0;
@@ -754,38 +760,64 @@ class Cast extends Rig {
       hurt * 0.48 +
       (rush ? 0.14 : -0.24) * wind +
       0.039 * s +
-      0.15 * stagger;
-    const width = heavy ? 0.89 : runner ? 0.538 : 0.638;
+      0.15 * stagger +
+      slouch;
+    const width = heavy
+      ? 0.89
+      : runner
+        ? 0.538
+        : walker
+          ? 0.567 + ((code >>> 19) & 3) * 0.048
+          : 0.638;
     const torso = this.frame(
       this.trunk,
       g,
       0,
       hip - 0.046 - (rush ? 0.1 : 0.035) * wind,
       0,
-      -0.109 * swing,
+      -0.109 * swing - lead * reach * 0.84,
       lean,
-      (heavy ? 0.066 : 0.135) * swing + 0.17 * stagger,
+      (heavy ? 0.066 : 0.135) * swing + 0.17 * stagger + lead * slouch * 0.75,
     );
     this.part('cloth', hide, torso, 0, 0.277, 0, width, 0.653, heavy ? 0.554 : 0.415);
     this.part('shaft', hide, torso, 0, 0.107, 0, width * 0.68, 0.284, 0.36);
     this.part('shaft', accent, torso, 0, 0.036, 0, width * 0.77, 0.129, 0.398);
     if (!compact) this.part('shaft', ink, torso, 0, 0.076, 0, width * 0.811, 0.044, 0.411);
     if (!compact) this.part('plate', 0xe9a358, torso, 0, 0.078, 0.208, 0.113, 0.069, 0.034);
-    // Two tattered sash tails help read which way a runner is moving.
-    for (const side of sides) {
+    // A diagonal satchel strap or a torn hem breaks up backs seen from above.
+    const sling = walker && code & 0x200000;
+    if (sling) {
+      this.part('plate', ink, torso, 0, 0.307, -0.172, 0.109, 0.634, 0.075, 0.04, lead * 0.84);
       this.part(
-        'fang',
-        accent,
+        'plate',
+        0x7a5648,
         torso,
-        side * 0.11,
-        -0.063,
-        -0.238 - 0.041 * side,
-        0.153,
-        runner ? 0.514 : 0.338,
-        0.08,
-        -2.07 + s * 0.16,
-        side * 0.24,
+        lead * 0.184,
+        0.138,
+        -0.201,
+        0.236,
+        0.183,
+        0.116,
+        0.04,
+        lead * 0.24,
       );
+    }
+    for (const side of sides) {
+      // Keep both long red streamers exclusive to runners.
+      if (!walker || (!sling && side === lead))
+        this.part(
+          'fang',
+          walker ? hide : accent,
+          torso,
+          side * 0.11,
+          -0.063,
+          -0.238 - 0.041 * side,
+          0.153,
+          runner ? 0.514 : 0.338,
+          0.08,
+          -2.07 + s * 0.16,
+          side * 0.24,
+        );
       this.part(
         'cloth',
         hide,
@@ -798,23 +830,33 @@ class Cast extends Rig {
         heavy ? 0.413 : 0.284,
       );
       const shoulder = this.joint.set(side * width * 0.403, 0.411, 0.01);
+      const lift = attack ? 0 : lead * side * reach;
       const elbow = this.bend.set(
         side * (heavy ? 0.558 : 0.397),
-        (attack ? 0.298 : 0.131) - 0.102 * swing * side,
-        0.157 - side * swing * (runner ? 0.303 : 0.174),
+        (attack ? 0.298 : 0.131) - 0.102 * swing * side + 0.55 * lift,
+        0.157 - side * swing * (runner ? 0.303 : 0.174) + 0.68 * lift,
       );
       const wrist = this.end.set(
-        side * (attack ? 0.39 : 0.337),
-        (attack ? 0.352 : 0.071) - 0.194 * swing * side,
+        side * (attack ? 0.39 : 0.337 + 0.36 * lift),
+        (attack ? 0.352 : 0.071) - 0.194 * swing * side + 1.35 * lift,
         elbow.z + 0.314 + (attack ? 0.145 : 0),
       );
       const arm = heavy ? 0.259 : 0.149;
       this.bone('shaft', hide, torso, elbow, shoulder, arm * 1.19, -0.115, 1.044);
-      this.bone('shaft', heavy ? 0x332f50 : 0x9e727b, torso, elbow, wrist, arm, -0.071, 1.055);
+      this.bone(
+        'shaft',
+        heavy ? 0x332f50 : walker ? face : 0x9e727b,
+        torso,
+        elbow,
+        wrist,
+        arm,
+        -0.071,
+        1.055,
+      );
       if (!compact || heavy)
         this.bone(
           'shaft',
-          heavy ? accent : 0x65364a,
+          heavy ? accent : walker ? hide : 0x65364a,
           torso,
           elbow,
           wrist,
@@ -904,14 +946,26 @@ class Cast extends Rig {
       0,
       0.593,
       0.111,
-      swing * 0.077,
-      -lean - 0.245,
-      0.073 * s,
+      swing * 0.077 + lead * reach * 0.58,
+      -lean - 0.245 + 0.49 * slouch,
+      0.073 * s - lead * slouch,
     );
-    this.part('cloth', ink, head, 0, 0.022, -0.072, 0.492, 0.487, 0.436);
-    this.part('cloth', 0xf1ddd3, head, 0, 0.018, 0.088, 0.453, 0.489, 0.374);
-    if (!compact) this.part('cloth', 0xd1b4b2, head, 0, -0.113, 0.099, 0.313, 0.303, 0.281);
-    this.part('plate', accent, head, 0, 0.193, 0.187, 0.041, 0.146, 0.051, -0.586);
+    this.part('cloth', boss ? ink : locks(code), head, 0, 0.022, -0.072, 0.492, 0.487, 0.436);
+    this.part('cloth', face, head, 0, 0.018, 0.088, 0.453 + slouch * 0.21, 0.489, 0.374);
+    if (!compact) this.part('cloth', face, head, 0, -0.113, 0.099, 0.313, 0.303, 0.281);
+    this.part(
+      'plate',
+      accent,
+      head,
+      walker ? lead * 0.061 : 0,
+      0.193,
+      0.187,
+      0.041,
+      0.146,
+      0.051,
+      -0.586,
+      walker ? -0.31 * lead : 0,
+    );
     if (!compact) this.part('plate', ink, head, 0, -0.114, 0.236, 0.132, 0.064, 0.025);
     // Glow from the deep sockets shows above the brow as well as in front.
     for (const side of sides) {
@@ -945,7 +999,7 @@ class Cast extends Rig {
         this.part('light', 0xffdfb4, head, side * 0.102, 0.061, 0.308, 0.053, 0.059, 0.027);
       this.part(
         'plate',
-        0xccb5b4,
+        face,
         head,
         side * 0.099,
         0.113,
@@ -975,8 +1029,7 @@ class Cast extends Rig {
       }
       if (spitter) this.part('light', eyes, head, side * 0.075, -0.11, 0.235, 0.091, 0.117, 0.091);
     }
-    if (district && (kind === 'walker' || kind === 'brute' || runner))
-      headdress(this, head, district, s);
+    if (walker || kind === 'brute' || runner) headwear(this, head, map.id, code, s);
     this.part(
       'light',
       attack ? 0xffdb5f : ember,

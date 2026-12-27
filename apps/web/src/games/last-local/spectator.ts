@@ -1,3 +1,4 @@
+import { localX, localY } from './sim-geometry';
 import type { SimState } from './sim-model';
 
 // Opt-in Open Field broadcast. A public frame cannot initialise a simulation,
@@ -26,7 +27,7 @@ const ypos = (y: number) => number((y / 30) * units, units);
 const bearing = (angle: number, bins: number) => Math.round((angle * bins) / tau) & (bins - 1);
 
 // Four ASCII characters per public mark: one 4-bit class or heading and
-// two 10-bit normalized coordinates. The world has a fixed 4:3 footprint.
+// two 10-bit normalized coordinates in the moving 4:3 radar window.
 function mark(type: number, x: number, y: number) {
   const word = (type << 20) | (xpos(x) << 10) | ypos(y);
   return (
@@ -55,6 +56,9 @@ export function projectRun(s: SimState): SpectatorFrame {
       shots: '',
     };
   }
+  const center = s.player;
+  const relative = (type: number, x: number, y: number) =>
+    mark(type, localX(x, center.x), localY(y, center.y));
   let pack = '',
     loot = '',
     shots = '';
@@ -73,15 +77,16 @@ export function projectRun(s: SimState): SpectatorFrame {
               : e.kind === 'runner'
                 ? 1
                 : 0;
-    pack += mark(kind, e.x, e.y);
+    pack += relative(kind, e.x, e.y);
   }
   for (const p of s.pickups) {
     if (loot.length >= limits.loot * 4) break;
-    if (p.kind === 'ammo' || p.kind === 'gun') loot += mark(p.kind === 'gun' ? 1 : 0, p.x, p.y);
+    if (p.kind === 'ammo' || p.kind === 'gun') loot += relative(p.kind === 'gun' ? 1 : 0, p.x, p.y);
   }
   for (const b of s.shots) {
     if (shots.length >= limits.shots * 4) break;
-    if (!b.hostile && b.delay <= 0) shots += mark(bearing(Math.atan2(b.vy, b.vx), 16), b.x, b.y);
+    if (!b.hostile && b.delay <= 0)
+      shots += relative(bearing(Math.atan2(b.vy, b.vx), 16), b.x, b.y);
   }
   const p = s.player;
   const age = s.time - (p.lastShotAt ?? -Infinity);
@@ -90,8 +95,8 @@ export function projectRun(s: SimState): SpectatorFrame {
     kills: number(s.kills, 9999999),
     hp: p.hp > 0 ? Math.max(1, number(p.hp, 100)) : 0,
     over: !!s.over,
-    x: xpos(p.x),
-    y: ypos(p.y),
+    x: xpos(20),
+    y: ypos(15),
     aim: bearing(p.angle, 256),
     firing: !s.over && p.hp > 0 && age >= 0 && age < 1 / 3,
     pack,
