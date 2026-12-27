@@ -206,37 +206,3 @@ export function headdress(rig: Rig, head: Matrix4, district: Costume, wave: numb
       }
   }
 }
-
-export function cap2d(c: CanvasRenderingContext2D, { style, trim, inlay }: Costume) {
-  c.fillStyle = trim;
-  if (style === 'cap' || style === 'visor') {
-    c.fillRect(0.055, -0.294, 0.113, 0.588);
-    c.fillRect(0.154, -0.23, 0.094, 0.46);
-    c.fillStyle = inlay;
-    c.fillRect(0.064, -0.294, 0.039, 0.588);
-    if (style === 'cap') c.fillRect(-0.136, -0.047, 0.139, 0.094);
-  } else if (style === 'plume' || style === 'ice' || style === 'fin' || style === 'ears') {
-    for (let i = -2; i <= 2; i++) {
-      if (style === 'ears' && Math.abs(i) !== 2) continue;
-      c.fillStyle = i % 2 ? inlay : trim;
-      c.beginPath();
-      c.moveTo(0.075, i * 0.098 - 0.11);
-      c.lineTo((style === 'plume' ? -0.652 : -0.515) + Math.abs(i) * 0.083, i * 0.215);
-      c.lineTo(0.075, i * 0.098 + 0.11);
-      c.closePath();
-      c.fill();
-    }
-  } else {
-    for (const s of sides) {
-      c.fillStyle = trim;
-      if (style === 'cans') c.fillRect(-0.1, s * 0.297 - 0.065, 0.256, 0.13);
-      else {
-        c.beginPath();
-        c.arc(-0.081, s * 0.208, 0.112, 0, Math.PI * 2);
-        c.fill();
-      }
-      c.fillStyle = inlay;
-      c.fillRect(-0.045, s * 0.23 - 0.046, 0.119, 0.092);
-    }
-  }
-}

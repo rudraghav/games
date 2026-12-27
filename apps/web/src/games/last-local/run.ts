@@ -379,7 +379,9 @@ export function playfield(
                     : prefs.touch.autoFire
                       ? 'Hold move to auto fire'
                       : 'Drag to aim · Hold to fire'
-                  : prefs.touch.autoFire ? 'Auto fire · Arrows aim · G manual' : 'WASD move · Arrows aim · Click or Space fire · G auto'
+                  : prefs.touch.autoFire
+                    ? 'Auto fire · Arrows aim · G manual'
+                    : 'WASD move · Arrows aim · Click or Space fire · G auto'
                 : ''),
     );
     if (s.time >= alertUntil || noticeText) show(msg, '');
@@ -539,6 +541,7 @@ export function playfield(
   }
   function create(low: boolean, flat = false) {
     world?.dispose();
+    world = undefined;
     const canvas = document.createElement('canvas');
     canvas.className = 'll-ground';
     el('.ll-ground').replaceWith(canvas);
@@ -553,11 +556,16 @@ export function playfield(
         world = makeWorld(canvas, stains);
         canvas.addEventListener('webglcontextlost', (e) => {
           e.preventDefault();
-          if (!alive || canvas !== el('.ll-ground') || root.hidden) return;
-          suspend();
+          if (!alive || canvas !== el('.ll-ground')) return;
+          if (root.hidden) {
+            world?.dispose();
+            world = undefined;
+            return;
+          }
           create(true);
           root.dataset.renderer = 'canvas';
           world?.setup(s.map, look);
+          suspend();
           draw();
         });
         return;
@@ -566,7 +574,7 @@ export function playfield(
         return;
       }
     }
-    world = makeFallback(canvas);
+    world = makeFallback(canvas, stains);
   }
   const abort = new AbortController(),
     opts = { signal: abort.signal };
@@ -624,6 +632,10 @@ export function playfield(
   }
   root.addEventListener('pointerdown', press, opts);
   root.addEventListener('click', press, opts);
+  function graphics(): '' | 'Light graphics' | 'Light graphics · 3D unavailable' {
+    if (!simple || arcade) return '';
+    return prefs.light ? 'Light graphics' : 'Light graphics · 3D unavailable';
+  }
   function prepare(a: Arena) {
     width = height = 0;
     controller.faceForward();
@@ -664,20 +676,23 @@ export function playfield(
     }
     root.dataset.renderer = arcade ? 'arcade' : simple ? 'canvas' : 'webgl';
     alert(
-      a.name +
-        (s.intermission
-          ? ' · ' + powerFor(a).name
-          : s.siege && a.id !== 'field'
-            ? ' · ' + formation(s).name
-            : s.siege
-              ? ' · Siege'
-              : s.swarm
-                ? ' · Swarm'
-                : ' · Round 1'),
+      simple && !prefs.light
+        ? graphics()
+        : a.name +
+            (s.intermission
+              ? ' · ' + powerFor(a).name
+              : s.siege && a.id !== 'field'
+                ? ' · ' + formation(s).name
+                : s.siege
+                  ? ' · Siege'
+                  : s.swarm
+                    ? ' · Swarm'
+                    : ' · Round 1'),
       s.intermission ? 3 : 1.8,
     );
   }
   return {
+    graphics,
     objectives() {
       if (s.map.id === 'field') return '';
       return boardRows(s.map, s.swarm, board.mask, { s, board });

@@ -75,7 +75,13 @@ export function navigatePack(key: string, button: HTMLButtonElement) {
   return true;
 }
 
-export function runMenu(s: SimState, sound: string, objectives = '', record = '') {
+export function runMenu(
+  s: SimState,
+  sound: string,
+  objectives = '',
+  record = '',
+  graphics: '' | 'Light graphics' | 'Light graphics · 3D unavailable' = '',
+) {
   const a = s.map,
     d = decision(s);
   const field = a.id === 'field';
@@ -155,6 +161,7 @@ export function runMenu(s: SimState, sound: string, objectives = '', record = ''
           (slot?.gun.evo ?? 'your gun') +
           ' for 200 scrap. Survive six seconds and collect it.';
   return `<div class="ll-panel ll-paused">${location}<h2 id="ll-heading">Paused</h2>
+   ${graphics ? '<div class="ll-loc" role="status">' + graphics + '</div>' : ''}
    ${report(s)}
    ${field && record ? '<p class="ll-personal-best">' + record + '</p>' : ''}
    <div class="ll-layout">${radar(a, s)}

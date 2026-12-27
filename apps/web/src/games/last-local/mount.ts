@@ -358,7 +358,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     ${
       a === grass
         ? `<h3>Open Field</h3>
-    <p>Run in any direction in solo play. Hordes approach from beyond the screen. Pause for a map of nearby supplies. In co-op, stay in the shared arena and use Take or E to trade guns.</p>
+    <p>Run in any direction in solo play. Hordes approach from beyond the screen. From round 3, sidestep the amber lane when a striped brute commits to a rush. Freezing it stops the charge. Pause for a map of nearby supplies. In co-op, stay in the shared arena and use Take or E to trade guns.</p>
     <p>Choose Classic for a slower start, Swarm for big groups or Siege for the largest hordes. You have 1.5 seconds between waves.</p>`
         : `
     <p>${prefs.siege ? 'Siege opens with 144 enemies. Watch for 15 attack formations and a second boss every fifth round.' : prefs.swarm ? 'Swarm sends large packs from the opening seconds. Lethal hits punch through and reloads are faster.' : 'Classic builds from smaller groups, leaving you time to learn the map.'} Change the horde size beside the edition buttons.</p><p>Keep moving and shoot behind you. Choose upgrades after rounds 2 and 4. Every fifth round you can extract. Stay on a single map to fight endlessly.</p><h3>World Tour</h3><p>Turn on World Tour to visit three destinations in 15 rounds. After each boss wave, travel with your gun, scrap and upgrades. Health and ammo refill. Shop perks and local powers change with each map.</p>
@@ -371,7 +371,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     <p>Shoot the gold seal by the event zone, then collect the drop. It gives health first, then ammo if needed, otherwise scrap. A fresh supply arrives each round.</p>
     <h3>${icons.Skull} ${eliteFor(a).name} · Round 2</h3><p>${eliteFor(a).hint} Pause to check your three map contracts. Each pays ${bonus} scrap.</p>
     <h3>${icons.Skull} ${bossFor(a).name} · Round 5</h3>
-    <p>${bossFor(a).hint} Dodge toward movement, or toward your aim when still. On touch you can lift and quickly press the movement stick again.</p>
+    <p>${bossFor(a).hint} Shoot while the gold ring is shrinking for +45 damage on your next direct hit. Bait a rush into a wall for +75 instead. Dodge toward movement, or toward your aim when still. On touch you can lift and quickly press the movement stick again.</p>
     <h3>${a.name}</h3><div class="ll-layout">${radar(a)}<p>${a.eventHint} Spend 50 scrap to open the gate, 30 to refill, or 100 at the shop for <b>${a.perk}</b> (${effect[a.perkKind].toLowerCase()}) and ammo.</p></div>
     `
     }
@@ -384,6 +384,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         audio(),
         game.objectives(),
         paused.map === grass && !paused.partner ? recordsOnGrass.label(paused, personalBest) : '',
+        game.graphics(),
       );
     if (which === 'pause' && challenge) {
       const exit = overlay.querySelector('button[data-action=leave]');

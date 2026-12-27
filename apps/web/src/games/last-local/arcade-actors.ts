@@ -88,13 +88,12 @@ const costumes: Record<string, Partial<typeof sick>> = {
 };
 const size = 48,
   density = 2,
-  cell = size * density,
-  columns = 20,
-  capacity = columns * columns;
+  cell = size * density;
 
 // Batch each full enemy pose into a single blit. The same bounded sheet also
 // keeps the separate operator layers so aim and running never lock together.
-function sheet() {
+function sheet(columns: number) {
+  const capacity = columns * columns;
   const page = document.createElement('canvas');
   page.width = page.height = columns * cell;
   const c = page.getContext('2d')!;
@@ -255,9 +254,9 @@ const costumesByRole = { runner: 5, spitter: 6, brute: 7, charger: 8, boss: 9 };
 const eliteCostumes = { mortar: 11, guard: 12, caller: 13 };
 const byDepth = (a: Visible, b: Visible) => a.p.y - b.p.y;
 
-export function arcadeActors(stains?: ReturnType<typeof splatter>) {
+export function arcadeActors(stains?: ReturnType<typeof splatter>, compact = false) {
   const feet = footwork();
-  const bank = sheet(),
+  const bank = sheet(compact ? 14 : 20),
     paint = bank.stamps(amber),
     edge = bank.stamps(Object.fromEntries(Object.keys(amber).map((key) => [key, '#ffe6a0'])));
   const visible: Visible[] = [];

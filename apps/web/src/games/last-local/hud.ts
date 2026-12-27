@@ -1,3 +1,4 @@
+import { LUNGE_RANGE } from './field-lunge';
 import { pointToAmmo } from './field-guide';
 import { drawCache } from './cache-art';
 import type { splatter } from './splatter';
@@ -21,12 +22,57 @@ import { BOSS_RUSH_RANGE, BOSS_SHOT_RANGE, bossRushing, bossWarnings } from './b
 const ink = '#101218',
   white = '#f6f2e6',
   gold = '#ffc967';
+// The eight marks empty in place. No pulsing or orbiting particles, so the
+// timing cue still works with reduced motion or without room for a caption.
+export function drawBossCounter(c: CanvasRenderingContext2D, v: View, en: Mob, time: number) {
+  const opening = en.counter;
+  if (!opening || opening === 'pending' || en.hp <= 0 || time >= opening.until) return;
+  const { x, y } = v.project(en, 1.04);
+  const r = Math.max(17, v.scale * en.radius * 1.52);
+  const ticks = Math.min(8, Math.ceil((8 * (opening.until - time)) / opening.duration));
+  c.save();
+  c.translate(x, y);
+  c.lineCap = 'butt';
+  c.beginPath();
+  c.arc(0, 0, r, 0, 2 * Math.PI);
+  c.lineWidth = 5.5;
+  c.strokeStyle = '#13101ada';
+  c.stroke();
+  c.beginPath();
+  for (let i = 0; i < ticks; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 4 + 0.055;
+    c.moveTo(r * Math.cos(a), r * Math.sin(a));
+    c.arc(0, 0, r, a, a + Math.PI / 4 - 0.11);
+  }
+  c.lineWidth = 2.8;
+  c.strokeStyle = gold;
+  c.stroke();
+  // Inward points distinguish the opening from the solid red danger ring.
+  c.beginPath();
+  for (const side of [-1, 1]) {
+    c.moveTo(side * (r - 5), 0);
+    c.lineTo(side * (r + 5), -5);
+    c.lineTo(side * (r + 5), 5);
+    c.closePath();
+  }
+  c.lineWidth = 3;
+  c.strokeStyle = ink;
+  c.stroke();
+  c.fillStyle = '#ffe7a2';
+  c.fill();
+  c.restore();
+  return { x, y: y - r - 15, bonus: opening.bonus };
+}
+
 export function effects(canvas: HTMLCanvasElement) {
   const c = canvas.getContext('2d')!;
   const combat = combatVfx(c);
   const weather = atmosphere(c);
   const feedback = combatFeedback(c);
   const edgeCounts = new Uint8Array(48);
+  // The first bullet can land before the next paint. Keep the gold impact
+  // on screen briefly even then, including independent twin hits in Siege.
+  const counters: (Point & { at: number })[] = [];
   let quickUntil = 0;
   let defeat: (Point & { text: string; color: string; until: number }) | undefined;
   const coarse = window.matchMedia('(pointer:coarse)');
@@ -48,14 +94,18 @@ export function effects(canvas: HTMLCanvasElement) {
   };
   const telegraph = (v: View, s: SimState, en: Mob) => {
     const boss = en.kind === 'boss';
-    const rush = boss ? bossRushing(s.map, en) : en.kind === 'charger' || en.strain === 'sprinter';
+    const rush = boss
+      ? bossRushing(s.map, en)
+      : en.kind === 'charger' || en.strain === 'sprinter' || !!en.shoulder;
     const angles = boss ? bossWarnings(s.map, en) : [en.angle];
     const range = rush
       ? boss
         ? BOSS_RUSH_RANGE
         : en.strain === 'sprinter'
           ? 4.5
-          : 6.5
+          : en.shoulder
+            ? LUNGE_RANGE
+            : 6.5
       : BOSS_SHOT_RANGE;
     const height = rush ? 0 : 1.04;
     const origin = v.project(en, height);
@@ -68,7 +118,7 @@ export function effects(canvas: HTMLCanvasElement) {
     c.strokeStyle = ink;
     c.lineWidth = 4.5;
     c.stroke();
-    c.strokeStyle = '#ff7053';
+    c.strokeStyle = en.shoulder ? '#ffc15e' : '#ff7053';
     c.lineWidth = 2.5;
     c.stroke();
 
@@ -84,11 +134,11 @@ export function effects(canvas: HTMLCanvasElement) {
       c.moveTo(origin.x, origin.y / stretch);
       c.lineTo(end.x, end.y / stretch);
     }
-    c.strokeStyle = rush ? '#ff492d29' : '#320c11a8';
+    c.strokeStyle = en.shoulder ? '#ffa32b40' : rush ? '#ff492d29' : '#320c11a8';
     c.lineWidth = rush ? 2 * (en.radius + s.player.radius + 0.06) * v.scale : 4;
     c.stroke();
     c.setLineDash(rush ? [10, 5] : [5, 6]);
-    c.strokeStyle = rush ? '#ffad75' : '#ff7358';
+    c.strokeStyle = en.shoulder ? '#ffdc92' : rush ? '#ffad75' : '#ff7358';
     c.lineWidth = rush ? 3 : 1.75;
     c.stroke();
     c.restore();
@@ -138,6 +188,7 @@ export function effects(canvas: HTMLCanvasElement) {
 
   return {
     clear() {
+      counters.length = 0;
       quickUntil = 0;
       defeat = undefined;
       feedback.clear();
@@ -146,6 +197,10 @@ export function effects(canvas: HTMLCanvasElement) {
     add(f: Cue, at: number) {
       if (f.type === 'kill' && f.text && !f.text.startsWith('+')) {
         defeat = { x: f.x, y: f.y, text: f.text, color: f.color ?? gold, until: at + 0.8 };
+      }
+      if (f.type === 'hit' && f.to && f.text?.startsWith('Counter +')) {
+        if (counters.length === 2) counters.shift();
+        counters.push({ x: f.to.x, y: f.to.y, at });
       }
       if (f.signal === 'quick') quickUntil = at + 0.58;
       feedback.add(f, at);
@@ -298,6 +353,11 @@ export function effects(canvas: HTMLCanvasElement) {
         }
         if (en.kind === 'boss') {
           if (x < 12 || y < 12 || x > w - 12 || y > h - 12) hiddenBosses.push(point);
+          else if (en.counter) {
+            const target = drawBossCounter(c, v, en, s.time);
+            if (target && spaceFor(target.x, target.y, 48))
+              pill(target.x, target.y, 'Shoot · +' + target.bonus, gold);
+          }
           continue;
         }
         if (x < 0 || y < 0 || x > w || y > h) {
@@ -347,6 +407,29 @@ export function effects(canvas: HTMLCanvasElement) {
         }
       }
       combat.draw(v, s, still, right ? undefined : cursor);
+      for (const counter of counters) {
+        const age = (s.time - counter.at) / 0.35;
+        if (age < 0 || age >= 1) continue;
+        const { x, y } = v.project(counter, 1.04);
+        const radius = Math.max(17, u * 1.3);
+        const t = still ? 0.5 : age;
+        c.save();
+        c.translate(x, y);
+        c.globalAlpha = 1 - t * t;
+        c.beginPath();
+        for (let i = 0; i < 8; i++) {
+          c.rotate(Math.PI / 4);
+          c.moveTo(radius * (0.56 + t), 0);
+          c.lineTo(radius * (1.2 + 0.45 * t), 0);
+        }
+        c.lineWidth = 4;
+        c.strokeStyle = ink;
+        c.stroke();
+        c.lineWidth = 2;
+        c.strokeStyle = gold;
+        c.stroke();
+        c.restore();
+      }
       if (m.id === 'field' && p.hp > 0) pointToAmmo(c, v, s);
       if (s.partner) mateDirection(c, v, s.partner, compact);
       if (defeat && defeat.until > s.time) {

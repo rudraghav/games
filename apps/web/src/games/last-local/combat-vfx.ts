@@ -1,3 +1,5 @@
+import { blastRadius } from './blast';
+import { drawBlast } from './blast-art';
 import { drawFracture } from './fracture-art';
 import { canShatter } from './ice';
 import { recoil } from './combat-motion';
@@ -318,10 +320,12 @@ function energyHit(c: Canvas, family: string | undefined, color: string, age: nu
 }
 
 function impact(c: Canvas, v: View, f: Timed, age: number, still: boolean) {
-  const { x, y } = v.project(f, height);
+  const { x, y } = v.project(f, f.blast ? 0 : height);
   const color = f.color ?? gold;
   const u = clamp(v.scale, 25, 64);
-  const margin = u * 2.4;
+  const margin = f.blast
+    ? v.scale * (f.blast === 'splash' ? blastRadius.splash : blastRadius.vortex) + 6
+    : u * 2.4;
   if (
     f.type !== 'link' &&
     (x < -margin || x > v.width + margin || y < -margin || y > v.height + margin)
@@ -338,6 +342,7 @@ function impact(c: Canvas, v: View, f: Timed, age: number, still: boolean) {
     return;
   }
   if (f.type === 'blast') {
+    if (f.blast) return drawBlast(c, v, x, y, f.blast, age, still);
     const r = u * (still ? 1.55 : (1 - (1 - age) ** 3) * 2.2);
     c.beginPath();
     c.ellipse(x, y, r, r * v.squash, 0, 0, tau);
@@ -482,6 +487,19 @@ export function combatVfx(c: Canvas) {
         return;
       }
       if (f.type !== 'kill' && f.type !== 'hit' && f.type !== 'link' && f.type !== 'blast') return;
+      // Swarm overpenetration can place multiple contacts within a single
+      // body. Keep one fresh visual per nearby cluster. Damage and suction
+      // are still applied separately to every contact in the simulation.
+      if (f.blast) {
+        for (let i = queue.length - 1; i >= 0; i--) {
+          const prior = queue[i];
+          if (at - prior.at > 0.15) break;
+          if (prior.blast === f.blast && (f.x - prior.x) ** 2 + (f.y - prior.y) ** 2 < 1.45 ** 2) {
+            queue.splice(i, 1);
+            break;
+          }
+        }
+      }
       if (f.type === 'hit') {
         // Only enemy contacts have a target. A round stopping at a wall still
         // sparks but must never award a hit marker.
@@ -506,7 +524,16 @@ export function combatVfx(c: Canvas) {
       queue.push({
         ...f,
         at,
-        life: burst ? 0.34 : f.type === 'hit' ? 0.14 : f.type === 'link' ? 0.18 : 0.32,
+        life:
+          f.blast && f.blast !== 'splash'
+            ? 0.46
+            : burst
+              ? 0.34
+              : f.type === 'hit'
+                ? 0.14
+                : f.type === 'link'
+                  ? 0.18
+                  : 0.32,
       });
     },
     draw(v: View, s: SimState, still: boolean, cursor?: Point) {

@@ -1,3 +1,4 @@
+import type { Blast } from './blast';
 import type { Mob } from './sim-model';
 
 // All positions on the ground use x -> world X, y -> world Z. Rects are centred.
@@ -81,9 +82,12 @@ export type Body = Point & {
 export type EnemyKind = 'walker' | 'runner' | 'brute' | 'charger' | 'spitter' | 'boss';
 export type Enemy = Body & {
   kind: EnemyKind;
+  // A windup commits the attack. Only its release can expose the boss.
+  counter?: 'pending' | { bonus: 45 | 75; until: number; duration: number };
   windup: number;
   frozen: number;
   burn: number;
+  shoulder?: 'ready' | 'recover';
 };
 export type Slot = { primed?: boolean; gun: Gun; upgraded: boolean; ammo: number; reserve: number };
 export type Player = Body & {
@@ -125,6 +129,7 @@ export type Shot = Point & {
 export type EliteKind = 'mortar' | 'guard' | 'caller';
 export type Contact = 'plate' | 'breach' | 'guard' | 'ice' | 'cache' | 'ricochet';
 export type Cue = Point & {
+  blast?: Blast;
   contact?: Contact;
   angle?: number;
   family?: string;

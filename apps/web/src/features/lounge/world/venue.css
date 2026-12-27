@@ -110,3 +110,91 @@ dialog.venue-guide {
   background: #ffe0a4;
   color: #261628;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .venue-plan .venue-lamp {
+    animation: venue-glow 2.1s ease-in-out infinite alternate;
+  }
+  .venue-plan .venue-beam {
+    transform-box: fill-box;
+    transform-origin: 50% 0;
+    animation: venue-sweep 4s ease-in-out infinite alternate;
+  }
+  .venue-plan .venue-steam {
+    animation: venue-rise 2.9s ease-out infinite;
+  }
+  .venue-plan .venue-ball {
+    animation: venue-arc 2.6s linear infinite;
+  }
+  .venue-plan .venue-flip {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: venue-toss 4s ease-in-out infinite;
+  }
+  .venue-plan .venue-alt {
+    animation-delay: -1.6s;
+  }
+}
+@keyframes venue-sweep {
+  from {
+    transform: rotate(-13deg);
+  }
+  to {
+    transform: rotate(13deg);
+  }
+}
+@keyframes venue-glow {
+  from {
+    opacity: 0.58;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes venue-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  26% {
+    opacity: 0.86;
+  }
+  to {
+    opacity: 0;
+    transform: translate(-9px, -13px);
+  }
+}
+@keyframes venue-arc {
+  0%,
+  100% {
+    transform: translateY(8px);
+  }
+  12.5%,
+  87.5% {
+    transform: translate(-16px, -13px);
+  }
+  37.5%,
+  62.5% {
+    transform: translate(-44px, -13px);
+  }
+  25%,
+  75% {
+    transform: translate(-30px, -19px);
+  }
+  50% {
+    transform: translate(-54px, 8px);
+  }
+}
+@keyframes venue-toss {
+  0%,
+  66% {
+    transform: translate(23px, -8px);
+  }
+  81% {
+    transform: translate(23px, -38px) rotate(165deg);
+  }
+  95%,
+  100% {
+    transform: translate(23px, -8px) rotate(360deg);
+  }
+}

@@ -389,7 +389,8 @@ function mixer<T>(encode: (data: Float32Array) => T, arcade: boolean, blood: boo
     if (type === 'shot') {
       id = 'shot:' + gun.id + (charged ? '++' : upgraded ? '+' : '') + ':' + (map?.id ?? '');
       take = shots++ % 4;
-    } else if (type === 'reload') id = 'reload:' + gun.id;
+    } else if (cue.blast) id = 'blast:' + cue.blast;
+    else if (type === 'reload') id = 'reload:' + gun.id;
     else if (type === 'hit') {
       if (contact) id = 'contact:' + contact;
       else if (hard) id = 'ricochet';
@@ -403,7 +404,14 @@ function mixer<T>(encode: (data: Float32Array) => T, arcade: boolean, blood: boo
       let layers: Layer[] | undefined;
       if (siege) layers = siegeCall;
       else if (power) layers = powerSound(power);
-      else if (type === 'shot') layers = shot(gun, upgraded, arcade);
+      else if (cue.blast === 'vortex' || cue.blast === 'both') {
+        layers = [
+          tone(80, 460, 0.25, 0.35),
+          grit(2350, 0.16, 0.31),
+          tone(201, 42, 0.23, 0.53, 0.1),
+        ];
+        if (cue.blast === 'both') layers = layers.concat(effects.blast);
+      } else if (type === 'shot') layers = shot(gun, upgraded, arcade);
       else if (type === 'reload') layers = reload(gun);
       else if (type === 'message') layers = announcement;
       else if (contact) layers = impacts[contact];

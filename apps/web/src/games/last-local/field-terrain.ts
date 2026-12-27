@@ -19,6 +19,42 @@ function brush(seed = 975144) {
   };
 }
 
+// Wheel tracks are just a change in the nap of the grass. Fade each end
+// before the tile blend and break up the prints where the ground is dry.
+function wheelTracks(c: CanvasRenderingContext2D) {
+  const pick = brush(7341);
+  c.save();
+  c.translate(260, 675);
+  c.rotate(-0.52);
+  for (let x = 0; x < 645; x += 5) {
+    const bend = Math.sin(x / 118) * 58;
+    c.save();
+    c.translate(x, bend);
+    c.rotate(Math.atan((Math.cos(x / 118) * 58) / 118));
+    c.globalAlpha = Math.min(1, x / 87, (645 - x) / 135) * (0.5 + pick(45) / 100);
+    for (const y of [-18, 18]) {
+      if (!pick(8)) continue;
+      c.fillStyle = '#835e394a';
+      c.fillRect(-3, y - 4, 7, 8);
+      c.fillStyle = '#ceb76c6e';
+      c.fillRect(-2, y + 4, 4, 1);
+      c.beginPath();
+      c.moveTo(-1, y - 3);
+      c.lineTo(1, y);
+      c.lineTo(-1, y + 3);
+      c.strokeStyle = '#202618a8';
+      c.lineWidth = 1.5;
+      c.stroke();
+      if (!pick(5)) {
+        c.fillStyle = '#dfc1999b';
+        c.fillRect(pick(4), y - pick(8), 1 + pick(2), 1);
+      }
+    }
+    c.restore();
+  }
+  c.restore();
+}
+
 function pasture(p: Pixels, map: Arena, look: Treatment) {
   const pick = brush();
   p.box(0, 0, p.w, p.h, map.floor);
@@ -173,7 +209,7 @@ function wrapPasture(p: Pixels) {
 // No per-cell cache, canvas or random gameplay state accumulates on travel.
 const patch = 104;
 function meadowDetails() {
-  const sheet = new Pixels(4 * patch, patch, 2),
+  const sheet = new Pixels(5 * patch, patch, 2),
     c = sheet.c;
   const pick = brush(56932);
   for (let k = 0; k < 4; k++) {
@@ -215,10 +251,26 @@ function meadowDetails() {
     }
     c.restore();
   }
+  // One prepainted penumbra, shared by all moving shadows.
+  for (let i = 0; i < 10; i++) {
+    const x = patch * 4.5 + pick(41) - 20,
+      y = patch * 0.5 + pick(30) - 15;
+    const shade = c.createRadialGradient(x, y, 0, x, y, 30);
+    shade.addColorStop(0, '#0a1b2836');
+    shade.addColorStop(1, '#0a1b2800');
+    c.fillStyle = shade;
+    c.fillRect(x - 30, y - 30, 60, 60);
+  }
   return sheet;
 }
 
-function meadow(c: CanvasRenderingContext2D, v: View, base: Pixels, sheet: Pixels) {
+function meadow(
+  c: CanvasRenderingContext2D,
+  v: View,
+  base: Pixels,
+  sheet: Pixels,
+  seconds: number,
+) {
   const w = base.w - pad,
     h = base.h - pad;
   const left = v.x * unit - (v.width * unit) / (2 * v.scale);
@@ -242,6 +294,17 @@ function meadow(c: CanvasRenderingContext2D, v: View, base: Pixels, sheet: Pixel
       );
     }
   }
+  // Wind drifts over the meadow independently of the player. Keep
+  // source UVs inside the existing foliage sheet, even when zoomed.
+  const drift = seconds * 5.4;
+  const sw = 28 * unit,
+    sh = 20 * unit,
+    source = patch * sheet.density;
+  for (let j = Math.floor(top / sh); j * sh < bottom; j++) {
+    const offset = drift + j * 271;
+    for (let i = Math.floor((left - offset) / sw); i * sw + offset < right; i++)
+      c.drawImage(sheet.canvas, 4 * source, 0, source, source, i * sw + offset, j * sh, sw, sh);
+  }
   const cell = 7 * unit;
   for (let iy = Math.floor((top - patch / 2) / cell); iy * cell < bottom + patch / 2; iy++) {
     for (let ix = Math.floor((left - patch / 2) / cell); ix * cell < right + patch / 2; ix++) {
@@ -262,6 +325,45 @@ export function fieldTerrain(map: Arena, look: Treatment) {
   let open: boolean | undefined, details: Pixels | undefined;
   // Short-lived flattened blades trace the actual path of the boots.
   // The fixed buffer is visual only. Nothing affects terrain or navigation.
+  // The field allows a single committed brute. Sample no more than 16
+  // sweeps per second, regardless of display refresh or the horde size.
+  const cuts = Array.from({ length: 18 }, () => ({ x: 0, y: 0, angle: 0, at: -2 }));
+  let cutIndex = 0,
+    sampleAt = 0;
+  function rushTrail(c: CanvasRenderingContext2D, s: SimState) {
+    if (s.time >= sampleAt && s.wave >= 3) {
+      sampleAt = s.time + 1 / 16;
+      for (const e of s.enemies) {
+        if (!e.shoulder || e.charge <= 0 || e.frozen > 0 || e.hp <= 0) continue;
+        const cut = cuts[cutIndex];
+        cut.x = e.x * unit;
+        cut.y = e.y * unit;
+        cut.at = s.time;
+        cut.angle = e.angle;
+        cutIndex = (cutIndex + 1) % cuts.length;
+        break;
+      }
+    }
+    for (const cut of cuts) {
+      const t = (s.time - cut.at) / 1.05;
+      if (t < 0 || t >= 1) continue;
+      c.save();
+      c.translate(cut.x, cut.y);
+      c.rotate(cut.angle);
+      c.globalAlpha = (1 - t) * 0.73;
+      c.fillStyle = '#2625199e';
+      c.beginPath();
+      c.ellipse(-4, 0, 15, 9 - t * 4, 0, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#bea264';
+      for (let side = -1; side <= 1; side += 2) {
+        c.fillRect(-12, side * 6, 16, 1);
+        c.fillRect(-9 - t * 18, side * (9 + t * 8), 4, 1.5);
+        c.fillRect(-5 - t * 10, side * (10 + t * 14), 2, 2);
+      }
+      c.restore();
+    }
+  }
   const prints = Array.from({ length: 12 }, () => ({ x: 0, y: 0, angle: 0, born: -10 }));
   let next = 0,
     lastX = map.spawn.x,
@@ -272,6 +374,7 @@ export function fieldTerrain(map: Arena, look: Treatment) {
         open = roaming(s);
         pasture(base, map, look);
         if (open) {
+          wheelTracks(base.c);
           wrapPasture(base);
           details ??= meadowDetails();
         } else perimeter(base);
@@ -292,8 +395,9 @@ export function fieldTerrain(map: Arena, look: Treatment) {
       c.imageSmoothingEnabled = true;
       c.translate(origin.x, origin.y);
       c.scale(view.scale / unit, view.scale / unit);
-      if (open && details) meadow(c, view, base, details);
+      if (open && details) meadow(c, view, base, details, still ? 0 : s.time);
       else c.drawImage(base.canvas, -pad, -pad, base.w, base.h);
+      if (open && !still) rushTrail(c, s);
       const a = s.player;
       if (!still && Math.hypot(lastX - a.x, lastY - a.y) > 0.72) {
         const mark = prints[next];

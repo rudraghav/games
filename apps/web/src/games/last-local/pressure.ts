@@ -11,6 +11,14 @@ export function crowdLimit(s: SimState) {
 // Assign by position in the wave, not by drawing more random numbers. The
 // underlying formation, supply drops and seeded layout stay reproducible.
 export function assignRole(s: SimState, e: Mob, ordinal: number) {
+  if (e.kind === 'brute' && roaming(s) && s.wave >= 3) {
+    // Brutes are rare in the early rounds. Show the new silhouette at the
+    // first encounter and then once in every three, even across wave breaks.
+    const n = s.fieldBrutes ?? 0;
+    s.fieldBrutes = n + 1;
+    if (n % 3 === 0) e.shoulder = 'ready';
+    return;
+  }
   if (e.elite || (e.kind !== 'walker' && e.kind !== 'runner')) return;
   const slot = (ordinal + 3 * s.wave) % 17;
   if (slot === 4 || slot === 12) {

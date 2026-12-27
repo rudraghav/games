@@ -93,16 +93,133 @@ function Icon({ id }: { id: Stop['id'] }) {
       return (
         <g transform="translate(-23 0)">
           {[0, 1, 2].map((i) => (
-            <g key={i} transform={'translate(' + i * 23 + ' ' + (i === 1 ? -8 : 1) + ')'}>
+            <g
+              key={i}
+              className={id === 'flip' && i === 1 ? 'venue-flip' : undefined}
+              transform={'translate(' + i * 23 + ' ' + (i === 1 ? -8 : 1) + ')'}
+            >
               <path d="M-12-23h24L8 10H-8Z" fill={id === 'pong' ? '#c8413f' : '#428fa2'} />
               <ellipse rx="12" ry="4" cy={-23} fill="#752438" stroke="#ffe4c9" strokeWidth="2" />
             </g>
           ))}
-          {id === 'pong' && <circle cx="40" cy="-37" r="6" fill="#fff0cd" />}
+          {id === 'pong' && <circle className="venue-ball" cx="40" cy="-37" r="6" fill="#fff0cd" />}
         </g>
       );
   }
 }
+// Read the same table and station coordinates as the walkable scene.
+// Use the room's materials and silhouette even at phone map scale.
+function Backdrop({ dunes, uid }: { dunes: boolean; uid: string }) {
+  return (
+    <g>
+      <defs>
+        <radialGradient id={uid + 'l'}>
+          <stop stopColor={dunes ? '#ffc061' : '#ffae73'} stopOpacity=".43" />
+          <stop offset="1" stopColor="#df6243" stopOpacity="0" />
+        </radialGradient>
+        <pattern width="28" height="28" patternUnits="userSpaceOnUse" id={uid + 'r'}>
+          <path d="M14 0L28 14 14 28 0 14Z" stroke="#c79067" fill="none" />
+          <path d="M14 7L21 14 14 21 7 14Z" fill="#377a7b" />
+        </pattern>
+      </defs>
+      <path d="M-361-246H361V247H-361Z" fill="none" stroke="#ffca8a" opacity=".4" strokeWidth="4" />
+      <path d="M-360 10H360" stroke={dunes ? '#502336' : '#223246'} strokeWidth={dunes ? 44 : 25} />
+      {dunes ? (
+        <>
+          <rect x="-359" y="-5" width="718" height="30" fill={'url(#' + uid + 'r)'} />
+          <path d="M-360 -10H360M-360 30H360" stroke="#e5a269" strokeWidth="2" />
+          <path
+            d="M-74-153H74V-72H-74Z"
+            fill={'url(#' + uid + 'r)'}
+            stroke="#e2a979"
+            opacity=".68"
+          />
+          <path
+            className="venue-beam"
+            d="M-54-180L-97-54Q-68-37-39-53Z"
+            fill="#fcd884"
+            opacity=".21"
+          />
+          <path
+            className="venue-beam venue-alt"
+            d="M54-180L97-54Q68-37 39-53Z"
+            fill="#66edcd"
+            opacity=".25"
+          />
+        </>
+      ) : (
+        <path
+          d="M-360-1H360M-360 21H360M-360 10H360"
+          fill="none"
+          stroke="#edbf7e"
+          strokeWidth="2"
+        />
+      )}
+      {[-1, 1].map((sign) => (
+        <g key={sign} transform={'scale(' + sign + ' 1)'}>
+          {Array.from({ length: dunes ? 5 : 3 }, (_, i) => (
+            <g key={i} transform={'translate(' + (dunes ? 124 + i * 51 : 143 + i * 84) + ' -225)'}>
+              {dunes ? (
+                <>
+                  <path d="M-23 13V-20H23V13" fill="#8d453e" stroke="#df805b" strokeWidth="2" />
+                  <path
+                    d="M-15 13V-1Q-15-13 0-18Q15-13 15-1V13Z"
+                    fill={i % 2 ? '#318184' : '#d58a52'}
+                    stroke="#422537"
+                    strokeWidth="4"
+                  />
+                  <path d="M-7-9V13M0-16V13M7-9V13" stroke="#37233a" strokeWidth="3" />
+                </>
+              ) : (
+                <>
+                  <rect
+                    x="-34"
+                    y="-19"
+                    width="68"
+                    height="39"
+                    fill="#72889e"
+                    stroke="#382335"
+                    strokeWidth="5"
+                  />
+                  <path d="M-30 0H30M0-18V18M-19-18V18M19-18V18" stroke="#382335" strokeWidth="4" />
+                </>
+              )}
+            </g>
+          ))}
+          <path d="M96-225Q208-169 358-225" fill="none" stroke="#241827" strokeWidth="3" />
+          {Array.from({ length: 11 }, (_, i) => (
+            <g
+              key={i}
+              transform={
+                'translate(' + (106 + i * 24) + ' ' + (-221 + 24 * Math.sin(i * 0.314)) + ')'
+              }
+            >
+              {dunes ? (
+                <ellipse
+                  className={i % 2 ? 'venue-lamp' : 'venue-lamp venue-alt'}
+                  rx="4"
+                  ry="6"
+                  fill={i % 2 ? '#ffc271' : '#ed6245'}
+                />
+              ) : (
+                <path d="M-8 0H8L0 19Z" fill={i % 2 ? '#c83e4b' : '#35809a'} stroke="#ffdf94" />
+              )}
+            </g>
+          ))}
+        </g>
+      ))}
+      <circle
+        cy="10"
+        r="58"
+        fill={dunes ? '#372236' : '#632c3a'}
+        stroke="#c38552"
+        strokeWidth="3"
+      />
+      <circle cy="10" r="51" fill="none" stroke="#f0be7c" strokeWidth="5" strokeDasharray="4 9" />
+    </g>
+  );
+}
+
 export default function VenuePlan({
   zone,
   layout,
@@ -158,18 +275,46 @@ export default function VenuePlan({
           strokeWidth="2"
           rx="24"
         />
+        <Backdrop dunes={dunes} uid={uid} />
         {layout.spots.map((t) => (
-          <g key={t.id} opacity=".36" fill="#e9b97b">
+          <g key={t.id} opacity=".91" fill="#e9b97b">
+            <rect
+              x={t.x * 20 - 48}
+              y={t.z * 20 - 48}
+              width="96"
+              height="96"
+              rx={dunes ? 47 : 5}
+              fill={dunes ? '#2c5359' : t.x > 0 ? '#762839' : '#243a57'}
+              stroke="#c4906c"
+              strokeWidth="2"
+            />
             <circle
               cx={t.x * 20}
               cy={t.z * 20}
-              r="23"
+              r="42"
               fill="none"
+              stroke="#db974e"
+              strokeWidth="2"
+              strokeDasharray="4 6"
+            />
+            <circle
+              cx={t.x * 20}
+              cy={t.z * 20}
+              r="19"
+              fill="#994e39"
               stroke="#e9b97b"
               strokeWidth="3"
             />
             {t.seats.map((p, i) => (
-              <circle key={i} cx={p.x * 20} cy={p.z * 20} r="7" />
+              <circle
+                key={i}
+                cx={p.x * 20}
+                cy={p.z * 20}
+                r="8"
+                fill={dunes ? (i % 2 ? '#d47751' : '#eab57d') : '#301f25'}
+                stroke="#d59563"
+                strokeWidth="2"
+              />
             ))}
           </g>
         ))}
@@ -184,7 +329,21 @@ export default function VenuePlan({
         />
         {stops[zone].map((s) => (
           <g key={s.id} transform={'translate(' + s.x * 20 + ' ' + s.z * 20 + ')'}>
+            <ellipse cy="-9" rx="102" ry="96" fill={'url(#' + uid + 'l)'} />
+            <ellipse cy="12" rx="53" ry="10" fill="#1d1428" opacity=".66" />
             <Icon id={s.id} />
+            {s.id === 'chai' && (
+              <path
+                className="venue-steam"
+                d="M-4-33q-4-4 0-10t0-10M5-32q-4-4 0-10"
+                fill="none"
+                stroke="#ffe7ba"
+                strokeWidth="3"
+              />
+            )}
+            {s.id === 'camp' && (
+              <path className="venue-lamp" d="M-5 10Q-10 3-2-1L1-9Q3 1 7 3L5 10Z" fill="#ffaf42" />
+            )}
           </g>
         ))}
         <g transform={'translate(' + self.x * 20 + ' ' + self.z * 20 + ')'}>

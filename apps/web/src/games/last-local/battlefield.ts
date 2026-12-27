@@ -17,7 +17,7 @@ export function battlefield() {
     const light = split || f.type === 'shot' || f.type === 'blast';
     const mark =
       s.map.overhead &&
-      (f.type === 'blast' ||
+      ((f.type === 'blast' && f.blast !== 'vortex') ||
         f.type === 'reload' ||
         (f.type === 'hit' && !f.to && (!f.contact || f.contact === 'ricochet')));
     if (!light && !mark) return;
@@ -27,7 +27,7 @@ export function battlefield() {
     if (light) {
       const cool = split
         ? f.contact === 'ice'
-        : ['Arc', 'Ray', 'Rail', 'Frost', 'Laser'].includes(family);
+        : f.blast === 'vortex' || ['Arc', 'Ray', 'Rail', 'Frost', 'Laser'].includes(family);
       if (flashes.length >= 8) flashes.shift();
       const heavy = ['Shotgun', 'Scatter', 'Launcher', 'Rail', 'Revolver'].includes(family);
       flashes.push({

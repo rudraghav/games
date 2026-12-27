@@ -29,6 +29,24 @@ export class Masonry extends Enamel {
     return geometry;
   }
 
+  // The rims occupy only a few pixels in the map view. Four faces across
+  // the section keep a distinct warm top, shadow and two shoulders.
+  override rim(
+    paint: string,
+    radius: number,
+    tube: number,
+    height: number,
+    tilt = 0,
+    x = 0,
+    z = 0,
+  ) {
+    this.add(
+      new TorusGeometry(radius, tube, 4, radius < 0.45 ? 16 : 32).rotateX(Math.PI / 2 + tilt),
+      paint,
+      [x, height, z],
+    );
+  }
+
   box(c: string, x: number, y: number, z: number, w: number, h: number, d: number, a = 0) {
     this.add(new BoxGeometry(w, h, d).rotateY(a), c, [x, y, z]);
   }

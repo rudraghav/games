@@ -4,7 +4,15 @@
 
 All 80 standard guns are available from the start. Pick **All** or **Solo** in Games, search for **shooter**, or open the arcade cabinet in a Lounge. V14 progression remains a proposal.
 
-## V22 · Local playtest
+## V23 · Local playtest
+
+- On **Indian Wedding**, watch the boss at the end of a round-five attack sequence. A shrinking gold ring offers one direct hit worth **45 extra damage**. On **Rome**, step behind cover as the boss rushes. A wall collision opens a longer window for **75 extra damage**. Burn, chain and area damage leave that opportunity intact.
+- In solo **Open Field**, start moving before round three. An amber-striped brute can aim ahead of you, mark a lane for 0.6 seconds and commit to it. Step sideways or freeze it. There is room for only one such charge at a time. Tire tracks, moving shadows and crushed grass are cosmetic. There are no walls, gates, bosses or upgrades.
+- In **Armory → Launchers**, compare **Firecracker** and **Little Planet** using **Test fire**. The gold blast reaches 2.25 units. The purple well pulls from up to 3.4 units. Both respect walls. Select a map with a forge to test **Supernova** with both effects. Close hits share a visual without reducing their damage.
+- Modern attempts a lower-cost WebGL surface if antialiasing fails. **Light graphics · 3D unavailable** means the browser has switched to Canvas. A deliberate Light graphics selection gets its own pause label. The preference stays unchanged.
+- Test with the three last-local-v23 suites, the venue tests and the all-map sweep. Online co-op, shared arena boundaries and save data are unchanged.
+
+## V22 · Live on Games
 
 - Start in **Armory → Frost guns → Glacier → Try combo**. In solo play, chill a target, then land a non-frost Shotgun, Revolver, Marksman or Rail shot before it thaws. See [weapon details](../apps/web/src/games/last-local/WEAPONS.md).
 - A deflection, plate crack, armour breach and flesh hit have distinct cues. The operator braces without redirecting aim. Look for a shield, loudhailer or mortar tubes on the 3D elites.

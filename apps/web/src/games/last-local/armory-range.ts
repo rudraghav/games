@@ -113,15 +113,17 @@ export function testFire(
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(h * dpr);
   ctx.scale(dpr, dpr);
+  // Targets and tracers share a flat lane, including gravity and splash.
+  view.squash = 1;
   view.width = w;
   view.height = h;
   view.scale = Math.min(
     (w * 0.41) / (s.enemies[0].x - s.player.x),
     (w * 0.61) / (s.enemies[3].x - s.player.x + 0.72),
-    h / 4.05,
+    h / (gun.effect === 'vortex' || (forged && gun.evoEffect === 'vortex') ? 7.2 : 5.1),
   );
   view.x = s.player.x + (0.18 * w) / view.scale;
-  view.y = s.player.y - 0.72;
+  view.y = s.player.y;
   let frame = 0,
     start = -1;
   let stopped = false;
@@ -149,7 +151,7 @@ export function testFire(
       tick();
       for (const cue of s.cues) {
         fx.add(cue, s.time);
-        if (cue.type === 'shot' || cue.contact === 'ice')
+        if (cue.type === 'shot' || cue.contact === 'ice' || cue.blast)
           audio?.play(cue, held(s).gun, held(s).upgraded);
       }
     }

@@ -6,6 +6,7 @@ import {
   fieldSupplies,
   returnPursuer,
 } from './field';
+import { fieldLunge } from './field-lunge';
 import { holdDoor, updateDoors, yardRanks } from './yard';
 import { formation, siegeKind, siegeSize, siegeRanks } from './siege';
 import { roaming, clamp, clear, distance, inside, move, pointNav, steer } from './sim-geometry';
@@ -15,7 +16,14 @@ import { assignWing, cutOff } from './pincer';
 import { assignRole, crowdLimit, flankAngle, MAX_CROWD } from './pressure';
 import { drop } from './sim-market';
 import { spit } from './sim-ballistics';
-import { BOSS_RUSH_SPEED, bossFor, checkBossPhase, releaseBoss, windUpBoss } from './bosses';
+import {
+  BOSS_RUSH_SPEED,
+  bossCrash,
+  bossFor,
+  checkBossPhase,
+  releaseBoss,
+  windUpBoss,
+} from './bosses';
 import type { EnemyKind, Hazard, Point } from './types';
 
 export function phase(h: Hazard, time: number): 'off' | 'warn' | 'active' {
@@ -99,6 +107,8 @@ export function spawn(s: SimState, kind: EnemyKind, spot: Point) {
     // Keep the same layout through promotion, damage and boss phase changes.
     // Roles remain undefined until assigned. This keeps the hot loops monomorphic.
     strain: undefined,
+    shoulder: undefined,
+    counter: undefined,
     plate: undefined,
     flank: undefined,
     wing: undefined,
@@ -266,7 +276,7 @@ export function environment(s: SimState, dt: number) {
 }
 
 const committedRush = (e: Mob) =>
-  (e.kind === 'boss' || e.strain === 'sprinter') && (e.charge > 0 || e.windup > 0);
+  (e.kind === 'boss' || e.strain === 'sprinter' || !!e.shoulder) && (e.charge > 0 || e.windup > 0);
 
 function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
   const committed = committedRush(e);
@@ -333,6 +343,7 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
     returnPursuer(s, e);
     d = distance(e, p);
   }
+  if (e.shoulder && open && fieldLunge(s, e, d, dt, traits.brute[3])) return;
   const ready = e.kind === 'spitter' || e.kind === 'charger' || e.kind === 'boss';
   if (e.strain === 'sprinter' && (blinded || e.frozen > 0)) e.charge = e.windup = 0;
   const charging = e.charge > 0;
@@ -414,7 +425,10 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
   move(e, dx, dy, s.nav.walls, roaming(s));
   if (s.doors) holdDoor(s.doors, e, ox);
   // End a rush on impact instead of sliding along cover outside the warning lane.
-  if (charging && (Math.abs(e.x - ox - dx) > 1e-6 || Math.abs(e.y - oy - dy) > 1e-6)) e.charge = 0;
+  if (charging && (Math.abs(e.x - ox - dx) > 1e-6 || Math.abs(e.y - oy - dy) > 1e-6)) {
+    e.charge = 0;
+    if (e.kind === 'boss') bossCrash(s, e);
+  }
   e.impulseX *= Math.exp(-9 * dt);
   e.impulseY *= Math.exp(-9 * dt);
   e.vx = (e.x - ox) / dt;

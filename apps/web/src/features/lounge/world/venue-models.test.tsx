@@ -1,11 +1,21 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Group, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import {
+  BufferAttribute,
+  DynamicDrawUsage,
+  Group,
+  Mesh,
+  Matrix4,
+  MeshBasicMaterial,
+  Raycaster,
+  Vector3,
+} from 'three';
 import { layoutFor } from './model/destinations';
 import { venueRatio } from './model/frame-governor';
 import { isFree } from './model/navigation';
 import { addArchitecture, Masonry } from './venue-architecture';
 import { stops } from './model/venues';
+import { cupPose, wind } from './venue-motion';
 import { buildVenue } from './venue-models';
 import VenuePlan from './VenuePlan';
 
@@ -55,6 +65,41 @@ it.each(['dunes', 'frat'] as const)(
       const ray = new Raycaster(new Vector3(x, 12, stop.z), new Vector3(0, -1, 0));
       expect(scene.hit(ray)?.id).toBe(stop.id);
     }
+    const poses = room.children.flatMap((mesh) => {
+      if (!(mesh instanceof Mesh)) return [];
+      const position = mesh.geometry.getAttribute('position');
+      return position instanceof BufferAttribute && position.usage === DynamicDrawUsage
+        ? [position]
+        : [];
+    });
+    expect(poses).toHaveLength(5);
+    const version = () => poses.map((p) => p.version);
+    const held = version();
+    const freeze = poses.map((p) => p.array.slice());
+    scene.update(188, true, false);
+    expect(version()).toEqual(held);
+    scene.update(188.4, false, false);
+    const playing = version();
+    scene.update(188.405, false, false);
+    expect(version()).toEqual(playing);
+    let movingBytes = 0;
+    for (const [i, p] of poses.entries()) {
+      expect(p.updateRanges).toHaveLength(1);
+      const { start, count } = p.updateRanges[0];
+      movingBytes += count * 4;
+      expect(p.array.some((v, j) => v !== freeze[i][j])).toBe(true);
+      expect(
+        p.array.every(
+          (v, j) => Number.isFinite(v) && ((j >= start && j < start + count) || v === freeze[i][j]),
+        ),
+      ).toBe(true);
+    }
+    // A landmark action changes the fixtures even with movement disabled.
+    scene.update(189, true, true);
+    expect(poses[0].array.some((v, j) => v !== freeze[0][j])).toBe(true);
+    scene.update(190, true, false);
+    for (const [i, p] of poses.entries())
+      expect(p.array.every((v, j) => v === freeze[i][j])).toBe(true);
     let bytes = 0;
     const release = vi.fn();
     const releaseTexture = vi.fn();
@@ -73,9 +118,12 @@ it.each(['dunes', 'frat'] as const)(
       expect(mesh.geometry.boundingSphere.radius).toBeLessThan(30);
       mesh.geometry.addEventListener('dispose', release);
     }
-    // Keep the courtyard under the original 867 KiB, even with the colonnades.
-    expect(bytes).toBeLessThan((zone === 'dunes' ? 867 : 456) * 1024);
+    // Include the CPU copy of the moving rest positions in the original budget.
+    expect(bytes + movingBytes).toBeLessThan((zone === 'dunes' ? 867 : 456) * 1024);
+    const finalVersion = version();
     scene.dispose();
+    scene.update(192, false, true);
+    expect(version()).toEqual(finalVersion);
     expect(releaseTexture).toHaveBeenCalledOnce();
     expect(release).toHaveBeenCalledTimes(room.children.length);
   },
@@ -128,4 +176,34 @@ it('caps venue render targets after resizing without reducing small portrait vie
     expect(venueRatio(width, height, 1)).toBeLessThanOrEqual(1);
   }
   expect(venueRatio(390, 844, 2)).toBe(2);
+});
+
+it('keeps alternating cup flips inside the table and rests each rim between throws', () => {
+  const cups = [-1, 1].flatMap((side) => [0, 1, 2].map((i) => ({ side, pose: cupPose(side, i) })));
+  const matrix = new Matrix4();
+  let peak = 0;
+  for (let frame = 0; frame <= 320; frame++) {
+    let airborne = 0;
+    for (const { side, pose } of cups) {
+      pose(matrix.identity(), frame / 30, false);
+      const [, lift, depth] = matrix.elements.slice(12, 15);
+      if (lift > 0.0001) airborne++;
+      peak = Math.max(peak, lift);
+      expect(Math.abs(depth + side * 0.71)).toBeLessThanOrEqual(0.71);
+    }
+    expect(airborne).toBeLessThanOrEqual(1);
+  }
+  expect(peak).toBeGreaterThan(0.85);
+});
+
+it('keeps the pennant edge above visitors even during a rally', () => {
+  const matrix = new Matrix4();
+  const pose = wind(1, 8, false);
+  for (const active of [false, true])
+    for (let i = 0; i < 150; i++) {
+      pose(matrix.identity(), i / 30, active);
+      const tip = new Vector3(0, -0.9, 0).applyMatrix4(matrix);
+      expect(tip.y + 2.81).toBeGreaterThan(1.9);
+      expect(tip.z).toBeGreaterThan(0);
+    }
 });

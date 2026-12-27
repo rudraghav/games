@@ -189,13 +189,24 @@ export function muzzleLight(s: State, still: boolean) {
   return strength * (1 - age / 0.09) ** 2;
 }
 
-export function makeWorld(canvas: HTMLCanvasElement, stains?: ReturnType<typeof splatter>) {
-  const renderer = new WebGLRenderer({
-    canvas,
-    antialias: true,
+// Prefer the system GPU and skip multisampling at high display densities.
+// Some phones can allocate a single-sample surface but reject MSAA.
+export function worldContext(canvas: HTMLCanvasElement, ratio: number) {
+  const opts: WebGLContextAttributes = {
     alpha: false,
-    powerPreference: 'high-performance',
-  });
+    antialias: ratio < 2,
+    powerPreference: 'default',
+  };
+  const ctx =
+    canvas.getContext('webgl2', opts) ??
+    (opts.antialias ? canvas.getContext('webgl2', { ...opts, antialias: false }) : null);
+  if (!ctx || ctx.isContextLost()) throw new Error('3D surface unavailable');
+  return ctx;
+}
+
+export function makeWorld(canvas: HTMLCanvasElement, stains?: ReturnType<typeof splatter>) {
+  const context = worldContext(canvas, window.devicePixelRatio);
+  const renderer = new WebGLRenderer({ canvas, context, alpha: false });
   renderer.autoClear = false;
   renderer.info.autoReset = false;
   let scene: Scene | undefined,
@@ -308,6 +319,9 @@ export function makeWorld(canvas: HTMLCanvasElement, stains?: ReturnType<typeof 
     dispose() {
       clear();
       renderer.dispose();
+      // Only the terminal dispose path gives up this dedicated canvas.
+      // Restart and map changes reuse the surface via clear().
+      if (!context.isContextLost()) renderer.forceContextLoss();
     },
   };
 }

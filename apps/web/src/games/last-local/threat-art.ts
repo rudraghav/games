@@ -17,7 +17,16 @@ const bone = '#edddad';
 
 // All stances use a common shoulder pivot and the same forward axis, so
 // switching to a locked charge never changes the centre of the hit circle.
-export function infected(b: Brush, ink: Ink, skin: number, pose: number, map: string, boss: Boss) {
+export function infected(
+  b: Brush,
+  ink: Ink,
+  variant: number,
+  pose: number,
+  map: string,
+  boss: Boss,
+) {
+  const shoulder = variant === 17;
+  const skin = shoulder ? 6 : variant;
   const { c, shape, oval, line, box, dome, shade } = b;
   // The attack frames keep their fixed bearing. In a lateral hit the
   // shoulder on the struck side folds in, the far hand fans out and the
@@ -251,6 +260,24 @@ export function infected(b: Brush, ink: Ink, skin: number, pose: number, map: st
   c.restore();
   if (skin === 7 || titan) regalia(b, skin === 7 ? 'breaker' : boss, ink, skin === 9, crouch);
   if (skin >= 12) kit(b, skin, ink, crouch);
+  if (shoulder) {
+    // A salvaged, striped road guard. The leading shoulder tucks under
+    // the head as the brute braces and swings out ahead on release.
+    c.save();
+    c.translate(leap ? 10 : crouch ? 5 : jolt ? -3 : 0, leap ? -5 : -8);
+    c.rotate(leap ? 0.46 : crouch ? 0.22 : jolt ? -0.68 : -0.12);
+    shape(
+      'M-6-4L2-6L7-3L8 3L-1 5L-7 2Z',
+      shade(-6, 11, '#ffe0a2', '#cb741e', '#7e3521'),
+      seam,
+      1.25,
+    );
+    shape('M-4-4L-1-4L-4 3L-6 2Z M2-5L5-3L1 4L-2 4Z', '#28252a', seam, 0);
+    line(-4, -4, 2, -5, '#ffedba', 1.1);
+    line(7, -2, 7, 2, crouch ? '#fff3b9' : steel, 1.55);
+    oval(4.6, 1.9, 1, 1, trim);
+    c.restore();
+  }
 }
 
 function kit(b: Brush, skin: number, ink: Ink, crouch: boolean) {

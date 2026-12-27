@@ -1,3 +1,4 @@
+import { blastRadius } from './blast';
 import { firePayload, payloadFor } from './forge-volley';
 import { shotPower, triggerRate, reloadSeconds } from './weapon-stats';
 import { hitCache } from './cache';
@@ -174,16 +175,21 @@ function damage(e: Mob, amount: number) {
 }
 
 function blast(s: SimState, b: Bullet, skip: number) {
-  if (!has(b, 'splash') && !has(b, 'vortex')) return;
-  cue(s, 'blast', b, undefined, b.color).family = b.family;
+  const splash = has(b, 'splash'),
+    vortex = has(b, 'vortex');
+  if (!splash && !vortex) return;
+  const event = cue(s, 'blast', b, undefined, b.color);
+  event.family = b.family;
+  if (!s.partner) event.blast = vortex ? (splash ? 'both' : 'vortex') : 'splash';
+  const reach = vortex ? blastRadius.vortex : blastRadius.splash;
   for (const e of s.enemies) {
     const d = distance(b, e);
-    if (e.hp <= 0 || d > 3.4 || !clear(b, e, s.nav.walls)) continue;
-    if (has(b, 'splash') && e.id !== skip && d <= 2.25) {
+    if (e.hp <= 0 || d > reach || !clear(b, e, s.nav.walls)) continue;
+    if (splash && e.id !== skip && d <= blastRadius.splash) {
       e.impactAngle = Math.atan2(e.y - b.y, e.x - b.x);
       damage(e, b.damage * (0.9 - 0.18 * d));
     }
-    if (has(b, 'vortex') && d > 0.03) {
+    if (vortex && d > 0.03) {
       e.impulseX += (10 * (b.x - e.x)) / d;
       e.impulseY += (10 * (b.y - e.y)) / d;
     }
@@ -210,7 +216,12 @@ function hit(s: SimState, b: Bullet, e: Mob) {
     e.plate -= absorbed;
   }
   const ice = !s.partner && !blocked && !absorbed && e.frozen > 0 && canShatter(b);
-  damage(e, blocked ? b.damage * 0.3 : b.damage - absorbed);
+  // Only this projectile's contact can claim the opening. A blast, burn or
+  // chain can still hurt the boss without spending the player's opportunity.
+  const opening = e.kind === 'boss' && !blocked && !absorbed && e.counter;
+  const bonus = opening && opening !== 'pending' && s.time < opening.until ? opening.bonus : 0;
+  if (bonus) e.counter = undefined;
+  damage(e, (blocked ? b.damage * 0.3 : b.damage - absorbed) + bonus);
   if (ice) {
     fracture(s, e);
   } else if (absorbed && !e.plate && !e.charge && !e.windup) {
@@ -224,6 +235,7 @@ function hit(s: SimState, b: Bullet, e: Mob) {
     blocked || absorbed
       ? cue(s, 'hit', b, undefined, blocked ? elites.guard.color : e.plate ? '#abd8ee' : '#ffc453')
       : cue(s, 'hit', b, undefined, ice ? '#b8f2ff' : b.color, e);
+  if (bonus) struck.text = 'Counter +' + bonus + ' damage';
   struck.family = b.family;
   struck.angle = e.impactAngle;
   if (blocked) struck.contact = 'guard';

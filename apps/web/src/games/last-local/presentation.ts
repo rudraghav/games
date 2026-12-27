@@ -75,6 +75,7 @@ function copyMob(src: Figure, dst: Figure) {
   dst.champion = src.champion;
   dst.secondSalvo = src.secondSalvo;
   dst.impactAngle = src.impactAngle;
+  dst.shoulder = src.shoulder;
   dst.wing = src.wing;
   dst.flank = src.flank;
   dst.mark = src.mark;
@@ -82,6 +83,7 @@ function copyMob(src: Figure, dst: Figure) {
   dst.pattern = src.pattern;
   dst.turn = src.turn;
   dst.enraged = src.enraged;
+  dst.counter = src.counter;
 }
 
 // The simulation runs at 60 Hz. Use only the fractional time remaining on

@@ -11,7 +11,19 @@ import {
   type Raycaster,
 } from 'three';
 import type { TableSpot } from './model/layout';
-import { addArchitecture, Masonry, paintArchitecture } from './venue-architecture';
+import {
+  KineticSet,
+  bankShot,
+  cupPose,
+  darts,
+  levels,
+  performer,
+  pong,
+  wind,
+  wisps,
+  type VenueUpdate,
+} from './venue-motion';
+import { addArchitecture, paintArchitecture } from './venue-architecture';
 import { signZ, stops, type Stop, type Venue } from './model/venues';
 
 const brass = '#ffc16f',
@@ -24,36 +36,23 @@ const brass = '#ffc16f',
 const tau = 2 * Math.PI;
 
 /** A station is a single indexed mesh, including its trims and tiny props. */
-class SetPiece extends Masonry {
+class SetPiece extends KineticSet {
   cup(x: number, y: number, z: number, c: string) {
-    this.pot(c, x, y + 0.148, z, 0.126, 0.084, 0.295);
-    this.rim(porcelain, 0.12, 0.012, y + 0.295, 0, x, z);
-    this.pot('#491822', x, y + 0.299, z, 0.098, 0.098, 0.008);
+    this.pot(c, x, y + 0.148, z, 0.126, 0.084, 0.295, 8);
+    this.add(new TorusGeometry(0.12, 0.015, 4, 8).rotateX(Math.PI / 2), porcelain, [
+      x,
+      y + 0.295,
+      z,
+    ]);
+    this.pot('#491822', x, y + 0.299, z, 0.098, 0.098, 0.008, 8);
   }
   pairOfDecks() {
     this.box(iron, 0, 1.1, 0.35, 2.47, 1.04, 0.76);
-    for (let i = -4; i <= 4; i++)
-      this.box(
-        i % 2 ? brass : teal,
-        i * 0.24,
-        1.08,
-        0.745,
-        0.095,
-        0.28 + 0.35 * Math.abs(Math.sin(i)),
-        0.028,
-      );
     for (const s of [-1, 1]) {
       this.pot('#484058', s * 0.71, 1.66, 0.34, 0.33, 0.33, 0.075, 20);
       this.pot(porcelain, s * 0.71, 1.71, 0.34, 0.08, 0.08, 0.025);
       for (let j = 0; j < 4; j++)
         this.box(j % 2 ? brass : blue, s * 0.19, 1.66, 0.1 + j * 0.13, 0.095, 0.07, 0.07);
-    }
-    this.oval('#201831', [0, 1.74, -0.31], [0.38, 0.5, 0.29]);
-    this.oval('#ce8150', [0, 2.26, -0.33], [0.245, 0.31, 0.23]);
-    this.oval(iron, [0, 2.43, -0.36], [0.29, 0.195, 0.265]);
-    for (const s of [-1, 1]) {
-      this.oval(brass, [s * 0.245, 2.25, -0.32], [0.077, 0.17, 0.15]);
-      this.branch('#df8547', [s * 0.3, 1.94, -0.2], [s * 0.54, 1.81, 0.19], 0.091, 0.073);
     }
   }
 }
@@ -117,6 +116,8 @@ function stage(m: SetPiece, palace: boolean) {
     }
     m.pot(brass, 0, 4.87, -0.3, 0.019, 0.12, 0.54);
   }
+  levels(m, palace);
+  performer(m, palace);
 }
 function camp(m: SetPiece) {
   for (const s of [-1, 1]) {
@@ -141,14 +142,26 @@ function camp(m: SetPiece) {
   for (let i = 0; i < 8; i++) {
     const u = Math.sin((i * tau) / 8),
       v = Math.cos((i * tau) / 8);
-    m.branch(
-      i % 2 ? '#ff692e' : brass,
+    m.part(
       [u * 0.31, 0.29, -0.95 + v * 0.31],
-      [u * 0.13, 0.8 + (i % 3) * 0.21, -0.95 + v * 0.13],
-      0.17,
-      0.01,
+      () => {
+        m.branch(
+          i % 2 ? '#ff692e' : brass,
+          [u * 0.31, 0.29, -0.95 + v * 0.31],
+          [u * 0.13, 0.8 + (i % 3) * 0.21, -0.95 + v * 0.13],
+          0.17,
+          0.01,
+        );
+      },
+      (matrix, t, lit) => {
+        const flicker = 0.18 * Math.sin(t * 8.8 + i) + 0.12 * Math.sin(t * 5.3 + i * 4);
+        matrix
+          .makeScale(1, 1 + flicker + (lit ? 0.18 : 0), 1)
+          .setPosition(0.042 * Math.sin(t * 6 + i), 0, 0);
+      },
     );
   }
+  wisps(m, [0, 0.66, -0.95], false);
 }
 function stall(m: SetPiece) {
   m.box(teal, 0, 0.65, 0, 3.48, 1.23, 1.37);
@@ -162,10 +175,14 @@ function stall(m: SetPiece) {
     m.box(c, j * 0.37, 2.85, 0, 0.371, 0.12, 1.87);
     m.oval(c, [j * 0.37, 2.77, -0.92], [0.19, 0.16, 0.041]);
   }
+  // Little chimney through the canvas, behind the kettle.
+  m.pot(iron, 0.8, 2.88, -0.58, 0.105, 0.138, 0.43, 8);
+  m.pot(brass, 0.8, 3.1, -0.58, 0.148, 0.148, 0.071, 8);
   m.oval(brass, [0.8, 1.65, -0.3], [0.44, 0.36, 0.38]);
   m.pot(iron, 0.8, 2, -0.3, 0.16, 0.23, 0.09);
   m.branch(brass, [0.97, 1.57, -0.3], [1.47, 1.98, -0.35], 0.15, 0.06);
   for (let i = 0; i < 4; i++) m.cup(-1.42 + i * 0.35, 1.39, -0.52, porcelain);
+  wisps(m, [0.8, 3.145, -0.58], true);
 }
 function games(m: SetPiece, id: Stop['id']) {
   if (id === 'darts') {
@@ -183,6 +200,7 @@ function games(m: SetPiece, id: Stop['id']) {
     for (const r of [0.23, 0.59, 1.04])
       m.rim(r === 0.59 ? teal : red, r, 0.049, 1.82, Math.PI / 2, 0, 0.405);
     m.oval(red, [0, 1.82, 0.444], [0.113, 0.113, 0.041]);
+    darts(m);
     return;
   }
   const pool = id === 'pool',
@@ -197,6 +215,9 @@ function games(m: SetPiece, id: Stop['id']) {
     for (const s of [-1, 1]) {
       m.box(cedar, s * 2.19, 1.22, 0, 0.166, 0.21, d);
       m.box(cedar, 0, 1.22, s * 1.205, w, 0.21, 0.166);
+      for (let i = -3; i <= 3; i++) {
+        if (i) m.box(porcelain, i * 0.52, 1.331, s * 1.205, 0.061, 0.009, 0.061, Math.PI / 4);
+      }
       for (let i = -1; i <= 1; i++) m.pot(iron, i * 2.08, 1.314, s * 1.139, 0.15, 0.15, 0.044);
     }
     for (let i = 0; i < 4; i++)
@@ -208,6 +229,8 @@ function games(m: SetPiece, id: Stop['id']) {
         );
     m.oval(porcelain, [-0.9, 1.27, 0], [0.1, 0.1, 0.1]);
     m.branch(brass, [-2, 1.37, 0.86], [1.45, 1.37, 0.72], 0.048, 0.02);
+    m.box('#67b9d1', -1.8, 1.39, 1.2, 0.113, 0.113, 0.113, 0.17);
+    bankShot(m);
     return;
   }
   m.box(porcelain, 0, 1.174, 0, 0.052, 0.018, d);
@@ -216,13 +239,20 @@ function games(m: SetPiece, id: Stop['id']) {
     if (id === 'pong') {
       for (let i = 0; i < 3; i++)
         for (let j = 0; j <= i; j++) m.cup(s * (0.86 + i * 0.268), 1.175, (j - i / 2) * 0.3, color);
-    } else for (let i = -1; i <= 1; i++) m.cup(i * 0.88, 1.175, s * 0.71, color);
+    } else
+      for (let i = -1; i <= 1; i++) {
+        m.part(
+          [i * 0.88, 1.324, s * 0.71],
+          () => m.cup(i * 0.88, 1.175, s * 0.71, color),
+          cupPose(s, i + 1),
+        );
+      }
   }
-  if (id === 'pong') m.oval(porcelain, [0.27, 1.274, 0.28], [0.083, 0.083, 0.083]);
+  if (id === 'pong') pong(m);
 }
 // Same seat and table anchors as the party service. The tabletop is at the
 // height used by the card overlays. Leave its centre clear for hands and boards.
-function furnishings(id: Venue, tables: TableSpot[]) {
+function furnishings(id: Venue, tables: TableSpot[], updates: VenueUpdate[]) {
   const art = new SetPiece();
   const desert = id === 'dunes';
   addArchitecture(art, id);
@@ -276,11 +306,11 @@ function furnishings(id: Venue, tables: TableSpot[]) {
       }
     }
   }
-  // A copper kettle lantern rope along the stage wall, or wool college pennants.
+  // Draw the cords first to keep all moving parts contiguous.
+  const h = (k: number) => 3.87 - 1.06 * Math.sin((k * Math.PI) / 16);
   for (const side of [-1, 1]) {
     for (let j = 0; j < 16; j++) {
       const a = 4.86 + j * 0.81;
-      const h = (k: number) => 3.87 - 1.06 * Math.sin((k * Math.PI) / 16);
       art.branch(
         iron,
         [side * a, h(j), -11.65],
@@ -288,22 +318,33 @@ function furnishings(id: Venue, tables: TableSpot[]) {
         0.022,
         0.022,
       );
-      if (desert) {
-        art.pot(cedar, side * a, h(j) - 0.14, -11.65, 0.036, 0.15, 0.27, 6);
-        art.oval(
-          j % 2 ? brass : '#ff7350',
-          [side * a, h(j) - 0.31, -11.65],
-          [0.115, 0.164, 0.115],
-          0,
-          0,
-          6,
-        );
-      } else {
-        art.pot(j % 2 ? red : blue, side * a, h(j) - 0.45, -11.65, 0.42, 0.007, 0.9, 4);
-      }
     }
   }
-  return art.bake();
+  for (const side of [-1, 1]) {
+    for (let j = 0; j < 16; j++) {
+      const a = 4.86 + j * 0.81;
+      art.part(
+        [side * a, h(j), -11.65],
+        () => {
+          if (desert) {
+            art.pot(cedar, side * a, h(j) - 0.14, -11.65, 0.036, 0.15, 0.27, 6);
+            art.oval(
+              j % 2 ? brass : '#ff7350',
+              [side * a, h(j) - 0.31, -11.65],
+              [0.115, 0.164, 0.115],
+              0,
+              0,
+              6,
+            );
+          } else {
+            art.pot(j % 2 ? red : blue, side * a, h(j) - 0.45, -11.65, 0.42, 0.007, 0.9, 4);
+          }
+        },
+        wind(side, j, desert),
+      );
+    }
+  }
+  return art.assemble(updates);
 }
 function grounds(id: Venue, tables: TableSpot[]) {
   const canvas = document.createElement('canvas');
@@ -377,7 +418,8 @@ function grounds(id: Venue, tables: TableSpot[]) {
 }
 export function buildVenue(id: Venue, room: Group, tables: TableSpot[]) {
   const paint = new MeshBasicMaterial({ vertexColors: true });
-  const seats = new Mesh(furnishings(id, tables), paint);
+  const updates: VenueUpdate[] = [];
+  const seats = new Mesh(furnishings(id, tables, updates), paint);
   room.add(seats);
   const pieces = stops[id].map((s) => {
     const art = new SetPiece();
@@ -385,7 +427,7 @@ export function buildVenue(id: Venue, room: Group, tables: TableSpot[]) {
     else if (s.id === 'chai') stall(art);
     else if (s.id === 'camp') camp(art);
     else games(art, s.id);
-    const mesh = new Mesh(art.bake(), paint);
+    const mesh = new Mesh(art.assemble(updates), paint);
     mesh.position.set(s.x, 0, s.z);
     room.add(mesh);
     return mesh;
@@ -412,6 +454,7 @@ export function buildVenue(id: Venue, room: Group, tables: TableSpot[]) {
       : [];
   return {
     update(t: number, still: boolean, active: boolean) {
+      for (const animate of updates) animate(t, still, active);
       beams.forEach((beam, i) => {
         beam.rotation.x = -0.71;
         beam.rotation.z = (i === 0 ? 1 : -1) * (0.39 + (still ? 0 : 0.32 * Math.sin(t * 0.94 + i)));
@@ -423,6 +466,7 @@ export function buildVenue(id: Venue, room: Group, tables: TableSpot[]) {
       if (first) return stops[id][pieces.indexOf(first.object as (typeof pieces)[number])];
     },
     dispose() {
+      updates.length = 0;
       for (const piece of pieces) piece.geometry.dispose();
       seats.geometry.dispose();
       paint.dispose();

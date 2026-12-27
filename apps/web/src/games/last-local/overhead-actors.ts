@@ -88,6 +88,7 @@ function skins(color: string, map: string) {
     { ...infectedInk, a: '#bc4839', b: '#ff9962', i: '#ffaf87', d: '#7d3645' },
     { ...infectedInk, a: '#3476ac', b: '#94c8e3', i: '#adf3ff', d: '#233856' },
     { ...infectedInk, a: '#db922a', b: '#ffda6b', i: '#ffe080', d: '#754029' },
+    { ...infectedInk, a: '#543f37', b: '#b06c45', s: '#a77064', p: '#f1b285', i: '#ffbf5f' },
   ];
   const uniform =
     map === 'ward'
@@ -193,8 +194,9 @@ const depth = (a: Visible, b: Visible) => a.at.y - b.at.y;
 const tints = ['', '#fff5d4b5', '#60dbffe0', '#f9762e82'];
 
 const eliteSkin = { mortar: 14, guard: 15, caller: 16 };
-function skinIndex(m: NonNullable<Cue['fallen']> & Pick<Mob, 'elite'>, phase: number) {
+function skinIndex(m: NonNullable<Cue['fallen']> & Pick<Mob, 'elite' | 'shoulder'>, phase: number) {
   if (m.elite) return eliteSkin[m.elite];
+  if (m.shoulder) return 17;
   if (m.strain === 'crawler') return 10;
   if (m.strain === 'sprinter') return 11;
   if (m.strain === 'armored') return m.plate ? 12 : 13;
@@ -446,8 +448,17 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
         const skin = skinIndex(mob, mob.kind === 'boss' ? bossPhase(mob) : 1);
         const effect = !still && mob.hit > 0 ? 1 : mob.frozen > 0 ? 2 : mob.burn > 0 ? 3 : 0;
         const stride =
-          skin === 11 ? 1.38 : skin === 4 ? 1.31 : skin === 10 ? 0.94 : skin === 6 ? 1.62 : 1.03;
-        const locked = mob.charge > 0 || mob.windup > 0;
+          skin === 11
+            ? 1.38
+            : skin === 4
+              ? 1.31
+              : skin === 10
+                ? 0.94
+                : skin === 6 || skin === 17
+                  ? 1.62
+                  : 1.03;
+        const resting = mob.shoulder === 'recover';
+        const locked = mob.charge > 0 || mob.windup > 0 || resting;
         const walk = feet.sample(mob, s.time, still || locked || mob.frozen > 0, stride);
         const cycle = walk.phase;
         const flinch = effect === 1 ? Math.min(1, mob.hit / 0.11) ** 2 : 0;
@@ -459,8 +470,9 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
         // A centred hit tips toward the same weak shoulder throughout
         // its recovery. Lateral hits take priority over that handedness.
         const side = Math.abs(lateral) < 0.15 ? (mob.id % 2 ? 1 : -1) : Math.sign(lateral);
-        const pose =
-          mob.charge > 0
+        const pose = resting
+          ? 10
+          : mob.charge > 0
             ? 9
             : mob.windup > 0
               ? 8

@@ -171,6 +171,8 @@ export function bossRushing(map: Arena, e: BossEnemy) {
 }
 
 export function checkBossPhase(s: SimState, e: BossMob) {
+  if (e.counter === 'pending' ? !e.windup : e.counter && s.time >= e.counter.until)
+    e.counter = undefined;
   if (e.enraged || bossPhase(e) === 1) return;
   e.enraged = true;
   e.turn = 0;
@@ -187,6 +189,10 @@ export function windUpBoss(s: SimState, e: BossMob) {
   const first = signature && (s.swarm || s.map.overhead);
   const slot = index - (first ? 1 : 0);
   e.pattern = loop[slot] ?? boss.signature;
+  // Lock the opening to the same attack as the warning. A phase transition
+  // during windup resets turn, so deciding at release can reward the wrong shot.
+  const finisher = slot === loop.length - 1 || e.pattern === boss.signature;
+  e.counter = finisher && !s.partner && s.map.id !== 'field' ? 'pending' : undefined;
   e.turn = (index + 1) % (loop.length + Number(signature));
   const attack = patterns[e.pattern];
   e.windup = attack.windup;
@@ -195,8 +201,22 @@ export function windUpBoss(s: SimState, e: BossMob) {
   if (e.pattern === boss.signature) cue(s, 'message', e, boss.counter);
 }
 
+// A wall stops the rush early, earning a longer opening than a sidestep.
+export function bossCrash(s: SimState, e: Mob) {
+  if (s.partner || s.map.id === 'field' || e.kind !== 'boss') return;
+  const duration = 1.1;
+  e.special = Math.max(e.special, duration);
+  e.counter = { bonus: 75, until: s.time + duration, duration };
+}
+
 export function releaseBoss(s: SimState, e: BossMob) {
   const pattern = patternFor(s.map, e);
   if (pattern === 'rush') e.charge = BOSS_RUSH_RANGE / BOSS_RUSH_SPEED;
-  else spit(s, e, angles(e, pattern), patterns[pattern].speed);
+  else {
+    spit(s, e, angles(e, pattern), patterns[pattern].speed);
+    if (e.counter === 'pending') {
+      const duration = Math.min(0.85, patterns[pattern].recovery);
+      e.counter = { bonus: 45, until: s.time + duration, duration };
+    }
+  }
 }
