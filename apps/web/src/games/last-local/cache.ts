@@ -25,7 +25,7 @@ const supplies: Record<string, Supply> = {
   base: spot('Air drop', 'trunk', 17, 11),
   farm: spot('Seed crate', 'crate', 25, 19),
   hollow: spot('Burial parcel', 'parcel', 17, 11),
-  yard: spot('Signal locker','trunk',13,17.6),
+  yard: spot('Signal locker', 'trunk', 13, 17.6),
   depot: spot('Platform trunk', 'trunk', 11, 22),
   seoul: spot('Fan mail', 'parcel', 16, 18.5),
   miami: spot('Beach cooler', 'cooler', 16.5, 16.5),
@@ -58,7 +58,7 @@ export function setupCache(s: SimState) {
 
 // Only inspect the segment the round actually traversed. A break has no
 // impulse, explosion or effect on the continuing round.
-export function hitCache(s: SimState, from: Point, to: Point) {
+export function hitCache(s: SimState, from: Point & { family?: string }, to: Point) {
   const box = s.supplyCache;
   if (!box || box.opened || box.wave !== s.wave || s.over) return;
   if (from.x === to.x && from.y === to.y) return;
@@ -71,5 +71,8 @@ export function hitCache(s: SimState, from: Point, to: Point) {
   const kind =
     hp < maxHp ? 'health' : primary && primary.reserve < primary.gun.reserve ? 'ammo' : 'scrap';
   drop(s, box, kind);
-  cue(s, 'hit', box, cacheName(s.map.id) + ' · ' + kind, '#e4b35c');
+  const impact = cue(s, 'hit', box, cacheName(s.map.id) + ' · ' + kind, '#e4b35c');
+  impact.contact = 'cache';
+  impact.family = from.family;
+  impact.angle = Math.atan2(to.y - from.y, to.x - from.x);
 }

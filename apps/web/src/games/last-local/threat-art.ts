@@ -19,6 +19,10 @@ const bone = '#edddad';
 // switching to a locked charge never changes the centre of the hit circle.
 export function infected(b: Brush, ink: Ink, skin: number, pose: number, map: string, boss: Boss) {
   const { c, shape, oval, line, box, dome, shade } = b;
+  // The attack frames keep their fixed bearing. In a lateral hit the
+  // shoulder on the struck side folds in, the far hand fans out and the
+  // head follows the projectile. These two stances are atlas entries.
+  const jolt = pose === 10 ? -1 : pose === 11 ? 1 : 0;
   const crouch = pose === 8,
     leap = pose === 9;
   const swing = pose < 8 ? Math.sin((pose * Math.PI) / 4) : 0;
@@ -27,7 +31,9 @@ export function infected(b: Brush, ink: Ink, skin: number, pose: number, map: st
   const crawl = skin === 10;
   const titan = skin === 8 || skin === 9;
   const heavy = skin === 6 || skin === 7 || titan;
-  const span = heavy ? 9 : crawl ? 8 : 7;
+  const span = heavy ? 9 : crawl ? 8 : runner ? 6.3 : skin === 2 ? 7.8 : skin === 1 ? 6.6 : 7;
+  const drag = skin === 3 ? 1.6 : skin === 1 ? 0.85 : 0;
+
   const skinTone = dome(0, 0, 5, ink.p, ink.s, ink.m);
   const cloth = shade(-8, 16, ink.b, ink.a, ink.d);
   const sleeve = shade(-3, 6, ink.b, ink.a, ink.d);
@@ -36,7 +42,7 @@ export function infected(b: Brush, ink: Ink, skin: number, pose: number, map: st
   for (const side of [-1, 1]) {
     const stride = swing * side;
     c.save();
-    c.translate(-4 + (crawl ? -7 : stride * 5), side * (crawl ? 2 : 3.5));
+    c.translate(-4 + (crawl ? -7 + 1.5 * stride : stride * (5 - drag)), side * (crawl ? 2 : 3.5));
     c.rotate(side * (crawl ? 0.2 : 0.1 * foot));
     box(-6, -2.1, 10, 4.2, 2, crawl ? muscle : '#2c313b');
     line(-4.5, -1.3, -4.5, 1.3, crawl ? ink.m : steel);
@@ -46,12 +52,23 @@ export function infected(b: Brush, ink: Ink, skin: number, pose: number, map: st
     const stride = side * swing;
     c.save();
     c.scale(1, side);
-    c.translate(-0.5, span);
-    c.rotate(crouch ? 0.43 : leap ? -0.25 : stride * (runner ? 0.29 : 0.11));
+    const thrown = side * jolt;
+    c.translate(-0.5 + 1.25 * thrown, span - Math.abs(jolt));
+    c.rotate(
+      crouch
+        ? 0.43
+        : leap
+          ? -0.25
+          : thrown
+            ? thrown < 0
+              ? 0.81
+              : 0.42
+            : stride * (runner ? 0.29 : 0.11) + (skin === 1 && side < 0 ? 0.32 : 0),
+    );
     const reach =
       (crawl ? 12 : heavy ? 10 : 9) -
       stride * (runner ? 4 : crawl ? 3 : 1.8) +
-      (leap ? 3 : crouch ? -2 : 0);
+      (leap ? 3 : crouch ? -2 : thrown < 0 ? -3 : skin === 3 && side > 0 ? -2.4 : 0);
     box(-2.5, -2.3, reach + 4, 4.6, 2.2, muscle);
     // Uneven forearms and long knuckle planes point toward the attack.
     line(3, -1.4, reach - 0.5, -1.2, ink.p, 0.92);
@@ -64,7 +81,20 @@ export function infected(b: Brush, ink: Ink, skin: number, pose: number, map: st
       oval(0, 0, 5.2, 3.9, skin === 6 ? muscle : sleeve);
       line(-3, 0.6, 3, 0.6, ink.d, 1.1);
     }
-    if (skin === 5) {
+    if (skin === 6) {
+      // Cabled biceps and the metal ribs of a broken bracer.
+      shape('M-6 -1L-3 -4L1 -3L4 -1L2 2L-2 5L-6 3Z', sleeve);
+      line(-5, 1.9, -1.4, 3, ink.b, 1.3);
+      for (const x of [4, 6]) {
+        line(x, -2, x - 0.6, 2.4, seam, 1.85);
+        line(x, -1.7, x - 0.6, 1.1, trim, 0.9);
+      }
+    } else if (skin === 3 && side < 0) {
+      for (const x of [4.1, 5.8, 7.5]) line(x, -1.9, x - 0.8, 1.7, bone, 1.15);
+    } else if (skin === 1 && side > 0) {
+      shape('M-6 -1Q-4 -4 1 -3L3 2L-1 4L-3 2L-5 4Z', sleeve);
+      line(-4, -1, -2.5, 2, ink.b, 0.98);
+    } else if (skin === 5) {
       oval(0, 1, 3.8, 3.1, dome(0, 1, 3.8, '#eaffaa', '#78bb46', '#2b5a45'));
       oval(-2.5, -1, 1.65, 1.8, '#7bb74f');
     }
@@ -97,6 +127,7 @@ export function infected(b: Brush, ink: Ink, skin: number, pose: number, map: st
       line(n * 2, 0, n * 2 + 1, 3, ink.s, 1.1);
     }
     line(-11, 0, 2, 0, ink.p, 1.6);
+    for (const x of [-8, -5, -2]) oval(x, 0, 1.1, 1.3, bone, ink.m, 0.43);
   } else {
     shape('M-8-4Q-6-10 1-9L5-6L6 3L4 8Q-3 12-8 5L-7 3L-9 1L-7-1Z', cloth);
     // Raised collar, exposed lining and the neck's occlusion shadow.
@@ -116,6 +147,31 @@ export function infected(b: Brush, ink: Ink, skin: number, pose: number, map: st
       line(-7, -5, -3, 6, '#242730', 2.25);
       line(-7, -5, -3, 6, skin === 11 ? bone : steel, 0.95);
     }
+    // Break the common walker oval with four recognisable backs. Keep
+    // the strongest highlights behind the face so the eyes stay visible.
+    if (skin === 0) {
+      shape('M-5 -5Q-11 -3 -15 -7L-13 -3L-16 -2L-10 0L-7 3Z', cloth);
+      line(-13, -4, -8, -2, ink.b, 1);
+      line(-7.4, -1.5, -5, 4.2, ink.p, 1.15);
+    } else if (skin === 1) {
+      shape('M-8 -6L-5 -4L-7 4L-11 9L-10 5L-14 6L-10 0Z', sleeve);
+      line(-9, -2, -9, 3.5, ink.b, 1.5);
+      line(-7, -4, -4.5, 2, ink.d, 1.65);
+      line(-8.1, 3, -6.6, 4.2, trim, 1.35);
+    } else if (skin === 2) {
+      shape(
+        'M-4 -6L-9 -8L-13 -5L-10 -5L-15 1L-10 2L-11 4L-5 7L-1 5Z',
+        shade(-8, 14, ink.b, ink.a, ink.d),
+        seam,
+        0.9,
+      );
+      shape('M-12 0L-8 -5L-5 -5L-8 0L-6 4L-10 1Z', ink.d, seam, 0);
+      line(-7, 4, -4.5, 5.4, ink.b, 0.9);
+    } else if (skin === 3) {
+      box(-10.4, -6, 5.9, 9, 1.5, sleeve, seam, 0.83);
+      line(-9.9, -1.5, -5, -2, seam, 1.55);
+      box(-8.5, -2.9, 1.65, 2.6, 0.28, bone, seam, 0.42);
+    }
     if (skin === 4) {
       shape('M-3-3Q-7-3-13 1L-8 1L-12 5L-2 3Z', sleeve);
       line(-9, 1, -6, 0, ink.b, 1.3);
@@ -124,7 +180,11 @@ export function infected(b: Brush, ink: Ink, skin: number, pose: number, map: st
   // The skull has a fixed eye line and articulated neck. Muted planes with
   // two luminous sockets keep the facing readable over dark terrain.
   c.save();
-  c.translate((crawl ? 5 : 2) + (leap ? 1.4 : crouch ? -1.6 : 0) + foot * 0.5, swing * 0.7);
+  c.translate(
+    (crawl ? 5 : 2) + (leap ? 1.4 : crouch ? -1.6 : jolt ? -1.2 : 0) + foot * 0.5,
+    swing * 0.7 + 1.8 * jolt,
+  );
+  c.rotate(jolt * 0.31 + (skin <= 4 ? 0.12 * swing : 0));
   // Asymmetric cheekbones and a protruding lower jaw keep the silhouette
   // distinct from the operator's round shell, even on the smallest view.
   shape(
@@ -150,12 +210,16 @@ export function infected(b: Brush, ink: Ink, skin: number, pose: number, map: st
   line(-3, -2, -1, -0.4, ink.m, 0.52);
   line(-1.3, -0.8, -0.8, -1.8, ink.m, 0.4);
   if (skin === 1) {
+    shape('M-3 -4L-6 -5L-4 -3L-9 -4L-7 -1L-10 2L-7 2L-8 5L-2 4Z', '#30323d');
     shape('M2-4L-1-3L0-2L-2 0L0 2L-2 2L2 5L-2 5L-6 2L-6-1L-5-4L-2-5Z', '#2d3641');
     line(-4, -3, -1, -4, steel);
   }
   if (skin === 2 || skin === 5) {
     shape('M4-4Q-3-9-7-1Q-7 5 3 5Q-3 0 4-4Z', cloth);
-    if (skin === 5) oval(-2, 0, 3, 2.8, dome(-2, 0, 3.1, '#e9f97a', '#79b140', '#265c32'));
+    if (skin === 2) {
+      shape('M-5 -2Q-3 -6 3 -4L0 -2L-1 1L1 4Q-5 3 -5 -2Z', ink.d, seam, 0.42);
+      line(-5, -2.5, -2, -4.2, ink.b, 1.05);
+    } else if (skin === 5) oval(-2, 0, 3, 2.8, dome(-2, 0, 3.1, '#e9f97a', '#79b140', '#265c32'));
   }
   if (skin === 3) {
     for (const x of [-2, 0]) line(x - 1, -4, x + 1, 4, '#dad5b7', 1.35);

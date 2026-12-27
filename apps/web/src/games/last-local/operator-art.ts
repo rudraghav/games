@@ -1,8 +1,52 @@
 import { seam, steel, trim, type Brush } from './actor-paint';
 
 export const aqua = '#5de9cc';
+// Shoulder, head and trailing fabric have different pivots. All three layers
+// stay in the operator atlas, including the medic's roll and emergency tabs.
+export function trail(b: Brush, teammate: boolean) {
+  const { shape, line, shade } = b;
+  const upper = teammate ? '#def7db' : '#ffe397';
+  const dye = teammate ? '#209084' : '#e7542e';
+  const fold = teammate ? '#113648' : '#702336';
+  shape(
+    'M1 -2 Q-6 -7 -12 -3 L-18 -4 L-15 -1 L-19 2 Q-11 0 -8 2 L0 2Z',
+    shade(-5, 8, upper, dye, fold),
+    seam,
+    1.1,
+  );
+  shape(
+    'M0 0 Q-6 -2 -10 3 L-16 6 L-12 6 L-13 9 L-5 5 L0 2Z',
+    shade(0, 8, dye, fold, '#1c2028'),
+    seam,
+    0.85,
+  );
+  shape('M-13 -2 Q-8 -5 -5 -3 L-1 -2 Q-10 -2 -14 0Z', upper, seam, 0);
+  line(-9, 3, -7, 5, dye, 1);
+  if (teammate) {
+    line(-10, -2.5, -9, 1.1, upper, 1.2);
+    line(-11.5, 0, -7.6, -1, upper, 1.2);
+  } else {
+    line(-13, -2.5, -12.3, 0, fold, 0.95);
+    line(-14, -2.7, -13.5, -1.2, upper);
+  }
+}
+
+// Ten units from the shoulder pivot to the wrist. Stretch the cloth
+// only along the arm so the cuff doesn't widen on a long gun.
+export function forearm(b: Brush) {
+  const { shape, box, line, shade } = b;
+  shape(
+    'M-1 -2 Q2 -3 4 -2.2 L9 -2 L11 1 Q5 4 1 2.9 L-1 1Z',
+    shade(-3, 6, '#adbbb1', '#465864', '#1c202a'),
+    seam,
+    1,
+  );
+  shape('M2 1L5 -1L4 0.7L7 0.3L4 2Z', '#293640', seam, 0);
+  box(6.3, -2.5, 2.2, 4.8, 0.5, '#172637');
+  line(7.5, -1.2, 7.5, 0.7, '#7bbfc1', 0.9);
+}
 export function suit(b: Brush, teammate: boolean) {
-  const { c, shape, oval, line, box, dome, shade } = b;
+  const { c, shape, line, box, dome, shade } = b;
   const yellow = teammate ? '#1ab79e' : '#ef9b21';
   const edge = teammate ? '#91fff0' : '#ffdb75';
   const bronze = teammate ? '#10495a' : '#70311c';
@@ -13,15 +57,6 @@ export function suit(b: Brush, teammate: boolean) {
     box(-15, -5.5, 7, 11, 2, shade(-5, 10, '#86dccc', '#328583', '#1a424c'), edge, 0.85);
     line(-14, -2.8, -11, -2.8, '#d1fff2', 1.45);
     line(-14, 2.8, -11, 2.8, '#d1fff2', 1.45);
-  } else {
-    shape(
-      'M-1-8Q-8-15-14-12L-20-9L-16-9L-18-6Q-12-10-4-4Z',
-      shade(-12, 8, '#f59e53', '#cf4930', '#762434'),
-      seam,
-      1,
-    );
-    shape('M-5-9Q-12-13-18-10L-12-10L-9-9Z', '#ffd684', seam, 0);
-    shape('M-3-6Q-10-11-14-7L-18-2L-15-3L-14-1L-8-5Z', '#af3928', seam, 0.8);
   }
   // Battered field pack, radio aerial and webbing.
   shape('M-6-8L-11-7Q-13-7-13-3V3Q-13 7-11 7L-6 8Z', cloth, edge, 0.75);
@@ -36,15 +71,10 @@ export function suit(b: Brush, teammate: boolean) {
     c.scale(1, side);
     box(-12, 3.5, 4, 1.8, 0.42, steel);
     box(-10, 0.5, 9, 2.1, 0.3, '#182029');
-    // Ribbed fatigues with the elbow contour tucked around the grip.
-    shape(
-      'M0 6Q4 5 6 3L11 0L13 5Q9 10 4 10Q1 10 0 6',
-      shade(2, 8, '#899391', '#384853', '#1e2430'),
-      seam,
-      1,
-    );
-    line(6.8, 4.3, 8.2, 8.1, seam, 0.85);
-    line(5, 5.4, 6.4, 8.7, '#687479');
+    // Canvas tool roll and snap fastener on each side of the pack.
+    box(-11.6, 5.2, 4.6, 3.2, 0.8, '#53615e', seam, 0.8);
+    box(-10.1, 5, 1.5, 3.6, 0.4, '#2c3138', seam, 0.3);
+    line(-9.4, 5.8, -9.4, 6.5, trim, 0.84);
     shape(
       'M-6 6L-7.2 9L-5.5 12Q-1 14.6 3.6 11.5L4.2 7.8L1 5Z',
       dome(-1, 8, 5.2, edge, yellow, bronze),
@@ -68,6 +98,19 @@ export function suit(b: Brush, teammate: boolean) {
   );
   shape('M-4 7L-1.5 6.8L2.5 9.2L1.5 11.3L-2.5 11.7L-4.2 9.8Z', yellow, bronze, 0.5);
   line(-2.4, 7.8, 0.5, 10.5, edge, 1.2);
+  // A three-round sleeve on the far shoulder catches the light.
+  for (const x of [-4.3, -2.6, -0.9]) {
+    line(x, -11.5, x + 0.6, -8, seam, 1.65);
+    line(x, -11.2, x + 0.42, -9.4, '#f7c46f', 0.95);
+    line(x + 0.5, -8.7, x + 0.6, -8.1, trim);
+  }
+}
+
+export function helmet(b: Brush, teammate: boolean) {
+  const { shape, oval, box, line, dome, shade } = b;
+  const yellow = teammate ? '#1ab79e' : '#ef9b21';
+  const edge = teammate ? '#91fff0' : '#ffdb75';
+  const bronze = teammate ? '#10495a' : '#70311c';
   // Drop lip, visor and hard shell. Large areas of connected colour keep
   // the operator recognisable inside a full pack.
   oval(-0.5, 0.3, 8.2, 7.1, '#0c1119');
@@ -81,6 +124,7 @@ export function suit(b: Brush, teammate: boolean) {
   );
   line(6.4, -2, 6.9, 0, '#b1f4f3', 1.15);
   line(6.6, 0.7, 6, 2, '#42bde1');
+  shape('M4.7 -3.8L7.2 -2.6L5 0.2Z', '#d2fffb99', seam, 0);
   shape(
     'M-7-2Q-6.2-6.8-1-6.7Q4-7 5.1-4L4.5-2Q3.7 0 4.5 2L5 4Q4 6.6-1 6.4Q-6.3 6.1-7 1Z',
     dome(-1, 0, 7.1, '#fff4d5', yellow, bronze),
@@ -125,10 +169,14 @@ export function glove(b: Brush) {
   box(-3.4, -2.2, 6.3, 4.3, 1.3, shade(-2, 4, '#9a9e94', '#455460', '#1d2734'));
   for (let n = -1; n <= 1; n++) line(n * 1.24, -1.4, n * 1.24 + 0.15, 0.1, '#a0ada5', 0.55);
   box(-3.8, -2.5, 1.8, 5.1, 0.5, '#202a34');
+  box(-1.6, 0.3, 3.5, 1.4, 0.35, shade(0, 2, trim, steel, seam), seam, 0.38);
 }
 export function boot(b: Brush) {
   const { box, line, shade } = b;
-  box(-3.9, -2.1, 10.6, 4.2, 1.8, shade(-2, 4, '#5b6d73', '#2c3740', '#151921'));
+  box(-5.2, -2.5, 12.4, 5.3, 1.7, '#141a20', seam, 0.65);
+  box(-4.8, -2.4, 11.3, 4.6, 1.65, shade(-2, 4, '#829692', '#36434b', '#151921'));
+  box(-4.3, -2.7, 3.7, 5.2, 1, shade(-2, 4, '#94a19c', '#515f6a', '#212d37'), seam, 0.7);
+  line(-2.5, -1.4, -2.5, 0.8, '#2b3744', 1);
   line(3.5, -1.9, 3.8, 1.8, seam, 1.2);
   line(4, -1.1, 5.3, -0.7, steel, 0.48);
   for (const x of [0, 1.5]) line(x, -1.5, x, 1.5, '#111824', 0.7);

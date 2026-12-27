@@ -1,6 +1,7 @@
 import { firePayload, payloadFor } from './forge-volley';
 import { shotPower, triggerRate, reloadSeconds } from './weapon-stats';
 import { hitCache } from './cache';
+import { canShatter, fracture } from './ice';
 import type { Body, Effect, Input, Point } from './types';
 import { elites } from './elites';
 import { roaming, clamp, clear, crossing, distance } from './sim-geometry';
@@ -208,13 +209,26 @@ function hit(s: SimState, b: Bullet, e: Mob) {
     absorbed = Math.min(e.plate, b.damage * 0.8);
     e.plate -= absorbed;
   }
+  const ice = !s.partner && !blocked && !absorbed && e.frozen > 0 && canShatter(b);
   damage(e, blocked ? b.damage * 0.3 : b.damage - absorbed);
+  if (ice) {
+    fracture(s, e);
+  } else if (absorbed && !e.plate && !e.charge && !e.windup) {
+    // Breaking a plate staggers the front rank, but never shifts a warned rush.
+    e.impulseX += Math.cos(e.impactAngle) * 4.5;
+    e.impulseY += Math.sin(e.impactAngle) * 4.5;
+  }
   if (has(b, 'reap') && !blocked && e.kind !== 'boss' && e.hp <= e.maxHp * 0.2) e.hp = 0;
   s.run.hits++;
-  const struck = absorbed
-    ? cue(s, 'hit', b, undefined, e.plate ? '#abd8ee' : '#ffc453')
-    : cue(s, 'hit', b, undefined, blocked ? elites.guard.color : b.color, e);
+  const struck =
+    blocked || absorbed
+      ? cue(s, 'hit', b, undefined, blocked ? elites.guard.color : e.plate ? '#abd8ee' : '#ffc453')
+      : cue(s, 'hit', b, undefined, ice ? '#b8f2ff' : b.color, e);
   struck.family = b.family;
+  struck.angle = e.impactAngle;
+  if (blocked) struck.contact = 'guard';
+  else if (absorbed) struck.contact = e.plate ? 'plate' : 'breach';
+  else if (ice) struck.contact = 'ice';
   if (has(b, 'frost')) e.frozen = 1.3;
   if (has(b, 'burn')) {
     e.burn = 2;
@@ -232,6 +246,7 @@ function hit(s: SimState, b: Bullet, e: Mob) {
   if (has(b, 'chain')) {
     const victim = neighbour(s, e, 3.6, e.id);
     if (victim) {
+      victim.impactAngle = Math.atan2(victim.y - e.y, victim.x - e.x);
       damage(victim, b.damage * 0.74);
       cue(s, 'link', e, undefined, b.color, victim);
     }
@@ -379,13 +394,17 @@ function travel(s: SimState, b: Bullet, dt: number) {
       // Back off the surface to avoid contacting the same wall at t=0.
       b.x -= (0.002 * b.vx) / speed;
       b.y -= (0.002 * b.vy) / speed;
-      cue(s, 'hit', b, undefined, b.color).family = b.family;
+      const impact = cue(s, 'hit', b, undefined, b.color);
+      impact.family = b.family;
+      const horizontal = wall < 0 || Object.is(wall, -0);
+      impact.angle = horizontal ? (b.vy < 0 ? Math.PI / 2 : -Math.PI / 2) : b.vx < 0 ? 0 : Math.PI;
+      if (b.bounce) impact.contact = 'ricochet';
       if (!b.bounce) {
         blast(s, b, -1);
         return false;
       }
       b.bounce = false;
-      if (wall < 0 || Object.is(wall, -0)) b.vy *= -1;
+      if (horizontal) b.vy *= -1;
       else b.vx *= -1;
     }
   }

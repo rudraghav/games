@@ -65,6 +65,7 @@ export type SimState = Omit<State, 'shots' | 'enemies'> & {
     bosses: number;
     elites?: number;
     quickLoads?: number;
+    shatters?: number;
     volleys: number;
     hits: number;
   };
@@ -124,6 +125,10 @@ export function hurt(s: SimState, damage: number, p = s.player, source?: Point) 
   if (p.invulnerable > 0 || p.hp <= 0) return;
   p.hp = Math.max(0, p.hp - damage);
   p.hit = 0.21;
+  p.impactAngle =
+    source && (source.x !== p.x || source.y !== p.y)
+      ? Math.atan2(p.y - source.y, p.x - source.x)
+      : undefined;
   p.invulnerable = 0.68;
   cue(s, 'hurt', p, '−' + damage, '#ff654a', source);
 }

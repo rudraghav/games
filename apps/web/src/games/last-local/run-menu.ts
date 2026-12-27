@@ -137,6 +137,7 @@ export function runMenu(s: SimState, sound: string, objectives = '', record = ''
     ${field && record ? '<p class="ll-personal-best">' + record + '</p>' : ''}
     ${slot ? `<div class="ll-loadout">${gunArt(slot.gun, slot.upgraded)}<div><small>${slot.upgraded ? 'Forged' : slot.gun.family}</small><strong>${slot.upgraded ? slot.gun.evo : slot.gun.name}</strong></div></div>` : ''}
     <p>${field ? s.run.hits + ' hits' : `${s.run.bosses} bosses defeated · ${s.run.elites ?? 0} elites · ${s.run.hits} hits · ${s.run.forged} forged`}${s.run.quickLoads ? ' · ' + s.run.quickLoads + (s.run.quickLoads === 1 ? ' quick reload' : ' quick reloads') : ''}</p>
+    ${s.run.shatters ? '<p>Ice shatters · ' + s.run.shatters + '</p>' : ''}
     ${objectives}
     ${mods ? `<p class="ll-owned">${mods}</p>` : ''}
     <button class="ll-start" data-action="start">${icons.RotateCcw} ${won ? 'Play again' : 'Try again'}</button>

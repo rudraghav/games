@@ -328,7 +328,12 @@ export function unleash(s: SimState) {
           break;
         case 'base':
           if (along >= 0 && side <= 1.45) {
-            if (e.plate) e.plate = 0;
+            if (e.plate) {
+              e.plate = 0;
+              const strike = cue(s, 'hit', e, undefined, '#ffc453');
+              strike.contact = 'breach';
+              strike.angle = p.angle;
+            }
             hit(e, 124, 14);
           }
           break;

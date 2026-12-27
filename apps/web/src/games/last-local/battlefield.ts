@@ -13,22 +13,32 @@ export function battlefield() {
   let next = 0;
   const flashes: (Point & { born: number; power: number; cool: boolean })[] = [];
   function add(f: Cue, s: SimState) {
-    if (!s.map.overhead) return;
+    const split = f.contact === 'ice' || f.contact === 'breach';
+    const light = split || f.type === 'shot' || f.type === 'blast';
+    const mark =
+      s.map.overhead &&
+      (f.type === 'blast' ||
+        f.type === 'reload' ||
+        (f.type === 'hit' && !f.to && (!f.contact || f.contact === 'ricochet')));
+    if (!light && !mark) return;
     const p = s.partner && f.owner === s.partner.id ? s.partner : s.player;
     const gun = ((!p.sidearm && p.primary) || p.backup).gun;
-    const cool = ['Arc', 'Ray', 'Rail', 'Frost', 'Laser'].includes(gun.family);
-    if (f.type === 'shot' || f.type === 'blast') {
+    const family = f.family ?? gun.family;
+    if (light) {
+      const cool = split
+        ? f.contact === 'ice'
+        : ['Arc', 'Ray', 'Rail', 'Frost', 'Laser'].includes(family);
       if (flashes.length >= 8) flashes.shift();
-      const heavy = ['Shotgun', 'Scatter', 'Launcher', 'Rail', 'Revolver'].includes(gun.family);
+      const heavy = ['Shotgun', 'Scatter', 'Launcher', 'Rail', 'Revolver'].includes(family);
       flashes.push({
         x: f.x,
         y: f.y,
         born: s.time,
-        power: f.type === 'blast' ? 2 : heavy ? 1.3 : 1,
+        power: f.type === 'blast' ? 2 : split ? 1.55 : heavy ? 1.3 : 1,
         cool,
       });
     }
-    if (f.type !== 'blast' && f.type !== 'reload' && !(f.type === 'hit' && !f.to)) return;
+    if (!mark) return;
     const magazine = f.type === 'reload';
     if (magazine && !['Rifle', 'SMG', 'LMG', 'Pistol', 'Marksman'].includes(gun.family)) return;
     const x = f.x - (magazine ? 0.54 * Math.sin(p.angle) : 0);
@@ -40,14 +50,15 @@ export function battlefield() {
     tracks[next] = {
       x,
       y,
-      angle: p.angle + Math.sin(x * 175 + y * 377),
+      angle: f.angle ?? p.angle + Math.sin(x * 175 + y * 377),
       kind,
       light: !!(next % 2),
     };
     next = (next + 1) % 96;
   }
   function draw(c: Canvas, v: View, s: SimState, still: boolean) {
-    if (!s.map.overhead) return;
+    const lit = !still && flashes.length > 0 && s.time - flashes[flashes.length - 1].born < 0.11;
+    if (!tracks.length && !lit) return;
     const u = v.scale;
     const hard = s.map.id !== 'field' && s.map.id !== 'farm';
     c.save();
@@ -97,18 +108,19 @@ export function battlefield() {
       }
       c.restore();
     }
-    if (!still)
+    if (lit)
       for (const f of flashes) {
         const t = (s.time - f.born) / 0.11;
         if (t < 0 || t >= 1) continue;
         const { x, y } = v.project(f),
           r = u * f.power * 1.8;
+        if (x < -r || y < -r || x > v.width + r || y > v.height + r) continue;
         const l = c.createRadialGradient(x, y, 0, x, y, r);
         l.addColorStop(0, f.cool ? '#9deffa' : '#ffdc8c');
         l.addColorStop(0.32, f.cool ? '#7fcce594' : '#f8a14e94');
         l.addColorStop(1, '#f3be7700');
         c.fillStyle = l;
-        c.globalAlpha = 0.46 * (1 - t) ** 2;
+        c.globalAlpha = (s.map.overhead ? 0.46 : 0.24) * (1 - t) ** 2;
         c.fillRect(x - r, y - r, 2 * r, 2 * r);
       }
     c.restore();

@@ -1,3 +1,5 @@
+import { cacheStyle } from './cache';
+import { heavyRound } from './ice';
 import { battlefield } from './battlefield';
 import { roaming, crossing, move } from './sim-geometry';
 import type { SimState } from './sim-model';
@@ -222,8 +224,38 @@ export function splatter() {
   function add(f: Cue, s: SimState) {
     damage.add(f, s);
     const hero = s.partner && f.owner === s.partner.id ? s.partner : s.player;
+    if (f.contact === 'cache' || f.contact === 'breach' || f.contact === 'ice') {
+      const style = cacheStyle(s.map.id);
+      const [kind, a, b]: [Chip['kind'], string, string] =
+        f.contact === 'breach'
+          ? ['metal', '#7190a9', '#adcad7']
+          : f.contact === 'ice'
+            ? ['shard', '#6dafce', '#c3f7fa']
+            : style === 'parcel'
+              ? ['paper', '#eeaf82', '#b15c4b']
+              : style === 'cooler'
+                ? ['shard', '#c7eeef', '#6193a7']
+                : style === 'trunk'
+                  ? ['metal', '#7a9093', '#c8ae79']
+                  : ['shard', '#b8844b', '#dfb97b'];
+      const count = f.contact === 'cache' ? 10 : 5;
+      const punch = heavyRound(f.family) || f.family === 'Launcher';
+      for (let i = 0; i < count; i++) {
+        const angle = (f.angle ?? 0) + (rand() - 0.5) * (i % 3 ? 2.65 : tau);
+        toss(
+          s,
+          f,
+          kind,
+          i % 2 ? a : b,
+          angle,
+          (0.65 + rand() * 0.95) * (punch ? 1.42 : 1),
+          0.11 + rand() * 0.21,
+        );
+      }
+      if (f.contact !== 'ice') return;
+    }
     if (f.type === 'shot') {
-      const family = hero.sidearm ? 'Pistol' : hero.primary?.gun.family;
+      const family = f.family ?? (hero.sidearm ? 'Pistol' : hero.primary?.gun.family);
       if (
         family === 'Arc' ||
         family === 'Frost' ||
@@ -259,7 +291,8 @@ export function splatter() {
       lastX = p.x;
       lastY = p.y;
       // Surface normal at the entry point preserves deflection from bank shots.
-      if (Math.abs(p.x - f.x) + Math.abs(p.y - f.y) > 0.03)
+      if (f.angle !== undefined) angle = f.angle;
+      else if (Math.abs(p.x - f.x) + Math.abs(p.y - f.y) > 0.03)
         angle = Math.atan2(p.y - f.y, p.x - f.x);
     } else {
       for (let i = marks.length - 1; i >= 0; i--) {

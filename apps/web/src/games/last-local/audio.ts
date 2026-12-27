@@ -1,4 +1,4 @@
-import type { Arena, Cue, Gun, Point } from './types';
+import type { Arena, Cue, Gun, Point, Contact } from './types';
 
 import {
   grit,
@@ -286,6 +286,28 @@ const ricochet = [
   tone(1620, 956, 0.093, 0.146),
   tone(2440, 1880, 0.063, 0.094, 0.017),
 ];
+
+// Keep the attack short. On an armour break the latch and the plate land
+// in the same voice so the second sound never crowds out a charge warning.
+const impacts: Record<Contact, Layer[]> = {
+  ice: [
+    grit(7400, 0.13, 0.76),
+    tone(3270, 2180, 0.124, 0.19),
+    tone(4430, 2620, 0.084, 0.12, 0.031),
+    grit(5390, 0.13, 0.52, 0.049),
+    tone(190, 61, 0.11, 0.53),
+  ],
+  breach: [
+    grit(4620, 0.08, 0.76),
+    tone(703, 220, 0.15, 0.48),
+    tone(1280, 407, 0.09, 0.21, 0.036),
+    grit(1620, 0.12, 0.69, 0.05),
+  ],
+  guard: [tone(374, 223, 0.104, 0.57), tone(861, 812, 0.091, 0.21), grit(1710, 0.044, 0.76)],
+  plate: [grit(3970, 0.056, 0.65), tone(1730, 1120, 0.097, 0.39), tone(291, 204, 0.08, 0.46)],
+  cache: [grit(1260, 0.092, 0.8), tone(290, 75, 0.15, 0.52), grit(2820, 0.089, 0.48, 0.041)],
+  ricochet,
+};
 const splatter = [
   grit(3100, 0.09, 0.56),
   tone(350, 97, 0.067, 0.34, 0.016),
@@ -316,9 +338,17 @@ function mixer<T>(encode: (data: Float32Array) => T, arcade: boolean, blood: boo
   ): T | undefined => {
     const type = cue.type;
     const signal = type === 'message' ? cue.signal : undefined;
+    const contact = type === 'hit' ? cue.contact : undefined;
+    const split = contact === 'ice' || contact === 'breach';
     const power = type === 'blast' && cue.text && map ? map.id : undefined;
     const limit =
-      power || signal === 'contract' ? 10 : signal ? 11 : (voiceLimit[type] ?? maxVoices);
+      power || signal === 'contract'
+        ? 10
+        : signal
+          ? 11
+          : split
+            ? 8
+            : (voiceLimit[type] ?? maxVoices);
     if (active >= limit) return;
     const siege = type === 'wave' && cue.text?.startsWith('Siege ');
     const key =
@@ -331,7 +361,11 @@ function mixer<T>(encode: (data: Float32Array) => T, arcade: boolean, blood: boo
             ? 'message:' + cue.text
             : type);
     // Allow opposite flanks to warn together, but reuse one mono clip for both.
-    const cooldown = signal && Math.abs(pan) > 0.2 ? key + (pan < 0 ? ':L' : ':R') : key;
+    const cooldown = split
+      ? 'break'
+      : signal && Math.abs(pan) > 0.2
+        ? key + (pan < 0 ? ':L' : ':R')
+        : key;
     if (time - (last.get(cooldown) ?? -Infinity) < (spacing[type] ?? 0.1)) return;
     let announcement;
     if (type === 'message') {
@@ -357,7 +391,8 @@ function mixer<T>(encode: (data: Float32Array) => T, arcade: boolean, blood: boo
       take = shots++ % 4;
     } else if (type === 'reload') id = 'reload:' + gun.id;
     else if (type === 'hit') {
-      if (hard) id = 'ricochet';
+      if (contact) id = 'contact:' + contact;
+      else if (hard) id = 'ricochet';
       if (cue.family) id += ':' + cue.family;
       if (cue.to || hard) take = contacts++ % 3;
     } else if (cry) id = 'cry:' + voice;
@@ -371,6 +406,7 @@ function mixer<T>(encode: (data: Float32Array) => T, arcade: boolean, blood: boo
       else if (type === 'shot') layers = shot(gun, upgraded, arcade);
       else if (type === 'reload') layers = reload(gun);
       else if (type === 'message') layers = announcement;
+      else if (contact) layers = impacts[contact];
       else if (hard) layers = ricochet;
       else layers = effects[type];
       if (!layers) return;
@@ -381,7 +417,8 @@ function mixer<T>(encode: (data: Float32Array) => T, arcade: boolean, blood: boo
           tone(568, 1470, 0.095, 0.23, 0.008),
           grit(4200, 0.074, 0.56, 0.044),
         ]);
-      if (blood && !hard && (type === 'kill' || type === 'hit')) layers = layers.concat(splatter);
+      if (blood && !hard && !contact && (type === 'kill' || type === 'hit'))
+        layers = layers.concat(splatter);
       let pcm = renderTake(layers, id, take);
       if (cry) pcm = deathCry(pcm, voice);
       if (type === 'shot' && map) reflections(pcm, sampleRate, map.id, gun);

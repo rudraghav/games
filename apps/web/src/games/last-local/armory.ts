@@ -1,5 +1,5 @@
 import { payloadFor } from './forge-volley';
-import { testFire, type RangeOptions } from './armory-range';
+import { drillPair, testFire, type RangeOptions } from './armory-range';
 import { gunArt } from './weapon-art';
 import { guns } from './weapons';
 import { shotPower, triggerRate, reloadSeconds } from './weapon-stats';
@@ -78,6 +78,8 @@ export function gunDetail(
 ) {
   const g = guns[i];
   const compare = guns[equipped];
+  const pair = drillPair(g, forged);
+  const model = (gun: Gun) => (forged && gun === g ? gun.evo : gun.name);
   const baseline = figures(forged ? g : compare, swarm, false);
   const different = forged || i !== equipped;
   const stats = figures(g, swarm, forged)
@@ -96,6 +98,12 @@ export function gunDetail(
     <button ${field ? 'hidden ' : ''}data-preview="forge" aria-pressed="${forged}">${icons.Hammer} Forged</button><button data-action="test-fire" aria-pressed="false">${icons.Crosshair}<span>Test fire</span></button></div>
     <p>${forged ? g.upgrade : g.description}</p>
     ${forged && !field ? `<p><strong>${payloadFor(g).name}</strong> · Quick reload in the marked zone. Your next volley adds ${payloadFor(g).hint}.</p>` : ''}
+    ${
+      pair
+        ? `<div class="ll-drill"><button data-action="drill" aria-pressed="false">${icons.Crosshair}<span>Try combo</span></button>
+      <div><b>${model(pair[0])} → ${model(pair[1])}</b><small aria-live="polite" data-result>Chill, then shatter</small></div></div>`
+        : ''
+    }
     <dl class="ll-numbers">${stats}</dl>
     ${different ? `<p class="ll-vs">Compared with ${forged ? g.name : compare.name}</p>` : ''}
     ${
@@ -214,10 +222,18 @@ export function inspectRack(
       centre();
     },
     click(b: HTMLButtonElement) {
-      if (b.dataset.action === 'test-fire') {
+      if (b.dataset.action === 'test-fire' || b.dataset.action === 'drill') {
         const running = b.getAttribute('aria-pressed') === 'true';
         stop();
-        if (!running) stopRange = testFire(file, guns[chosen], swarm, upgraded, options);
+        if (!running)
+          stopRange = testFire(
+            file,
+            guns[chosen],
+            swarm,
+            upgraded,
+            options,
+            b.dataset.action === 'drill',
+          );
         return;
       }
       if (b.dataset.action === 'rack') browse();

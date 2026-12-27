@@ -6,6 +6,8 @@ From the Games workspace root, use `pnpm dev` and visit `/games/last-local`. The
 
 Choose **Classic**, **Swarm** or **Siege** with either renderer. **World Tour** links three destinations across 15 rounds. Turn it off for single-map survival. Both editions offer the 28 shared destinations. Arcade adds six straight-down maps under **All maps → Top-down**. Ward Nine, Fort Kestrel, Red Harvest and Black Hollow support single-map survival and World Tour. Signal Yard has barricades, and Open Field runs endless waves without interacting with the environment. The field ignores the tour setting and keeps the previous route choice for other maps.
 
+V22 adds the solo freeze and shatter mechanic in `ice.ts`. The Armory uses a separate simulation with the same cooldown, swapping and projectile code. Only shots reaching a chilled target can trigger the bonus. Both views consume the same contact events. Keep the model batch count, hit direction, demo pair coverage and flash budget under test with `last-local-v22-*`.
+
 V21 keeps local solo inventory in `inventory.ts`. The sidearm stays separate. Roaming in `field.ts` uses the view radius cap in `sim-geometry.ts` to keep arrivals off screen across aspect ratios. The original partner wire limits stay in force. See `last-local-v21-*` tests for input handoffs, long-distance combat and 3D batch counts.
 
 Build the standalone files from the workspace root.

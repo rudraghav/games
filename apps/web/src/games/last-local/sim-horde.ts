@@ -479,13 +479,14 @@ export function horde(s: SimState, dt: number) {
     separateCrowd(s, dt);
   } else {
     // Resolve each pair once. At the bounded maximum there are 2,080 pairs,
-    // usually rejected by an inexpensive axis test before taking a square root.
+    // usually rejected by squared distance before taking a square root.
+    const open = roaming(s);
     for (let i = 0; i < s.enemies.length; i++) {
       const e = s.enemies[i];
       if (e.hp <= 0) continue;
       for (let j = i + 1; j < s.enemies.length; j++) {
         const b = s.enemies[j];
-        separate(s, e, b, dt);
+        if (b.hp > 0) separate(s, e, b, dt, open);
       }
     }
   }
@@ -493,18 +494,20 @@ export function horde(s: SimState, dt: number) {
   if (s.doors) for (const e of s.enemies) holdDoor(s.doors, e, e.x);
 }
 
-function separate(s: SimState, e: Mob, b: Mob, dt: number) {
+function separate(s: SimState, e: Mob, b: Mob, dt: number, open: boolean) {
   const dx = e.x - b.x,
     dy = e.y - b.y,
     r = (e.radius + b.radius) * 0.97;
-  if (b.hp <= 0 || Math.abs(dx) > r || Math.abs(dy) > r) return;
+  // Both bodies are live. Skip non-overlapping pairs before
+  // normalizing, preserving the exact contact calculation for overlaps.
+  if (dx * dx + dy * dy > r * r + 1e-12) return;
   const d = Math.hypot(dx, dy);
   if (d >= r) return;
   const force = clamp((r - d) * dt * 13, 0, 0.11);
   const x = d > 1e-6 ? dx / d : 1,
     y = d > 1e-6 ? dy / d : 0;
-  if (!committedRush(e)) move(e, force * x, force * y, s.nav.walls, roaming(s));
-  if (!committedRush(b)) move(b, -force * x, -force * y, s.nav.walls, roaming(s));
+  if (!committedRush(e)) move(e, force * x, force * y, s.nav.walls, open);
+  if (!committedRush(b)) move(b, -force * x, -force * y, s.nav.walls, open);
 }
 
 // Two-unit cells are wider than a pair of bosses. Query just nine cells,
@@ -529,7 +532,7 @@ function separateCrowd(s: SimState, dt: number) {
     const index = 1 + col + columns * (1 + row);
     for (let y = index - columns; y <= index + columns; y += columns)
       for (let x = y - 1; x <= y + 1; x++)
-        for (let j = heads[x]; j >= 0; j = next[j]) separate(s, e, s.enemies[j], dt);
+        for (let j = heads[x]; j >= 0; j = next[j]) separate(s, e, s.enemies[j], dt, open);
     next[i] = heads[index];
     heads[index] = i;
   }

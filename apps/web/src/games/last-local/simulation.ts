@@ -40,6 +40,10 @@ function createPlayer(map: Arena, gun: Gun, id: number): Player {
     hp: 100,
     maxHp: 100,
     hit: 0,
+    // Avoid changing the actor shape in the middle of a crowded wave.
+    impactAngle: undefined,
+    lastShotAt: undefined,
+    lastShotGun: undefined,
     dashTime: 0,
     dashPeriod: 2.6,
     dashCooldown: 0,

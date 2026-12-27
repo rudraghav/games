@@ -14,6 +14,7 @@ export type Piece =
   | 'jacket'
   | 'pack'
   | 'sleeve'
+  | 'reach'
   | 'claw'
   | 'arm'
   | 'glove'
@@ -132,6 +133,9 @@ function coat(b: Brush, p: Ink, pack: boolean, torn: boolean) {
     shape('M-3 1L0 3L3 1L2 5L0 7L-1 5Z', p.m, edge, 0.6);
     line(-4, 4, -1.8, 6, p.d, 1.3);
     line(4, 5, 2, 8, p.d, 0.8);
+    shape('M-5 4L-2 6L0 6L-3 9L-3 7Z', p.d, edge, 0);
+    shape('M1 6L5 4L4 5L2 7Z', p.b, edge, 0);
+    line(-3.1, 2.8, -2, 4.5, p.b, 0.83);
     return;
   }
   box(-5.5, 3, 11, 7.4, 1.5, shade(3, 7, p.g, p.k, edge), edge);
@@ -154,7 +158,7 @@ function coat(b: Brush, p: Ink, pack: boolean, torn: boolean) {
   box(-1.4, 9, 2.8, 2, 0.45, p.b, edge, 0.55);
 }
 
-export function angledPart(b: Brush, p: Ink, name: Piece, x: number, y: number) {
+export function angledPart(b: Brush, p: Ink, name: Piece, x: number, y: number, dx = 0, dy = 0) {
   const { c, shade, box, line, oval, shape } = b;
   const edge = p['#'];
   c.save();
@@ -181,6 +185,12 @@ export function angledPart(b: Brush, p: Ink, name: Piece, x: number, y: number) 
       line(-2, 3, 1.3, 4, p.d, 0.7);
       line(-2, 1.8, 1.5, 2.3, p.b, 0.83);
       break;
+    case 'reach':
+      line(0, 0, dx, dy, edge, 4.9);
+      line(0, 0, dx, dy, p.m, 3.4);
+      line(0, -0.5, dx, dy - 0.5, p.s, 1.85);
+      line(0, -1.2, dx * 0.75, dy * 0.75 - 1.2, p.p, 0.66);
+      break;
     case 'claw':
       oval(0, 3, 2.8, 3, shade(0, 6, p.p, p.s, p.m), edge);
       for (const side of [-1, 0, 1]) {
@@ -199,6 +209,8 @@ export function angledPart(b: Brush, p: Ink, name: Piece, x: number, y: number) 
     case 'boot':
       shape('M-2 0L2 1L2 5L3 6L3 8Q0 9-3 8L-3 6L-2 5Z', shade(0, 8, p.g, p.k, p.g), edge);
       line(-2, 5, 2, 5, p.G, 0.52);
+      line(-1.4, 2, 1.3, 2.8, p.G, 0.56);
+      line(-2, 7.3, 2.3, 7.3, p.k, 1.16);
       break;
     case 'shadow': {
       c.scale(1, 0.42);

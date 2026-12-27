@@ -1,3 +1,5 @@
+import { drawFracture } from './fracture-art';
+import { canShatter } from './ice';
 import { recoil } from './combat-motion';
 import { roaming, crossing, clamp } from './sim-geometry';
 import { held, type Bullet, type SimState } from './sim-model';
@@ -326,6 +328,10 @@ function impact(c: Canvas, v: View, f: Timed, age: number, still: boolean) {
   )
     return;
   c.globalAlpha = 1 - age * age;
+  if (f.contact && f.contact !== 'cache') {
+    drawFracture(c, v, f, age, still);
+    return;
+  }
   if (f.type === 'link' && f.to) {
     const p = v.project(f.to, height);
     bolt(c, x, y, p.x - x, p.y - y, color);
@@ -487,6 +493,7 @@ export function combatVfx(c: Canvas) {
         if (
           prev?.type === 'hit' &&
           prev.at === at &&
+          f.contact === prev.contact &&
           !!f.to === !!prev.to &&
           Math.hypot(prev.x - f.x, prev.y - f.y) < 0.35
         )
@@ -495,7 +502,12 @@ export function combatVfx(c: Canvas) {
       // A burn or a second pellet can kill a different target in the same tick.
       if (f.type === 'kill' && at === hitAt && lastHit?.x === f.x && lastHit.y === f.y) killAt = at;
       if (queue.length === 72) queue.shift();
-      queue.push({ ...f, at, life: f.type === 'hit' ? 0.14 : f.type === 'link' ? 0.18 : 0.32 });
+      const burst = f.contact === 'ice' || f.contact === 'breach';
+      queue.push({
+        ...f,
+        at,
+        life: burst ? 0.34 : f.type === 'hit' ? 0.14 : f.type === 'link' ? 0.18 : 0.32,
+      });
     },
     draw(v: View, s: SimState, still: boolean, cursor?: Point) {
       const p = s.player;
@@ -549,7 +561,33 @@ export function combatVfx(c: Canvas) {
           c.lineTo(x - side * 2.8, mark.y + 6);
         }
         stroke(c, ink, 3.5);
-        stroke(c, gold, 1.55);
+        const ready =
+          target &&
+          (!target.plate ||
+            gun.effect === 'pierce' ||
+            (held(s).upgraded && gun.evoEffect === 'pierce') ||
+            Math.cos(p.angle - target.angle) >= -0.5) &&
+          !s.partner &&
+          target.frozen > 0 &&
+          canShatter({
+            family: gun.family,
+            effect: gun.effect,
+            extra: held(s).upgraded ? gun.evoEffect : undefined,
+          });
+        stroke(c, ready ? '#adf3fa' : gold, 1.55);
+        if (ready) {
+          // A cut gem instead of a label leaves the sight and threat readable.
+          const y = mark.y - radius - 5;
+          c.beginPath();
+          c.moveTo(mark.x, y - 5);
+          c.lineTo(mark.x + 3.6, y);
+          c.lineTo(mark.x, y + 5);
+          c.lineTo(mark.x - 3.6, y);
+          c.closePath();
+          stroke(c, ink, 3);
+          c.fillStyle = '#adf3fa';
+          c.fill();
+        }
       } else if (p.hp > 0) {
         disc(c, end.x, end.y, 3.5, ink);
         disc(c, end.x, end.y, 2.1, gold);

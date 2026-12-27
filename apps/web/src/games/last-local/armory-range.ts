@@ -1,4 +1,9 @@
 import { soundBank } from './audio';
+import { cold, heavyRound } from './ice';
+import { loadGun, held } from './sim-model';
+import { drawPrimary } from './inventory';
+import { guns } from './weapons';
+import { gunArt } from './weapon-art';
 import { combatVfx } from './combat-vfx';
 import { shoot, advanceShots } from './sim-ballistics';
 import { spawn } from './sim-horde';
@@ -8,24 +13,35 @@ import { View } from './world';
 
 export type RangeOptions = { map: Arena; arcade: boolean; audio: boolean; still: boolean };
 
+// A solo drill fires one volley from each gun in the same isolated lane
+// as Test fire. The second weapon always comes from the ordinary catalogue.
+export function drillPair(gun: Gun, forged: boolean) {
+  if (cold(gun, forged)) return [gun, guns.find((g) => g.id === 'bullet-train')!] as const;
+  if (heavyRound(gun.family)) return [guns.find((g) => g.id === 'glacier')!, gun] as const;
+}
+
 // An isolated lane with stationary targets. No live player, save, room or map economy.
-export function rangeSession(map: Arena, gun: Gun, swarm: boolean, forged: boolean) {
+export function rangeSession(map: Arena, gun: Gun, swarm: boolean, forged: boolean, drill = false) {
+  const pair = drill ? drillPair(gun, forged) : undefined;
   const s = createArena(
     { ...map, blocks: [], spawn: { x: 4, y: 15 }, gate: { x: 39, y: 1, w: 1, h: 1 } },
-    gun,
+    pair?.[0] ?? gun,
     224,
     swarm,
     false,
   );
-  s.player.primary!.upgraded = forged;
-  s.player.primary!.primed = forged && map.id !== 'field';
+  s.player.primary!.upgraded = forged && held(s).gun === gun;
+  s.player.primary!.primed = !pair && forged && map.id !== 'field';
+  if (pair) s.player.stowed = [{ ...loadGun(pair[1]), upgraded: forged && pair[1] === gun }];
   s.wave = 1;
   s.pickups.length = 0;
-  const distance = Math.min(gun.range * 0.66, 9);
+  // Let both orbs of Cryo Pop cross the front disc instead of straddling it.
+  // Keep the fourth target in line so a piercing pair can earn two breaks.
+  const distance = Math.min(gun.range * 0.66, pair ? 3.25 : 9);
   for (const [dx, dy] of [
     [0, 0],
-    [1.7, -1.5],
-    [1.7, 1.5],
+    [pair ? 0.82 : 1.7, -1.5],
+    [pair ? 0.82 : 1.7, 1.5],
     [3.1, 0],
   ]) {
     spawn(s, 'walker', { x: 4 + distance + dx, y: 15 + dy });
@@ -47,8 +63,14 @@ export function rangeSession(map: Arena, gun: Gun, swarm: boolean, forged: boole
   function tick() {
     s.cues.length = 0;
     s.time += dt;
-    for (const e of s.enemies) e.hit = Math.max(0, e.hit - dt);
-    input.fire = s.time < 1.15;
+    for (const e of s.enemies) {
+      e.hit = Math.max(0, e.hit - dt);
+      e.frozen = Math.max(0, e.frozen - dt);
+    }
+    if (pair && s.time >= 0.66 && held(s).gun === pair[0]) drawPrimary(s, pair[1].id);
+    input.fire = pair
+      ? s.run.volleys === 0 || (s.time >= 0.96 && s.run.volleys === 1)
+      : s.time < 1.15;
     shoot(s, input, dt, false);
     advanceShots(s, dt);
   }
@@ -61,14 +83,23 @@ export function testFire(
   swarm: boolean,
   forged: boolean,
   options: RangeOptions,
+  drill = false,
 ) {
   const bench = file.querySelector<HTMLElement>('.ll-bench')!;
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  const action = file.querySelector<HTMLElement>('[data-action="test-fire"]')!;
+  const action = file.querySelector<HTMLElement>(
+    drill ? '[data-action="drill"]' : '[data-action="test-fire"]',
+  )!;
+  const image = bench.querySelector('svg')!;
+  const original = image.outerHTML;
+  const status = file.querySelector<HTMLElement>('[data-result]');
   const text = action.querySelector('span')!;
-  const { s, tick } = rangeSession(options.map, gun, swarm, forged);
+  const { s, tick } = rangeSession(options.map, gun, swarm, forged, drill);
+  const before = text.textContent;
+  let shown = gun;
+  if (status) status.textContent = 'Chill, then shatter';
   const fx = combatVfx(ctx);
   const view = new View();
   const audio = options.audio ? soundBank(options.arcade) : undefined;
@@ -93,25 +124,51 @@ export function testFire(
   view.y = s.player.y - 0.72;
   let frame = 0,
     start = -1;
+  let stopped = false;
   const stop = () => {
+    if (stopped) return;
+    stopped = true;
     cancelAnimationFrame(frame);
     audio?.close();
     canvas.remove();
     action.setAttribute('aria-pressed', 'false');
-    text.textContent = 'Test fire';
+    text.textContent = before;
+    if (drill) {
+      const preview = bench.querySelector('svg');
+      if (preview) preview.outerHTML = original;
+      if (status && !s.run.shatters) status.textContent = 'Chill, then shatter';
+    }
     document.removeEventListener('visibilitychange', stop);
   };
   const draw = (now: number) => {
     if (start < 0) start = now;
-    if (!canvas.isConnected || now - start > 2100) return stop();
-    const until = Math.round((now - start) * 0.06) + 1;
+    if (!canvas.isConnected) return stop();
+    // Complete the second shot even when a busy frame skips past the outro.
+    const until = Math.round(Math.min(2100, now - start) * 0.06) + 1;
     while (Math.round(s.time * 60) < until) {
       tick();
       for (const cue of s.cues) {
         fx.add(cue, s.time);
-        if (cue.type === 'shot') audio?.play(cue, gun, forged);
+        if (cue.type === 'shot' || cue.contact === 'ice')
+          audio?.play(cue, held(s).gun, held(s).upgraded);
       }
     }
+    if (drill) {
+      const slot = held(s);
+      if (shown !== slot.gun) {
+        shown = slot.gun;
+        bench.querySelector('svg')!.outerHTML = gunArt(shown, slot.upgraded);
+      }
+      const state = s.run.shatters
+        ? s.run.shatters === 1
+          ? 'Shattered · +32 damage'
+          : s.run.shatters + ' shattered · +32 each'
+        : s.enemies[0].frozen > 0
+          ? 'Chilled · switch guns'
+          : 'Chill the target';
+      if (status && status.textContent !== state) status.textContent = state;
+    }
+    if (now - start >= 2100) return stop();
     ctx.clearRect(0, 0, w, h);
     for (const e of s.enemies) {
       const { x, y } = view.project(e, 1.04);
@@ -120,7 +177,7 @@ export function testFire(
         [1, '#0c1015'],
         [0.9, e.hit ? '#ffcb70' : '#9fa6b1'],
         [0.7, '#2e3541'],
-        [0.5, '#d46149'],
+        [0.5, e.frozen > 0 ? '#65cdeb' : '#d46149'],
         [0.27, '#ffefc5'],
       ] as const) {
         ctx.fillStyle = color;

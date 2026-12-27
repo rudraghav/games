@@ -1,6 +1,12 @@
 # Last Local armoury
 
-Every solo run has a primary weapon and the Keepsake pistol. The sidearm has a 12-round magazine, unlimited refills and no forge upgrade. Every primary has one named transformation. There are 80 primary weapons across 16 families, plus the backup pistol. Select any family from the armory menu. Test fire previews a short burst with the current sound and horde settings.
+Solo runs start with a primary weapon and the Keepsake pistol. Walking over a gun adds it to your collection for this run when automatic pickups are on. The sidearm has a 12-round magazine, unlimited refills and no forge upgrade. Every primary has one named transformation. There are 80 primary weapons across 16 families, plus the backup pistol. Select any family from the armory menu. Test fire previews a short burst with the current sound and horde settings.
+
+## Freeze and shatter
+
+Chill a target with Frost, then hit it with a non-frost Shotgun, Revolver, Marksman or Rail round. The first qualifying hit breaks the ice for 32 extra damage. Shards hit other living enemies within 2.1 units for 12 each. Walls stop shards. A second break requires a fresh chill. A penetrating round can break multiple targets in one line.
+
+Use **Try combo** on a compatible gun in the Armory for a two-shot demonstration. The range keeps its own ammunition and targets. In solo Open Field, start with Glacier and walk northeast to find a complementary weapon. Starting with a qualifying heavy weapon gives you a Frost pickup there instead.
 
 ## Picking a gun
 

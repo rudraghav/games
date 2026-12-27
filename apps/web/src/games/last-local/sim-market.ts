@@ -1,3 +1,4 @@
+import { cold, heavyRound } from './ice';
 import { payloadFor } from './forge-volley';
 import { ammoSlot, empty, equip, gunName, owned } from './inventory';
 import { guns } from './weapons';
@@ -56,6 +57,21 @@ export function supplies(s: SimState) {
       )
         continue;
       drop(s, spot, kind);
+      // A player starting with cold or heavy ammo can try the combination
+      // immediately. Reuse the already seeded drop and keep the other choice
+      // random. This never affects team loadouts or the wave's RNG position.
+      const primary = s.player.primary?.gun;
+      if (kind === 'gun' && angle < 0 && !s.partner && primary && s.map.id === 'field') {
+        const item = s.pickups.at(-1)!;
+        const index = guns.indexOf(item.gun!);
+        if (cold(primary) || heavyRound(primary.family)) {
+          const partner = (gun: typeof primary) =>
+            gun.family !== primary.family &&
+            (cold(primary) ? heavyRound(gun.family) && !cold(gun) : gun.family === 'Frost');
+          const matches = guns.filter(partner);
+          if (matches.length) item.gun = matches[index % matches.length];
+        }
+      }
       break;
     }
   }

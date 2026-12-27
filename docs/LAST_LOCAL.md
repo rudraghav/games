@@ -4,6 +4,12 @@
 
 All 80 standard guns are available from the start. Pick **All** or **Solo** in Games, search for **shooter**, or open the arcade cabinet in a Lounge. V14 progression remains a proposal.
 
+## V22 · Local playtest
+
+- Start in **Armory → Frost guns → Glacier → Try combo**. In solo play, chill a target, then land a non-frost Shotgun, Revolver, Marksman or Rail shot before it thaws. See [weapon details](../apps/web/src/games/last-local/WEAPONS.md).
+- A deflection, plate crack, armour breach and flesh hit have distinct cues. The operator braces without redirecting aim. Look for a shield, loudhailer or mortar tubes on the 3D elites.
+- Ground flashes expire after 110 ms and skip reduced-motion mode. Open Field keeps its existing endless rules. No account, save schema or network changes.
+
 ## V21 · Local playtest
 
 - **Laptop.** Strafe with WASD. Aim with the mouse or combine arrow keys for eight directions. Hold left click or Space for manual fire. Press G to toggle automatic fire. Manual aim takes priority.

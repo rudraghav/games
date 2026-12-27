@@ -351,6 +351,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     <p>Move with WASD. Aim with the mouse or arrow keys, including diagonals. Hold left click or Space to fire. Press G to toggle automatic fire.</p>
     <dl><dt>Move</dt><dd>WASD</dd><dt>Dodge</dt><dd>Shift or right click</dd><dt>Solo loot</dt><dd>${pickupHelp(prefs.touch, false)}</dd>${a === grass ? '' : '<dt>Use</dt><dd>E at a gate or station</dd>'}<dt>Cycle guns</dt><dd>Z / X or scroll wheel in solo play</dd><dt>Sidearm</dt><dd>Q</dd><dt>Reload</dt><dd>R</dd>${a === grass ? '' : '<dt>Local power</dt><dd>F</dd>'}<dt>Pause</dt><dd>Esc or P</dd></dl></div>
     <p>In solo play, automatic pickups pack new guns without changing your weapon. Pause and choose Guns to equip one on resume. Cycling skips empty guns until you find ammo.</p>
+    <p><b>Ice shatter</b> · In solo play, chill a target, then hit it with a non-freezing shotgun, revolver, railgun or marksman rifle. A blue diamond marks the opening. Shards hit nearby enemies in the open. Try the combo in the Armory.</p>
     <p>Brackets mark the first enemy in your sights. A red arc shows where a hit came from. Amber marks below you mean your magazine is almost empty.</p>
     <h3>${prefs.arcade ? 'Arcade 2D' : 'Modern 3D'} · ${pace()}</h3>
     ${a.overhead ? '<p><b>Round 1</b> · Green crawlers lunge in short bursts. <b>Round 2</b> · Sidestep a sprinter’s dashed line and watch your flanks. <b>Round 3</b> · Circle behind blue plates or use piercing rounds.</p>' : ''}
@@ -556,7 +557,8 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
           d.preview ||
           d.step ||
           d.action === 'rack' ||
-          d.action === 'test-fire')
+          d.action === 'test-fire' ||
+          d.action === 'drill')
       ) {
         inspector.click(b);
         return;

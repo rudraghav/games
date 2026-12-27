@@ -3,7 +3,7 @@ import { falls, type splatter } from './splatter';
 import type { Cue, Player, Point } from './types';
 import { carried, fittings, flare } from './carried-art';
 import { infected } from './threat-art';
-import { suit, glove, contact, boot, aqua } from './operator-art';
+import { suit, helmet, forearm, trail, glove, contact, boot, aqua } from './operator-art';
 import { brushes, type Brush, type Canvas } from './actor-paint';
 import { bossFor, bossPhase } from './bosses';
 import type { Mob, SimState } from './sim-model';
@@ -214,7 +214,24 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
   const hurt = bank.get('wounded', (b) => suit(b, false), '#ff502b66');
   const second = bank.get('ally', (b) => suit(b, true));
   const secondHurt = bank.get('allyHit', (b) => suit(b, true), '#ff67477f');
+  const shell = bank.get('shell', (b) => helmet(b, false));
+  const shellHit = bank.get('shellHit', (b) => helmet(b, false), '#ff704163');
+  const medic = bank.get('medic', (b) => helmet(b, true));
+  const medicHit = bank.get('medicHit', (b) => helmet(b, true), '#ff704163');
+  const scarf = bank.get('scarf', (b) => trail(b, false));
+  const ribbon = bank.get('ribbon', (b) => trail(b, true));
+  const sleeve = bank.get('sleeve', forearm);
   bank.reserve();
+
+  function reach(c: Canvas, ox: number, oy: number, x: number, y: number) {
+    const dx = x - ox;
+    const dy = y - oy;
+    const length = Math.max(0.1, Math.hypot(dx, dy));
+    c.save();
+    c.transform(dx / 10, dy / 10, -dy / length, dx / length, ox, oy);
+    bank.draw(c, sleeve, 0, 0, 1);
+    c.restore();
+  }
 
   function operator(c: Canvas, s: SimState, p: Player, at: Point, u: number, still: boolean) {
     const buddy = p === s.partner;
@@ -228,6 +245,8 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
     const dash = still || down ? 0 : Math.sin(Math.PI * Math.min(1, p.dashTime / 0.18));
     const walk = feet.sample(p, s.time, still || down, 2.12);
     const gait = Math.sin(walk.phase) * walk.effort * (1 - dash);
+    const lift = Math.cos(walk.phase) * walk.effort * (1 - dash);
+    const move = running ? Math.atan2(p.vy, p.vx) : p.angle;
     const tuck = 4 * dash;
     const { length, height, pistol, glow, arc, fan } = fittings(gun);
     const weapon = bank.get(gun.id + upgraded, (b) => carried(b, gun, upgraded));
@@ -235,20 +254,56 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
     c.translate(at.x, at.y);
     c.scale(u, u);
     c.save();
-    c.rotate(
-      down ? p.angle + 0.4 : dash ? p.dashAngle : running ? Math.atan2(p.vy, p.vx) : p.angle,
-    );
-    bank.draw(c, boots, down ? -16 : -4 + 8 * gait - tuck, -4 - dash * 2, 1);
-    bank.draw(c, boots, down ? -12 : -4 - 8 * gait + tuck, 4 + dash * 2, 1);
+    c.rotate(down ? p.angle + 0.4 : dash ? p.dashAngle : move);
+    bank.draw(c, boots, down ? -16 : -4 + 8 * gait - tuck, -4 - dash * 2 - lift, 1 + 0.1 * lift);
+    bank.draw(c, boots, down ? -12 : -4 - 8 * gait + tuck, 4 + dash * 2 - lift, 1 - 0.1 * lift);
     c.restore();
-    c.rotate(p.angle + reload * 0.65);
+    const bearing = p.angle + reload * 0.65;
+    c.rotate(bearing);
     const x = down ? -4 : 4.8 - 2.25 * kick - 3 * reload;
+    const magY = -Math.ceil(height / 2) - Math.min(1, reload * 1.5) * 7;
+    const finger = x + (pistol ? 4 : 7) - 3 * reload;
+    const rack =
+      gun.family === 'Shotgun' && !still && age >= 0.08 && age <= 0.35
+        ? Math.sin(((age - 0.08) * Math.PI) / 0.27) * 4
+        : 0;
+
+    // The rifle and the hands stay on the sight line while a hit pushes
+    // the shoulders back on the shot vector. The helmet lags the harness.
+    const hit = still || down ? 0 : Math.min(1, p.hit / 0.21) ** 2;
+    const side = (p.impactAngle ?? bearing + Math.PI) - bearing;
+    const push = hit * Math.cos(side);
+    const roll = hit * Math.sin(side);
+    const rise = gait * gait;
+    const tx = -1.45 * kick - reload + 2.25 * push + 0.68 * rise;
+    const ty = 0.88 * gait + 2.6 * roll;
+    const turn = down ? -0.13 : gait * 0.095 - 0.08 * kick - dash * 0.26 + roll * 0.24;
+    const size = 1 - dash * 0.09;
+    const torso = buddy ? (hit ? secondHurt : second) : hit ? hurt : normal;
+    const head = buddy ? (hit ? medicHit : medic) : hit ? shellHit : shell;
     c.save();
-    c.rotate(down ? -0.13 : gait * 0.085 - 0.08 * kick - dash * 0.26);
+    c.translate(tx, ty);
+    c.rotate(turn);
+    c.translate(-5, -7);
+    c.rotate(0.08 + 0.22 * lift + 0.34 * Math.sin(move - bearing) * walk.effort + 0.26 * dash);
+    bank.draw(c, buddy ? ribbon : scarf, 0, 0, down ? 0.73 : 0.91 + 0.14 * rise + 0.26 * dash);
+    c.restore();
+    if (!down) {
+      const sx = 8 * size * Math.sin(turn);
+      const sy = 8 * size * Math.cos(turn);
+      reach(c, tx + sx, ty - sy, finger - rack, magY - 1);
+      reach(c, tx - sx, ty + sy, x + 3, 4);
+    }
+    c.save();
+    c.translate(tx, ty);
+    c.rotate(turn);
     if (down) c.scale(0.96, 0.78);
-    const lit = p.hit > 0 && !still;
-    const suit = buddy ? (lit ? secondHurt : second) : lit ? hurt : normal;
-    bank.draw(c, suit, -1.45 * kick - reload, 0, 1 - dash * 0.09);
+    bank.draw(c, torso, 0, 0, size);
+    c.restore();
+    c.save();
+    c.translate(tx * 0.67 - 0.75, ty * 0.48);
+    c.rotate(turn * 0.28 - reload * 0.31);
+    bank.draw(c, head, 0, 0, down ? 0.93 : 1 + 0.038 * rise);
     c.restore();
     if (down) {
       c.translate(4, 8);
@@ -259,8 +314,6 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
     }
 
     // The detached magazine follows the supporting hand back to the receiver.
-    const magY = -Math.ceil(height / 2) - Math.min(1, reload * 1.5) * 7;
-    const finger = x + (pistol ? 4 : 7) - 3 * reload;
     if (reload > 0.18) {
       c.fillStyle = '#11131a';
       c.fillRect(finger - 2, magY - 1, 5, 8);
@@ -270,10 +323,6 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
       c.fillRect(finger - 1, magY + 5, 3, 1);
     }
     bank.draw(c, gloveSlot, x + 3, 4, 1);
-    const rack =
-      gun.family === 'Shotgun' && !still && age >= 0.08 && age <= 0.35
-        ? Math.sin(((age - 0.08) * Math.PI) / 0.27) * 4
-        : 0;
     bank.draw(c, gloveSlot, finger - rack, magY - 1, 1);
     // Set the grip between the hands while the barrel stays on the aim axis.
     bank.draw(c, weapon, x + 11, 0, 1);
@@ -341,7 +390,8 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
       c.imageSmoothingEnabled = true;
       const palette = colors;
       const figure = (skin: number, pose: number, effect: number) => {
-        const key = (skin * 10 + pose) * 4;
+        // Eight strides, windup, charge and two shoulder reactions.
+        const key = (skin * 12 + pose) * 4;
         const cached = crowd.peek(key + effect);
         if (cached) return cached;
         const paint = (b: Brush) => infected(b, palette[skin], skin, pose, s.map.id, boss.id);
@@ -400,28 +450,39 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
         const locked = mob.charge > 0 || mob.windup > 0;
         const walk = feet.sample(mob, s.time, still || locked || mob.frozen > 0, stride);
         const cycle = walk.phase;
+        const flinch = effect === 1 ? Math.min(1, mob.hit / 0.11) ** 2 : 0;
+        const angle = mob.impactAngle ?? mob.angle + Math.PI;
+        const shield = !!mob.plate || mob.elite === 'guard';
+        const braced = locked || shield || mob.frozen > 0;
+        const heavy = mob.kind === 'boss' || mob.kind === 'brute';
+        const lateral = flinch && !braced ? Math.sin(angle - mob.angle) : 0;
+        // A centred hit tips toward the same weak shoulder throughout
+        // its recovery. Lateral hits take priority over that handedness.
+        const side = Math.abs(lateral) < 0.15 ? (mob.id % 2 ? 1 : -1) : Math.sign(lateral);
         const pose =
           mob.charge > 0
             ? 9
             : mob.windup > 0
               ? 8
-              : walk.effort < 0.1
-                ? 0
-                : Math.round((cycle * 4) / Math.PI) % 8;
+              : flinch > 0.13 && !braced && mob.kind !== 'boss'
+                ? side < 0
+                  ? 10
+                  : 11
+                : walk.effort < 0.1
+                  ? 0
+                  : Math.round((cycle * 4) / Math.PI) % 8;
         const n = figure(skin, pose, effect);
         c.save();
-        const flinch = effect === 1 ? Math.min(1, mob.hit / 0.11) ** 2 : 0;
-        const impulse = unit * flinch * (mob.plate ? 1 : 3.4);
-        const angle = mob.impactAngle ?? mob.angle + Math.PI;
+        const impulse = unit * flinch * (braced ? 0.65 : heavy ? 1.35 : skin === 4 ? 4 : 3.4);
         if (impulse)
           c.translate(at.x + impulse * Math.cos(angle), at.y + impulse * Math.sin(angle));
         else c.translate(at.x, at.y);
-        // The torso counters the leading arm without rotating a locked rush
-        // or shield away from its actual hit direction.
+        // A locked rush and a shield must always face the actual attack.
         const sway = Math.sin(cycle) * walk.effort;
         const limping = mob.hp < mob.maxHp * 0.4 && !mob.plate && !mob.elite;
         const lean = skin < 5 ? sway * 0.105 + (limping ? 0.12 * Math.max(0, sway) : 0) : 0;
-        c.rotate(mob.angle + lean + flinch * (mob.id % 2 ? 0.19 : -0.19));
+        const twist = braced ? 0 : side * flinch * (heavy ? 0.08 : 0.23);
+        c.rotate(mob.angle + lean + twist);
         const rise = locked ? 0 : Math.abs(sway) * (limping ? 0.067 : 0.033);
         crowd.draw(c, n, 0, 0, unit * (1 + rise));
         if (limping && skin < 5) {

@@ -87,6 +87,7 @@ export type Enemy = Body & {
 };
 export type Slot = { primed?: boolean; gun: Gun; upgraded: boolean; ammo: number; reserve: number };
 export type Player = Body & {
+  impactAngle?: number;
   lastShotAt?: number;
   lastShotGun?: string;
   dashTime: number;
@@ -122,7 +123,10 @@ export type Shot = Point & {
   effect: Effect;
 };
 export type EliteKind = 'mortar' | 'guard' | 'caller';
+export type Contact = 'plate' | 'breach' | 'guard' | 'ice' | 'cache' | 'ricochet';
 export type Cue = Point & {
+  contact?: Contact;
+  angle?: number;
   family?: string;
   owner?: number;
   fallen?: Pick<Mob, 'angle' | 'radius' | 'kind' | 'id' | 'strain' | 'plate' | 'impactAngle'>;

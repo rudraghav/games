@@ -10,7 +10,7 @@ import { tilt, type View } from './world';
 
 type Canvas = CanvasRenderingContext2D;
 type Palette = Record<string, string>;
-type Stamp = (piece: Piece, x: number, y: number) => void;
+type Stamp = (piece: Piece, x: number, y: number, dx?: number, dy?: number) => void;
 type Boss = ReturnType<typeof bossFor>;
 
 // Rags, trim and a local accessory. Mix exposed heads with costumed walkers.
@@ -124,7 +124,7 @@ function sheet() {
     return slot;
   }
   function stamps(palette: Palette): Stamp {
-    return (piece, x, y) => angledPart(b, palette, piece, x, y);
+    return (piece, x, y, dx, dy) => angledPart(b, palette, piece, x, y, dx, dy);
   }
   function wash(color: string) {
     c.globalCompositeOperation = 'source-atop';
@@ -220,8 +220,10 @@ function infected(
     const x = tx + sign * (e.kind === 'boss' ? 9 : big ? 7 : 6);
     const ax = Math.min(20, x + dx * (3 + reach + swing));
     const ay = ty + 4 + (dy || 0.5) * (reach + swing) - (rusher ? 1 : 0);
+    // One hand per arm. Connect the end of each sleeve to its wrist
+    // even when the forearm reaches past the chest during a rush.
     stamp('sleeve', x, ty + 1);
-    if (dx) stamp('claw', x + dx * (2 + reach * 0.5), ay + 1);
+    stamp('reach', x, ty + 7, ax - x, ay + 4 - (ty + 7));
     stamp('claw', ax, ay + 2);
     if (e.kind === 'boss') stamp('mantle', x, ty - 5);
     else if (big || e.kind === 'charger') stamp('pauldron', x, ty - 1);
@@ -348,15 +350,26 @@ export function arcadeActors(stains?: ReturnType<typeof splatter>) {
     const stagger = e.hp > 0 && e.hp < e.maxHp * 0.4 ? Math.max(0, gait) : 0;
     const sway = (flip ? -1 : 1) * (gait - frame + stagger) * unit;
     const bob = (Math.abs(gait) - Math.abs(frame) + 1.6 * stagger) * unit;
-    const impulse = effect === 'hit' ? unit * 3.8 * Math.min(1, e.hit / 0.11) ** 2 : 0;
+    if (effect !== 'hit') {
+      bank.draw(c, idx, p.x + sway, p.y + bob, unit);
+      return;
+    }
+    // Keep the front of an active shield and the bearing of a locked
+    // attack fixed. The torso rolls over a planted foot on a side hit.
+    const locked = attack !== 0 || e.elite === 'guard' || e.frozen > 0;
+    const heavy = e.kind === 'boss' || e.kind === 'brute';
+    const force = Math.min(1, e.hit / 0.11) ** 2 * (locked ? 0.2 : heavy ? 0.4 : 1);
     const angle = e.impactAngle ?? e.angle + Math.PI;
-    bank.draw(
-      c,
-      idx,
-      p.x + sway + (impulse ? impulse * Math.cos(angle) : 0),
-      p.y + bob + (impulse ? impulse * Math.sin(angle) * tilt : 0),
-      unit,
-    );
+    const across = Math.cos(angle) * force;
+    const depth = Math.sin(angle) * force;
+    c.save();
+    c.translate(p.x + sway + unit * across, p.y + bob + 2.8 * unit * depth * tilt);
+    if (!locked) {
+      c.rotate(across * 0.15);
+      c.scale(1, 1 - depth * 0.096);
+    }
+    bank.draw(c, idx, 0, 0, unit);
+    c.restore();
   }
 
   function operator(c: Canvas, v: View, s: SimState, still: boolean, crowded: boolean) {
@@ -439,7 +452,11 @@ export function arcadeActors(stains?: ReturnType<typeof splatter>) {
       if (turn === 'profile') stamp('arm', x - 2, y - 14);
       stamp(turn, x + (turn === 'profile' ? 2 : 0), y - 30);
     };
-    const bodyY = foot.y + u * (Math.abs(gait) - 0.82 * kick);
+    const hit = still ? 0 : Math.min(1, p.hit / 0.21) ** 2;
+    const bearing = p.impactAngle ?? p.angle + Math.PI;
+    const bodyX = foot.x + u * (2.5 * hit * Math.cos(bearing) - 1.2 * kick * Math.cos(p.angle));
+    const bodyY =
+      foot.y + u * (Math.abs(gait) - 0.82 * kick + 2.5 * hit * Math.sin(bearing) * tilt);
     if (crowded) {
       const rim = bank.get('rim' + turn + sign, () => {
         bank.c.scale(sign, 1);
@@ -464,7 +481,7 @@ export function arcadeActors(stains?: ReturnType<typeof splatter>) {
         boots(border, Math.cos(walk), Math.sin(walk), stride);
       });
       bank.draw(c, bootsRim, foot.x, foot.y, u);
-      bank.draw(c, rim, foot.x, bodyY, u);
+      bank.draw(c, rim, bodyX, bodyY, u);
     } else {
       const light = bank.get('light' + turn + sign, () => {
         bank.c.scale(sign, 1);
@@ -472,7 +489,7 @@ export function arcadeActors(stains?: ReturnType<typeof splatter>) {
         torso(edge, 1, 0);
         torso(edge, 0, -1);
       });
-      bank.draw(c, light, foot.x, bodyY, u);
+      bank.draw(c, light, bodyX, bodyY, u);
     }
     if (up) fire();
     const legs = bank.get('legs' + walk + ':' + stride, () =>
@@ -485,7 +502,7 @@ export function arcadeActors(stains?: ReturnType<typeof splatter>) {
       torso(paint, 0, 0);
       if (hurt) bank.wash('#ff795b7c');
     });
-    bank.draw(c, body, foot.x, bodyY, u);
+    bank.draw(c, body, bodyX, bodyY, u);
     if (!up) fire();
   }
   return {

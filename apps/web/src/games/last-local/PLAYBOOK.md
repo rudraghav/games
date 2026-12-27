@@ -63,6 +63,8 @@ Open **Armory** below Play solo. Filter by family, then tap a gun. On a narrow p
 
 Tap **Test fire** for a short burst at stationary targets. Switch to **Forged** and test again. Try the tight laser pulses of **Redline**, the slower guiding orb of **Saucer** and the fire fan of **Dragon Jaw**. The test uses no scrap or ammunition from a run. The five selectable pistols take the primary slot. Only Keepsake has unlimited refills.
 
+Try **Frost guns → Glacier → Try combo** in the Armory. In solo Open Field, collect the gun northeast of where you start. Fire Glacier at the front of the pack, then switch to the heavy gun with **Z** or **X** and shoot the same target while the ice is still visible. The ice breaks and damages nearby enemies. A guard can block the shot.
+
 **Standard** compares a gun with your starter. **Forged** compares it with its own base model. The numbers reflect the selected horde size. Volley assumes every pellet and round connects, before perks or secondary effects. A shorter reload is better. Equip always selects the standard gun. To get its upgrade, spend 200 scrap at the forge during play and return six seconds later.
 
 Watch for a weapon above a blue ring. Its name appears when there is space clear of enemies and incoming fire. In solo play, walking over a new gun packs it without changing what you are firing. Tap **Next** or press **X** to draw the next loaded gun. If you turn off automatic gun pickup, approach a weapon and tap **Take** or press **E** to equip it. Team games still use manual trades.

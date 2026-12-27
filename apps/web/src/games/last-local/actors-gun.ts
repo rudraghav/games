@@ -8,7 +8,14 @@ const rubber = 0x171823;
 const gold = 0xffb02e;
 const sides = [-1, 1] as const;
 
-export function carriedGun(rig: Rig, frame: Matrix4, slot: Slot, kick: number, reload: number) {
+export function carriedGun(
+  rig: Rig,
+  frame: Matrix4,
+  slot: Slot,
+  kick: number,
+  reload: number,
+  cycle: number,
+) {
   const { gun, upgraded } = slot;
   const { family, color } = gun;
   const light = upgraded ? 0x63fff0 : color;
@@ -24,7 +31,8 @@ export function carriedGun(rig: Rig, frame: Matrix4, slot: Slot, kick: number, r
     family === 'Frost' ||
     family === 'Laser' ||
     family === 'Ray';
-  const slide = 0.07 * kick;
+  // The casing cycle peaks after the report. Keep the flash on the shot.
+  const slide = 0.07 * cycle;
   const magY = -0.082 - 0.156 * reload;
   // Read ammo status from above. The last few rounds turn the strip
   // amber and a dry gun shows a dark rail behind the red rear sight.
@@ -91,7 +99,7 @@ export function carriedGun(rig: Rig, frame: Matrix4, slot: Slot, kick: number, r
       }
       if (family === 'Scatter')
         rig.part('shaft', color, frame, 0, 0.022, 0.575, 0.26, 0.13, 0.26, Math.PI / 2);
-      rig.part('plate', 0x91431b, frame, 0, -0.015, 0.328 - slide, 0.179, 0.096, 0.206);
+      rig.part('plate', 0x91431b, frame, 0, -0.015, 0.328 - 0.118 * cycle, 0.179, 0.096, 0.206);
       break;
     case 'Launcher':
     case 'Flame':
@@ -279,7 +287,7 @@ export function carriedGun(rig: Rig, frame: Matrix4, slot: Slot, kick: number, r
       const swing = 0.147 * reload;
       rig.part('shaft', 0x6c4a39, frame, swing, 0.075, 0.102, 0.218, 0.178, 0.218, Math.PI / 2);
       for (let i = 0; i < 6; i++) {
-        const wheel = ((i + kick) * Math.PI) / 3;
+        const wheel = ((i + cycle) * Math.PI) / 3;
         rig.part(
           'shaft',
           i < Math.ceil(fill * 6) ? gold : rubber,
@@ -302,7 +310,7 @@ export function carriedGun(rig: Rig, frame: Matrix4, slot: Slot, kick: number, r
         // Short, offset brass belt; links travel into the receiver on recoil.
         rig.part('plate', rubber, frame, -0.182, 0.072, 0.122, 0.21, 0.059, 0.139);
         for (let i = 0; i < Math.min(4, slot.ammo); i++) {
-          const x = -0.125 - 0.048 * (i + 1 - kick);
+          const x = -0.125 - 0.048 * (i + 1 - cycle);
           rig.part(
             'shaft',
             0xdbae60,
