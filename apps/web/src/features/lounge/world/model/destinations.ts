@@ -1,3 +1,4 @@
+import { isVenue, venueLayout } from './venues';
 import type { Destination } from '@/shared/lounge-path';
 import { salon, type Point, type Zone } from './layout';
 
@@ -13,6 +14,26 @@ interface Place {
 }
 
 export const places = {
+  dunes: {
+    name: 'Dune Palace',
+    games: 'Desert festival',
+    landmark: 'Mirror tower',
+    walk: 'Go to the mirror tower',
+    act: 'Light the beacons',
+    token: '/beacons',
+    result: 'lights the beacons',
+    sound: 'Two live stages',
+  },
+  frat: {
+    name: 'Frat House',
+    games: 'Four house games',
+    landmark: 'Victory cup',
+    walk: 'Go to the trophy',
+    act: 'Rally the house',
+    token: '/rally',
+    result: 'starts a house cheer',
+    sound: 'Games room',
+  },
   salon: {
     name: 'Persian salon',
     games: 'Cards',
@@ -74,6 +95,7 @@ export function nearLandmark(at: Point) {
 /** The same six table IDs and seat counts everywhere. Leave a clear route all around the landmark. */
 export function layoutFor(id: Destination): Zone {
   if (id === 'salon') return salon;
+  if (isVenue(id)) return venueLayout(id, places[id].name);
   return {
     ...salon,
     id,

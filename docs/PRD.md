@@ -6,6 +6,10 @@ private match. Two-player games show their single bot and start directly.
 Friends use game → setup → invite lobby →
 ready → play → results → rematch/change game. The catalogue now contains 39 entries, including 38 games and Secret Santa, a name draw run by one organiser (29 November 2026: 29, Would you rather and Two truths and a lie, each with its own table).
 
+## Lounge destinations
+
+Dune Palace and Frat House support public visits and private party selection with the existing access controls. Dune Palace has two music sources, a camp and a tea cart. Frat House offers four unranked local games against the house or a second person on one device. Neither venue changes catalogue game ownership or writes local match results to server leaderboards.
+
 ## Last Local
 
 [Last Local](LAST_LOCAL.md) is an unranked twin-stick survival game available

@@ -1,4 +1,8 @@
 'use client';
+import VenuePlan from './VenuePlan';
+import { VenueGuide, guideTitle, type Activity } from './VenueGuide';
+import { createDestinationAudio } from './destination-audio';
+import { isVenue } from './model/venues';
 import {
   lazy,
   Suspense,
@@ -164,6 +168,7 @@ export default function PartyFloor({
   const [status, setStatus] = useState<'connecting' | 'live' | 'retrying'>('connecting');
   const [notice, setNotice] = useState<Notice | null>(null);
   const [near, setNear] = useState(() => byObject(zone, world));
+  const [activity, setActivity] = useState<Activity>(null);
   const [held, setHeld] = useState(false);
   const [pending, setPending] = useState(false);
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
@@ -172,6 +177,15 @@ export default function PartyFloor({
   const [pacing] = useState(() => new PartyPacing());
   const schedulePulse = useRef<(() => void) | null>(null);
   const live = status === 'live';
+  // The map owns sound while mounted. List visits still hear both stages.
+  useEffect(() => {
+    if (!list || zone !== 'dunes' || !sound || !live) return;
+    const stages = createDestinationAudio(zone);
+    const listen = () => stages.update(world.position, world.yaw);
+    listen();
+    const unsubscribe = world.onSpatialChange(listen);
+    return () => { unsubscribe(); stages.dispose(); };
+  }, [list, live, sound, world, zone]);
   const hostGuest = people.find((p) => p.id === ownerId);
 
   const circleNames = circle?.id
@@ -479,6 +493,10 @@ export default function PartyFloor({
   const meetText = invited?.id === ownerId ? 'Walk to host' : 'Walk over';
   return (
     <main className="house-floor" aria-label="Private house party">
+      {live && isVenue(zone) && activity && (
+        <VenueGuide zone={zone} world={world} instant={reduced || list} activity={activity}
+          close={() => setActivity(null)} chai={() => { setHeld(true); schedulePulse.current?.(); }} />
+      )}
       <header className="house-top">
         <div className="house-heading">
           <p>
@@ -559,6 +577,7 @@ export default function PartyFloor({
               <p className="muted">
                 {place.games} · {place.sound}
               </p>
+              {isVenue(zone) && live && <VenuePlan zone={zone} layout={world.zone} self={world.position} onStop={setActivity} />}
               <ul>
                 {people.map((person) => (
                   <li key={person.id}>
@@ -605,6 +624,7 @@ export default function PartyFloor({
                 sound={sound}
                 speaking={speaking}
                 reducedMotion={reduced}
+                onStop={setActivity}
                 onSlow={fallback}
                 onLandmark={activate}
                 tables={tableActions ? tables : undefined}
@@ -645,6 +665,7 @@ export default function PartyFloor({
             data-dance={dancing.available || undefined}
             data-circle={circle ? true : undefined}
           >
+            {isVenue(zone) && <Button disabled={!live} onClick={() => setActivity('guide')}>{guideTitle(zone)}</Button>}
             <Button variant="secondary" disabled={!live || (near && pending)} onClick={activate}>
               {near ? place.act : place.walk}
             </Button>

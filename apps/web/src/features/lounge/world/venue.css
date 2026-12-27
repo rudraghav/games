@@ -1,0 +1,112 @@
+dialog.venue-game,
+dialog.venue-guide {
+  margin: auto;
+  border: 1px solid #856344;
+  border-radius: 18px;
+  background: #1d1720;
+  color: #fff1db;
+  overscroll-behavior: contain;
+}
+.venue-game::backdrop,
+.venue-guide::backdrop {
+  background: #0a0813cb;
+}
+dialog.venue-game {
+  padding: 0;
+  width: min(100vw, 1000px);
+  height: min(100dvh, 760px);
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+}
+dialog.venue-guide {
+  padding: clamp(14px, 3vw, 24px);
+  width: min(94vw, 580px);
+  max-height: 90dvh;
+  overflow: auto;
+}
+.venue-guide header,
+.venue-guide article {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.venue-guide article {
+  border-top: 1px solid #eadab833;
+  padding: 14px 0;
+  flex-wrap: wrap;
+}
+.venue-guide article > div {
+  flex: 1 1 165px;
+}
+.venue-guide h2 {
+  font-size: 23px;
+  margin: 0;
+  letter-spacing: -0.03em;
+}
+.venue-guide p {
+  line-height: 1.5;
+  color: #e6d7b8;
+  margin: 12px 0 20px;
+}
+.venue-guide small {
+  display: block;
+  color: #d6c6b0;
+  font-size: 14px;
+  line-height: 1.35;
+  margin-top: 4px;
+}
+@media (max-width: 440px) {
+  .venue-guide article > div {
+    flex-basis: 100%;
+  }
+  .venue-guide article button {
+    flex: 1;
+  }
+  .venue-game[open] {
+    border: 0;
+    border-radius: 0;
+  }
+}
+.venue-plan {
+  position: relative;
+  width: 100%;
+  max-width: 600px;
+  margin: 12px auto 16px;
+  border-radius: 14px;
+  overflow: hidden;
+  container-type: inline-size;
+}
+.venue-plan svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.venue-plan button {
+  position: absolute;
+  transform: translate(-50%, -42%);
+  height: max(44px, 15cqw);
+  padding: 0;
+  min-width: 4rem;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  border-radius: 10px;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+}
+.venue-plan span {
+  background: #1e1522e8;
+  color: #fff1dc;
+  font-weight: 650;
+  padding: 3px clamp(4px, 1.2cqw, 8px);
+  border-radius: 5px;
+  font-size: clamp(11px, 2.85cqw, 15px);
+}
+.venue-plan button:is(:hover, :focus-visible) span {
+  background: #ffe0a4;
+  color: #261628;
+}

@@ -1,0 +1,393 @@
+/* Local games inside Frat House. Bound every breakpoint to the actual panel. */
+.hg {
+  --hg-paper: var(--color-surface, #fffcf7);
+  --hg-ink: var(--color-ink, #272a25);
+  --hg-muted: var(--color-ink-muted, #62665b);
+  --hg-green: var(--color-pine, #21493c);
+  --hg-edge: var(--color-border, #dddcd2);
+  position: relative;
+  container: housetable / size;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--hg-paper);
+  color: var(--hg-ink);
+  font:
+    500 14px/1.35 var(--font-body, system-ui),
+    sans-serif;
+  user-select: none;
+}
+.hg *,
+.hg *::before,
+.hg *::after {
+  box-sizing: border-box;
+}
+.hg-layout {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(125px, 1fr) auto;
+  gap: var(--space-2, 8px);
+  padding: var(--space-3, 12px) var(--space-4, 16px) var(--space-4, 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.hg-head,
+.hg-actions,
+.hg-seat,
+.hg-score {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
+}
+.hg-head h2,
+.hg-sheet h3 {
+  font:
+    500 clamp(21px, 4cqw, 31px)/1.1 var(--font-heading, Georgia),
+    serif;
+  margin: 0;
+  white-space: nowrap;
+  text-align: left;
+}
+.hg-head h2 {
+  margin-right: auto;
+}
+.hg .hg-icon,
+.hg .hg-mode {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  padding: 0;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--hg-green);
+  font: inherit;
+  min-height: 44px;
+  cursor: pointer;
+  flex: none;
+}
+.hg .hg-mode {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--color-ochre, #a78442);
+}
+.hg .hg-mode:disabled,
+.hg .hg-icon:disabled {
+  opacity: 0.57;
+  cursor: default;
+}
+.hg button:focus-visible,
+.hg input:focus-visible,
+.hg svg[tabindex]:focus-visible {
+  outline: 3px solid var(--color-focus, #af7535);
+  outline-offset: 1px;
+}
+.hg .button.button--icon {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  color: var(--hg-green);
+}
+.hg-score {
+  justify-content: space-between;
+  border-top: 1px solid var(--hg-edge);
+  padding-top: var(--space-2, 8px);
+  font-variant-numeric: tabular-nums;
+}
+.hg-score > div {
+  text-align: center;
+}
+.hg-score > div strong {
+  font-weight: 700;
+  display: block;
+  color: var(--hg-green);
+}
+.hg-score > div span {
+  font-size: 12px;
+  color: var(--hg-muted);
+}
+.hg-seat {
+  justify-content: flex-start;
+  flex: 1;
+  color: var(--hg-muted);
+  text-align: left;
+}
+.hg-seat:last-child {
+  flex-direction: row-reverse;
+}
+.hg-seat b {
+  background: var(--color-surface-muted, #ede9e1);
+  font-size: clamp(17px, 3cqw, 24px);
+  font-weight: 700;
+  text-align: center;
+  min-width: 1.7em;
+  line-height: 1.7;
+  padding: 0 var(--space-1, 4px);
+  border-radius: var(--radius-small, 8px);
+}
+.hg-seat[data-active='true'] {
+  color: var(--hg-ink);
+  font-weight: 600;
+}
+.hg-seat[data-active='true'] b {
+  background: #91352c;
+  color: var(--hg-paper);
+}
+.hg-seat[data-active='true']:last-child b {
+  background: #1e586e;
+}
+.hg-stage {
+  container: tableboard / size;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  place-items: stretch;
+  position: relative;
+}
+.hg-stage > svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-small, 8px);
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, #37291e, #181820 92%);
+  touch-action: none;
+  cursor: crosshair;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Rotate the whole SVG, keeping pointer coordinates in the same table
+   system via getScreenCTM. The cue shoots up on portrait phones. */
+@container tableboard (aspect-ratio < 1/1) {
+  .hg[data-table='pool'] .hg-stage > svg {
+    width: 100cqh;
+    height: 100cqw;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%) rotate(-90deg);
+  }
+  .hg[data-table='pool'] .hg-stage text {
+    transform: rotate(90deg);
+  }
+}
+.hg[data-table='flip'] .hg-stage > svg {
+  cursor: pointer;
+}
+.hg-controls {
+  display: grid;
+  gap: var(--space-2, 8px);
+}
+.hg-controls p {
+  margin: 0;
+  text-align: center;
+  min-height: 1.35em;
+  color: var(--hg-muted);
+  font-size: 14px;
+  text-wrap: balance;
+}
+.hg-controls p b {
+  font-weight: 700;
+  color: var(--hg-ink);
+}
+.hg-actions {
+  width: 100%;
+  max-width: 630px;
+  justify-content: center;
+  margin: auto;
+  gap: var(--space-3, 12px);
+}
+.hg .hg-action {
+  min-width: 96px;
+  min-height: 48px;
+  background: var(--hg-green);
+  color: var(--hg-paper);
+}
+.hg-power,
+.hg-meter {
+  flex: 1;
+  min-width: 0;
+}
+.hg-power {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--space-2, 8px);
+}
+.hg-power span {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.hg-power input {
+  accent-color: var(--hg-green);
+  width: 100%;
+  cursor: pointer;
+  height: 44px;
+  min-width: 0;
+  margin: 0;
+}
+.hg-meter {
+  padding-inline: 4px;
+}
+.hg-meter > div {
+  position: relative;
+  height: 18px;
+  background: #283a38;
+  border-radius: var(--radius-small, 8px);
+}
+.hg-target {
+  position: absolute;
+  bottom: 0;
+  height: 100%;
+  left: 37%;
+  width: 26%;
+  background: #e8b85e;
+  border-inline: 2px solid #f8dfaf;
+}
+.hg-target::before {
+  content: '';
+  display: block;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  background: #ab7632;
+  transform: translateX(-50%);
+}
+.hg-needle {
+  display: block;
+  position: absolute;
+  left: 0;
+  width: 7px;
+  height: 30px;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border: 2px solid #201d15;
+  background: #fff8dd;
+  border-radius: var(--radius-small, 8px);
+}
+.hg-sheet {
+  background: var(--color-overlay, #17201880);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4, 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.hg-sheet > div {
+  width: min(100%, 390px);
+  padding: var(--space-5, 24px);
+  border-radius: var(--radius-card, 20px);
+  background: var(--hg-paper);
+  color: var(--hg-ink);
+  position: relative;
+}
+.hg-sheet .hg-icon {
+  position: absolute;
+  top: var(--space-3, 12px);
+  right: var(--space-3, 12px);
+}
+.hg-sheet p {
+  margin: var(--space-4, 16px) 0;
+  line-height: 1.5;
+}
+@container housetable (max-width:450px) {
+  .hg-layout {
+    padding: var(--space-2, 8px);
+    gap: var(--space-2, 8px);
+  }
+  .hg-score,
+  .hg-seat,
+  .hg-head {
+    gap: var(--space-1, 4px);
+  }
+  .hg-seat {
+    font-size: 12px;
+  }
+  .hg-score > div strong {
+    font-size: 13px;
+  }
+  .hg-actions {
+    gap: var(--space-2, 8px);
+  }
+  .hg-power {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .hg-controls p {
+    min-height: 2.7em;
+  }
+}
+@container housetable (max-width:340px) {
+  .hg-head h2 {
+    font-size: 19px;
+  }
+  .hg-seat {
+    flex-direction: column-reverse;
+    gap: 0;
+  }
+  .hg-seat:last-child {
+    flex-direction: column-reverse;
+  }
+  .hg .hg-action {
+    min-width: 82px;
+  }
+}
+@container housetable (max-height:470px) and (min-width:545px) {
+  .hg-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(222px, 29%);
+    grid-template-rows: auto auto minmax(100px, 1fr);
+    gap: var(--space-2, 8px) var(--space-3, 12px);
+    padding: var(--space-2, 8px);
+  }
+  .hg-head {
+    grid-column: 1/-1;
+  }
+  .hg-stage {
+    grid-row: 2/4;
+    grid-column: 1;
+  }
+  .hg-seat,
+  .hg-seat:last-child {
+    flex-direction: column-reverse;
+    gap: 0;
+    font-size: 12px;
+  }
+  .hg-score {
+    grid-column: 2;
+    gap: var(--space-1, 4px);
+    border-top: 0;
+    padding-top: 0;
+  }
+  .hg-score > div strong {
+    font-size: 13px;
+  }
+  .hg-controls {
+    grid-column: 2;
+    align-content: center;
+  }
+  .hg-actions {
+    flex-wrap: wrap;
+    gap: var(--space-2, 8px);
+  }
+  .hg-controls .hg-action {
+    flex: 1;
+  }
+  .hg-power,
+  .hg-meter {
+    flex-basis: 100%;
+  }
+  .hg-meter {
+    margin: var(--space-2, 8px) 0;
+  }
+}

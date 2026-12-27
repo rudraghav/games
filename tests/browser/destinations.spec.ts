@@ -84,3 +84,36 @@ test.describe('map controls', () => {
     await expect(page.getByRole('button', { name: 'Feed the koi' })).toBeVisible();
   });
 });
+
+test('Frat House opens all four local tables and can switch opponent', async ({ page }) => {
+  await arrive(page, '/lounge?zone=frat&view=list');
+  for (const name of ['Beer pong', 'Flip cup', 'Pool', 'Darts']) {
+    await page.getByRole('button', { name: 'House games' }).click();
+    await page.getByRole('button', { name: 'Play ' + name }).click();
+    const game = page.getByRole('dialog', { name: 'House game', exact: true });
+    await expect(game.getByRole('group', { name: /table\./ })).toBeVisible();
+    await game.getByRole('button', { name: 'Switch to two players' }).click();
+    await expect(game.getByRole('button', { name: 'Switch to house opponent' })).toBeVisible();
+    await game.getByRole('button', { name: 'Back to Frat House' }).click();
+    await expect(game).toHaveCount(0);
+  }
+});
+test('Dune Palace offers all four stops and shows what you pick up', async ({ page }) => {
+  await arrive(page, '/lounge?zone=dunes&view=list');
+  const guide = page.getByRole('button', { name: 'Festival map' });
+  await guide.click();
+  for (const name of ['Palace stage', 'Afterglow tent', 'Desert camp', 'Chai stall']) {
+    await expect(page.getByRole('button', { name: 'Walk to ' + name })).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Get chai' }).click();
+  await expect(page.getByText(/Chai stall · Holding a chai/)).toBeVisible();
+});
+test('map context loss preserves access to the festival', async ({ page }) => {
+  await arrive(page, '/lounge?zone=dunes');
+  const map = page.getByRole('application', { name: /Dune Palace map/ });
+  await expect(map).toBeVisible();
+  await map.locator('canvas.lounge-canvas').dispatchEvent('webglcontextlost');
+  await expect(page.getByRole('main', { name: 'Dune Palace as a list' })).toBeVisible();
+  await page.getByRole('button', { name: 'Festival map' }).click();
+  await expect(page.getByRole('button', { name: 'Listen at Palace stage' })).toBeVisible();
+});

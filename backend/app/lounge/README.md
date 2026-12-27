@@ -51,6 +51,8 @@ In directory order, t3, t6, t2, t5, t1 and t4 have 6, 4, 6, 5, 6 and 4 cushions.
 | `terrace` | Monsoon terrace | Six party games | `/lanterns` |
 | `garden` | Moonlit garden | Five two-player games | `/koi` |
 | `reef` | Coral club | Azul, Gem Market, Liar's Dice | `/bubbles` |
+| `dunes` | Dune Palace | Festival activities, no public listings | `/beacons` |
+| `frat` | Frat House | Local games, no public listings | `/rally` |
 | `stars` | Starlight observatory | Word Agents, Housie, Quiz Night | `/planets` |
 
 ## Tickets and the Realtime channel

@@ -39,6 +39,7 @@ import './lounge-world.css';
 import './party-stage.css';
 
 interface PartyStageProps {
+  onStop?: (stop: import('./model/venues').Stop) => void;
   world: LoungeWorld;
   zone: Destination;
   sound: boolean;
@@ -254,6 +255,7 @@ export default function PartyStage(props: PartyStageProps) {
           reducedMotion={reducedMotion}
           maxDpr={2}
           adaptive
+          onStop={props.onStop}
           onPick={pick}
           onArcade={() => host.current?.dispatchEvent(new Event('games:arcade', { bubbles: true }))}
           onSlow={onSlow}

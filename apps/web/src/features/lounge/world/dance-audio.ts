@@ -16,6 +16,8 @@ const kit: Record<Destination, { rim: number; bars: string[] }> = {
   garden: { rim: 560, bars: ['d..r..s.', 'd...r..s', 'd..r..s.', 'd.r...rs'] },
   reef: { rim: 320, bars: ['d.s..rd.', 'd.r..sd.', 'd.s..rd.', 'd.r..s.r'] },
   stars: { rim: 950, bars: ['d.s.r.s.', 'd.s.r..r', 'd.s.r.s.', 'd..rs.r.'] },
+  dunes: { rim: 610, bars: ['ds.r.sr.', 'ds.rds..', 'ds.r.sr.', 'd.srd.sr'] },
+  frat: { rim: 455, bars: ['d..rd.s.', 'd.srd..r', 'd..rd.s.', 'd.r.d.sr'] },
 };
 
 function strike(context: AudioContext, hit: Hit, rim: number) {

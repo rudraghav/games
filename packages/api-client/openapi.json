@@ -5927,7 +5927,9 @@
                   "terrace",
                   "garden",
                   "reef",
-                  "stars"
+                  "stars",
+                  "dunes",
+                  "frat"
                 ]
               },
               {
@@ -6981,7 +6983,9 @@
               "terrace",
               "garden",
               "reef",
-              "stars"
+              "stars",
+              "dunes",
+              "frat"
             ],
             "title": "Zone"
           },
@@ -7289,7 +7293,9 @@
               "terrace",
               "garden",
               "reef",
-              "stars"
+              "stars",
+              "dunes",
+              "frat"
             ],
             "title": "Zone"
           },
@@ -7388,7 +7394,9 @@
                   "terrace",
                   "garden",
                   "reef",
-                  "stars"
+                  "stars",
+                  "dunes",
+                  "frat"
                 ]
               },
               {
@@ -7420,7 +7428,9 @@
               "terrace",
               "garden",
               "reef",
-              "stars"
+              "stars",
+              "dunes",
+              "frat"
             ],
             "title": "Zone"
           },
@@ -7522,7 +7532,9 @@
               "terrace",
               "garden",
               "reef",
-              "stars"
+              "stars",
+              "dunes",
+              "frat"
             ],
             "title": "Zone"
           }
@@ -7574,7 +7586,9 @@
               "terrace",
               "garden",
               "reef",
-              "stars"
+              "stars",
+              "dunes",
+              "frat"
             ],
             "title": "Zone"
           },
@@ -7668,7 +7682,9 @@
               "terrace",
               "garden",
               "reef",
-              "stars"
+              "stars",
+              "dunes",
+              "frat"
             ],
             "title": "Zone"
           },
@@ -7694,7 +7710,9 @@
               "terrace",
               "garden",
               "reef",
-              "stars"
+              "stars",
+              "dunes",
+              "frat"
             ],
             "title": "Zone"
           },
@@ -9170,7 +9188,9 @@
                   "terrace",
                   "garden",
                   "reef",
-                  "stars"
+                  "stars",
+                  "dunes",
+                  "frat"
                 ]
               },
               {

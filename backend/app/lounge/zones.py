@@ -89,6 +89,10 @@ ZONES: dict[str, Zone] = {
             prefix="reef:",
             emote="/bubbles",
         ),
+        # Activity venues keep the private party seating contract. No public
+        # game is listed twice. Practice scores stay on the playing device.
+        Zone("dunes", "Dune Palace", frozenset(), prefix="dune:", emote="/beacons"),
+        Zone("frat", "Frat House", frozenset(), prefix="frat:", emote="/rally"),
         Zone(
             "stars",
             "Starlight observatory",

@@ -1,6 +1,7 @@
 'use client';
 import { useId } from 'react';
 import { Map as MapIcon, Minimize2 } from 'lucide-react';
+import { isVenue, stops, type Stop } from './model/venues';
 import type { Point, Zone } from './model/layout';
 import type { ListedRoom } from './model/scene-spec';
 
@@ -18,6 +19,7 @@ export function Minimap({
   rotated = false,
   onToggle,
   onWalk,
+  onStop,
   onTable,
 }: {
   zone: Zone;
@@ -27,6 +29,7 @@ export function Minimap({
   rotated?: boolean;
   onToggle: () => void;
   onWalk: (point: Point) => void;
+  onStop?: (stop: Stop) => void;
   onTable: (spot: string) => void;
 }) {
   const id = useId();
@@ -43,7 +46,14 @@ export function Minimap({
     : { u: bounds.minX, v: zone.runner.minZ, w: width, h: zone.runner.maxZ - zone.runner.minZ };
   if (!open)
     return (
-      <button type="button" className="lounge-minimap-toggle icon-button" aria-label="Show the small map" aria-expanded={false} aria-controls={id} onClick={onToggle}>
+      <button
+        type="button"
+        className="lounge-minimap-toggle icon-button"
+        aria-label="Show the small map"
+        aria-expanded={false}
+        aria-controls={id}
+        onClick={onToggle}
+      >
         <MapIcon size={18} aria-hidden="true" />
       </button>
     );
@@ -52,7 +62,14 @@ export function Minimap({
     <div className="lounge-minimap" id={id} data-rotated={rotated || undefined}>
       <div className="lounge-minimap-heading">
         <span>{zone.id === 'salon' ? 'Salon map' : 'Space map'}</span>
-        <button type="button" className="icon-button" aria-label="Hide the small map" aria-expanded aria-controls={id} onClick={onToggle}>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Hide the small map"
+          aria-expanded
+          aria-controls={id}
+          onClick={onToggle}
+        >
           <Minimize2 size={16} aria-hidden="true" />
         </button>
       </div>
@@ -68,8 +85,72 @@ export function Minimap({
         }}
       >
         <rect x={box.u} y={box.v} width={box.w} height={box.h} className="lounge-minimap-floor" />
-        <rect x={runner.u} y={runner.v} width={runner.w} height={runner.h} className="lounge-minimap-runner" />
-        {zone.id !== 'salon' ? <circle cx={toMap(0, 0.5).u} cy={toMap(0, 0.5).v} r={1.35} fill="var(--color-canvas)" stroke="var(--color-ink)" strokeWidth={0.35} /> : null}
+        {isVenue(zone.id) ? (
+          stops[zone.id].map((stop, i) => {
+            const { u, v } = toMap(stop.x, stop.z);
+            const w = Math.max(3, rotated ? stop.depth : stop.width);
+            const h = Math.max(3, rotated ? stop.width : stop.depth);
+            return (
+              <g
+                key={stop.id}
+                role="button"
+                tabIndex={0}
+                aria-label={'Visit ' + stop.name}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onStop?.(stop);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    onStop?.(stop);
+                  }
+                }}
+              >
+                <rect
+                  x={u - w / 2}
+                  y={v - h / 2}
+                  width={w}
+                  height={h}
+                  rx={0.5}
+                  fill={i % 2 ? '#214950' : '#672238'}
+                  stroke="#ffe6af"
+                  strokeWidth={0.22}
+                />
+                <text
+                  x={u}
+                  y={v + 0.85}
+                  fill="#fff8e4"
+                  fontSize={2.45}
+                  fontWeight="bold"
+                  textAnchor="middle"
+                >
+                  {i + 1}
+                </text>
+                <title>{stop.name}</title>
+              </g>
+            );
+          })
+        ) : (
+          <rect
+            x={runner.u}
+            y={runner.v}
+            width={runner.w}
+            height={runner.h}
+            className="lounge-minimap-runner"
+          />
+        )}
+        {zone.id !== 'salon' ? (
+          <circle
+            cx={toMap(0, 0.5).u}
+            cy={toMap(0, 0.5).v}
+            r={1.35}
+            fill="var(--color-canvas)"
+            stroke="var(--color-ink)"
+            strokeWidth={0.35}
+          />
+        ) : null}
         {tables.map((table) => {
           const at = toMap(table.x, table.z);
           return (
@@ -77,9 +158,19 @@ export function Minimap({
               key={table.spot}
               role="button"
               tabIndex={0}
-              aria-label={table.room ? `Walk to ${table.room.gameName}, ${table.room.seatsTaken} of ${table.room.seatsTotal}` : 'Walk to an empty table'}
+              aria-label={
+                table.room
+                  ? `Walk to ${table.room.gameName}, ${table.room.seatsTaken} of ${table.room.seatsTotal}`
+                  : 'Walk to an empty table'
+              }
               className="lounge-minimap-table"
-              data-busy={table.room ? (table.room.seatsTaken > 0 || table.room.status === 'playing' ? 'true' : 'false') : undefined}
+              data-busy={
+                table.room
+                  ? table.room.seatsTaken > 0 || table.room.status === 'playing'
+                    ? 'true'
+                    : 'false'
+                  : undefined
+              }
               onClick={(event) => {
                 event.stopPropagation();
                 onTable(table.spot);
@@ -91,7 +182,7 @@ export function Minimap({
                 }
               }}
             >
-              <circle cx={at.u} cy={at.v} r={2.2} />
+              <circle cx={at.u} cy={at.v} r={isVenue(zone.id) ? 1.22 : 2.2} />
               {table.room ? (
                 <text x={at.u} y={at.v + 0.9} textAnchor="middle">
                   {table.room.seatsTaken}/{table.room.seatsTotal}

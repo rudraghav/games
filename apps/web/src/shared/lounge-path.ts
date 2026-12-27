@@ -1,5 +1,5 @@
 /** A destination link identifies a public place, never a pass, account or room code. */
-export const destinations = ['salon', 'terrace', 'garden', 'reef', 'stars'] as const;
+export const destinations = ['salon', 'terrace', 'garden', 'reef', 'stars', 'dunes', 'frat'] as const;
 export type Destination = (typeof destinations)[number];
 
 export function destinationOf(value: unknown): Destination {
@@ -24,4 +24,6 @@ export const partyPlaces = [
   { id: 'garden', name: 'Moonlit garden', activity: 'Feed the koi together' },
   { id: 'reef', name: 'Coral club', activity: 'Blow bubbles from the shell' },
   { id: 'stars', name: 'Starlight observatory', activity: 'Align the planets' },
+  { id: 'dunes', name: 'Dune Palace', activity: 'Dance between the palace stage and desert tents' },
+  { id: 'frat', name: 'Frat House', activity: 'Shoot pool, throw darts or play cup games' },
 ] as const satisfies readonly { id: Destination; name: string; activity: string }[];

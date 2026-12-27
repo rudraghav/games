@@ -2,7 +2,7 @@
 import { useId, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CloudRain, Fish, Flame, House, Orbit, Settings2, Shell } from 'lucide-react';
+import { CloudRain, Fish, Flame, House, Orbit, Settings2, Shell, Tent, Trophy } from 'lucide-react';
 import { Button, Modal } from '@games/ui';
 import type { Room } from '@games/api-client';
 import type { LoungeZone } from '@games/api-client/lounge-access';
@@ -10,7 +10,7 @@ import { roomPath } from '@/shared/game-paths';
 import { partyPath, partyPlaces, type Destination } from '@/shared/lounge-path';
 import './room-party.css';
 
-const icons = { salon: Flame, terrace: CloudRain, garden: Fish, reef: Shell, stars: Orbit };
+const icons = { salon: Flame, terrace: CloudRain, garden: Fish, reef: Shell, stars: Orbit, dunes: Tent, frat: Trophy };
 
 interface Props {
   room: Room;

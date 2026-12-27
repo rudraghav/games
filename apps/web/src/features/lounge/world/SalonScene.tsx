@@ -81,6 +81,7 @@ import type { SceneSpec } from './model/scene-spec';
 import type { LoungeWorld } from './lounge-world';
 import { TableDressing } from './table-dressing';
 import { SalonWalls } from './salon-walls';
+import { isVenue, atStop, type Stop } from './model/venues';
 import { Landmark } from './landmarks';
 import { arcadeCabinet } from './arcade-cabinet';
 import { destinationOf } from '@/shared/lounge-path';
@@ -137,9 +138,11 @@ export interface SalonSceneProps {
   controls: SceneControls;
   spec: () => SceneSpec;
   reducedMotion: boolean;
+  onStop?: (station: Stop) => void;
   onPick: (pick: ScenePick) => void;
   onArcade?: () => void;
   onSlow: () => void;
+  onUnavailable?: () => void;
   onZoom: () => void;
   maxDpr: number;
   adaptive: boolean;
@@ -331,12 +334,16 @@ function loadTexture(loader: TextureLoader, name: string) {
 /** Everything static: floor, walls, doorway, rugs, tables, diwans, cushions, props, lamps. */
 async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
   const loader = new TextureLoader();
+  // Venue furniture and ground are baked separately. Skip the salon-only atlases.
+  const bespoke = isVenue(world.zone.id);
+  const unused = new Set(['rug.webp','runner.webp','diwan-straight.webp','diwan-corner.webp','props-atlas.webp','lightmap.webp','fireplace-nook.webp','fire.webp','jukebox.webp','guestbook-stand.webp']);
   const [floor, rug, runner, straight, corner, props, teak, clothCards, clothBoard, clothParty, cardsInPlay, wallNorth, wallSide, doorway, lightmap, steam, nookArt, fire, jukebox, guestbook] = await Promise.all(
     [
       'floor-teak.webp', 'rug.webp', 'runner.webp', 'diwan-straight.webp', 'diwan-corner.webp', 'props-atlas.webp', 'teak-side.webp',
       'cloth-cards.webp', 'cloth-board.webp', 'cloth-party.webp', 'cards-in-play.webp', 'wall-north.webp', 'wall-side.webp', 'doorway-arch.webp',
       'lightmap.webp', 'steam.webp', 'fireplace-nook.webp', 'fire.webp', 'jukebox.webp', 'guestbook-stand.webp',
     ].map((name) => {
+      if (bespoke && unused.has(name)) return new Texture();
       const surface = surfaceFor(name, destinationOf(world.zone.id));
       return surface ? new CanvasTexture(surface) : loadTexture(loader, name);
     }),
@@ -501,7 +508,17 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
   // The fireplace nook at the north wall, and the jukebox and the guestbook's stand on either side
   // of the east door (house-party B5, B6, B8).
   const nook = new SalonNook(zone, { nook: nookArt, fire, jukebox, guestbook, glow });
-  room.add(nook.group);
+  if (!isVenue(zone.id)) room.add(nook.group);
+  const venue = isVenue(zone.id) ? (await import('./venue-models')).buildVenue(zone.id,room,zone.spots) : null;
+  if (venue) {
+    // Custom tables and chairs keep the familiar seating coordinates.
+    tables.visible = false;
+    puffs.visible = false;
+    propMesh.visible = false;
+    rugs.visible = false;
+    runnerMesh.visible = false;
+    shadeMesh.visible = false;
+  }
 
   // Lamps glow as sprites, not lights; each its own material, so each flickers on its own.
   const lamps = zone.lamps.map((lamp) => {
@@ -531,7 +548,8 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
     },
     trays,
   );
-  room.add(decals, rugs, tables, diwanBoxes, seatTop(straight, 'straight'), seatTop(corner, 'corner'), puffs, propMesh, dressing.group);
+  room.add(decals, rugs, tables, puffs, propMesh, dressing.group);
+  if (zone.diwans.length) room.add(diwanBoxes, seatTop(straight, 'straight'), seatTop(corner, 'corner'));
   for (const mesh of [decals, rugs, tables, diwanBoxes, puffs, propMesh]) {
     mesh.frustumCulled = false;
     mesh.instanceMatrix.needsUpdate = true;
@@ -539,6 +557,7 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
   if (puffs.instanceColor) puffs.instanceColor.needsUpdate = true;
   return {
     room,
+    venue,
     setNearSide: (near: WallSide) => walls.setNearSide(near),
     walls,
     nook,
@@ -548,6 +567,7 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
     textureBytes: 0,
     dispose() {
       for (const item of disposables) item.dispose();
+      venue?.dispose();
       dressing.dispose();
       walls.dispose();
       nook.dispose();
@@ -634,9 +654,14 @@ class SalonRenderer {
     private readonly read: () => SalonSceneProps,
   ) {
     const props = read();
-    this.governor = new FrameGovernor(Math.min(window.devicePixelRatio || 1, props.maxDpr), props.adaptive);
+    const venue = isVenue(props.world.zone.id);
+    const dpr = Math.min(window.devicePixelRatio || 1, props.maxDpr);
+    // Bound the initial full-window colour and depth surfaces on Retina screens.
+    // Small phones retain full density. The governor can still step down if needed.
+    const area = Math.max(1, host.clientWidth * host.clientHeight);
+    this.governor = new FrameGovernor(venue ? Math.min(dpr, Math.sqrt(2800000 / area)) : dpr, props.adaptive);
     // Multisampling costs fill rate; at 2x and above the edges are fine without it.
-    this.renderer = new WebGLRenderer({ antialias: window.devicePixelRatio < 2, powerPreference: 'high-performance', alpha: false });
+    this.renderer = new WebGLRenderer({ antialias: window.devicePixelRatio < 2, powerPreference: venue ? 'default' : 'high-performance', alpha: false });
     this.renderer.outputColorSpace = LinearSRGBColorSpace;
     this.renderer.setPixelRatio(this.governor.ratio);
     this.renderer.domElement.className = 'lounge-canvas';
@@ -694,6 +719,8 @@ class SalonRenderer {
       if (this.disposed) return room.dispose();
       this.room = room;
       this.scene.add(room.room);
+    }).catch(() => {
+      if (!this.disposed) (this.props.onUnavailable ?? this.props.onSlow)();
     });
     void this.atlas.load(`${ART}/portraits.webp`).then(() => {
       if (this.disposed) return;
@@ -852,6 +879,7 @@ class SalonRenderer {
     const spec = this.props.spec();
     this.lastSpec = spec;
     this.drawPeople(spec, now);
+    this.room?.venue?.update(now / 1000, reducedMotion, spec.landmarkActive);
     if (this.landmark) this.landmark.update(now / 1000, reducedMotion, spec.landmarkActive);
     else this.drawCat(spec);
     this.drawAnchors(spec, now);
@@ -1354,11 +1382,21 @@ class SalonRenderer {
         this.props.onArcade();
         return null;
       }
+      const station = this.room?.venue?.hit(ray);
+      if (station && this.props.onStop) {
+        this.props.onStop(station);
+        return null;
+      }
       if (this.landmark?.hit(ray)) return { kind: 'landmark' };
     }
     const point = this.floorPoint(x, y);
     if (!point) return null;
     const { zone } = this.props.world;
+    const station = isVenue(zone.id) && atStop(zone.id, point);
+    if (station && this.props.onStop) {
+      this.props.onStop(station);
+      return null;
+    }
     const anchor = anchorAt(zone, point, 0.6);
     if (anchor) return { kind: 'anchor', anchor: anchor.id };
     const spot = spotAt(zone, point);
@@ -1436,7 +1474,16 @@ function SalonScene(props: SalonSceneProps & { onReady: (handle: SceneHandle | n
   useEffect(() => {
     const element = host.current;
     if (!element) return;
-    const instance = new SalonRenderer(element, () => latest.current);
+    const unavailable = () => (latest.current.onUnavailable ?? latest.current.onSlow)();
+    let instance: SalonRenderer;
+    try {
+      instance = new SalonRenderer(element, () => latest.current);
+    } catch (error) {
+      if (!(error instanceof Error && /WebGL/i.test(error.message))) throw error;
+      unavailable();
+      return;
+    }
+    if (latest.current.onUnavailable) element.addEventListener('webglcontextlost', unavailable, true);
     const { onReady } = latest.current;
     onReady({
       zoomAt: (factor, x, y) => instance.zoomAt(factor, x, y),
@@ -1446,6 +1493,7 @@ function SalonScene(props: SalonSceneProps & { onReady: (handle: SceneHandle | n
     });
     const detach = attachInput(element, instance);
     return () => {
+      element.removeEventListener('webglcontextlost', unavailable, true);
       detach();
       instance.dispose();
       onReady(null);

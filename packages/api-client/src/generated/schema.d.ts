@@ -1762,7 +1762,7 @@ export interface components {
              */
             avatar: number;
             /** Party Zone */
-            party_zone?: ("salon" | "terrace" | "garden" | "reef" | "stars") | null;
+            party_zone?: ("salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat") | null;
             /** Game Id */
             game_id: string;
             /**
@@ -2186,7 +2186,7 @@ export interface components {
              * Zone
              * @enum {string}
              */
-            zone: "salon" | "terrace" | "garden" | "reef" | "stars";
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
             /**
              * Action
              * @enum {string}
@@ -2262,7 +2262,7 @@ export interface components {
              * Zone
              * @enum {string}
              */
-            zone: "salon" | "terrace" | "garden" | "reef" | "stars";
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
             /** X */
             x: number;
             /** Z */
@@ -2282,7 +2282,7 @@ export interface components {
          */
         PartySettings: {
             /** Zone */
-            zone: ("salon" | "terrace" | "garden" | "reef" | "stars") | null;
+            zone: ("salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat") | null;
             /** Locked */
             locked: boolean;
         };
@@ -2292,7 +2292,7 @@ export interface components {
              * Zone
              * @enum {string}
              */
-            zone: "salon" | "terrace" | "garden" | "reef" | "stars";
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
             /** Slot */
             slot: number;
             /** Game Id */
@@ -2330,7 +2330,7 @@ export interface components {
              * Zone
              * @enum {string}
              */
-            zone: "salon" | "terrace" | "garden" | "reef" | "stars";
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
         };
         /** PartyView */
         PartyView: {
@@ -2343,7 +2343,7 @@ export interface components {
              * Zone
              * @enum {string}
              */
-            zone: "salon" | "terrace" | "garden" | "reef" | "stars";
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
             /** Owner Id */
             owner_id: string;
             /** Revision */
@@ -2372,7 +2372,7 @@ export interface components {
              * Zone
              * @enum {string}
              */
-            zone: "salon" | "terrace" | "garden" | "reef" | "stars";
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
             /** Confirmed Adult */
             confirmed_adult: boolean;
         };
@@ -2382,7 +2382,7 @@ export interface components {
              * Zone
              * @enum {string}
              */
-            zone: "salon" | "terrace" | "garden" | "reef" | "stars";
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
             /**
              * Voice Id
              * Format: uuid
@@ -2907,7 +2907,7 @@ export interface components {
             /** Party Slot */
             party_slot?: number | null;
             /** Party Zone */
-            party_zone?: ("salon" | "terrace" | "garden" | "reef" | "stars") | null;
+            party_zone?: ("salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat") | null;
             /** Party Locked */
             party_locked?: boolean;
             /** Listed */

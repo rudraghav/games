@@ -1,4 +1,7 @@
 'use client';
+import VenuePlan from './VenuePlan';
+import { VenueGuide, guideTitle, type Activity } from './VenueGuide';
+import { isVenue, nearStop, stops } from './model/venues';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -226,10 +229,11 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
   const [dock] = useState(() => openDock(zone, () => new LoungeWorld(layoutFor(zone), { demo })));
   const world = dock.world;
   // What you hold from the tray (B7); the world sends it with your presence.
+  const [activity, setActivity] = useState<Activity>(null);
   const [held, setHeld] = useState<Drink | null>(() => world.held);
   useState(() => world.setYaw(yawFor(window.innerWidth, window.innerHeight)));
   const [registry] = useState(createOverlayRegistry);
-  const [canMap] = useState(() => params.get('webgl') !== '0' && webglAvailable());
+  const [canMap, setCanMap] = useState(() => params.get('webgl') !== '0' && webglAvailable());
   const [view, setView] = useState<'map' | 'list'>(canMap && params.get('view') !== 'list' ? 'map' : 'list');
   const [notice, setNotice] = useState<string | null>(canMap ? null : 'This device can’t draw the map, so the lounge is shown as a list.');
   const [state, setState] = useState(() => snapshot(world));
@@ -716,7 +720,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
     if (view !== 'map') return;
     const down = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (mapRef.current?.closest('[data-arcade-playing]')) return;
+      if (mapRef.current?.closest('[data-arcade-playing]') || document.querySelector('dialog[open]')) return;
       const typing = typingInto(event.target);
       const onMap = event.target === mapRef.current;
       if (typing && !onMap) return;
@@ -842,6 +846,12 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
     },
     [world, reducedMotion, openLandmark],
   );
+  const onUnavailable = useCallback(() => {
+    world.releaseKeys();
+    setCanMap(false);
+    setView('list');
+    setNotice('Map unavailable. You can still play and see who’s here in the list.');
+  }, [world]);
   const onSlow = useCallback(() => {
     if (params.get('fallback') === 'off') return;
     setNotice('The map was running slowly on this device, so the lounge is shown as a list.');
@@ -1119,13 +1129,13 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
   const join = (room: ListedRoom | null) => {
     if (room && !joining) void joinTable(room.code);
   };
-  type ChipAction = 'landmark' | 'tarot' | 'join-seated' | 'join-near' | 'stand' | 'sit' | 'say-hi' | 'wave' | 'view' | 'take-table' | 'start' | 'sign-in' | 'watch' | 'game' | 'quick-seat' | 'clink' | 'duel' | 'photo';
+  type ChipAction = 'station' | 'venue' | 'landmark' | 'tarot' | 'join-seated' | 'join-near' | 'stand' | 'sit' | 'say-hi' | 'wave' | 'view' | 'take-table' | 'start' | 'sign-in' | 'watch' | 'game' | 'quick-seat' | 'clink' | 'duel' | 'photo';
   // The game you went to from here: its own table offers it back instead of "Join".
   const yourGame = dock.game;
   const yourTable = (room: ListedRoom | null) => Boolean(room && yourGame && room.code === dock.gameCode);
   // An empty table offers a game; a playing table whose host allows it offers watching.
   const emptySpot = state.seatedTable && !seatedRoom ? state.seatedTable : !state.seated && state.nearSpot && !nearRoom ? state.nearSpot : null;
-  const startChip: { label: string; action: ChipAction } | null = emptySpot
+  const startChip: { label: string; action: ChipAction } | null = emptySpot && !isVenue(zone)
     ? anonymous
       ? { label: 'Sign in to start a game here', action: 'sign-in' }
       : { label: 'Start a game here', action: 'start' }
@@ -1174,13 +1184,14 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
     });
   // Nothing else to offer (you stand alone on the floor): point at a free table, so an empty
   // salon still has a next step. Sitting there offers "Start a game here".
-  const freeTable =
+  const freeTable = !isVenue(zone) &&
     !selection && !state.seated && !chips.length && !yourGame
       ? (tables
           .filter((table) => !table.room)
           .sort((a, b) => Math.hypot(a.x - world.position.x, a.z - world.position.z) - Math.hypot(b.x - world.position.x, b.z - world.position.z))[0] ?? null)
       : null;
   if (freeTable) chips.push({ label: 'Take a table', action: 'take-table', primary: true });
+  const atVenue = isVenue(zone) && stops[zone].find((s) => nearStop(state.self, s));
   const byLandmark = !salon && !state.seated && nearLandmark(state.self);
   if (!selection && !state.seated && !salon && chips.length < 4) {
     const first = byLandmark && !chips.some((chip) => chip.primary && chip.action !== 'take-table');
@@ -1189,6 +1200,10 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
     if (first) chips.unshift(option);
     else chips.push(option);
     if (zone === 'stars' && byLandmark && chips.length < 4) chips.push({ label: 'Private Tarot', action: 'tarot' });
+  }
+  if (isVenue(zone) && !selection) {
+    chips.unshift({ label: guideTitle(zone), action: 'venue', primary: !byLandmark && !atVenue });
+    if (atVenue) chips.unshift({ label: atVenue.name, action: 'station', primary: true });
   }
   // A toast near you: clinking back comes first while it lasts.
   const clinkPerson = clink && !selection ? panelPerson(clink.id) : null;
@@ -1213,7 +1228,9 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
     chips.unshift({ label: `Get in ${photoHost}’s photo`, action: 'photo', primary: true });
   }
   function runChip(action: ChipAction) {
-    if (action === 'landmark') openLandmark();
+    if (action === 'station' && atVenue) setActivity(atVenue);
+    else if (action === 'venue') setActivity('guide');
+    else if (action === 'landmark') openLandmark();
     else if (action === 'tarot') router.push(gamePath('tarot'));
     else if (action === 'join-seated') join(seatedRoom);
     else if (action === 'join-near') join(nearRoom);
@@ -1244,7 +1261,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
 
   const here = visible.length + 1;
   const tools = <SpaceTools open={explore} sound={soundOn} />;
-  const free = tables.find((table) => !table.room);
+  const free = isVenue(zone) ? undefined : tables.find((table) => !table.room);
   const title = salon ? 'the salon' : place.name;
 
   if (needsName)
@@ -1252,6 +1269,10 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
 
   return (
     <div className="lounge-world" data-view={view} data-level={level} data-reduced={reducedMotion || undefined}>
+      {!ended && status === 'live' && isVenue(zone) && activity && (
+        <VenueGuide zone={zone} world={world} instant={reducedMotion || view === 'list'}
+          activity={activity} close={() => setActivity(null)} chai={() => setHeld('chai')} />
+      )}
       {!ended && <Arcade world={world} session={dock.session} live={status === 'live'} instant={reducedMotion || view === 'list'}
         open={arcade} toggle={setArcade} send={say} />}
       {photo.flash ? <div className="lounge-photo-flash" aria-hidden="true" /> : null}
@@ -1348,6 +1369,11 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
           aria-label={`${salon ? 'Salon' : place.name} map. Arrow keys or W A S D walk; Enter opens the table you are next to; plus and minus zoom, 0 fits the view.`}
           aria-describedby="lounge-zoom-level"
           onKeyDown={(event) => {
+            if (event.key === 'Enter' && atVenue && event.target === event.currentTarget) {
+              event.preventDefault();
+              setActivity(atVenue);
+              return;
+            }
             if (event.key === 'Enter' && state.nearSpot && world.roomAt(state.nearSpot)) setSelection({ kind: 'table', spot: state.nearSpot });
             if (event.key === 'Escape') setSelection(null);
           }}
@@ -1359,6 +1385,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
               controls={controls}
               spec={spec}
               reducedMotion={reducedMotion}
+              onStop={setActivity}
               onPick={onPick}
               onArcade={() => {
                 if (status !== 'live') return;
@@ -1367,6 +1394,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
                 setArcade(true);
               }}
               onSlow={onSlow}
+              onUnavailable={onUnavailable}
               onZoom={announceZoom}
               maxDpr={Math.min(window.devicePixelRatio || 1, Number(params.get('dpr')) || 2)}
               adaptive={params.get('adapt') !== 'off'}
@@ -1387,6 +1415,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
                 open={minimapOpen}
                 onToggle={() => setMinimapOpen(!minimapOpen)}
                 onWalk={(point) => world.walkTo(point, reducedMotion)}
+                onStop={setActivity}
                 onTable={(spot) => world.approach(spot, reducedMotion)}
               />
             </div>
@@ -1492,7 +1521,10 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
               ) : null}
             </p>
           ) : null}
-          <section aria-labelledby="lounge-tables">
+          {isVenue(zone) ? <section>
+            <VenuePlan zone={zone} layout={world.zone} self={state.self} onStop={setActivity} />
+            <Button onClick={() => setActivity('guide')}>{guideTitle(zone)}</Button>
+          </section> : <section aria-labelledby="lounge-tables">
             <h2 id="lounge-tables">Tables</h2>
             {world.rooms.length ? (
               <ul className="lounge-rows">
@@ -1528,7 +1560,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
             ) : (
               <p className="lounge-empty">No games at the tables yet. Sit at any table on the map to start one, or use Quick join to play now.</p>
             )}
-          </section>
+          </section>}
           <section aria-labelledby="lounge-people">
             <h2 id="lounge-people">People here ({here})</h2>
             <ul className="lounge-rows">
@@ -1536,7 +1568,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
                 <Avatar name={world.profile.name} seed={world.profile.avatar} frame={world.profile.frame} size="sm" />
                 <div className="lounge-row-text">
                   <strong>{world.profile.name} (you)</strong>
-                  <span>{state.seatedSpot && seatedRoom ? `Sitting at ${seatedRoom.gameName}` : state.seated ? 'Sitting' : 'Walking around'}</span>
+                  <span>{state.seatedSpot && seatedRoom ? `Sitting at ${seatedRoom.gameName}` : state.seated ? 'Sitting' : atVenue ? atVenue.name : 'Walking around'}{held ? ' · ' + holdingLine(held) : ''}</span>
                 </div>
                 {state.seated ? (
                   <div className="lounge-row-actions">
@@ -1774,7 +1806,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
       <PhotoDialog booth={photo} />
       {hostingParty ? (
         <RoomDialog open friendsOnly partyZone={zone} onOpenChange={setHostingParty}
-          gameId={{salon:'uno', terrace:'would-you-rather', garden:'four-in-a-row', reef:'gem-market', stars:'quiz-night'}[zone]} />
+          gameId={{salon:'uno', terrace:'would-you-rather', garden:'four-in-a-row', reef:'gem-market', stars:'quiz-night', dunes:'uno', frat:'uno'}[zone]} />
       ) : null}
       {exploring ? <Spaces current={zone} host={anonymous ? null : () => { setExploring(false); setHostingParty(true); }} zones={directory.data ?? []} list={view === 'list'} close={() => setExploring(false)} visit={visitLandmark} game={Boolean(dock.game)} /> : null}
       <Modal open={quickJoin} onOpenChange={setQuickJoin} title="Quick join" wide>

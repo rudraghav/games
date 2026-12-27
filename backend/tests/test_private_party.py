@@ -307,7 +307,7 @@ def test_same_destination_in_two_rooms_never_mixes_guests(client, house):
     assert first_party[user_of(host)]["cue"] == "gather"
 
 
-@pytest.mark.parametrize("zone", ["salon", "terrace", "garden", "reef", "stars"])
+@pytest.mark.parametrize("zone", ["salon", "terrace", "garden", "reef", "stars", "dunes", "frat"])
 def test_dance_replaces_only_the_pose_and_leaves_wave_intact(client, house, zone):
     host, room, path = house
     guest = player(client)

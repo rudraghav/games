@@ -4,6 +4,8 @@ import { seeded } from './model/random';
 // The same horizon appears on the door chooser and behind the tables. No separate
 // thumbnails or additional downloads. Colours here are game art, not interface text.
 export const skies = {
+  dunes: ['#191636', '#9c4a52', '#ffbe62'],
+  frat: ['#13233a', '#641e2f', '#ffdf8b'],
   salon: ['#341d35', '#d25732', '#ffca63'],
   terrace: ['#28264a', '#c76258', '#ffbd73'],
   garden: ['#09243e', '#438f8c', '#b5f4ca'],
@@ -11,6 +13,8 @@ export const skies = {
   stars: ['#171439', '#55428a', '#ffdb94'],
 } as const;
 const floors = {
+  dunes: ['#865445', '#915949', '#dabb87'],
+  frat: ['#623b35', '#86503a', '#cc9668'],
   terrace: ['#663836', '#783f36', '#ea9570'],
   garden: ['#174e47', '#215e52', '#98c88c'],
   reef: ['#105069', '#106078', '#69d7d6'],
@@ -57,7 +61,55 @@ export function paintHorizon(canvas: HTMLCanvasElement, id: Destination) {
   c.fillRect(0, 0, w, h);
   for (let i = 0; i < w / 2; i++) disc(c, r() * w, r() * h, r() ** 4 * 1.8 + 0.35, '#fff7d6a6');
   const x = w * 0.64;
-  if (id === 'terrace' || id === 'salon') {
+  if (id === 'dunes') {
+    // The panorama repeats along long walls.
+    for (let i = 0; i < 16; i++) halo(c, r() * w, 108 + r() * 48, 36, '#f7a46726');
+    for (let j = 0; j < 3; j++) {
+      const ink = ['#8e4454', '#60344b', '#301e3a'][j];
+      for (let a = 0; a < w; a += 2) {
+        const b = 149 + 36 * j + 18 * Math.sin(a * 0.019 + j) + 9 * Math.sin(a * 0.028 + j);
+        c.fillStyle = ink;
+        c.fillRect(a, b, 3, h);
+      }
+    }
+    for (let a = 44; a < w; a += 152) {
+      const y = 111 + r() * 45;
+      disc(c, a, y, 25, '#301e3a');
+      c.fillStyle = '#301e3a';
+      c.fillRect(a - 1, y - 35, 2, 20);
+      c.fillRect(a - 25, y, 50, 125);
+      for (let k = -16; k < 18; k += 16) {
+        disc(c, a + k, y + 6, 4, light);
+        c.fillStyle = light;
+        c.fillRect(a + k - 4, y + 6, 8, 13);
+      }
+    }
+  } else if (id === 'frat') {
+    for (let y = 0; y < h; y += 17)
+      for (let a = y % 2 ? -27 : 0; a < w; a += 54) {
+        c.fillStyle = r() < 0.25 ? '#593138' : '#462834';
+        c.fillRect(a, y, 52, 15);
+      }
+    for (let a = 50; a < w; a += 128) {
+      halo(c, a, 60, 92, '#fd994066');
+      c.beginPath();
+      c.moveTo(a - 40, 25);
+      c.lineTo(a + 40, 25);
+      c.lineTo(a + 40, 133);
+      c.lineTo(a, 174);
+      c.lineTo(a - 40, 133);
+      c.closePath();
+      c.fillStyle = a % 256 === 50 ? '#84223b' : '#12344a';
+      c.fill();
+      c.strokeStyle = light;
+      c.lineWidth = 3;
+      c.stroke();
+      c.fillStyle = light;
+      c.font = '900 44px Georgia';
+      c.textAlign = 'center';
+      c.fillText(a % 256 === 50 ? '27' : '91', a, 102);
+    }
+  } else if (id === 'terrace' || id === 'salon') {
     halo(c, x, 115, 120, '#ffc364a0');
     disc(c, x, 115, 47, '#ffe0a0');
     for (let i = 0; i < 3; i++) {
@@ -254,6 +306,21 @@ export function surfaceFor(name: string, id: Destination) {
         i * 128,
         256,
       );
+  } else if (id === 'frat') {
+    for (let y = 0; y < 512; y += 64)
+      for (let a = y % 128 ? -128 : 0; a < 512; a += 256) {
+        c.fillStyle = r() > 0.45 ? shade : '#724234';
+        c.fillRect(a, y, 254, 62);
+        for (let i = 0; i < 20; i++) {
+          const y0 = y + r() * 61;
+          line(c, '#f2ae720f', 1, a + 8, y0, a + 117, y0 + 1, a + 220, y0);
+        }
+        disc(c, a + 11, y + 8, 2, '#2c1e24');
+        disc(c, a + 11, y + 55, 2, '#2c1e24');
+      }
+  } else if (id === 'dunes') {
+    for (let i = 0; i < 86; i++)
+      disc(c, r() * 512, r() * 512, r() * 11 + 3, '#ffce9519', 0.18, r() * 0.28);
   } else {
     for (let i = 0; i < 4; i++)
       for (let j = 0; j < 4; j++) {

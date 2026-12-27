@@ -1,3 +1,11 @@
+## 27 December 2026 · Dune Palace and Frat House local playtest
+
+Registered both destinations for public and private visits with the existing schema. Added custom meshes, floor plans, two original stage loops, waypoints and four local games for one or two players on a device. Merge with any parallel party-social work before shipping API and web. Production and the other checkouts are untouched.
+
+Frontend, contracts and tooling passed (verify-ba61a30d1147457685fe44009e279111). Lounge lazy JS 218.9 KB gzip and textures 1001.3 KB met budgets. Python lint, typing and 9,489 tests passed. The combined report was inconclusive because other sources changed during the run. The backend files predate that run. Rechecked 112 relevant tests on final source. Ten desktop and phone browser cases discovered, orchestration with PostgreSQL pending. Local initdb could not allocate shared memory. Chrome checked the production web build on an isolated SQLite fixture, including visits, a private party, four tables, stage controls and a 390 × 844 viewport. WebGL context loss occurred on the large view. Verified automatic recovery into the interactive plan. Recheck long GPU sessions and live cross-user notifications before release. Both models, the sound toggle and a pool shot worked in Lounge-V21.html over local HTTP.
+
+Stopped local preview services and closed QA tabs. Removed temporary fixtures, scripts, test audio, obsolete logs, the local environment link and this build's .next output (~245 MiB allocated across the measured disposable paths). Kept the two portable HTML exports in ../last-local-v21, source audio, preview bundler and small check records in .vercel/llship/qa/v21. The isolated branch contains unmerged work and must remain available.
+
 ## 27 December 2026 · Last Local V21 solo playtest
 
 Local on last-local-v21-destinations in output/last-local. No push or deployment. Added independent keyboard aiming, manual and auto fire, solo gun inventory and pickup controls, new 3D crowd variants and five lighting treatments. Solo Open Field keeps supplying enemies and weapons outside the moving camera. Team and LAN bounds stay intact.

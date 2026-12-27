@@ -2,7 +2,7 @@
 
 from typing import Literal, NamedTuple
 
-PartyZone = Literal["salon", "terrace", "garden", "reef", "stars"]
+PartyZone = Literal["salon", "terrace", "garden", "reef", "stars", "dunes", "frat"]
 PartyHeld = Literal["chai", "coffee", "soda", "sweet"]
 PartyDance = Literal["sway", "bounce", "spin"]
 PartyCue = Literal["wave", "cheer", "landmark", "gather"]

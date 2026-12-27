@@ -122,8 +122,8 @@ describe('one percussion bus per private floor', () => {
       expect(await drums.start()).toBe(true);
       drums.stop();
     }
-    expect(samples).toHaveLength(15);
-    expect(new Set(samples.filter((_, i) => i % 3 === 1).map((s) => s[85])).size).toBe(5);
+    expect(samples).toHaveLength(3 * destinations.length);
+    expect(new Set(samples.filter((_, i) => i % 3 === 1).map((s) => s[85])).size).toBe(destinations.length);
     for (const data of samples) {
       const peak = Math.max(...data.map(Math.abs));
       expect(peak).toBeGreaterThan(0.01);

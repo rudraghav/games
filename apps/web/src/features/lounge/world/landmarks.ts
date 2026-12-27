@@ -31,12 +31,12 @@ type Pose = (seconds: number, amount: number, still: boolean) => void;
  * vertices at construction so the miniature's enamel colours stay legible even at midnight.
  * Source primitives are CPU-only. The renderer sees just the final indexed geometry.
  */
-class Enamel {
+export class Enamel {
   private positions: number[] = [];
   private colours: number[] = [];
   private indices: number[] = [];
 
-  private add(geometry: BufferGeometry, paint: string, at: XYZ) {
+  add(geometry: BufferGeometry, paint: string, at: XYZ) {
     const { position, normal } = geometry.attributes;
     const colour = new Color(paint);
     const start = this.positions.length / 3;
@@ -332,7 +332,7 @@ export class Landmark {
   private amount = 0;
 
   constructor(scene: Scene, id: string) {
-    if (!['terrace', 'garden', 'reef', 'stars'].includes(id)) return;
+    if (!['dunes', 'frat', 'terrace', 'garden', 'reef', 'stars'].includes(id)) return;
     this.group.position.z = 0.5;
     scene.add(this.group);
 
@@ -358,6 +358,33 @@ export class Landmark {
     base.disc('#402839', 1.19, 0.115, 0.16);
     base.rim(bronze, 1.18, 0.044, 0.081);
     base.rim(gold, 1.19, 0.031, 0.179);
+    if (id === 'frat' || id === 'dunes') {
+      const crown = new Enamel();
+      base.disc(jade, 0.8, 0.41, 0.38, 8);
+      base.disc(gold, 0.84, 0.62, 0.075, 8);
+      if (id === 'frat') {
+        crown.disc(bronze, 0.38, 0.08, 0.16);
+        crown.disc(gold, 0.13, 0.38, 0.57);
+        crown.add(new CylinderGeometry(0.69, 0.22, 0.94, 18), gold, [0, 1, 0]);
+        crown.rim(ivory, 0.69, 0.04, 1.47);
+        for (const side of [-1, 1]) crown.rim(gold, 0.29, 0.061, 1.1, Math.PI / 2, side * 0.63);
+      } else {
+        for (let i = 0; i < 10; i++) {
+          const a = (turn * i) / 10;
+          const pole: XYZ = [sin(a) * 0.62, 0.72 + 0.3 * cos(a * 5), cos(a) * 0.62];
+          crown.branch(i % 2 ? gold : jade, [pole[0], 0, pole[2]], pole, 0.081, 0.043);
+          crown.oval(i % 2 ? ivory : '#ff6721', pole, [0.091, 0.15, 0.091]);
+        }
+        crown.oval('#81e8cf', [0, 1.17, 0], [0.56, 0.78, 0.56], 0, 0, 8);
+        crown.rim(gold, 0.76, 0.034, 1.22, 0.75);
+      }
+      const piece = mount(crown);
+      this.pose = (seconds, amount, still) => {
+        piece.position.y = 0.66 + amount * 0.66;
+        piece.rotation.y = still ? 0 : (id === 'frat' ? 0 : seconds * 0.32) + amount * turn;
+        piece.scale.setScalar(1 + 0.2 * amount);
+      };
+    }
     if (id === 'terrace') this.pose = lanterns(base, mount);
     if (id === 'garden') this.pose = pond(base, mount);
     if (id === 'stars') this.pose = orrery(base, mount);
