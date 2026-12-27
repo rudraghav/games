@@ -1,3 +1,9 @@
+## 27 December 2026 · Last Local V20 live
+
+Pushed c8cced6 to personal Games main. One production deployment verified on games-seven-black.vercel.app. Played from the catalogue and the live salon cabinet and returned to the salon. Local 1,904 tests and 123 hosted checks passed. Busy simulation p95 fell from 432.08 to 180.71 microseconds. Display interval was unchanged in the desktop sample. See docs/evidence/lastlocal20-2026-12-27/README.md for full timing series, test limits and cleanup. The database owner comparison failed at DNS. No changes to the Lounge, backend or public assets.
+
+Retired the verified task-only upload, local build, reference sources, temporary scripts and browser fixtures. Both listeners stopped. Keep the reusable checkout, release operator, receipts and QA summaries. Online co-op remains deferred.
+
 ## 27 December 2026 · Last Local V20 combat and performance
 
 Focus on response, legibility and frame cost in both editions. Measure against live V19, preserve Open Field, keep online co-op deferred and isolate work from party-social. Verify first, then publish to Games main and production.
