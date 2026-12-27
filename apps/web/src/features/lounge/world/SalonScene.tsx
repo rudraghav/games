@@ -43,7 +43,7 @@ import {
 } from 'three';
 import { ATLAS_CELL, ATLAS_CELLS, ATLAS_COLUMNS, AvatarAtlas, CENTRE_Y, DIAMETER, palette } from './avatar-atlas';
 import { fitTableButton, place, TABLE_TARGET, type Placement } from './model/declutter';
-import { FrameGovernor } from './model/frame-governor';
+import { FrameGovernor, venueRatio } from './model/frame-governor';
 import {
   CAMERA_TILT,
   FIELD_OF_VIEW,
@@ -656,14 +656,10 @@ class SalonRenderer {
     const props = read();
     const venue = isVenue(props.world.zone.id);
     const dpr = Math.min(window.devicePixelRatio || 1, props.maxDpr);
-    // Bound the initial full-window colour and depth surfaces on Retina screens.
-    // Small phones retain full density. The governor can still step down if needed.
-    const area = Math.max(1, host.clientWidth * host.clientHeight);
-    this.governor = new FrameGovernor(venue ? Math.min(dpr, Math.sqrt(2800000 / area)) : dpr, props.adaptive);
+    this.governor = new FrameGovernor(dpr, props.adaptive);
     // Multisampling costs fill rate; at 2x and above the edges are fine without it.
     this.renderer = new WebGLRenderer({ antialias: window.devicePixelRatio < 2, powerPreference: venue ? 'default' : 'high-performance', alpha: false });
     this.renderer.outputColorSpace = LinearSRGBColorSpace;
-    this.renderer.setPixelRatio(this.governor.ratio);
     this.renderer.domElement.className = 'lounge-canvas';
     host.prepend(this.renderer.domElement);
     const id = props.world.zone.id;
@@ -734,7 +730,9 @@ class SalonRenderer {
   private resize() {
     const box = this.host.getBoundingClientRect();
     this.size = { width: Math.max(1, box.width), height: Math.max(1, box.height) };
-    this.renderer.setSize(this.size.width, this.size.height, false);
+    const { width, height } = this.size;
+    const ratio = isVenue(this.props.world.zone.id) ? venueRatio(width, height, this.governor.ratio) : this.governor.ratio;
+    this.renderer.setDrawingBufferSize(width, height, ratio);
     this.renderer.domElement.style.width = `${this.size.width}px`;
     this.renderer.domElement.style.height = `${this.size.height}px`;
     this.camera.aspect = this.size.width / this.size.height;
@@ -831,14 +829,13 @@ class SalonRenderer {
     const governed = this.governor.frame(now, frameMs);
     if (governed === 'slow') this.props.onSlow();
     else if (typeof governed === 'number') {
-      this.renderer.setPixelRatio(governed);
       this.resize();
     }
     const stats = (window as unknown as { __lounge?: Record<string, unknown> }).__lounge;
     if (stats) {
       stats.fps = this.governor.perSecond;
       stats.drawCalls = this.renderer.info.render.calls;
-      stats.ratio = this.governor.ratio;
+      stats.ratio = this.renderer.getPixelRatio();
       stats.ppu = this.ppu;
       // For measurements and browser checks: the latest descriptor and screen projection.
       stats.spec = this.lastSpec;
@@ -1429,7 +1426,7 @@ class SalonRenderer {
   }
 
   stats() {
-    return { spec: this.lastSpec, ratio: this.governor.ratio };
+    return { spec: this.lastSpec, ratio: this.renderer.getPixelRatio() };
   }
 
   dispose() {
@@ -1441,6 +1438,7 @@ class SalonRenderer {
     this.room?.dispose();
     if (this.scene.background instanceof CanvasTexture) this.scene.background.dispose();
     for (const mesh of [this.people, this.bases, this.shadows, this.dots, this.dotRims, this.rings, this.pathDots, this.selfRing, this.lips, this.cat, this.drinks]) {
+      if (mesh instanceof InstancedMesh) mesh.dispose();
       mesh.geometry.dispose();
       const material = mesh.material as Material & { map?: Texture | null };
       material.map?.dispose();

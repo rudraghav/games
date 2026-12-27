@@ -1,0 +1,365 @@
+import { BoxGeometry, BufferAttribute, CylinderGeometry, TorusGeometry } from 'three';
+import { Enamel } from './landmarks';
+import { salon, type TableSpot } from './model/layout';
+import { seeded } from './model/random';
+import type { Venue } from './model/venues';
+
+const ivory = '#ffdf98';
+const copper = '#c87548';
+const cedar = '#954537';
+const iron = '#241d32';
+const ink = '#24253b';
+const teal = '#309593';
+const tau = 2 * Math.PI;
+
+// Baked into the seating batch. Leave the interactive stations in their own
+// meshes so a tap on a gallery or a carpet can never trigger a game.
+export class Masonry extends Enamel {
+  override bake() {
+    const geometry = super.bake();
+    // SalonScene displays linear output directly. Lift deep undertones to
+    // preserve the midnight blues and avoid losing detail in dark timber.
+    // Quantize after shading, once per build, then upload three bytes per
+    // vertex instead of three floats. There is no per-frame conversion.
+    const colour = geometry.getAttribute('color');
+    const packed = Uint8Array.from(colour.array, (v) =>
+      Math.round(255 * Math.pow(Math.min(1, v), 0.82)),
+    );
+    geometry.setAttribute('color', new BufferAttribute(packed, 3, true));
+    return geometry;
+  }
+
+  box(c: string, x: number, y: number, z: number, w: number, h: number, d: number, a = 0) {
+    this.add(new BoxGeometry(w, h, d).rotateY(a), c, [x, y, z]);
+  }
+  pot(c: string, x: number, y: number, z: number, r: number, b: number, h: number, n = 12) {
+    this.add(new CylinderGeometry(r, b, h, n), c, [x, y, z]);
+  }
+}
+
+// The north face is always a backdrop. Keep its relief inside the existing
+// wall clearance. Only low caps wrap towards the two possible camera sides.
+export function addArchitecture(m: Masonry, id: Venue) {
+  const desert = id === 'dunes';
+  const trim = desert ? copper : '#98553b';
+  const base = desert ? '#682e42' : '#492838';
+  for (const side of [-1, 1]) {
+    const x = side * 11.3;
+    m.box(base, x, 1.9, -12.07, 13, 3.8, 0.22);
+    m.box(trim, x, 0.36, -11.91, 13, 0.65, 0.21);
+    m.box(trim, x, 3.82, -11.99, 13.09, 0.27, 0.47);
+    m.box(ivory, x, 3.99, -11.96, 13.04, 0.066, 0.41);
+    if (desert) gallery(m, side);
+    else windows(m, side);
+    const spans =
+      side < 0
+        ? [[-12, 12]]
+        : [
+            [-12, salon.portal.z - salon.portal.width / 2],
+            [salon.portal.z + salon.portal.width / 2, 12],
+          ];
+    for (const [from, to] of spans) {
+      m.box(base, side * 18, 0.19, (from + to) / 2, 0.33, 0.38, to - from);
+      m.box(trim, side * 18, 0.41, (from + to) / 2, 0.41, 0.075, to - from);
+    }
+  }
+  m.box(base, 0, 0.15, 12, 36.35, 0.3, 0.34);
+  m.box(trim, 0, 0.34, 12, 36.37, 0.084, 0.42);
+  if (!desert) trophyCase(m);
+  for (const { x, z } of salon.lamps) {
+    m.pot(base, x, 0.17, z, 0.245, 0.3, 0.34, 8);
+    m.pot(trim, x, 0.53, z, 0.075, 0.15, 0.4, 8);
+    m.pot(ivory, x, 0.94, z, 0.21, 0.265, 0.49, desert ? 6 : 4);
+    m.pot(desert ? teal : iron, x, 1.29, z, 0.04, 0.31, 0.23, desert ? 6 : 4);
+  }
+}
+
+// The stage's copper and turquoise carry into a colonnade. Alternate the
+// recessed bays: cool fluted screens and warm windows looking into the palace.
+function gallery(m: Masonry, side: number) {
+  for (let j = 0; j < 5; j++) {
+    const x = side * (6.1 + j * 2.6);
+    const glow = j % 2 ? '#479da2' : '#f39a54';
+    m.box(iron, x, 1.46, -11.91, 1.97, 1.54, 0.13);
+    m.oval(iron, [x, 2.21, -11.91], [1, 1, 0.075], 0, 0, 12);
+    m.add(new TorusGeometry(1, 0.092, 4, 16, Math.PI), copper, [x, 2.18, -11.8]);
+    for (let k = -2; k <= 2; k++) {
+      const h = 1.17 + 0.76 * Math.sqrt(1 - (k * k) / 5);
+      m.box(glow, x + 0.325 * k, 0.78 + h / 2, -11.813, 0.177, h, 0.035);
+    }
+    m.box(copper, x, 1.59, -11.779, 1.94, 0.094, 0.086);
+    m.box(ivory, x, 0.72, -11.83, 2.12, 0.12, 0.27);
+    m.box(cedar, x, 3.56, -11.89, 2.24, 0.29, 0.16);
+    for (let k = -2; k <= 2; k++) m.box('#f4ac6b', x + k * 0.43, 3.56, -11.78, 0.12, 0.12, 0.075);
+  }
+  for (let j = 0; j <= 5; j++) {
+    const x = side * (4.8 + j * 2.6);
+    m.pot(copper, x, 1.85, -11.87, 0.111, 0.15, 3.55, 8);
+    m.box('#e69a5a', x, 2.24, -11.87, 0.54, 0.21, 0.35);
+    m.box('#e69a5a', x, 3.55, -11.87, 0.41, 0.51, 0.35);
+    if (j === 2 || j === 5) {
+      // Small domed pavilions break the roofline in silhouette.
+      m.pot(cedar, x, 4.12, -12.02, 0.4, 0.46, 0.31, 8);
+      m.oval(teal, [x, 4.37, -12.02], [0.55, 0.45, 0.38], 0, 0, 10);
+      m.pot(ivory, x, 4.94, -12.02, 0.013, 0.077, 0.41, 6);
+    } else m.pot('#e9925e', x, 4.13, -11.98, 0.15, 0.238, 0.28, 6);
+  }
+}
+
+// Diamond-pane windows, a recessed record collection, oversized joinery.
+// Cool glazing and oak are deliberately lighter than the maroon brickwork.
+function windows(m: Masonry, side: number) {
+  for (let j = 0; j < 3; j++) {
+    const x = side * (7.03 + j * 4.2);
+    m.box('#8e5940', x, 2.08, -11.91, 3.33, 2.84, 0.13);
+    m.box('#233c56', x, 2.08, -11.82, 3.05, 2.59, 0.055);
+    for (let k = -1; k <= 1; k++) {
+      m.box(k === 0 ? '#689599' : '#527688', x + k * 0.98, 2.59, -11.78, 0.91, 1.29, 0.038);
+      m.box('#416278', x + k * 0.98, 1.42, -11.78, 0.91, 0.83, 0.038);
+      for (const s of [-1, 1])
+        m.add(new BoxGeometry(0.041, 1.5, 0.039).rotateZ(0.61 * s), '#b69261', [
+          x + k * 0.98,
+          2.57,
+          -11.726,
+        ]);
+    }
+    m.box(copper, x, 0.71, -11.81, 3.5, 0.15, 0.28);
+    m.box(iron, x, 1.91, -11.78, 3.19, 0.15, 0.11);
+    for (const s of [-1, 1]) m.box(iron, x + s * 0.49, 2.09, -11.76, 0.096, 2.7, 0.14);
+  }
+  for (let j = 0; j <= 3; j++) {
+    const x = side * (4.93 + j * 4.2);
+    m.box('#692f27', x, 1.93, -11.907, 0.43, 3.86, 0.39);
+    m.box(copper, x, 3.56, -11.878, 0.69, 0.32, 0.43);
+    m.box(ivory, x, 2.44, -11.72, 0.25, 0.62, 0.1);
+  }
+}
+
+function trophyCase(m: Masonry) {
+  m.box(iron, 0, 2.01, -12.055, 9.67, 4.02, 0.27);
+  for (const side of [-1, 1]) {
+    const x = side * 3.18;
+    for (let j = 0; j < 4; j++) {
+      const y = 0.52 + 0.81 * j;
+      m.box(cedar, x, y, -11.8, 3.1, 0.13, 0.29);
+      if (j === 3) break;
+      for (let k = -6; k <= 6; k++) {
+        const h = 0.45 + 0.16 * Math.sin(k * 4 + j);
+        m.box(
+          [ivory, '#427b7b', '#ae4e46', copper, '#5a3454'][(k + 6 + j) % 5],
+          x + k * 0.215,
+          y + h / 2 + 0.065,
+          -11.826,
+          0.178,
+          h,
+          0.16,
+        );
+      }
+    }
+    m.box('#ae6d3f', side * 1.59, 1.9, -11.85, 0.16, 3.8, 0.25);
+    m.box('#ae6d3f', side * 3.18, 3.59, -11.85, 3.2, 0.22, 0.28);
+  }
+  m.box('#87313d', 0, 2.1, -11.84, 2.94, 3.37, 0.19);
+  m.oval('#d69a56', [0, 2.23, -11.755], [1.25, 1.25, 0.064], 0, 0, 16);
+  m.oval(ink, [0, 2.23, -11.704], [1.11, 1.11, 0.042], 0, 0, 16);
+  m.box(ivory, 0, 2, -11.679, 0.12, 0.77, 0.046);
+  m.box(ivory, 0, 1.54, -11.679, 0.78, 0.14, 0.046);
+  m.add(new CylinderGeometry(0.58, 0.21, 0.7, 10).scale(1, 1, 0.049), ivory, [0, 2.46, -11.68]);
+  m.box('#c68047', 0, 3.99, -11.86, 9.71, 0.24, 0.45);
+  for (const s of [-1, 1])
+    m.add(new BoxGeometry(3.12, 0.25, 0.49).rotateZ(-s * 0.2618), copper, [s * 1.5, 4.47, -11.95]);
+}
+
+type Brush = CanvasRenderingContext2D;
+
+function glow(c: Brush, x: number, z: number, rad: number, ink: string) {
+  const g = c.createRadialGradient(x, z, 0, x, z, rad);
+  g.addColorStop(0, ink);
+  g.addColorStop(1, ink.slice(0, 7) + '00');
+  c.fillStyle = g;
+  c.fillRect(x - rad, z - rad, rad * 2, rad * 2);
+}
+
+// A second ring of tiny stone lozenges picks out the direction of the walk
+// when the camera turns on portrait. Coordinates stay in world metres.
+function rosette(c: Brush, x: number, z: number, r: number) {
+  c.save();
+  c.translate(x, z);
+  c.scale(r, r);
+  c.lineWidth = 0.025;
+  c.strokeStyle = '#ffdd9796';
+  for (const radius of [1.02, 0.94, 0.63]) {
+    c.beginPath();
+    c.arc(0, 0, radius, 0, tau);
+    c.stroke();
+  }
+  for (let i = 0; i < 24; i++) {
+    c.rotate(tau / 24);
+    c.fillStyle = i % 2 ? '#eea258ba' : '#659895c4';
+    c.beginPath();
+    c.moveTo(0, 0.56);
+    c.lineTo(0.089, 0.76);
+    c.lineTo(0, i % 2 ? 0.93 : 0.86);
+    c.lineTo(-0.089, 0.76);
+    c.closePath();
+    c.fill();
+  }
+  c.restore();
+}
+
+function courtyard(c: Brush) {
+  // Sandstone flagging, muted joints, chipped edges. The seed belongs to the
+  // masonry, not the server or an individual visit.
+  const r = seeded(2241);
+  for (let row = 0; row < 24; row++) {
+    for (let j = 0; j < 25; j++) {
+      const x = -18 + 1.5 * j - (row % 2) * 0.75,
+        y = -12 + row;
+      c.fillStyle = r() < 0.5 ? '#e8b48118' : '#35153817';
+      c.fillRect(x, y, 1.5, 1);
+      c.fillStyle = '#41233b33';
+      c.fillRect(x, y, 1.5, 0.025);
+      c.fillRect(x, y, 0.024, 1);
+      c.fillStyle = '#ffe3aa29';
+      c.fillRect(x + 0.02, y + 0.033, 1.44, 0.018);
+      for (let k = 0; k < 3; k++)
+        c.fillRect(x + 0.06 + r() * 1.22, y + r() * 0.95, 0.02 + r() * 0.105, 0.016 + r() * 0.027);
+    }
+  }
+  // Wide woven path between the canopy, central mirrors and eastern doorway.
+  c.fillStyle = '#50273fbf';
+  c.fillRect(-18, -0.57, 36, 2.14);
+  for (const s of [-1, 1]) {
+    c.fillStyle = '#e8ae63b0';
+    c.fillRect(-18, 0.46 + s * 0.91, 36, 0.08);
+    c.fillStyle = '#d37b56b0';
+    c.fillRect(-18, 0.46 + s * 0.8, 36, 0.025);
+  }
+  for (let i = -15; i <= 15; i++) {
+    c.save();
+    c.translate(i * 1.13, 0.5);
+    c.rotate(Math.PI / 4);
+    c.strokeStyle = '#ecaa6a9c';
+    c.lineWidth = 0.045;
+    c.strokeRect(-0.4, -0.4, 0.8, 0.8);
+    c.fillStyle = i % 2 ? '#27736fe0' : '#c66e42aa';
+    c.fillRect(-0.22, -0.22, 0.44, 0.44);
+    c.restore();
+  }
+  c.fillStyle = '#391f34e8';
+  c.beginPath();
+  c.arc(0, 0.5, 2.77, 0, tau);
+  c.fill();
+  rosette(c, 0, 0.5, 2.67);
+  rosette(c, 7.9, 0.5, 1.07);
+  rosette(c, -7.9, 0.5, 1.07);
+}
+
+function club(c: Brush, tables: TableSpot[]) {
+  for (const { x, z } of tables) {
+    c.save();
+    c.translate(x, z);
+    c.fillStyle = x > 0 ? '#722f3cee' : '#233951ee';
+    c.fillRect(-2.82, -2.82, 5.64, 5.64);
+    c.strokeStyle = '#f8c887ad';
+    c.lineWidth = 0.06;
+    for (const radius of [2.41, 2.67]) c.strokeRect(-radius, -radius, 2 * radius, 2 * radius);
+    for (let k = 0; k < 4; k++) {
+      c.rotate(Math.PI / 2);
+      c.fillStyle = '#c9966dce';
+      for (let j = -4; j <= 4; j++) c.fillRect(j * 0.504 - 0.09, -2.607, 0.18, 0.13);
+      c.fillRect(2.17, -2.56, 0.39, 0.39);
+    }
+    c.restore();
+  }
+  // Varsity floor inlay and a pair of narrow racing stripes. Leave a break
+  // in the centre for the brass trophy and at the door for its light spill.
+  for (const s of [-1, 1]) {
+    c.save();
+    c.translate(0, 0.5);
+    c.scale(s, 1);
+    c.fillStyle = '#1c3142ba';
+    c.fillRect(3.05, -0.48, 12.71, 0.96);
+    c.fillStyle = '#e9c28c91';
+    c.fillRect(3.05, -0.62, 12.71, 0.082);
+    c.fillRect(3.05, 0.54, 12.71, 0.082);
+    c.fillRect(3.05, -0.061, 12.71, 0.122);
+    c.restore();
+  }
+  c.fillStyle = '#48202bdc';
+  c.beginPath();
+  c.arc(0, 0.5, 2.88, 0, tau);
+  c.fill();
+  for (let k = 0; k < 15; k++) {
+    const a = (tau * (k + 4)) / 22;
+    c.fillStyle = '#f3cc83';
+    c.beginPath();
+    c.moveTo(2.27 * Math.sin(a), 0.5 + 2.27 * Math.cos(a));
+    for (let j = 1; j < 10; j++) {
+      const rad = j % 2 ? 0.076 : 0.169;
+      c.lineTo(
+        2.1 * Math.sin(a) + rad * Math.sin(a + (j * tau) / 10),
+        0.5 + 2.1 * Math.cos(a) + rad * Math.cos(a + (j * tau) / 10),
+      );
+    }
+    c.fill();
+  }
+}
+
+/** All surface detail shares the existing 1440 × 960 ground texture. */
+export function paintArchitecture(c: Brush, id: Venue, tables: TableSpot[]) {
+  const desert = id === 'dunes';
+  if (desert) courtyard(c);
+  else club(c, tables);
+  const edge = c.createLinearGradient(0, -12, 0, 12);
+  edge.addColorStop(0, '#1a1228b8');
+  edge.addColorStop(0.18, '#1a122800');
+  edge.addColorStop(0.84, '#1a122800');
+  edge.addColorStop(1, '#15112a85');
+  c.fillStyle = edge;
+  c.fillRect(-18, -12, 36, 24);
+  const sides = c.createLinearGradient(-18, 0, 18, 0);
+  sides.addColorStop(0, '#1712239b');
+  sides.addColorStop(0.12, '#17122300');
+  sides.addColorStop(0.88, '#17122300');
+  sides.addColorStop(1, '#1712239b');
+  c.fillStyle = sides;
+  c.fillRect(-18, -12, 36, 24);
+  c.lineWidth = 0.061;
+  c.strokeStyle = '#f5bd7563';
+  for (const inset of [0.43, 0.57])
+    c.strokeRect(-18 + inset, -12 + inset, 36 - inset * 2, 24 - inset * 2);
+  if (desert) {
+    for (const s of [-1, 1]) {
+      for (let j = 0; j < 5; j++)
+        glow(c, s * (6.1 + 2.6 * j), -11.96, 2.8, j % 2 ? '#2c999767' : '#ff9b4774');
+    }
+  } else {
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < 3; j++) {
+        const x = side * (7.03 + j * 4.2);
+        glow(c, x, -11.39, 3.61, '#699ec575');
+        // Sloping pool of light split by the leaded panes.
+        c.save();
+        c.translate(x, -11.88);
+        c.transform(1, 0, -0.22, 1, 0, 0);
+        const spill = c.createLinearGradient(0, 0, 0, 3.44);
+        spill.addColorStop(0, '#abc8dd84');
+        spill.addColorStop(1, '#abc8dd00');
+        c.fillStyle = spill;
+        for (let k = -1; k <= 1; k++) {
+          c.fillRect(0.98 * k - 0.44, 0, 0.88, 1.2);
+          c.fillRect(0.98 * k - 0.44, 1.32, 0.88, 2.12);
+        }
+        c.restore();
+      }
+    }
+  }
+  for (const { x, z } of salon.lamps) glow(c, x, z, 2.8, '#ffb350ba');
+  for (const { x, z, seats } of tables) {
+    glow(c, x, z, 3.54, desert ? '#ff973963' : '#fcad5f41');
+    glow(c, x + 0.17, z + 0.29, 1.91, '#150e25ec');
+    for (const seat of seats) glow(c, seat.x + 0.12, seat.z + 0.22, 0.91, '#100a1ebd');
+  }
+  glow(c, 0.15, 0.78, 1.79, '#151129ed');
+}

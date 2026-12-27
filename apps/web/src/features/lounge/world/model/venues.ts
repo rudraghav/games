@@ -179,8 +179,14 @@ export function venueLayout(id: Venue, name: string): Zone {
 }
 export const nearStop = (point: Point, s: Stop) =>
   Math.hypot(point.x - s.approach.x, point.z - s.approach.z) < 2.1;
+// Paint on the camera-facing apron to keep the sign visible below the roof
+// or table. The camp sits against the south wall, so its sign faces the fire.
+export const signZ = (s: Stop) => (s.id === 'camp' ? s.z - 3.24 : s.z + s.depth / 2 + 0.6);
+
 export function atStop(zone: Venue, p: Point) {
   return stops[zone].find(
-    (s) => Math.abs(p.x - s.x) <= s.width / 2 + 0.1 && Math.abs(p.z - s.z) <= s.depth / 2 + 0.2,
+    (s) =>
+      (Math.abs(p.x - s.x) <= s.width / 2 + 0.1 && Math.abs(p.z - s.z) <= s.depth / 2 + 0.2) ||
+      (Math.abs(p.x - s.x) <= 2.35 && Math.abs(p.z - signZ(s)) <= 0.4),
   );
 }

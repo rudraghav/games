@@ -8,6 +8,8 @@ setup form and its bot and quiz controls.
 
 **Dune Palace** and **Frat House** have their own footprints, seating, waypoints and meshes. `world/model/venues.ts` keeps models, paths, list actions and minimap markers aligned. The six table identifiers remain stable for private parties. A public visit lists no duplicate catalogue rooms. On WebGL loss the visitor can continue via the list. `world/commons-games` keeps the four local matches unranked, with a house opponent or two people taking turns. The game bundle loads when a visitor plays.
 
+The galleries and processional textiles in Dune Palace and the trophy gable, windows and record wall in Frat House are batched in `world/venue-architecture.ts`. Keep sightlines to the same stations as the floor plan. Both scenes cap their drawing buffers on resize at 2.4 million pixels and 4096 pixels per edge, independent of the adaptive frame governor.
+
 Dune Palace takes inspiration from the distinct stage environments in [Ocupus’s festival work](https://ocupus.in/work/magnetic-fields-festival-2024). It is a fictional courtyard with original geometry and two original instrumental loops in `public/venue-audio`. Only an audible visit requests the loops. Distance to each stage controls gain, the camera controls pan, and the listener can switch sounds off. No artist likenesses, festival recordings or external asset requests are needed.
 
 `shared/lounge-path.ts` owns public URL parsing. The flag and the directory

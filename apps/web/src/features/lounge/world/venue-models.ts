@@ -1,6 +1,5 @@
 import {
   AdditiveBlending,
-  BoxGeometry,
   CanvasTexture,
   CylinderGeometry,
   DoubleSide,
@@ -12,8 +11,8 @@ import {
   type Raycaster,
 } from 'three';
 import type { TableSpot } from './model/layout';
-import { Enamel } from './landmarks';
-import { stops, type Stop, type Venue } from './model/venues';
+import { addArchitecture, Masonry, paintArchitecture } from './venue-architecture';
+import { signZ, stops, type Stop, type Venue } from './model/venues';
 
 const brass = '#ffc16f',
   porcelain = '#ffedcc',
@@ -25,13 +24,7 @@ const brass = '#ffc16f',
 const tau = 2 * Math.PI;
 
 /** A station is a single indexed mesh, including its trims and tiny props. */
-class SetPiece extends Enamel {
-  box(c: string, x: number, y: number, z: number, w: number, h: number, d: number, a = 0) {
-    this.add(new BoxGeometry(w, h, d).rotateY(a), c, [x, y, z]);
-  }
-  pot(c: string, x: number, y: number, z: number, r: number, b: number, h: number, n = 12) {
-    this.add(new CylinderGeometry(r, b, h, n), c, [x, y, z]);
-  }
+class SetPiece extends Masonry {
   cup(x: number, y: number, z: number, c: string) {
     this.pot(c, x, y + 0.148, z, 0.126, 0.084, 0.295);
     this.rim(porcelain, 0.12, 0.012, y + 0.295, 0, x, z);
@@ -232,6 +225,7 @@ function games(m: SetPiece, id: Stop['id']) {
 function furnishings(id: Venue, tables: TableSpot[]) {
   const art = new SetPiece();
   const desert = id === 'dunes';
+  addArchitecture(art, id);
   for (const [i, { x, z, seats }] of tables.entries()) {
     if (desert) {
       const dye = [teal, '#633554', '#8c2b39'][i % 3];
@@ -311,13 +305,14 @@ function furnishings(id: Venue, tables: TableSpot[]) {
   }
   return art.bake();
 }
-function grounds(id: Venue) {
+function grounds(id: Venue, tables: TableSpot[]) {
   const canvas = document.createElement('canvas');
   canvas.width = 1440;
   canvas.height = 960;
   const c = canvas.getContext('2d')!;
   c.translate(720, 480);
   c.scale(40, 40);
+  paintArchitecture(c, id, tables);
   if (id === 'dunes') {
     // A hand-laid courtyard dance floor, ringed by brass inlay.
     c.save();
@@ -334,17 +329,20 @@ function grounds(id: Venue) {
     c.strokeRect(-3.87, -2.19, 7.74, 4.38);
     c.restore();
   } else {
-    c.strokeStyle = '#f3cf943f';
+    c.strokeStyle = '#f3cf94af';
     c.lineWidth = 0.08;
     for (const r of [2.65, 2.83]) {
       c.beginPath();
       c.arc(0, 0.5, r, 0, tau);
       c.stroke();
     }
-    c.font = 'bold .41px Georgia';
+    c.save();
+    c.scale(0.025, 0.025);
+    c.font = 'bold 16px Georgia';
     c.textAlign = 'center';
-    c.fillStyle = '#f8d09690';
-    c.fillText('F R A T    H O U S E', 0, 2.6);
+    c.fillStyle = '#f8d096ee';
+    c.fillText('F R A T    H O U S E', 0, 102, 128);
+    c.restore();
   }
   for (const s of stops[id]) {
     c.save();
@@ -354,20 +352,19 @@ function grounds(id: Venue) {
     pool.addColorStop(1, '#e7821800');
     c.fillStyle = pool;
     c.fillRect(-6, -6, 12, 12);
-    c.fillStyle = '#130e27a3';
+    c.fillStyle = '#130e276e';
     c.shadowColor = '#130e27';
-    c.shadowBlur = 14;
+    c.shadowBlur = 23;
     c.fillRect(-s.width / 2 + 0.16, -s.depth / 2 + 0.12, s.width, s.depth);
     c.shadowBlur = 0;
-    const sign = Math.sign(s.approach.z - s.z);
-    c.translate(0, sign * (s.depth / 2 + 0.47));
+    c.translate(0, signZ(s) - s.z);
     c.fillStyle = '#28192fce';
     c.fillRect(-2.35, -0.336, 4.7, 0.67);
     c.fillStyle = porcelain;
     c.textAlign = 'center';
-    c.font = 'bold 16px sans-serif';
+    c.font = 'bold 18px sans-serif';
     c.scale(0.025, 0.025);
-    c.fillText(s.name.toUpperCase(), 0, 5, 166);
+    c.fillText(s.name.toUpperCase(), 0, 6, 170);
     c.restore();
   }
   const texture = new CanvasTexture(canvas);
@@ -393,7 +390,7 @@ export function buildVenue(id: Venue, room: Group, tables: TableSpot[]) {
     room.add(mesh);
     return mesh;
   });
-  const floor = grounds(id);
+  const floor = grounds(id, tables);
   room.add(floor);
   const beams =
     id === 'dunes'

@@ -15,6 +15,16 @@ export function startingRatio(devicePixelRatio: number, cap = 2) {
   return Math.max(FLOOR, Math.min(cap, devicePixelRatio || 1));
 }
 
+// Limit the two festival/house scene buffers even on a 1x ultrawide screen.
+// Apply at resize rather than driving the adaptive governor below its floor.
+export function venueRatio(width: number, height: number, ratio: number) {
+  return Math.min(
+    ratio,
+    Math.sqrt(2_400_000 / Math.max(1, width * height)),
+    4096 / Math.max(1, width, height),
+  );
+}
+
 export function percentile(values: readonly number[], p: number) {
   if (!values.length) return 0;
   const sorted = [...values].sort((a, b) => a - b);
