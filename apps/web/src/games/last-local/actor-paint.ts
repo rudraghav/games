@@ -64,6 +64,7 @@ export function brushes(c: Canvas) {
     c.stroke();
   }
   function shade(y: number, h: number, high: string, mid: string, low: string) {
+    if (high === mid && high === low) return high;
     const g = c.createLinearGradient(0, y, 0, y + h);
     g.addColorStop(0, high);
     g.addColorStop(0.34, mid);
@@ -71,6 +72,7 @@ export function brushes(c: Canvas) {
     return g;
   }
   function dome(x: number, y: number, r: number, high: string, mid: string, low: string) {
+    if (high === mid && high === low) return high;
     const g = c.createRadialGradient(x - r * 0.26, y - r * 0.42, 0, x, y, r);
     g.addColorStop(0, high);
     g.addColorStop(0.54, mid);

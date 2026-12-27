@@ -1,9 +1,8 @@
-import { angledPart } from './angled-art';
-import { flare } from './carried-art';
+import { angledPart, type Piece } from './angled-art';
+import { carried, fittings, flare } from './carried-art';
 import { brushes } from './actor-paint';
 import { falls, type splatter } from './splatter';
 import { recoil, footwork } from './combat-motion';
-import { parts, weapons } from './arcade-sprites';
 import { bossFor, bossPhase } from './bosses';
 import { held, type SimState, type Mob } from './sim-model';
 import type { Point, Enemy } from './types';
@@ -11,12 +10,11 @@ import { tilt, type View } from './world';
 
 type Canvas = CanvasRenderingContext2D;
 type Palette = Record<string, string>;
-type Piece = keyof typeof parts;
-type Stamp = (piece: Piece | string[], x: number, y: number) => void;
+type Stamp = (piece: Piece, x: number, y: number) => void;
 type Boss = ReturnType<typeof bossFor>;
 
 // Rags, trim and a local accessory. Mix exposed heads with costumed walkers.
-const wardrobe: Record<string, [string, string, Piece | string[]]> = {
+const wardrobe: Record<string, [string, string, Piece]> = {
   wedding: ['#b23f52', '#ffc14a', 'garland'],
   dubai: ['#357892', '#97cff0', 'cap'],
   bali: ['#2b8576', '#ffd371', 'garland'],
@@ -38,64 +36,13 @@ const wardrobe: Record<string, [string, string, Piece | string[]]> = {
   sydney: ['#5c6191', '#e39154', 'cap'],
   mexico: ['#7c4275', '#ffa644', 'garland'],
   charminar: ['#873854', '#ffba74', 'garland'],
-  bangkok: [
-    '#28766c',
-    '#ffbf69',
-    [
-      '.......###.......',
-      '.....##YbY##.....',
-      '...##YbbbYbY##...',
-      '.##YbYbYbYbYbY##.',
-      '#YYYYYYYYYYYYYYY#',
-      '.##aaaaaaaaaaa##.',
-      '...###########...',
-    ],
-  ],
-  vegas: [
-    '#b83262',
-    '#efbd62',
-    [
-      '....#########....',
-      '...#Gggggggkk#...',
-      '...#Ggggkkkkk#...',
-      '...#Ggggkkkkk#...',
-      '...#baaaaaaaa#...',
-      '.###bYbbbbbba###.',
-      '#ggggkkkkkkkkkkk#',
-      '.###############.',
-    ],
-  ],
-  antarctica: [
-    '#d35a3a',
-    '#aadae2',
-    [
-      '....#######....',
-      '..##WWWbbba##..',
-      '.#bbbaaaaaaaW#.',
-      '#baaaaaaaaaaab#',
-      '#aWWWWbbbbbbbW#',
-      '#W###########b#',
-      '#b#.........#b#',
-      '#b#.........#b#',
-      '.#...........#.',
-    ],
-  ],
+  bangkok: ['#28766c', '#ffbf69', 'straw'],
+  vegas: ['#b83262', '#efbd62', 'fedora'],
+  antarctica: ['#d35a3a', '#aadae2', 'hood'],
   filmcity: ['#683652', '#ff914b', 'cap'],
   singapore: ['#287463', '#d38fe8', 'fins'],
   berlin: ['#544568', '#f04b65', 'headphones'],
-  kyoto: [
-    '#9e423f',
-    '#ffb397',
-    [
-      '.##......#..##.',
-      '#Wb#....#b##WW#',
-      '#ba#....#Ya#ab#',
-      '.#ab#####bYaY#.',
-      '..#abbbbbba##..',
-      '...#aaaaaa#....',
-      '....######.....',
-    ],
-  ],
+  kyoto: ['#9e423f', '#ffb397', 'comb'],
 };
 const steel = {
   '#': '#100e1c',
@@ -153,15 +100,15 @@ function sheet() {
   const c = page.getContext('2d')!;
   const b = brushes(c);
   c.lineCap = c.lineJoin = 'round';
-  const slots = new Map<string, number>();
-  const owners: string[] = [];
+  const slots = new Map<string | number, number>();
+  const owners: (string | number)[] = [];
   let next = 0;
-  function get(key: string, paint: () => void) {
+  function get(key: string | number, paint: () => void) {
     const found = slots.get(key);
     if (found !== undefined) return found;
     const slot = next;
     next = (next + 1) % capacity;
-    if (owners[slot]) slots.delete(owners[slot]);
+    if (owners[slot] !== undefined) slots.delete(owners[slot]);
     owners[slot] = key;
     slots.set(key, slot);
     c.save();
@@ -177,22 +124,7 @@ function sheet() {
     return slot;
   }
   function stamps(palette: Palette): Stamp {
-    return (piece, x, y) => {
-      if (typeof piece === 'string' && angledPart(b, palette, piece, x, y)) return;
-      const rows = typeof piece === 'string' ? parts[piece] : piece;
-      const left = Math.round(x) - Math.floor(rows[0].length / 2);
-      for (let j = 0; j < rows.length; j++) {
-        const line = rows[j];
-        for (let i = 0; i < line.length;) {
-          const code = line[i],
-            start = i++;
-          while (line[i] === code) i++;
-          if (code === '.') continue;
-          c.fillStyle = palette[code];
-          c.fillRect(left + start, Math.round(y) + j, i - start, 1);
-        }
-      }
-    };
+    return (piece, x, y) => angledPart(b, palette, piece, x, y);
   }
   function wash(color: string) {
     c.globalCompositeOperation = 'source-atop';
@@ -214,7 +146,9 @@ function sheet() {
   }
   return {
     c,
+    pen: b,
     get,
+    peek: (key: number) => slots.get(key),
     stamps,
     wash,
     draw,
@@ -261,7 +195,7 @@ function infected(
   stamp: Stamp,
   e: Figure,
   boss: Boss,
-  hat: Piece | string[] | undefined,
+  hat: Piece | undefined,
   turn: number,
   frame: number,
 ) {
@@ -305,43 +239,18 @@ function infected(
   else if (e.kind === 'spitter') stamp('spray', hx, hy - 3);
   else if (e.kind === 'brute') stamp('horns', hx, hy - 2);
   else if (hat) stamp(hat, hx, hy - (hat === 'cap' ? 2 : 3));
-  if (e.elite === 'caller') {
-    stamp(
-      ['.......##', '....###b#', '####Wbaa#', '#baaaagd#', '####dddg#', '....###d#', '.......##'],
-      tx + 8,
-      ty - 2,
-    );
-  } else if (e.elite === 'guard') {
-    stamp(
-      [
-        '.#########.',
-        '#WWbbbbbbg#',
-        '#Gaaaaaaag#',
-        '#gaaakkiag#',
-        '#gagkiWiag#',
-        '#gagaakiag#',
-        '#gagaaaaag#',
-        '#gaggaaagg#',
-        '.#gaggaag#.',
-        '..#gaagg#..',
-        '...#ggg#...',
-        '....###....',
-      ],
-      tx + 6,
-      ty + 3,
-    );
-  } else if (e.elite === 'mortar') {
-    for (const side of [-1, 1])
-      stamp(
-        ['.#####.', '#bbbbb#', '#gkaaag', '#gaaiag', '#gaaaag', '#ggggg#', '.#####.'],
-        tx + side * 8,
-        ty - 6,
-      );
+  if (e.elite === 'caller') stamp('trumpet', tx + 8, ty - 2);
+  else if (e.elite === 'guard') stamp('plate', tx + 6, ty + 3);
+  else if (e.elite === 'mortar') {
+    stamp('tube', tx - 8, ty - 6);
+    stamp('tube', tx + 8, ty - 6);
   }
 }
 
 const scale = { walker: 1, runner: 0.94, spitter: 1.04, charger: 1.13, brute: 1.36, boss: 1.67 };
 type Visible = { e: Mob; p: Point };
+const costumesByRole = { runner: 5, spitter: 6, brute: 7, charger: 8, boss: 9 };
+const eliteCostumes = { mortar: 11, guard: 12, caller: 13 };
 const byDepth = (a: Visible, b: Visible) => a.p.y - b.p.y;
 
 export function arcadeActors(stains?: ReturnType<typeof splatter>) {
@@ -360,10 +269,9 @@ export function arcadeActors(stains?: ReturnType<typeof splatter>) {
     still: boolean,
     boss: Boss,
   ) {
-    const vx = Math.cos(e.angle),
-      vy = Math.sin(e.angle);
-    const turn = Math.round((Math.atan2(vy, Math.abs(vx)) * 4) / Math.PI);
-    const flip = vx < 0;
+    const bearing = Math.round((e.angle * 4) / Math.PI) & 7;
+    const turn = bearing <= 2 ? bearing : bearing <= 6 ? 4 - bearing : bearing - 8;
+    const flip = bearing > 2 && bearing < 6;
     const skin = e.kind === 'walker' ? e.id % 5 : 1;
     const phase = e.kind === 'boss' && bossPhase(e) === 2;
     const effect = e.hit > 0 && !still ? 'hit' : e.frozen > 0 ? 'ice' : e.burn > 0 ? 'burn' : '';
@@ -378,56 +286,64 @@ export function arcadeActors(stains?: ReturnType<typeof splatter>) {
     // so the head doesn't jump one pixel when a boot touches down.
     const frame = Math.round(gait * 2) / 2;
     const attack = e.windup > 0 ? 1 : e.charge > 0 ? 2 : 0;
-    const key = [s.map.id, e.kind, skin, turn, +flip, frame, attack, e.elite, +phase, effect].join(
-      ':',
-    );
-    const idx = bank.get(key, () => {
-      const [shirt, trim, hat] = wardrobe[s.map.id] ?? wardrobe.wedding;
-      const palette = { ...sick, ...costumes[e.kind] };
-      let accessory: Piece | string[] | undefined;
-      if (e.kind === 'walker') {
-        if (skin === 0) accessory = hat;
-        palette.a = skin === 1 ? '#545577' : shirt;
-        palette.b = skin === 1 ? '#8e9ca9' : trim;
-        if (skin === 2) {
-          palette.s = '#9cada4';
-          palette.p = '#d4d6bc';
-        } else if (skin === 3) {
-          accessory = 'shag';
-          palette.a = '#307574';
-          palette.m = '#526773';
-          palette.s = '#9bbabb';
-          palette.p = '#d2dcdc';
-        } else if (skin === 4) {
-          accessory = 'wraps';
-          palette.a = '#774756';
-          palette.m = '#746558';
-          palette.s = '#a9977c';
-          palette.p = '#cbb896';
-          palette.W = '#ebd6aa';
+    // One sheet per destination. Pack costume, octant, five stride
+    // positions, three attack states and four washes without per-mob strings.
+    const outfit = e.elite
+      ? eliteCostumes[e.elite]
+      : e.kind === 'walker'
+        ? skin
+        : costumesByRole[e.kind] + Number(phase);
+    const wash = effect === 'hit' ? 1 : effect === 'ice' ? 2 : effect === 'burn' ? 3 : 0;
+    const key = (((outfit * 8 + bearing) * 5 + 2 + frame * 2) * 3 + attack) * 4 + wash;
+    const idx =
+      bank.peek(key) ??
+      bank.get(key, () => {
+        const [shirt, trim, hat] = wardrobe[s.map.id] ?? wardrobe.wedding;
+        const palette = { ...sick, ...costumes[e.kind] };
+        let accessory: Piece | undefined;
+        if (e.kind === 'walker' && !e.elite) {
+          if (skin === 0) accessory = hat;
+          palette.a = skin === 1 ? '#545577' : shirt;
+          palette.b = skin === 1 ? '#8e9ca9' : trim;
+          if (skin === 2) {
+            palette.s = '#9cada4';
+            palette.p = '#d4d6bc';
+          } else if (skin === 3) {
+            accessory = 'shag';
+            palette.a = '#307574';
+            palette.m = '#526773';
+            palette.s = '#9bbabb';
+            palette.p = '#d2dcdc';
+          } else if (skin === 4) {
+            accessory = 'wraps';
+            palette.a = '#774756';
+            palette.m = '#746558';
+            palette.s = '#a9977c';
+            palette.p = '#cbb896';
+            palette.W = '#ebd6aa';
+          }
         }
-      }
-      if (e.elite) {
-        const [cloth, trim] =
-          e.elite === 'guard'
-            ? ['#416c9d', '#88cbea']
-            : e.elite === 'caller'
-              ? ['#cc7b29', '#ffe09b']
-              : ['#b64334', '#ff9973'];
-        palette.a = cloth;
-        palette.b = trim;
-        accessory = 'helmet';
-      }
-      if (e.kind === 'boss') {
-        palette.a = phase ? '#df3749' : boss.color;
-        palette.b = phase ? '#ffbe69' : '#faedc7';
-        palette.i = phase ? '#fff3a4' : boss.color;
-      }
-      if (flip) bank.c.scale(-1, 1);
-      infected(bank.stamps(palette), e, boss, accessory, turn, frame);
-      if (effect)
-        bank.wash(effect === 'hit' ? '#ffe6d6a8' : effect === 'ice' ? '#6feaff99' : '#fa69275e');
-    });
+        if (e.elite) {
+          const [cloth, trim] =
+            e.elite === 'guard'
+              ? ['#416c9d', '#88cbea']
+              : e.elite === 'caller'
+                ? ['#cc7b29', '#ffe09b']
+                : ['#b64334', '#ff9973'];
+          palette.a = cloth;
+          palette.b = trim;
+          accessory = 'helmet';
+        }
+        if (e.kind === 'boss') {
+          palette.a = phase ? '#df3749' : boss.color;
+          palette.b = phase ? '#ffbe69' : '#faedc7';
+          palette.i = phase ? '#fff3a4' : boss.color;
+        }
+        if (flip) bank.c.scale(-1, 1);
+        infected(bank.stamps(palette), e, boss, accessory, turn, frame);
+        if (effect)
+          bank.wash(effect === 'hit' ? '#ffe6d6a8' : effect === 'ice' ? '#6feaff99' : '#fa69275e');
+      });
     const unit = u * scale[e.kind];
     const stagger = e.hp > 0 && e.hp < e.maxHp * 0.4 ? Math.max(0, gait) : 0;
     const sway = (flip ? -1 : 1) * (gait - frame + stagger) * unit;
@@ -437,8 +353,8 @@ export function arcadeActors(stains?: ReturnType<typeof splatter>) {
     bank.draw(
       c,
       idx,
-      p.x + sway + impulse * Math.cos(angle),
-      p.y + bob + impulse * Math.sin(angle) * tilt,
+      p.x + sway + (impulse ? impulse * Math.cos(angle) : 0),
+      p.y + bob + (impulse ? impulse * Math.sin(angle) * tilt : 0),
       unit,
     );
   }
@@ -467,47 +383,50 @@ export function arcadeActors(stains?: ReturnType<typeof splatter>) {
     const gunUnit = v.scale / 25;
     const foot = v.project(p);
     const center = v.project(p, 1.04);
-    const weapon = weapons[gun.family] ?? weapons.Rifle;
-    const gunIndex = bank.get(gun.id + upgraded, () => {
-      const pen = bank.stamps({
-        ...steel,
-        a: gun.color,
-        b: upgraded ? '#66fff6' : '#f0e8bc',
-        d: '#96523b',
-        i: upgraded ? '#e0fffc' : gun.color,
-      });
-      pen(weapon, 0, -Math.floor(weapon.length / 2));
-      if (upgraded) pen(['#Y#Y#', '#i#i#'], 4, -4);
+    // Match the overhead receiver and place the front sight on the aim
+    // axis. The shared weapon brush starts eleven units behind its origin.
+    const { length, pistol, arc } = fittings(gun);
+    const gunIndex = bank.get('weapon:' + gun.id + upgraded, () => {
+      if (!pistol) {
+        bank.pen.shape('M-8 1L-4 1L-3 6L-7 6Z', '#344456');
+        bank.pen.line(-6.5, 4.5, -4.5, 4.5, gun.color, 0.82);
+      }
+      carried(bank.pen, gun, upgraded);
     });
     const fire = () => {
       c.save();
       c.translate(center.x, center.y);
       c.scale(sign, 1);
       c.rotate(Math.atan2(Math.sin(angle) * tilt, Math.abs(Math.cos(angle))));
-      const end = Math.floor(weapon[0].length / 2);
-      const anchor = (end + 3 - kick * 3) * gunUnit;
+      const anchor = (4.5 - kick * 2.4) * gunUnit;
       const arm = bank.get('arm', () => paint('arm', 0, -3));
       const glove = bank.get('glove', () => paint('glove', 0, -2));
       bank.draw(c, arm, (3 - kick) * u, 3 * u, u);
-      bank.draw(c, gunIndex, anchor, 0, gunUnit);
+      bank.draw(c, gunIndex, anchor + 11 * gunUnit, 0, gunUnit);
       bank.draw(c, glove, (7 - kick * 2) * u, 2.5 * u, u);
       if (reload > 0.15) {
         const clip = bank.get('mag:' + gun.id, () => {
-          const pen = bank.stamps({ ...steel, a: gun.color });
-          pen(['.###.', '#Gaa#', '#aaa#', '#gkg#', '#gkg#', '#kkk#', '.###.'], 0, -3);
+          const pen = bank.stamps({ ...steel, a: gun.color, b: steel.G });
+          pen('mag', 0, -3);
         });
-        bank.draw(c, clip, anchor - 2 * u, (5 + reload * 4) * u, gunUnit);
-        bank.draw(c, glove, anchor - 4 * u, (4 + reload * 5) * u, gunUnit);
+        bank.draw(c, clip, anchor + 4 * u, (5 + reload * 4) * u, gunUnit);
+        bank.draw(c, glove, anchor + 2 * u, (4 + reload * 5) * u, gunUnit);
       }
       if (kick > 0.2) {
         const flash = bank.get('spark:' + gun.id, () => {
           bank.c.save();
           bank.c.translate(0, -1);
           bank.c.scale(0.87, 0.87);
-          flare(brushes(bank.c), gun);
+          flare(bank.pen, gun);
           bank.c.restore();
         });
-        bank.draw(c, flash, anchor + end * gunUnit, 0, gunUnit * (kick + 0.36));
+        bank.draw(
+          c,
+          flash,
+          anchor + (length - (arc ? 6 : 1)) * gunUnit,
+          0,
+          gunUnit * (kick + 0.36),
+        );
       }
       c.restore();
     };

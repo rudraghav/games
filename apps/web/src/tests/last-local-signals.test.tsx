@@ -103,6 +103,28 @@ describe('Last Local warning audio', () => {
     bank.close();
     for (const p of pans) expect(p.disconnect).toHaveBeenCalledOnce();
   });
+  it('places bites on the incoming side and keeps environmental damage centred', () => {
+    const { bank, ctx, pans, sources } = setup();
+    bank.unlock();
+    const player = { x: 20, y: 10 };
+    for (const x of [19.5, 20.5, undefined]) {
+      bank.play(
+        { type: 'hurt', ...player, to: x ? { x, y: 10 } : undefined },
+        guns[0],
+        false,
+        maps[0],
+        player,
+      );
+      ctx.currentTime += 1;
+    }
+    expect(sources).toHaveLength(3);
+    expect(pans).toHaveLength(2);
+    expect(pans[0].pan.value).toBeLessThan(-0.35);
+    expect(pans[1].pan.value).toBeCloseTo(-pans[0].pan.value);
+    expect(sources[0].buffer).toBe(sources[1].buffer);
+    bank.close();
+  });
+
   it('retains the final voice for danger on mono devices, and respects suspension and mute', () => {
     const { bank, ctx, sources, pans, warn } = setup(false);
     bank.unlock();

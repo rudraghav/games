@@ -69,6 +69,8 @@ Watch for a weapon above a blue ring. Its name appears when there is space clear
 
 ## Reload under pressure
 
+Brackets show the first enemy in the centre of your sights. The red arc points back at whoever hurt you. Small amber marks below your feet mean the current magazine is nearly empty. On a large magazine each mark covers several rounds. The counter at the top shows the exact count.
+
 Press **R** or tap the ammo counter to reload. An empty magazine starts automatically. Press once more while the moving line is in the green strip to finish early. The counter lights up and the prompt changes during that interval. A miss takes the usual time. The gun only uses ammunition you already have.
 
 With a forged primary, a successful quick reload puts a lightning mark beside its name. Your next shot adds a bonus volley for the same ammo cost. For example, Sun Lance adds three piercing shots that push enemies back. A forged shotgun adds a freezing slug in the centre of the spread. Open **Armory → Forged → Test fire** to see the first charged volley before spending scrap.

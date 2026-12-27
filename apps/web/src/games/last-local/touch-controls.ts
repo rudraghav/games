@@ -70,9 +70,10 @@ export function autoTarget() {
       return;
     }
     const p = s.player;
-    const range = held(s).gun.range;
+    const gun = held(s).gun,
+      range = gun.range;
     let score = range * range;
-    let id: number | undefined;
+    let chosen: SimState['enemies'][number] | undefined;
     for (const enemy of s.enemies) {
       if (enemy.hp <= 0) continue;
       const dx = enemy.x - p.x,
@@ -90,14 +91,41 @@ export function autoTarget() {
         !clear(p, enemy, s.nav.walls)
       )
         continue;
-      const scale = 1 / Math.sqrt(distance);
-      input.ax = dx * scale;
-      input.ay = dy * scale;
-      input.fire = true;
       score = cost;
-      id = enemy.id;
+      chosen = enemy;
     }
-    last = id;
+    last = chosen?.id;
+    if (!chosen) return;
+    let dx = chosen.x - p.x,
+      dy = chosen.y - p.y;
+    // Lead a crossing runner for a short flight. A close target remains
+    // point-blank, and a prediction across cover must never pull the aim.
+    const distance = Math.sqrt(dx * dx + dy * dy);
+    if (distance > 1.5 && (chosen.vx || chosen.vy) && !chosen.frozen && !chosen.windup) {
+      const t = Math.min(
+        0.16,
+        distance / gun.speed,
+        0.9 / Math.max(1, Math.hypot(chosen.vx, chosen.vy)),
+      );
+      const lead = { x: chosen.x + chosen.vx * t, y: chosen.y + chosen.vy * t };
+      const point = camera.project(lead, 0.7);
+      if (
+        point.x >= 0 &&
+        point.y >= 0 &&
+        point.x <= camera.width &&
+        point.y <= camera.height &&
+        (lead.x - p.x) ** 2 + (lead.y - p.y) ** 2 <= range * range &&
+        clear(p, lead, s.nav.walls) &&
+        clear(chosen, lead, s.nav.walls)
+      ) {
+        dx = lead.x - p.x;
+        dy = lead.y - p.y;
+      }
+    }
+    const scale = 1 / Math.sqrt(dx * dx + dy * dy);
+    input.ax = dx * scale;
+    input.ay = dy * scale;
+    input.fire = true;
   };
 }
 

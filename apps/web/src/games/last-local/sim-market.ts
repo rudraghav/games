@@ -87,14 +87,15 @@ export function action(s: SimState): Action | undefined {
     let closest: Pickup | undefined;
     let nearest = 1.45;
     for (const item of s.pickups) {
-      const d = distance(p, item);
       if (
-        item.kind === 'gun' &&
-        item.gun &&
-        d < nearest &&
-        clear(p, item, m.blocks) &&
-        (s.gateOpen || clear(p, item, [m.gate]))
-      ) {
+        item.kind !== 'gun' ||
+        !item.gun ||
+        Math.abs(p.x - item.x) >= nearest ||
+        Math.abs(p.y - item.y) >= nearest
+      )
+        continue;
+      const d = distance(p, item);
+      if (d < nearest && clear(p, item, m.blocks) && (s.gateOpen || clear(p, item, [m.gate]))) {
         closest = item;
         nearest = d;
       }

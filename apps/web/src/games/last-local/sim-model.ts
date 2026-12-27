@@ -119,12 +119,12 @@ export function held(s: SimState): Slot {
   const p = s.player;
   return p.sidearm || !p.primary ? p.backup : p.primary;
 }
-export function hurt(s: SimState, damage: number, p = s.player) {
+export function hurt(s: SimState, damage: number, p = s.player, source?: Point) {
   if (p.invulnerable > 0 || p.hp <= 0) return;
   p.hp = Math.max(0, p.hp - damage);
   p.hit = 0.21;
   p.invulnerable = 0.68;
-  cue(s, 'hurt', p, '−' + damage, '#ff654a');
+  cue(s, 'hurt', p, '−' + damage, '#ff654a', source);
 }
 export function perk(s: SimState, kind: State['map']['perkKind']) {
   return s.player.perk && s.map.perkKind === kind;

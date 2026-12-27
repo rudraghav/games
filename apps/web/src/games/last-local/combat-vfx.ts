@@ -1,7 +1,7 @@
 import { recoil } from './combat-motion';
 import { crossing, clamp } from './sim-geometry';
 import { held, type Bullet, type SimState } from './sim-model';
-import type { Cue, Point } from './types';
+import type { Cue, Gun, Point } from './types';
 import type { View } from './world';
 
 type Canvas = CanvasRenderingContext2D;
@@ -22,6 +22,36 @@ export function sightLine(s: SimState, from: Point, angle: number, range: number
   if (dy) t = Math.min(t, ((dy > 0 ? 30 - pad : pad) - from.y) / dy);
   for (const wall of s.nav.walls) t = Math.min(t, Math.abs(crossing(from, dx, dy, wall, pad)));
   return { x: from.x + dx * t, y: from.y + dy * t };
+}
+
+// First contact along the unassisted centre ray. Test the hull the simulation
+// uses for a direct shot, stopping at cover. This never changes the aim vector,
+// predicts a moving target, or selects a target for the player.
+export function firstContact(s: SimState, end: Point) {
+  const p = s.player;
+  const dx = end.x - p.x,
+    dy = end.y - p.y;
+  let nearest = Math.sqrt(dx * dx + dy * dy);
+  if (nearest <= 0) return;
+  const ux = dx / nearest,
+    uy = dy / nearest;
+  let target: SimState['enemies'][number] | undefined;
+  for (const e of s.enemies) {
+    if (e.hp <= 0) continue;
+    const x = e.x - p.x,
+      y = e.y - p.y;
+    const r = e.radius + 0.07;
+    const ahead = x * ux + y * uy;
+    if (ahead <= 0 || ahead - r >= nearest) continue;
+    const cross = x * uy - y * ux;
+    if (cross < -r || cross > r) continue;
+    const entry = ahead - Math.sqrt(Math.max(0, r * r - cross * cross));
+    if (entry < nearest) {
+      target = e;
+      nearest = entry;
+    }
+  }
+  return target;
 }
 
 function stroke(c: Canvas, color: string, width: number) {
@@ -159,10 +189,9 @@ function round(c: Canvas, v: View, b: Bullet, still: boolean, s: SimState) {
   }
   const fan = family === 'Shotgun' || family === 'Scatter';
   const rail = family === 'Rail' || family === 'Marksman';
-  const heavy = family === 'Revolver' || family === 'LMG';
+  const short = family === 'SMG';
   const scale =
-    Math.min(v.scale, 60) *
-    (still || fan ? 0.011 : rail ? 0.028 : family === 'SMG' ? 0.016 : 0.022);
+    Math.min(v.scale, 60) * (still || fan ? 0.011 : rail ? 0.032 : short ? 0.014 : 0.022);
   const dx = -b.vx * scale,
     dy = -b.vy * scale * v.squash;
   if (family === 'Arc') return bolt(c, x, y, dx, dy, color);
@@ -206,10 +235,84 @@ function round(c: Canvas, v: View, b: Bullet, still: boolean, s: SimState) {
     c.fillStyle = '#d8fcff';
     c.fill();
   } else {
-    stroke(c, color, fan ? 2.6 : heavy || rail ? 4.9 : 3.6);
-    if (fan) disc(c, x, y, 1.5, ivory);
-    else stroke(c, ivory, rail ? 2.15 : 1.45);
+    if (fan) {
+      stroke(c, color, 2.6);
+      disc(c, x, y, 1.5, ivory);
+      return;
+    }
+    // Shape each tracer around the projected velocity so a deflection also
+    // turns its jacket. Keep the high-rate SMG to two simple strokes.
+    if (short) {
+      stroke(c, ink, 4.6);
+      stroke(c, color, 2.2);
+      return;
+    }
+    const heavy = family === 'Revolver' || family === 'LMG';
+    const half = heavy ? 2.75 : rail ? 2.15 : 1.8;
+    const width = half / Math.max(1, Math.sqrt(dx * dx + dy * dy));
+    const nx = -dy * width,
+      ny = dx * width;
+    // Tapered tails and a bright leading edge give a heading even on pause.
+    c.lineTo(x + nx, y + ny);
+    c.lineTo(x - nx, y - ny);
+    c.lineTo(x + dx, y + dy);
+    c.fillStyle = color;
+    c.fill();
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(
+      x + dx * (rail ? 0.75 : heavy ? 0.23 : 0.48),
+      y + dy * (rail ? 0.75 : heavy ? 0.23 : 0.48),
+    );
+    stroke(c, ivory, heavy ? 2.65 : 1.5);
+    if (family === 'Rail') {
+      // Parallel induction marks framing the slug.
+      c.beginPath();
+      for (let side = -1; side <= 1; side += 2) {
+        const ax = x + nx * 2.2 * side,
+          ay = y + ny * 2.2 * side;
+        c.moveTo(ax + dx * 0.16, ay + dy * 0.16);
+        c.lineTo(ax + dx * 0.5, ay + dy * 0.5);
+      }
+      stroke(c, color, 1.35);
+    } else if (family === 'Revolver') {
+      disc(c, x, y, 3.7, color);
+      disc(c, x, y, 2.1, ivory);
+    }
   }
+}
+
+// Contact signatures are anchored to the actual impact normal. Keep the
+// cluster small so sustained fire never hides adjacent enemies or drops.
+function energyHit(c: Canvas, family: string | undefined, color: string, age: number, u: number) {
+  const r = (0.1 + 0.34 * (1 - (1 - age) ** 2)) * u;
+  if (family === 'Ray' || family === 'Laser') {
+    // A ray pops like a bubble, a laser cuts a thin plane through the surface.
+    const width = family === 'Ray' ? 0.76 : 0.21;
+    c.beginPath();
+    c.ellipse(0, 0, r * width, r, 0, 0.3, Math.PI - 0.3);
+    c.moveTo(-r * width * Math.cos(0.3), -r * Math.sin(0.3));
+    c.ellipse(0, 0, r * width, r, 0, Math.PI + 0.3, tau - 0.3);
+    stroke(c, color, 2.6 - age);
+    stroke(c, ivory, 0.9);
+  } else if (family === 'Arc') {
+    bolt(c, -0.21 * r, -r, 0.42 * r, 2 * r, color);
+  } else if (family === 'Frost') {
+    c.beginPath();
+    for (let i = -1; i < 2; i++) {
+      const tip = i ? r * 0.82 : r * 1.32,
+        base = age * tip;
+      const y = i * r;
+      c.moveTo(base, y * 0.45 - 2.1);
+      c.lineTo(tip, y);
+      c.lineTo(base, y * 0.45 + 2.1);
+      c.closePath();
+    }
+    c.fillStyle = color;
+    c.fill();
+    stroke(c, '#d8fcff', 1);
+  } else return false;
+  return true;
 }
 
 function impact(c: Canvas, v: View, f: Timed, age: number, still: boolean) {
@@ -250,8 +353,13 @@ function impact(c: Canvas, v: View, f: Timed, age: number, still: boolean) {
     c.translate(x, y);
     c.scale(1, v.squash);
     c.rotate(heading);
+    if (energyHit(c, f.family, color, age, u)) {
+      if (age < 0.5) disc(c, 0, 0, 3 * (1 - age), ivory);
+      c.restore();
+      return;
+    }
     c.beginPath();
-    for (const side of [-1, 1]) {
+    for (let side = -1; side <= 1; side += 2) {
       c.moveTo(0.37 * length, side * length * 0.43);
       c.lineTo(0.54 * length + (1 - age) * reach * 0.18, side * (length * 0.68 + 2));
       c.moveTo(-length * 0.68, side * length * 0.33);
@@ -266,7 +374,7 @@ function impact(c: Canvas, v: View, f: Timed, age: number, still: boolean) {
   if (kill && !f.fallen) {
     // A split mask briefly marks the defeat without covering the dropped item.
     const size = clamp(0.3 * u, 8, 14) * (still ? 1 : 1 - age * 0.48);
-    for (const side of [-1, 1]) {
+    for (let side = -1; side <= 1; side += 2) {
       const d = side * size;
       const x0 = x + (still ? 0.1 : age * 1.3) * d;
       const y0 = y + (still ? 0 : age * (age - 0.5) * u);
@@ -303,7 +411,15 @@ function impact(c: Canvas, v: View, f: Timed, age: number, still: boolean) {
   stroke(c, color, f.fallen ? 1.65 : kill ? 2.8 : f.to ? 2.15 : 1.4);
 }
 
-function reticle(c: Canvas, x: number, y: number, hit: boolean, kill: boolean, kick = 0) {
+function reticle(
+  c: Canvas,
+  x: number,
+  y: number,
+  hit: boolean,
+  kill: boolean,
+  kick: number,
+  gun: Gun,
+) {
   const r = (kill ? 13 : 10) + kick,
     gap = 4 + kick;
   const color = kill ? gold : ivory;
@@ -311,11 +427,25 @@ function reticle(c: Canvas, x: number, y: number, hit: boolean, kill: boolean, k
   c.translate(x, y);
   if (hit) c.rotate(Math.PI / 4);
   c.beginPath();
-  for (const sign of [-1, 1]) {
+  for (let sign = -1; sign <= 1; sign += 2) {
+    if (!hit && (gun.family === 'Shotgun' || gun.family === 'Scatter')) {
+      // Wide bores have an open cup. The gap still expands with recoil.
+      const angle = sign < 0 ? Math.PI : 0;
+      const radius = r + Math.min(5, gun.spread * 6);
+      c.moveTo(sign * radius * Math.cos(0.64), -sign * radius * Math.sin(0.64));
+      c.arc(0, 0, radius, angle - 0.64, angle + 0.64);
+      continue;
+    }
     c.moveTo(gap * sign, 0);
     c.lineTo(r * sign, 0);
     c.moveTo(0, gap * sign);
     c.lineTo(0, r * sign);
+    if (kill) {
+      c.moveTo(r * sign, -2.1);
+      c.lineTo(r * sign, 2.1);
+      c.moveTo(-2.1, r * sign);
+      c.lineTo(2.1, r * sign);
+    }
   }
   stroke(c, ink, 4.3);
   stroke(c, color, hit ? 2.6 : 1.55);
@@ -329,11 +459,11 @@ export function combatVfx(c: Canvas) {
   let shotAt = -Infinity,
     hitAt = -Infinity,
     killAt = -Infinity;
-  let dash: Point | undefined;
+  let dash: Point | undefined, lastHit: Point | undefined;
   return {
     clear() {
       queue.length = 0;
-      dash = undefined;
+      dash = lastHit = undefined;
       shotAt = hitAt = killAt = -Infinity;
     },
     add(f: Cue, at: number) {
@@ -349,7 +479,10 @@ export function combatVfx(c: Canvas) {
       if (f.type === 'hit') {
         // Only enemy contacts have a target. A round stopping at a wall still
         // sparks but must never award a hit marker.
-        if (f.to) hitAt = at;
+        if (f.to) {
+          hitAt = at;
+          lastHit = f.to;
+        }
         const prev = queue[queue.length - 1];
         if (
           prev?.type === 'hit' &&
@@ -359,7 +492,8 @@ export function combatVfx(c: Canvas) {
         )
           return;
       }
-      if (f.type === 'kill' && at === hitAt) killAt = at;
+      // A burn or a second pellet can kill a different target in the same tick.
+      if (f.type === 'kill' && at === hitAt && lastHit?.x === f.x && lastHit.y === f.y) killAt = at;
       if (queue.length === 72) queue.shift();
       queue.push({ ...f, at, life: f.type === 'hit' ? 0.14 : f.type === 'link' ? 0.18 : 0.32 });
     },
@@ -377,20 +511,46 @@ export function combatVfx(c: Canvas) {
         stroke(c, '#acfffc9e', 2.1);
       }
 
-      const end = v.project(sightLine(s, p, p.angle, held(s).gun.range), height);
+      const gun = held(s).gun;
+      const sight = sightLine(s, p, p.angle, gun.range);
+      const target = p.hp > 0 && !p.reload ? firstContact(s, sight) : undefined;
+      const end = v.project(sight, height);
       const dx = end.x - here.x,
         dy = end.y - here.y;
       const distance = Math.hypot(dx, dy);
       const start = Math.min(1, v.scale / (distance || 1));
-      if (p.hp > 0 && start < 1) {
+      // Keep the target brackets on the silhouette, even when the centre
+      // ray grazes an edge. The dotted guide itself stays on the bore axis.
+      const mark = target ? v.project(target, height) : undefined;
+      const radius = target ? clamp(target.radius * v.scale * 1.14, 9, 54) : 0;
+      const stop =
+        mark && distance > 0
+          ? clamp(
+              (((mark.x - here.x) * dx + (mark.y - here.y) * dy) / distance - radius) / distance,
+              0,
+              1,
+            )
+          : 1;
+      if (p.hp > 0 && start < stop) {
         c.beginPath();
         c.moveTo(here.x + dx * start, here.y + dy * start);
-        c.lineTo(end.x, end.y);
+        c.lineTo(here.x + dx * stop, here.y + dy * stop);
         c.setLineDash([2, 7]);
-        stroke(c, p.reload ? '#ffcf7f80' : '#f5fbff83', 1.4);
+        stroke(c, p.reload ? '#ffcf7f80' : mark ? '#ffda859c' : '#f5fbff83', 1.4);
         c.setLineDash([]);
       }
-      if (p.hp > 0) {
+      if (mark) {
+        c.beginPath();
+        for (let side = -1; side <= 1; side += 2) {
+          const x = mark.x + radius * side;
+          c.moveTo(x - side * 2.8, mark.y - 6);
+          c.lineTo(x, mark.y - 4);
+          c.lineTo(x, mark.y + 4);
+          c.lineTo(x - side * 2.8, mark.y + 6);
+        }
+        stroke(c, ink, 3.5);
+        stroke(c, gold, 1.55);
+      } else if (p.hp > 0) {
         disc(c, end.x, end.y, 3.5, ink);
         disc(c, end.x, end.y, 2.1, gold);
       }
@@ -409,15 +569,26 @@ export function combatVfx(c: Canvas) {
         c.restore();
         return;
       }
-      const kill = s.time - killAt < 0.16,
+      const kill = killAt === hitAt && s.time - killAt < 0.16,
         hit = kill || s.time - hitAt < 0.11;
-      const gun = held(s).gun;
       const kick =
         4 * recoil(gun, s.time - shotAt, still || (!!p.lastShotGun && gun.id !== p.lastShotGun));
-      if (cursor) reticle(c, cursor.x, cursor.y, hit, kill, kick);
-      else if (hit || kick > 0) {
+      if (cursor) reticle(c, cursor.x, cursor.y, hit, kill, kick, gun);
+      else if (hit && lastHit) {
+        // On touch, keep confirmations on the hit even if aim has turned.
+        // Off-screen hits use a short cue along the same bearing.
+        const point = v.project(lastHit, height);
+        if (point.x < 14 || point.x > v.width - 14 || point.y < 14 || point.y > v.height - 14) {
+          const bx = point.x - here.x,
+            by = point.y - here.y;
+          const t = Math.min(1, (2.5 * v.scale) / (Math.hypot(bx, by) || 1));
+          point.x = clamp(here.x + t * bx, 14, v.width - 14);
+          point.y = clamp(here.y + t * by, 14, v.height - 14);
+        }
+        reticle(c, point.x, point.y, true, kill, 0, gun);
+      } else if (kick > 0 && !mark) {
         const t = Math.min(1, (3.25 * v.scale) / (distance || 1));
-        reticle(c, here.x + t * dx, here.y + t * dy, hit, kill, kick);
+        reticle(c, here.x + t * dx, here.y + t * dy, false, false, kick, gun);
       }
       c.restore();
     },

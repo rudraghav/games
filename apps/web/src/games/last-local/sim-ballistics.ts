@@ -341,7 +341,9 @@ function travel(s: SimState, b: Bullet, dt: number) {
     if (b.hostile) {
       const k = contact(b, dx, dy, s.player);
       if (k <= 1 && k < t) {
-        hurt(s, b.damage);
+        // Look back along the incoming path, even if the projectile spawned
+        // inside the player's radius. Only a confirmed hit sends a bearing.
+        hurt(s, b.damage, s.player, { x: b.x - b.vx, y: b.y - b.vy });
         return false;
       }
     } else {

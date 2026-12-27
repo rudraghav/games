@@ -340,6 +340,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     <div class="ll-keys-help">
     <p>Aim with the mouse. Hold left click or Space to keep firing. Release to stop.</p>
     <dl><dt>Move</dt><dd>WASD or arrow keys</dd><dt>Dodge</dt><dd>Shift or right click</dd><dt>Pickup / use</dt><dd>E</dd><dt>Swap</dt><dd>Q</dd><dt>Reload</dt><dd>R</dd>${a === grass ? '' : '<dt>Local power</dt><dd>F</dd>'}<dt>Pause</dt><dd>Esc or P</dd></dl></div>
+    <p>Brackets mark the first enemy in your sights. A red arc shows where a hit came from. Amber marks below you mean your magazine is almost empty.</p>
     <h3>${prefs.arcade ? 'Arcade 2D' : 'Modern 3D'} · ${pace()}</h3>
     ${a.overhead ? '<p><b>Round 1</b> · Green crawlers lunge in short bursts. <b>Round 2</b> · Sidestep a sprinter’s dashed line and watch your flanks. <b>Round 3</b> · Circle behind blue plates or use piercing rounds.</p>' : ''}
     ${

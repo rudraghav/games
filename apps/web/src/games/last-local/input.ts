@@ -58,7 +58,9 @@ export function controls(
       stick.y = e.clientY - stick.dy;
     }
     if (stick === right) {
-      const held = Math.hypot(stick.dx, stick.dy) > 13 * stickScale(options);
+      // Keep small corrections around the trigger point from continually
+      // starting a new burst. A lift or return to centre still stops it.
+      const held = Math.hypot(stick.dx, stick.dy) > (stickHeld ? 9 : 13) * stickScale(options);
       if (held && (!stickHeld || flick)) flick = { x: stick.dx, y: stick.dy };
       stickHeld = held;
     }

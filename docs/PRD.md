@@ -41,6 +41,12 @@ into a live radar shared in that zone. Private parties retain existing
 microphone permissions and circle visibility. No profile scores, XP, room
 creation or leaderboard entries depend on the client simulation.
 
+V20 makes damage direction, the first target in the line of fire and the
+last rounds in the magazine readable during a crowd fight. The touch trigger
+stays engaged through small thumb movements. Only optional auto fire leads a
+moving target. Keep visual feedback separate from hit resolution and scoring.
+Preserve camera coverage and the full HUD resolution during adaptive scaling.
+
 ## House parties
 
 A linked host with lounge access can open a private space for an unlisted

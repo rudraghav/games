@@ -14,12 +14,20 @@ export function surfaceRatio(w: number, h: number, dpr: number, quality = 0) {
 export function frameBudget() {
   let n = 0,
     late = 0,
+    severe = 0,
     clean = 0;
   return {
     reset() {
-      n = late = clean = 0;
+      n = late = severe = clean = 0;
     },
     sample(ms: number) {
+      // At 20 fps the full 120-frame window takes six seconds. React
+      // earlier to sustained stalls, with no penalty for a single hitch.
+      severe = ms >= 48 && ms < 160 ? severe + 1 : 0;
+      if (severe >= 16) {
+        n = late = severe = clean = 0;
+        return -1;
+      }
       if (ms > 25) late++;
       if (++n < 120) return 0;
       n = 0;
@@ -34,6 +42,46 @@ export function frameBudget() {
       return 0;
     },
   };
+}
+
+// Keep a stable set of display objects as ranks thin and refill. Each
+// destination can change roles (or become a boss) between adjacent frames.
+// Copy optional fields even when missing so an old shield never survives.
+type Figure = Mob & { pattern?: string; turn?: number; enraged?: boolean };
+function copyMob(src: Figure, dst: Figure) {
+  dst.x = src.x;
+  dst.y = src.y;
+  dst.vx = src.vx;
+  dst.vy = src.vy;
+  dst.id = src.id;
+  dst.kind = src.kind;
+  dst.angle = src.angle;
+  dst.radius = src.radius;
+  dst.hp = src.hp;
+  dst.maxHp = src.maxHp;
+  dst.hit = src.hit;
+  dst.frozen = src.frozen;
+  dst.burn = src.burn;
+  dst.burnDps = src.burnDps;
+  dst.windup = src.windup;
+  dst.special = src.special;
+  dst.speed = src.speed;
+  dst.charge = src.charge;
+  dst.impulseX = src.impulseX;
+  dst.impulseY = src.impulseY;
+  dst.strain = src.strain;
+  dst.plate = src.plate;
+  dst.elite = src.elite;
+  dst.champion = src.champion;
+  dst.secondSalvo = src.secondSalvo;
+  dst.impactAngle = src.impactAngle;
+  dst.wing = src.wing;
+  dst.flank = src.flank;
+  dst.mark = src.mark;
+  dst.ralliedUntil = src.ralliedUntil;
+  dst.pattern = src.pattern;
+  dst.turn = src.turn;
+  dst.enraged = src.enraged;
 }
 
 // The simulation runs at 60 Hz. Use only the fractional time remaining on
@@ -61,7 +109,15 @@ export function motionView() {
     copy.time += dt + visualLead;
     copy.player = player = pose(s.player, player);
     copy.partner = s.partner ? (partner = pose(s.partner, partner)) : undefined;
-    for (let i = 0; i < s.enemies.length; i++) mobs[i] = pose(s.enemies[i], mobs[i] ?? ({} as Mob));
+    for (let i = 0; i < s.enemies.length; i++) {
+      const src = s.enemies[i];
+      const dst = mobs[i] ?? (mobs[i] = {} as Mob);
+      copyMob(src, dst);
+      if (dst.hp > 0 && (dst.vx || dst.vy)) {
+        const q = Math.min(dt, 0.106 / Math.max(1, Math.abs(dst.vx), Math.abs(dst.vy)));
+        move(dst, dst.vx * q, dst.vy * q, s.nav.walls);
+      }
+    }
     mobs.length = s.enemies.length;
     copy.enemies = mobs;
     // Keep tracers moving on 90/120 Hz screens too. Stop the visual tip at

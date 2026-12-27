@@ -1,6 +1,7 @@
 import { autoTarget, stickGeometry, vibration, type TouchOptions } from './touch-controls';
 import { frameBudget, motionView } from './presentation';
 import type { DuoSession } from './duo-client';
+import { runningLow } from './combat-feedback';
 import { reloadMeter } from './sim-ballistics';
 import { pressBuffer, pressWindow } from './input-buffer';
 import { advanceBoard, startBoard, boardRows } from './board';
@@ -126,26 +127,42 @@ export function playfield(
   const show = (node: HTMLElement, t: string) => {
     if (node.textContent !== t) node.textContent = t;
   };
+  let look: Treatment,
+    bossTint = '',
+    lastHealth = -1,
+    lastBoss = -1;
+  const visible = (node: HTMLElement, wanted: boolean) => {
+    if (node.hidden === wanted) node.hidden = !wanted;
+  };
   function hud() {
     const touch = controller.onTouch(coarse.matches);
     const p = s.player,
       g = held(s);
     show(hp, String(Math.ceil(p.hp)));
     const foe = s.enemies.find((e) => e.kind === 'boss');
-    boss.hidden = !foe;
+    visible(boss, !!foe);
     if (foe) {
       const data = bossFor(s.map);
       const twin = s.siege && s.enemies.find((e) => e.kind === 'boss' && e !== foe);
       show(bossName, data.name + (twin ? ' ×2' : ' · ' + (bossPhase(foe) === 1 ? 'I' : 'II')));
-      bossMeter.style.width =
-        (100 * (foe.hp + (twin ? twin.hp : 0))) / (foe.maxHp + (twin ? twin.maxHp : 0)) + '%';
-      bossMeter.style.backgroundColor = data.color;
+      const ratio = (foe.hp + (twin ? twin.hp : 0)) / (foe.maxHp + (twin ? twin.maxHp : 0));
+      if (ratio !== lastBoss) {
+        bossMeter.style.width = ratio * 100 + '%';
+        lastBoss = ratio;
+      }
+      if (bossTint !== data.color) bossMeter.style.backgroundColor = bossTint = data.color;
     }
-    streak.hidden =
-      (s.map.id === 'field' && s.run.streak === s.kills) ||
-      s.run.streak < 3 ||
-      s.time - s.run.lastKillAt > 2;
-    if (!streak.hidden) show(streak, s.run.streak + ' streak');
+    const remaining = 2 - (s.time - s.run.lastKillAt);
+    visible(
+      streak,
+      !(s.map.id === 'field' && s.run.streak === s.kills) && s.run.streak >= 3 && remaining >= 0,
+    );
+    if (!streak.hidden) {
+      show(streak, s.run.streak + ' streak');
+      const fraction = String(Math.ceil(remaining * 25) / 50);
+      if (streak.style.getPropertyValue('--chain') !== fraction)
+        streak.style.setProperty('--chain', fraction);
+    }
     if (!special.hidden) {
       const n = charge(s),
         max = cost(s.swarm),
@@ -173,8 +190,12 @@ export function playfield(
     const chargeBar = Math.floor(100 * (1 - cooldown / p.dashPeriod)) + '%';
     if (dash.style.getPropertyValue('--ready') !== chargeBar)
       dash.style.setProperty('--ready', chargeBar);
-    const lifeBar = (p.hp / p.maxHp) * 100 + '%';
-    if (health.style.width !== lifeBar) health.style.width = lifeBar;
+    const life = p.hp / p.maxHp;
+    if (lastHealth !== life) {
+      health.style.width = life * 100 + '%';
+      health.toggleAttribute('data-critical', life <= 0.25);
+      lastHealth = life;
+    }
     show(cash, String(p.scrap));
     show(
       perk,
@@ -236,6 +257,9 @@ export function playfield(
     const lowAmmo = g === p.primary && g.reserve === 0 && g.ammo <= Math.ceil(g.gun.mag * 0.35);
     if (reloadButton.hasAttribute('data-low') !== lowAmmo)
       reloadButton.toggleAttribute('data-low', lowAmmo);
+    const almostEmpty = !meter && runningLow(g);
+    if (reloadButton.hasAttribute('data-short') !== almostEmpty)
+      reloadButton.toggleAttribute('data-short', almostEmpty);
     const quick = !!meter?.ready;
     if (reloadButton.hasAttribute('data-quick') !== quick)
       reloadButton.toggleAttribute('data-quick', quick);
@@ -268,14 +292,14 @@ export function playfield(
               : mate.hp <= 0
                 ? 'Teammate down · Stay close for 1.5s'
                 : '';
-    notice.hidden = !noticeText;
+    visible(notice, !!noticeText);
     show(notice, noticeText);
     const offer = p.hp > 0 && !peerPaused ? action(s) : undefined;
-    use.hidden = !offer;
+    visible(use, !!offer);
     if (offer) {
       const item = offer.item;
       const saved = item && s.gunBag[item.id];
-      const offerId = offer.kind + offer.text + offer.price + String(touch);
+      const offerId = offer.kind + offer.text + offer.price + String(touch) + (item?.id ?? '');
       if (offerKey !== offerId) {
         offerKey = offerId;
         const key = touch ? '' : '<kbd>E</kbd>';
@@ -385,7 +409,7 @@ export function playfield(
       view,
       visible,
       controller,
-      grade(s.map.id, prefs.style),
+      look,
       prefs.still,
       stains,
       arcade,
@@ -508,7 +532,7 @@ export function playfield(
           suspend();
           create(true);
           root.dataset.renderer = 'canvas';
-          world?.setup(s.map, grade(s.map.id, prefs.style));
+          world?.setup(s.map, look);
           draw();
         });
         return;
@@ -594,7 +618,8 @@ export function playfield(
       special.title = powerFor(a).hint;
     }
     root.dataset.pace = s.siege ? 'siege' : s.swarm ? 'swarm' : 'classic';
-    root.dataset.look = grade(a.id, prefs.style);
+    look = grade(a.id, prefs.style);
+    root.dataset.look = look;
     fx.clear();
     budget.reset();
     gunKey = '';
@@ -602,13 +627,13 @@ export function playfield(
       !prefs.arcade && (prefs.light || typeof window.WebGL2RenderingContext === 'undefined');
     if (!world || simple !== low || arcade !== prefs.arcade) create(low, prefs.arcade);
     try {
-      world!.setup(a, grade(a.id, prefs.style));
+      world!.setup(a, look);
       draw();
     } catch (error) {
       if (simple) throw error;
       console.warn('Using light graphics', error);
       create(true);
-      world!.setup(a, grade(a.id, prefs.style));
+      world!.setup(a, look);
       draw();
     }
     root.dataset.renderer = arcade ? 'arcade' : simple ? 'canvas' : 'webgl';

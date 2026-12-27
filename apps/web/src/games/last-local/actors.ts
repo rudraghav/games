@@ -431,6 +431,29 @@ class Cast extends Rig {
     }
     this.part('plate', pearl, head, 0.091, 0.262, -0.155, 0.054, 0.037, 0.153, 0.36);
 
+    // High-visibility crown stripes and a lit comms pack carry the same
+    // amber silhouette as the overhead operator when seen from behind.
+    for (const side of sides) {
+      this.part('plate', ink, head, 0.076 * side, 0.309, 0.012, 0.077, 0.036, 0.254, -0.15);
+      this.part('light', yolk, head, 0.076 * side, 0.329, 0.012, 0.043, 0.013, 0.219, -0.15);
+    }
+    this.part('plate', ink, body, -0.332, 0.452, -0.035, 0.154, 0.161, 0.305, 0.08, -0.28);
+    this.part(
+      'light',
+      slot.primed ? 0x68ffdf : pearl,
+      body,
+      -0.346,
+      0.546,
+      -0.035,
+      0.112,
+      0.028,
+      0.115,
+      0.08,
+      -0.28,
+    );
+    this.part('shaft', ink, body, -0.324, 0.593, -0.148, 0.038, 0.28, 0.038, -0.29);
+    this.part('light', 0xff8545, body, -0.324, 0.733, -0.191, 0.055, 0.056, 0.055);
+
     const handZ = (pistol ? 0.54 : 0.36) - kick * 0.094 - reload * 0.074;
     const gun = this.frame(
       this.tool,
@@ -984,15 +1007,14 @@ export function createActors(
     // Only pose visible enemies. Include tilted headroom and the widest
     // boss appendage, so nothing pops at an edge during a charge.
     const dense = reducedDetail || enemies.length > 65;
+    const halfWidth = view ? view.width / (2 * view.scale) : Infinity;
+    const halfHeight = view ? view.height / (2 * view.scale) : Infinity;
     for (const enemy of enemies) {
       if (view) {
-        const p = view.project(enemy);
-        const margin = (enemy.kind === 'boss' ? 4.5 : 2.35) * view.scale;
+        const margin = enemy.kind === 'boss' ? 4.5 : 2.35;
         if (
-          p.x < -margin ||
-          p.x > view.width + margin ||
-          p.y < -margin ||
-          p.y > view.height + margin
+          Math.abs(enemy.x - view.x) > halfWidth + margin ||
+          Math.abs(enemy.y - view.y) * view.squash > halfHeight + margin
         )
           continue;
       }

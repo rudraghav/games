@@ -9,10 +9,43 @@ export const inside = (p: Point, r: Rect, margin = 0) =>
 // alley. Weapon hit boxes use the separate, larger visible radius of its torso.
 const FOOT = 0.42;
 const EPS = 1e-6;
+
+// Map walls are static between buildNav calls. For routine moves and
+// separation, each cell lists every wall the swept footprint can touch.
+// Preserve wall order and use the full list for long dashes or knockback.
+const MAX_STEP = 0.25;
+const empty: Rect[] = [];
+const nearby = new WeakMap<Rect[], { count: number; cells: Rect[][] }>();
+function indexWalls(walls: Rect[]) {
+  if (walls.length < 4) return;
+  const cells: Rect[][] = [];
+  for (const w of walls) {
+    const dx = w.w / 2 + FOOT + MAX_STEP + EPS,
+      dy = w.h / 2 + FOOT + MAX_STEP + EPS;
+    for (let y = Math.max(0, Math.floor(w.y - dy)); y <= w.y + dy && y < 30; y++)
+      for (let x = Math.max(0, Math.floor(w.x - dx)); x <= w.x + dx && x < 40; x++)
+        (cells[y * 40 + x] ??= []).push(w);
+  }
+  nearby.set(walls, { count: walls.length, cells });
+}
+
 export function move(p: Point, dx: number, dy: number, walls: Rect[]) {
   // Axis sliding, resolving even very thin barricades by testing the leading edge.
   const ox = p.x,
     oy = p.y;
+  if (
+    walls.length &&
+    Math.abs(dx) <= MAX_STEP &&
+    Math.abs(dy) <= MAX_STEP &&
+    ox >= FOOT &&
+    ox <= 40 - FOOT &&
+    oy >= FOOT &&
+    oy <= 30 - FOOT
+  ) {
+    const index = nearby.get(walls);
+    if (index && index.count === walls.length)
+      walls = index.cells[Math.floor(oy) * 40 + Math.floor(ox)] ?? empty;
+  }
   p.x = clamp(ox + dx, FOOT, 40 - FOOT);
   for (const w of walls) {
     if (Math.abs(oy - w.y) >= w.h / 2 + FOOT - EPS) continue;
@@ -80,6 +113,7 @@ export type Navigation = { walls: Rect[]; corners: Corner[]; target: Point };
 // For the small hand-built courses a visibility graph fits on a few dozen corners.
 // Build one at start and once when the paid shortcut opens. The horde shares it.
 export function buildNav(walls: Rect[]): Navigation {
+  indexWalls(walls);
   const corners: Corner[] = [];
   for (const w of walls)
     for (const sx of [-1, 1])

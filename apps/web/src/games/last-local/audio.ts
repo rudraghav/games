@@ -511,11 +511,13 @@ export function soundBank(initialArcade = false) {
     mix ??= mixer(encode, arcade, blood);
     // The fixed camera keeps +X on screen right regardless of weapon facing.
     let pan = 0;
+    const incoming = cue.type === 'hurt' && cue.to;
     const contact =
       cue.type === 'kill' || cue.type === 'hit' || cue.type === 'blast' || cue.type === 'link';
     if (
       listener &&
       (cue.signal ||
+        incoming ||
         contact ||
         (cue.type === 'shot' &&
           cue.owner !== undefined &&
@@ -524,8 +526,12 @@ export function soundBank(initialArcade = false) {
       cue.signal !== 'quick' &&
       typeof ctx.createStereoPanner === 'function'
     ) {
-      const dx = cue.x - listener.x;
-      pan = ((contact ? 0.51 : 0.82) * dx) / Math.hypot(dx, cue.y - listener.y, 2);
+      const source = incoming || cue;
+      const dx = source.x - listener.x;
+      // Nearby bites need a smaller dead zone than distant attack tells.
+      pan =
+        ((contact ? 0.51 : incoming ? 0.62 : 0.82) * dx) /
+        Math.hypot(dx, source.y - listener.y, incoming ? 0.45 : 2);
     }
     const clip = mix(ctx.currentTime, active.size, cue, gun, upgraded, map ?? arena, pan);
     if (!clip) return;

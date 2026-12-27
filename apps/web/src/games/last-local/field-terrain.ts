@@ -22,61 +22,63 @@ function brush() {
 function pasture(p: Pixels, map: Arena, look: Treatment) {
   const pick = brush();
   p.box(0, 0, p.w, p.h, map.floor);
-  // Interlocking patches, with ragged edges and a few dry islands of loam.
-  const shades = ['#193d373e', '#2f443043', '#9c985a35', '#73935444', '#a4845536'];
-  for (let i = 0; i < 500; i++) {
-    const x = pick(p.w),
-      y = pick(p.h),
-      w = 9 + pick(53),
-      h = 5 + pick(22);
-    const dry = i % 14 === 0,
-      color = dry ? '#87654272' : shades[pick(shades.length)];
-    for (let j = 0; j < 11; j++) {
-      const u = x + pick(w) - w / 2,
-        v = y + pick(h) - h / 2;
-      const r = 1 + pick(w / 3);
-      const depth = 1 + pick(Math.min(h / 3, r));
-      for (let row = -depth; row <= depth; row++) {
-        const spread = r * (1 - Math.abs(row) / (depth + 1));
-        const start = u - spread - pick(4);
-        p.box(start, v + row, u + spread + pick(4) - start, 1, j < 6 ? color : '#d0ba7615');
-      }
-      if (dry && j % 3 === 0) {
-        p.box(u, v, 3, 1, '#302d2190');
-        p.box(u, v - 1, 2, 1, '#baa57682');
-      }
-    }
-  }
-  // Short blades share a prevailing wind direction. Leave enough bare
-  // grass that a dropped magazine remains obvious in the middle of a pack.
-  for (let i = 0; i < 14500; i++) {
-    const x = pick(p.w),
-      y = pick(p.h);
-    p.box(x, y, pick(3) + 1, 1, pick(2) ? '#b7bc763b' : '#152e2943');
-    if (i % 4 === 0) p.dot(x + 2, y - 1, '#a6b56c48');
-  }
-  for (let i = 0; i < 510; i++) {
-    const x = pick(p.w),
-      y = pick(p.h);
-    const sunlit = pick(3) ? '#839959' : '#a7995b';
-    for (let j = 0; j < 1 + (i % 4); j++) {
-      const u = x + pick(21),
-        v = y + pick(10),
-        h = 2 + pick(3);
-      p.oval(u, v + 1, 4, 1, '#172f2880');
-      p.box(u - 2, v - 1, 5, 2, '#374e31');
-      p.line(u - 2, v, u - 3, v - 2, '#657d42');
-      p.line(u, v, u + 1, v - h, '#72884a');
-      p.line(u + 1, v, u + 3, v - 2, map.trim);
-      p.dot(u + 1, v - h, sunlit);
-      p.dot(u + 3, v - 2, sunlit);
-      if (i % 13 === 0) p.box(u + 1, v - h, 2, 1, i % 2 ? '#cdc899' : '#c59c67');
-    }
-  }
-  // High-resolution bent stems, dry awns and long washes of shade. Bake
-  // once at field coordinates so panning cannot make fine grass shimmer.
+  // Broken colour in long, wind-combed patches. Feather the edges with
+  // small overlapping lobes rather than painting one scanline at a time.
   const c = p.c;
   c.save();
+  const shades = ['#13343549', '#243d2848', '#9a97553c', '#809a543f', '#a6834e39'];
+  for (let i = 0; i < 610; i++) {
+    const x = pick(p.w),
+      y = pick(p.h),
+      r = 6 + pick(27);
+    const slope = -0.38 + 0.32 * Math.sin(y * 0.032 + x * 0.01);
+    c.fillStyle = shades[pick(shades.length)];
+    c.beginPath();
+    for (let j = 0; j < 7; j++) {
+      const dx = pick(2 * r) - r;
+      const u = x + dx,
+        v = y + slope * dx + pick(8) - 4;
+      c.moveTo(u, v);
+      c.ellipse(u, v, r * 0.24 + pick(12), 1 + pick(5), slope, 0, Math.PI * 2);
+    }
+    c.fill();
+  }
+  // Oblique, very broad light changes keep the plain open and the edges
+  // of the play area quiet. Nothing on the field is solid cover.
+  const light = c.createLinearGradient(0, 0, p.w * 0.48, p.h);
+  const bands = ['#0a1c263d', '#0a1c2600', '#d5983a11', '#0e242e21', '#ffca5311', '#0a19262d'];
+  bands.forEach((col, i) => light.addColorStop(i / (bands.length - 1), col));
+  c.fillStyle = light;
+  c.fillRect(0, 0, p.w, p.h);
+  // Dry seed heads and the occasional small flower are landmarks while
+  // strafing. Place the stems in world space, using a local random stream.
+  c.lineCap = 'round';
+  for (let i = 0; i < 710; i++) {
+    const x = pick(p.w),
+      y = pick(p.h);
+    const lean = 1.25 + Math.sin(x * 0.041 + y * 0.018) * 2.3;
+    c.fillStyle = '#16281f66';
+    c.beginPath();
+    c.ellipse(x - 1.2, y + 1, 3 + pick(5), 1.5, -0.23, 0, Math.PI * 2);
+    c.fill();
+    for (let j = 0; j < 6; j++) {
+      const u = x + pick(5) - 2,
+        h = 2.4 + pick(42) / 10;
+      const end = u + lean + j - 2.5;
+      c.fillStyle = j < 2 ? '#263c29' : j === 4 ? '#b3aa6b' : map.trim;
+      c.beginPath();
+      c.moveTo(u - 0.8, y);
+      c.quadraticCurveTo(u, y - h * 0.72, end, y - h);
+      c.quadraticCurveTo(u + 0.9, y - h * 0.5, u + 0.5, y);
+      c.fill();
+      if (i % 11 === 0 && j % 2) {
+        c.fillStyle = i % 3 ? '#e8d29bbd' : '#d78a57ba';
+        c.beginPath();
+        c.ellipse(end, y - h, 1.25, 0.7, -0.6, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+  }
   for (let i = 0; i < 160; i++) {
     const x = pick(p.w),
       y = pick(p.h),
@@ -89,7 +91,7 @@ function pasture(p: Pixels, map: Arena, look: Treatment) {
     c.fillRect(x - r, y - r, 2 * r, 2 * r);
   }
   c.lineCap = 'round';
-  for (let j = 0; j < 55; j++) {
+  for (let j = 0; j < 75; j++) {
     const colors = ['#142d2982', '#20362670', '#d3c67554', '#b1be664d', '#c6b9746d'];
     c.strokeStyle = colors[j % 5];
     c.lineWidth = j % 5 === 0 ? 0.75 : 0.47;
@@ -142,8 +144,16 @@ export function fieldTerrain(map: Arena, look: Treatment) {
     draw(c: CanvasRenderingContext2D, view: View, s: SimState, still: boolean) {
       const origin = view.project({ x: 0, y: 0 });
       c.save();
-      c.fillStyle = '#142324';
-      c.fillRect(0, 0, view.width, view.height);
+      const margin = (view.scale * pad) / unit;
+      if (
+        origin.x > margin ||
+        origin.y > margin ||
+        origin.x + 40 * view.scale + margin < view.width ||
+        origin.y + 30 * view.scale + margin < view.height
+      ) {
+        c.fillStyle = '#142324';
+        c.fillRect(0, 0, view.width, view.height);
+      }
       c.imageSmoothingEnabled = true;
       c.translate(origin.x, origin.y);
       c.scale(view.scale / unit, view.scale / unit);

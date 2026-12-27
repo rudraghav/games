@@ -16,6 +16,22 @@ node scripts/last-local/build.mjs Last-Local-Siege.html siege
 
 Each includes both renderers, all three horde sizes, both routes, the complete art, CSS and licence notices. The edition argument sets the initial selection. Siege starts in Arcade 2D on a Night Bazaar World Tour. Use a fresh destination for each version you want to keep. All three work offline without a CDN or backend. Use a modern desktop browser with JavaScript enabled. The installed site and exported file have separate device settings.
 
+## Combat and performance checks
+
+The sight and tracer paths live in `combat-vfx.ts`. The bearing in `combat-feedback.ts` and stereo placement in `audio.ts` use the same confirmed hit origin. `atmosphere.ts` reuses the vignette and haze and batches rain. If the display copy of a mob acquires new fields, mirror them in `presentation.ts` and exercise transitions between roles in the pooled projection test.
+
+Run these commands from the root. Give each browser build a new local filename. The optional second path for the render check is a checkout of the revision to compare with the current one.
+
+```sh
+pnpm exec vitest run apps/web/src/tests/last-local
+node scripts/last-local/benchmark.mjs --profile
+node scripts/last-local/render-check.mjs /tmp/last-local-current.html
+```
+
+Open the result locally with `?id=field`, `?id=wedding&three` or `?id=tokyo&gun=35`. Use the same viewport and keep the tab in front. Alternate versions at least three times. Each run starts Siege round 15 with seed 224, raises HP to keep the operator alive, simulates 150 steps and discards the first 20 of 200 drawn frames. One 60 Hz step advances on each display frame regardless of wall time. Check live enemies, kills and canvas size before comparing timings.
+
+The output gives mean, median and p95 milliseconds for the scripted step through draw submission, the scene, the effects overlay and the frame interval. It excludes GPU completion, audio, live input and the DOM controls. Repeat separately with `&count` for the mean number of WebGL calls, Canvas paints and radial gradient creations. Instrumentation adds work. Keep these results separate from the Node simulation profile and real-device latency tests.
+
 ## Module boundaries
 
 - `arcade-entry.ts` loads the game and styles only when the Lounge opens a run. The host can provide a return callback and an optional seeded Open Field challenge to `mount.ts`. A challenge sets Arcade, Swarm and First Light for that run. It leaves the saved loadout alone. `spectator.ts` bounds public radar frames to 125 enemies, 14 pickups and 18 shots. Only the consenting host of a watched challenge sends updates. The viewer does not control the simulation. Circle challenges use a party note without a radar stream.

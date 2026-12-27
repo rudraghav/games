@@ -11,7 +11,9 @@ import { clamp } from './sim-geometry';
 import type { View } from './world';
 import { drawElite } from './elites-art';
 import { drawLoot } from './loot';
-import { treatments, type Treatment } from './direction';
+import type { Treatment } from './direction';
+import { atmosphere } from './atmosphere';
+import { combatFeedback } from './combat-feedback';
 import { combatVfx, sightLine } from './combat-vfx';
 import { reloadMeter } from './sim-ballistics';
 import { BOSS_RUSH_RANGE, BOSS_SHOT_RANGE, bossRushing, bossWarnings } from './bosses';
@@ -22,6 +24,8 @@ const ink = '#101218',
 export function effects(canvas: HTMLCanvasElement) {
   const c = canvas.getContext('2d')!;
   const combat = combatVfx(c);
+  const weather = atmosphere(c);
+  const feedback = combatFeedback(c);
   const edgeCounts = new Uint8Array(48);
   let quickUntil = 0;
   let defeat: (Point & { text: string; color: string; until: number }) | undefined;
@@ -29,12 +33,6 @@ export function effects(canvas: HTMLCanvasElement) {
   const circle = (x: number, y: number, r: number) => {
     c.beginPath();
     c.arc(x, y, r, 0, Math.PI * 2);
-  };
-  const line = (x: number, y: number, x2: number, y2: number) => {
-    c.beginPath();
-    c.moveTo(x, y);
-    c.lineTo(x2, y2);
-    c.stroke();
   };
   const pill = (x: number, y: number, txt: string, color: string) => {
     c.font = 'bold 12px system-ui';
@@ -142,6 +140,7 @@ export function effects(canvas: HTMLCanvasElement) {
     clear() {
       quickUntil = 0;
       defeat = undefined;
+      feedback.clear();
       combat.clear();
     },
     add(f: Cue, at: number) {
@@ -149,6 +148,7 @@ export function effects(canvas: HTMLCanvasElement) {
         defeat = { x: f.x, y: f.y, text: f.text, color: f.color ?? gold, until: at + 0.8 };
       }
       if (f.signal === 'quick') quickUntil = at + 0.58;
+      feedback.add(f, at);
       combat.add(f, at);
     },
     draw(
@@ -228,51 +228,7 @@ export function effects(canvas: HTMLCanvasElement) {
           pill(clamp(x, 63, w - 63), top, '! ' + m.eventName, col);
         else if (safe && spaceFor(x, top, 66)) pill(x, top, '+ ' + m.eventName, col);
       }
-      const grad = c.createRadialGradient(
-        w / 2,
-        h / 2,
-        h * 0.19,
-        w / 2,
-        h / 2,
-        Math.hypot(w, h) / 1.85,
-      );
-      grad.addColorStop(0, '#02040800');
-      grad.addColorStop(1, p.hit > 0 && !still ? '#ba180d91' : '#03071485');
-      c.fillStyle = grad;
-      c.fillRect(0, 0, w, h);
-      if (!still) {
-        const rain = look === 'rain',
-          embers = look === 'ember',
-          mist = look === 'jade';
-        c.strokeStyle = treatments[look].dust;
-        c.fillStyle = c.strokeStyle;
-        if (mist) {
-          for (let i = 0; i < 3; i++) {
-            const x = w * (0.5 + 0.5 * Math.sin(t * 0.18 + i * 1.2)),
-              y = h * (i % 2);
-            const fog = c.createRadialGradient(x, y, 0, x, y, w * 0.38);
-            fog.addColorStop(0, '#abc8cb21');
-            fog.addColorStop(1, '#abc8cb00');
-            c.fillStyle = fog;
-            c.fillRect(0, 0, w, h);
-          }
-        }
-        if (look === 'vhs') {
-          c.fillStyle = '#0b0a1d22';
-          for (let j = 0; j < h; j += 4) c.fillRect(0, j, w, 1);
-        }
-        c.fillStyle = treatments[look].dust;
-        c.lineWidth = 0.8;
-        for (let i = 0; i < (rain ? 120 : 38); i++) {
-          const yr = (i * 0.1532 + t * (rain ? 1.06 : 0.064) * (1 + 0.1 * (i % 3))) % 1;
-          const x = ((i * 0.618 - randomSlope(i) * yr + 1) % 1) * w,
-            y = (embers ? 1 - yr : yr) * h;
-          c.globalAlpha = rain ? 0.25 : 0.22 + 0.2 * Math.sin(i + 2 * t);
-          if (rain) line(x, y, x - 3, y + 12);
-          else if (look !== 'vhs') c.fillRect(x, y, 1.4, embers ? 2.5 : 1.4);
-        }
-        c.globalAlpha = 1;
-      }
+      weather(w, h, t, look, still, p.hit);
       if (m.id !== 'field') {
         const label = (q: Point, title: string, color: string, high: number) => {
           const { x, y } = v.project(q, high);
@@ -420,7 +376,7 @@ export function effects(canvas: HTMLCanvasElement) {
         c.strokeStyle = '#070d15cc';
         c.lineWidth = 3.6;
         c.stroke();
-        c.strokeStyle = p.hp <= 25 ? '#ff8263' : '#ffde8b';
+        c.strokeStyle = p.hp <= p.maxHp * 0.25 ? '#ff8263' : '#ffde8b';
         c.lineWidth = 1.45;
         c.stroke();
         c.restore();
@@ -467,6 +423,7 @@ export function effects(canvas: HTMLCanvasElement) {
         arc(1, 5, ink);
         arc(progress, 2.5, '#7fe6e4');
       }
+      feedback.draw(s, v, hero, still);
       if ((p.reload > 0 || quickUntil > s.time) && p.hp > 0) {
         const x = clamp(marker.x, 66, w - 66);
         const y =
@@ -552,10 +509,6 @@ export function effects(canvas: HTMLCanvasElement) {
     },
   };
 }
-function randomSlope(i: number) {
-  return 0.08 + 0.06 * Math.sin(i * 15);
-}
-
 // A directional tag stays inside the usable area, away from the edge
 // reserved for the pause button and dodge stick. The diamond matches radar.
 function mateDirection(

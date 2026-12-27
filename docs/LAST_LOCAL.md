@@ -4,6 +4,14 @@
 
 All 80 standard guns are available from the start. Pick **All** or **Solo** in Games, search for **shooter**, or open the arcade cabinet in a Lounge. V14 progression remains a proposal.
 
+## V20 combat
+
+- **Aim.** Brackets mark the first body along the centre line. Spread, movement and cover still matter. A shotgun gets a wider sight, laser pulses end at cover and a touch hit stays at the point of impact when the player turns.
+- **Damage.** The orange-red arc points back at the incoming strike. Stereo playback favours that side. Damage without a source, such as standing in a hazard, stays centred. Reduced motion suppresses the edge flash.
+- **Timing.** Small marks below the operator indicate the final fifth of a magazine. On long belts each mark can represent several rounds. Read the exact count at the top. An underline on a streak shows time left to continue it.
+- **Touch.** Pull the right stick past the trigger to fire. A small adjustment can now keep the burst going. Centre or release it to stop manual fire. Optional auto fire can lead a visible crossing target by up to 160 ms. Cover, range and screen edges cancel that prediction.
+- **Art.** The overhead operator has an amber scarf. Angled Arcade maps use illustrated equipment, and the Modern operator has a striped headband and shoulder radio. Open Field stays an uninterrupted plain with no new objectives or obstacles.
+
 ## V16–V19
 
 - **V16 · Combat.** Foot placement follows distance travelled. Defeated enemies fall along the impact direction and stop at cover. Reduced motion suppresses the falls. When you swap weapons, an earlier projectile still sounds like the gun that fired it.
@@ -138,6 +146,8 @@ Visual references reviewed include [No Rest for the Wicked](https://store.steamp
 - [Push-forward combat](https://www.youtube.com/watch?v=2KQNpQD8Ayo) and [the resource design interview](https://www.gamedeveloper.com/design/the-aggressive-resource-management-of-i-doom-eternal-i-) informed the supply loop. Shoot the seal on a themed object near a timed event, then move in for the drop. Cover still stops shots. Enemy fire cannot destroy supplies.
 - [SHMUP Creator's readability notes](https://www.shmupcreator.com/doc/?docs=shmupcreator/getting-started/gameplay-best-practices) informed distinct incoming tails. Elite attacks also have separate directional audio cues. No direction or timing information requires audio.
 - [Input delay](https://web.dev/articles/optimize-input-delay) informed the visibility checks and HUD update work. The benchmark excludes painting, audio, device and display delay. Use hardware measurements to assess end-to-end latency.
+
+For V20 we compared [game prototypes on X](https://x.com/i/trending/2081696296902238682), [a character interface on Instagram](https://www.instagram.com/reel/DTPBtcriXQu/), [a game build on YouTube](https://www.youtube.com/watch?v=qK4nV_LnXxQ) and [Game Maker’s Toolkit on feedback](https://www.youtube.com/watch?v=216_5nu4aVQ). We used [game-juice](https://github.com/m4bwav/game-juice) and [Three.js profiling guidance](https://github.com/MengTo/Skills/blob/main/agent-skills/game-development/optimize-threejs-games/SKILL.md) as review checklists. We kept the camera steady, put directional cues close to the player and measured a fixed encounter in each renderer. All art and effects are implemented locally.
 
 ## Gameplay regression checks
 

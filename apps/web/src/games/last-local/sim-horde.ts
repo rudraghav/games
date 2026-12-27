@@ -68,7 +68,7 @@ export function spawn(s: SimState, kind: EnemyKind, spot: Point) {
   const hp = s.swarm
     ? Math.round(swarmHp[kind] * (1 + 0.055 * (level - 1)))
     : Math.round(health * (1 + 0.085 * (level - 1)));
-  s.enemies.push({
+  const enemy = {
     x: spot.x,
     y: spot.y,
     vx: 0,
@@ -89,7 +89,23 @@ export function spawn(s: SimState, kind: EnemyKind, spot: Point) {
     speed: speed * (0.94 + random(s) * 0.14 + Math.min(0.64, 0.042 * (s.wave - 1))),
     impulseX: 0,
     impulseY: 0,
-  });
+    // Keep the same layout through promotion, damage and boss phase changes.
+    // Roles remain undefined until assigned. This keeps the hot loops monomorphic.
+    strain: undefined,
+    plate: undefined,
+    flank: undefined,
+    wing: undefined,
+    elite: undefined,
+    champion: undefined,
+    secondSalvo: undefined,
+    impactAngle: undefined,
+    mark: undefined,
+    ralliedUntil: undefined,
+    enraged: undefined,
+    pattern: undefined,
+    turn: undefined,
+  };
+  s.enemies.push(enemy);
   if (kind === 'boss') cue(s, 'message', spot, 'Boss incoming');
 }
 
@@ -390,7 +406,7 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
   const d2 = distance(e, p);
   if (d2 < reach && clear(p, e, s.nav.walls)) {
     const bite = traits[e.kind][3];
-    hurt(s, s.swarm && e.kind !== 'boss' ? Math.ceil(bite * 0.5) : bite, p);
+    hurt(s, s.swarm && e.kind !== 'boss' ? Math.ceil(bite * 0.5) : bite, p, e);
     if (committed) return;
     const nudge = Math.min(0.1, reach - d2);
     const a = Math.atan2(e.y - p.y, e.x - p.x);

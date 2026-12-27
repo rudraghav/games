@@ -56,8 +56,10 @@ export function makeArcade(
       c.setTransform(w / v.width, 0, 0, h / v.height, 0, 0);
       c.imageSmoothingEnabled = true;
       c.imageSmoothingQuality = 'medium';
-      c.fillStyle = '#0c0c13';
-      c.fillRect(0, 0, v.width, v.height);
+      if (s.map.id !== 'field') {
+        c.fillStyle = '#0c0c13';
+        c.fillRect(0, 0, v.width, v.height);
+      }
       c.save();
       terrain.draw(c, v, s, still);
       c.restore();

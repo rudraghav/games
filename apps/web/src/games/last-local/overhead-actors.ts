@@ -173,6 +173,7 @@ function atlas(edge: number, limit: number) {
   }
   return {
     get,
+    peek: (id: number) => cached.get(id),
     reserve() {
       reserved = next;
     },
@@ -341,6 +342,8 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
       const palette = colors;
       const figure = (skin: number, pose: number, effect: number) => {
         const key = (skin * 10 + pose) * 4;
+        const cached = crowd.peek(key + effect);
+        if (cached) return cached;
         const paint = (b: Brush) => infected(b, palette[skin], skin, pose, s.map.id, boss.id);
         const base = crowd.get(key, paint);
         return effect ? crowd.get(key + effect, paint, tints[effect], base) : base;
@@ -371,16 +374,17 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
         });
       let count = 0;
       for (const mob of s.enemies) {
-        const at = v.project(mob);
-        if (at.x < -margin || at.y < -margin || at.x > v.width + margin || at.y > v.height + margin)
-          continue;
+        const x = v.width / 2 + (mob.x - v.x) * v.scale;
+        const y = v.height / 2 + (mob.y - v.y) * v.scale * v.squash;
+        if (x < -margin || y < -margin || x > v.width + margin || y > v.height + margin) continue;
         const unit = u * (mob.radius / 0.42);
-        const slot = visible[count] ?? (visible[count] = { mob, at, unit });
+        const slot = visible[count] ?? (visible[count] = { mob, at: { x, y }, unit });
         slot.mob = mob;
-        slot.at = at;
+        slot.at.x = x;
+        slot.at.y = y;
         slot.unit = unit;
         count++;
-        bank.draw(c, shadow, at.x + unit, at.y + 2 * unit, 1.2 * unit);
+        bank.draw(c, shadow, x + unit, y + 2 * unit, 1.2 * unit);
       }
       visible.length = count;
       const at = v.project(s.player);
@@ -409,7 +413,9 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
         const flinch = effect === 1 ? Math.min(1, mob.hit / 0.11) ** 2 : 0;
         const impulse = unit * flinch * (mob.plate ? 1 : 3.4);
         const angle = mob.impactAngle ?? mob.angle + Math.PI;
-        c.translate(at.x + impulse * Math.cos(angle), at.y + impulse * Math.sin(angle));
+        if (impulse)
+          c.translate(at.x + impulse * Math.cos(angle), at.y + impulse * Math.sin(angle));
+        else c.translate(at.x, at.y);
         // The torso counters the leading arm without rotating a locked rush
         // or shield away from its actual hit direction.
         const sway = Math.sin(cycle) * walk.effort;

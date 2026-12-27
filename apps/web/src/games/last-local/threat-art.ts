@@ -53,6 +53,9 @@ export function infected(b: Brush, ink: Ink, skin: number, pose: number, map: st
       stride * (runner ? 4 : crawl ? 3 : 1.8) +
       (leap ? 3 : crouch ? -2 : 0);
     box(-2.5, -2.3, reach + 4, 4.6, 2.2, muscle);
+    // Uneven forearms and long knuckle planes point toward the attack.
+    line(3, -1.4, reach - 0.5, -1.2, ink.p, 0.92);
+    line(4, 1.45, reach, 1.6, ink.m, 0.86);
     if (!crawl) {
       shape('M-3-2Q1-4 5-2L6 0L4 0L5 2L2 2.4L0 3L-4 2Q-6 0-3-2Z', sleeve);
       line(1, -2, 3, -1, ink.b);
@@ -76,9 +79,10 @@ export function infected(b: Brush, ink: Ink, skin: number, pose: number, map: st
       for (let i = -1; i <= 1; i++) line(3, i * 1.4, 4.9, i * 1.4 + 0.2, ink.m);
       box(-2.6, -2.8, 2, 5.6, 0.65, sleeve);
     } else {
-      oval(1, 0, 2.35, 2.5, muscle);
+      shape('M-1-1.7L1.8-2.7L3.7-1.3L3.4 1.4L1 2.4L-1.5 1.9Z', muscle);
+      line(0, -1.4, 1.8, -1.8, ink.p, 0.95);
       for (let i = -1; i <= 1; i++) {
-        const tip = (crawl ? 7.2 : 5.8) - Math.abs(i);
+        const tip = (crawl ? 7.2 : runner ? 6.8 : 5.8) - Math.abs(i);
         line(1.3, i * 1.2, tip, i * 2.1, seam, 2.25);
         line(1.3, i * 1.2, tip, i * 2.1, ink.p, 1.1);
       }
@@ -95,6 +99,10 @@ export function infected(b: Brush, ink: Ink, skin: number, pose: number, map: st
     line(-11, 0, 2, 0, ink.p, 1.6);
   } else {
     shape('M-8-4Q-6-10 1-9L5-6L6 3L4 8Q-3 12-8 5L-7 3L-9 1L-7-1Z', cloth);
+    // Raised collar, exposed lining and the neck's occlusion shadow.
+    shape('M-7.6-4.3Q-4.5-10.3 1-8.4L3-6.3L-1-7L-4-5L-5.5-3Z', ink.b, ink.d, 0.55);
+    shape('M-4 0Q-3 9 3 7L4.5 5L-0.5-1Z', ink.d, seam, 0.48);
+    shape('M-7.7-2L-11 0L-9 0.6L-10 3.6L-5 2.6L-4-2Z', sleeve, seam, 0.7);
     // The back seam and exposed undershirt give the torn cloth a
     // different silhouette and surface from the operator's armour.
     shape('M-7-3 L-4-4.4 L-1-3 L-1 1 L-5 3 L-7 2 L-6 1 L-8 0 Z', ink.d, seam, 0.4);
@@ -117,19 +125,28 @@ export function infected(b: Brush, ink: Ink, skin: number, pose: number, map: st
   // two luminous sockets keep the facing readable over dark terrain.
   c.save();
   c.translate((crawl ? 5 : 2) + (leap ? 1.4 : crouch ? -1.6 : 0) + foot * 0.5, swing * 0.7);
-  oval(0, 0, 5.7, 5.15, skinTone, seam, 1);
+  // Asymmetric cheekbones and a protruding lower jaw keep the silhouette
+  // distinct from the operator's round shell, even on the smallest view.
+  shape(
+    'M-5.9-1.6Q-4.1-6.3 0.9-5.4L3.2-4.3L5.6-4.1L6-2.3L6.6 0L5.2 3.8L2.9 3.8L0.6 5.5Q-5.5 5.4-5.9-1.6Z',
+    skinTone,
+    seam,
+    1,
+  );
+  shape('M-4.8-2Q-3.2-5.7 1-4.7L2-4L-0.6-3.8L-3.9-1.4Z', ink.p, seam, 0);
+  shape('M-4.4 2.8Q-0.5 4.1 2 2.5L3.2 3.9L0.6 5Q-3.5 4.7-4.4 2.8Z', ink.m, seam, 0);
   shape('M-4-2Q-2-5 1-4L3-3L1-2Q-1-4-4-2Z', ink.p, seam, 0);
   line(-2, 3, 0, 2, '#794647', 0.9);
   line(-1, 3, 0, 3.5, '#693641', 0.7);
   for (const side of [-1, 1]) {
-    oval(4.3, side * 2.1, 1.65, 1.5, seam, seam, 0);
-    line(4.5, side * 1.45, 4.1, side * 2.9, ink.i, 1.52);
-    line(4.5, side * 1.9, 4.3, side * 2.3, ink.E, 0.65);
+    oval(4.3, side * 2.1, 1.98, 1.79, seam, seam, 0);
+    line(4.65, side * 1.35, 4.1, side * 2.92, ink.i, 1.78);
+    line(4.65, side * 1.75, 4.45, side * 2.38, ink.E, 0.9);
     line(3.3, side * 1.15, 2.6, side * 3.8, ink.m, 1.05);
     line(3.4, side * 1.25, 2.7, side * 3.4, ink.p, 0.52);
   }
-  box(5.3, -1.4, 1.35, 2.8, 0.48, '#5d383b', seam, 0.45);
-  for (const y of [-0.9, 0, 0.8]) line(5.4, y, 6.1, y, bone, 0.42);
+  shape('M5.1-1.6L7.1-1.35L7.2 1.15L5.1 1.7Z', '#553138', seam, 0.68);
+  for (const y of [-0.9, 0, 0.8]) line(5.4, y, 6.5, y, bone, 0.57);
   line(-3, -2, -1, -0.4, ink.m, 0.52);
   line(-1.3, -0.8, -0.8, -1.8, ink.m, 0.4);
   if (skin === 1) {
@@ -146,6 +163,8 @@ export function infected(b: Brush, ink: Ink, skin: number, pose: number, map: st
   if (skin === 4 || skin === 11) {
     shape('M-6-1L-2-3L-1-2L2-3L2 2Q-2 3-6 1Z', cloth);
     line(-5, 0, 1, 0, skin === 11 ? '#fff2cb' : ink.b, 1.45);
+    shape('M1-2L-4-3L-3-1L-9-2L-6 0L-10 1L-4 2L-2 1Z', cloth, seam, 0.6);
+    line(-6.5, -0.6, -2.2, -1, ink.b, 0.85);
   }
   if (skin === 0) {
     if (map === 'ward') {

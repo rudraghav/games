@@ -148,14 +148,29 @@ export class Rig {
     return parent ? out.multiplyMatrices(parent, this.local) : out.copy(this.local);
   }
 
-  private write(shape: Shape, paint: Paint, frame: Matrix4) {
+  private write(shape: Shape, paint: Paint, frame: Matrix4, aligned = false) {
     let color = this.palette.get(paint);
     if (!color) {
       color = new Color(paint);
       this.palette.set(paint, color);
     }
-    this.local.compose(this.position, this.rotation, this.scale);
-    this.matrix.multiplyMatrices(frame, this.local);
+    if (aligned) {
+      // Most armour and trim follow their parent exactly. Scale the
+      // parent's basis columns and move the origin in its local space.
+      // The final row of every rigid or affine pose is (0, 0, 0, 1).
+      const m = frame.elements,
+        dst = this.matrix.elements;
+      const { x, y, z } = this.position;
+      for (let i = 0; i < 3; i++) {
+        dst[i] = m[i] * this.scale.x;
+        dst[4 + i] = m[4 + i] * this.scale.y;
+        dst[8 + i] = m[8 + i] * this.scale.z;
+        dst[12 + i] = m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i];
+      }
+    } else {
+      this.local.compose(this.position, this.rotation, this.scale);
+      this.matrix.multiplyMatrices(frame, this.local);
+    }
     const tint = this.strength && shape !== 'shadow' && shape !== 'light' && shape !== 'ring';
     this.batches[shape].addPart(
       this.matrix,
@@ -179,9 +194,9 @@ export class Rig {
   ) {
     this.position.set(x, y, z);
     this.scale.set(width, height, depth);
-    if (pitch || roll || yaw) this.rotation.setFromEuler(this.angles.set(pitch, yaw, roll));
-    else this.rotation.identity();
-    this.write(shape, paint, frame);
+    const aligned = !pitch && !roll && !yaw;
+    if (!aligned) this.rotation.setFromEuler(this.angles.set(pitch, yaw, roll));
+    this.write(shape, paint, frame, aligned);
   }
 
   // A tapered bone between two joints, optionally covering part of the

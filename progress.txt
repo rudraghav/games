@@ -1,3 +1,9 @@
+## 27 December 2026 · Last Local V20 combat and performance
+
+Focus on response, legibility and frame cost in both editions. Measure against live V19, preserve Open Field, keep online co-op deferred and isolate work from party-social. Verify first, then publish to Games main and production.
+
+V20 adds directional hits and sound, magazine and streak timing, weapon-specific trails, illustrated gear, a clearer hero and more stable touch firing. Optimised crowd collision, display copies, WebGL poses, field terrain and weather. Kept the solo and bot modes and V19 cabinet paths. Repeated the seeded map sweep, full Siege replays, browser timings and synthetic touch gestures. Read-only database comparison failed at DNS. Final release checks and deployment recorded separately.
+
 ## 22 December 2026 · Last Local V19 live
 
 Pushed 1c800d4 to Games main, deployed once and verified the production alias, signed voice files, 123 hosted checks and clean runtime logs. From a live guest visit to the Persian salon, walked to the cabinet and played Indian Wedding. Returning restored the same visit. Open Field bot practice and both phone-width entry points passed. The public challenge is a separate run. Human co-op still needs the private LAN server.
