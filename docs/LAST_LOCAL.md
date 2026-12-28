@@ -1,5 +1,15 @@
 # Last Local
 
+## V28 · Combat and scene clarity
+
+The Wedding dance floor uses carved flowers, marigold garlands and wood panels.
+Tokyo has open counters and drinks and capsule machines. Static lanterns illuminate
+the ground after the shadow bake. Compact mobile and desktop views share the same
+collision footprints and attack timings. Gun kick follows weapon load. Mechanism
+sounds follow bolt travel. A maximum of eight ejected cases share existing batches.
+Reduced motion and low detail skip the brass. Heavy uneven stalls can drop detail
+early. Recovery requires three clean windows of at least 120 frames and 1.92 seconds each.
+
 ## V27 · Lighting and memory
 
 In 3D, muzzle flashes throw a short reflection onto nearby cover and ground. Character

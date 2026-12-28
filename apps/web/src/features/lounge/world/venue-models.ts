@@ -1,6 +1,7 @@
 import {
   AdditiveBlending,
   CanvasTexture,
+  Float32BufferAttribute,
   CylinderGeometry,
   DoubleSide,
   Mesh,
@@ -22,6 +23,7 @@ import {
 } from './house-furniture';
 import { houseHeight, loftEdge, loftRise } from './model/house';
 import type { TableSpot } from './model/layout';
+import { diwan, palaceCarpet } from './palace';
 import { paintedColour } from './salon-colour';
 import {
   KineticSet,
@@ -61,8 +63,11 @@ class SetPiece extends KineticSet {
   pairOfDecks() {
     this.box(iron, 0, 1.1, 0.35, 2.47, 1.04, 0.76);
     for (const s of [-1, 1]) {
-      this.pot('#484058', s * 0.71, 1.66, 0.34, 0.33, 0.33, 0.075, 20);
-      this.pot(porcelain, s * 0.71, 1.71, 0.34, 0.08, 0.08, 0.025);
+      this.pot('#cc965d', s * 0.71, 1.65, 0.34, 0.349, 0.341, 0.06, 20);
+      this.pot('#19142b', s * 0.71, 1.69, 0.34, 0.319, 0.319, 0.037, 20);
+      this.box('#feb069', s * 0.95, 1.739, 0.215, 0.024, 0.028, 0.307, -s * 0.65);
+      this.box(teal, s * 1.118, 1.66, 0.57, 0.068, 0.057, 0.096);
+      this.pot(s > 0 ? brass : teal, s * 0.71, 1.71, 0.34, 0.08, 0.08, 0.025);
       for (let j = 0; j < 4; j++)
         this.box(j % 2 ? brass : blue, s * 0.19, 1.66, 0.1 + j * 0.13, 0.095, 0.07, 0.07);
     }
@@ -70,7 +75,26 @@ class SetPiece extends KineticSet {
 }
 function stage(m: SetPiece, palace: boolean) {
   const width = palace ? 9.6 : 5.8;
-  m.box('#512234', 0, 0.31, 0, width, 0.62, 3.64);
+  m.box('#37192b', 0, 0.31, 0, width, 0.62, 3.64);
+  // Recesses beneath the amplifiers, hand-joined stage and a brass foot rail.
+  const boards = palace ? 16 : 10;
+  const pitch = width / boards;
+  for (let i = 0; i < boards; i++) {
+    m.box(
+      ['#753533', '#773432', '#693035', '#854336'][i % 4],
+      (i - (boards - 1) / 2) * pitch,
+      0.622,
+      0,
+      pitch - 0.02,
+      0.01,
+      3.57,
+    );
+  }
+  for (const x of [-1, 1]) {
+    m.box('#26142c', x * (width / 2 - 0.68), 0.633, 0.88, 1.18, 0.01, 1.23);
+    m.box('#e9a24f', x * (width / 2 - 0.1), 0.637, 0, 0.056, 0.021, 3.63);
+  }
+  m.box('#e9a24f', 0, 0.637, 1.74, width, 0.022, 0.044);
   for (let j = 0; j < 3; j++)
     m.box(j === 2 ? brass : cedar, 0, 0.15 + j * 0.21, 1.83, width, 0.06, 0.08);
   for (const sign of [-1, 1]) {
@@ -285,7 +309,7 @@ function games(m: SetPiece, id: Stop['id']) {
 // Same seat and table anchors as the party service. The tabletop is at the
 // height used by the card overlays. Leave its centre clear for hands and boards.
 function furnishings(id: Venue, tables: TableSpot[], updates: VenueUpdate[]) {
-  const art = id === 'dunes' ? new SetPiece() : new HouseKit();
+  const art = new HouseKit();
   const desert = id === 'dunes';
   addArchitecture(art, id);
   if (!desert) houseShell(art);
@@ -293,19 +317,6 @@ function furnishings(id: Venue, tables: TableSpot[], updates: VenueUpdate[]) {
     // An inlaid dais under the woven panel. Its bright front lip sits
     // above the rug and the little lamp cups mark the corners at night.
     const z = -5.79;
-    // Leave a short gap at the front edge of the platform for the sign.
-    for (let i = 0; i < 6; i++)
-      for (let j = 0; j < 4; j++) {
-        art.box(
-          ['#925645', '#3f7167', '#914153', '#b06d44'][(i + 3 * j) % 4],
-          (i - 2.5) * 1.22,
-          0.026,
-          z + 0.38 + (j - 1.5) * 0.82,
-          1.18,
-          0.057,
-          0.775,
-        );
-      }
     for (const side of [-1, 1]) {
       art.box('#703831', 0, 0.043, z + 2.19 * side, 7.8, 0.086, 0.14);
       art.box(brass, 0, 0.097, z + 2.19 * side, 7.8, 0.028, 0.049);
@@ -322,11 +333,11 @@ function furnishings(id: Venue, tables: TableSpot[], updates: VenueUpdate[]) {
     art.place([0, y, 0], () => {
       if (desert) {
         const dye = [teal, '#633554', '#8c2b39'][i % 3];
-        art.pot(dye, x, 0.018, z, 2.45, 2.45, 0.02, 12);
         art.rim(brass, 2.27, 0.024, 0.04, 0, x, z);
         art.rim('#ce8150', 1.33, 0.021, 0.04, 0, x, z);
         art.pot(cedar, x, 0.19, z, 0.86, 1.05, 0.31, 10);
-        art.pot('#d38f56', x, 0.338, z, 1.08, 1.08, 0.046, 10);
+        art.pot('#bf7344', x, 0.329, z, 1.08, 1.08, 0.049, 12);
+        art.pot(i % 2 ? '#66323a' : '#844133', x, 0.35, z, 0.932, 0.94, 0.021, 12);
         art.rim(brass, 0.96, 0.024, 0.363, 0, x, z);
         for (let k = 0; k < 12; k++) {
           const a = (k * tau) / 12;
@@ -360,8 +371,7 @@ function furnishings(id: Venue, tables: TableSpot[], updates: VenueUpdate[]) {
       for (const [j, p] of seats.entries()) {
         const a = Math.atan2(p.x - x, p.z - z);
         if (desert) {
-          art.box(j % 2 ? '#ce633a' : '#d2a767', p.x, 0.16, p.z, 0.98, 0.27, 0.77, a);
-          art.box(j % 2 ? '#faaf59' : '#e7d098', p.x, 0.307, p.z, 0.81, 0.047, 0.6, a);
+          diwan(art, p.x, p.z, a, i, j);
         } else {
           const colour = ['#166765', '#8d4f31', '#bc7d45', '#792f44', '#27465d', '#386345'][i];
           art.box('#351e29', p.x, 0.157, p.z, 0.53, 0.29, 0.52, a);
@@ -439,20 +449,7 @@ function grounds(id: Venue, tables: TableSpot[]) {
   c.scale(40, 40);
   paintArchitecture(c, id, tables);
   if (id === 'dunes') {
-    // A hand-laid courtyard dance floor, ringed by brass inlay.
-    c.save();
-    c.translate(0, -5.79);
-    c.fillStyle = '#452335a6';
-    c.fillRect(-3.9, -2.2, 7.8, 4.4);
-    for (let j = 0; j < 6; j++)
-      for (let i = 0; i < 10; i++) {
-        c.fillStyle = ['#a7685199', '#a98a6870', '#4581818a', '#743a559c'][(i * 3 + j * j) % 4];
-        c.fillRect(-3.76 + 0.755 * i, -2 + 0.67 * j, 0.716, 0.63);
-      }
-    c.strokeStyle = '#fedd908c';
-    c.lineWidth = 0.049;
-    c.strokeRect(-3.87, -2.19, 7.74, 4.38);
-    c.restore();
+    palaceCarpet(c, tables);
   } else {
     c.strokeStyle = '#f3cf94af';
     c.lineWidth = 0.08;
@@ -472,6 +469,19 @@ function grounds(id: Venue, tables: TableSpot[]) {
   for (const s of stops[id]) {
     c.save();
     c.translate(s.x, s.z);
+    if (s.id === 'dj') {
+      c.save();
+      c.translate(0.46, 2.69);
+      c.scale(1, 0.72);
+      for (const side of [-1, 1]) {
+        const spill = c.createRadialGradient(side * 1.86, 0, 0.92, side * 1.86, 0, 3.2);
+        spill.addColorStop(0, side > 0 ? '#42f5e985' : '#ec5c897c');
+        spill.addColorStop(1, '#38165700');
+        c.fillStyle = spill;
+        c.fillRect(-5.2, -3.2, 10.4, 6.4);
+      }
+      c.restore();
+    }
     const pool = c.createRadialGradient(0, 0, 0, 0, 0, 5.75);
     pool.addColorStop(
       0,
@@ -562,10 +572,19 @@ export function buildVenue(id: Venue, room: Group, tables: TableSpot[]) {
   const beams =
     id === 'dunes'
       ? [-1, 1].map((sign) => {
-          const geo = new CylinderGeometry(0.062, 0.95, 4.95, 12, 1, true).translate(0, -2.475, 0);
+          // Fade each shaft out before it cuts across the stage or lettering.
+          const geo = new CylinderGeometry(0.062, 0.95, 4.95, 12, 3, true).translate(0, -2.475, 0);
+          const position = geo.getAttribute('position');
+          const rgba = [];
+          for (let i = 0; i < position.count; i++) {
+            const energy = Math.max(0, 1 + position.getY(i) / 4.95);
+            rgba.push(1, 1, 1, energy ** 1.24);
+          }
+          geo.setAttribute('color', new Float32BufferAttribute(rgba, 4));
           const mat = new MeshBasicMaterial({
             color: paintedColour(sign > 0 ? '#58ffe2' : '#ffc063'),
             side: DoubleSide,
+            vertexColors: true,
             transparent: true,
             opacity: 0.15,
             depthWrite: false,
@@ -583,7 +602,7 @@ export function buildVenue(id: Venue, room: Group, tables: TableSpot[]) {
       beams.forEach((beam, i) => {
         beam.rotation.x = -0.71;
         beam.rotation.z = (i === 0 ? 1 : -1) * (0.39 + (still ? 0 : 0.32 * Math.sin(t * 0.94 + i)));
-        beam.material.opacity = active ? 0.29 : 0.115;
+        beam.material.opacity = active ? 0.4 : 0.19;
       });
     },
     hit(ray: Raycaster) {

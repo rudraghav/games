@@ -6,6 +6,13 @@ setup form and its bot and quiz controls.
 
 ## Seven destinations
 
+For a local graphics check run `node scripts/last-local/lounge-check.mjs OUT.html`
+from the workspace root. Serve the generated file locally with the public
+`/lounge` assets. Try `?zone=frat&view=dj&zoom=64&guests=24`,
+`?zone=dunes&view=palace&zoom=48` or `?zone=garden&view=fit`.
+The harness uses local simulated occupants and the real renderer. Compare
+a moving stage with `&reduced`. No party account or networking is involved.
+
 V26 builds the first five rooms with `world/destination-furniture.ts`. Match the seat anchor, table height and sightline to the card overlay in both camera angles. The Frat House loft uses a single walkable height for each x,z in `world/model/house.ts`. Both staircases interpolate that height. Camera, name tags, furniture, ray picking and party guests must all agree. Keep the four table matches first in the station array because they own independent animated meshes. The additional fixtures share a mesh and retain station-specific triangle ranges.
 
 `HouseActivities` loads on demand. Serve the existing drink or sweet token to presence. Recipes, toast timing and both turntables stay local. Dance steps use the existing party session when available. A public visitor sees a local animation. Dune Palace shares the fire activity and keeps its stage mix.

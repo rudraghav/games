@@ -555,6 +555,7 @@ export function playfield(
     controller.reset();
     buffer.reset();
     session?.pause(false);
+    budget.reset();
     active = true;
     prev = carry = 0;
     width = height = 0;

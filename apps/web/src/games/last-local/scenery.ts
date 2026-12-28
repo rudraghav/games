@@ -100,10 +100,51 @@ function castLight(scene: Scene, map: Arena, look: Treatment) {
     c.fillStyle = glow;
     c.fillRect(x - r, z - r, 2 * r, 2 * r);
   };
+  // Bake the practical lights after the directional shadow. A canopy blocks
+  // the key but its lanterns still light up the pavement directly below.
   for (const b of map.blocks) {
-    if (b.prop !== 0) continue;
     const edge = b.y + b.h * 0.5;
-    pool(b.x, edge, Math.min(4.6, b.w * 0.84), map.accent, 0.13);
+    if (map.id === 'tokyo' || map.id === 'wedding') {
+      const shop = b.prop === 1;
+      const wet = map.id === 'tokyo';
+      const sideways = shop && b.h > b.w;
+      c.save();
+      c.translate(b.x, b.y);
+      if (sideways) c.rotate(b.x > 20 ? -Math.PI / 2 : Math.PI / 2);
+      c.translate(0, (sideways ? b.w : b.h) * 0.5);
+      c.globalCompositeOperation = 'screen';
+      for (const sign of sides) {
+        const x = sign * (sideways ? b.h : b.w) * (shop ? 0.325 : 0.37);
+        const color = wet
+          ? shop
+            ? sign > 0
+              ? '#ffb05b'
+              : '#fe384a'
+            : sign > 0
+              ? '#fd288d'
+              : '#1dd2ff'
+          : sign > 0
+            ? '#f86446'
+            : '#ffae46';
+        const radius = b.prop === 0 ? 2.23 : shop ? 1.63 : 1.12;
+        pool(x, 0.14, radius, color, wet ? 0.37 : 0.26);
+        pool(x, 0.11, 0.53, color, 0.28);
+        if (!wet) continue;
+        // Broken elongated highlights. Keep these under the moving combat cues.
+        c.fillStyle = color;
+        const phase = b.x * 1.87 + b.y * 2.53 + sign;
+        for (let line = 0; line < 24; line++) {
+          const t = line / 24;
+          const offset = 0.21 * Math.sin(line * 9.37 + phase) * (0.42 + t);
+          const w = (0.19 + 0.33 * Math.sin(line * 0.96 + phase) ** 2) * (1 - t * 0.67);
+          c.globalAlpha = (1 - t) ** 2 * 0.44;
+          c.fillRect(x + offset - w / 2, 0.09 + t * radius * 1.77, w, 0.07);
+        }
+      }
+      c.restore();
+    } else if (b.prop === 0) {
+      pool(b.x, edge, Math.min(4.6, b.w * 0.84), map.accent, 0.13);
+    }
   }
   for (const [p, tint] of [
     [map.press, '#ffa452'],

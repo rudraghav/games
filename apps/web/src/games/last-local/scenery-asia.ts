@@ -2,7 +2,6 @@ import {
   type Kit,
   brass,
   bulbs,
-  canopy,
   coral,
   cream,
   dais,
@@ -450,23 +449,38 @@ function tiki(k: Kit) {
 }
 
 function mascot(k: Kit) {
-  // Original maneki-neko with a raised paw, star hair clip and sailor collar.
-  plinth(k, ink, pink, indigo, 0.42);
-  k.box(0x703696, 0, 1.2, -0.45, 3.73, 1.92, 0.45);
+  // Maneki-neko framed in a half-circle of neon. Leave the centre open
+  // so no sign or crossbar runs through its face at the camera angle.
+  k.bevel(ink, 0, 0.17, 0, 3.98, 0.34, 2.34);
+  k.bevel(0x612040, 0, 0.37, 0, 3.86, 0.14, 2.26);
+  k.bevel(vermilion, 0, 0.492, 0, 3.55, 0.16, 2.14);
+  const point = (i: number): [number, number, number] => {
+    const a = (i * Math.PI) / 14;
+    return [1.77 * Math.cos(a), 0.77 + 1.68 * Math.sin(a), -0.16 - 0.75 * Math.sin(a)];
+  };
+  for (let j = 0; j < 14; j++) {
+    k.beam(indigo, point(j), point(j + 1), 0.088);
+    k.bud(j % 2 ? pink : pool, ...point(j), 0.137, true);
+  }
+  k.bud(pool, -1.77, 0.77, -0.16, 0.137, true);
   for (const i of sides) {
-    k.box(pool, 1.83 * i, 1.4, -0.13, 0.065, 2.17, 0.1, 0, 0, 0, true);
-    k.box(pink, 0, 1.37 + i, -0.13, 3.68, 0.06, 0.1, 0, 0, 0, true);
-    k.gem(moon, 1.32 * i, 1.62, -0.05, 0.21, 0.34, 0.15, true);
+    k.drum(brass, 1.77 * i, 0.59, -0.16, 0.2, 0.41, 0.63, 8);
+    k.gem(moon, 1.42 * i, 1.62, -0.131, 0.155, 0.31, 0.115, true);
     k.gem(cream, 0.849 * i, 2.386, -0.074, 0.507, 0.931, 0.248, false, -i * 0.363, -0.32);
     k.gem(pink, 0.845 * i, 2.629, -0.111, 0.259, 0.489, 0.137, true, -i * 0.363, -0.32);
     for (let j = -1; j <= 1; j++)
-      k.gem(j === 0 ? pink : pool, 1.59 * i, 0.51, 0.36 + j * 0.457, 0.128, 0.1, 0.121, true);
+      k.gem(j === 0 ? pink : pool, 1.59 * i, 0.625, 0.36 + j * 0.457, 0.128, 0.1, 0.121, true);
   }
   k.orb(cream, 0, 1.74, 0.16, 1.273, 0.938, 0.647);
-  k.orb(indigo, 0, 0.76, 0.27, 0.76, 0.43, 0.51);
-  k.ring(pink, 0, 1.06, 0.25, 0.63);
-  k.bud(gold, 0, 1, 0.93, 0.17);
+  k.orb(cream, 0, 0.88, 0.4, 0.851, 0.621, 0.542);
+  k.orb(vermilion, 0, 1.17, 0.635, 0.812, 0.173, 0.211);
+  k.orb(brass, 0, 1.22, 0.944, 0.22, 0.201, 0.176);
+  k.orb(gold, 0, 1.31, 0.98, 0.185, 0.18, 0.131);
+  k.beam(teak, [-0.097, 1.46, 1.026], [0.097, 1.46, 1.026], 0.02);
   for (const i of sides) {
+    k.orb(cream, 0.58 * i, 0.698, 0.841, 0.282, 0.225, 0.171);
+    k.orb(cream, 0.192 * i, 2.247, 0.667, 0.223, 0.171, 0.125);
+    k.bud(moon, 1.391 * i, 0.65, 0.88, 0.089, true);
     k.orb(ink, 0.479 * i, 2.486, 0.516, 0.159, 0.135, 0.113);
     k.bud(moon, 0.479 * i - 0.03, 2.604, 0.514, 0.053, true);
     k.orb(pink, 0.812 * i, 2.249, 0.536, 0.161, 0.141, 0.071);
@@ -489,6 +503,13 @@ function mascot(k: Kit) {
   k.bud(moon, 0.823, 2.919, 0.152, 0.087, true);
 }
 
+function paperLantern(k: Kit, x: number, z: number, tint: number) {
+  k.orb(tint, x, 1.673, z, 0.17, 0.344, 0.204, true);
+  for (const y of [1.364, 1.998]) k.drum(ink, x, y, z, 0.109, 0.072, 1, 8);
+  k.beam(brass, [x, 1.323, z], [x, 1.191, z], 0.021);
+  k.gem(tint, x, 1.159, z, 0.063, 0.128, 0.076);
+}
+
 function noodle(k: Kit, variant = 0) {
   if (variant % 2) {
     // Open grill with a barrel hood, backlit menu slats and three stools.
@@ -507,10 +528,15 @@ function noodle(k: Kit, variant = 0) {
     for (const s of sides) {
       const x = 1.779 * s;
       k.drum(steel, x, 1.357, -0.913, 0.084, 1.396, 1, 8);
-      k.orb(coral, x, 1.617, -0.438, 0.174, 0.312, 0.202, true);
+      paperLantern(k, x, -0.438, variant === 1 ? coral : gold);
       k.beam(ink, [x, 1.918, -0.433], [x, 2.111, -0.913], 0.053);
     }
-    k.bevel(indigo, 0, 1.82, -0.882, 3.55, 0.644, 0.422);
+    k.bevel(variant === 1 ? indigo : 0x105861, 0, 1.82, -0.882, 3.55, 0.644, 0.422);
+    for (const side of sides) {
+      const x = side * 1.585;
+      k.drum(cream, x, 1.078, 0.093, 0.168, 0.171, 1.283, 8);
+      k.drum(variant === 1 ? vermilion : leaf, x, 1.171, 0.093, 0.162, 0.025, 1, 8);
+    }
     for (let j = -4; j <= 4; j++)
       k.box(
         j % 2 ? pink : pool,
@@ -526,59 +552,114 @@ function noodle(k: Kit, variant = 0) {
         true,
       );
     for (let j = -1; j <= 1; j++) {
-      k.drum(ink, j * 1.187, 0.343, 0.918, 0.107, 0.671, 1, 8);
-      k.drum(brass, j * 1.187, 0.645, 0.918, 0.326, 0.13, 1, 10);
-      k.orb(vermilion, j * 1.187, 0.728, 0.918, 0.306, 0.125, 0.306);
+      k.drum(ink, j * 1.187, 0.343, 0.863, 0.107, 0.671, 1, 8);
+      k.drum(brass, j * 1.187, 0.645, 0.863, 0.326, 0.13, 1, 10);
+      k.orb(vermilion, j * 1.187, 0.728, 0.863, 0.306, 0.125, 0.306);
     }
     return;
   }
-  canopy(k, coral, vermilion);
-  plinth(k, teak, brass, cream, 0.6);
-  // Roof menu, visible from both north-south and east-west alleys.
-  k.box(indigo, 0, 1.597, -0.024, 2.678, 0.052, 1.688, 0.17);
-  for (const i of sides) {
-    k.box(moon, i * 1.27, 1.649, -0.024, 0.04, 0.073, 1.581, 0.17, 0, 0, true);
-    for (let j = -1; j <= 1; j++)
-      k.box(coral, i * 0.963, 1.694 - j * 0.041, j * 0.244, 0.317, 0.063, 0.111, 0.17, 0, 0, true);
+  // Short, curved canopy behind the counter. The fronts stay open to
+  // the camera even on the long north-south placements.
+  const [cloth, hem, light] =
+    variant === 2
+      ? [0x1a5364, 0x286c72, pool]
+      : variant === 4
+        ? [0x473366, indigo, pink]
+        : [vermilion, coral, moon];
+  k.bevel(teak, 0, 0.414, -0.03, 3.84, 0.793, 1.996);
+  for (let i = -6; i <= 6; i++)
+    k.box(i % 2 ? brass : 0x925333, i * 0.275, 0.429, 0.97, 0.23, 0.662, 0.055);
+  k.bevel(0xdb9956, 0, 0.871, 0, 3.984, 0.16, 2.226);
+  for (const side of sides) {
+    const x = 1.789 * side;
+    k.drum(ink, x, 1.602, -0.873, 0.078, 1.39, 1, 8);
+    k.beam(brass, [x, 1.393, -0.871], [x, 2.023, 0.081], 0.039);
+    k.box(ink, x, 2.076, -0.399, 0.085, 0.088, 1.389);
+    paperLantern(k, x, 0.211, variant === 2 ? pink : coral);
   }
-  k.orb(cream, 0, 1.669, 0.288, 0.564, 0.149, 0.392, true);
-  k.orb(teak, 0, 1.823, 0.171, 0.559, 0.064, 0.208);
-  k.box(moon, 0, 1.861, 0.282, 1.198, 0.031, 0.098, 0.17, 0, 0, true);
   for (let i = -1; i <= 1; i++) {
-    const x = i * 0.306;
-    k.beam(moon, [x, 1.809, -0.198], [x + 0.093, 1.853, -0.434], 0.039, true);
-    k.beam(moon, [x + 0.093, 1.853, -0.434], [x, 1.885, -0.674], 0.039, true);
+    k.box(
+      i ? cloth : hem,
+      0,
+      2.281 - i * i * 0.113,
+      i * 0.419 - 0.486,
+      3.974,
+      0.102,
+      0.473,
+      i * 0.521,
+    );
+    for (const x of [-1.593, 1.593])
+      k.box(brass, x, 2.338 - i * i * 0.113, i * 0.419 - 0.486, 0.045, 0.041, 0.471, i * 0.521);
   }
-  for (const i of [-1, 0, 1]) {
-    k.drum(indigo, i * 1.02, 0.72, 0.79, 0.18, 0.201, 1.72);
-    k.drum(gold, i * 1.02, 0.82, 0.79, 0.254, 0.04);
-    k.box(teak, i * 1.02 + 0.14, 0.94, 0.79, 0.039, 0.49, 0.031, 0.16, 0, -0.37);
-    k.orb(coral, i * 1.24, 1.17, 1.08, 0.23, 0.27, 0.19, true);
+  for (let i = -3; i <= 3; i++) {
+    const x = i * 0.424,
+      angle = 0.144 * Math.sin(i + variant);
+    k.box(i % 2 ? cloth : hem, x, 1.846, 0.173, 0.402, 0.451, 0.058, angle);
+    k.gem(light, x, 1.854, 0.226, 0.089, 0.144, 0.042, true);
+  }
+  // Raised bowl sign with a striped rim, paired chopsticks and steam.
+  k.drum(cream, 0, 2.526, -0.471, 0.288, 0.384, 1.92, 12);
+  k.drum(cloth, 0, 2.679, -0.471, 0.538, 0.065, 1.04, 12);
+  k.drum(brass, 0, 2.732, -0.471, 0.457, 0.043);
+  for (const s of sides) {
+    k.beam(gold, [0.026, 2.738, -0.379], [0.656 + s * 0.09, 3.011, -0.762], 0.028);
+    const x = s * 0.097 - 0.143;
+    k.beam(light, [x, 2.775, -0.532], [x - 0.072, 2.946, -0.609], 0.022, true);
+    k.beam(light, [x - 0.072, 2.946, -0.609], [x, 3.132, -0.656], 0.022, true);
+  }
+  for (let i = -1; i <= 1; i++) {
+    const x = i * 1.015;
+    k.box(ink, x, 0.98, 0.581, 0.921, 0.056, 0.875);
+    k.drum(cream, x, 1.123, 0.592, 0.172, 0.236, 1.81, 10);
+    k.drum(variant === 2 ? sea : brass, x, 1.25, 0.592, 0.253, 0.04, 1, 10);
+    k.bud(moon, x - 0.089, 1.276, 0.613, 0.094);
+    k.bud(leaf, x + 0.074, 1.289, 0.526, 0.072);
+    for (const s of sides)
+      k.box(cream, x + 0.37 + s * 0.035, 1.037, 0.56, 0.024, 0.039, 0.685, 0, 0.047);
   }
 }
 
-function vending(k: Kit) {
-  plinth(k, shade, pool, indigo, 0.28);
-  k.bevel(coral, 0, 1.1, 0, 3.56, 1.73, 1.84);
-  k.box(cream, 0, 1.32, 0.94, 3.2, 0.96, 0.12);
-  k.box(ink, -0.31, 0.593, 0.95, 2.07, 0.27, 0.08);
-  for (let j = 0; j < 2; j++)
-    for (let i = 0; i < 6; i++) {
-      k.drum(
-        [pink, sea, rani, mint, saffron][(i + 2 * j) % 5],
-        i * 0.49 - 1.23,
-        1.11 + j * 0.385,
-        1.044,
-        0.138,
-        0.28,
-      );
+function vending(k: Kit, variant = 0) {
+  // The customer sees a bank of actual products under a sloping glass
+  // hood from above, with a low dispensing tray and a separate card reader.
+  const capsule = variant % 2 === 1;
+  const [shell, neon] = [
+    [vermilion, moon],
+    [indigo, pink],
+    [sea, pool],
+    [0x96336d, moon],
+    [0x146258, mint],
+  ][variant % 5];
+  k.bevel(ink, 0, 0.116, 0, 3.65, 0.23, 1.992);
+  k.bevel(shell, 0, 0.683, -0.032, 3.83, 0.981, 2.103);
+  k.bevel(shell, 0, 1.48, -0.679, 3.738, 1.043, 0.678);
+  const pitch = 0.486;
+  k.box(shade, 0, 1.589, -0.046, 3.498, 0.116, 2.117, pitch);
+  for (const side of sides) {
+    k.box(shell, side * 1.783, 1.65, -0.051, 0.25, 0.31, 2.26, pitch);
+    k.box(neon, side * 1.749, 1.808, -0.019, 0.068, 0.044, 2.136, pitch, 0, 0, true);
+  }
+  for (let row = 0; row < 3; row++) {
+    const z = (row - 1) * 0.543,
+      y = 1.724 - 0.528 * z;
+    for (let i = 0; i < 5; i++) {
+      const x = (i - 2) * 0.609;
+      const tint = [pink, pool, gold, coral, mint][(i + row + variant) % 5];
+      if (capsule) {
+        k.orb(tint, x, y + 0.094, z, 0.251, 0.154, 0.163);
+        k.bud(moon, x - 0.06, y + 0.216, z - 0.014, 0.045, true);
+      } else {
+        k.drum(tint, x, y + 0.084, z, 0.166, 0.275, 0.95, 8, pitch - Math.PI / 2);
+        k.drum(cream, x, y + 0.15, z - 0.129, 0.146, 0.042, 1, 8, pitch - Math.PI / 2);
+      }
+      k.box(neon, x, y - 0.032, z + 0.227, 0.191, 0.053, 0.086, pitch, 0, 0, true);
     }
-  k.box(pool, 0, 1.92, 0.931, 3.55, 0.064, 0.068, 0, 0, 0, true);
-  k.box(vermilion, 0, 1.989, 0, 3.27, 0.059, 1.44);
-  for (let j = -3; j <= 3; j++) k.box(slate, j * 0.317, 2.042, -0.178, 0.155, 0.071, 0.705);
-  k.box(cream, 0, 2.044, 0.491, 2.918, 0.061, 0.189, 0, 0, 0, true);
-  k.box(ink, 1.344, 0.751, 1.006, 0.402, 0.478, 0.126);
-  k.box(mint, 1.344, 0.821, 1.079, 0.266, 0.148, 0.068, 0, 0, 0, true);
+  }
+  k.box(neon, 0, 2.202, -0.89, 3.32, 0.073, 0.144, pitch, 0, 0, true);
+  k.bevel(shade, -0.381, 0.641, 1.001, 2.19, 0.439, 0.172);
+  k.box(steel, -0.381, 0.501, 1.112, 2.081, 0.08, 0.148);
+  k.box(ink, 1.294, 0.725, 1.047, 0.592, 0.486, 0.108);
+  k.box(neon, 1.294, 0.812, 1.12, 0.37, 0.148, 0.062, 0, 0, 0, true);
 }
 
 function localTrain(k: Kit) {

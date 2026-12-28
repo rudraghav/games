@@ -1,5 +1,10 @@
 # Last Local practice module
 
+V28. For repeatable combat captures, use `?three&verify&id=wedding&gun=15&tick=56`
+or `?three&verify&id=tokyo&gun=44` with the render check below. This runs the
+actual arena at wave 14 with a fixed seed and extra player health. Readback
+verifies changing frames. Drop `verify` for 180 timed samples with no readback.
+
 V27. Keep directional light, contact shadows and muzzle reflections aligned using
 `district-light.ts`. Check byte counts in `last-local-v27-depth.test.tsx` when
 changing scenery. GPU buffer bytes and download size are separate measurements.

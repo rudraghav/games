@@ -1,3 +1,4 @@
+import { actionDuration, ejectsBrass } from './combat-motion';
 import type { Gun } from './types';
 import { grit, tone, type Layer } from './sound-synthesis';
 
@@ -163,14 +164,26 @@ export function shot(gun: Gun, upgraded: boolean, arcade: boolean) {
     if (gun.effect === 'shove') layers.push(tone(170, 48, 0.248, 0.68), grit(1120, 0.18, 0.76));
     if (gun.effect === 'seek') layers.push(tone(610, 162, 0.128, 0.38, 0.021));
   }
-  if (gun.family === 'Shotgun' || gun.family === 'Marksman') {
+  if (gun.family === 'Shotgun' || gun.family === 'Marksman' || gun.family === 'Scatter') {
     // Rack back, then a heavier bolt closing on the return.
-    const rack = Math.min(0.175, 0.36 / gun.rate);
+    const close = actionDuration(gun),
+      rack = close * 0.25;
     layers.push(
       grit(2370, 0.084, 0.52, rack),
       tone(605, 290, 0.064, 0.18, rack),
-      grit(3960, 0.059, 0.46, rack + 0.074),
-      tone(368, 108, 0.075, 0.23, rack + 0.076),
+      grit(3960, 0.059, 0.46, close),
+      tone(368, 108, 0.075, 0.23, close + 0.002),
+    );
+  }
+  if (!arcade && ejectsBrass(gun.family) && !suppressed) {
+    // A short case tap, baked into the same voice. Keep fast fire short
+    // enough not to occupy the slots reserved for melee and charge warnings.
+    const close = actionDuration(gun);
+    const tap = Math.min(close, 0.65 / gun.rate);
+    const pitch = gun.family === 'Shotgun' || gun.family === 'Scatter' ? 1380 : 3380;
+    layers.push(
+      tone(pitch, pitch * 0.96, 0.048, 0.092, tap),
+      tone(pitch * 1.43, pitch * 1.37, 0.032, 0.052, tap + 0.007),
     );
   }
   if (arcade && casing && !suppressed && gun.family !== 'Revolver') {

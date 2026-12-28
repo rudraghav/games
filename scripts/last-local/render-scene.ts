@@ -65,7 +65,8 @@ const sticks = { onTouch: () => false, sticks: () => ({}) } as unknown as Parame
   typeof fx.draw
 >[2];
 let i = 0;
-const start = 150,
+// Repeat a particular combat moment without altering the movement or the seed.
+const start = Number(q.get('tick') ?? 150),
   end = start + 200,
   cpu: number[] = [],
   scene: number[] = [],
@@ -204,6 +205,7 @@ function verifyScene() {
     size: [base.width, base.height],
     frames,
     minCalls,
+    start,
     colours,
     changed,
     live: s.enemies.length,
@@ -212,6 +214,7 @@ function verifyScene() {
   label.textContent = JSON.stringify(result);
   document.title = 'Scene verified';
 }
+if (!Number.isInteger(start) || start < 0 || start > 3600) throw new Error('Invalid start tick');
 while (i < start) run();
 if (verify) {
   try {

@@ -66,6 +66,21 @@ it.each(['dunes', 'frat'] as const)(
         : [],
     );
     expect(beams.sort()).toEqual(zone === 'dunes' ? ['58ffe2', 'ffc063'] : []);
+    if (zone === 'dunes') {
+      const ray = new Raycaster(new Vector3(0, 1, -5.41), new Vector3(0, -1, 0));
+      const hit = ray.intersectObjects(room.children, false)[0];
+      // Foot rings are just above the ground texture. Raised scenery used
+      // to obscure both the ring and the projected path on the carpet.
+      expect(hit.point.y).toBeLessThan(0.028);
+      expect(hit.point.y).toBeGreaterThan(0);
+      for (const beam of room.children) {
+        if (!(beam instanceof Mesh) || beam.material.blending !== AdditiveBlending) continue;
+        const color = beam.geometry.getAttribute('color');
+        expect(color.itemSize).toBe(4);
+        expect(color.getW(0)).toBeCloseTo(1);
+        expect(color.getW(color.count - 1)).toBeCloseTo(0);
+      }
+    }
     for (const stop of stops[zone]) {
       expect(plan).toContain('Visit ' + stop.name);
       // Aim at a tent roof. The gap between the two tents is covered by floor picking.

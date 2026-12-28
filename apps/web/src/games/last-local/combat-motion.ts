@@ -24,7 +24,10 @@ export function recoil(gun: Gun, age: number, still: boolean) {
   if (still || age < 0 || age > 0.24) return 0;
   const [force, period] = impulse[gun.family] ?? impulse.Rifle;
   const t = Math.min(1, age / period);
-  return force * (1 - t) ** 2 * (1 + t);
+  // Give high-payload variants a heavier stock impulse without letting an
+  // unusual pellet count throw the muzzle outside the player's aim marker.
+  const load = Math.min(1.13, 0.88 + Math.sqrt(gun.damage * gun.pellets) * 0.022);
+  return force * load * (1 - t) ** 2 * (1 + t);
 }
 
 // Drive feet from distance travelled, independent of aim, refresh rate and
@@ -63,12 +66,36 @@ export function footwork() {
   return { sample, finish };
 }
 
-// The bolt travels back with the report, then closes once under spring
-// tension. Only the hands and receiver move, so the sight stays on target.
+// A shared clock for bolt, support hand, shell release and the two rack
+// transients in the cached shot clip. The return stroke is the longer one.
+export function actionDuration(gun: Gun) {
+  return Math.min(0.22, 0.94 / gun.rate);
+}
 export function actionTravel(gun: Gun, age: number, still: boolean) {
   if (still || age < 0 || age > 0.22) return 0;
-  const duration = Math.min(0.22, 0.94 / gun.rate);
-  if (age >= duration) return 0;
-  const phase = age / duration;
+  const phase = age / actionDuration(gun);
+  if (phase >= 1) return 0;
   return Math.sin(Math.PI * Math.sqrt(phase)) ** 2;
+}
+
+// The stock hits immediately, but shoulder compression peaks just after it.
+// A much smaller settling overshoot dies before the next normal trigger.
+export function shoulderTravel(gun: Gun, age: number, still: boolean) {
+  if (still || age < 0 || age >= 0.24) return 0;
+  const [force, period] = impulse[gun.family] ?? impulse.Rifle;
+  const t = age / Math.min(period, 1 / gun.rate);
+  if (t >= 1) return 0;
+  return force * Math.sin(2 * Math.PI * t) * (1 - t) ** 2;
+}
+
+export function ejectsBrass(family: string) {
+  return (
+    family === 'Pistol' ||
+    family === 'Rifle' ||
+    family === 'Marksman' ||
+    family === 'SMG' ||
+    family === 'LMG' ||
+    family === 'Shotgun' ||
+    family === 'Scatter'
+  );
 }

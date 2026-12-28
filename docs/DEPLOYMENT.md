@@ -219,21 +219,10 @@ Storybook glob/minimatch findings remain separately documented in
 `docs/evidence/current-app-audit-2026-11-17/framework-security.md`. Do not bypass
 a build security gate or force incompatible tooling overrides to suppress it.
 
-## V27 party revision from the production builder
+## Party schema after V27
 
-If local PostgreSQL access is unavailable, V27 supports one reviewed alternative to
-step 6. Run `python3 -B scripts/tests/test_v27_party.py` with the backend environment
-installed. Include `--build-env GAMES_V27_MIGRATION=b6f841cd209e` **only** on this
-verified personal Games production deployment. Never store the flag in project settings.
-The web build runs the exact offline Alembic statements after compilation using
-the existing server connection and session pooler. The guard checks the destination,
-predecessor, private access rules, existing room data and resulting schema within a
-transaction. Any error fails the build. Check the deployment log for
-`GAMES V27 schema b6f841cd209e` and confirm the public alias and backend.
-
-A second explicit run verifies the current revision without changing parties.
-A failed deployment after commit can leave the additive schema in place. V23
-continues to accept its existing rooms and defaults. Roll back the app independently,
-preserve the schema and check for new parties before considering any downgrade.
-Ordinary builds skip the gate. Remove this one-off runner and the web dev dependency
-after production confirmation in the next release.
+V27 applied the Games party revision `b6f841cd209e` in production.
+[Release record](evidence/lastlocal27-2026-12-28/README.md).
+V28 has no migration. The temporary builder, its test and its PostgreSQL
+client were removed. Ordinary web builds use Next.js alone again.
+Use the normal Alembic procedure for future schema changes.

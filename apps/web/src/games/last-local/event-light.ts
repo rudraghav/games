@@ -14,7 +14,7 @@ type Light = (
   soft?: boolean,
 ) => void;
 const pair = [-1, 1];
-const silk = ['#f29456', '#ffb85b', '#e8648d', '#72c8af'];
+const silk = ['#ffa434', '#ffd876', '#ff6496', '#fcc365'];
 const club = ['#6ab4eb', '#ee718c', '#7484ef', '#63dec8'];
 // Map a pulse to physical light sources. A maximum of 26 marks per
 // active stage leaves room for muzzle and landmark effects in the same batch.
@@ -64,6 +64,24 @@ export function lightEvent(
           true,
         );
       }
+    if (warm) {
+      // Follow the two sweeps of pearl lamps on the actual inlay, then
+      // light the centre with the same haste colour as the operator.
+      const r = Math.min(h.w, h.h) * 0.35;
+      for (let i = 0; i < 12; i++) {
+        const a = ((i + 0.5) * Math.PI) / 6;
+        glow(
+          h.x + r * 0.855 * Math.sin(a),
+          h.y + r * 0.855 * Math.cos(a),
+          0.32,
+          r * 0.53,
+          active ? silk[i % 3] : col,
+          0.31 + 0.22 * Math.cos(a * 2 - t * 4.3),
+        );
+      }
+      glow(h.x, h.y, 0.54, r * 1.31, col, 0.24 + 0.14 * beat);
+      return;
+    }
     for (let j = 0; j < nz; j++)
       for (let i = 0; i < nx; i++) {
         if ((i + j) % 4) continue;
@@ -76,12 +94,12 @@ export function lightEvent(
           sx * 1.83,
           sz * 1.83,
           0,
-          active ? palette[(j + i) % 4] : col,
+          active ? palette[(2 * j + i) % palette.length] : col,
           alpha * strength,
           true,
         );
       }
-    glow(h.x, h.y, 0.31, Math.min(h.w, h.h) * 0.84, col, 0.18 + 0.16 * beat);
+    glow(h.x, h.y, 0.46, Math.min(h.w, h.h) * 0.84, col, 0.18 + 0.16 * beat);
     return;
   }
   if (type === 'fountain') {

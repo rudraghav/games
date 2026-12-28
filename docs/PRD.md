@@ -19,6 +19,8 @@ Dune Palace and Frat House support public visits and private party selection wit
 
 ## Last Local
 
+V28 keeps the same map and weapon rules. Model the Wedding and Tokyo props in the existing scene batches. Preserve the player's markers over walkable floors. Recover rendering detail when the device has sustained capacity. Both party venues keep their table, navigation and activity coordinates.
+
 V26 gives 3D cover, pickup items, forge and resupply stations, gates and event surfaces visible volume. Keep the plain overhead horde map open. Preserve pickup priority, encounter rules and readable fallback icons.
 
 [Last Local](LAST_LOCAL.md) is an unranked twin-stick survival game available

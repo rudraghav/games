@@ -1,5 +1,14 @@
 # The lounge: a social world around the tables
 
+## V28 · Stage and room detail
+
+The Frat House booth has two platters, side grilles, faders and a level display.
+Dance-floor light strips sit below player dots. The palace has a woven dance carpet,
+button-tufted cushions and spotlights that fade before they hit the ground.
+These additions share the existing geometry batches and ground texture.
+Adaptive rendering limits the backing surface to 2.4 million pixels in those two
+venues and 3.6 million elsewhere. Zoom, camera coverage and tap targets stay fixed.
+
 ## V27 · Finding rooms and stages
 
 In the Frat House, House games shows your current room. Use Jump to… to browse
@@ -92,7 +101,7 @@ Code: `apps/web/src/features/lounge/world/` (see its README section). Route `app
 | Look-ahead | up to 1.4 units in the walking direction, eased back when you stop; none under reduced motion |
 | Haptics | 12 ms on a snap, 8 ms on release, 10-60-10 when the Join chip appears; the same event for the same anchor at most once in 600 ms; on by default on touch devices only, never under reduced motion unless chosen; game sounds (the site-wide kit, off by default, since 9 December 2026: a cushion thud on sitting down) |
 | Labels | at most 6 bubbles; tags 6px apart; people's circles are obstacles no label may cover (a person's own tag excepted); you, then the selected or speaking person, then people within 4 units, then crowd counts, then tables; a table label tries below its table, then above, then its sides, before it is dropped; busy tables (3 or more seated) get one group label; the toast and the off-screen chip share one lane (the chip waits while a toast shows) |
-| Frame governor | starts at the pixel ratio (at most 2); a 2-second window with a 95th-percentile frame over 20 ms steps down by 0.5, never up; at 1×, 5 seconds under 20 fps falls back to the list |
+| Frame governor | Starts at up to 2×. A 2-second window with p95 above 20 ms drops a step. After 12 seconds at p95 up to 18 ms, try a step up. Failed probes back off to 24 or 48 seconds. Sustained low throughput at minimum detail falls back to the list. |
 
 ### Measured (29 November 2026)
 

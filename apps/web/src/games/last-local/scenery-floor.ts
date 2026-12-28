@@ -313,12 +313,12 @@ function painter(c: Surface, map: Arena) {
       } else if (map.id === 'moon' && prop === 2) {
         pool(x, y, 2.69, '#ff6936', 0.24);
         pool(x, y, 1.51, '#ffba69', 0.16);
-      } else if ((map.id === 'tokyo' && prop !== 1) || (map.id === 'moon' && prop === 0)) {
-        // Broken vertical strips of the illuminated signs in wet asphalt and sand.
+      } else if (map.id === 'moon' && prop === 0) {
+        // Broken vertical strips of the illuminated signs on damp sand.
         for (const s of [-1, 1]) {
           const px = x + s * w * 0.36;
           const color = s === 1 ? '#ff4295' : '#45dfff';
-          const span = prop === 0 ? 4.21 : 1.84;
+          const span = 4.21;
           pool(px, front, span, color, 0.21);
           for (let j = 0; j < 21; j++) {
             const t = j / 21;
@@ -870,7 +870,7 @@ function painter(c: Surface, map: Arena) {
       c.save();
       c.scale(1 / scale, 1 / scale);
       c.globalCompositeOperation = 'overlay';
-      c.globalAlpha = street || brokenStone ? 0.36 : 0.23;
+      c.globalAlpha = map.id === 'tokyo' ? 0.16 : street || brokenStone ? 0.36 : 0.23;
       c.fillStyle = grain;
       c.fillRect(0, 0, 40 * scale, 30 * scale);
       c.restore();

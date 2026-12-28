@@ -545,7 +545,7 @@ class SalonRenderer {
   private order: { id: string; x: number; z: number; self: boolean }[] = [];
   private lastSpec: SceneSpec | null = null;
   private resizeObserver: ResizeObserver;
-  private size = { width: 1, height: 1 };
+  private size = { width: 0, height: 0 };
   private glowUntil = 0;
   private nearSide: WallSide = 'south';
   /** Arrivals already greeted by the doorway's curtains; -1 until the room is built. */
@@ -652,13 +652,18 @@ class SalonRenderer {
 
   private resize() {
     const box = this.host.getBoundingClientRect();
-    this.size = { width: Math.max(1, box.width), height: Math.max(1, box.height) };
-    const { width, height } = this.size;
-    const ratio = isVenue(this.props.world.zone.id) ? venueRatio(width, height, this.governor.ratio) : this.governor.ratio;
+    const width = Math.max(1, box.width), height = Math.max(1, box.height);
+    const venue = isVenue(this.props.world.zone.id);
+    const ratio = venueRatio(width, height, this.governor.ratio, this.governor.ceiling, venue ? 2_400_000 : 3_600_000);
+    const resized = width !== this.size.width || height !== this.size.height;
+    if (!resized && this.renderer.getPixelRatio() === ratio) return;
     this.renderer.setDrawingBufferSize(width, height, ratio);
-    this.renderer.domElement.style.width = `${this.size.width}px`;
-    this.renderer.domElement.style.height = `${this.size.height}px`;
-    this.camera.aspect = this.size.width / this.size.height;
+    if (!resized) return;
+    this.size = { width, height };
+    this.governor.interrupt();
+    this.renderer.domElement.style.width = `${width}px`;
+    this.renderer.domElement.style.height = `${height}px`;
+    this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
   }
 
@@ -745,19 +750,20 @@ class SalonRenderer {
   private loop(now: number) {
     if (this.disposed) return;
     this.frameId = requestAnimationFrame(this.loop);
-    if (this.host.closest('[data-arcade-playing]')) {
+    if (document.hidden || this.host.closest('[data-arcade-playing]')) {
+      if (this.last) this.governor.interrupt();
       this.last = 0;
       return;
     }
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 1 / 60;
     const frameMs = this.last ? now - this.last : 16;
     this.last = now;
-    this.frame(now, dt);
+    // Changing the backing size clears WebGL. Resize before painting so
+    // that a quality change cannot present an empty frame.
     const governed = this.governor.frame(now, frameMs);
+    if (typeof governed === 'number') this.resize();
+    this.frame(now, dt);
     if (governed === 'slow') this.props.onSlow();
-    else if (typeof governed === 'number') {
-      this.resize();
-    }
     const stats = (window as unknown as { __lounge?: Record<string, unknown> }).__lounge;
     if (stats) {
       stats.fps = this.governor.perSecond;

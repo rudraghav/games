@@ -9,6 +9,7 @@ import {
   stairWidth,
 } from './model/house';
 import { KineticSet } from './venue-motion';
+import { stops } from './model/venues';
 
 // Most of the house is cut timber. Use one open-bottom extrusion per plank,
 // with separate cap normals and shared shaded corners on the vertical faces.
@@ -39,12 +40,52 @@ const brass = '#df9954',
   warm = '#ffdb86';
 type Vec = [number, number, number];
 
+// There are no UVs in the enamel batch. Close the seam by index and
+// triangulate each flat cap from its edge, keeping the original slope normals.
+// This leaves room for more detailed fixtures without enlarging the batch.
+function lathe(r: number, b: number, h: number, n: number) {
+  const xyz: number[] = [],
+    normal: number[] = [],
+    index: number[] = [];
+  const slope = (b - r) / h,
+    length = Math.hypot(1, slope);
+  for (let i = 0; i < n; i++) {
+    const a = (2 * Math.PI * i) / n,
+      x = Math.sin(a),
+      z = Math.cos(a);
+    const next = (i + 1) % n;
+    xyz.push(r * x, h / 2, r * z, b * x, -h / 2, b * z, r * x, h / 2, r * z, b * x, -h / 2, b * z);
+    normal.push(
+      x / length,
+      slope / length,
+      z / length,
+      x / length,
+      slope / length,
+      z / length,
+      0,
+      1,
+      0,
+      0,
+      -1,
+      0,
+    );
+    const j = 4 * i,
+      k = 4 * next;
+    index.push(j, j + 1, k, k, j + 1, k + 1);
+    if (i && next) index.push(2, j + 2, k + 2, 3, k + 3, j + 3);
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute(xyz, 3));
+  geo.setAttribute('normal', new Float32BufferAttribute(normal, 3));
+  return geo.setIndex(index);
+}
+
 export class HouseKit extends KineticSet {
   override box(c: string, x: number, y: number, z: number, w: number, h: number, d: number, a = 0) {
     this.add(block.clone().scale(w, h, d).rotateY(a), c, [x, y, z]);
   }
   override pot(c: string, x: number, y: number, z: number, r: number, b: number, h: number, n = 8) {
-    super.pot(c, x, y, z, r, b, h, n);
+    this.add(lathe(r, b, h, n), c, [x, y, z]);
   }
 }
 
@@ -89,18 +130,21 @@ export function houseShell(m: HouseKit) {
       }
     }
   }
-  // A string of bulbs runs along the garden fence.
+  const dj = stops.frat.find((s) => s.id === 'dj')!;
+  m.place([dj.x, 0, dj.z], () => danceDeck(m));
+  // Behind the floor lettering at Fit and at portrait tilt.
+  const fenceZ = 11.72;
   for (const side of [-1, 1]) {
     const x = side < 0 ? backyard.left : backyard.right;
-    for (const z of [5.2, 11]) {
+    for (const z of [5.2, fenceZ]) {
       m.box(ink, x, 1.47, z, 0.118, 2.94, 0.118);
     }
   }
   for (let j = 0; j < 7; j++) {
     const x = backyard.left + 0.855 * (j + 0.5);
     const y = (i: number) => 2.9 - 0.63 * Math.sin((i * Math.PI) / 7);
-    m.branch(ink, [x - 0.427, y(j), 11], [x + 0.427, y(j + 1), 11], 0.023, 0.023);
-    m.pot(j % 2 ? warm : flame, x, (y(j) + y(j + 1)) / 2 - 0.13, 11, 0.085, 0.14, 0.27, 5);
+    m.branch(ink, [x - 0.427, y(j), fenceZ], [x + 0.427, y(j + 1), fenceZ], 0.023, 0.023);
+    m.pot(j % 2 ? warm : flame, x, (y(j) + y(j + 1)) / 2 - 0.13, fenceZ, 0.085, 0.14, 0.27, 5);
   }
 }
 
@@ -137,24 +181,78 @@ export function bar(m: HouseKit) {
   m.pot('#384958', -0.22, 1.82, 0.32, 0.09, 0.18, 0.17, 8);
 }
 
+const carbon = '#070912',
+  graphite = '#182032',
+  steel = '#8997a4',
+  cyan = '#4cf2ed',
+  amber = '#ff9049',
+  rose = '#ff506c';
+
+// The front drivers face the room. The west grille, recessed ports and
+// top horn stay in view when portrait mode turns the camera sideways.
+function stack(m: HouseKit, x: number, w: number, h: number, d: number, accent: string) {
+  m.box(carbon, x, h / 2, 0, w, h, d);
+  const side = x - w / 2;
+  for (const y of [0.09, h - 0.09]) m.box('#48586a', x, y, 0, w + 0.045, 0.055, d + 0.048);
+  m.box(graphite, side - 0.007, h / 2, 0, 0.026, h - 0.32, d - 0.19);
+  for (let i = -2; i <= 2; i++)
+    m.box(carbon, side - 0.026, h / 2, i * 0.164, 0.026, h - 0.43, 0.072);
+  m.box(accent, side - 0.048, h * 0.69, 0, 0.032, 0.044, d * 0.72);
+  // Concentric bevels outline the driver, cone and dust cap.
+  for (const [y, rad] of [
+    [h * 0.28, w * 0.41],
+    [h * 0.69, w * 0.31],
+  ]) {
+    const front = d / 2;
+    const ring = (z: number, r: number, b: number, c: string) =>
+      m.add(lathe(r * rad, b * rad, 0.044, 10).rotateX(Math.PI / 2), c, [x, y, front + z]);
+    ring(0.02, 0.92, 1, accent);
+    ring(0.062, 0.75, 0.86, graphite);
+    ring(0.105, 0.32, 0.45, '#526172');
+  }
+  m.box('#26374c', x, h + 0.042, 0, w * 0.84, 0.084, d * 0.74);
+  m.box(carbon, x, h + 0.09, 0, w * 0.66, 0.026, d * 0.56);
+  for (const a of [-1, 0, 1])
+    m.box(a === 0 ? accent : '#47617b', x, h + 0.11, a * d * 0.15, w * 0.56, 0.025, 0.048);
+}
+
 export function booth(m: HouseKit) {
+  // Flight case with aluminium extrusion, recessed mixer and a meter bridge.
+  m.box(carbon, 0, 0.58, 0.21, 2.62, 1.14, 1.07);
+  m.box('#5d6879', 0, 1.153, 0.21, 2.68, 0.095, 1.12);
+  m.box(graphite, 0, 1.2, 0.21, 2.58, 0.055, 1.04);
+  m.box('#314159', 0, 0.58, 0.757, 2.46, 0.86, 0.055);
   for (const s of [-1, 1]) {
-    m.box(ink, s * 1.77, 1.09, 0, 0.87, 2.18, 1.23);
-    for (const y of [0.62, 1.52]) {
-      m.oval('#5f4c68', [s * 1.77, y, 0.615], [0.347, 0.347, 0.073], 0, 0, 8);
-      m.oval('#ed987a', [s * 1.77, y, 0.67], [0.14, 0.14, 0.054], 0, 0, 6);
-    }
+    const tint = s < 0 ? cyan : amber;
+    stack(m, s * 1.77, 0.84, 2.06, 1.11, tint);
+    m.box(steel, s * 1.232, 0.56, 0.778, 0.055, 1.06, 0.055);
+    const x = s * 0.785;
+    // Steel platter, dark vinyl, printed label, spindle and raised tonearm.
+    m.pot('#718595', x, 1.254, 0.205, 0.42, 0.423, 0.058, 16);
+    m.pot('#060712', x, 1.291, 0.205, 0.377, 0.394, 0.031, 16);
+    m.pot(tint, x, 1.312, 0.205, 0.13, 0.13, 0.015, 10);
+    m.pot('#e7efe5', x, 1.33, 0.205, 0.035, 0.04, 0.035, 6);
+    m.pot(steel, x + s * 0.382, 1.313, -0.119, 0.066, 0.084, 0.17, 6);
+    m.box('#e1d7bb', x + s * 0.289, 1.397, 0.093, 0.037, 0.038, 0.49, -0.414 * s);
+    m.box(amber, x + s * 0.19, 1.375, 0.317, 0.064, 0.076, 0.09, -0.414 * s);
+    for (let i = 0; i < 3; i++)
+      m.box(i === 1 ? '#83868b' : tint, x + s * 0.162 * (i - 1), 1.248, 0.674, 0.111, 0.045, 0.073);
   }
-  m.box('#2a1e33', 0, 0.57, 0.32, 2.58, 1.15, 0.86);
-  for (const s of [-1, 1]) {
-    m.pot('#756388', s * 0.74, 1.17, 0.31, 0.351, 0.351, 0.078, 12);
-    m.pot('#ff9756', s * 0.74, 1.219, 0.31, 0.111, 0.111, 0.022, 8);
+  m.box(carbon, 0, 1.245, 0.242, 0.632, 0.068, 0.88);
+  for (let i = 0; i < 4; i++) {
+    const x = (i - 1.5) * 0.143;
+    m.box('#35475b', x, 1.281, 0.388, 0.043, 0.015, 0.41);
+    m.box('#e9ece2', x, 1.312, 0.32 + 0.12 * Math.sin(4 * i), 0.105, 0.052, 0.054);
+    m.box(i < 2 ? cyan : rose, x, 1.31, 0.05, 0.06, 0.067, 0.114);
   }
-  m.box('#311e39', 0, 1.37, -0.18, 0.67, 0.45, 0.076);
-  m.box('#61ddd0', 0, 1.38, -0.13, 0.15, 0.113, 0.021);
+  m.box(carbon, 0, 1.473, -0.226, 0.718, 0.453, 0.078);
+  m.box('#14515d', 0, 1.481, -0.177, 0.62, 0.34, 0.036);
   for (let i = -4; i <= 4; i++) {
-    const h = 0.43 + 0.23 * Math.sin(i * 1.3);
-    m.box(i % 2 ? '#df625f' : '#57c5c0', i * 0.242, 0.23 + h / 2, 0.77, 0.159, h, 0.036);
+    const h = 0.34 + 0.25 * Math.cos(1.72 * i);
+    const c = i > 0 ? amber : cyan;
+    m.box(c, i * 0.239, 0.273 + h / 2, 0.799, 0.118, h, 0.035);
+    m.box(rose, i * 0.239, 0.322 + h, 0.799, 0.118, 0.039, 0.035);
+    m.box(c, i * 0.063, 1.479, -0.15, 0.032, h * 0.43, 0.023);
   }
 }
 
@@ -203,12 +301,25 @@ export function fire(m: HouseKit) {
 }
 
 export function danceSpeaker(m: HouseKit) {
-  m.box('#161c32', 0, 1.15, 0, 1.24, 2.3, 1.21);
-  m.box('#54b8cc', 0, 2.31, 0, 1.25, 0.068, 1.22);
-  for (const y of [0.61, 1.66]) {
-    m.oval('#744553', [0, y, 0.61], [0.508, 0.51, 0.079], 0, 0, 10);
-    m.oval('#c88461', [0, y, 0.676], [0.219, 0.22, 0.084], 0, 0, 7);
+  stack(m, 0, 1.19, 2.19, 1.19, rose);
+}
+
+// Keep floor details below the far-zoom player dots (y = 0.028).
+// Static hardware lives in houseShell so it never enters the animated range.
+function danceDeck(m: HouseKit) {
+  m.box(carbon, 0.44, 0.0116, 2.63, 5.18, 0.0232, 3.035);
+  for (const s of [-1, 1]) {
+    m.box(steel, 0.44, 0.015, 2.63 + s * 1.49, 5.18, 0.019, 0.054);
+    m.box(steel, 0.44 + s * 2.56, 0.015, 2.63, 0.06, 0.019, 2.95);
+    for (let i = 0; i < 5; i++)
+      m.box(s < 0 ? cyan : rose, i * 1.02 - 1.6, 0.019, 2.63 + s * 1.49, 0.655, 0.014, 0.038);
   }
+  for (let i = 0; i < 5; i++)
+    for (let j = 0; j < 3; j++) {
+      const x = i * 1.02 - 1.6,
+        z = 1.66 + j * 0.97;
+      m.box('#18233c', x, 0.016, z, 0.959, 0.016, 0.901);
+    }
 }
 
 // All changing surfaces append to the moving end of the furniture batch.
@@ -218,23 +329,17 @@ export function danceLights(m: HouseKit, dj: Vec, firepit: Vec) {
       for (let j = 0; j < 3; j++) {
         const x = i * 1.02 - 1.6,
           z = 1.66 + j * 0.97;
+        const colour = [cyan, '#2294cd', rose, '#8e6de8'][(i + j * 3) % 4];
         m.part(
           [x, 0.026, z],
-          () =>
-            m.box(
-              ['#704e7a', '#e87869', '#367c8c', '#ce9958'][(j + i * 3) % 4],
-              x,
-              0.041,
-              z,
-              0.96,
-              0.034,
-              0.91,
-            ),
+          () => {
+            m.box(colour, x, 0.019, z, 0.853, 0.013, 0.803);
+            m.box('#071021', x, 0.019, z, 0.706, 0.016, 0.656);
+          },
           (matrix, t, active) => {
             const wave = (Math.cos(3.7 * t + i * 0.93 - j * 0.74) + 1) / 2;
-            matrix
-              .makeScale(0.8 + wave * 0.2, 0.9 + wave * 0.9, 0.84 + wave * 0.16)
-              .setPosition(0, active ? 0.02 : 0, 0);
+            const k = (active ? 0.92 : 0.73) + (active ? 0.13 : 0.29) * wave;
+            matrix.makeScale(k, 1, k);
           },
         );
       }

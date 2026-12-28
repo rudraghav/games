@@ -543,7 +543,7 @@ describe('moderation dialogs and listing', () => {
 });
 
 describe('the frame governor', () => {
-  it('steps down by 0.5 when a window’s 95th percentile is over 20 ms, never back up', () => {
+  it('steps down by 0.5 over 20 ms p95 and holds through a short recovery', () => {
     expect(startingRatio(3)).toBe(2);
     expect(startingRatio(0)).toBe(1);
     expect(percentile([1, 2, 3, 4, 100], 95)).toBe(100);

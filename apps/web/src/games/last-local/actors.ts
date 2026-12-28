@@ -2,12 +2,12 @@ import { gaits } from './actor-gait';
 import { fallenCast } from './actors-fall';
 import { lootCast } from './actor-loot';
 import type { splatter } from './splatter';
-import { actionTravel, recoil } from './combat-motion';
+import { actionTravel, recoil, shoulderTravel } from './combat-motion';
 import { eliteGear } from './actors-elite';
 import { elites } from './elites';
 import type { Mob } from './sim-model';
 import { Matrix4, Vector3, type Scene } from 'three';
-import { carriedGun } from './actors-gun';
+import { carriedGun, brassCast } from './actors-gun';
 import { headwear, appearanceCode, jacket as coat, locks, pallor } from './actors-wardrobe';
 import type { View } from './world';
 import { Rig } from './actors-rig';
@@ -264,6 +264,7 @@ class Cast extends Rig {
     const settled = still || dead || player.lastShotGun !== slot.gun.id;
     const kick = recoil(slot.gun, age, settled);
     const cycle = actionTravel(slot.gun, age, settled);
+    const settle = shoulderTravel(slot.gun, age, settled);
     const heavy =
       slot.gun.family === 'Launcher' ||
       slot.gun.family === 'LMG' ||
@@ -340,7 +341,8 @@ class Cast extends Rig {
       : (heavy ? 0.207 : pistol ? 0.037 : 0.117) +
         push +
         0.263 * blow.z -
-        0.136 * kick +
+        0.093 * kick -
+        0.124 * settle +
         0.044 * cycle;
     const breathe = still ? 0 : Math.sin(3.7 * time) * 0.012 * (1 - step.energy);
     const twist =
@@ -352,8 +354,8 @@ class Cast extends Rig {
       this.trunk,
       g,
       support * (heavy ? 0.041 : 0.056),
-      waist + breathe - 0.047 * kick - 0.04 * hit,
-      0,
+      waist + breathe - 0.031 * kick - 0.04 * hit - 0.028 * settle,
+      -0.07 * settle,
       twist,
       brace,
       -0.29 * blow.x - sideLean + 0.062 * rocking,
@@ -538,7 +540,10 @@ class Cast extends Rig {
       (heavy ? 0.928 : 0.984) + 0.25 * (waist - 0.718) - reload * 0.05 + 0.031 * cycle,
       handZ,
       0,
-      -0.091 * kick + 0.026 * cycle - 0.47 * reload,
+      -(pistol ? 0.176 : heavy ? 0.062 : 0.091) * kick -
+        0.055 * settle +
+        0.026 * cycle -
+        0.47 * reload,
       -0.53 * reload - 0.114 * blow.x + 0.052 * rocking,
     );
     for (const s of sides) {
@@ -834,7 +839,10 @@ class Cast extends Rig {
     const wind = attack ? (this.still ? 1 : Math.max(0, 1 - e.windup / duration)) : 0;
     const hurt = this.still ? 0 : Math.min(1, e.hit / 0.11);
     const resistance = boss ? 0.24 : heavy || rush || (guard && attack) ? 0.47 : 1;
-    const blow = this.flinch(e, hurt * resistance);
+    // Colour fades continuously, while the spine rebounds once and the
+    // head catches up. Keep the shield, charging line and foot plants fixed.
+    const follow = hurt * (1 - hurt);
+    const blow = this.flinch(e, hurt * (2 * hurt - 1) * resistance);
     const s = this.still ? 0 : Math.sin(time * 4 + e.id * 2.43);
     if (hurt > 0) this.wash(pearl, hurt * 0.54);
     else if (e.frozen > 0) this.wash(0x80eaff, 0.45);
@@ -868,7 +876,7 @@ class Cast extends Rig {
       this.trunk,
       g,
       weight * (heavy ? 0.066 : runner ? 0.025 : 0.042),
-      hip - 0.046 - (rush ? 0.1 : 0.035) * wind,
+      hip - 0.046 - (rush ? 0.1 : 0.035) * wind - 0.21 * follow * resistance,
       0,
       -gait.twist * swing - lead * reach * 0.84 + 0.26 * blow.x,
       lean,
@@ -1162,7 +1170,7 @@ class Cast extends Rig {
       0.593,
       0.111,
       swing * 0.077 + lead * reach * 0.58,
-      -lean - 0.245 + 0.49 * slouch + 0.238 * blow.z,
+      -lean - 0.245 + 0.49 * slouch + 0.238 * blow.z + 0.66 * follow * resistance,
       0.073 * s - lead * slouch - 0.19 * blow.x,
     );
     this.part('cloth', boss ? ink : locks(code), head, 0, 0.022, -0.072, 0.492, 0.487, 0.436);
@@ -1273,6 +1281,7 @@ export function createActors(
 ): (state: State, still?: boolean, view?: View, reducedDetail?: boolean) => void {
   const cast = new Cast(sun);
   const collapse = fallenCast(cast, stains);
+  const brass = brassCast(cast);
   const items = lootCast(cast);
   scene.add(...cast.meshes);
   return (state, still = false, view, reducedDetail = false) => {
@@ -1296,6 +1305,7 @@ export function createActors(
       const distant = (enemy.x - player.x) ** 2 + (enemy.y - player.y) ** 2 > 25;
       cast.infected(enemy, time, map, dense && distant && enemy.kind !== 'boss', still);
     }
+    brass(player, time, still || reducedDetail);
     if (!still) collapse(time, map, view, dense);
     if (view) items(state, view, still);
     cast.retire(time);

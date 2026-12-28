@@ -110,6 +110,44 @@ function blossom() {
   return g;
 }
 const fruit = blossom();
+// A pointed leaf, growing along +Z. Share the outside curve, but split the
+// two halves along the vein so side light picks up the fold in the metal.
+function foldedPetal() {
+  const points: number[] = [],
+    ids: number[] = [];
+  const sections = [
+    [0, 0, 0],
+    [0.16, 0.32, 0.56],
+    [0.39, 0.5, 1],
+    [0.62, 0.45, 0.86],
+    [0.84, 0.22, 0.47],
+    [1, 0, 0],
+  ];
+  for (const side of [-1, 1]) {
+    const face = (a: number, b: number, c: number) => {
+      if (side > 0) ids.push(a, b, c);
+      else ids.push(a, c, b);
+    };
+    let rim = points.length / 3,
+      vein = rim;
+    for (const [z, width, y] of sections) {
+      const edge = points.length / 3;
+      points.push(side * width, 0, z);
+      if (width) points.push(0, y, z);
+      const centre = width ? edge + 1 : edge;
+      if (rim !== vein) face(vein, edge, rim);
+      if (width) face(vein, centre, edge);
+      vein = centre;
+      rim = edge;
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(points, 3));
+  g.setIndex(ids);
+  g.computeVertexNormals();
+  return g;
+}
+const leafShape = foldedPetal();
 const round = new SphereGeometry(1, 10, 6);
 const jewel = new OctahedronGeometry();
 const hoop = new TorusGeometry(1, 0.105, 5, 16);
@@ -272,6 +310,18 @@ export class Kit {
     lit = false,
   ) {
     this.shape(cube, c, x, y, z, w, h, d, rx, ry, rz, lit);
+  }
+  petal(
+    c: Paint,
+    x: number,
+    y: number,
+    z: number,
+    width: number,
+    rise: number,
+    length: number,
+    angle: number,
+  ) {
+    this.shape(leafShape, c, x, y, z, width, rise, length, 0, angle, 0, false);
   }
   bevel(c: Paint, x: number, y: number, z: number, w: number, h: number, d: number, ry = 0) {
     this.shape(cabinet, c, x, y, z, w, h, d, 0, ry, 0, false);

@@ -40,7 +40,7 @@ export function atmosphere(c: CanvasRenderingContext2D) {
       c.globalAlpha = 1;
     }
     if (look === 'vhs') {
-      c.fillStyle = '#0b0a1d1d';
+      c.fillStyle = '#0b0a1d09';
       c.beginPath();
       for (let j = 0; j < h; j += 4) c.rect(0, j, w, 1);
       c.fill();

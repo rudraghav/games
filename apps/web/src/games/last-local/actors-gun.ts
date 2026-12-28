@@ -1,6 +1,7 @@
-import type { Matrix4 } from 'three';
+import { Matrix4 } from 'three';
 import type { Rig } from './actors-rig';
-import type { Slot } from './types';
+import { actionDuration, ejectsBrass } from './combat-motion';
+import type { Player, Slot } from './types';
 
 const body = 0x2c3443;
 const bevel = 0x8392a5;
@@ -398,4 +399,70 @@ export function carriedGun(
       }
     }
   }
+}
+
+// Use spare limb slots only after posing living characters. Save the port
+// position once per actual trigger, so a turn cannot drag airborne brass.
+export function brassCast(rig: Rig) {
+  const frame = new Matrix4();
+  const shells = Array.from({ length: 8 }, () => ({
+    start: -Infinity,
+    x: 0,
+    z: 0,
+    yaw: 0,
+    hull: false,
+  }));
+  let last = -Infinity,
+    expires = -Infinity,
+    index = 0;
+  return (p: Player, time: number, quiet: boolean) => {
+    const at = p.lastShotAt ?? -Infinity;
+    if (quiet || at < last) {
+      if (expires !== -Infinity) {
+        for (const shell of shells) shell.start = -Infinity;
+        expires = -Infinity;
+        index = 0;
+      }
+      last = at;
+      if (quiet) return;
+    }
+    const { gun } = p.sidearm || !p.primary ? p.backup : p.primary;
+    if (at !== last && time >= at) {
+      last = at;
+      if (p.hp > 0 && gun.id === p.lastShotGun && ejectsBrass(gun.family)) {
+        const shell = shells[index++ % shells.length];
+        shell.start = at + 0.25 * actionDuration(gun);
+        expires = Math.max(expires, shell.start + 0.39);
+        shell.x = p.x;
+        shell.z = p.y;
+        shell.yaw = Math.PI / 2 - p.angle;
+        shell.hull = gun.family === 'Shotgun' || gun.family === 'Scatter';
+      }
+    }
+    if (time >= expires) return;
+    rig.wash(0, 0);
+    for (let i = 0; i < shells.length; i++) {
+      const { start, x, z, yaw, hull } = shells[i];
+      const t = time - start;
+      if (t < 0 || t >= 0.39) continue;
+      const lift = 1.08 + t * (2.7 - 14 * t);
+      const side = 0.13 + t * (2.85 + (i % 3) * 0.37);
+      const forward = 0.42 - t * (1.05 + (i % 4) * 0.23);
+      const sin = Math.sin(yaw),
+        cos = Math.cos(yaw);
+      rig.frame(
+        frame,
+        null,
+        x + side * cos + forward * sin,
+        lift,
+        z - side * sin + forward * cos,
+        yaw + t * 15,
+        t * (31 + i),
+        0.78,
+      );
+      const size = hull ? 0.096 : 0.063;
+      rig.part('shaft', hull ? 0xcd453b : 0xf9bd4c, frame, 0, 0, 0, size, size * 2.3, size);
+      rig.part('shaft', 0xffe592, frame, 0, -size, 0, size * 1.19, size * 0.5, size * 1.19);
+    }
+  };
 }
