@@ -105,7 +105,7 @@ export class SalonNook {
     const boxUnit = jukebox.height / 384;
     const cabinet = new Mesh(plane, this.keep(new MeshLambertMaterial({ map: textures.jukebox, transparent: true, alphaTest: 0.5 })));
     cabinet.scale.set(248 * boxUnit, 376 * boxUnit, 1);
-    cabinet.position.set(bounds.maxX - 0.3, (376 / 2 - (380 - 369)) * boxUnit, jukebox.z);
+    cabinet.position.set(bounds.maxX - 0.58, (376 / 2 - (380 - 369)) * boxUnit, jukebox.z);
     cabinet.rotation.y = -Math.PI / 2;
     cabinet.renderOrder = 2;
 
@@ -116,7 +116,7 @@ export class SalonNook {
     const standUnit = guestbook.height / 256;
     const lectern = new Mesh(plane, this.keep(new MeshLambertMaterial({ map: this.stand, transparent: true, alphaTest: 0.5 })));
     lectern.scale.set(248 * standUnit, 248 * standUnit, 1);
-    lectern.position.set(bounds.maxX - 0.3, (248 / 2 - (252 - 237)) * standUnit, guestbook.z);
+    lectern.position.set(bounds.maxX - 0.58, (248 / 2 - (252 - 237)) * standUnit, guestbook.z);
     lectern.rotation.y = -Math.PI / 2;
     lectern.renderOrder = 2;
 

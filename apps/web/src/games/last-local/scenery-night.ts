@@ -546,7 +546,7 @@ function stoneLamp(k: Kit) {
 
 export const nightScenes: Record<string, District> = {
   charminar: [charminar, bangles, bazaarLamp],
-  bangkok: [pier, barge, barrels],
+  bangkok: [pier, barge, (k) => barrels(k)],
   vegas: [roulette, slots, dice],
   antarctica: [dish, moduleLab, (k) => barrels(k, true)],
   filmcity: [soundstage, sedan, filmLight],

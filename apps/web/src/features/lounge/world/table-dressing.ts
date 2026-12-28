@@ -2,7 +2,7 @@
  * The changing dress of each salon table, drawn over the static furniture: a cloth while a
  * table waits for players or plays, a few cards in the middle while it plays, and a warm pool
  * of light on the rug. Six tables, so plain meshes (one draw each) are cheap enough; all share
- * four textures. The table's tea tray or dates step aside while cards are out.
+ * four textures. The centrepiece steps aside while cards are out.
  */
 import {
   AdditiveBlending,
@@ -76,9 +76,10 @@ export class TableDressing {
     spots: TableSpot[],
     textures: DressingTextures,
     size: { table: number; height: number; rug: number },
-    /** Shows or hides the tea tray or dates in the middle of a table. */
+    /** Shows or hides the centrepiece in the middle of a table. */
     private readonly setCentre: (spot: string, shown: boolean) => void,
     trays: Tray[] = [],
+    surfaceY: (p: TableSpot) => number = () => 0,
   ) {
     // Steam over each tea tray's pot: a small sprite stepping through Codex's four poses.
     this.steams = trays.map((tray, index) => {
@@ -88,7 +89,7 @@ export class TableDressing {
       const sprite = new Sprite(new SpriteMaterial({ map: texture, transparent: true, depthWrite: false, opacity: 0.8 }));
       const at = steamSpot(tray);
       sprite.center.set(0.5, 0);
-      sprite.position.set(at.x, size.height + 0.12, at.z);
+      sprite.position.set(at.x, size.height + 0.4, at.z);
       sprite.scale.set(0.5, 0.5, 1);
       sprite.renderOrder = 8;
       this.group.add(sprite);
@@ -103,9 +104,10 @@ export class TableDressing {
     };
     this.cardsMaterial = surface(textures.cards, -4);
     this.dresses = spots.map((spot, index) => {
+      const floor = surfaceY(spot);
       const flat = (mesh: Mesh, y: number, width: number) => {
         mesh.rotation.x = -Math.PI / 2;
-        mesh.position.set(spot.x, y, spot.z);
+        mesh.position.set(spot.x, floor + y, spot.z);
         mesh.scale.set(width, width, 1);
         mesh.visible = false;
         mesh.frustumCulled = false;

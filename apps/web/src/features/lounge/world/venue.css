@@ -106,6 +106,41 @@ dialog.venue-guide {
   border-radius: 5px;
   font-size: clamp(11px, 2.85cqw, 15px);
 }
+.venue-plan-key {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
+  gap: 6px;
+  padding: 10px 0 0;
+}
+.venue-plan-key button {
+  position: static;
+  transform: none;
+  min-height: 44px;
+  height: auto;
+  align-items: center;
+  justify-content: start;
+  background: #251e2b;
+  border: 1px solid #eec18d50;
+  padding: 4px 7px;
+  white-space: normal;
+  text-align: left;
+}
+.venue-plan-key b {
+  flex: 0 0 22px;
+  line-height: 22px;
+  text-align: center;
+  font-size: 13px;
+  color: #1a1826;
+  background: #ffda96;
+  border-radius: 50%;
+}
+.venue-plan-key span {
+  font-size: clamp(12px, 3cqw, 14px);
+  background: transparent;
+}
+.venue-plan-key button:is(:hover, :focus-visible) {
+  border-color: #ffe0a4;
+}
 .venue-plan button:is(:hover, :focus-visible) span {
   background: #ffe0a4;
   color: #261628;

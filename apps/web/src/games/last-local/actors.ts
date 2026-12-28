@@ -1,5 +1,6 @@
 import { gaits } from './actor-gait';
 import { fallenCast } from './actors-fall';
+import { lootCast } from './actor-loot';
 import type { splatter } from './splatter';
 import { actionTravel, recoil } from './combat-motion';
 import { eliteGear } from './actors-elite';
@@ -1251,8 +1252,10 @@ export function createActors(
 ): (state: State, still?: boolean, view?: View, reducedDetail?: boolean) => void {
   const cast = new Cast();
   const collapse = fallenCast(cast, stains);
+  const items = lootCast(cast);
   scene.add(...cast.meshes);
-  return ({ player, enemies, time, map }, still = false, view, reducedDetail = false) => {
+  return (state, still = false, view, reducedDetail = false) => {
+    const { player, enemies, time, map } = state;
     for (const mesh of cast.meshes) mesh.count = 0;
     cast.hero(player, time, still);
     // Only pose visible enemies. Include tilted headroom and the widest
@@ -1273,6 +1276,7 @@ export function createActors(
       cast.infected(enemy, time, map, dense && distant && enemy.kind !== 'boss', still);
     }
     if (!still) collapse(time, map, view, dense);
+    if (view) items(state, view, still);
     cast.retire(time);
     for (const mesh of cast.meshes) mesh.upload();
   };

@@ -1,4 +1,9 @@
 import { CanvasTexture, Color, Mesh, MeshBasicMaterial, type Scene } from 'three';
+import { districtLight } from './district-light';
+import { grade, type Treatment } from './direction';
+import { stations } from './scenery-stations';
+import { buildEventStages } from './event-stages';
+import { shadeGeometry, shadowWidth, shadowHeight } from './scenery-shadow';
 import { asianScenes } from './scenery-asia';
 import { europeScenes } from './scenery-europe';
 import { buildFloor } from './scenery-floor';
@@ -56,10 +61,7 @@ const urban = new Set([
   'berlin',
 ]);
 
-// The sun is at (-6,12,5). Flatten its front faces into one small mask,
-// then stamp the silhouette onto the painted ground once during setup.
-// An opaque mask gives overlapped triangles exactly the same shadow density.
-function castLight(scene: Scene, map: Arena) {
+function castLight(scene: Scene, map: Arena, look: Treatment) {
   const floor = scene.children.find(
     (o) => o instanceof Mesh && o.position.y === 0 && o.material.map instanceof CanvasTexture,
   );
@@ -69,32 +71,20 @@ function castLight(scene: Scene, map: Arena) {
   const image = texture.image as HTMLCanvasElement;
   const c = image.getContext('2d')!;
   const mask = document.createElement('canvas');
-  mask.width = 640;
-  mask.height = 480;
+  mask.width = shadowWidth;
+  mask.height = shadowHeight;
   const pen = mask.getContext('2d')!;
-  pen.scale(16, 16);
-  pen.fillStyle = '#05091a';
-  const p = props.geometry.attributes.position;
-  const indices = props.geometry.index.array;
-  const x = new Float32Array(p.count),
-    z = new Float32Array(p.count);
-  for (let i = 0; i < p.count; i++) {
-    x[i] = p.getX(i) + p.getY(i) * 0.5;
-    z[i] = p.getZ(i) - p.getY(i) * (5 / 12);
+  const stamp = pen.createImageData(mask.width, mask.height);
+  const light = districtLight(map, look);
+  const heights = shadeGeometry(props.geometry, light.direction);
+  for (let i = 0; i < heights.length; i++) {
+    if (heights[i] <= 0.14) continue;
+    stamp.data[4 * i] = 5;
+    stamp.data[4 * i + 1] = 9;
+    stamp.data[4 * i + 2] = 26;
+    stamp.data[4 * i + 3] = 255;
   }
-  pen.beginPath();
-  for (let i = 0; i < indices.length; i += 3) {
-    const a = indices[i],
-      b = indices[i + 1],
-      d = indices[i + 2];
-    if ((x[b] - x[a]) * (z[d] - z[a]) >= (x[d] - x[a]) * (z[b] - z[a])) continue;
-    if (Math.max(z[a], z[b], z[d]) < 0) continue;
-    pen.moveTo(x[a], z[a]);
-    pen.lineTo(x[b], z[b]);
-    pen.lineTo(x[d], z[d]);
-    pen.closePath();
-  }
-  pen.fill();
+  pen.putImageData(stamp, 0, 0);
   c.save();
   c.setTransform(image.width / 40, 0, 0, image.height / 30, 0, 0);
   c.globalAlpha = 0.32;
@@ -216,17 +206,20 @@ function skyline(k: Kit, map: Arena) {
   }
 }
 
-export function buildScenery(scene: Scene, map: Arena): (timeSeconds: number) => void {
+export function buildSet(scene: Scene, map: Arena) {
   const props = districts[map.id];
   if (!props) throw new Error('Missing scenery for ' + map.id);
-  buildFloor(scene, map);
+
   const k = new Kit(oldTown.has(map.id) ? 0.63 : urban.has(map.id) ? 0.59 : 0.68);
+  buildEventStages(k, map);
+  stations(k, map);
+  const variants = [0, 0, 0];
   for (const { x, y, w, h, prop } of map.blocks) {
     // Landmarks face the player from the south except trains. A long market
     // stall, bus or boat can run either way. Never rotate the graphic footprint
     // independently of the collision rectangle.
     const vertical = (prop === 1 || (map.id === 'depot' && prop === 0)) && h > w;
-    const rise = prop === 0 ? 1.065 : prop === 1 ? 0.87 : 0.823;
+    const rise = prop === 0 ? 1.15 : prop === 1 ? 1.08 : 0.96;
     k.place(
       x,
       y,
@@ -235,12 +228,21 @@ export function buildScenery(scene: Scene, map: Arena): (timeSeconds: number) =>
       rise,
       vertical ? (x > 20 ? Math.PI / 2 : -Math.PI / 2) : 0,
     );
-    props[prop](k);
+    props[prop](k, variants[prop]++);
   }
   perimeter(k, map);
   skyline(k, map);
   k.flush(scene);
-  castLight(scene, map);
+}
+
+export function buildScenery(
+  scene: Scene,
+  map: Arena,
+  look: Treatment = grade(map.id, 'auto'),
+): (timeSeconds: number) => void {
+  buildFloor(scene, map);
+  buildSet(scene, map);
+  castLight(scene, map, look);
   const lights = scene.getObjectByName('Scenery lights');
   const m =
     lights instanceof Mesh && lights.material instanceof MeshBasicMaterial ? lights.material : null;

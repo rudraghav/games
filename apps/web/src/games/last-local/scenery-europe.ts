@@ -214,7 +214,7 @@ function clock(k: Kit) {
 }
 function bus(k: Kit) {
   plinth(k, shade, steel, coral, 0.233);
-  k.box(0xb51c33, 0, 1.026, 0, 3.933, 1.518, 2.034);
+  k.bevel(0xb51c33, 0, 1.026, 0, 3.933, 1.518, 2.034);
   for (const i of sides) {
     for (const j of sides)
       k.drum(ink, i * 1.25, 0.305, j * 1.032, 0.281, 0.192, 1, 10, Math.PI / 2);
@@ -225,7 +225,7 @@ function bus(k: Kit) {
     k.box(cream, 0, 1.109, i * 1.03, 3.891, 0.087, 0.07);
     k.box(slate, i * 1.97, 1.493, 0, 0.067, 0.362, 1.796);
   }
-  k.box(coral, 0, 1.899, 0, 3.922, 0.231, 2.055);
+  k.bevel(coral, 0, 1.899, 0, 3.922, 0.231, 2.055);
   k.box(0xab1b34, 0.479, 2.026, 0, 1.191, 0.052, 1.142);
   // Upper-deck hatch, fan grilles and edge lights, including vertical buses.
   k.box(ink, 0.479, 2.079, 0, 1.034, 0.068, 0.94);

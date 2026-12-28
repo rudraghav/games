@@ -1,9 +1,11 @@
+import { houseObstacles } from './house';
 import { salon, type Point, type Zone } from './layout';
 
 export type Venue = 'dunes' | 'frat';
 export type HouseTable = 'pong' | 'flip' | 'pool' | 'darts';
+export type HouseStop = 'bar' | 'dj' | 'dancefloor' | 'firepit' | 'loft';
 export type Stop = {
-  id: HouseTable | 'palace' | 'canopy' | 'camp' | 'chai';
+  id: HouseTable | HouseStop | 'palace' | 'canopy' | 'camp' | 'chai';
   name: string;
   detail: string;
   x: number;
@@ -77,20 +79,75 @@ export const stops: Record<Venue, Stop[]> = {
     ),
   ],
   frat: [
-    station('pong', 'Beer pong', 'Land a shot in every cup', -5.3, -4.45, 3.78, 1.86, 0, 2.1),
+    station('pong', 'Beer pong', 'Land a shot in every cup', -3.43, -3.9, 3.78, 1.86, 0, 2.1),
     station(
       'flip',
       'Flip cup',
       'Get three cups to land upside down',
-      6.2,
-      5.3,
+      3.43,
+      -3.9,
       3.65,
       1.76,
       0,
-      -2.1,
+      2.1,
     ),
-    station('pool', 'Pool', 'Race to sink four balls', -6.1, 5.4, 4.65, 2.7, 0, -2.48),
-    station('darts', 'Darts', 'Score big with three throws', 5.4, -8.65, 3.05, 1.38, 0, 2.25),
+    station('pool', 'Pool', 'Race to sink four balls', -5.97, 6.2, 4.65, 2.7, 0, -2.48),
+    station('darts', 'Darts', 'Score big with three throws', 5.4, -10.15, 3.05, 1.38, 0, 2.25),
+    station(
+      'bar',
+      'Drinks bar',
+      'Mix a drink at the downstairs bar',
+      -13.1,
+      -4.22,
+      5.95,
+      1.88,
+      0,
+      2.04,
+    ),
+    station(
+      'dj',
+      'DJ booth',
+      'Pick a set for the dance floor',
+      11.83,
+      -4.22,
+      4.47,
+      1.88,
+      -0.89,
+      2.05,
+    ),
+    station(
+      'dancefloor',
+      'Dance floor',
+      'Step onto the light tiles',
+      15.66,
+      -2.95,
+      1.28,
+      1.42,
+      -2.54,
+      1.72,
+    ),
+    station(
+      'firepit',
+      'Backyard bonfire',
+      'Toast marshmallows and make s’mores',
+      5.97,
+      7.47,
+      3.06,
+      3.06,
+      0,
+      -2.39,
+    ),
+    station(
+      'loft',
+      'Vinyl loft',
+      'Head upstairs and dig through the records',
+      -5.35,
+      -10.14,
+      4.07,
+      2.16,
+      0,
+      2.5,
+    ),
   ],
 };
 
@@ -106,12 +163,12 @@ const seats: Record<Venue, [number, number][]> = {
     [-12, 6.5],
   ],
   frat: [
-    [12.15, -6.35],
+    [12.15, -8.76],
     [12.25, 6.5],
-    [0, -7.2],
+    [0, -8.78],
     [0, 7.05],
-    [-12, -6.4],
-    [-12.35, 5.65],
+    [-12, -8.76],
+    [-12.35, 6.45],
   ],
 };
 export function venueLayout(id: Venue, name: string): Zone {
@@ -151,6 +208,7 @@ export function venueLayout(id: Venue, name: string): Zone {
   const edges = salon.obstacles.filter((o) => o.kind === 'rect' && o.rect.minX >= 16.7);
   const obstacles: Zone['obstacles'] = [
     ...edges,
+    ...(id === 'frat' ? houseObstacles : []),
     ...salon.lamps.map((l) => ({ kind: 'circle' as const, ...l, r: 0.35 })),
     ...spots.map((s) => ({ kind: 'circle' as const, x: s.x, z: s.z, r: 1.15 })),
     { kind: 'circle', x: 0, z: 0.5, r: 1.35 },
@@ -181,12 +239,28 @@ export const nearStop = (point: Point, s: Stop) =>
   Math.hypot(point.x - s.approach.x, point.z - s.approach.z) < 2.1;
 // Paint on the camera-facing apron to keep the sign visible below the roof
 // or table. The camp sits against the south wall, so its sign faces the fire.
-export const signZ = (s: Stop) => (s.id === 'camp' ? s.z - 3.24 : s.z + s.depth / 2 + 0.6);
+export const signHalfWidth = (s: Stop) => (s.id === 'dj' || s.id === 'dancefloor' ? 1.76 : 2.35);
+export function signZ(s: Stop) {
+  switch (s.id) {
+    case 'camp':
+      return s.z - 3.24;
+    case 'firepit':
+      return s.z + 3.18;
+    case 'dj':
+    case 'dancefloor':
+      return 0.52;
+    default:
+      return s.z + s.depth / 2 + 0.6;
+  }
+}
 
 export function atStop(zone: Venue, p: Point) {
+  // The luminous tiles are part of the dance-floor stop, just like its speaker.
+  if (zone === 'frat' && p.x >= 9.76 && p.x <= 14.8 && p.z >= -3.02 && p.z <= -0.14)
+    return stops.frat.find((s) => s.id === 'dancefloor');
   return stops[zone].find(
     (s) =>
       (Math.abs(p.x - s.x) <= s.width / 2 + 0.1 && Math.abs(p.z - s.z) <= s.depth / 2 + 0.2) ||
-      (Math.abs(p.x - s.x) <= 2.35 && Math.abs(p.z - signZ(s)) <= 0.4),
+      (Math.abs(p.x - s.x) <= signHalfWidth(s) && Math.abs(p.z - signZ(s)) <= 0.4),
   );
 }

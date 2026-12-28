@@ -13,17 +13,38 @@ export type VenueUpdate = (seconds: number, still: boolean, active: boolean) => 
  */
 export class KineticSet extends Masonry {
   private offset = 0;
+  private translation: Point = [0, 0, 0];
+  private triangles = 0;
+
+  get faceCount() {
+    return this.triangles;
+  }
+
+  // Batch static models in local coordinates, while retaining each station's
+  // triangle range for ray-picking. Animation pivots share the same offset.
+  place(origin: Point, build: () => void) {
+    const prior = this.translation;
+    this.translation = origin;
+    build();
+    this.translation = prior;
+  }
+
+  private world([x, y, z]: Point): Point {
+    return [x + this.translation[0], y + this.translation[1], z + this.translation[2]];
+  }
+
   private readonly parts: Part[] = [];
 
   override add(geometry: BufferGeometry, paint: string, at: Point) {
-    super.add(geometry, paint, at);
+    super.add(geometry, paint, this.world(at));
+    this.triangles += geometry.index!.count / 3;
     this.offset += geometry.getAttribute('position').count * 3;
   }
 
   part(pivot: Point, build: () => void, pose: Pose) {
     const start = this.offset;
     build();
-    this.parts.push({ start, end: this.offset, pivot, pose });
+    this.parts.push({ start, end: this.offset, pivot: this.world(pivot), pose });
   }
 
   assemble(updates: VenueUpdate[]) {

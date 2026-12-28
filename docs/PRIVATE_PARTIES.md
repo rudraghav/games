@@ -43,7 +43,7 @@ check the existing first-load and lounge asset budgets.
    returns you to the party. A separate game page offers **Go to party**.
    Your seat survives either route and game clocks keep running.
 5. Move the group to Dune Palace to visit the stages and tea cart, then
-   try a local game at Frat House. Moving keeps the games, invitations and
+   try a local game at Frat House. Try both stairs, the record players, dance tiles and the backyard. Recipients see the drink base or sweet carried by the host. Exact recipes and record choices stay on each device. Moving keeps the games, invitations and
    members. Guests need access to each destination to follow the group.
    A lock prevents new arrivals while allowing members back in.
 

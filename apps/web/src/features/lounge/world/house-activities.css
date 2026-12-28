@@ -1,0 +1,110 @@
+.frat-action {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+}
+.frat-action [role='group'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.frat-action button {
+  min-height: 44px;
+  flex: 1;
+}
+.frat-action [aria-pressed='true'] {
+  background: #ffce87;
+  color: #2f1723;
+  border-color: #ffce87;
+}
+.frat-action p {
+  margin: 0;
+}
+.frat-scene {
+  display: grid;
+  place-items: center;
+  row-gap: 7px;
+  padding: 10px 0 14px;
+  border-radius: 13px;
+  background: radial-gradient(ellipse at center bottom, #a64b324a, transparent 68%), #100f1a;
+  box-shadow: inset 0 0 0 1px #d8946133;
+}
+.frat-scene svg {
+  width: 100%;
+  height: clamp(80px, 20vh, 150px);
+}
+.frat-scene strong {
+  color: #ffda95;
+  letter-spacing: 0.04em;
+}
+.frat-roast {
+  position: relative;
+  background: linear-gradient(90deg, #d2bcac 37.5%, #f5b84e 37.5% 75%, #ae501b 75%, #612e38);
+  height: 10px;
+  border-radius: 5px;
+}
+.frat-roast i {
+  position: absolute;
+  top: -4px;
+  width: 5px;
+  height: 18px;
+  transform: translateX(-50%);
+  background: white;
+  box-shadow: 0 0 0 2px #2c132a;
+  border-radius: 3px;
+}
+.frat-record {
+  height: clamp(80px, 22vh, 150px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #130f1c 3%, transparent 3.5%),
+    conic-gradient(#fcedc1 12%, #e6784a 12% 85%, #fcedc1 85%) center/38% 38% no-repeat,
+    repeating-radial-gradient(circle, #242231 1px, #05050b 2px, #242231 4px);
+  box-shadow:
+    0 7px 0 #05040c,
+    0 0 0 2px #907c8c;
+}
+.frat-record[data-side='1'] {
+  filter: hue-rotate(166deg);
+}
+.frat-lights {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+  transform: perspective(380px) rotateX(45deg);
+  width: min(85%, 265px);
+}
+.frat-lights i {
+  aspect-ratio: 1;
+  border-radius: 5px;
+  background: #cf477c;
+  box-shadow: 0 0 8px #cf477c99;
+}
+.frat-lights i:nth-child(3n + 1) {
+  background: #f4a342;
+}
+.frat-lights i:nth-child(4n + 1) {
+  background: #58caca;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .frat-record[data-on='true'] {
+    animation: frat-spin 3s linear infinite;
+  }
+  .frat-lights i {
+    animation: frat-pulse 1.7s ease-in-out infinite alternate;
+  }
+}
+@keyframes frat-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes frat-pulse {
+  from {
+    opacity: 0.26;
+  }
+  to {
+    opacity: 1;
+  }
+}

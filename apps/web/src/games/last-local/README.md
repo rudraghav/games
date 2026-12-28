@@ -1,5 +1,7 @@
 # Last Local practice module
 
+V26. Stamp physical events in `event-stages.ts` and animate their lamps in `event-light.ts`. Keep repeated footprints deduplicated, animated marks bounded and reduced motion stable. The set bakes contact shading into its existing geometry. `actor-loot.ts` uses the actor rig only after the combatants. A per-view set suppresses duplicate sprites for modeled drops and clears on camera updates. The 2D and Light paths still render their icons.
+
 Start with [the playbook](PLAYBOOK.md), [routes](MAPS.md), [weapon tuning](WEAPONS.md) or [the product plan](../../../../../docs/LAST_LOCAL.md).
 
 From the Games workspace root, use `pnpm dev` and visit `/games/last-local`. The home catalogue lists this browser-only game in All and Solo. The direct route returns to the games list. Inside a connected Lounge, **Arcade → Play solo or with a bot** opens the same selector and its back arrow returns to the Lounge. The player can select all content immediately. Do not post practice scores to any Games endpoint.

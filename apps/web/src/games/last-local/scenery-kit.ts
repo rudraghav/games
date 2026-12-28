@@ -22,7 +22,92 @@ import {
 export type Paint = string | number;
 type XYZ = [number, number, number];
 const cube = new BoxGeometry();
-const fruit = new IcosahedronGeometry(1, 0);
+
+// Straight sides meet a sloped shoulder and a recessed toe. Different
+// normals on the top, shoulder, wall and toe catch the key from above.
+function cabinetShell() {
+  const p: number[] = [],
+    triangles: number[] = [];
+  const corners = [
+    [-0.43, -0.5],
+    [0.43, -0.5],
+    [0.5, -0.43],
+    [0.5, 0.43],
+    [0.43, 0.5],
+    [-0.43, 0.5],
+    [-0.5, 0.43],
+    [-0.5, -0.43],
+  ];
+  const bands = [
+    [0.93, -0.5],
+    [1, -0.4],
+    [1, 0.35],
+    [0.91, 0.5],
+  ];
+  for (let edge = 0; edge < 8; edge++) {
+    const [ax, az] = corners[edge],
+      [bx, bz] = corners[(edge + 1) % 8];
+    for (let level = 1; level < bands.length; level++) {
+      const [low, y0] = bands[level - 1],
+        [high, y1] = bands[level];
+      const n = p.length / 3;
+      p.push(
+        ax * low,
+        y0,
+        az * low,
+        ax * high,
+        y1,
+        az * high,
+        bx * high,
+        y1,
+        bz * high,
+        bx * low,
+        y0,
+        bz * low,
+      );
+      triangles.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    }
+    for (const [f, y] of [bands[0], bands[3]]) {
+      const n = p.length / 3;
+      p.push(0, y, 0, ax * f, y, az * f, bx * f, y, bz * f);
+      if (y > 0) triangles.push(n, n + 2, n + 1);
+      else triangles.push(n, n + 1, n + 2);
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(p, 3));
+  g.setIndex(triangles);
+  g.computeVertexNormals();
+  return g;
+}
+const cabinet = cabinetShell();
+// Smoothing the 12 shared points makes the tiny lamps and flower clusters
+// read as round. Retain all 20 faces without 60 duplicated corner vertices.
+function blossom() {
+  const shape = new IcosahedronGeometry(1, 0);
+  const { position } = shape.attributes;
+  const points: number[] = [],
+    ids: number[] = [];
+  const seen = new Map<string, number>();
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i),
+      y = position.getY(i),
+      z = position.getZ(i);
+    const key = [x, y, z].join(',');
+    const index = seen.get(key);
+    if (index === undefined) {
+      seen.set(key, points.length / 3);
+      ids.push(points.length / 3);
+      points.push(x, y, z);
+    } else ids.push(index);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(points, 3));
+  g.setAttribute('normal', new Float32BufferAttribute(points, 3));
+  g.setIndex(ids);
+  return g;
+}
+const fruit = blossom();
 const round = new SphereGeometry(1, 10, 6);
 const jewel = new OctahedronGeometry();
 const hoop = new TorusGeometry(1, 0.105, 5, 16);
@@ -123,7 +208,7 @@ export class Kit {
       normal.push(a.x, a.y, a.z);
       const shade = lit
         ? 1
-        : 0.66 + Math.min(0.29, Math.max(0, v.y) * 0.17) + 0.07 * Math.max(0, a.y);
+        : 0.54 + Math.min(0.36, Math.max(0, v.y) * 0.23) + 0.13 * Math.max(0, a.y);
       tint.push(this.paint.r * shade, this.paint.g * shade, this.paint.b * shade);
     }
     if (g.index) {
@@ -166,6 +251,9 @@ export class Kit {
     lit = false,
   ) {
     this.shape(cube, c, x, y, z, w, h, d, rx, ry, rz, lit);
+  }
+  bevel(c: Paint, x: number, y: number, z: number, w: number, h: number, d: number, ry = 0) {
+    this.shape(cabinet, c, x, y, z, w, h, d, 0, ry, 0, false);
   }
   orb(c: Paint, x: number, y: number, z: number, rx: number, ry = rx, rz = rx, lit = false) {
     this.shape(round, c, x, y, z, rx, ry, rz, 0, 0, 0, lit);
@@ -268,7 +356,7 @@ export const tau = Math.PI * 2;
 
 // Standard stepped stage, 3.9 by 2.3. The inset base reads even at a high camera angle.
 export function plinth(k: Kit, base: Paint, trim: Paint, top: Paint, height = 0.35) {
-  k.box(base, 0, height * 0.43, 0, 3.98, height * 0.86, 2.38);
+  k.bevel(base, 0, height * 0.43, 0, 3.98, height * 0.86, 2.38);
   k.box(trim, 0, height * 0.86, 0, 3.93, height * 0.2, 2.33);
   k.box(top, 0, height * 0.96, 0, 3.81, height * 0.08, 2.21);
 }
@@ -362,7 +450,7 @@ export function palm(k: Kit, x = 0, z = 0, h = 1.6, planter = true) {
 }
 
 export function speaker(k: Kit, x: number, y: number, z: number, h = 1.7) {
-  k.box(ink, x, y + h * 0.5, z, 0.8, h, 0.76);
+  k.bevel(ink, x, y + h * 0.5, z, 0.8, h, 0.76);
   k.box(slate, x, y + h, z, 0.76, 0.055, 0.73);
   for (const f of [0.26, 0.73]) {
     k.drum(shade, x, y + h * f, z + 0.382, 0.305, 0.055, 1, 12, Math.PI / 2);
@@ -410,7 +498,7 @@ export function smallSpire(k: Kit, x: number, y: number, z: number, body: Paint,
 export function dais(k: Kit, farbe: Paint, trim: Paint) {
   plinth(k, shade, trim, ink, 0.32);
   for (const i of sides) speaker(k, 1.46 * i, 0.34, -0.07);
-  k.box(farbe, 0, 0.55, 0.31, 2, 0.42, 1.31);
+  k.bevel(farbe, 0, 0.55, 0.31, 2, 0.42, 1.31);
   k.box(shade, 0, 0.79, 0.28, 1.92, 0.075, 1.23);
   for (const s of sides) {
     k.drum(slate, 0.54 * s, 0.84, 0.34, 0.34, 0.08);

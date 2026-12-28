@@ -274,6 +274,7 @@ export function effects(canvas: HTMLCanvasElement) {
         const safe = ['heal', 'haste', 'fog'].includes(z.kind),
           warn = condition === 'warn';
         const col = safe ? '#7ae6b2' : warn ? gold : '#ff654c';
+        if(arcade){
         c.fillStyle = col + (warn ? '14' : safe && arcade ? '15' : '34');
         c.strokeStyle = col;
         c.lineWidth = 1.5;
@@ -281,6 +282,32 @@ export function effects(canvas: HTMLCanvasElement) {
         c.fillRect(x - a / 2, y - b / 2, a, b);
         c.strokeRect(x - a / 2, y - b / 2, a, b);
         c.setLineDash([]);
+
+        } else {
+          // Modern surfaces carry the lighting. Delimit damaging footprints
+          // with recessed edge lamps, keeping the centre completely clear.
+          c.save();
+          c.strokeStyle=col;
+          c.lineWidth=warn?1.6:2.4;
+          c.lineCap='round';
+          c.globalAlpha=warn?.74:.88;
+          c.beginPath();
+          const edge=Math.min(14,a*.14,b*.14);
+          for(const dx of [-1,1])for(const dy of [-1,1]){
+            const px=x+dx*a/2,py=y+dy*b/2;
+            c.moveTo(px-dx*edge,py);
+            c.quadraticCurveTo(px,py,px,py-dy*edge);
+            if(!safe){
+              for(let d=1;d<=3;d++){
+                const tx=px-dx*a*d/8,ty=py-dy*b*d/8;
+                c.moveTo(tx,py);c.lineTo(tx-dx*edge*.28,py);
+                c.moveTo(px,ty);c.lineTo(px,ty-dy*edge*.28);
+              }
+            }
+          }
+          c.stroke();
+          c.restore();
+        }
         const top = safe ? y - b / 2 : Math.max(y - b / 2, compact ? 73 : 108);
         if (!safe && y + b / 2 >= top && top < h - 18 && x + a / 2 > 0 && x - a / 2 < w) {
           const caption = '! ' + m.eventName;

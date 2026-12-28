@@ -1,4 +1,6 @@
 import type { Thumb } from './input';
+import { coverAlpha, gunScale, pickupScale, supplyOffset } from './loot-layout';
+export { supplyOffset } from './loot-layout';
 import { clear, clamp } from './sim-geometry';
 import { phase } from './sim-horde';
 import { gunArt } from './weapon-art';
@@ -176,24 +178,6 @@ function weapon(c: Pen, gun: Gun, forged: boolean, arcade: boolean) {
     );
 }
 
-const gunScale = (v: View) => clamp(v.scale / 42, 1, 1.55);
-
-// Bulky supply icons can mask a gun dropped at the same point. Keep the
-// gun at its true position and hang a small supply badge below the ring.
-// Screen-space separation also works when a phone compresses the playfield.
-export function supplyOffset(v: View, s: SimState, position: Point) {
-  const scale = gunScale(v);
-  let offset = 0;
-  for (const item of s.pickups) {
-    if (item.kind !== 'gun' || !item.gun) continue;
-    if (Math.abs(item.x - position.x) * v.scale > 52 * scale) continue;
-    const dy = (item.y - position.y) * v.squash * v.scale;
-    if (dy < -37 * scale || dy > 38 * scale) continue;
-    offset = Math.max(offset, 24 * scale + dy, 14 * scale);
-  }
-  return offset;
-}
-
 function mark(
   c: Pen,
   v: View,
@@ -212,11 +196,7 @@ function mark(
   const pixel = v.project(position, atForge ? 0.28 : 0);
   if (pixel.x < -60 || pixel.x > v.width + 60 || pixel.y < -60 || pixel.y > v.height + 140) return;
   const offset = kind === 'gun' ? 0 : supplyOffset(v, s, position);
-  const scale = offset
-    ? 0.72 * gunScale(v)
-    : kind === 'gun'
-      ? gunScale(v)
-      : clamp(v.scale / (arcade ? 46 : 39), arcade ? 0.68 : 0.81, 1.55);
+  const scale = pickupScale(v, kind, offset, arcade);
   const ring = forged ? trim.ammo : trim[kind];
   const bob = still ? 0 : Math.sin(3.7 * s.time + id * 1.91);
   const rx = kind === 'gun' ? 31 : 16;
@@ -230,26 +210,7 @@ function mark(
   c.scale(scale, scale);
   c.lineCap = 'round';
   c.lineJoin = 'round';
-  // Unclaimed items stay visible underfoot without concealing the tiny player.
-  const operator = v.project(s.player, 1.04);
-  const center = offset ? pixel.y + offset : pixel.y - (kind === 'gun' ? 16 : 12) * scale;
-  const height = (kind === 'gun' ? 21 : 16) * scale;
-  if (
-    Math.abs(pixel.x - operator.x) < (rx + 3) * scale + v.scale * 0.47 &&
-    Math.abs(center - operator.y) < height + v.scale * 0.52
-  )
-    c.globalAlpha *= 0.18;
-  // An enemy standing over supplies is still a threat. Fade just the obscured
-  // pickup, measuring in screen space because icons have a minimum pixel size.
-  const extent = (rx + 4) * scale;
-  for (const e of s.enemies) {
-    if (Math.abs(e.x - position.x) * v.scale > extent + e.radius * v.scale) continue;
-    const torso = v.project(e, 1.04);
-    if (Math.abs(torso.y - center) < height + e.radius * v.scale) {
-      c.globalAlpha *= 0.24;
-      break;
-    }
-  }
+  c.globalAlpha *= coverAlpha(v, s, position, kind, scale, offset, atForge);
   if (!still && ttl < 2.5) c.globalAlpha *= 0.76 + 0.22 * Math.sin(ttl * 10);
   if (offset) {
     // A short leader still points to the exact pickup. Stay below the barrel.
@@ -265,6 +226,18 @@ function mark(
     else badge(c, kind === 'shield');
     c.restore();
     return;
+  }
+  // The modeled drops already have a contact shadow. Only trace the
+  // near arc and side ticks here so the overlay never paints over a model.
+  if (!arcade && v.modeledPickups.has(id)) {
+    c.beginPath();
+    c.ellipse(0, 0, rx, rx * (kind === 'gun' ? 0.28 : 0.39), 0, -0.44, Math.PI + 0.44);
+    c.strokeStyle = ring;
+    c.lineWidth = 1.8;
+    c.stroke();
+    const visible = c.globalAlpha > 0.4;
+    c.restore();
+    return visible;
   }
   c.beginPath();
   c.ellipse(0, 0, rx, rx * (kind === 'gun' ? 0.28 : 0.39), 0, 0, Math.PI * 2);

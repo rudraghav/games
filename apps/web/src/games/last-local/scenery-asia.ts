@@ -30,7 +30,8 @@ import {
   teak,
 } from './scenery-kit';
 
-export type District = [(k: Kit) => void, (k: Kit) => void, (k: Kit) => void];
+type Builder = (k: Kit, variant?: number) => void;
+export type District = [Builder, Builder, Builder];
 const saffron = 0xff881b,
   rani = 0xc91558,
   vermilion = 0x99293c,
@@ -83,6 +84,29 @@ function mandap(k: Kit) {
     k.drum(gold, 1.12 * i, 0.8, 0.63, 0.23, 0.08);
     k.gem(moon, 1.12 * i, 0.94, 0.63, 0.08, 0.18, 0.08, true);
   }
+  // Paired fabric swags descend from the gold side rails. Each panel is
+  // pleated and pitched inward so the havan and divan remain visible.
+  for (const side of sides) {
+    for (let pleat = 0; pleat < 7; pleat++) {
+      const z = (pleat - 3) * 0.26,
+        fall = Math.abs(pleat - 3) / 3;
+      k.box(
+        pleat % 2 ? vermilion : rani,
+        side * 1.33,
+        2.34 + 0.21 * fall,
+        z,
+        0.78,
+        0.082,
+        0.287,
+        0,
+        0,
+        -side * 0.39,
+      );
+      k.box(gold, side * 0.985, 2.502 + 0.21 * fall, z, 0.053, 0.09, 0.289, 0, 0, -side * 0.39);
+    }
+    k.beam(gold, [1.677 * side, 2.303, -0.911], [0.993 * side, 2.683, -0.811], 0.063);
+    k.beam(gold, [1.677 * side, 2.303, 0.911], [0.993 * side, 2.683, 0.811], 0.063);
+  }
   // Embroidered divan and a wreath of individual marigolds.
   k.box(gold, 0, 0.57, -0.22, 1.74, 0.35, 0.66);
   k.box(cream, 0, 0.78, -0.44, 1.6, 0.5, 0.12);
@@ -108,7 +132,58 @@ function mandap(k: Kit) {
   }
 }
 
-function buffet(k: Kit) {
+function dessertCart(k: Kit) {
+  for (const s of sides) {
+    for (const j of sides) {
+      k.drum(teak, 1.24 * s, 0.345, 1.063 * j, 0.36, 0.138, 1, 10, Math.PI / 2);
+      k.drum(brass, 1.24 * s, 0.345, 1.14 * j, 0.187, 0.059, 1, 8, Math.PI / 2);
+    }
+    k.drum(teak, s * 1.761, 1.128, -0.822, 0.054, 1.868, 1, 6);
+    k.drum(brass, s * 1.761, 2.133, -0.822, 0.128, 0.33, 0, 8);
+  }
+  k.bevel(vermilion, 0, 0.551, 0, 3.95, 0.574, 2.039);
+  k.box(gold, 0, 0.837, 0, 3.988, 0.076, 2.107);
+  k.box(cream, 0, 0.875, 0, 3.851, 0.057, 2.039);
+  // The two outer trays flank a raised three-tier stand of laddus.
+  for (const side of sides) {
+    const x = side * 1.323;
+    k.bevel(teak, x, 0.944, 0, 0.959, 0.109, 1.623);
+    for (let j = -1; j <= 1; j++)
+      for (let l = -1; l <= 1; l++)
+        k.bevel(
+          side === 1 ? cream : rani,
+          x + j * 0.263,
+          1.051,
+          l * 0.454,
+          0.249,
+          0.151,
+          0.37,
+          0.09 * j,
+        );
+  }
+  for (let tier = 0; tier < 3; tier++) {
+    const radius = 0.753 - tier * 0.219,
+      y = 0.927 + 0.303 * tier;
+    k.drum(brass, 0, y, 0, radius, 0.07, 1.03, 12);
+    k.drum(gold, 0, y + 0.131, 0, 0.093, 0.276, 1, 6);
+    const n = 13 - 4 * tier;
+    for (let i = 0; i < n; i++) {
+      const a = (i * tau) / n;
+      k.bud(
+        i % 3 ? saffron : gold,
+        (radius - 0.127) * Math.cos(a),
+        y + 0.161,
+        (radius - 0.127) * Math.sin(a),
+        0.138,
+      );
+    }
+  }
+  k.bud(moon, 0, 1.845, 0, 0.126, true);
+  bulbs(k, 0, -0.822, 3.51, 1.997, [moon, saffron], 0.24);
+  garland(k, 0, 0.739, 1.052, 3.68, saffron);
+}
+function buffet(k: Kit, variant = 0) {
+  if (variant % 2) return dessertCart(k);
   plinth(k, vermilion, gold, cream, 0.75);
   for (const side of sides) garland(k, 0, 0.7, side * 1.18, 3.68, saffron);
   for (let i = 0; i < 4; i++) {
@@ -158,13 +233,24 @@ function urn(k: Kit) {
 
 function aquarium(k: Kit) {
   plinth(k, ink, gold, sea, 0.44);
-  k.box(0x125b95, 0, 0.938, 0, 3.78, 1.08, 2.18);
+  k.bevel(0x125b95, 0, 0.938, 0, 3.78, 1.08, 2.18);
   k.box(0x22aabf, 0, 1.49, 0, 3.82, 0.05, 2.21);
   for (const i of sides) {
     for (const j of sides) k.box(brass, 1.9 * i, 0.98, 1.1 * j, 0.112, 1.3, 0.12);
     k.box(cream, 0, 1.554, i * 1.118, 3.92, 0.08, 0.085);
     k.box(cream, i * 1.918, 1.554, 0, 0.085, 0.08, 2.32);
     k.box(pool, 0, 1.428, i * 1.12, 3.74, 0.032, 0.03, 0, 0, 0, true);
+  }
+  // Curved return pipes and ribbed spillways break up the pool wall.
+  for (const side of sides) {
+    const x = side * 1.557;
+    k.drum(ink, x, 1.651, -0.777, 0.224, 0.281, 0.84, 10);
+    k.drum(steel, x, 1.805, -0.777, 0.152, 0.063, 1, 10);
+    k.beam(steel, [x, 1.832, -0.777], [x - side * 0.164, 1.869, -0.373], 0.097);
+    k.beam(pool, [x - side * 0.164, 1.852, -0.369], [x - side * 0.296, 1.521, -0.325], 0.054, true);
+    k.box(ink, x * 0.844, 1.558, 0.925, 0.896, 0.056, 0.247);
+    for (let j = -3; j <= 3; j++)
+      k.box(steel, x * 0.844 + j * 0.105, 1.605, 0.925, 0.039, 0.064, 0.207);
   }
   // Shoal along the glass front and shark breaking the surface.
   for (let i = 0; i < 8; i++) {
@@ -206,7 +292,31 @@ function aquarium(k: Kit) {
   }
 }
 
-function showcase(k: Kit) {
+function showcase(k: Kit, variant = 0) {
+  if (variant % 2) {
+    plinth(k, shade, gold, 0x244859, 0.703);
+    for (let i = -1; i <= 1; i++) {
+      const x = i * 1.216,
+        y = i === 0 ? 1.225 : 1.029;
+      k.bevel(ink, x, 0.853, 0, 1.074, 0.243, 1.82);
+      // Handbag display with curved handles and metal clasps.
+      k.bevel(
+        [vermilion, teak, sea][i + 1],
+        x,
+        y + 0.312,
+        0,
+        0.994,
+        0.719 + (y - 1.029) * 2,
+        0.916,
+      );
+      k.ring(brass, x, 2 * y - 0.309, 0, 0.302, 0);
+      k.box(gold, x, y + 0.371, 0.466, 0.231, 0.134, 0.079);
+      k.box(cream, x, 0.991, 0.705, 0.376, 0.051, 0.174);
+      for (const s of sides) k.box(brass, x + s * 0.341, y + 0.334, 0.454, 0.048, 0.578, 0.044);
+    }
+    for (const s of sides) k.box(pool, 0, 0.717, s * 1.077, 3.8, 0.046, 0.042, 0, 0, 0, true);
+    return;
+  }
   plinth(k, ink, gold, shade, 0.65);
   for (const s of sides) {
     k.box(pool, 0, 0.68, s * 1.127, 3.91, 0.042, 0.042, 0, 0, 0, true);
@@ -379,7 +489,49 @@ function mascot(k: Kit) {
   k.bud(moon, 0.823, 2.919, 0.152, 0.087, true);
 }
 
-function noodle(k: Kit) {
+function noodle(k: Kit, variant = 0) {
+  if (variant % 2) {
+    // Open grill with a barrel hood, backlit menu slats and three stools.
+    k.bevel(teak, 0, 0.437, -0.31, 3.899, 0.861, 1.609);
+    k.bevel(steel, 0, 0.92, -0.307, 3.963, 0.154, 1.649);
+    k.box(ink, 0, 1.006, -0.19, 2.316, 0.051, 0.996);
+    for (let j = -5; j <= 5; j++) {
+      const x = 0.198 * j;
+      k.box(j % 2 ? saffron : vermilion, x, 1.051, -0.19, 0.067, 0.054, 0.814, 0, 0, 0, true);
+      if (j % 2) {
+        k.beam(cream, [x, 1.097, -0.623], [x + 0.058, 1.097, 0.419], 0.029);
+        for (let y = 0; y < 3; y++)
+          k.bud(y === 1 ? mint : coral, x, 1.135, -0.463 + y * 0.25, 0.11);
+      }
+    }
+    for (const s of sides) {
+      const x = 1.779 * s;
+      k.drum(steel, x, 1.357, -0.913, 0.084, 1.396, 1, 8);
+      k.orb(coral, x, 1.617, -0.438, 0.174, 0.312, 0.202, true);
+      k.beam(ink, [x, 1.918, -0.433], [x, 2.111, -0.913], 0.053);
+    }
+    k.bevel(indigo, 0, 1.82, -0.882, 3.55, 0.644, 0.422);
+    for (let j = -4; j <= 4; j++)
+      k.box(
+        j % 2 ? pink : pool,
+        0.347 * j,
+        1.865,
+        -0.635,
+        0.189,
+        0.349,
+        0.055,
+        0,
+        0,
+        j * 0.046,
+        true,
+      );
+    for (let j = -1; j <= 1; j++) {
+      k.drum(ink, j * 1.187, 0.343, 0.918, 0.107, 0.671, 1, 8);
+      k.drum(brass, j * 1.187, 0.645, 0.918, 0.326, 0.13, 1, 10);
+      k.orb(vermilion, j * 1.187, 0.728, 0.918, 0.306, 0.125, 0.306);
+    }
+    return;
+  }
   canopy(k, coral, vermilion);
   plinth(k, teak, brass, cream, 0.6);
   // Roof menu, visible from both north-south and east-west alleys.
@@ -407,7 +559,7 @@ function noodle(k: Kit) {
 
 function vending(k: Kit) {
   plinth(k, shade, pool, indigo, 0.28);
-  k.box(coral, 0, 1.1, 0, 3.56, 1.73, 1.84);
+  k.bevel(coral, 0, 1.1, 0, 3.56, 1.73, 1.84);
   k.box(cream, 0, 1.32, 0.94, 3.2, 0.96, 0.12);
   k.box(ink, -0.31, 0.593, 0.95, 2.07, 0.27, 0.08);
   for (let j = 0; j < 2; j++)
@@ -500,8 +652,22 @@ export const asianScenes: Record<string, District> = {
   ],
   bali: [
     splitGate,
-    (k) => {
-      skiff(k, coral, gold);
+    (k, variant = 0) => {
+      skiff(k, variant % 2 ? sea : coral, gold);
+      if (variant % 2) {
+        // Stepped prow and triangular batik pennant on a fishing outrigger.
+        k.drum(teak, -0.824, 1.449, 0, 0.055, 1.471, 1, 7);
+        for (let j = 0; j < 5; j++) {
+          const w = 0.827 - j * 0.145;
+          k.box(j % 2 ? cream : coral, -0.824 + w / 2, 2.093 - j * 0.091, 0, w, 0.102, 0.056);
+        }
+        k.beam(teak, [-1.648, 1.03, 0], [-0.825, 2.01, 0], 0.037);
+        for (let i = 0; i < 3; i++) {
+          k.drum(teak, -0.34 + i * 0.445, 1.012, -0.107, 0.22, 0.338, 1.09, 9);
+          k.drum(ink, -0.34 + i * 0.445, 1.182, -0.107, 0.182, 0.037, 1, 9);
+          k.gem(steel, -0.34 + i * 0.445, 1.232, -0.107, 0.092, 0.082, 0.181);
+        }
+      }
       for (const s of sides) {
         k.box(brass, 0, 0.69, 1.034 * s, 3.14, 0.15, 0.137);
         for (const j of sides) k.box(cream, 1.06 * j, 0.775, 0.655 * s, 0.066, 0.081, 0.92);

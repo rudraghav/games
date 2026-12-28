@@ -1,4 +1,5 @@
 'use client';
+import type { Drink } from './model/drinks';
 import VenuePlan from './VenuePlan';
 import { canOfferMap } from './map-surface';
 import { VenueGuide, guideTitle, type Activity } from './VenueGuide';
@@ -181,7 +182,7 @@ export default function PartyFloor({
   const [notice, setNotice] = useState<Notice | null>(null);
   const [near, setNear] = useState(() => byObject(zone, world));
   const [activity, setActivity] = useState<Activity>(null);
-  const [held, setHeld] = useState(false);
+  const [held, setHeld] = useState<Drink | null>(() => world.held);
   const [pending, setPending] = useState(false);
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
   const sound = useSoundsOn();
@@ -199,7 +200,7 @@ export default function PartyFloor({
   const live = status === 'live';
   // The map owns sound while mounted. List visits still hear both stages.
   useEffect(() => {
-    if (playing || !list || zone !== 'dunes' || !sound || !live) return;
+    if (playing || !list || !isVenue(zone) || !sound || !live) return;
     const stages = createDestinationAudio(zone);
     const listen = () => stages.update(world.position, world.yaw);
     listen();
@@ -528,8 +529,9 @@ export default function PartyFloor({
           instant={reduced || list}
           activity={activity}
           close={() => setActivity(null)}
-          chai={() => {
-            setHeld(true);
+          onDance={danceEnabled && dancing.available ? dance.choose : undefined}
+          onServe={(drink) => {
+            setHeld(drink);
             schedulePulse.current?.();
           }}
         />
@@ -835,15 +837,15 @@ export default function PartyFloor({
                 <Button
                   variant="secondary"
                   disabled={!live}
-                  aria-pressed={held}
+                  aria-pressed={!!held}
                   onClick={() => {
                     world.hold(held ? null : 'chai');
                     schedulePulse.current?.();
-                    setHeld(!held);
+                    setHeld(held ? null : 'chai');
                   }}
                 >
                   <Coffee size={16} />
-                  {held ? 'Put down chai' : 'Hold chai'}
+                  {held ? 'Put down ' + held : 'Hold chai'}
                 </Button>
               </div>
               <div className="house-table">

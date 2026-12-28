@@ -1,5 +1,12 @@
 # Last Local
 
+## V26 · Scene depth
+
+In Modern 3D, inspect the wedding parquet, brass lamps and central medallion during a dance pulse. Compare the spray at the mall, Tokyo's runway lights and the grates in Manhattan. Follow the corner markers to read effect boundaries. The same collision rectangles and pulse timers drive every graphics setting.
+
+- At a forge, look for a working press, a counter and the matching gate. Suppliers, cover and dropped items cast contact shadows. Dropped guns use their weapon models and saved loadout. A displaced badge identifies stacked supplies.
+- Repeat with reduced motion, Light graphics and Arcade 2D. Keep labels readable above a crowd, and check that the plain Open Field still has no stage, shop, forge or gates.
+
 [Last Local](https://games-seven-black.vercel.app/games/last-local) offers solo survival on every map and bot co-op on Open Field. Pick a destination and a primary gun, move and aim independently, and survive the waves. On every map except Open Field, risk six seconds with a pistol to forge your gun. Extract after a boss round or stay for another five.
 
 All 80 standard guns are available from the start. Pick **All** or **Solo** in Games, search for **shooter**, or open the arcade cabinet in a Lounge. V14 progression remains a proposal.

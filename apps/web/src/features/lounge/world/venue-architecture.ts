@@ -2,6 +2,7 @@ import { BoxGeometry, BufferAttribute, CylinderGeometry, TorusGeometry } from 't
 import { Enamel } from './landmarks';
 import { salon, type TableSpot } from './model/layout';
 import { seeded } from './model/random';
+import { backyard, loftEdge, loftRise } from './model/house';
 import type { Venue } from './model/venues';
 
 const ivory = '#ffdf98';
@@ -63,10 +64,11 @@ export function addArchitecture(m: Masonry, id: Venue) {
   const base = desert ? '#682e42' : '#492838';
   for (const side of [-1, 1]) {
     const x = side * 11.3;
-    m.box(base, x, 1.9, -12.07, 13, 3.8, 0.22);
-    m.box(trim, x, 0.36, -11.91, 13, 0.65, 0.21);
-    m.box(trim, x, 3.82, -11.99, 13.09, 0.27, 0.47);
-    m.box(ivory, x, 3.99, -11.96, 13.04, 0.066, 0.41);
+    const rise = desert ? 0 : loftRise;
+    m.box(base, x, 1.9 + rise / 2, -12.07, 13, 3.8 + rise, 0.22);
+    m.box(trim, x, 0.36 + rise, -11.91, 13, 0.65, 0.21);
+    m.box(trim, x, 3.82 + rise, -11.99, 13.09, 0.27, 0.47);
+    m.box(ivory, x, 3.99 + rise, -11.96, 13.04, 0.066, 0.41);
     if (desert) gallery(m, side);
     else windows(m, side);
     const spans =
@@ -85,10 +87,11 @@ export function addArchitecture(m: Masonry, id: Venue) {
   m.box(trim, 0, 0.34, 12, 36.37, 0.084, 0.42);
   if (!desert) trophyCase(m);
   for (const { x, z } of salon.lamps) {
-    m.pot(base, x, 0.17, z, 0.245, 0.3, 0.34, 8);
-    m.pot(trim, x, 0.53, z, 0.075, 0.15, 0.4, 8);
-    m.pot(ivory, x, 0.94, z, 0.21, 0.265, 0.49, desert ? 6 : 4);
-    m.pot(desert ? teal : iron, x, 1.29, z, 0.04, 0.31, 0.23, desert ? 6 : 4);
+    const y = !desert && z < -5.5 ? loftRise : 0;
+    m.pot(base, x, y + 0.17, z, 0.245, 0.3, 0.34, 8);
+    m.pot(trim, x, y + 0.53, z, 0.075, 0.15, 0.4, 8);
+    m.pot(ivory, x, y + 0.94, z, 0.21, 0.265, 0.49, desert ? 6 : 4);
+    m.pot(desert ? teal : iron, x, y + 1.29, z, 0.04, 0.31, 0.23, desert ? 6 : 4);
   }
 }
 
@@ -129,63 +132,62 @@ function gallery(m: Masonry, side: number) {
 function windows(m: Masonry, side: number) {
   for (let j = 0; j < 3; j++) {
     const x = side * (7.03 + j * 4.2);
-    m.box('#8e5940', x, 2.08, -11.91, 3.33, 2.84, 0.13);
-    m.box('#233c56', x, 2.08, -11.82, 3.05, 2.59, 0.055);
+    m.box('#8e5940', x, loftRise + 2, -11.91, 3.32, 2.81, 0.13);
+    m.box('#283c56', x, loftRise + 2, -11.81, 3.1, 2.59, 0.055);
     for (let k = -1; k <= 1; k++) {
-      m.box(k === 0 ? '#689599' : '#527688', x + k * 0.98, 2.59, -11.78, 0.91, 1.29, 0.038);
-      m.box('#416278', x + k * 0.98, 1.42, -11.78, 0.91, 0.83, 0.038);
-      for (const s of [-1, 1])
-        m.add(new BoxGeometry(0.041, 1.5, 0.039).rotateZ(0.61 * s), '#b69261', [
-          x + k * 0.98,
-          2.57,
-          -11.726,
-        ]);
+      m.box(
+        k === 0 ? '#689599' : '#527688',
+        x + k * 0.98,
+        loftRise + 2.5,
+        -11.76,
+        0.89,
+        1.29,
+        0.04,
+      );
+      m.box('#416278', x + k * 0.98, loftRise + 1.34, -11.76, 0.89, 0.82, 0.04);
     }
-    m.box(copper, x, 0.71, -11.81, 3.5, 0.15, 0.28);
-    m.box(iron, x, 1.91, -11.78, 3.19, 0.15, 0.11);
-    for (const s of [-1, 1]) m.box(iron, x + s * 0.49, 2.09, -11.76, 0.096, 2.7, 0.14);
+    m.box(copper, x, loftRise + 0.69, -11.81, 3.44, 0.13, 0.31);
   }
   for (let j = 0; j <= 3; j++) {
     const x = side * (4.93 + j * 4.2);
-    m.box('#692f27', x, 1.93, -11.907, 0.43, 3.86, 0.39);
-    m.box(copper, x, 3.56, -11.878, 0.69, 0.32, 0.43);
-    m.box(ivory, x, 2.44, -11.72, 0.25, 0.62, 0.1);
+    m.box('#692f27', x, loftRise + 1.91, -11.907, 0.42, 3.8, 0.39);
+    m.box(ivory, x, loftRise + 2.46, -11.72, 0.25, 0.6, 0.1);
   }
 }
 
 function trophyCase(m: Masonry) {
-  m.box(iron, 0, 2.01, -12.055, 9.67, 4.02, 0.27);
+  m.box(iron, 0, loftRise + 1.95, -12.055, 9.67, 3.92, 0.27);
   for (const side of [-1, 1]) {
     const x = side * 3.18;
-    for (let j = 0; j < 4; j++) {
-      const y = 0.52 + 0.81 * j;
-      m.box(cedar, x, y, -11.8, 3.1, 0.13, 0.29);
-      if (j === 3) break;
-      for (let k = -6; k <= 6; k++) {
-        const h = 0.45 + 0.16 * Math.sin(k * 4 + j);
+    for (let j = 0; j < 3; j++) {
+      const y = loftRise + 0.53 + 1.01 * j;
+      m.box(cedar, x, y, -11.8, 3.07, 0.13, 0.29);
+      for (let k = -3; k <= 3; k++) {
+        const h = 0.62 + 0.19 * Math.sin(k * 4 + j);
         m.box(
-          [ivory, '#427b7b', '#ae4e46', copper, '#5a3454'][(k + 6 + j) % 5],
-          x + k * 0.215,
+          [ivory, '#427b7b', '#ae4e46', copper, '#5a3454'][(k + j + 3) % 5],
+          x + k * 0.39,
           y + h / 2 + 0.065,
-          -11.826,
-          0.178,
+          -11.81,
+          0.328,
           h,
-          0.16,
+          0.15,
         );
       }
     }
-    m.box('#ae6d3f', side * 1.59, 1.9, -11.85, 0.16, 3.8, 0.25);
-    m.box('#ae6d3f', side * 3.18, 3.59, -11.85, 3.2, 0.22, 0.28);
+    m.box('#ae6d3f', side * 1.6, loftRise + 1.9, -11.85, 0.16, 3.8, 0.25);
   }
-  m.box('#87313d', 0, 2.1, -11.84, 2.94, 3.37, 0.19);
-  m.oval('#d69a56', [0, 2.23, -11.755], [1.25, 1.25, 0.064], 0, 0, 16);
-  m.oval(ink, [0, 2.23, -11.704], [1.11, 1.11, 0.042], 0, 0, 16);
-  m.box(ivory, 0, 2, -11.679, 0.12, 0.77, 0.046);
-  m.box(ivory, 0, 1.54, -11.679, 0.78, 0.14, 0.046);
-  m.add(new CylinderGeometry(0.58, 0.21, 0.7, 10).scale(1, 1, 0.049), ivory, [0, 2.46, -11.68]);
-  m.box('#c68047', 0, 3.99, -11.86, 9.71, 0.24, 0.45);
-  for (const s of [-1, 1])
-    m.add(new BoxGeometry(3.12, 0.25, 0.49).rotateZ(-s * 0.2618), copper, [s * 1.5, 4.47, -11.95]);
+  m.box('#87313d', 0, loftRise + 2, -11.84, 2.94, 3.37, 0.19);
+  m.oval('#d69a56', [0, loftRise + 2.09, -11.755], [1.25, 1.25, 0.064], 0, 0, 10);
+  m.oval(ink, [0, loftRise + 2.09, -11.705], [1.1, 1.1, 0.042], 0, 0, 10);
+  m.box(ivory, 0, loftRise + 2, -11.68, 0.12, 0.77, 0.046);
+  m.box(ivory, 0, loftRise + 1.54, -11.68, 0.78, 0.14, 0.046);
+  m.add(new CylinderGeometry(0.58, 0.21, 0.7, 10).scale(1, 1, 0.049), ivory, [
+    0,
+    loftRise + 2.46,
+    -11.68,
+  ]);
+  m.box('#c68047', 0, loftRise + 3.93, -11.86, 9.71, 0.24, 0.45);
 }
 
 type Brush = CanvasRenderingContext2D;
@@ -274,6 +276,47 @@ function courtyard(c: Brush) {
 }
 
 function club(c: Brush, tables: TableSpot[]) {
+  const r = seeded(2219);
+  c.fillStyle = '#613831';
+  c.fillRect(-18, -12, 36, 12 + loftEdge);
+  for (let i = 0; i < 13; i++) {
+    for (let j = 0; j < 9; j++) {
+      const x = -18 + j * 4 + (i % 2 ? 2 : 0);
+      c.fillStyle = r() < 0.5 ? '#cf8b4933' : '#22183144';
+      c.fillRect(x, -12 + i * 0.5, 3.965, 0.466);
+      c.fillStyle = '#e6c0864d';
+      c.fillRect(x, -12 + i * 0.5, 3.85, 0.022);
+    }
+  }
+  c.fillStyle = '#18433fdd';
+  c.fillRect(-8.98, backyard.gate, 6, 9.2);
+  c.fillStyle = '#23203b';
+  c.fillRect(9.25, loftEdge, 8.75, -loftEdge);
+  // Soft turf, a broken flagstone path and a ring of worn pavers around the fire.
+  const { left, right, gate } = backyard;
+  c.fillStyle = '#21443a';
+  c.fillRect(left, gate, right - left, 12 - gate);
+  for (let i = 0; i < 650; i++) {
+    c.fillStyle = ['#41614f', '#355945', '#1d362f', '#507051'][i % 4];
+    c.fillRect(
+      left + r() * (right - left - 0.12),
+      gate + r() * (12 - gate),
+      0.05 + r() * 0.07,
+      0.031 + r() * 0.05,
+    );
+  }
+  c.save();
+  c.translate(5.97, 7.47);
+  for (let i = 0; i < 22; i++) {
+    c.rotate(tau / 22);
+    c.fillStyle = i % 3 ? '#756050' : '#624a43';
+    c.fillRect(-0.281, -2.39, 0.56, 0.68);
+  }
+  c.restore();
+  for (let j = 0; j < 4; j++) {
+    c.fillStyle = j % 2 ? '#68504a' : '#756050';
+    c.fillRect(4.8 + j * 0.116, gate + j * 0.57, 1.25, 0.489);
+  }
   for (const { x, z } of tables) {
     c.save();
     c.translate(x, z);

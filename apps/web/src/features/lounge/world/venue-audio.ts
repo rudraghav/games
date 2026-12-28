@@ -1,16 +1,18 @@
-import { soundsOn } from '@/shared/sound';
+import { recordAt } from './model/house-activities';
+import { crackleLevel } from './model/fireside';
+import { setFireLevel, soundsOn } from '@/shared/sound';
 import type { DestinationAudio } from './destination-audio';
 import { stops } from './model/venues';
 import { screenAxes } from './model/camera';
 import type { Point } from './model/layout';
 
-export function stageMix(point: Point, listener: Point, yaw: number) {
+export function stageMix(point: Point, listener: Point, yaw: number, fade = 13) {
   const dx = point.x - listener.x,
     dz = point.z - listener.z;
   const { right } = screenAxes(yaw);
   const distance = Math.hypot(dx, dz);
   if (!Number.isFinite(distance + yaw)) return { level: 0, pan: 0 };
-  const u = Math.min(1, Math.max(0, (distance - 2) / 13));
+  const u = Math.min(1, Math.max(0, (distance - 2) / fade));
   return {
     level: 0.36 * (1 - u * u * (3 - 2 * u)),
     pan: (0.77 * (dx * right.x + dz * right.z)) / Math.max(3, distance),
@@ -18,10 +20,14 @@ export function stageMix(point: Point, listener: Point, yaw: number) {
 }
 
 /** Only the active listener owns the loops. Each stage fades out before the other peaks. */
-export function festivalAudio(): DestinationAudio {
+export function festivalAudio(zone: 'dunes' | 'frat' = 'dunes'): DestinationAudio {
   const controller = new AbortController();
-  const stages = stops.dunes.slice(0, 2).map(({ approach }, i) => ({
-    approach,
+  const house = zone === 'frat';
+  const bonfire = stops.frat.find((s) => s.id === 'firepit')!;
+  const sources = house
+    ? [stops.frat.find((s) => s.id === 'dj')!, stops.frat.find((s) => s.id === 'loft')!]
+    : stops.dunes.slice(0, 2);
+  const stages = sources.map((_, i) => ({
     url: '/venue-audio/' + (i ? 'afterglow' : 'courtyard') + '.mp3',
     sound: null as { source: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode } | null,
   }));
@@ -29,10 +35,28 @@ export function festivalAudio(): DestinationAudio {
     yaw = 0,
     context: AudioContext | undefined;
   const active = () => !controller.signal.aborted && !document.hidden && soundsOn();
+  let fire = 0;
   function refresh() {
-    for (const { approach, sound } of stages) {
+    if (house) {
+      const level = active()
+        ? crackleLevel(1.22 * Math.hypot(listener.x - bonfire.x, listener.z - bonfire.z))
+        : 0;
+      if (Math.abs(fire - level) >= 0.02 || (!level && fire)) {
+        fire = level;
+        setFireLevel(level);
+      }
+    }
+    for (const [i, { sound }] of stages.entries()) {
       if (!sound || !context) continue;
-      const mix = stageMix(approach, listener, yaw);
+      // One looping source per track. If both decks play it, pan toward
+      // the nearer deck, without doubling the level.
+      let mix = { level: 0, pan: 0 };
+      for (const { id, approach } of sources) {
+        const record = id === 'dj' || id === 'loft' ? recordAt(id) : id === 'palace' ? 0 : 1;
+        if (record !== i) continue;
+        const here = stageMix(approach, listener, yaw, house ? 7 : 13);
+        if (here.level > mix.level) mix = here;
+      }
       const t = context.currentTime;
       if (!active()) {
         sound.gain.gain.setValueAtTime(0, t);
@@ -47,6 +71,7 @@ export function festivalAudio(): DestinationAudio {
     if (active() && context?.state === 'suspended') void context.resume().catch(() => undefined);
   }
   document.addEventListener('visibilitychange', refresh, options);
+  if (house) window.addEventListener('house-record', refresh, options);
   window.addEventListener('storage', refresh, options);
   window.addEventListener('pointerup', unlock, options);
   window.addEventListener('keydown', unlock, options);
@@ -86,6 +111,7 @@ export function festivalAudio(): DestinationAudio {
     },
     dispose() {
       controller.abort();
+      if (house) setFireLevel(0);
       for (const stage of stages) {
         if (!stage.sound) continue;
         const { source, gain, pan } = stage.sound;

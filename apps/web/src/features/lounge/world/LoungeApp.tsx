@@ -1184,7 +1184,9 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
           .sort((a, b) => Math.hypot(a.x - world.position.x, a.z - world.position.z) - Math.hypot(b.x - world.position.x, b.z - world.position.z))[0] ?? null)
       : null;
   if (freeTable) chips.push({ label: 'Take a table', action: 'take-table', primary: true });
-  const atVenue = isVenue(zone) && stops[zone].find((s) => nearStop(state.self, s));
+  const atVenue = isVenue(zone) && stops[zone].filter((s) => nearStop(state.self, s)).sort((a,b) =>
+    Math.hypot(a.approach.x-state.self.x,a.approach.z-state.self.z) - Math.hypot(b.approach.x-state.self.x,b.approach.z-state.self.z)
+  )[0];
   const byLandmark = !salon && !state.seated && nearLandmark(state.self);
   if (!selection && !state.seated && !salon && chips.length < 4) {
     const first = byLandmark && !chips.some((chip) => chip.primary && chip.action !== 'take-table');
@@ -1264,7 +1266,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
     <div className="lounge-world" data-view={view} data-level={level} data-reduced={reducedMotion || undefined}>
       {!ended && status === 'live' && isVenue(zone) && activity && (
         <VenueGuide zone={zone} world={world} instant={reducedMotion || view === 'list'}
-          activity={activity} close={() => setActivity(null)} chai={() => setHeld('chai')} />
+          activity={activity} close={() => setActivity(null)} onServe={setHeld} />
       )}
       {!ended && <Arcade world={world} session={dock.session} live={status === 'live'} instant={reducedMotion || view === 'list'}
         open={arcade} toggle={setArcade} send={say} />}

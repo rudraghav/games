@@ -9,7 +9,7 @@ import {
   MeshBasicMaterial,
   type Scene,
 } from 'three';
-import { spillColor } from './district-light';
+import { lightEvent } from './event-light';
 import { phase } from './sim-horde';
 import type { State } from './types';
 import type { SimState } from './sim-model';
@@ -48,26 +48,13 @@ function stage(s: Stage, still: boolean, paint: Mark) {
   const t = still ? 0 : s.time;
   const wave = still ? 0 : Math.max(0, 1 - (t - (s.special?.usedAt ?? -100)) * 0.66);
   let energy = wave;
-  if (!still)
-    for (const h of map.hazards) {
-      const mode = phase(h, t);
-      if (mode !== 'off') {
-        // Add a soft reflection just outside the hard gameplay boundary.
-        paint(
-          h.x,
-          h.y,
-          0.028,
-          h.w + 2,
-          h.h + 2,
-          0,
-          spillColor[h.kind],
-          mode === 'active' ? 0.13 : 0.045,
-          true,
-        );
-      }
-      if (mode === 'active') energy = Math.max(energy, 0.6);
-      else if (mode === 'warn') energy = Math.max(energy, 0.25);
-    }
+  for (const h of map.hazards) {
+    const mode=phase(h,s.time);
+    if(mode!=='off')lightEvent(id,h,mode==='active',s.time,still,paint);
+    if(still)continue;
+    if(mode==='active')energy=Math.max(energy,.6);
+    else if(mode==='warn')energy=Math.max(energy,.25);
+  }
   const beat = 0.5 + 0.5 * Math.cos(t * 4.8);
   const light = 0.14 + energy * 0.11;
   const flare = (x: number, z: number, y: number, r: number, c: string, opacity: number) =>

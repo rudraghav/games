@@ -6,6 +6,10 @@ setup form and its bot and quiz controls.
 
 ## Seven destinations
 
+V26 builds the first five rooms with `world/destination-furniture.ts`. Match the seat anchor, table height and sightline to the card overlay in both camera angles. The Frat House loft uses a single walkable height for each x,z in `world/model/house.ts`. Both staircases interpolate that height. Camera, name tags, furniture, ray picking and party guests must all agree. Keep the four table matches first in the station array because they own independent animated meshes. The additional fixtures share a mesh and retain station-specific triangle ranges.
+
+`HouseActivities` loads on demand. Serve the existing drink or sweet token to presence. Recipes, toast timing and both turntables stay local. Dance steps use the existing party session when available. A public visitor sees a local animation. Dune Palace shares the fire activity and keeps its stage mix.
+
 **Dune Palace** and **Frat House** have their own footprints, seating, waypoints and meshes. `world/model/venues.ts` keeps models, paths, list actions and minimap markers aligned. The six table identifiers remain stable for private parties. A public visit lists no duplicate catalogue rooms. On WebGL loss the visitor can continue via the list. `world/commons-games` keeps the four local matches unranked, with a house opponent or two people taking turns. The game bundle loads when a visitor plays.
 
 The galleries and processional textiles in Dune Palace and the trophy gable, windows and record wall in Frat House are batched in `world/venue-architecture.ts`. Keep sightlines to the same stations as the floor plan. Both scenes cap their drawing buffers on resize at 2.4 million pixels and 4096 pixels per edge, independent of the adaptive frame governor.

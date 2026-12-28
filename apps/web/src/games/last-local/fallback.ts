@@ -16,7 +16,7 @@ const extent = { x: -3, y: -8, w: 46, h: 45 };
 // separate so opening it never requires rendering a second map.
 function backdrop(a: Arena, look: Treatment) {
   const scene = new Scene();
-  buildScenery(scene, a);
+  buildScenery(scene, a, look);
   const gate = new Scene();
   gate.add(...machinery(scene, a));
   const g = a.gate;

@@ -336,6 +336,27 @@ export function surfaceFor(name: string, id: Destination) {
         i * 128,
         256,
       );
+  } else if (id === 'terrace') {
+    // Deck boards follow the trestles. Cool puddles break the reflected lamp light.
+    for (let y = 0; y < 512; y += 64) {
+      c.fillStyle = y % 128 ? shade : '#733c35';
+      c.fillRect(0, y + 2, 512, 58);
+      line(c, '#fbb87648', 2, 0, y + 3, 512, y + 3);
+      const x = y % 128 ? 128 : 384;
+      line(c, base, 5, x, y, x, y + 61);
+      for (const k of [-12, 12]) disc(c, x + k, y + 32, 3, '#3b2528');
+      for (let i = 0; i < 8; i++) {
+        const offset = 8 + r() * 374;
+        const grain = y + 6 + r() * 46;
+        line(c, '#e89c7416', 1.5, offset, grain, offset + r() * 120, grain + 2);
+      }
+    }
+    for (let i = 0; i < 6; i++) {
+      const x = 76 + r() * 358,
+        y = 35 + r() * 442;
+      disc(c, x, y, 44 + r() * 31, '#4c538139', 0.37);
+      disc(c, x - 16, y - 6, 15 + r() * 20, '#ffc57f39', 0.19);
+    }
   } else if (id === 'frat') {
     for (let y = 0; y < 512; y += 64)
       for (let a = y % 128 ? -128 : 0; a < 512; a += 256) {
@@ -372,9 +393,6 @@ export function surfaceFor(name: string, id: Destination) {
         disc(c, 12 + r() * 488, 12 + r() * 488, 5 + r() * 6, '#abe19836', 0.47, r() * tau);
     if (id === 'stars')
       for (let i = 0; i < 36; i++) disc(c, r() * 512, r() * 512, 1 + r() * 1.8, '#ffeec280');
-    if (id === 'terrace')
-      for (let i = 0; i < 14; i++)
-        disc(c, 30 + r() * 452, 30 + r() * 452, 8 + r() * 22, '#ffce8b21', 0.35);
   }
   for (let i = 0; i < 8500; i++) {
     c.fillStyle = r() < 0.5 ? '#fff1cf0e' : '#0b143117';

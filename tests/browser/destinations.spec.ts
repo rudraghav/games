@@ -117,3 +117,23 @@ test('map context loss preserves access to the festival', async ({ page }) => {
   await page.getByRole('button', { name: 'Festival map' }).click();
   await expect(page.getByRole('button', { name: 'Listen at Palace stage' })).toBeVisible();
 });
+test('Frat House serves a drink and assembles a backyard s’more without a timer', async ({
+  page,
+}) => {
+  await arrive(page, '/lounge?zone=frat&view=list');
+  const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  await press('House games');
+  await press('Mix · Drinks bar');
+  await press('Coffee');
+  await press('Ice cream');
+  await press('Take cold brew float');
+  await expect(page.getByText(/Holding a coffee/).first()).toBeVisible();
+  await press('House games');
+  await press('Toast · Backyard bonfire');
+  await press('Toast without timer');
+  await press('Turn skewer');
+  await press('Turn skewer');
+  await press('Add chocolate & crackers');
+  await press('Take s’more');
+  await expect(page.getByText(/Holding a sweet/).first()).toBeVisible();
+});

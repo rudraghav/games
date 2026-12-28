@@ -1,5 +1,9 @@
 # The lounge: a social world around the tables
 
+## V26 room tour
+
+The salon uses inlaid tea tables, the terrace bamboo trestles, the garden stone and lily seating, the reef scalloped shells and the observatory brass instruments. Dune Palace has an inlaid dance platform with corner lamps by the main stage, and a campfire activity. Frat House has a drinks counter, working dance tiles, two record players, separate games, a library and a fenced backyard. From House games, walk upstairs to Vinyl loft, then visit the backyard. Check both the avatar’s feet and its name tag as the camera follows the stairs. In list view, use the numbered destination buttons. The private party keeps the same guest and table IDs across a move.
+
 Status (29 November 2026): **phase 2, the web MVP, is built and checked locally** on branch
 `worktree-agent-a05d1899b149d0870` at `/lounge`, behind the server's `LOUNGE_ACCESS` flag
 (off). Real people, presence on Supabase Realtime (BroadcastChannel locally), listed rooms

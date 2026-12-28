@@ -10,6 +10,17 @@ import {
   type Group,
   type Raycaster,
 } from 'three';
+import {
+  HouseKit,
+  bar,
+  booth,
+  danceLights,
+  danceSpeaker,
+  fire,
+  houseShell,
+  vinyl,
+} from './house-furniture';
+import { houseHeight, loftEdge, loftRise } from './model/house';
 import type { TableSpot } from './model/layout';
 import { paintedColour } from './salon-colour';
 import {
@@ -25,7 +36,7 @@ import {
   type VenueUpdate,
 } from './venue-motion';
 import { addArchitecture, paintArchitecture } from './venue-architecture';
-import { signZ, stops, type Stop, type Venue } from './model/venues';
+import { signHalfWidth, signZ, stops, type Stop, type Venue } from './model/venues';
 
 const brass = '#ffc16f',
   porcelain = '#ffedcc',
@@ -211,7 +222,27 @@ function games(m: SetPiece, id: Stop['id']) {
     for (const t of [-1, 1])
       m.pot(iron, s * (w / 2 - 0.24), 0.5, t * (d / 2 - 0.26), 0.15, 0.092, 1);
   m.box(cedar, 0, 1, 0, w, 0.26, d);
-  m.box(pool ? '#106351' : '#bc723f', 0, 1.14, 0, w - 0.15, 0.05, d - 0.15);
+  if (!pool) {
+    // A fold-out pong court with a centre diamond. The flip relay has
+    // independent blue and red lanes with painted cup positions.
+    const flip = id === 'flip';
+    for (const sign of [-1, 1]) {
+      m.box(
+        sign > 0 ? '#963548' : '#204263',
+        flip ? 0 : sign * 0.89,
+        1.146,
+        flip ? sign * 0.417 : 0,
+        flip ? 3.54 : 1.77,
+        0.05,
+        flip ? 0.827 : 1.65,
+      );
+      m.box('#f7c581', 0, 1.182, sign * 0.803, 3.54, 0.02, 0.032);
+      if (flip)
+        for (let j = -1; j <= 1; j++)
+          m.box('#c9915b', j * 0.88, 1.18, sign * 0.372, 0.35, 0.016, 0.072);
+    }
+    if (!flip) m.box(brass, 0, 1.177, 0, 0.44, 0.013, 0.44, Math.PI / 4);
+  } else m.box('#106351', 0, 1.14, 0, w - 0.15, 0.05, d - 0.15);
   if (pool) {
     for (const s of [-1, 1]) {
       m.box(cedar, s * 2.19, 1.22, 0, 0.166, 0.21, d);
@@ -254,61 +285,108 @@ function games(m: SetPiece, id: Stop['id']) {
 // Same seat and table anchors as the party service. The tabletop is at the
 // height used by the card overlays. Leave its centre clear for hands and boards.
 function furnishings(id: Venue, tables: TableSpot[], updates: VenueUpdate[]) {
-  const art = new SetPiece();
+  const art = id === 'dunes' ? new SetPiece() : new HouseKit();
   const desert = id === 'dunes';
   addArchitecture(art, id);
-  for (const [i, { x, z, seats }] of tables.entries()) {
-    if (desert) {
-      const dye = [teal, '#633554', '#8c2b39'][i % 3];
-      art.pot(dye, x, 0.018, z, 2.45, 2.45, 0.02, 12);
-      art.rim(brass, 2.27, 0.024, 0.04, 0, x, z);
-      art.rim('#ce8150', 1.33, 0.021, 0.04, 0, x, z);
-      art.pot(cedar, x, 0.19, z, 0.86, 1.05, 0.31, 10);
-      art.pot('#d38f56', x, 0.338, z, 1.08, 1.08, 0.046, 10);
-      art.rim(brass, 0.96, 0.024, 0.363, 0, x, z);
-      for (let k = 0; k < 12; k++) {
-        const a = (k * tau) / 12;
-        art.oval(
-          k % 2 ? brass : dye,
-          [x + 0.73 * Math.sin(a), 0.357, z + 0.73 * Math.cos(a)],
-          [0.08, 0.035, 0.18],
-          a,
-          0,
-          6,
-        );
-      }
-    } else {
-      art.box('#371f24', x, 0.176, z, 1.83, 0.29, 1.62);
-      art.box(i % 2 ? '#9d5c3f' : '#ae7652', x, 0.33, z, 2, 0.06, 1.8);
-      for (const side of [-1, 1]) {
-        art.box(brass, x + side * 0.91, 0.364, z, 0.027, 0.012, 1.76);
-        art.box(iron, x, 0.364, z + side * 0.76, 2, 0.012, 0.02);
-      }
-    }
-    for (const [j, p] of seats.entries()) {
-      const a = Math.atan2(p.x - x, p.z - z);
-      if (desert) {
-        art.box(j % 2 ? '#ce633a' : '#d2a767', p.x, 0.16, p.z, 0.98, 0.27, 0.77, a);
-        art.box(j % 2 ? '#faaf59' : '#e7d098', p.x, 0.307, p.z, 0.81, 0.047, 0.6, a);
-      } else {
-        const colour = (i + j) % 2 ? '#892639' : '#173d50';
-        art.pot('#311b24', p.x, 0.157, p.z, 0.32, 0.39, 0.29, 8);
-        art.box(colour, p.x, 0.29, p.z, 0.98, 0.24, 0.88, a);
+  if (!desert) houseShell(art);
+  else {
+    // An inlaid dais under the woven panel. Its bright front lip sits
+    // above the rug and the little lamp cups mark the corners at night.
+    const z = -5.79;
+    // Leave a short gap at the front edge of the platform for the sign.
+    for (let i = 0; i < 6; i++)
+      for (let j = 0; j < 4; j++) {
         art.box(
-          colour,
-          p.x + 0.36 * Math.sin(a),
-          0.53,
-          p.z + 0.36 * Math.cos(a),
-          1.05,
-          0.56,
-          0.19,
-          a,
+          ['#925645', '#3f7167', '#914153', '#b06d44'][(i + 3 * j) % 4],
+          (i - 2.5) * 1.22,
+          0.026,
+          z + 0.38 + (j - 1.5) * 0.82,
+          1.18,
+          0.057,
+          0.775,
         );
+      }
+    for (const side of [-1, 1]) {
+      art.box('#703831', 0, 0.043, z + 2.19 * side, 7.8, 0.086, 0.14);
+      art.box(brass, 0, 0.097, z + 2.19 * side, 7.8, 0.028, 0.049);
+      art.box('#79373b', side * 3.84, 0.043, z, 0.12, 0.086, 4.4);
+      for (const end of [-1, 1]) {
+        art.pot(cedar, side * 3.84, 0.105, z + end * 2.19, 0.18, 0.14, 0.21, 8);
+        art.pot(brass, side * 3.84, 0.22, z + end * 2.19, 0.19, 0.17, 0.04, 8);
+        art.pot('#ffdf94', side * 3.84, 0.285, z + end * 2.19, 0.04, 0.118, 0.128, 7);
       }
     }
   }
+  for (const [i, { x, z, seats }] of tables.entries()) {
+    const y = desert ? 0 : houseHeight(x, z);
+    art.place([0, y, 0], () => {
+      if (desert) {
+        const dye = [teal, '#633554', '#8c2b39'][i % 3];
+        art.pot(dye, x, 0.018, z, 2.45, 2.45, 0.02, 12);
+        art.rim(brass, 2.27, 0.024, 0.04, 0, x, z);
+        art.rim('#ce8150', 1.33, 0.021, 0.04, 0, x, z);
+        art.pot(cedar, x, 0.19, z, 0.86, 1.05, 0.31, 10);
+        art.pot('#d38f56', x, 0.338, z, 1.08, 1.08, 0.046, 10);
+        art.rim(brass, 0.96, 0.024, 0.363, 0, x, z);
+        for (let k = 0; k < 12; k++) {
+          const a = (k * tau) / 12;
+          art.oval(
+            k % 2 ? brass : dye,
+            [x + 0.73 * Math.sin(a), 0.357, z + 0.73 * Math.cos(a)],
+            [0.08, 0.035, 0.18],
+            a,
+            0,
+            6,
+          );
+        }
+      } else {
+        const felt = ['#276061', '#794737', '#a57547', '#723440', '#41536c', '#376250'][i];
+        if (i === 0 || i === 3 || i === 4) {
+          // The gallery gets a brass hexagon, the card room an octagon and
+          // the listening room a lacquered turntable with a broad black lip.
+          const sides = i === 0 ? 6 : i === 3 ? 8 : 12;
+          art.pot('#371f24', x, 0.157, z, 0.52, 0.78, 0.29, 6);
+          art.pot(i === 4 ? iron : brass, x, 0.315, z, 1.12, 1.1, 0.076, sides);
+          art.pot(felt, x, 0.358, z, 0.99, 0.99, 0.025, sides);
+        } else {
+          art.box('#371f24', x, 0.176, z, 1.83, 0.29, 1.62);
+          art.box(felt, x, 0.33, z, 2, 0.06, 1.8);
+          for (const side of [-1, 1]) {
+            art.box(i === 1 ? '#62e1cf' : brass, x + side * 0.91, 0.364, z, 0.027, 0.012, 1.76);
+            art.box(iron, x, 0.364, z + side * 0.76, 2, 0.012, 0.02);
+          }
+        }
+      }
+      for (const [j, p] of seats.entries()) {
+        const a = Math.atan2(p.x - x, p.z - z);
+        if (desert) {
+          art.box(j % 2 ? '#ce633a' : '#d2a767', p.x, 0.16, p.z, 0.98, 0.27, 0.77, a);
+          art.box(j % 2 ? '#faaf59' : '#e7d098', p.x, 0.307, p.z, 0.81, 0.047, 0.6, a);
+        } else {
+          const colour = ['#166765', '#8d4f31', '#bc7d45', '#792f44', '#27465d', '#386345'][i];
+          art.box('#351e29', p.x, 0.157, p.z, 0.53, 0.29, 0.52, a);
+          if (i === 1 || i === 4) {
+            art.pot(i === 4 ? '#d49055' : '#60bebc', p.x, 0.237, p.z, 0.434, 0.38, 0.084, 5);
+            art.pot(colour, p.x, 0.335, p.z, 0.43, 0.44, 0.153, 6);
+            continue;
+          }
+          art.box(colour, p.x, 0.29, p.z, 0.98, 0.24, 0.88, a);
+          art.box(
+            colour,
+            p.x + 0.36 * Math.sin(a),
+            i === 2 ? 0.62 : 0.53,
+            p.z + 0.36 * Math.cos(a),
+            1.05,
+            i === 2 ? 0.74 : 0.56,
+            0.19,
+            a,
+          );
+        }
+      }
+    });
+  }
   // Draw the cords first to keep all moving parts contiguous.
-  const h = (k: number) => 3.87 - 1.06 * Math.sin((k * Math.PI) / 16);
+  const h = (k: number) => (desert ? 3.87 : 3.87 + loftRise) - 1.06 * Math.sin((k * Math.PI) / 16);
   for (const side of [-1, 1]) {
     for (let j = 0; j < 16; j++) {
       const a = 4.86 + j * 0.81;
@@ -344,6 +422,11 @@ function furnishings(id: Venue, tables: TableSpot[], updates: VenueUpdate[]) {
         wind(side, j, desert),
       );
     }
+  }
+  if (!desert) {
+    const dj = stops.frat.find((s) => s.id === 'dj')!;
+    const pit = stops.frat.find((s) => s.id === 'firepit')!;
+    danceLights(art, [dj.x, 0, dj.z], [pit.x, 0, pit.z]);
   }
   return art.assemble(updates);
 }
@@ -390,7 +473,14 @@ function grounds(id: Venue, tables: TableSpot[]) {
     c.save();
     c.translate(s.x, s.z);
     const pool = c.createRadialGradient(0, 0, 0, 0, 0, 5.75);
-    pool.addColorStop(0, s.id === 'canopy' ? '#17ebed9e' : '#ff872995');
+    pool.addColorStop(
+      0,
+      s.id === 'canopy' || s.id === 'dancefloor'
+        ? '#17ebed9e'
+        : s.id === 'dj'
+          ? '#904bbc88'
+          : '#ff872995',
+    );
     pool.addColorStop(1, '#e7821800');
     c.fillStyle = pool;
     c.fillRect(-6, -6, 12, 12);
@@ -401,17 +491,32 @@ function grounds(id: Venue, tables: TableSpot[]) {
     c.shadowBlur = 0;
     c.translate(0, signZ(s) - s.z);
     c.fillStyle = '#28192fce';
-    c.fillRect(-2.35, -0.336, 4.7, 0.67);
+    const half = signHalfWidth(s);
+    c.fillRect(-half, -0.336, 2 * half, 0.67);
     c.fillStyle = porcelain;
     c.textAlign = 'center';
     c.font = 'bold 18px sans-serif';
     c.scale(0.025, 0.025);
-    c.fillText(s.name.toUpperCase(), 0, 6, 170);
+    c.fillText(s.name.toUpperCase(), 0, 6, 80 * half - 15);
     c.restore();
   }
   const texture = new CanvasTexture(canvas);
   const mat = new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false });
-  const floor = new Mesh(new PlaneGeometry(36, 24), mat);
+  const ground = new PlaneGeometry(36, 24, 1, id === 'dunes' ? 1 : 3);
+  if (id === 'frat') {
+    const vertices = ground.getAttribute('position'),
+      uv = ground.getAttribute('uv');
+    for (let i = 0; i < vertices.count; i++) {
+      const row = Math.floor(i / 2);
+      // One texture spans both levels. Duplicate the front edge to form
+      // the vertical seam beneath the rail, behind the timber risers.
+      const z = [-12, loftEdge, loftEdge, 12][row];
+      vertices.setY(i, -z);
+      vertices.setZ(i, row < 2 ? loftRise : 0);
+      uv.setY(i, (12 - z) / 24);
+    }
+  }
+  const floor = new Mesh(ground, mat);
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = 0.022;
   floor.renderOrder = 3;
@@ -422,17 +527,36 @@ export function buildVenue(id: Venue, room: Group, tables: TableSpot[]) {
   const updates: VenueUpdate[] = [];
   const seats = new Mesh(furnishings(id, tables, updates), paint);
   room.add(seats);
-  const pieces = stops[id].map((s) => {
+  const separate = stops[id].slice(0, 4);
+  const pieces = separate.map((s) => {
     const art = new SetPiece();
     if (s.id === 'canopy' || s.id === 'palace') stage(art, s.id === 'palace');
     else if (s.id === 'chai') stall(art);
     else if (s.id === 'camp') camp(art);
     else games(art, s.id);
     const mesh = new Mesh(art.assemble(updates), paint);
-    mesh.position.set(s.x, 0, s.z);
+    mesh.position.set(s.x, id === 'frat' ? houseHeight(s.x, s.z) : 0, s.z);
     room.add(mesh);
     return mesh;
   });
+  const fixtures = new HouseKit(),
+    ranges: { end: number; stop: Stop }[] = [];
+  // Revise the hits by triangle, keeping the five new stations in one draw.
+  for (const s of stops[id].slice(4)) {
+    fixtures.place([s.x, houseHeight(s.x, s.z), s.z], () => {
+      if (s.id === 'bar') bar(fixtures);
+      else if (s.id === 'dj') booth(fixtures);
+      else if (s.id === 'dancefloor') danceSpeaker(fixtures);
+      else if (s.id === 'firepit') fire(fixtures);
+      else if (s.id === 'loft') vinyl(fixtures);
+    });
+    ranges.push({ end: fixtures.faceCount, stop: s });
+  }
+  if (ranges.length) {
+    const mesh = new Mesh(fixtures.assemble(updates), paint);
+    room.add(mesh);
+    pieces.push(mesh);
+  }
   const floor = grounds(id, tables);
   room.add(floor);
   const beams =
@@ -464,7 +588,11 @@ export function buildVenue(id: Venue, room: Group, tables: TableSpot[]) {
     },
     hit(ray: Raycaster) {
       const first = ray.intersectObjects(pieces, false)[0];
-      if (first) return stops[id][pieces.indexOf(first.object as (typeof pieces)[number])];
+      if (!first) return;
+      const index = pieces.indexOf(first.object as (typeof pieces)[number]);
+      if (index < separate.length) return separate[index];
+      const face = first.faceIndex;
+      if (face != null) return ranges.find(({ end }) => face < end)?.stop;
     },
     dispose() {
       updates.length = 0;

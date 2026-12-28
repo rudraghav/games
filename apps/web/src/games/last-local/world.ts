@@ -16,7 +16,7 @@ import { createActors } from './actors';
 import { districtLight, tintLamp } from './district-light';
 import { movingLights } from './scenery-motion';
 import { buildScenery } from './scenery';
-import { Kit } from './scenery-kit';
+import { barrier } from './scenery-stations';
 import { treatments, type Treatment } from './direction';
 import type { Arena, State, Point } from './types';
 import { clamp, fieldViewRadius } from './sim-geometry';
@@ -41,7 +41,9 @@ export class View {
   x = 20;
   y = 15;
   squash = tilt;
+  readonly modeledPickups = new Set<number>();
   follow(p: Point, w: number, h: number, overhead = false, open = false) {
+    this.modeledPickups.clear();
     this.squash = overhead ? 1 : tilt;
     const aspect = this.squash;
     this.width = w;
@@ -80,70 +82,7 @@ export class View {
 }
 
 export function machinery(scene: Scene, a: Arena) {
-  const k = new Kit(),
-    iron = 0x282b39,
-    steel = 0x657183,
-    brass = 0xb97035;
-  for (const [i, p] of [a.press, a.shop].entries()) {
-    const mark = i ? 0x64ddcb : 0xefaa49;
-    k.place(p.x, p.y);
-    k.drum(0x141b23, 0, 0.07, 0, 1.12, 0.13, 1, 12);
-    k.drum(steel, 0, 0.17, 0, 1, 0.09, 1, 12);
-    k.drum(iron, 0, 0.23, 0, 0.91, 0.05, 1, 12);
-    k.ring(mark, 0, 0.255, 0, 0.9, Math.PI / 2, 0, true);
-    k.box(iron, 0, 0.46, -0.12, 1.49, 0.37, 1.1);
-    k.box(mark, 0, 0.68, -0.12, 1.54, 0.1, 1.15);
-    for (const sign of [-1, 1]) {
-      k.box(i ? steel : brass, sign * 0.62, 1, -0.43, 0.21, 0.98, 0.42);
-      k.box(iron, sign * 0.62, 1.35, -0.43, 0.22, 0.11, 0.45);
-      k.bud(mark, sign * 0.62, 1.22, -0.18, 0.06, true);
-    }
-    if (!i) {
-      // Furnace mouth and armoured platen, legible even when the forge
-      // label is hidden during an interaction.
-      k.box(iron, 0, 0.76, 0.06, 1.12, 0.18, 0.68);
-      k.box(0xaf4824, 0, 0.86, 0.12, 0.82, 0.04, 0.32, 0, 0, 0, true);
-      for (let n = 0; n < 5; n++) {
-        k.box(mark, n * 0.16 - 0.32, 0.89, 0.12, 0.062, 0.025, 0.24, 0, 0, 0, true);
-      }
-      k.box(0xbd7e42, 0, 1.58, -0.37, 1.66, 0.28, 0.7);
-      k.box(iron, 0, 1.73, -0.37, 1.32, 0.038, 0.46);
-      for (const s of [-1, 1]) k.bud(mark, 0.53 * s, 1.76, -0.37, 0.057, true);
-      k.box(mark, 0, 1.76, -0.37, 0.63, 0.042, 0.083, 0, 0, 0, true);
-      k.drum(steel, 0, 1.31, -0.21, 0.16, 0.36);
-      k.drum(iron, 0, 1.13, -0.21, 0.28, 0.12);
-      for (let n = 0; n < 5; n++)
-        k.box(iron, n * 0.26 - 0.5, 1.58, -0.01, 0.1, 0.24, 0.04, 0, 0, -0.38);
-    } else {
-      k.box(iron, 0, 1.07, -0.51, 1.1, 0.73, 0.16);
-      k.box(mark, 0, 1.08, -0.416, 0.88, 0.38, 0.06, 0, 0, 0, true);
-      for (let n = 0; n < 6; n++) k.drum(brass, n * 0.14 - 0.39, 0.88, 0.22, 0.054, 0.3);
-      for (let n = 0; n < 6; n++)
-        k.box(n % 2 ? 0x367468 : 0xbeb3a5, n * 0.27 - 0.675, 1.6, -0.18, 0.27, 0.13, 1.12, 0.15);
-    }
-  }
-  k.flush(scene);
-  const g = a.gate,
-    gate = new Kit();
-  gate.place(g.x, g.y, Math.max(g.w, g.h), Math.min(g.w, g.h), 1, g.w > g.h ? 0 : Math.PI / 2);
-  for (const z of [-0.63, 0.63]) {
-    gate.box(iron, 0, 0.56, z, 4, 0.86, 0.17);
-    gate.box(steel, 0, 1, z, 4, 0.09, 0.19);
-    for (let i = 0; i < 8; i++)
-      gate.box(0xe5ae51, -1.75 + i * 0.5, 0.58, z, 0.25, 0.71, 0.19, 0, 0, -0.46);
-  }
-  // The front rails collapse to a sliver on a north–south barrier. Add
-  // matching safety tape across its horizontal face for both orientations.
-  gate.box(iron, 0, 1.01, 0, 3.58, 0.12, 0.65);
-  for (let i = 0; i < 7; i++)
-    gate.box(0xe5ae51, i * 0.5 - 1.5, 1.08, 0, 0.22, 0.035, 0.58, 0, -0.44);
-  for (const x of [-1.8, 1.8]) {
-    gate.box(0x3e4252, x, 0.64, 0, 0.24, 1.28, 1.75);
-    gate.bud(0xff6046, x, 1.35, 0, 0.115, true);
-  }
-  const idx = scene.children.length;
-  gate.flush(scene);
-  return scene.children.slice(idx);
+  return barrier(scene, a);
 }
 // Budget only the world. HUD, input, camera framing and aim stay in CSS
 // pixels. A quality change acts on the *actual* backing resolution, even
@@ -263,7 +202,7 @@ export function makeWorld(canvas: HTMLCanvasElement, stains?: ReturnType<typeof 
       rim.position.set(4, 2.4, -7);
       lamp = new PointLight(0xffebcf, 3.1, 5.7, 1.35);
       figures.add(sky.clone(), sun.clone(), rim, lamp);
-      dress = buildScenery(scene, a);
+      dress = buildScenery(scene, a, look);
       gate = machinery(scene, a);
       animate = movingLights(scene);
       stepActors = createActors(figures, stains);

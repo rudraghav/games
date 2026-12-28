@@ -1,5 +1,6 @@
 'use client';
 import { useId } from 'react';
+import { backyard, houseWalls, loftEdge, stairsFoot, stairsX, stairWidth } from './model/house';
 import type { Point, Zone } from './model/layout';
 import { stops, type Stop, type Venue } from './model/venues';
 
@@ -220,6 +221,63 @@ function Backdrop({ dunes, uid }: { dunes: boolean; uid: string }) {
   );
 }
 
+function HousePlan() {
+  const rise = stairsFoot - loftEdge;
+  return (
+    <g>
+      <g transform="scale(20)">
+        <rect x="-18" y="-12" width="36" height={12 + loftEdge} fill="#27364c" />
+        <rect
+          x={backyard.left}
+          y={backyard.gate}
+          width={backyard.right - backyard.left}
+          height={12 - backyard.gate}
+          fill="#225544"
+        />
+        <rect x="-8.98" y={backyard.gate} width="6" height={12 - backyard.gate} fill="#1b494a" />
+        <rect x="9.25" y={loftEdge} width="8.75" height={-loftEdge} fill="#40264b" />
+        {houseWalls.map(({ x, z, w, d, kind }, i) => (
+          <rect
+            key={i}
+            x={x - w / 2}
+            y={z - d / 2}
+            width={w}
+            height={d}
+            fill={kind === 'fence' ? '#a59361' : '#cc9969'}
+          />
+        ))}
+        {[-1, 1].map((side) => (
+          <g key={side} transform={'translate(' + side * stairsX + ' ' + loftEdge + ')'}>
+            <rect x={-stairWidth / 2} width={stairWidth} height={rise} fill="#925843" />
+            {Array.from({ length: 9 }, (_, i) => (
+              <rect
+                key={i}
+                x={-stairWidth / 2}
+                y={(rise * i) / 9}
+                height=".07"
+                width={stairWidth}
+                fill="#efbe8e"
+              />
+            ))}
+            <path
+              d="M0 3.5V.6M-.8 1.6L0 .6L.8 1.6"
+              stroke="#fff6de"
+              fill="none"
+              strokeWidth=".21"
+            />
+          </g>
+        ))}
+      </g>
+      <g fontSize="26" fontWeight="700" textAnchor="middle" fill="#f6daaa">
+        <text y="-130">LOFT</text>
+        <text x={(backyard.left + backyard.right) * 10} y="222">
+          YARD
+        </text>
+      </g>
+    </g>
+  );
+}
+
 export default function VenuePlan({
   zone,
   layout,
@@ -275,7 +333,7 @@ export default function VenuePlan({
           strokeWidth="2"
           rx="24"
         />
-        <Backdrop dunes={dunes} uid={uid} />
+        {dunes ? <Backdrop dunes={dunes} uid={uid} /> : <HousePlan />}
         {layout.spots.map((t) => (
           <g key={t.id} opacity=".91" fill="#e9b97b">
             <rect
@@ -327,44 +385,73 @@ export default function VenuePlan({
               : 'M-21-13H21Q21 11 4 15V26H15V32H-15V26H-4V15Q-21 11-21-13Z'
           }
         />
-        {stops[zone].map((s) => (
-          <g key={s.id} transform={'translate(' + s.x * 20 + ' ' + s.z * 20 + ')'}>
-            <ellipse cy="-9" rx="102" ry="96" fill={'url(#' + uid + 'l)'} />
-            <ellipse cy="12" rx="53" ry="10" fill="#1d1428" opacity=".66" />
-            <Icon id={s.id} />
-            {s.id === 'chai' && (
-              <path
-                className="venue-steam"
-                d="M-4-33q-4-4 0-10t0-10M5-32q-4-4 0-10"
-                fill="none"
-                stroke="#ffe7ba"
-                strokeWidth="3"
-              />
-            )}
-            {s.id === 'camp' && (
-              <path className="venue-lamp" d="M-5 10Q-10 3-2-1L1-9Q3 1 7 3L5 10Z" fill="#ffaf42" />
-            )}
-          </g>
-        ))}
+        {!dunes
+          ? stops.frat.map((s, i) => (
+              <g key={s.id} transform={'translate(' + s.x * 20 + ' ' + s.z * 20 + ')'}>
+                <circle r="28" fill="#1a1826" stroke="#ffc279" strokeWidth="3" />
+                <text y="11" fontSize="33" fontWeight="700" fill="#ffda96" textAnchor="middle">
+                  {i + 1}
+                </text>
+              </g>
+            ))
+          : stops.dunes.map((s) => (
+              <g key={s.id} transform={'translate(' + s.x * 20 + ' ' + s.z * 20 + ')'}>
+                <ellipse cy="-9" rx="102" ry="96" fill={'url(#' + uid + 'l)'} />
+                <ellipse cy="12" rx="53" ry="10" fill="#1d1428" opacity=".66" />
+                <Icon id={s.id} />
+                {s.id === 'chai' && (
+                  <path
+                    className="venue-steam"
+                    d="M-4-33q-4-4 0-10t0-10M5-32q-4-4 0-10"
+                    fill="none"
+                    stroke="#ffe7ba"
+                    strokeWidth="3"
+                  />
+                )}
+                {s.id === 'camp' && (
+                  <path
+                    className="venue-lamp"
+                    d="M-5 10Q-10 3-2-1L1-9Q3 1 7 3L5 10Z"
+                    fill="#ffaf42"
+                  />
+                )}
+              </g>
+            ))}
         <g transform={'translate(' + self.x * 20 + ' ' + self.z * 20 + ')'}>
           <circle r="23" fill="#77ffcd30" />
           <circle r="10" fill="#52edc0" stroke="white" strokeWidth="3" />
         </g>
       </svg>
-      {stops[zone].map((s) => (
-        <button
-          key={s.id}
-          type="button"
-          aria-label={'Visit ' + s.name}
-          onClick={() => onStop(s)}
-          style={{
-            left: Math.min(83, Math.max(17, 50 + (s.x * 100) / 39)) + '%',
-            top: Math.min(88, 50 + (s.z * 100) / 27.5) + '%',
-          }}
-        >
-          <span>{s.name}</span>
-        </button>
-      ))}
+      {!dunes ? (
+        <div className="venue-plan-key">
+          {stops.frat.map((s, i) => (
+            <button
+              key={s.id}
+              type="button"
+              aria-label={'Visit ' + s.name}
+              onClick={() => onStop(s)}
+            >
+              <b aria-hidden="true">{i + 1}</b>
+              <span>{s.name}</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        stops.dunes.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            aria-label={'Visit ' + s.name}
+            onClick={() => onStop(s)}
+            style={{
+              left: Math.min(83, Math.max(17, 50 + (s.x * 100) / 39)) + '%',
+              top: Math.min(88, 50 + (s.z * 100) / 27.5) + '%',
+            }}
+          >
+            <span>{s.name}</span>
+          </button>
+        ))
+      )}
     </div>
   );
 }
