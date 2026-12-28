@@ -11,6 +11,7 @@ import {
   type Raycaster,
 } from 'three';
 import type { TableSpot } from './model/layout';
+import { paintedColour } from './salon-colour';
 import {
   KineticSet,
   bankShot,
@@ -439,7 +440,7 @@ export function buildVenue(id: Venue, room: Group, tables: TableSpot[]) {
       ? [-1, 1].map((sign) => {
           const geo = new CylinderGeometry(0.062, 0.95, 4.95, 12, 1, true).translate(0, -2.475, 0);
           const mat = new MeshBasicMaterial({
-            color: sign > 0 ? '#58ffe2' : '#ffc063',
+            color: paintedColour(sign > 0 ? '#58ffe2' : '#ffc063'),
             side: DoubleSide,
             transparent: true,
             opacity: 0.15,

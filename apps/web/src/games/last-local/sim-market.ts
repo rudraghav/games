@@ -57,20 +57,21 @@ export function supplies(s: SimState) {
       )
         continue;
       drop(s, spot, kind);
-      // A player starting with cold or heavy ammo can try the combination
+      // A player starting with a combo weapon can try its follow-up
       // immediately. Reuse the already seeded drop and keep the other choice
       // random. This never affects team loadouts or the wave's RNG position.
       const primary = s.player.primary?.gun;
       if (kind === 'gun' && angle < 0 && !s.partner && primary && s.map.id === 'field') {
         const item = s.pickups.at(-1)!;
         const index = guns.indexOf(item.gun!);
-        if (cold(primary) || heavyRound(primary.family)) {
-          const partner = (gun: typeof primary) =>
-            gun.family !== primary.family &&
-            (cold(primary) ? heavyRound(gun.family) && !cold(gun) : gun.family === 'Frost');
-          const matches = guns.filter(partner);
-          if (matches.length) item.gun = matches[index % matches.length];
-        }
+        const matches = guns.filter((gun) => {
+          if (gun.family === primary.family) return false;
+          if (cold(primary)) return heavyRound(gun.family) && !cold(gun);
+          if (heavyRound(primary.family)) return gun.family === 'Frost';
+          if (primary.effect === 'vortex') return gun.effect === 'splash';
+          return primary.effect === 'splash' && gun.effect === 'vortex';
+        });
+        if (matches.length) item.gun = matches[index % matches.length];
       }
       break;
     }

@@ -178,6 +178,22 @@ function weapon(c: Pen, gun: Gun, forged: boolean, arcade: boolean) {
 
 const gunScale = (v: View) => clamp(v.scale / 42, 1, 1.55);
 
+// Bulky supply icons can mask a gun dropped at the same point. Keep the
+// gun at its true position and hang a small supply badge below the ring.
+// Screen-space separation also works when a phone compresses the playfield.
+export function supplyOffset(v: View, s: SimState, position: Point) {
+  const scale = gunScale(v);
+  let offset = 0;
+  for (const item of s.pickups) {
+    if (item.kind !== 'gun' || !item.gun) continue;
+    if (Math.abs(item.x - position.x) * v.scale > 52 * scale) continue;
+    const dy = (item.y - position.y) * v.squash * v.scale;
+    if (dy < -37 * scale || dy > 38 * scale) continue;
+    offset = Math.max(offset, 24 * scale + dy, 14 * scale);
+  }
+  return offset;
+}
+
 function mark(
   c: Pen,
   v: View,
@@ -195,8 +211,12 @@ function mark(
   const forged = atForge || (kind === 'gun' && !!s.gunBag[id]?.upgraded);
   const pixel = v.project(position, atForge ? 0.28 : 0);
   if (pixel.x < -60 || pixel.x > v.width + 60 || pixel.y < -60 || pixel.y > v.height + 140) return;
-  const scale =
-    kind === 'gun' ? gunScale(v) : clamp(v.scale / (arcade ? 46 : 39), arcade ? 0.68 : 0.81, 1.55);
+  const offset = kind === 'gun' ? 0 : supplyOffset(v, s, position);
+  const scale = offset
+    ? 0.72 * gunScale(v)
+    : kind === 'gun'
+      ? gunScale(v)
+      : clamp(v.scale / (arcade ? 46 : 39), arcade ? 0.68 : 0.81, 1.55);
   const ring = forged ? trim.ammo : trim[kind];
   const bob = still ? 0 : Math.sin(3.7 * s.time + id * 1.91);
   const rx = kind === 'gun' ? 31 : 16;
@@ -212,7 +232,7 @@ function mark(
   c.lineJoin = 'round';
   // Unclaimed items stay visible underfoot without concealing the tiny player.
   const operator = v.project(s.player, 1.04);
-  const center = pixel.y - (kind === 'gun' ? 16 : 12) * scale;
+  const center = offset ? pixel.y + offset : pixel.y - (kind === 'gun' ? 16 : 12) * scale;
   const height = (kind === 'gun' ? 21 : 16) * scale;
   if (
     Math.abs(pixel.x - operator.x) < (rx + 3) * scale + v.scale * 0.47 &&
@@ -231,6 +251,21 @@ function mark(
     }
   }
   if (!still && ttl < 2.5) c.globalAlpha *= 0.76 + 0.22 * Math.sin(ttl * 10);
+  if (offset) {
+    // A short leader still points to the exact pickup. Stay below the barrel.
+    const y = offset / scale;
+    c.beginPath();
+    c.moveTo(0, Math.max(0, y - 21));
+    c.lineTo(0, y);
+    c.strokeStyle = ring;
+    c.lineWidth = 2;
+    c.stroke();
+    c.translate(0, y);
+    if (kind === 'health' || kind === 'ammo') supply(c, kind === 'health');
+    else badge(c, kind === 'shield');
+    c.restore();
+    return;
+  }
   c.beginPath();
   c.ellipse(0, 0, rx, rx * (kind === 'gun' ? 0.28 : 0.39), 0, 0, Math.PI * 2);
   c.fillStyle = 'rgba(16,20,34,.58)';
@@ -320,10 +355,14 @@ function identify(c: Pen, v: View, s: SimState, item: Pickup, left?: Thumb, righ
     )
       continue;
     if (
-      s.pickups.some(
-        (p) =>
-          p !== item && near(v.project(p), (p.gun ? 34 : 16) * scale, (p.gun ? 38 : 30) * scale),
-      )
+      s.pickups.some((p) => {
+        if (p === item) return false;
+        const anchor = v.project(p);
+        if (near(anchor, (p.gun ? 34 : 16) * scale, (p.gun ? 38 : 30) * scale)) return true;
+        if (p.gun) return false;
+        const offset = supplyOffset(v, s, p);
+        return offset > 0 && near({ x: anchor.x, y: anchor.y + offset }, 14 * scale, 14 * scale);
+      })
     )
       continue;
     if (

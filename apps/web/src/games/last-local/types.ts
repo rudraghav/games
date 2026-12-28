@@ -130,6 +130,7 @@ export type EliteKind = 'mortar' | 'guard' | 'caller';
 export type Contact = 'plate' | 'breach' | 'guard' | 'ice' | 'cache' | 'ricochet';
 export type Cue = Point & {
   blast?: Blast;
+  collapsed?: number;
   contact?: Contact;
   angle?: number;
   family?: string;

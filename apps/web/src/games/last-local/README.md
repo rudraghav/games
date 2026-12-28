@@ -36,6 +36,12 @@ Open the result locally with `?id=field`, `?id=wedding&three` or `?id=tokyo&gun=
 
 The output gives mean, median and p95 milliseconds for the scripted step through draw submission, the scene, the effects overlay and the frame interval. It excludes GPU completion, audio, live input and the DOM controls. Repeat separately with `&count` for the mean number of WebGL calls, Canvas paints and radial gradient creations. Instrumentation adds work. Keep these results separate from the Node simulation profile and real-device latency tests.
 
+### Verify actual graphics
+
+Add `&verify` to the local render page, for example `?id=wedding&three&gun=32&verify`, `?id=tokyo&three&gun=30&verify` or `?id=field&verify`. This separate fixed-step check runs 13 draws after the warmup. It counts the requested renderer's calls and compares the scene pixels on draws 1 and 13 before drawing the HUD. Empty, frozen, lost or invalid surfaces must fail. Inspect the result and the image. This mode runs synchronously even when background animation is suspended. Omit `verify` and `count` for timings. Browser frame intervals include scheduling and are separate from the simulation profile.
+
+The pause menu reads the renderer actually in use. Retry rebuilds the view only. When retiring a surface, remove its listener before deliberate loss. Test one loss in play and one while already paused. Confirm restored WebGL graphics, unchanged ammo, round and timer, then resume.
+
 ## Module boundaries
 
 - `arcade-entry.ts` loads the game and styles only when the Lounge opens a run. The host can provide a return callback and an optional seeded Open Field challenge to `mount.ts`. A challenge sets Arcade, Swarm and First Light for that run. It leaves the saved loadout alone. `spectator.ts` bounds public radar frames to 125 enemies, 14 pickups and 18 shots. Only the consenting host of a watched challenge sends updates. The viewer does not control the simulation. Circle challenges use a party note without a radar stream.

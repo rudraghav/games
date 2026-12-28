@@ -1,6 +1,7 @@
 import { soundBank } from './audio';
+import { collapseDamage, gravityWindow } from './blast';
 import { cold, heavyRound } from './ice';
-import { loadGun, held } from './sim-model';
+import { loadGun, held, type SimState } from './sim-model';
 import { drawPrimary } from './inventory';
 import { guns } from './weapons';
 import { gunArt } from './weapon-art';
@@ -13,14 +14,36 @@ import { View } from './world';
 
 export type RangeOptions = { map: Arena; arcade: boolean; audio: boolean; still: boolean };
 
-// A solo drill fires one volley from each gun in the same isolated lane
-// as Test fire. The second weapon always comes from the ordinary catalogue.
+// Two real volleys. Supernova can follow its own pull without swapping.
 export function drillPair(gun: Gun, forged: boolean) {
   if (cold(gun, forged)) return [gun, guns.find((g) => g.id === 'bullet-train')!] as const;
   if (heavyRound(gun.family)) return [guns.find((g) => g.id === 'glacier')!, gun] as const;
+  if (gun.effect === 'vortex')
+    return [
+      gun,
+      forged && gun.evoEffect === 'splash' ? gun : guns.find((g) => g.id === 'firecracker')!,
+    ] as const;
+  if (gun.effect === 'splash') return [guns.find((g) => g.id === 'little-planet')!, gun] as const;
 }
 
-// An isolated lane with stationary targets. No live player, save, room or map economy.
+export function drillHint(first: Gun) {
+  return first.effect === 'vortex'
+    ? 'Pull, then blast in ' + gravityWindow + 's'
+    : 'Chill, then shatter';
+}
+
+function drillStatus(s: SimState, pair: ReturnType<typeof drillPair>) {
+  if (pair?.[0].effect === 'vortex') {
+    if (s.run.collapses) return 'Collapse · +' + s.run.collapses * collapseDamage + ' damage';
+    if (!s.enemies.some((e) => (e.gravityUntil ?? 0) > s.time)) return 'Pull the group';
+    return pair[0] === pair[1] ? 'Pulled · fire again' : 'Pulled · switch guns';
+  }
+  if (!s.run.shatters)
+    return s.enemies[0].frozen > 0 ? 'Chilled · switch guns' : 'Chill the target';
+  return s.run.shatters === 1 ? 'Shattered · +32 damage' : s.run.shatters + ' shattered · +32 each';
+}
+
+// An isolated lane. Targets respond to pulls without chasing the shooter.
 export function rangeSession(map: Arena, gun: Gun, swarm: boolean, forged: boolean, drill = false) {
   const pair = drill ? drillPair(gun, forged) : undefined;
   const s = createArena(
@@ -32,7 +55,8 @@ export function rangeSession(map: Arena, gun: Gun, swarm: boolean, forged: boole
   );
   s.player.primary!.upgraded = forged && held(s).gun === gun;
   s.player.primary!.primed = !pair && forged && map.id !== 'field';
-  if (pair) s.player.stowed = [{ ...loadGun(pair[1]), upgraded: forged && pair[1] === gun }];
+  if (pair && pair[0] !== pair[1])
+    s.player.stowed = [{ ...loadGun(pair[1]), upgraded: forged && pair[1] === gun }];
   s.wave = 1;
   s.pickups.length = 0;
   // Let both orbs of Cryo Pop cross the front disc instead of straddling it.
@@ -66,8 +90,15 @@ export function rangeSession(map: Arena, gun: Gun, swarm: boolean, forged: boole
     for (const e of s.enemies) {
       e.hit = Math.max(0, e.hit - dt);
       e.frozen = Math.max(0, e.frozen - dt);
+      if (pair?.[0].effect === 'vortex') {
+        e.x += dt * e.impulseX;
+        e.y += dt * e.impulseY;
+        e.impulseX *= Math.exp(-9 * dt);
+        e.impulseY *= Math.exp(-9 * dt);
+      }
     }
-    if (pair && s.time >= 0.66 && held(s).gun === pair[0]) drawPrimary(s, pair[1].id);
+    if (pair && pair[0] !== pair[1] && s.time >= 0.66 && held(s).gun === pair[0])
+      drawPrimary(s, pair[1].id);
     input.fire = pair
       ? s.run.volleys === 0 || (s.time >= 0.96 && s.run.volleys === 1)
       : s.time < 1.15;
@@ -99,7 +130,10 @@ export function testFire(
   const { s, tick } = rangeSession(options.map, gun, swarm, forged, drill);
   const before = text.textContent;
   let shown = gun;
-  if (status) status.textContent = 'Chill, then shatter';
+  const pair = drillPair(gun, forged);
+  const pull = pair?.[0].effect === 'vortex';
+  const hint = pair ? drillHint(pair[0]) : '';
+  if (status) status.textContent = hint;
   const fx = combatVfx(ctx);
   const view = new View();
   const audio = options.audio ? soundBank(options.arcade) : undefined;
@@ -120,7 +154,10 @@ export function testFire(
   view.scale = Math.min(
     (w * 0.41) / (s.enemies[0].x - s.player.x),
     (w * 0.61) / (s.enemies[3].x - s.player.x + 0.72),
-    h / (gun.effect === 'vortex' || (forged && gun.evoEffect === 'vortex') ? 7.2 : 5.1),
+    h /
+      ((drill && pull) || gun.effect === 'vortex' || (forged && gun.evoEffect === 'vortex')
+        ? 7.2
+        : 5.1),
   );
   view.x = s.player.x + (0.18 * w) / view.scale;
   view.y = s.player.y;
@@ -138,7 +175,7 @@ export function testFire(
     if (drill) {
       const preview = bench.querySelector('svg');
       if (preview) preview.outerHTML = original;
-      if (status && !s.run.shatters) status.textContent = 'Chill, then shatter';
+      if (status && !s.run.shatters && !s.run.collapses) status.textContent = hint;
     }
     document.removeEventListener('visibilitychange', stop);
   };
@@ -161,13 +198,7 @@ export function testFire(
         shown = slot.gun;
         bench.querySelector('svg')!.outerHTML = gunArt(shown, slot.upgraded);
       }
-      const state = s.run.shatters
-        ? s.run.shatters === 1
-          ? 'Shattered · +32 damage'
-          : s.run.shatters + ' shattered · +32 each'
-        : s.enemies[0].frozen > 0
-          ? 'Chilled · switch guns'
-          : 'Chill the target';
+      const state = drillStatus(s, pair);
       if (status && status.textContent !== state) status.textContent = state;
     }
     if (now - start >= 2100) return stop();
@@ -179,7 +210,7 @@ export function testFire(
         [1, '#0c1015'],
         [0.9, e.hit ? '#ffcb70' : '#9fa6b1'],
         [0.7, '#2e3541'],
-        [0.5, e.frozen > 0 ? '#65cdeb' : '#d46149'],
+        [0.5, (e.gravityUntil ?? 0) > s.time ? '#bc91ff' : e.frozen > 0 ? '#65cdeb' : '#d46149'],
         [0.27, '#ffefc5'],
       ] as const) {
         ctx.fillStyle = color;

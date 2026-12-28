@@ -1,6 +1,5 @@
 import {
   BufferGeometry,
-  Color,
   CylinderGeometry,
   Float32BufferAttribute,
   Group,
@@ -16,6 +15,7 @@ import {
   type Raycaster,
   type Scene,
 } from 'three';
+import { paintedColour } from './salon-colour';
 
 const turn = Math.PI * 2;
 const { sin, cos } = Math;
@@ -38,7 +38,7 @@ export class Enamel {
 
   add(geometry: BufferGeometry, paint: string, at: XYZ) {
     const { position, normal } = geometry.attributes;
-    const colour = new Color(paint);
+    const colour = paintedColour(paint);
     const start = this.positions.length / 3;
     const index = geometry.getIndex()!;
     for (let i = 0; i < index.count; i++) this.indices.push(index.getX(i) + start);

@@ -10,6 +10,8 @@ setup form and its bot and quiz controls.
 
 The galleries and processional textiles in Dune Palace and the trophy gable, windows and record wall in Frat House are batched in `world/venue-architecture.ts`. Keep sightlines to the same stations as the floor plan. Both scenes cap their drawing buffers on resize at 2.4 million pixels and 4096 pixels per edge, independent of the adaptive frame governor.
 
+V24 keeps the painted palette local to Lounge materials. Use `paintedColour` for authored hex colours without changing Three.js colour management for the arcade. The list view performs no WebGL allocation. A map opens WebGL 2 on its own canvas, retries without multisampling where necessary and releases the context after removing its loss listener. The arcade canvas has an independent lifecycle.
+
 V23 animates indexed spans of each station at a maximum of 30 updates a second. Keep moving parts together at the end of their batch. Motion changes the real tap surface. Smoke, decks, felt, cups and pennants are scenery and never create guest records or game events. Reduced motion holds each pose and still responds to the beacon or cheer. The floor plan uses the same stop and seat positions and follows the system motion setting.
 
 Dune Palace takes inspiration from the distinct stage environments in [Ocupus’s festival work](https://ocupus.in/work/magnetic-fields-festival-2024). It is a fictional courtyard with original geometry and two original instrumental loops in `public/venue-audio`. Only an audible visit requests the loops. Distance to each stage controls gain, the camera controls pan, and the listener can switch sounds off. No artist likenesses, festival recordings or external asset requests are needed.

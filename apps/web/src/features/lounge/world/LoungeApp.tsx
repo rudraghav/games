@@ -1,5 +1,6 @@
 'use client';
 import VenuePlan from './VenuePlan';
+import { canOfferMap } from './map-surface';
 import { VenueGuide, guideTitle, type Activity } from './VenueGuide';
 import { isVenue, nearStop, stops } from './model/venues';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -154,15 +155,6 @@ const keyDirections: Record<string, Direction> = {
   D: 'right',
 };
 
-function webglAvailable() {
-  try {
-    const canvas = document.createElement('canvas');
-    return Boolean(canvas.getContext('webgl2') || canvas.getContext('webgl'));
-  } catch {
-    return false;
-  }
-}
-
 function typingInto(target: EventTarget | null) {
   return (
     target instanceof HTMLElement &&
@@ -233,7 +225,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
   const [held, setHeld] = useState<Drink | null>(() => world.held);
   useState(() => world.setYaw(yawFor(window.innerWidth, window.innerHeight)));
   const [registry] = useState(createOverlayRegistry);
-  const [canMap, setCanMap] = useState(() => params.get('webgl') !== '0' && webglAvailable());
+  const [canMap, setCanMap] = useState(() => canOfferMap(params));
   const [view, setView] = useState<'map' | 'list'>(canMap && params.get('view') !== 'list' ? 'map' : 'list');
   const [notice, setNotice] = useState<string | null>(canMap ? null : 'This device can’t draw the map, so the lounge is shown as a list.');
   const [state, setState] = useState(() => snapshot(world));

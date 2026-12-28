@@ -2,7 +2,6 @@ import {
   BoxGeometry,
   BufferGeometry,
   CanvasTexture,
-  Color,
   CylinderGeometry,
   Float32BufferAttribute,
   Group,
@@ -12,6 +11,7 @@ import {
   SphereGeometry,
   type Raycaster,
 } from 'three';
+import { paintedColour } from './salon-colour';
 
 // Local +Z faces the player. Both sign and tube tip towards the high room camera.
 // One baked enamel mesh and one backlit atlas, with no per-frame texture uploads.
@@ -24,7 +24,7 @@ export function arcadeCabinet() {
     indices: number[] = [];
   function paint(shape: BufferGeometry, tint: string, x: number, y: number, z: number) {
     const { position, normal } = shape.attributes;
-    const color = new Color(tint),
+    const color = paintedColour(tint),
       base = positions.length / 3;
     const order = shape.getIndex()!;
     for (let i = 0; i < order.count; i++) indices.push(base + order.getX(i));

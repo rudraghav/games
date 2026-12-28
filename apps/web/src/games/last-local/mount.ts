@@ -175,6 +175,9 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     ledger.add,
     challenge?.observe,
     save,
+    () => {
+      if (sheet === 'pause' && paused) open('pause');
+    },
   );
   let invite =
     networkEnabled() && location.hash.startsWith('#duo=') ? inviteCode(location.hash) : '';
@@ -351,6 +354,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     <p>Move with WASD. Aim with the mouse or arrow keys, including diagonals. Hold left click or Space to fire. Press G to toggle automatic fire.</p>
     <dl><dt>Move</dt><dd>WASD</dd><dt>Dodge</dt><dd>Shift or right click</dd><dt>Solo loot</dt><dd>${pickupHelp(prefs.touch, false)}</dd>${a === grass ? '' : '<dt>Use</dt><dd>E at a gate or station</dd>'}<dt>Cycle guns</dt><dd>Z / X or scroll wheel in solo play</dd><dt>Sidearm</dt><dd>Q</dd><dt>Reload</dt><dd>R</dd>${a === grass ? '' : '<dt>Local power</dt><dd>F</dd>'}<dt>Pause</dt><dd>Esc or P</dd></dl></div>
     <p>In solo play, automatic pickups pack new guns without changing your weapon. Pause and choose Guns to equip one on resume. Cycling skips empty guns until you find ammo.</p>
+    <p><b>Gravity collapse</b> · Pull enemies together with Little Planet. Switch to Firecracker and blast them within 1.8 seconds for 24 extra damage per marked enemy. A forged Supernova can do both in two shots. Try it in the Armory.</p>
     <p><b>Ice shatter</b> · In solo play, chill a target, then hit it with a non-freezing shotgun, revolver, railgun or marksman rifle. A blue diamond marks the opening. Shards hit nearby enemies in the open. Try the combo in the Armory.</p>
     <p>Brackets mark the first enemy in your sights. A red arc shows where a hit came from. Amber marks below you mean your magazine is almost empty.</p>
     <h3>${prefs.arcade ? 'Arcade 2D' : 'Modern 3D'} · ${pace()}</h3>
@@ -393,9 +397,8 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     }
     if (which === 'maps')
       overlay.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });
-    overlay
-      .querySelector<HTMLElement>(which === 'armory' ? 'select' : 'button')
-      ?.focus({ preventScroll: true });
+    const first = which === 'armory' ? 'select' : 'button:not([data-action="retry-3d"])';
+    overlay.querySelector<HTMLElement>(first)?.focus({ preventScroll: true });
   }
   function close(playing = false) {
     if ((sheet === 'touch' || sheet === 'pack') && !playing && paused && !paused.over) {
@@ -595,6 +598,15 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
           break;
         case 'leave':
           leave();
+          break;
+        case 'retry-3d':
+          if (sheet !== 'pause' || !paused || paused.over || decision(paused)) return;
+          game.retry3D();
+          open('pause');
+          if (overlay.querySelector('[data-action="retry-3d"]')) {
+            const info = get('.ll-graphics');
+            info.textContent = '3D still unavailable · Continue in Light graphics';
+          }
           break;
         case 'resume':
           resume();

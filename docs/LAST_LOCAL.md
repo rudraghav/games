@@ -4,7 +4,14 @@
 
 All 80 standard guns are available from the start. Pick **All** or **Solo** in Games, search for **shooter**, or open the arcade cabinet in a Lounge. V14 progression remains a proposal.
 
-## V23 · Local playtest
+## V24 · Local playtest
+
+- In **Armory → Launchers → Little Planet**, tap **Try combo**. The purple orbit marks a pulled target. Switch to **Firecracker** and blast the group within 1.8 seconds. The gold centre tells you the current gun can finish the combo. Each marked enemy in the blast takes 24 extra damage once. Walls block both effects. With **Forged** on, two separate shots from **Supernova** can trigger the same bonus. The drill performs the switch for you.
+- In solo **Open Field**, start with Little Planet or Firecracker. The first supply group offers a compatible weapon. Collect it and use **Z / X**, the wheel or **Next** to switch. Supplies near a dropped gun move below its silhouette. Pickup positions stay the same.
+- Pause to see **3D · WebGL 2**, **Light graphics** or **Arcade 2D**. An unexpected loss pauses action. Choose **Retry 3D** to rebuild the graphics and **Resume** when ready. The run stays intact if the browser still needs Light graphics.
+- The Lounge no longer changes the shooter's colour settings. List visits skip GPU allocation and leaving the map releases its own WebGL surface.
+
+## V23 · [Production release](evidence/lastlocal23-2026-12-28/README.md)
 
 - On **Indian Wedding**, watch the boss at the end of a round-five attack sequence. A shrinking gold ring offers one direct hit worth **45 extra damage**. On **Rome**, step behind cover as the boss rushes. A wall collision opens a longer window for **75 extra damage**. Burn, chain and area damage leave that opportunity intact.
 - In solo **Open Field**, start moving before round three. An amber-striped brute can aim ahead of you, mark a lane for 0.6 seconds and commit to it. Step sideways or freeze it. There is room for only one such charge at a time. Tire tracks, moving shadows and crushed grass are cosmetic. There are no walls, gates, bosses or upgrades.

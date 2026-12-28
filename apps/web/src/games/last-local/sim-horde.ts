@@ -118,6 +118,8 @@ export function spawn(s: SimState, kind: EnemyKind, spot: Point) {
     impactAngle: undefined,
     mark: undefined,
     ralliedUntil: undefined,
+    gravityUntil: undefined,
+    gravityVolley: undefined,
     enraged: undefined,
     pattern: undefined,
     turn: undefined,

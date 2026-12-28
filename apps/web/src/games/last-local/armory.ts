@@ -1,5 +1,5 @@
 import { payloadFor } from './forge-volley';
-import { drillPair, testFire, type RangeOptions } from './armory-range';
+import { drillHint, drillPair, testFire, type RangeOptions } from './armory-range';
 import { gunArt } from './weapon-art';
 import { guns } from './weapons';
 import { shotPower, triggerRate, reloadSeconds } from './weapon-stats';
@@ -101,7 +101,7 @@ export function gunDetail(
     ${
       pair
         ? `<div class="ll-drill"><button data-action="drill" aria-pressed="false">${icons.Crosshair}<span>Try combo</span></button>
-      <div><b>${model(pair[0])} → ${model(pair[1])}</b><small aria-live="polite" data-result>Chill, then shatter</small></div></div>`
+      <div><b>${model(pair[0])} → ${model(pair[1])}</b><small aria-live="polite" data-result>${drillHint(pair[0])}</small></div></div>`
         : ''
     }
     <dl class="ll-numbers">${stats}</dl>

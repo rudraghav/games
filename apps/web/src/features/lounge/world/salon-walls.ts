@@ -9,7 +9,6 @@ import {
   AdditiveBlending,
   BoxGeometry,
   CanvasTexture,
-  Color,
   DoubleSide,
   Group,
   InstancedMesh,
@@ -27,6 +26,7 @@ import {
 import type { Zone } from './model/layout';
 import { DOOR_WIDTH, doorHeight, wallHeight, wallPanels, type WallSide } from './model/walls';
 import { curtainSway } from './model/room-life';
+import { paintedColour } from './salon-colour';
 
 export interface WallTextures {
   north: Texture;
@@ -105,7 +105,7 @@ export class SalonWalls {
     const centreZ = (bounds.minZ + bounds.maxZ) / 2;
     const box = keep(new BoxGeometry(1, 1, 1));
     const plane = keep(new PlaneGeometry(1, 1));
-    const teak = keep(new MeshLambertMaterial({ color: new Color('#6e4a31'), map: textures.teak }));
+    const teak = keep(new MeshLambertMaterial({ color: paintedColour('#6e4a31'), map: textures.teak }));
     const addBox = (side: WallSide, x: number, z: number, sx: number, sz: number) => {
       const mesh = new Mesh(box, teak);
       mesh.position.set(x, this.height / 2, z);
@@ -166,7 +166,7 @@ export class SalonWalls {
     this.group.add(this.door);
     // Beyond it: a lit floor and the light standing in the passage, tucked right behind the
     // opening so that from the side (a wide screen) it shows only through the doorway.
-    const floor = new Mesh(plane, keep(new MeshBasicMaterial({ color: new Color('#d9a35f') })));
+    const floor = new Mesh(plane, keep(new MeshBasicMaterial({ color: paintedColour('#d9a35f') })));
     floor.rotation.x = -Math.PI / 2;
     floor.scale.set(THICK + 0.5, DOOR_WIDTH, 1);
     floor.position.set(bounds.maxX + (THICK + 0.5) / 2, -0.001, portal.z);

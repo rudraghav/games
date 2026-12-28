@@ -1,4 +1,4 @@
-import { blastRadius } from './blast';
+import { blastRadius, collapseDamage, gravityWindow } from './blast';
 import { firePayload, payloadFor } from './forge-volley';
 import { shotPower, triggerRate, reloadSeconds } from './weapon-stats';
 import { hitCache } from './cache';
@@ -111,7 +111,7 @@ export function shoot(s: SimState, input: Input, dt: number, haste: boolean) {
         color,
         hostile: false,
         family: g.family,
-        ...(s.partner && { owner: p.id }),
+        ...(s.partner ? { owner: p.id } : { volley: s.run.volleys }),
         effect: g.effect,
         extra: fx,
         damage:
@@ -182,9 +182,28 @@ function blast(s: SimState, b: Bullet, skip: number) {
   event.family = b.family;
   if (!s.partner) event.blast = vortex ? (splash ? 'both' : 'vortex') : 'splash';
   const reach = vortex ? blastRadius.vortex : blastRadius.splash;
+  let collapsed = 0;
   for (const e of s.enemies) {
     const d = distance(b, e);
     if (e.hp <= 0 || d > reach || !clear(b, e, s.nav.walls)) continue;
+    // Resolve old wells before applying new ones. Pellets, piercing hits and
+    // the quicker forge payload from one trigger pull all share a volley.
+    if (!s.partner) {
+      if (
+        splash &&
+        d <= blastRadius.splash &&
+        (e.gravityUntil ?? 0) > s.time &&
+        (b.volley === undefined || b.volley > (e.gravityVolley ?? -1))
+      ) {
+        damage(e, collapseDamage);
+        e.gravityUntil = undefined;
+        collapsed++;
+      }
+      if (vortex && e.hp > 0 && (b.volley ?? 0) >= (e.gravityVolley ?? 0)) {
+        e.gravityUntil = s.time + gravityWindow;
+        e.gravityVolley = b.volley;
+      }
+    }
     if (splash && e.id !== skip && d <= blastRadius.splash) {
       e.impactAngle = Math.atan2(e.y - b.y, e.x - b.x);
       damage(e, b.damage * (0.9 - 0.18 * d));
@@ -193,6 +212,10 @@ function blast(s: SimState, b: Bullet, skip: number) {
       e.impulseX += (10 * (b.x - e.x)) / d;
       e.impulseY += (10 * (b.y - e.y)) / d;
     }
+  }
+  if (collapsed) {
+    event.collapsed = collapsed;
+    s.run.collapses = (s.run.collapses ?? 0) + collapsed;
   }
 }
 

@@ -31,8 +31,14 @@ writeFileSync(
 <link rel="icon" href="data:,"><title>Last Local render check</title>
 <style>body{background:#10131a;color:#fff;margin:0}
 canvas{position:fixed;inset:0;width:100%;height:100%}
-output{position:fixed;bottom:0;font:11px monospace;background:#000a}</style>
+output{position:fixed;bottom:0;left:0;max-width:100%;overflow-wrap:anywhere;font:12px/1.4 monospace;color:#fff;background:#090d14de;padding:5px}</style>
 <canvas id="art"></canvas><canvas id="fx"></canvas><output>Rendering</output>
+<script>
+window.addEventListener('error',e=>{
+  document.title='Render failed';
+  document.querySelector('output').textContent='Failed · '+e.message;
+});
+</script>
 <script>${outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}</script>`,
   { flag: 'wx' },
 );

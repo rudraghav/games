@@ -170,6 +170,7 @@ export function firePayload(s: SimState, gun: Gun) {
       family: gun.family,
       hostile: false,
       color: mode.color,
+      ...(!s.partner && { volley: s.run.volleys }),
       effect: mode.effect,
       extra: mode.extra,
       damage,

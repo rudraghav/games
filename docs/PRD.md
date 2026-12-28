@@ -20,6 +20,8 @@ Classic, Swarm and Siege, 28 shared arenas and 80 primary weapons. Arcade adds
 six top-down arenas with crawlers, sprinters, frontal armour and flanking
 groups. Their Siege limit reaches 160 active enemies by round eight.
 
+V24 adds a solo gravity and blast combination with a 1.8 second opening. The range demonstrates both the two-weapon and forged versions. Dropped supplies yield space to nearby gun silhouettes. The pause menu names the active renderer and offers an in-place retry on an unexpected switch to Light graphics. A retry must preserve the current round, timer, inventory and enemies. List-only Lounge visits use no WebGL context. Each 3D view owns its context and colours independently.
+
 V23 adds solo boss counterattacks and a striped brute that leads moving players in Open Field. Gold rings reward direct hits after boss volleys and wall crashes. Distinct gravity and splash effects extend to the Armory. A fallback label explains when the renderer switches to Light graphics. The field remains fully traversable. Both new venues animate their existing models and keep the same stops on a detailed floor plan.
 
 V22 gives solo players a reason to switch weapons mid-fight. Frozen enemies can shatter under a heavy shot and damage nearby targets with a clear line of sight. The Armory demonstrates the combination. Combat feedback distinguishes blocked, armoured and exposed targets across both views.

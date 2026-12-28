@@ -1,5 +1,6 @@
 'use client';
 import VenuePlan from './VenuePlan';
+import { canOfferMap } from './map-surface';
 import { VenueGuide, guideTitle, type Activity } from './VenueGuide';
 import { createDestinationAudio } from './destination-audio';
 import { isVenue } from './model/venues';
@@ -94,17 +95,6 @@ interface Props {
 
 type Notice = { message: string; who?: string; dancer?: string };
 
-function canDraw() {
-  try {
-    return (
-      typeof window !== 'undefined' &&
-      Boolean(document.createElement('canvas').getContext('webgl2'))
-    );
-  } catch {
-    return false;
-  }
-}
-
 /** The party scene only sees the current occupants. Invitations, table chat and game data stay outside. */
 export default function PartyFloor({
   zone,
@@ -145,7 +135,7 @@ export default function PartyFloor({
   if (voiceState.talking) speaking.add(self.id);
   const place = places[zone];
   const host = ownerId === self.id;
-  const [mapReady, setMapReady] = useState(canDraw);
+  const [mapReady, setMapReady] = useState(() => canOfferMap());
   const [list, setList] = useState(
     () => !mapReady || new URLSearchParams(window.location.search).get('view') === 'list',
   );

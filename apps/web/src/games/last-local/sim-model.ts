@@ -29,9 +29,12 @@ export type Mob = Enemy & {
   flank?: -1 | 1;
   mark?: Point;
   ralliedUntil?: number;
+  gravityUntil?: number;
+  gravityVolley?: number;
 };
 export type Bullet = Shot & {
   owner?: number;
+  volley?: number;
   family?: string;
   extra: Effect;
   damage: number;
@@ -67,6 +70,7 @@ export type SimState = Omit<State, 'shots' | 'enemies'> & {
     elites?: number;
     quickLoads?: number;
     shatters?: number;
+    collapses?: number;
     volleys: number;
     hits: number;
   };

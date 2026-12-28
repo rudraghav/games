@@ -152,7 +152,11 @@ it('runs every advertised cold combo through real projectiles with both trigger 
     for (const forged of [false, true]) {
       const pair = drillPair(g, forged);
       expect(gunDetail(index, 0, true, forged, 'Swarm').includes('Try combo')).toBe(!!pair);
-      if (!pair) continue;
+      if (cold(g, forged) || heavyRound(g.family)) {
+        expect(pair).toBeDefined();
+        expect(pair![0].effect).not.toBe('vortex');
+      }
+      if (!pair || pair[0].effect === 'vortex') continue;
       for (const swarm of [false, true]) {
         const { s, tick } = rangeSession(grass, g, swarm, forged, true);
         for (let i = 0; i < 120; i++) tick();

@@ -1,6 +1,5 @@
 import {
   AdditiveBlending,
-  Color,
   Group,
   Mesh,
   MeshBasicMaterial,
@@ -10,6 +9,7 @@ import {
 } from 'three';
 import type { Zone } from './model/layout';
 import { lampFlicker } from './model/room-life';
+import { paintedColour } from './salon-colour';
 import { crop } from './salon-walls';
 
 /**
@@ -74,7 +74,7 @@ export class SalonNook {
     const cellUnit = (180 / 128) * unit;
     const flames = new Mesh(
       plane,
-      this.keep(new MeshBasicMaterial({ map: this.fire, transparent: true, depthWrite: false, color: new Color('#ffffff') })),
+      this.keep(new MeshBasicMaterial({ map: this.fire, transparent: true, depthWrite: false, color: paintedColour('#ffffff') })),
     );
     const pinY = (499 - 416) * unit;
     flames.scale.set(120 * cellUnit, 120 * cellUnit, 1);
@@ -85,14 +85,14 @@ export class SalonNook {
     // Its light: a glow flat on the painting (a camera-facing sprite would lean back through
     // it and show a straight cut) and a warm pool on the floor in front of the hearth.
     this.glow = this.keep(
-      new MeshBasicMaterial({ map: textures.glow, color: new Color('#ffb35c'), transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.6 }),
+      new MeshBasicMaterial({ map: textures.glow, color: paintedColour('#ffb35c'), transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.6 }),
     );
     const halo = new Mesh(plane, this.glow);
     halo.position.set(nook.x, pinY + 0.85, wall + 0.04);
     halo.scale.set(3.6, 3, 1);
     halo.renderOrder = 4;
     this.pool = this.keep(
-      new MeshBasicMaterial({ map: textures.glow, color: new Color('#ffa64d'), transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.4 }),
+      new MeshBasicMaterial({ map: textures.glow, color: paintedColour('#ffa64d'), transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.4 }),
     );
     const pool = new Mesh(plane, this.pool);
     pool.rotation.x = -Math.PI / 2;

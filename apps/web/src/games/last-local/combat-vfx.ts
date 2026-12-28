@@ -1,4 +1,4 @@
-import { blastRadius } from './blast';
+import { blastRadius, collapseDamage } from './blast';
 import { drawBlast } from './blast-art';
 import { drawFracture } from './fracture-art';
 import { canShatter } from './ice';
@@ -342,7 +342,24 @@ function impact(c: Canvas, v: View, f: Timed, age: number, still: boolean) {
     return;
   }
   if (f.type === 'blast') {
-    if (f.blast) return drawBlast(c, v, x, y, f.blast, age, still);
+    if (f.blast) {
+      drawBlast(c, v, x, y, f.blast, age, still);
+      if (f.collapsed) {
+        // One number per blast, even if it catches a dozen enemies.
+        const label = 'Collapse +' + f.collapsed * collapseDamage;
+        const top = y - clamp(v.scale * 1.85, 32, 90) - (still ? 0 : 12 * age);
+        c.save();
+        c.font = 'bold 13px system-ui';
+        c.textAlign = 'center';
+        c.lineWidth = 4;
+        c.strokeStyle = ink;
+        c.strokeText(label, x, top);
+        c.fillStyle = '#e0caff';
+        c.fillText(label, x, top);
+        c.restore();
+      }
+      return;
+    }
     const r = u * (still ? 1.55 : (1 - (1 - age) ** 3) * 2.2);
     c.beginPath();
     c.ellipse(x, y, r, r * v.squash, 0, 0, tau);
@@ -490,11 +507,13 @@ export function combatVfx(c: Canvas) {
       // Swarm overpenetration can place multiple contacts within a single
       // body. Keep one fresh visual per nearby cluster. Damage and suction
       // are still applied separately to every contact in the simulation.
+      let collapsed = f.collapsed;
       if (f.blast) {
         for (let i = queue.length - 1; i >= 0; i--) {
           const prior = queue[i];
           if (at - prior.at > 0.15) break;
           if (prior.blast === f.blast && (f.x - prior.x) ** 2 + (f.y - prior.y) ** 2 < 1.45 ** 2) {
+            if (prior.collapsed) collapsed = (collapsed ?? 0) + prior.collapsed;
             queue.splice(i, 1);
             break;
           }
@@ -523,9 +542,11 @@ export function combatVfx(c: Canvas) {
       const burst = f.contact === 'ice' || f.contact === 'breach';
       queue.push({
         ...f,
+        collapsed,
         at,
-        life:
-          f.blast && f.blast !== 'splash'
+        life: collapsed
+          ? 0.58
+          : f.blast && f.blast !== 'splash'
             ? 0.46
             : burst
               ? 0.34
@@ -601,7 +622,19 @@ export function combatVfx(c: Canvas) {
             effect: gun.effect,
             extra: held(s).upgraded ? gun.evoEffect : undefined,
           });
-        stroke(c, ready ? '#adf3fa' : gold, 1.55);
+        const well = !s.partner && (target?.gravityUntil ?? 0) > s.time;
+        stroke(c, ready ? '#adf3fa' : well ? '#d7b4ff' : gold, 1.55);
+        if (well && !ready) {
+          // One orbit above the aimed enemy. A gold centre signals a loaded blast.
+          const y = mark.y - radius - 6;
+          c.beginPath();
+          c.ellipse(mark.x, y, 7, 3.5, -0.45, 0, tau);
+          stroke(c, ink, 4);
+          stroke(c, '#d7b4ff', 1.75);
+          const loaded =
+            gun.effect === 'splash' || (held(s).upgraded && gun.evoEffect === 'splash');
+          disc(c, mark.x, y, 2.1, loaded ? gold : ink);
+        }
         if (ready) {
           // A cut gem instead of a label leaves the sight and threat readable.
           const y = mark.y - radius - 5;

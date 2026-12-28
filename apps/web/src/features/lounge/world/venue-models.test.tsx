@@ -1,9 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
+  AdditiveBlending,
   BufferAttribute,
   DynamicDrawUsage,
   Group,
+  LinearSRGBColorSpace,
   Mesh,
   Matrix4,
   MeshBasicMaterial,
@@ -58,6 +60,12 @@ it.each(['dunes', 'frat'] as const)(
     scene.update(6, true, false);
     room.updateMatrixWorld(true);
     expect(room.children.length).toBeLessThanOrEqual(8);
+    const beams = room.children.flatMap((mesh) =>
+      mesh instanceof Mesh && mesh.material.blending === AdditiveBlending
+        ? [mesh.material.color.getHexString(LinearSRGBColorSpace)]
+        : [],
+    );
+    expect(beams.sort()).toEqual(zone === 'dunes' ? ['58ffe2', 'ffc063'] : []);
     for (const stop of stops[zone]) {
       expect(plan).toContain('Visit ' + stop.name);
       // Aim at a tent roof. The gap between the two tents is covered by floor picking.

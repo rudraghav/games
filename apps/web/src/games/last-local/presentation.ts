@@ -80,6 +80,8 @@ function copyMob(src: Figure, dst: Figure) {
   dst.flank = src.flank;
   dst.mark = src.mark;
   dst.ralliedUntil = src.ralliedUntil;
+  dst.gravityUntil = src.gravityUntil;
+  dst.gravityVolley = src.gravityVolley;
   dst.pattern = src.pattern;
   dst.turn = src.turn;
   dst.enraged = src.enraged;

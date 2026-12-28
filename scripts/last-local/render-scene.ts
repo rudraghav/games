@@ -40,9 +40,16 @@ function measure(target: object, key: string, fn: () => void) {
     return Reflect.apply(prev, this, args);
   });
 }
-if (q.has('count')) {
-  for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced'])
-    measure(WebGL2RenderingContext.prototype, name, () => calls++);
+const verify = q.has('verify');
+if (q.has('count') || verify) {
+  if (!flat)
+    for (const name of [
+      'drawArrays',
+      'drawElements',
+      'drawArraysInstanced',
+      'drawElementsInstanced',
+    ])
+      measure(WebGL2RenderingContext.prototype, name, () => calls++);
   for (const name of ['drawImage', 'stroke', 'fill', 'fillRect', 'fillText', 'strokeRect'])
     measure(CanvasRenderingContext2D.prototype, name, () => paints++);
   measure(CanvasRenderingContext2D.prototype, 'createRadialGradient', () => gradients++);
@@ -90,11 +97,15 @@ function run() {
   }
   i++;
 }
+function position() {
+  const vis = pose(s, 0.008, false);
+  v.follow(vis.player, innerWidth, innerHeight, !!map.overhead, map.id === 'field');
+  return vis;
+}
 function frame(t: number) {
   const a = performance.now();
   run();
-  const vis = pose(s, 0.008, false);
-  v.follow(vis.player, innerWidth, innerHeight, !!map.overhead, map.id === 'field');
+  const vis = position();
   const b = performance.now();
   calls = gradients = paints = 0;
   world.draw(v, vis, false);
@@ -142,5 +153,70 @@ function frame(t: number) {
     document.title = 'Finished';
   }
 }
+// Read the scene before the separate HUD canvas. A working HUD over a
+// blank frame, or an accidental Canvas fallback, must fail the GPU check.
+// This deliberately synchronous path has no wall-time or FPS assertions.
+function verifyScene() {
+  const gl = flat ? null : base.getContext('webgl2');
+  if (!flat && !gl) throw Error('WebGL 2 required');
+  let prior: Uint8Array | undefined,
+    changed = 0,
+    colours = 0,
+    minCalls = Infinity;
+  const frames = 13;
+  for (let n = 1; n <= frames; n++) {
+    run();
+    const vis = position();
+    calls = gradients = paints = 0;
+    world.draw(v, vis, false);
+    const draws = gl ? calls : paints;
+    minCalls = Math.min(minCalls, draws);
+    if (!draws) throw Error('No scene draws');
+    if (n !== 1 && n !== frames) continue;
+    const w = base.width,
+      h = base.height;
+    if (w < 32 || h < 32) throw Error('Empty surface');
+    const pixels = new Uint8Array(w * h * 4);
+    if (gl) {
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      const error = gl.getError();
+      if (gl.isContextLost() || error) throw Error('WebGL readback failed ' + error);
+    } else pixels.set(base.getContext('2d')!.getImageData(0, 0, w, h).data);
+    const seen = new Set<number>();
+    for (let k = 0; k < pixels.length; k += 4 * 79) {
+      seen.add((pixels[k] << 16) | (pixels[k + 1] << 8) | pixels[k + 2]);
+      if (
+        prior &&
+        (pixels[k] !== prior[k] || pixels[k + 1] !== prior[k + 1] || pixels[k + 2] !== prior[k + 2])
+      )
+        changed++;
+    }
+    colours = seen.size;
+    if (colours < 32) throw Error('Uniform scene');
+    prior = pixels;
+    if (n === frames) fx.draw(v, vis, sticks, look, false, stains, flat, true);
+  }
+  if (changed < 8) throw Error('Frozen scene');
+  const result = {
+    map: map.id,
+    gun: gun.name,
+    renderer: gl ? gl.getParameter(gl.VERSION) : 'Canvas 2D',
+    size: [base.width, base.height],
+    frames,
+    minCalls,
+    colours,
+    changed,
+    live: s.enemies.length,
+    kills: s.kills,
+  };
+  label.textContent = JSON.stringify(result);
+  document.title = 'Scene verified';
+}
 while (i < start) run();
-requestAnimationFrame(frame);
+if (verify) {
+  try {
+    verifyScene();
+  } finally {
+    for (const undo of restore) undo();
+  }
+} else requestAnimationFrame(frame);

@@ -7,8 +7,7 @@ import {
   BufferGeometry,
   CanvasTexture,
   CircleGeometry,
-  Color,
-  ColorManagement,
+  type Color,
   CylinderGeometry,
   DirectionalLight,
   DoubleSide,
@@ -77,10 +76,12 @@ import { bubbleSpots, tailOffset } from './model/bubbles';
 import { prepareLabels, positionBubbles, syncAttribute } from './overlay-content';
 import { idle } from './model/motion';
 import { attachInput } from './map-input';
+import { mapContext, ownMapSurface } from './map-surface';
 import type { SceneSpec } from './model/scene-spec';
 import type { LoungeWorld } from './lounge-world';
 import { TableDressing } from './table-dressing';
 import { SalonWalls } from './salon-walls';
+import { paintedColour } from './salon-colour';
 import { isVenue, atStop, type Stop } from './model/venues';
 import { Landmark } from './landmarks';
 import { arcadeCabinet } from './arcade-cabinet';
@@ -95,8 +96,6 @@ import { STAND, lipPlacement, seatPose } from './model/sitting';
 import { CLUSTER_POOL, type OverlayRegistry } from './overlay';
 
 const ART = '/lounge';
-// The salon art is shown as painted: no colour conversion anywhere on this page.
-ColorManagement.enabled = false;
 /** The medallion leans back this far from upright, so it reads as a circle from above. */
 const MEDALLION_LEAN = CAMERA_TILT * 0.6;
 /** The plane carrying a medallion: the atlas cell is wider than the circle inside it. */
@@ -282,8 +281,8 @@ function ringTexture(colour: string) {
 function danceGlints() {
   const vertices: number[] = [];
   const colours: number[] = [];
-  const brass = new Color('#e7c27a');
-  const light = new Color('#fff1c9');
+  const brass = paintedColour('#e7c27a');
+  const light = paintedColour('#fff1c9');
   function vertex(angle: number, radius: number, colour: Color) {
     vertices.push(Math.cos(angle) * radius, Math.sin(angle) * radius, 0);
     colours.push(colour.r, colour.g, colour.b);
@@ -332,7 +331,7 @@ function loadTexture(loader: TextureLoader, name: string) {
 }
 
 /** Everything static: floor, walls, doorway, rugs, tables, diwans, cushions, props, lamps. */
-async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
+async function buildRoom(world: LoungeWorld, anisotropy: number) {
   const loader = new TextureLoader();
   // Venue furniture and ground are baked separately. Skip the salon-only atlases.
   const bespoke = isVenue(world.zone.id);
@@ -349,7 +348,6 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
     }),
   );
   const textures = [floor, rug, runner, straight, corner, props, teak, clothCards, clothBoard, clothParty, cardsInPlay, wallNorth, wallSide, doorway, lightmap, steam, nookArt, fire, jukebox, guestbook];
-  const anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   for (const texture of textures) texture.anisotropy = anisotropy;
   const { zone } = world;
   const room = new Group();
@@ -418,7 +416,7 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
   shadeMesh.renderOrder = 2.5;
   room.add(shadeMesh);
 
-  const teakSide = keep(new MeshLambertMaterial({ map: teak, color: new Color('#c9a27a') }));
+  const teakSide = keep(new MeshLambertMaterial({ map: teak, color: paintedColour('#c9a27a') }));
   // Low teak tables: a short round drum with the painted table on top.
   const drum = keep(new CylinderGeometry(TABLE_RADIUS * 0.98, TABLE_RADIUS * 0.92, TABLE_HEIGHT, 28, 1, true));
   const tables = new InstancedMesh(drum, teakSide, zone.spots.length);
@@ -434,7 +432,7 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
   // Only the diwans' footprints: the hearth and the jukebox are painted, with no box under them.
   const rects = zone.diwans.flatMap(diwanObstacles).filter((obstacle) => obstacle.kind === 'rect');
   const box = keep(new BoxGeometry(1, 1, 1));
-  const diwanBoxes = new InstancedMesh(box, keep(new MeshLambertMaterial({ color: new Color('#5b3a24'), map: teak })), rects.length);
+  const diwanBoxes = new InstancedMesh(box, keep(new MeshLambertMaterial({ color: paintedColour('#5b3a24'), map: teak })), rects.length);
   rects.forEach((obstacle, index) => {
     const { rect } = obstacle as { rect: { minX: number; maxX: number; minZ: number; maxZ: number } };
     helper.position.set((rect.minX + rect.maxX) / 2, DIWAN_HEIGHT / 2 - 0.01, (rect.minZ + rect.maxZ) / 2);
@@ -460,7 +458,7 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
     helper.scale.set(prop.size * 0.86, 0.28, prop.size * 0.86);
     helper.updateMatrix();
     puffs.setMatrixAt(index, helper.matrix);
-    puffs.setColorAt(index, new Color(cushionColour[prop.kind]));
+    puffs.setColorAt(index, paintedColour(cushionColour[prop.kind]));
   });
   // Props from the atlas: cushion tops, table tops, trays, dates, lamps.
   const propGeometry = keep(atlasGeometry(zone.props.length));
@@ -522,7 +520,7 @@ async function buildRoom(world: LoungeWorld, renderer: WebGLRenderer) {
 
   // Lamps glow as sprites, not lights; each its own material, so each flickers on its own.
   const lamps = zone.lamps.map((lamp) => {
-    const material = keep(new SpriteMaterial({ map: glow, color: new Color('#ffc978'), transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.55 }));
+    const material = keep(new SpriteMaterial({ map: glow, color: paintedColour('#ffc978'), transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.55 }));
     const sprite = new Sprite(material);
     sprite.position.set(lamp.x, 0.9, lamp.z);
     sprite.scale.set(2.6, 2.6, 1);
@@ -591,6 +589,7 @@ interface TagState {
  */
 class SalonRenderer {
   readonly renderer: WebGLRenderer;
+  private readonly releaseMap: () => void;
   readonly scene = new Scene();
   readonly camera: PerspectiveCamera;
   private readonly people: InstancedMesh;
@@ -657,8 +656,15 @@ class SalonRenderer {
     const venue = isVenue(props.world.zone.id);
     const dpr = Math.min(window.devicePixelRatio || 1, props.maxDpr);
     this.governor = new FrameGovernor(dpr, props.adaptive);
-    // Multisampling costs fill rate; at 2x and above the edges are fine without it.
-    this.renderer = new WebGLRenderer({ antialias: window.devicePixelRatio < 2, powerPreference: venue ? 'default' : 'high-performance', alpha: false });
+    const canvas = document.createElement('canvas');
+    const context = mapContext(canvas, window.devicePixelRatio || 1, venue ? 'default' : 'high-performance');
+    try {
+      this.renderer = new WebGLRenderer({ canvas, context, alpha: false });
+    } catch (cause) {
+      if (!context.isContextLost()) context.getExtension('WEBGL_lose_context')?.loseContext();
+      throw new Error('WebGL renderer unavailable', { cause });
+    }
+    this.releaseMap = ownMapSurface(this.renderer, () => (this.props.onUnavailable ?? this.props.onSlow)());
     this.renderer.outputColorSpace = LinearSRGBColorSpace;
     this.renderer.domElement.className = 'lounge-canvas';
     host.prepend(this.renderer.domElement);
@@ -669,21 +675,21 @@ class SalonRenderer {
     this.ppu = props.controls.zoom.current;
     // three's lights are physical: a Lambert surface under intensity π shows its texture as painted.
     // The mood (by the viewer's local hour) sets both, the lamps and the floor's shade.
-    this.ambient = new AmbientLight(new Color('#fff1dc'), Math.PI * 0.72);
-    this.sun = new DirectionalLight(new Color('#ffd9a8'), Math.PI * 0.42);
+    this.ambient = new AmbientLight(paintedColour('#fff1dc'), Math.PI * 0.72);
+    this.sun = new DirectionalLight(paintedColour('#ffd9a8'), Math.PI * 0.42);
     this.sun.position.set(-6, 14, 5);
     this.scene.add(this.ambient, this.sun);
 
     this.atlasTexture = new CanvasTexture(this.atlas.canvas);
     this.atlasTexture.anisotropy = 4;
     this.people = new InstancedMesh(atlasGeometry(ATLAS_CELLS), atlasMaterial(this.atlasTexture, ATLAS_COLUMNS, ATLAS_COLUMNS), ATLAS_CELLS);
-    this.bases = new InstancedMesh(new CylinderGeometry(0.3, 0.34, STAND, 20), new MeshLambertMaterial({ color: new Color('#8a6a3c') }), ATLAS_CELLS);
+    this.bases = new InstancedMesh(new CylinderGeometry(0.3, 0.34, STAND, 20), new MeshLambertMaterial({ color: paintedColour('#8a6a3c') }), ATLAS_CELLS);
     const shadowTexture = gradient(64, [[0, 'rgba(20,10,4,0.6)'], [1, 'rgba(20,10,4,0)']]);
     this.shadows = new InstancedMesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false }), ATLAS_CELLS);
     this.dots = new InstancedMesh(new CircleGeometry(0.42, 20), new MeshBasicMaterial({ transparent: true }), ATLAS_CELLS);
     this.dotRims = new InstancedMesh(new CircleGeometry(0.52, 20), new MeshBasicMaterial({ transparent: true }), ATLAS_CELLS);
     this.rings = new InstancedMesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: ringTexture('#e7c27a'), transparent: true, depthWrite: false }), 96);
-    this.pathDots = new InstancedMesh(new CircleGeometry(0.07, 10), new MeshBasicMaterial({ color: new Color('#fffcf7'), transparent: true, opacity: 0.85, depthWrite: false }), 120);
+    this.pathDots = new InstancedMesh(new CircleGeometry(0.07, 10), new MeshBasicMaterial({ color: paintedColour('#fffcf7'), transparent: true, opacity: 0.85, depthWrite: false }), 120);
     this.selfRing = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: ringTexture('#4d6550'), transparent: true, depthWrite: false }));
     this.selfRing.rotation.x = -Math.PI / 2;
     this.selfRing.scale.set(1.2, 1.2, 1);
@@ -711,7 +717,9 @@ class SalonRenderer {
     this.resizeObserver.observe(host);
     this.resize();
     this.frameCamera();
-    void buildRoom(props.world, this.renderer).then((room) => {
+    // The user can retire this context while room textures are still loading.
+    const anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+    void buildRoom(props.world, anisotropy).then((room) => {
       if (this.disposed) return room.dispose();
       this.room = room;
       this.scene.add(room.room);
@@ -1080,9 +1088,9 @@ class SalonRenderer {
         // A light disc with a dark rim: the reverse of a cushion (dark, saturated), so people
         // read as people at a glance. Yours has a sage rim and a white middle.
         placeFlat(this.dotRims, dots, person.x, 0.028, person.z, 1, 1, 0);
-        this.dotRims.setColorAt(dots, new Color(person.self ? '#4d6550' : '#2a1a10'));
+        this.dotRims.setColorAt(dots, paintedColour(person.self ? '#4d6550' : '#2a1a10'));
         placeFlat(this.dots, dots, person.x, 0.03, person.z, 1, 1, 0);
-        this.dots.setColorAt(dots, new Color(person.self ? '#fffcf7' : palette[person.avatar % 4][0]));
+        this.dots.setColorAt(dots, paintedColour(person.self ? '#fffcf7' : palette[person.avatar % 4][0]));
         dots += 1;
       }
       count += 1;
@@ -1135,7 +1143,7 @@ class SalonRenderer {
       const size = entry.mine ? (glowing ? 1.35 + (this.glowUntil - now) / 1000 : 1.3) : 1.1;
       placeFlat(this.rings, count, entry.anchor.x, 0.3, entry.anchor.z, size, size, 0);
       // Yours glows; a free seat at a waiting table is warm gold, an invitation to sit.
-      this.rings.setColorAt(count, new Color(entry.mine ? '#ffffff' : '#f6e3b0'));
+      this.rings.setColorAt(count, paintedColour(entry.mine ? '#ffffff' : '#f6e3b0'));
       count += 1;
     }
     this.rings.count = spec.level === 'far' ? 0 : count;
@@ -1451,8 +1459,7 @@ class SalonRenderer {
     this.lipTexture.dispose();
     this.catTexture.dispose();
     this.drinksTexture.dispose();
-    this.renderer.dispose();
-    this.renderer.domElement.remove();
+    this.releaseMap();
   }
 }
 
@@ -1481,7 +1488,6 @@ function SalonScene(props: SalonSceneProps & { onReady: (handle: SceneHandle | n
       unavailable();
       return;
     }
-    if (latest.current.onUnavailable) element.addEventListener('webglcontextlost', unavailable, true);
     const { onReady } = latest.current;
     onReady({
       zoomAt: (factor, x, y) => instance.zoomAt(factor, x, y),
@@ -1491,7 +1497,6 @@ function SalonScene(props: SalonSceneProps & { onReady: (handle: SceneHandle | n
     });
     const detach = attachInput(element, instance);
     return () => {
-      element.removeEventListener('webglcontextlost', unavailable, true);
       detach();
       instance.dispose();
       onReady(null);

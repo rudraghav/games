@@ -147,12 +147,8 @@ export default function PartyStage(props: PartyStageProps) {
     const observer = new ResizeObserver(() => measure(false));
     observer.observe(element);
     if (tools.current) observer.observe(tools.current);
-    element.addEventListener('webglcontextlost', onSlow, true);
-    return () => {
-      observer.disconnect();
-      element.removeEventListener('webglcontextlost', onSlow, true);
-    };
-  }, [measure, onSlow]);
+    return () => observer.disconnect();
+  }, [measure]);
 
   useEffect(
     () =>

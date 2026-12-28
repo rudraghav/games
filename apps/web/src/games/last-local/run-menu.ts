@@ -1,3 +1,4 @@
+import { unavailable, type Graphics } from './graphics';
 import { eliteFor } from './elites';
 import { formation } from './siege';
 import { itinerary, tourStops } from './tour';
@@ -80,7 +81,7 @@ export function runMenu(
   sound: string,
   objectives = '',
   record = '',
-  graphics: '' | 'Light graphics' | 'Light graphics · 3D unavailable' = '',
+  graphics: '' | Graphics = '',
 ) {
   const a = s.map,
     d = decision(s);
@@ -160,8 +161,15 @@ export function runMenu(
         : 'Forge ' +
           (slot?.gun.evo ?? 'your gun') +
           ' for 200 scrap. Survive six seconds and collect it.';
-  return `<div class="ll-panel ll-paused">${location}<h2 id="ll-heading">Paused</h2>
-   ${graphics ? '<div class="ll-loc" role="status">' + graphics + '</div>' : ''}
+  const retry =
+    graphics === unavailable
+      ? '<button type="button" data-action="retry-3d">Retry 3D</button>'
+      : '';
+  return `<div class="ll-panel ll-paused">
+   <div class="ll-pause-meta">${location}
+     ${graphics ? '<span class="ll-graphics" role="status">' + graphics + '</span>' : ''}${retry}
+   </div>
+   <h2 id="ll-heading">Paused</h2>
    ${report(s)}
    ${field && record ? '<p class="ll-personal-best">' + record + '</p>' : ''}
    <div class="ll-layout">${radar(a, s)}

@@ -1,3 +1,4 @@
+import { graphicsLabel, watchSurface } from './graphics';
 import { configureGear, nextPrimary } from './inventory';
 import { autoTarget, stickGeometry, vibration, type TouchOptions } from './touch-controls';
 import { frameBudget, motionView } from './presentation';
@@ -48,6 +49,7 @@ export function playfield(
   mark: (id: string, mask: number) => void,
   observe?: (s: SimState, now: number) => void,
   saveControls?: () => void,
+  refreshPause?: () => void,
 ) {
   root.innerHTML = `<canvas class="ll-ground"></canvas><canvas class="ll-fx"></canvas>
   <div class="ll-hud">
@@ -105,6 +107,13 @@ export function playfield(
   const stains = splatter();
   let world: ReturnType<typeof makeWorld> | ReturnType<typeof makeArcade> | undefined;
   let arcade = false;
+  let detachSurface: (() => void) | undefined;
+  function releaseSurface() {
+    detachSurface?.();
+    detachSurface = undefined;
+    world?.dispose();
+    world = undefined;
+  }
   let chargeLevel = -1,
     powerActive = false;
   let active = false,
@@ -540,8 +549,7 @@ export function playfield(
     raf = requestAnimationFrame(tick);
   }
   function create(low: boolean, flat = false) {
-    world?.dispose();
-    world = undefined;
+    releaseSurface();
     const canvas = document.createElement('canvas');
     canvas.className = 'll-ground';
     el('.ll-ground').replaceWith(canvas);
@@ -554,18 +562,17 @@ export function playfield(
     if (!low) {
       try {
         world = makeWorld(canvas, stains);
-        canvas.addEventListener('webglcontextlost', (e) => {
-          e.preventDefault();
+        detachSurface = watchSurface(canvas, () => {
           if (!alive || canvas !== el('.ll-ground')) return;
           if (root.hidden) {
-            world?.dispose();
-            world = undefined;
+            releaseSurface();
             return;
           }
           create(true);
           root.dataset.renderer = 'canvas';
           world?.setup(s.map, look);
-          suspend();
+          if (active) suspend();
+          else refreshPause?.();
           draw();
         });
         return;
@@ -632,9 +639,40 @@ export function playfield(
   }
   root.addEventListener('pointerdown', press, opts);
   root.addEventListener('click', press, opts);
-  function graphics(): '' | 'Light graphics' | 'Light graphics · 3D unavailable' {
-    if (!simple || arcade) return '';
-    return prefs.light ? 'Light graphics' : 'Light graphics · 3D unavailable';
+  function graphics() {
+    return graphicsLabel(arcade, simple, prefs.light);
+  }
+  // Rebuild only the view. Keep combat, pickups, audio, world events and
+  // run objectives untouched. The player always resumes explicitly.
+  function paintScene() {
+    try {
+      world!.setup(s.map, look);
+      draw();
+    } catch (error) {
+      if (simple || arcade) throw error;
+      console.warn('Using light graphics', error);
+      create(true);
+      world!.setup(s.map, look);
+      draw();
+    }
+    root.dataset.renderer = arcade ? 'arcade' : simple ? 'canvas' : 'webgl';
+  }
+  function retry3D() {
+    if (
+      !alive ||
+      active ||
+      !s ||
+      s.over ||
+      decision(s) ||
+      root.hidden ||
+      !simple ||
+      prefs.light ||
+      arcade
+    )
+      return;
+    create(false);
+    paintScene();
+    budget.reset();
   }
   function prepare(a: Arena) {
     width = height = 0;
@@ -664,17 +702,7 @@ export function playfield(
     const low =
       !prefs.arcade && (prefs.light || typeof window.WebGL2RenderingContext === 'undefined');
     if (!world || simple !== low || arcade !== prefs.arcade) create(low, prefs.arcade);
-    try {
-      world!.setup(a, look);
-      draw();
-    } catch (error) {
-      if (simple) throw error;
-      console.warn('Using light graphics', error);
-      create(true);
-      world!.setup(a, look);
-      draw();
-    }
-    root.dataset.renderer = arcade ? 'arcade' : simple ? 'canvas' : 'webgl';
+    paintScene();
     alert(
       simple && !prefs.light
         ? graphics()
@@ -693,6 +721,7 @@ export function playfield(
   }
   return {
     graphics,
+    retry3D,
     objectives() {
       if (s.map.id === 'field') return '';
       return boardRows(s.map, s.swarm, board.mask, { s, board });
@@ -771,7 +800,7 @@ export function playfield(
       cancelAnimationFrame(raf);
       controller.destroy();
       abort.abort();
-      world?.dispose();
+      releaseSurface();
       fx.clear();
     },
   };
