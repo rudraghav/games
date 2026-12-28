@@ -1,5 +1,15 @@
 # The lounge: a social world around the tables
 
+## V27 · Finding rooms and stages
+
+In the Frat House, House games shows your current room. Use Jump to… to browse
+Downstairs, Game rooms, Upstairs or Backyard. Choosing a section keeps you where
+you are. Choosing a stop starts the walk or its activity.
+The firepit and dance floor share an instanced lighting pass with room lamps.
+Dune Palace has window light and the gallery casts shadows. The DJ records start
+loading when audible, once per track per visit. House and palace skip hidden salon
+fixtures. Other spaces skip the salon cat and cushion downloads.
+
 ## V26 room tour
 
 The salon uses inlaid tea tables, the terrace bamboo trestles, the garden stone and lily seating, the reef scalloped shells and the observatory brass instruments. Dune Palace has an inlaid dance platform with corner lamps by the main stage, and a campfire activity. Frat House has a drinks counter, working dance tiles, two record players, separate games, a library and a fenced backyard. From House games, walk upstairs to Vinyl loft, then visit the backyard. Check both the avatar’s feet and its name tag as the camera follows the stairs. In list view, use the numbered destination buttons. The private party keeps the same guest and table IDs across a move.
@@ -114,7 +124,7 @@ the GPU, so a real mid-range phone's GPU remains the open risk, as in the protot
   `ee28ca4`: the home page +1.1 KB (its menu entry), the room's pages +2.1 KB (host tools,
   listing, the toolbar link), every other page +0 to +0.9 KB from Turbopack re-splitting
   shared chunks.
-- **Textures:** eight WebP files, 648.9 KB (budget 1 MB), from the owner's masters by
+- **Textures:** 23 WebP files, 665.4 KiB in V27 (budget 768 KiB), from the owner's masters by
   `node scripts/prepare_lounge_art.mjs <output folder>`, now with teak side faces.
 - **11 December 2026:** lounge JavaScript 175.1 KB gzip and room textures 1,001.5 KB, with the house-party art
   fitted. The photo booth's frame (68 KB, `apps/web/public/photo-booth/frame.webp`) is not a room texture: it is

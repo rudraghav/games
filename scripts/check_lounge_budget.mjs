@@ -6,7 +6,7 @@
  * - no other route's first-load JavaScript contains lounge or three.js code, and none grows
  *   past `scripts/lounge-budget-baseline.json` by more than its allowance (the home page and
  *   the room carry the small entry points: a link and a shared flag query);
- * - the lounge's textures in `apps/web/public/lounge` are at most 1 MB delivered.
+ * - the lounge's textures in `apps/web/public/lounge` are at most 768 KiB delivered.
  *
  * Usage: node scripts/check_lounge_budget.mjs [--update]  (--update rewrites the baseline from
  * the current Turbopack build; do that only for an intended change, and say so in progress.txt).
@@ -22,7 +22,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const next = path.join(root, 'apps/web/.next');
 const baselineFile = path.join(root, 'scripts/lounge-budget-baseline.json');
 const LOUNGE_LIMIT = 260 * 1024;
-const TEXTURE_LIMIT = 1024 * 1024;
+const TEXTURE_LIMIT = 768 * 1024;
 /**
  * Growth allowed over the baseline (main at ee28ca4), in gzip bytes: 2 KB for any route. That
  * covers Turbopack re-splitting shared chunks when routes change (measured up to 0.9 KB) and

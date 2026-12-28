@@ -66,3 +66,22 @@ export function tintLamp(color: Color, s: State, still: boolean, scratch: Color)
   }
   if (tint) color.lerp(scratch.set(tint), mix);
 }
+
+// The warm pool changes direction briefly with a shot. Reusing the
+// character lamp keeps the light count and shader program constant.
+export function muzzleLight(s: State, still: boolean) {
+  const p = s.player;
+  const slot = p.sidearm || !p.primary ? p.backup : p.primary;
+  const age = s.time - (p.lastShotAt ?? -1);
+  if (still || p.hp <= 0 || p.lastShotGun !== slot.gun.id || age < 0 || age >= 0.09) return 0;
+  const strength = Math.min(1, 0.32 + 0.015 * slot.gun.damage * slot.gun.pellets);
+  return strength * (1 - age / 0.09) ** 2;
+}
+
+export function muzzleTint(p: State['player']) {
+  const slot = p.sidearm || !p.primary ? p.backup : p.primary;
+  if (slot.upgraded) return '#7ff6ff';
+  return ['Ray', 'Arc', 'Laser', 'Frost', 'Oddity'].includes(slot.gun.family)
+    ? slot.gun.color
+    : '#ff953d';
+}

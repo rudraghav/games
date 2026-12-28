@@ -57,6 +57,23 @@ type Gait = {
 
 class Cast extends Rig {
   private readonly ground = new Matrix4();
+  private readonly shadeFrame = new Matrix4();
+  private readonly shadowAngle: number;
+  private readonly shadowSlope: number;
+
+  constructor(sun: Vector3) {
+    super();
+    this.shadowAngle = Math.atan2(-sun.x, -sun.z);
+    this.shadowSlope = Math.min(1.25, Math.hypot(sun.x, sun.z) / Math.max(0.01, sun.y));
+  }
+
+  // Project the body onto the same ground plane and along the same key
+  // as cover. Keep the heel anchored when the head dips or a hit lands.
+  private contact(p: Body, size: number, width: number, height: number) {
+    const reach = this.shadowSlope * height;
+    const shadow = this.frame(this.shadeFrame, null, p.x, 0.012, p.y, this.shadowAngle, 0, 0, size);
+    this.part('shadow', 0x0d071b, shadow, 0, 0, reach * 0.39, width, 1, 1.17 + reach * 1.22);
+  }
   private readonly trunk = new Matrix4();
   private readonly head = new Matrix4();
   private readonly tool = new Matrix4();
@@ -257,7 +274,7 @@ class Cast extends Rig {
     const dash = still ? 0 : Math.sin(Math.PI * Math.min(1, player.dashTime / 0.18));
     const g = this.frame(this.ground, null, player.x, 0, player.y, halfPi - player.angle);
     this.wash(0xff6438, still ? 0 : hit * 0.5);
-    this.part('shadow', 0x0e0e21, g, 0.055, 0.013, -0.06, 1.57, 1, 1.41);
+    this.contact(player, 1, 1.42, dead ? 0.38 : 1.48 - 0.5 * dash - 0.24 * hit - 0.14 * kick);
     // Slim dark keylines improve contrast over marble, bright pickups and
     // floor lighting without adding another draw or a postprocess pass.
     this.part('ring', ink, g, 0, 0.033, 0, 1.36, 1, 1.36);
@@ -328,10 +345,13 @@ class Cast extends Rig {
     const breathe = still ? 0 : Math.sin(3.7 * time) * 0.012 * (1 - step.energy);
     const twist =
       angleDelta(player.angle - step.yaw) * 0.23 - 0.105 * kick + 0.069 * rocking + 0.186 * blow.x;
+    // Carry the load above the supporting foot. The gun rig and aiming
+    // frame stay independent while the operator leans into the plant.
+    const support = Math.cos((step.phase - step.contact / 2) * tau) * step.energy * (1 - dash);
     const body = this.frame(
       this.trunk,
       g,
-      0,
+      support * (heavy ? 0.041 : 0.056),
       waist + breathe - 0.047 * kick - 0.04 * hit,
       0,
       twist,
@@ -821,7 +841,6 @@ class Cast extends Rig {
     else if (e.burn > 0) this.wash(0xff4614, 0.27 + s * 0.09);
     else this.wash(0, 0);
     const g = this.frame(this.ground, null, e.x, 0, e.y, halfPi - e.angle, 0, 0, size);
-    this.part('shadow', 0x0d071b, g, 0.039, 0.012, -0.048, heavy ? 1.88 : 1.26, 1, 1.25);
     const hip = this.walk(e, size, time, heavy, false, 0, gait.cadence);
     const step = this.strides.get(e.id)!;
     // Carry the shoulder over the supporting boot, then turn the chest
@@ -844,10 +863,11 @@ class Cast extends Rig {
         : walker
           ? 0.567 + ((code >>> 19) & 3) * 0.048
           : 0.638;
+    this.contact(e, size, heavy ? 1.71 : 1.17, hip + 0.81 * Math.cos(lean) - 0.13 * stagger);
     const torso = this.frame(
       this.trunk,
       g,
-      0,
+      weight * (heavy ? 0.066 : runner ? 0.025 : 0.042),
       hip - 0.046 - (rush ? 0.1 : 0.035) * wind,
       0,
       -gait.twist * swing - lead * reach * 0.84 + 0.26 * blow.x,
@@ -1249,8 +1269,9 @@ const identity = new Matrix4();
 export function createActors(
   scene: Scene,
   stains?: ReturnType<typeof splatter>,
+  sun = new Vector3(-9, 10, 5),
 ): (state: State, still?: boolean, view?: View, reducedDetail?: boolean) => void {
-  const cast = new Cast();
+  const cast = new Cast(sun);
   const collapse = fallenCast(cast, stains);
   const items = lootCast(cast);
   scene.add(...cast.meshes);

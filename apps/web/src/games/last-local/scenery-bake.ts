@@ -35,8 +35,8 @@ export function bake(
     if (!(mesh instanceof Mesh) || !mesh.visible) continue;
     const { position: p, normal: n, color: color } = mesh.geometry.attributes;
     const ids = mesh.geometry.index?.array;
-    if (!p || !n || !color || !ids) continue;
     const unlit = mesh.material instanceof MeshBasicMaterial;
+    if (!p || (!unlit && !n) || !color || !ids) continue;
     const verts = new Float32Array(p.count * 6);
     for (let i = 0; i < p.count; i++) {
       const base = i * 6;

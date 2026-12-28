@@ -60,6 +60,8 @@ function softContact() {
     const r = Math.min(1, 2 * Math.hypot(p.getX(i), p.getZ(i)));
     color[4 * i + 3] = 1 - r * r * (3 - 2 * r);
   }
+  disk.deleteAttribute('normal');
+  disk.deleteAttribute('uv');
   disk.setAttribute('color', new BufferAttribute(color, 4));
   return disk;
 }

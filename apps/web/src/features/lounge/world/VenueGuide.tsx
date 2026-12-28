@@ -1,5 +1,5 @@
 'use client';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '@games/ui';
 import { setSounds, useSoundsOn } from '@/shared/sound';
 import type { LoungeWorld } from './lounge-world';
@@ -36,6 +36,13 @@ export type Activity = Stop | 'guide' | null;
 export function guideTitle(zone: Venue) {
   return zone === 'frat' ? 'House games' : 'Festival map';
 }
+// A walk can still be in progress when the guide reopens. Subscribe only
+// while this label is visible, and re-render on room changes, not every step.
+function CurrentRoom({ world }: { world: LoungeWorld }) {
+  const read = () => houseRoom(world.position.x, world.position.z);
+  const name = useSyncExternalStore((notify) => world.onSpatialChange(notify), read, read);
+  return <strong>{name}</strong>;
+}
 export function VenueGuide({
   zone,
   world,
@@ -54,8 +61,10 @@ export function VenueGuide({
   onDance?: (step: DanceStep | null) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const guideId = useId();
   const [visit, setVisit] = useState<Stop | null>(null);
   const [game, setGame] = useState<HouseTable | null>(null);
+  const directory = zone === 'frat' && activity === 'guide' && !visit && !game;
   const [failed, setFailed] = useState(false);
   const sound = useSoundsOn();
   const sections: typeof houseSections =
@@ -128,12 +137,41 @@ export function VenueGuide({
         </Suspense>
       ) : (
         <>
-          <header>
-            <h2>{title}</h2>
-            <Button variant="secondary" onClick={close}>
-              Close
-            </Button>
-          </header>
+          <div className={directory ? 'venue-directory' : undefined}>
+            <header>
+              <h2>{title}</h2>
+              <Button variant="secondary" onClick={close}>
+                Close
+              </Button>
+            </header>
+            {directory && (
+              <div className="venue-locator">
+                <div>
+                  <small>You’re in</small>
+                  <CurrentRoom world={world} />
+                </div>
+                <select
+                  aria-label="Jump to a house section"
+                  value=""
+                  onChange={(e) => {
+                    const target = document.getElementById(e.currentTarget.value);
+                    if (!target) return;
+                    target.focus({ preventScroll: true });
+                    target.scrollIntoView({ block: 'start' });
+                  }}
+                >
+                  <option value="" disabled>
+                    Jump to…
+                  </option>
+                  {sections.map(([label], i) => (
+                    <option key={label} value={guideId + i}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
           {visit ? (
             <Suspense fallback={<p>Getting ready…</p>}>
               <HouseActivities
@@ -148,15 +186,14 @@ export function VenueGuide({
             <>
               <p>
                 {zone === 'frat'
-                  ? houseRoom(world.position.x, world.position.z) +
-                    ' · Walk to a room or start an activity. Play against the house or take turns here.'
+                  ? 'Play against the house or take turns on this device.'
                   : 'Walk between stages to change the mix. Head south for the campfire and chai.'}
               </p>
               {failed && <p role="alert">Path blocked. Try again from the centre.</p>}
-              {sections.map(([section, ids]) => (
+              {sections.map(([section, ids], i) => (
                 <section key={section}>
                   {section && (
-                    <h3 style={{ color: '#ffd18d', margin: '16px 0 8px', fontSize: 16 }}>
+                    <h3 id={guideId + i} tabIndex={-1}>
                       {section}
                     </h3>
                   )}

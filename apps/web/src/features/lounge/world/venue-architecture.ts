@@ -2,7 +2,7 @@ import { BoxGeometry, BufferAttribute, CylinderGeometry, TorusGeometry } from 't
 import { Enamel } from './landmarks';
 import { salon, type TableSpot } from './model/layout';
 import { seeded } from './model/random';
-import { backyard, loftEdge, loftRise } from './model/house';
+import { backyard, houseWalls, loftEdge, loftRise } from './model/house';
 import type { Venue } from './model/venues';
 
 const ivory = '#ffdf98';
@@ -333,6 +333,23 @@ function club(c: Brush, tables: TableSpot[]) {
     }
     c.restore();
   }
+  // Ground the room dividers. The loft rail casts a deeper shadow than
+  // the garden fence and the open flights remain clear.
+  for (const { x, z, w, d, kind } of houseWalls) {
+    c.save();
+    c.translate(x, z);
+    if (w < d) c.rotate(-Math.PI / 2);
+    const length = Math.max(w, d),
+      half = Math.min(w, d) / 2;
+    const reach = kind === 'edge' ? 1.65 : kind === 'fence' ? 0.42 : 0.83;
+    const fade = c.createLinearGradient(0, half, 0, half + reach);
+    fade.addColorStop(0, '#100d21ba');
+    fade.addColorStop(0.33, '#150f2642');
+    fade.addColorStop(1, '#150f2600');
+    c.fillStyle = fade;
+    c.fillRect(-length / 2, half, length, reach);
+    c.restore();
+  }
   // Varsity floor inlay and a pair of narrow racing stripes. Leave a break
   // in the centre for the brass trophy and at the door for its light spill.
   for (const s of [-1, 1]) {
@@ -391,6 +408,24 @@ export function paintArchitecture(c: Brush, id: Venue, tables: TableSpot[]) {
   for (const inset of [0.43, 0.57])
     c.strokeRect(-18 + inset, -12 + inset, 36 - inset * 2, 24 - inset * 2);
   if (desert) {
+    // Tapered shafts of amber light from the two side galleries are
+    // static. Bake the grille pattern once, on the same ground canvas.
+    for (const side of [-1, 1])
+      for (let i = 0; i < 5; i++) {
+        const x = side * (6.1 + 2.6 * i);
+        c.save();
+        c.translate(x, -11.9);
+        c.transform(1, 0, -0.24 * side, 1, 0, 0);
+        const spill = c.createLinearGradient(0, 0, 0, 4.6);
+        spill.addColorStop(0, '#ffdb8d7d');
+        spill.addColorStop(1, '#ffb56a00');
+        c.fillStyle = spill;
+        for (let j = -2; j <= 2; j++) {
+          c.fillRect(j * 0.39 - 0.14, 0.03, 0.3, 0.9);
+          c.fillRect(j * 0.39 - 0.14, 1.02, 0.3, 3.45 - 0.25 * Math.abs(j));
+        }
+        c.restore();
+      }
     for (const s of [-1, 1]) {
       for (let j = 0; j < 5; j++)
         glow(c, s * (6.1 + 2.6 * j), -11.96, 2.8, j % 2 ? '#2c999767' : '#ff9b4774');

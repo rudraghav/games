@@ -1,5 +1,9 @@
 # Last Local practice module
 
+V27. Keep directional light, contact shadows and muzzle reflections aligned using
+`district-light.ts`. Check byte counts in `last-local-v27-depth.test.tsx` when
+changing scenery. GPU buffer bytes and download size are separate measurements.
+
 V26. Stamp physical events in `event-stages.ts` and animate their lamps in `event-light.ts`. Keep repeated footprints deduplicated, animated marks bounded and reduced motion stable. The set bakes contact shading into its existing geometry. `actor-loot.ts` uses the actor rig only after the combatants. A per-view set suppresses duplicate sprites for modeled drops and clears on camera updates. The 2D and Light paths still render their icons.
 
 Start with [the playbook](PLAYBOOK.md), [routes](MAPS.md), [weapon tuning](WEAPONS.md) or [the product plan](../../../../../docs/LAST_LOCAL.md).

@@ -1,5 +1,13 @@
 # Last Local
 
+## V27 · Lighting and memory
+
+In 3D, muzzle flashes throw a short reflection onto nearby cover and ground. Character
+poses shift on planted feet. Shadows follow the district light. Static scenery uses
+packed colour and normal attributes. Moving scenery shares the same lighting direction.
+Check reflections near an obstacle, behind it and on a clear lane. Preserve the
+overhead renderer, Open Field spawn rules, weapon stats and collision footprints.
+
 ## V26 · Scene depth
 
 In Modern 3D, inspect the wedding parquet, brass lamps and central medallion during a dance pulse. Compare the spray at the mall, Tokyo's runway lights and the grates in Manhattan. Follow the corner markers to read effect boundaries. The same collision rectangles and pulse timers drive every graphics setting.

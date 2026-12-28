@@ -9,7 +9,9 @@ import {
   MeshBasicMaterial,
   type Scene,
 } from 'three';
+import { muzzleLight, muzzleTint } from './district-light';
 import { lightEvent } from './event-light';
+import { crossing } from './sim-geometry';
 import { phase } from './sim-horde';
 import type { State } from './types';
 import type { SimState } from './sim-model';
@@ -42,18 +44,18 @@ const spray = [mint, ice, white];
 // The visual clock is independent of the simulation. The power's origin
 // stays fixed in the simulation, while landmarks answer the same activation.
 // A shared stream of marks can be projected by WebGL or the light renderer.
-function stage(s: Stage, still: boolean, paint: Mark) {
+function stage(s: Stage, still: boolean, paint: Mark, flash = muzzleLight(s, still)) {
   const { map, player } = s;
   const { id, accent, press } = map;
   const t = still ? 0 : s.time;
   const wave = still ? 0 : Math.max(0, 1 - (t - (s.special?.usedAt ?? -100)) * 0.66);
   let energy = wave;
   for (const h of map.hazards) {
-    const mode=phase(h,s.time);
-    if(mode!=='off')lightEvent(id,h,mode==='active',s.time,still,paint);
-    if(still)continue;
-    if(mode==='active')energy=Math.max(energy,.6);
-    else if(mode==='warn')energy=Math.max(energy,.25);
+    const mode = phase(h, s.time);
+    if (mode !== 'off') lightEvent(id, h, mode === 'active', s.time, still, paint);
+    if (still) continue;
+    if (mode === 'active') energy = Math.max(energy, 0.6);
+    else if (mode === 'warn') energy = Math.max(energy, 0.25);
   }
   const beat = 0.5 + 0.5 * Math.cos(t * 4.8);
   const light = 0.14 + energy * 0.11;
@@ -75,6 +77,39 @@ function stage(s: Stage, still: boolean, paint: Mark) {
       0.084,
       true,
     );
+    // A short wedge of bounce under the muzzle. Catch the same tint
+    // on a nearby facade when firing directly into cover.
+    if (flash) {
+      const ink = muzzleTint(player);
+      const limit = 2.25,
+        dx = ax * limit,
+        dz = az * limit;
+      let reach = limit;
+      for (const b of map.blocks)
+        reach = Math.min(reach, Math.abs(crossing(player, dx, dz, b)) * limit);
+      if (!s.gateOpen)
+        reach = Math.min(reach, Math.abs(crossing(player, dx, dz, map.gate)) * limit);
+      paint(
+        player.x + ax * reach * 0.62,
+        player.y + az * reach * 0.62,
+        0.24,
+        reach * 1.5,
+        1.16,
+        player.angle,
+        ink,
+        0.36 * flash,
+        true,
+      );
+      if (reach < limit)
+        flare(
+          player.x + ax * (reach - 0.13),
+          player.y + az * (reach - 0.13),
+          0.53,
+          1.42,
+          ink,
+          0.49 * flash,
+        );
+    }
     flare(player.x, player.y, 0.019, 3.42, player.invulnerable > 0 ? ice : gold, 0.122);
   }
   if (s.forging) {
@@ -678,8 +713,8 @@ export function movingLights(scene: Scene) {
   stamp(ctx, true, '#ffffff');
   const cap = 160;
   const points = new BufferAttribute(new Float32Array(cap * 12), 3).setUsage(DynamicDrawUsage);
-  const colors = new BufferAttribute(new Float32Array(cap * 16), 4).setUsage(DynamicDrawUsage);
-  const uv = new BufferAttribute(new Float32Array(cap * 8), 2).setUsage(DynamicDrawUsage);
+  const colors = new BufferAttribute(new Uint8Array(cap * 16), 4, true).setUsage(DynamicDrawUsage);
+  const uv = new BufferAttribute(new Uint16Array(cap * 8), 2, true).setUsage(DynamicDrawUsage);
   const indices = [];
   for (let j = 0; j < cap * 4; j += 4) indices.push(j, j + 1, j + 2, j, j + 2, j + 3);
   const geo = new BufferGeometry();
@@ -713,14 +748,14 @@ export function movingLights(scene: Scene) {
       const along = (u * 2 - 1) * w,
         across = (v * 2 - 1) * h;
       points.setXYZ(n, x + dx * along - dz * across, y, z + dz * along + dx * across);
-      colors.setXYZW(n, color.r, color.g, color.b, opacity);
+      colors.setXYZW(n, color.r, color.g, color.b, Math.min(1, opacity));
       uv.setXY(n, (soft ? 0.5 : 0) + 0.012 + u * 0.476, 0.02 + v * 0.96);
       n++;
     }
   };
-  return (s: State, still: boolean) => {
+  return (s: State, still: boolean, flash?: number) => {
     n = 0;
-    stage(s, still, draw);
+    stage(s, still, draw, flash);
     geo.setDrawRange(0, n * 1.5);
     for (const b of [points, colors, uv]) {
       b.clearUpdateRanges();

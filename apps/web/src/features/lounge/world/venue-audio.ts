@@ -29,12 +29,43 @@ export function festivalAudio(zone: 'dunes' | 'frat' = 'dunes'): DestinationAudi
     : stops.dunes.slice(0, 2);
   const stages = sources.map((_, i) => ({
     url: '/venue-audio/' + (i ? 'afterglow' : 'courtyard') + '.mp3',
+    pending: false,
+    retryAfter: 0,
     sound: null as { source: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode } | null,
   }));
   let listener: Point = { x: 0, z: 0 },
     yaw = 0,
     context: AudioContext | undefined;
   const active = () => !controller.signal.aborted && !document.hidden && soundsOn();
+  // Fetch on entering earshot. Reuse each loop across decks and visits.
+  async function load(stage: (typeof stages)[number]) {
+    stage.pending = true;
+    try {
+      const { audio } = await import('@/shared/sound-player');
+      if (!active()) return;
+      const ctx = (context ??= audio());
+      const res = await fetch(stage.url, options);
+      if (!res.ok) throw new Error();
+      const data = await res.arrayBuffer();
+      if (controller.signal.aborted) return;
+      const buffer = await ctx.decodeAudioData(data);
+      if (controller.signal.aborted) return;
+      const source = ctx.createBufferSource(),
+        gain = ctx.createGain(),
+        pan = ctx.createStereoPanner();
+      source.buffer = buffer;
+      source.loop = true;
+      gain.gain.value = 0;
+      source.connect(gain).connect(pan).connect(ctx.destination);
+      source.start();
+      stage.sound = { source, gain, pan };
+      refresh();
+    } catch {
+      stage.retryAfter = Date.now() + 30000;
+    } finally {
+      stage.pending = false;
+    }
+  }
   let fire = 0;
   function refresh() {
     if (house) {
@@ -46,8 +77,13 @@ export function festivalAudio(zone: 'dunes' | 'frat' = 'dunes'): DestinationAudi
         setFireLevel(level);
       }
     }
-    for (const [i, { sound }] of stages.entries()) {
-      if (!sound || !context) continue;
+    const audible = active();
+    for (const [i, stage] of stages.entries()) {
+      const { sound } = stage;
+      if (!audible) {
+        if (sound && context) sound.gain.gain.setValueAtTime(0, context.currentTime);
+        continue;
+      }
       // One looping source per track. If both decks play it, pan toward
       // the nearer deck, without doubling the level.
       let mix = { level: 0, pan: 0 };
@@ -57,11 +93,11 @@ export function festivalAudio(zone: 'dunes' | 'frat' = 'dunes'): DestinationAudi
         const here = stageMix(approach, listener, yaw, house ? 7 : 13);
         if (here.level > mix.level) mix = here;
       }
-      const t = context.currentTime;
-      if (!active()) {
-        sound.gain.gain.setValueAtTime(0, t);
+      if (!sound || !context) {
+        if (mix.level > 0 && !stage.pending && Date.now() >= stage.retryAfter) void load(stage);
         continue;
       }
+      const t = context.currentTime;
       sound.gain.gain.setTargetAtTime(mix.level, t, 0.07);
       sound.pan.pan.setTargetAtTime(mix.pan, t, 0.055);
     }
@@ -75,31 +111,6 @@ export function festivalAudio(zone: 'dunes' | 'frat' = 'dunes'): DestinationAudi
   window.addEventListener('storage', refresh, options);
   window.addEventListener('pointerup', unlock, options);
   window.addEventListener('keydown', unlock, options);
-  void import('@/shared/sound-player')
-    .then(({ audio }) => {
-      if (controller.signal.aborted || !soundsOn()) return;
-      const ctx = (context = audio());
-      for (const stage of stages) {
-        void fetch(stage.url, options)
-          .then(async (res) => {
-            if (!res.ok) return;
-            const buffer = await ctx.decodeAudioData(await res.arrayBuffer());
-            if (controller.signal.aborted) return;
-            const source = ctx.createBufferSource(),
-              gain = ctx.createGain(),
-              pan = ctx.createStereoPanner();
-            source.buffer = buffer;
-            source.loop = true;
-            gain.gain.value = 0;
-            source.connect(gain).connect(pan).connect(ctx.destination);
-            stage.sound = { source, gain, pan };
-            refresh();
-            source.start();
-          })
-          .catch(() => undefined);
-      }
-    })
-    .catch(() => undefined);
   return {
     update(p, rotation) {
       listener = p;

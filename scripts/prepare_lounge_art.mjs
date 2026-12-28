@@ -27,36 +27,8 @@ await save(sharp(path.join(play, 'materials/teak.png')).resize(512, 512).modulat
 // Quality 64: indistinguishable from 74 at the closest zoom, and 30 KB lighter (1 December 2026).
 await save(sharp(path.join(art, 'carpet.png')).resize(1024, 1024), 'rug.webp', 64);
 await save(sharp(path.join(art, 'carpet-tile.png')).resize(512, 512), 'runner.webp', 70);
-// The same teak, as painted, for the side faces of tables, diwans and the walls.
+// The same teak, as painted, for the side faces of tables and walls.
 await save(sharp(path.join(play, 'materials/teak.png')).resize(256, 256), 'teak-side.webp', 70);
-
-// Diwans keep their aspect; transparent edges.
-await save(sharp(path.join(art, 'diwan-straight.png')).resize(1024, 320), 'diwan-straight.webp', 66);
-await save(sharp(path.join(art, 'diwan-corner.png')).resize(1024, 608), 'diwan-corner.webp', 66);
-
-// One 1024×512 atlas of 256px cells: four cushions, then table, tea tray, lamp, dates.
-const cells = [
-  path.join(art, 'cushion-madder-red.png'),
-  path.join(art, 'cushion-indigo.png'),
-  path.join(art, 'cushion-saffron.png'),
-  path.join(art, 'cushion-turquoise.png'),
-  path.join(art, 'teak-side-table.png'),
-  path.join(art, 'brass-tea-tray.png'),
-  path.join(art, 'brass-oil-lamp.png'),
-  path.join(art, 'dates-and-pistachios.png'),
-];
-const composites = await Promise.all(
-  cells.map(async (file, index) => ({
-    input: await sharp(file).resize(248, 248).png().toBuffer(),
-    left: (index % 4) * 256 + 4,
-    top: Math.floor(index / 4) * 256 + 4,
-  })),
-);
-await save(
-  sharp({ create: { width: 1024, height: 512, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(composites),
-  'props-atlas.webp',
-  68,
-);
 
 // Picture avatars for a few simulated guests (people will upload their own later).
 const portraits = ['captain', 'sailor', 'penguin-colony', 'lighthouse', 'cherries', 'lemon'];

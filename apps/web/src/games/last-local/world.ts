@@ -13,7 +13,8 @@ import {
 } from 'three';
 import type { splatter } from './splatter';
 import { createActors } from './actors';
-import { districtLight, tintLamp } from './district-light';
+export { muzzleLight } from './district-light';
+import { districtLight, tintLamp, muzzleLight, muzzleTint } from './district-light';
 import { movingLights } from './scenery-motion';
 import { buildScenery } from './scenery';
 import { barrier } from './scenery-stations';
@@ -118,17 +119,6 @@ export function worldResolution(light = false) {
   };
 }
 
-// The warm pool changes direction briefly with a shot. Reusing the
-// character lamp keeps the light count and shader program constant.
-export function muzzleLight(s: State, still: boolean) {
-  const p = s.player;
-  const slot = p.sidearm || !p.primary ? p.backup : p.primary;
-  const age = s.time - (p.lastShotAt ?? -1);
-  if (still || p.hp <= 0 || p.lastShotGun !== slot.gun.id || age < 0 || age >= 0.09) return 0;
-  const strength = Math.min(1, 0.32 + 0.015 * slot.gun.damage * slot.gun.pellets);
-  return strength * (1 - age / 0.09) ** 2;
-}
-
 // Prefer the system GPU and skip multisampling at high display densities.
 // Some phones can allocate a single-sample surface but reject MSAA.
 export function worldContext(canvas: HTMLCanvasElement, ratio: number) {
@@ -205,7 +195,7 @@ export function makeWorld(canvas: HTMLCanvasElement, stains?: ReturnType<typeof 
       dress = buildScenery(scene, a, look);
       gate = machinery(scene, a);
       animate = movingLights(scene);
-      stepActors = createActors(figures, stains);
+      stepActors = createActors(figures, stains, light.direction);
       resolution.reset();
       width = 0;
     },
@@ -232,10 +222,7 @@ export function makeWorld(canvas: HTMLCanvasElement, stains?: ReturnType<typeof 
       const p = s.player;
       tintLamp(lamp.color, s, still, flashColor);
       if (flash) {
-        const slot = p.sidearm || !p.primary ? p.backup : p.primary;
-        const energy =
-          slot.upgraded || ['Ray', 'Arc', 'Laser', 'Frost', 'Oddity'].includes(slot.gun.family);
-        flashColor.set(slot.upgraded ? '#7ff6ff' : energy ? slot.gun.color : '#ff953d');
+        flashColor.set(muzzleTint(p));
         lamp.color.lerp(flashColor, 0.66 * flash);
       }
       lamp.intensity = 2.8 + flash * 2.6;
@@ -245,7 +232,7 @@ export function makeWorld(canvas: HTMLCanvasElement, stains?: ReturnType<typeof 
         p.y + 0.5 * (1 - flash) + Math.sin(p.angle) * flash * 1.25,
       );
       dress(still ? 0 : s.time);
-      animate?.(s, still);
+      animate?.(s, still, flash);
       stepActors(s, still, v, resolution.compact());
       // Keep depth testing within each layer. A high roof, arch or lift gate
       // can never cover a running figure, including a threat behind the player.

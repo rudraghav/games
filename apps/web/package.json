@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1 --port 3217",
-    "build": "next build",
+    "build": "next build && node ../../scripts/release/v27_build.mjs",
     "start": "next start --port 3217",
     "type-check": "tsc --noEmit",
     "lint": "eslint src",
@@ -36,6 +36,7 @@
     "@types/three": "catalog:",
     "eslint": "catalog:",
     "eslint-config-next": "catalog:",
+    "postgres": "3.4.8",
     "storybook": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:"

@@ -46,59 +46,63 @@ const FIRE_FLICKER = 7;
 
 export class SalonNook {
   readonly group = new Group();
-  private readonly fire: Texture;
+  private readonly fire?: Texture;
   private readonly stand: Texture;
   private lit = false;
-  private readonly glow: MeshBasicMaterial;
-  private readonly pool: MeshBasicMaterial;
+  private readonly glow?: MeshBasicMaterial;
+  private readonly pool?: MeshBasicMaterial;
   private readonly disposables: { dispose(): void }[] = [];
   private shown = -1;
 
   constructor(zone: Zone, textures: NookTextures) {
     const plane = this.keep(new PlaneGeometry(1, 1));
     const { nook, jukebox, guestbook, bounds } = zone;
-    // Pixels on the 512 px painting to world units.
-    const unit = nook.width / 512;
-    const wall = bounds.minZ + FACE;
+    if (zone.id === 'salon') {
+      // Pixels on the 512 px painting to world units.
+      const unit = nook.width / 512;
+      const wall = bounds.minZ + FACE;
 
-    // The painting, its 4 px gutter left out, standing on its floor pin.
-    crop(textures.nook, { width: 512, height: 512 }, { x: 4, y: 4, w: 504, h: 504 });
-    const painting = new Mesh(plane, this.keep(new MeshLambertMaterial({ map: textures.nook, transparent: true, alphaTest: 0.5 })));
-    painting.scale.set(504 * unit, 504 * unit, 1);
-    painting.position.set(nook.x, (504 / 2 - (508 - 499)) * unit, wall);
-    painting.renderOrder = 2;
+      // The painting, its 4 px gutter left out, standing on its floor pin.
+      crop(textures.nook, { width: 512, height: 512 }, { x: 4, y: 4, w: 504, h: 504 });
+      const painting = new Mesh(plane, this.keep(new MeshLambertMaterial({ map: textures.nook, transparent: true, alphaTest: 0.5 })));
+      painting.scale.set(504 * unit, 504 * unit, 1);
+      painting.position.set(nook.x, (504 / 2 - (508 - 499)) * unit, wall);
+      painting.renderOrder = 2;
 
-    // The fire: a 128 px cell shown 180 px wide on the painting, its pin on the firebox's floor.
-    this.fire = textures.fire;
-    crop(this.fire, { width: 512, height: 128 }, { x: 4, y: 4, w: 120, h: 120 });
-    const cellUnit = (180 / 128) * unit;
-    const flames = new Mesh(
-      plane,
-      this.keep(new MeshBasicMaterial({ map: this.fire, transparent: true, depthWrite: false, color: paintedColour('#ffffff') })),
-    );
-    const pinY = (499 - 416) * unit;
-    flames.scale.set(120 * cellUnit, 120 * cellUnit, 1);
-    // The cell's crop ends at 124 px; its pin (117) is 7 px above that, its centre 60.
-    flames.position.set(nook.x + (254 - 256) * unit, pinY + (120 / 2 - (124 - 117)) * cellUnit, wall + 0.02);
-    flames.renderOrder = 3;
+      // The fire: a 128 px cell shown 180 px wide on the painting, its pin on the firebox's floor.
+      this.fire = textures.fire;
+      crop(this.fire, { width: 512, height: 128 }, { x: 4, y: 4, w: 120, h: 120 });
+      const cellUnit = (180 / 128) * unit;
+      const flames = new Mesh(
+        plane,
+        this.keep(new MeshBasicMaterial({ map: this.fire, transparent: true, depthWrite: false, color: paintedColour('#ffffff') })),
+      );
+      const pinY = (499 - 416) * unit;
+      flames.scale.set(120 * cellUnit, 120 * cellUnit, 1);
+      // The cell's crop ends at 124 px; its pin (117) is 7 px above that, its centre 60.
+      flames.position.set(nook.x + (254 - 256) * unit, pinY + (120 / 2 - (124 - 117)) * cellUnit, wall + 0.02);
+      flames.renderOrder = 3;
 
-    // Its light: a glow flat on the painting (a camera-facing sprite would lean back through
-    // it and show a straight cut) and a warm pool on the floor in front of the hearth.
-    this.glow = this.keep(
-      new MeshBasicMaterial({ map: textures.glow, color: paintedColour('#ffb35c'), transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.6 }),
-    );
-    const halo = new Mesh(plane, this.glow);
-    halo.position.set(nook.x, pinY + 0.85, wall + 0.04);
-    halo.scale.set(3.6, 3, 1);
-    halo.renderOrder = 4;
-    this.pool = this.keep(
-      new MeshBasicMaterial({ map: textures.glow, color: paintedColour('#ffa64d'), transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.4 }),
-    );
-    const pool = new Mesh(plane, this.pool);
-    pool.rotation.x = -Math.PI / 2;
-    pool.scale.set(6.5, 4.2, 1);
-    pool.position.set(nook.x, 0.016, wall + 1.9);
-    pool.renderOrder = 3;
+      // Its light: a glow flat on the painting (a camera-facing sprite would lean back through
+      // it and show a straight cut) and a warm pool on the floor in front of the hearth.
+      this.glow = this.keep(
+        new MeshBasicMaterial({ map: textures.glow, color: paintedColour('#ffb35c'), transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.6 }),
+      );
+      const halo = new Mesh(plane, this.glow);
+      halo.position.set(nook.x, pinY + 0.85, wall + 0.04);
+      halo.scale.set(3.6, 3, 1);
+      halo.renderOrder = 4;
+      this.pool = this.keep(
+        new MeshBasicMaterial({ map: textures.glow, color: paintedColour('#ffa64d'), transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.4 }),
+      );
+      const pool = new Mesh(plane, this.pool);
+      pool.rotation.x = -Math.PI / 2;
+      pool.scale.set(6.5, 4.2, 1);
+      pool.position.set(nook.x, 0.016, wall + 1.9);
+      pool.renderOrder = 3;
+
+      this.group.add(painting, flames, halo, pool);
+    }
 
     // The jukebox, unlit, facing west from the east wall, on its floor pin.
     crop(textures.jukebox, { width: 512, height: 384 }, { x: 4, y: 4, w: 248, h: 376 });
@@ -120,7 +124,6 @@ export class SalonNook {
     lectern.rotation.y = -Math.PI / 2;
     lectern.renderOrder = 2;
 
-    if (zone.id === 'salon') this.group.add(painting, flames, halo, pool);
     this.group.add(cabinet, lectern);
   }
 
@@ -143,6 +146,7 @@ export class SalonNook {
 
   /** The fire's pose and light for this frame: still (its first pose) under reduced motion. */
   update(now: number, reducedMotion: boolean, lamps: number) {
+    if (!this.fire || !this.glow || !this.pool) return;
     const frame = reducedMotion ? 0 : Math.floor(now / FIRE_FRAME_MS) % 4;
     if (frame !== this.shown) {
       this.shown = frame;

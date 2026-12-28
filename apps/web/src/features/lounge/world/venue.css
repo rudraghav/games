@@ -20,10 +20,55 @@ dialog.venue-game {
   overflow: hidden;
 }
 dialog.venue-guide {
-  padding: clamp(14px, 3vw, 24px);
+  --guide-pad: clamp(14px, 3vw, 24px);
+  padding: var(--guide-pad);
   width: min(94vw, 580px);
   max-height: 90dvh;
   overflow: auto;
+}
+.venue-directory {
+  position: sticky;
+  top: calc(-1 * var(--guide-pad));
+  margin-top: calc(-1 * var(--guide-pad));
+  padding: 10px 0;
+  z-index: 1;
+  background: #1d1720;
+  border-bottom: 1px solid #eadab833;
+}
+.venue-locator {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+.venue-locator select {
+  min-height: 44px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 16px;
+  background: #32252b;
+  color: #ffd18d;
+  border: 1px solid #a3784b;
+  border-radius: 9px;
+}
+.venue-guide h3 {
+  color: #ffd18d;
+  margin: 16px 0 8px;
+  font-size: 16px;
+}
+@media (min-height: 481px) {
+  dialog.venue-guide:has(.venue-directory) {
+    scroll-padding-top: 9rem;
+  }
+}
+@media (max-height: 480px) {
+  .venue-directory {
+    position: static;
+  }
+  .venue-guide h3 {
+    scroll-margin-top: 10px;
+  }
 }
 .venue-guide header,
 .venue-guide article {

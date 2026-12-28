@@ -33,18 +33,6 @@ export type PropKind =
   | 'cushion-saffron'
   | 'cushion-turquoise';
 
-/** Cells of `props-atlas.webp` (four across, two down). */
-export const propCell: Record<PropKind, number> = {
-  'cushion-red': 0,
-  'cushion-indigo': 1,
-  'cushion-saffron': 2,
-  'cushion-turquoise': 3,
-  table: 4,
-  tray: 5,
-  lamp: 6,
-  dates: 7,
-};
-
 /** Each cushion's colour, for its puffed sides (the art is on top). */
 export const cushionColour: Record<string, string> = {
   'cushion-red': '#9c3a2e',

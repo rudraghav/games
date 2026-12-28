@@ -1,5 +1,6 @@
 import {
   BoxGeometry,
+  BufferAttribute,
   BufferGeometry,
   Color,
   CylinderGeometry,
@@ -20,6 +21,7 @@ import {
 } from 'three';
 
 export type Paint = string | number;
+type Lamp = { x: number; y: number; z: number; tint: Color; intensity: number };
 type XYZ = [number, number, number];
 const cube = new BoxGeometry();
 
@@ -135,8 +137,26 @@ class Batch {
     if (!this.xyz.length) return;
     const geo = new BufferGeometry();
     geo.setAttribute('position', new Float32BufferAttribute(this.xyz, 3));
-    geo.setAttribute('normal', new Float32BufferAttribute(this.normal, 3));
-    geo.setAttribute('color', new Float32BufferAttribute(this.tint, 3));
+    // Preserve the precision of dark linear paints. Both WebGL and the
+    // software bake read the same normalized channels. Emissive fixtures
+    // don't need normals for either renderer.
+    if (!glowing)
+      geo.setAttribute(
+        'normal',
+        new BufferAttribute(
+          Int8Array.from(this.normal, (n) => Math.round(n * 127)),
+          3,
+          true,
+        ),
+      );
+    geo.setAttribute(
+      'color',
+      new BufferAttribute(
+        Uint16Array.from(this.tint, (t) => Math.round(Math.min(1, t) * 65535)),
+        3,
+        true,
+      ),
+    );
     geo.setIndex(this.index);
     const material = glowing
       ? new MeshBasicMaterial({ vertexColors: true, toneMapped: false })
@@ -153,10 +173,7 @@ class Batch {
  * Objects are oriented and resized into the collision footprint only on export. */
 export class Kit {
   private solid = new Batch();
-  private lamps = new Map<
-    number,
-    { x: number; y: number; z: number; tint: Color; intensity: number }
-  >();
+  private lamps = new Map<number, Lamp>();
   private ambient = new Color();
   constructor(private night: number = 0.75) {}
   private glow = new Batch();
@@ -182,7 +199,7 @@ export class Kit {
     const { xyz, normal, tint, index } = lit ? this.glow : this.solid;
     const offset = xyz.length / 3;
     this.transform.compose(this.pos, this.q, this.size).premultiply(this.local);
-    this.normalTransform.getNormalMatrix(this.transform);
+    if (!lit) this.normalTransform.getNormalMatrix(this.transform);
     this.paint.set(paint);
     const lum = this.paint.r * 0.2126 + this.paint.g * 0.7152 + this.paint.b * 0.0722;
     // Lift the blue channel a little on the unlit side. Lamps stay legible
@@ -192,7 +209,10 @@ export class Kit {
     // One light sample per cluster. A string of twenty bulbs should not
     // flatten a wall or generate twenty real-time point lights.
     if (lit && lum > 0.15) {
-      const [x, y, z] = this.transform.elements.slice(12, 15);
+      const t = this.transform.elements,
+        x = t[12],
+        y = t[13],
+        z = t[14];
       const cell = Math.floor(x / 3) + 64 * Math.floor(z / 3);
       if (y > 0.6 && (this.lamps.get(cell)?.intensity ?? 0) < lum)
         this.lamps.set(cell, { x, y, z, intensity: lum, tint: this.paint.clone() });
@@ -200,15 +220,16 @@ export class Kit {
     const { position: p, normal: n } = g.attributes;
     for (let i = 0; i < p.count; i++) {
       const v = this.vertex.fromBufferAttribute(p, i).applyMatrix4(this.transform);
-      const a = this.normal
-        .fromBufferAttribute(n, i)
-        .applyMatrix3(this.normalTransform)
-        .normalize();
       xyz.push(v.x, v.y, v.z);
-      normal.push(a.x, a.y, a.z);
-      const shade = lit
-        ? 1
-        : 0.54 + Math.min(0.36, Math.max(0, v.y) * 0.23) + 0.13 * Math.max(0, a.y);
+      let shade = 1;
+      if (!lit) {
+        const a = this.normal
+          .fromBufferAttribute(n, i)
+          .applyMatrix3(this.normalTransform)
+          .normalize();
+        normal.push(a.x, a.y, a.z);
+        shade = 0.54 + Math.min(0.36, Math.max(0, v.y) * 0.23) + 0.13 * Math.max(0, a.y);
+      }
       tint.push(this.paint.r * shade, this.paint.g * shade, this.paint.b * shade);
     }
     if (g.index) {
@@ -314,8 +335,23 @@ export class Kit {
     // Bake reflected light into the original vertex colours. The canvas and
     // 3D renderers share these samples and neither needs a per-frame pass.
     const { xyz, tint, normal } = this.solid;
-    for (const lamp of this.lamps.values()) {
-      for (let i = 0; i < xyz.length; i += 3) {
+    // Pre-bin adjacent lamps once. The 2.8 m falloff cannot cross
+    // more than one 3 m cell boundary in either axis.
+
+    const neighbours = new Map<number, Lamp[]>();
+    for (const [key, lamp] of this.lamps) {
+      for (let row = -1; row <= 1; row++)
+        for (let col = -1; col <= 1; col++) {
+          const cell = key + row * 64 + col;
+          const group = neighbours.get(cell);
+          if (group) group.push(lamp);
+          else neighbours.set(cell, [lamp]);
+        }
+    }
+    for (let i = 0; i < xyz.length; i += 3) {
+      const group = neighbours.get(Math.floor(xyz[i] / 3) + 64 * Math.floor(xyz[i + 2] / 3));
+      if (!group) continue;
+      for (const lamp of group) {
         const x = lamp.x - xyz[i],
           y = lamp.y - xyz[i + 1],
           z = lamp.z - xyz[i + 2];
