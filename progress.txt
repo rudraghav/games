@@ -2,6 +2,12 @@
 
 From a900e21. Trim stale visual paths and redundant resource work. Improve lighting, character motion and useful interaction cues in Last Local and lounges. Preserve all games, venue interactions, guest permissions, 2D and mobile fallbacks. Compare payload and exercise playable scenes. Rehearse the pending V25 migration, verify personal Games target and baseline, then migrate, push, deploy and inspect production. Scratch only in .vercel/llship/qa/v27, isolated build folders and temporary backend/.venv link.
 
+Pushed, deployed and live-verified V27 e820332 on personal Games. Production dpl_5g1zQz8UXrZAExZW8VitbDZsZn6F in bom1 includes V24–26. Applied additive b6f841cd209e on the dedicated Games database before promoting. Preserved other checkouts. See docs/evidence/lastlocal27-2026-12-28/README.md for reports, limits and follow-up.
+
+- 2,136 web tests, 9,524 backend tests, contracts, tooling, scene checks, 34 simulations and 123 hosted HTTP checks passed. Verified the public shooter, catalogue and party setup. Zero runtime errors or 5xx in the release window. Actual WebGL 2, physical phones and live multiplayer remain open. Chrome and the in-app browser lacked WebGL. Safari timed out.
+- Cut 343,906 bytes of stale textures, packed scenery buffers, improved light, poses and flashes, deferred inaudible tracks and added direct house guide navigation. No removed maps, guns or venues.
+- Stopped both isolated preview services and verified ports closed. Removed the temporary virtualenv link, test exports, caches, local Next build and clean single-use upload copy after checking HEAD against main, signed assets, references and open files. Reclaimed over 1 GiB allocated. Kept compact test logs, production receipts, release operators, dependencies and source. The upload can be recreated from e820332 and scripts/install_party_voice.mjs.
+
 ## 28 December 2026 · V26 venue depth and playable spaces
 
 Build on 3d2cbb0. Make solid objects, obstacles and event pads read as physical sets with visible sides, contacts, lighting and prop-specific detail. Preserve 2D, Open Field, collision and hazard timing. Make Frat House rooms, floors, music, drinks and backyard usable. Distinguish furnishing, lighting and landmarks across the other lounges. Protect the seven-venue party paths, sprites, voice, tablet and phone controls. Check actual rendering, games, navigation, contracts, budgets, migration and remote state. Push only the intended Games changes. Disposable testing under .vercel/llship/qa/v26, apps/web/.next and a temporary backend/.venv symlink.
