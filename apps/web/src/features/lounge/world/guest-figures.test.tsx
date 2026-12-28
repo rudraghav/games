@@ -85,6 +85,20 @@ describe('Lounge guest models', () => {
     figures.dispose();
   });
 
+  it('refreshes appearance when the displayed profile changes in place', () => {
+    const figures = new GuestFigures(1);
+    const colours = (who: Partial<SpecPerson>) => {
+      draw(figures, {}, who);
+      return figures.mesh.instanceColor!.array.slice(0, figures.mesh.count * 3);
+    };
+    const original = colours({});
+    expect(colours({})).toEqual(original);
+    expect(colours({ name: 'Nisha' })).not.toEqual(original);
+    expect(colours({})).toEqual(original);
+    expect(colours({ avatar: 2 })).not.toEqual(original);
+    figures.dispose();
+  });
+
   it('releases the instances, geometry and material together', () => {
     const figures = new GuestFigures(1);
     const { mesh } = figures;

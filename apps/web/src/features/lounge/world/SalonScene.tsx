@@ -539,9 +539,9 @@ class SalonRenderer {
   private ppu: number;
   private readonly tagState = new WeakMap<HTMLElement, TagState | null>();
   private readonly crowdTargets: { x: number; y: number; centre: Point }[] = [];
-  private inspecting: { centre: Point; origin: Point } | null = null;
+  private inspecting: { centre: Point; walkRevision: number } | null = null;
   private readonly bodies = new Map<string, {
-    x: number; top: number; foot: number; width: number; self: boolean;
+    x: number; top: number; foot: number; width: number; self: boolean; seated: boolean;
     head?: { x: number; y: number }; badge?: { x: number; y: number };
   }>();
   private lastSpec: SceneSpec | null = null;
@@ -680,11 +680,12 @@ class SalonRenderer {
   private follow(): Vector3 {
     const { world, controls } = this.props;
     const view = this.view();
-    // A count can be on the other side of the room. While stationary, inspect
-    // its world position. Walking, Fit or returning to the overview resumes follow.
+    // An existing walk can finish while the camera inspects a group. Only a
+    // new navigation command, Fit or the overview should cancel inspection.
     if (this.inspecting) {
-      const { centre, origin } = this.inspecting;
-      if (world.position.x === origin.x && world.position.z === origin.z && levelOf(controls.zoom.current) !== 'far') {
+      const { centre, walkRevision } = this.inspecting;
+      const steering = world.keys.size > 0 || Math.hypot(world.joystick.x, world.joystick.z) > 0.05;
+      if (world.walkRevision === walkRevision && !steering && levelOf(controls.zoom.current) !== 'far') {
         const aim = safeCentreTarget(this.size, controls.insets.current, centre, this.ppu, view);
         return new Vector3(aim.x, this.elevation(centre.x, centre.z) + 0.8, aim.z);
       }
@@ -997,7 +998,7 @@ class SalonRenderer {
       }
       if (visible) this.bodies.set(person.id, {
         x: foot.x, top, head, badge, foot: foot.y + radius * (dot || seated ? 1 : 0.4),
-        width: this.ppu * (dot ? 0.84 : 1.02 * scale), self: person.self,
+        width: this.ppu * (dot ? 0.84 : 1.02 * scale), self: person.self, seated,
       });
       if (dance && visible) {
         if (!this.glints) {
@@ -1336,14 +1337,14 @@ class SalonRenderer {
     const crowd = this.crowdTargets.find((at) => Math.hypot(x - at.x, y - at.y) <= 24);
     if (crowd) {
       const { controls, world } = this.props;
-      this.inspecting = { centre: crowd.centre, origin: { ...world.position } };
+      this.inspecting = { centre: crowd.centre, walkRevision: world.walkRevision };
       controls.zoom.current = Math.max(controls.floor.current, defaultZoom(this.size.width));
       this.props.onZoom();
       return null;
     }
     const reach = Math.max(24, (this.ppu * PERSON_DIAMETER) / 2);
     for (const [id, body] of this.bodies) {
-      if (body.self) continue;
+      if (body.self && !body.seated) continue;
       const centre = (body.foot + body.top) / 2;
       const height = body.foot - body.top;
       const rx = Math.max(reach, body.width / 2);
@@ -1354,7 +1355,8 @@ class SalonRenderer {
       if (body.badge) distance = Math.min(distance, Math.hypot(body.badge.x - x, body.badge.y - y) / Math.max(10, body.width * 0.21));
       if (distance < 1 && (!best || distance < best.distance)) best = { id, distance };
     }
-    if (best) return { kind: 'person', id: best.id };
+    // A tap on your seated figure must not reach the table or floor behind it.
+    if (best) return this.bodies.get(best.id)?.self ? null : { kind: 'person', id: best.id };
     if (this.landmark || this.arcade) {
       const ray = new Raycaster();
       ray.setFromCamera(new Vector2((x / this.size.width) * 2 - 1, 1 - (y / this.size.height) * 2), this.camera);

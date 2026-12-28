@@ -5,7 +5,10 @@
 At room and close zoom, guests walk, sit, hold drinks and gesture in 3D.
 The same avatar colours and earned frames appear in initials beside guests.
 A ring marks your own feet. The floor overview uses dots and group counts.
-Tap a group count to see individual people. Your character stays put. Walk, reset the view or return to the overview to follow yourself again.
+Tap a group count to see individual people. A walk already underway can finish.
+Start a new walk, steer, reset the view or return to the overview to follow yourself again.
+Tapping your own seated figure leaves you in place. Changing display name or avatar
+refreshes the appearance. Existing profile IDs are still available to clients.
 Seated guests rest on the local chair or cushion, including the upstairs tables.
 Walking follows distance travelled. A jump in location resets the stride.
 Reduced motion keeps poses still. The camera and body projection determine

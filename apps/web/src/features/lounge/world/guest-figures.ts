@@ -61,6 +61,8 @@ type Track = {
   speed: number;
   turn: number;
   seed: number;
+  name: string;
+  avatar: number;
 };
 
 export class GuestFigures {
@@ -149,8 +151,13 @@ export class GuestFigures {
   // A teleport or a long hidden interval never plays a burst of catch-up steps.
   private walk(p: SpecPerson, a: Pose) {
     let t = this.tracks.get(p.id);
-    if (!t) {
-      t = { x: p.x, z: p.z, time: a.now, phase: 0, speed: 0, turn: 0, seed: seedOf(p.id) };
+    if (!t || t.name !== p.name || t.avatar !== p.avatar) {
+      // A profile change must not leave a permanent account-only visual signature.
+      const seed = seedOf(JSON.stringify([p.id, p.name, p.avatar]));
+      t = {
+        x: p.x, z: p.z, time: a.now, phase: 0, speed: 0, turn: 0,
+        name: p.name, avatar: p.avatar, seed,
+      };
       this.tracks.set(p.id, t);
     }
     const dx = p.x - t.x,

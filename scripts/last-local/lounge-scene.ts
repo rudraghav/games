@@ -196,6 +196,14 @@ async function check() {
   const people = occupants.length;
   if (pose === 'seat' && !occupants.some((p) => p.self && p.seated)) throw new Error('Not seated');
   let taps = 0;
+  if (pose === 'seat') {
+    const self = occupants.find((p) => p.self)!;
+    const head = scene.bodies.get(self.id)?.head;
+    const rect = scene.renderer.domElement.getBoundingClientRect();
+    if (!head || scene.pick(rect.left + head.x, rect.top + head.y) !== null)
+      throw new Error('Seated self tap reached another target');
+    taps++;
+  }
   if (cast) {
     const rect = scene.renderer.domElement.getBoundingClientRect();
     for (const person of occupants) {
@@ -222,6 +230,9 @@ async function check() {
     )
       throw new Error('Invalid crowd targets');
     const rect = scene.renderer.domElement.getBoundingClientRect();
+    const walking = params.has('walking');
+    if (walking && !world.approach(world.zone.spots[0].id, false))
+      throw new Error('Could not start a walk');
     if (scene.pick(rect.left + at.x, rect.top + at.y) || props.controls.zoom.current < 28)
       throw new Error('Group tap did not zoom');
     const origin = { ...world.position };
@@ -231,9 +242,13 @@ async function check() {
       const head = scene.bodies.get(p.id)?.head;
       return head && Math.hypot(head.x - rect.width / 2, head.y - rect.height / 2) < 100;
     });
-    if (!centred || world.position.x !== origin.x || world.position.z !== origin.z)
-      throw new Error('Group tap missed the distant guests or moved the viewer');
-    world.position = { x: origin.x - 0.25, z: origin.z };
+    const moved = world.position.x !== origin.x || world.position.z !== origin.z;
+    if (!centred || moved !== walking)
+      throw new Error('Group tap missed the guests or changed the walk');
+    if (walking && innerWidth < innerHeight) world.joystick = { x: 1, z: 0 };
+    else if (walking) world.press('right', true);
+    else if (!world.approach(world.zone.spots[0].id, reduced))
+      throw new Error('Could not start a new walk');
     for (let step = 1; step <= (reduced ? 1 : 22); step++) scene.frame(now + 1100 + step * 50, 0.05);
     const self = occupants.find((p) => p.self)!;
     const head = scene.bodies.get(self.id)?.head;

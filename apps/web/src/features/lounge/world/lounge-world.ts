@@ -100,6 +100,8 @@ export class LoungeWorld {
   path: Point[] = [];
   /** Where a tap-to-walk is heading, for the dotted preview. */
   pathGoal: Point | null = null;
+  /** Distinguish a new walk command from movement along an existing path. */
+  walkRevision = 0;
   /** The cushion a walk is heading for, if any: if someone else takes it, walk to the next. */
   pathAnchor: string | null = null;
   /** When the walk to `pathAnchor` ended: its claim is watched a moment longer (arrival races). */
@@ -535,6 +537,7 @@ export class LoungeWorld {
     const goal = anchor ?? point;
     const path = findPath(this.grid, this.position, goal);
     if (!path.length) return false;
+    this.walkRevision += 1;
     if (anchor) path[path.length - 1] = { x: anchor.x, z: anchor.z };
     if (instant) {
       const end = path[path.length - 1];
