@@ -208,6 +208,7 @@ function blast(s: SimState, b: Bullet, skip: number) {
       e.impactAngle = Math.atan2(e.y - b.y, e.x - b.x);
       damage(e, b.damage * (0.9 - 0.18 * d));
     }
+    if (e.hp <= 0) e.finish = { family: b.family, color: b.color, effect: 'splash' };
     if (vortex && d > 0.03) {
       e.impulseX += (10 * (b.x - e.x)) / d;
       e.impulseY += (10 * (b.y - e.y)) / d;
@@ -246,13 +247,20 @@ function hit(s: SimState, b: Bullet, e: Mob) {
   if (bonus) e.counter = undefined;
   damage(e, (blocked ? b.damage * 0.3 : b.damage - absorbed) + bonus);
   if (ice) {
-    fracture(s, e);
+    fracture(s, e, b.family);
   } else if (absorbed && !e.plate && !e.charge && !e.windup) {
     // Breaking a plate staggers the front rank, but never shifts a warned rush.
     e.impulseX += Math.cos(e.impactAngle) * 4.5;
     e.impulseY += Math.sin(e.impactAngle) * 4.5;
   }
   if (has(b, 'reap') && !blocked && e.kind !== 'boss' && e.hp <= e.maxHp * 0.2) e.hp = 0;
+  if (e.hp <= 0) {
+    e.finish = {
+      family: b.family,
+      color: ice ? '#b8f2ff' : b.color,
+      effect: ice || has(b, 'frost') ? 'frost' : has(b, 'splash') ? 'splash' : b.effect,
+    };
+  }
   s.run.hits++;
   const struck =
     blocked || absorbed
@@ -283,6 +291,7 @@ function hit(s: SimState, b: Bullet, e: Mob) {
     if (victim) {
       victim.impactAngle = Math.atan2(victim.y - e.y, victim.x - e.x);
       damage(victim, b.damage * 0.74);
+      if (victim.hp <= 0) victim.finish = { family: b.family, color: b.color, effect: 'chain' };
       cue(s, 'link', e, undefined, b.color, victim);
     }
   }

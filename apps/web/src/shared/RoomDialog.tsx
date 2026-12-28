@@ -1,17 +1,19 @@
 'use client';
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, ChevronDown, Minus, Plus } from 'lucide-react';
 import { Avatar, Button, Modal, ChoiceGroup } from '@games/ui';
 import { games, gameById } from '@games/api-client/catalog';
+import { ApiError } from '@games/api-client';
 import { api } from '@/lib/session';
+import { PartyAdmission, type GuestPolicy } from './PartyAdmission';
 import { keys } from './query-keys';
 import { rememberedPlayer, rememberPlayer } from './player-preferences';
 import { refreshPlayer } from './player-query';
 import { formatInviteInput, roomInvite } from './room-invite';
 import { roomPath } from './game-paths';
-import { partyPath, partyPlaces, type Destination } from './lounge-path';
+import { partyPath, type Destination } from './lounge-path';
 import { botNameProblem, emptyBotRows, type BotRow } from './bot-seats';
 import { createRoomInput, setupBotCount, startsImmediately } from './room-setup';
 import { BotPlayersFields } from './BotPlayersFields';
@@ -32,7 +34,8 @@ interface RoomDialogProps {
   friendsOnly?: boolean;
   /** Suggested group size for an editable friends setup. */
   initialCapacity?: number;
-  /** A private party created with its first multiplayer table. */
+  /** Private gathering, optionally with a game ready at the first table. */
+  partyPicker?: ReactNode;
   partyZone?: Destination;
   /** An existing main or side table cannot change to a solo experience. */
   partyTable?: boolean;
@@ -49,6 +52,7 @@ export function RoomDialog({
   friendsOnly = false,
   initialCapacity,
   partyZone,
+  partyPicker,
   partyTable = false,
 }: RoomDialogProps) {
   const avatarPicker = useRef<HTMLDetailsElement>(null);
@@ -56,6 +60,9 @@ export function RoomDialog({
   const router = useRouter();
   const cache = useQueryClient();
   const me = useQuery({ queryKey: keys.me, queryFn: () => api.me(), enabled: open });
+  const [policy, setPolicy] = useState<GuestPolicy>({ partyLimit: 30, partyAccess: 'link' });
+  const [later, setLater] = useState(Boolean(partyZone));
+  const [request, setRequest] = useState<'ask' | 'waiting'>();
   const [selectedGame, setSelectedGame] = useState(gameId);
   const [playWith, setPlayWith] = useState<'friends' | 'bots'>(
     withBots && !friendsOnly ? 'bots' : 'friends',
@@ -105,10 +112,15 @@ export function RoomDialog({
   async function submit(event: FormEvent) {
     event.preventDefault();
     // The clash is already explained beside the bot names.
-    if (botProblem || adultsBlocked) return;
+    if (pending || botProblem || adultsBlocked) return;
     setPending(true);
     setError('');
     try {
+      if (mode === 'join' && request === 'ask') {
+        await api.requestPartyEntry(roomInvite(code), displayName.trim(), chosenAvatar);
+        setRequest('waiting');
+        return;
+      }
       let room =
         mode === 'join'
           ? await api.join(roomInvite(code), displayName.trim(), chosenAvatar)
@@ -116,11 +128,14 @@ export function RoomDialog({
             ? await api.configure(roomId, game.id, capacity, settings)
             : await api.create({
                 partyZone,
+                ...(partyZone ? { ...policy, partyHangout: later } : {}),
                 ...createRoomInput({
                   ...choice,
                   name: displayName,
                   avatar: chosenAvatar,
-                  roomName,
+                  roomName: partyZone
+                    ? roomName.trim() || displayName.trim() + '’s party'
+                    : roomName,
                   settings,
                   botRows,
                 }),
@@ -141,16 +156,25 @@ export function RoomDialog({
       cache.setQueryData(keys.room(room.id), room);
       // Room entry already committed. A failed identity read must lead to the
       // room's read-only retry state, never back to a repeatable create/join.
-      await refreshPlayer(cache, () => api.me()).catch(() => undefined);
+      if (room.partyZone && !room.adultConfirmationRequired) {
+        // The private floor rechecks both identity and membership. Don't block navigation on a redundant read.
+        void cache.invalidateQueries({ queryKey: keys.me, refetchType: 'none' });
+      } else await refreshPlayer(cache, () => api.me()).catch(() => undefined);
       onOpenChange(false);
       const enterParty =
-        (partyZone || mode === 'join') &&
-        room.partyZone &&
-        !room.adultConfirmationRequired &&
-        room.status !== 'playing';
+        (partyZone || mode === 'join') && room.partyZone && !room.adultConfirmationRequired;
       router.push(enterParty ? partyPath(room.id) : roomPath(room));
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Please try again.');
+      if (
+        mode === 'join' &&
+        error instanceof ApiError &&
+        error.status === 403 &&
+        error.message === 'Ask the host to approve your visit.'
+      ) {
+        if (request === 'waiting')
+          setError('Your request hasn’t been approved yet. Try again in a moment.');
+        else setRequest('ask');
+      } else setError(error instanceof Error ? error.message : 'Please try again.');
     } finally {
       setPending(false);
     }
@@ -185,31 +209,63 @@ export function RoomDialog({
               ? 'Choose a game for this room.'
               : 'Choose a game and seat count.'
             : partyZone
-              ? `${partyPlaces.find((space) => space.id === partyZone)?.name} · Choose your first game. You can switch games together later.`
+              ? undefined
               : game.maxPlayers === 1
                 ? 'A private space for your own reading.'
                 : 'Invite-only. Share a link or room code to add friends.'
       }
     >
-      <form className="room-setup-form room-setup-form--simple" onSubmit={submit}>
+      <form
+        className={
+          partyZone
+            ? 'room-setup-form room-setup-form--simple party-setup'
+            : 'room-setup-form room-setup-form--simple'
+        }
+        onSubmit={submit}
+      >
         {mode === 'join' ? (
-          <RoomCodeField value={code} onChange={setCode} />
+          <RoomCodeField
+            value={code}
+            onChange={(next) => {
+              setCode(next);
+              setRequest(undefined);
+              setError('');
+            }}
+          />
         ) : (
           <>
+            {partyZone ? (
+              <>
+                {partyPicker}
+                <label className="field">
+                  Party name
+                  <input
+                    className="input"
+                    value={roomName}
+                    onChange={(e) => setRoomName(e.target.value)}
+                    maxLength={60}
+                    placeholder={displayName ? displayName + '’s party' : 'Friday night'}
+                  />
+                </label>
+                <PartyAdmission value={policy} onChange={setPolicy} disabled={pending} />
+              </>
+            ) : null}
             {!fixedGame ? (
               <label className="field">
-                The game
+                {partyZone ? 'First game' : 'The game'}
                 <select
                   className="input"
-                  value={game.id}
+                  value={later ? '' : game.id}
                   onChange={(event) => {
-                    const next = gameById(event.target.value);
+                    setLater(!event.target.value);
+                    const next = gameById(event.target.value || 'uno');
                     setSelectedGame(next.id);
                     setCapacity(Math.max(next.minPlayers, Math.min(capacity, next.maxPlayers)));
                     setSettings({});
                     setAdultsConfirmed(false);
                   }}
                 >
+                  {partyZone && <option value="">Just hang out · choose later</option>}
                   {games
                     .filter((item) => (!partyZone && !partyTable) || item.playMode !== 'solo')
                     .map((item) => (
@@ -220,7 +276,7 @@ export function RoomDialog({
                 </select>
               </label>
             ) : null}
-            {game.maxPlayers > 1 ? (
+            {!later && game.maxPlayers > 1 ? (
               <div className="room-play-options">
                 {mode === 'create' && game.botsSupported && !friendsOnly ? (
                   <div className="room-play-mode">
@@ -297,6 +353,11 @@ export function RoomDialog({
             ) : null}
           </>
         )}
+        {partyZone && !later && capacity > policy.partyLimit && (
+          <p className="small muted">
+            Only {policy.partyLimit} people can join this party, including spectators.
+          </p>
+        )}
         {mode !== 'configure' ? (
           <div className="room-player-fields">
             <label className="field">
@@ -348,14 +409,16 @@ export function RoomDialog({
             }
           />
         ) : null}
-        {mode !== 'join' && (mode === 'create' || game.settings.length > 0) ? (
+        {mode !== 'join' &&
+        !later &&
+        ((mode === 'create' && !partyZone) || game.settings.length > 0) ? (
           <details className="room-extra-options">
             <summary>
-              {mode === 'create' ? 'Room options' : 'Game rules'}
+              {mode === 'create' && !partyZone ? 'Room options' : 'Game rules'}
               <ChevronDown size={16} aria-hidden="true" />
             </summary>
             <div className="room-extra-fields">
-              {mode === 'create' ? (
+              {mode === 'create' && !partyZone ? (
                 <label className="field">
                   Room name
                   <input
@@ -408,6 +471,29 @@ export function RoomDialog({
             Confirm everyone in this room is 18 or older to use the 18+ edition.
           </p>
         ) : null}
+        {request && (
+          <div>
+            <p role="status" className="small muted">
+              {request === 'ask'
+                ? 'The host approves new guests. Send your name and avatar to ask to join.'
+                : 'Request sent. Check in within 10 minutes of approval using this invitation.'}
+            </p>
+            {request === 'waiting' && error && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={pending}
+                onClick={() => {
+                  setRequest('ask');
+                  setError('');
+                }}
+              >
+                Ask again
+              </Button>
+            )}
+          </div>
+        )}
         {error ? (
           <p className="error-note" role="alert">
             {error}
@@ -419,7 +505,11 @@ export function RoomDialog({
           </Button>
           <Button type="submit" pending={pending || nameLoading} disabled={adultsBlocked}>
             {mode === 'join'
-              ? 'Join the room'
+              ? request === 'ask'
+                ? 'Ask to join'
+                : request === 'waiting'
+                  ? 'Check approval'
+                  : 'Join the room'
               : mode === 'configure'
                 ? 'Choose game'
                 : playWith === 'bots' || (autoStart && game.playMode !== 'solo')

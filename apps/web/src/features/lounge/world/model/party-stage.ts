@@ -76,7 +76,7 @@ export function approachPartyTable(world: LoungeWorld, slot: number, instant: bo
 type PartySign = TableSign & { slot: number; description: string };
 
 export function partySigns(tables?: readonly PartyTable[]): PartySign[] {
-  if (!tables?.length) return [];
+  if (!tables) return [];
   return spots.map<PartySign>((spot, slot) => {
     const table = tables.find((item) => item.slot === slot);
     const title = 'Table ' + (slot + 1);
@@ -173,7 +173,7 @@ export function partyPick(
       actions.onLandmark();
       break;
     case 'table': {
-      const slot = actions.tables?.length ? spots.indexOf(pick.spot) : 0;
+      const slot = actions.tables ? spots.indexOf(pick.spot) : 0;
       if (slot >= 0) actions.onTable(slot);
       else world.approach(pick.spot, instant);
       break;

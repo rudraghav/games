@@ -83,6 +83,7 @@ import { besideLandmark, layoutFor, nearLandmark, places } from './model/destina
 import { Spaces, SpaceTools } from './Spaces';
 import './lounge-world.css';
 
+const HostParty = lazy(() => import('../PartySetup').then((m) => ({ default: m.PartySetup })));
 const SalonScene = lazy(() => import('./SalonScene'));
 
 
@@ -1797,8 +1798,9 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
 
       <PhotoDialog booth={photo} />
       {hostingParty ? (
-        <RoomDialog open friendsOnly partyZone={zone} onOpenChange={setHostingParty}
-          gameId={{salon:'uno', terrace:'would-you-rather', garden:'four-in-a-row', reef:'gem-market', stars:'quiz-night', dunes:'uno', frat:'uno'}[zone]} />
+        <Suspense fallback={<p role="status">Opening party setup…</p>}>
+          <HostParty initial={zone} close={() => setHostingParty(false)} />
+        </Suspense>
       ) : null}
       {exploring ? <Spaces current={zone} host={anonymous ? null : () => { setExploring(false); setHostingParty(true); }} zones={directory.data ?? []} list={view === 'list'} close={() => setExploring(false)} visit={visitLandmark} game={Boolean(dock.game)} /> : null}
       <Modal open={quickJoin} onOpenChange={setQuickJoin} title="Quick join" wide>

@@ -39,6 +39,13 @@ const roomGate = z.object({
   owner_id: z.string().uuid(),
   members: z.array(memberGate),
   party_zone: partyZone.nullish(),
+  party_access: z.enum(['link', 'named', 'approval']).nullish(),
+  party_limit: z.number().int().min(2).max(30).nullish(),
+  party_hangout: z.boolean().optional(),
+  party_requests: z
+    .array(z.object({ id: z.string().uuid(), name: z.string().min(1).max(30), avatar }))
+    .max(20)
+    .optional(),
   parent_party_id: z.string().uuid().nullish(),
   party_slot: z.number().int().min(1).max(3).nullish(),
   party_locked: z.boolean().optional(),
@@ -47,6 +54,7 @@ const roomGate = z.object({
 const invitationGate = z.object({
   room_id: z.string().uuid(),
   room_name: z.string(),
+  party_hangout: z.boolean().optional(),
   game_id: z.string().min(1),
   from_name: z.string(),
   from_avatar: avatar,
@@ -111,6 +119,21 @@ export function mapGame(game: Wire['GameView']) {
 export function mapRoom(wire: Wire['RoomView']) {
   const gate = roomGate.parse(wire);
   if (
+    (!gate.party_zone &&
+      (gate.party_hangout ||
+        gate.party_requests?.length ||
+        gate.party_access ||
+        gate.party_limit)) ||
+    (gate.party_requests?.length &&
+      (gate.party_access !== 'approval' ||
+        !wire.invite_token ||
+        new Set(gate.party_requests.map((guest) => guest.id)).size !==
+          gate.party_requests.length)) ||
+    (gate.party_hangout &&
+      (gate.status !== 'lobby' ||
+        wire.match_id ||
+        wire.game ||
+        wire.members.some((m) => m.seated || m.ready))) ||
     Boolean(gate.parent_party_id) !== Boolean(gate.party_slot) ||
     (gate.parent_party_id &&
       (gate.parent_party_id === gate.id ||
@@ -133,7 +156,14 @@ export function mapRoom(wire: Wire['RoomView']) {
       ? { parentPartyId: gate.parent_party_id, partySlot: gate.party_slot }
       : {}),
     ...(gate.party_zone
-      ? { partyZone: gate.party_zone, partyLocked: gate.party_locked === true }
+      ? {
+          partyZone: gate.party_zone,
+          partyLocked: gate.party_locked === true,
+          partyAccess: gate.party_access ?? 'link',
+          partyLimit: gate.party_limit ?? 30,
+          ...(gate.party_hangout ? { partyHangout: true as const } : {}),
+          ...(gate.party_requests?.length ? { partyRequests: gate.party_requests } : {}),
+        }
       : {}),
     capacity: wire.capacity,
     settings: wire.settings,
@@ -215,6 +245,7 @@ export function mapScreen(wire: Wire['ScreenView']) {
     messages: [],
     invite_token: null,
     pending_invites: [],
+    party_requests: [],
     bot_pending: false,
     bot_due_at: null,
   });
@@ -244,7 +275,11 @@ export function mapPlayerSearch(wire: Wire['PlayerSearch']) {
 /** Where a room code leads for a player who is already in that room. */
 export function mapRoomLookup(wire: Wire['RoomLookup']) {
   const room = z.object({ id: z.string().uuid(), game_id: z.string().min(1) }).parse(wire);
-  return { id: room.id, gameId: room.game_id };
+  return {
+    id: room.id,
+    gameId: room.game_id,
+    ...(wire.party_hangout === true ? { partyHangout: true as const } : {}),
+  };
 }
 
 export function mapMe(wire: Wire['MeView']) {
@@ -257,6 +292,7 @@ export function mapMe(wire: Wire['MeView']) {
       .map((invitation) => ({
         roomId: invitation.room_id,
         roomName: invitation.room_name,
+        ...(invitation.party_hangout ? { partyHangout: true as const } : {}),
         gameId: invitation.game_id,
         fromName: invitation.from_name,
         fromAvatar: invitation.from_avatar,
@@ -267,6 +303,7 @@ export function mapMe(wire: Wire['MeView']) {
     rooms: wire.rooms.map((room) => ({
       id: room.id,
       name: room.name,
+      ...(room.party_hangout === true ? { partyHangout: true as const } : {}),
       gameId: room.game_id,
       status: room.status,
       players: room.players,

@@ -9,7 +9,7 @@ import { setSounds } from '@/shared/sound';
 import { places } from './model/destinations';
 import { paintHorizon } from './scenery';
 
-function Preview({ zone }: { zone: Destination }) {
+export function Preview({ zone }: { zone: Destination }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (canvas.current) paintHorizon(canvas.current, zone);
@@ -110,12 +110,12 @@ export function Spaces({
         ) : (
           <Link
             className="button button--secondary button--md"
-            href={'/sign-in?next=' + encodeURIComponent(loungePath(current))}
+            href={'/sign-in?next=' + encodeURIComponent('/?host=' + current)}
           >
             Sign in to host a party
           </Link>
         )}
-        <p>Give your group a private copy of {here.name} with its own game table.</p>
+        <p>Start a private {here.name} with friends. Pick a game now or open a table later.</p>
       </div>
       {game ? (
         <p className="space-note">

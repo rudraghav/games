@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { PartyEntry } from '@/features/lounge/world/PartyEntry';
+import { PartyWithGames } from './PartyWithGames';
 
 export const metadata: Metadata = {
   title: 'Private party · Games',
@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default async function PartyPage({ params }: { params: Promise<{ id: string }> }) {
-  return <PartyEntry id={(await params).id} />;
+  return <PartyWithGames id={(await params).id} />;
 }

@@ -494,6 +494,13 @@ and private rooms never use public prediction. See the
 
 ## Private parties
 
+`PartySetup.tsx` lets signed-in hosts start a gathering in any of the seven
+spaces. Opening a game can wait until people arrive. The people limit
+includes the host and spectators. Entry can use a link, named invitations or
+host approval. Switching back to link entry issues a new code and link.
+The host can review requests, manage guests and move the party between
+available spaces. The public Explore links always lead to the public lounge.
+
 `PrivateParty.tsx` confirms a fresh room membership, owns the invitation and
 door controls and refreshes the authorized room snapshot after a revision
 change. `PartyFloor.tsx` gets the local profile, title and table link. The
@@ -504,12 +511,14 @@ backs off on failure. `model/party-pacing.ts` coalesces changes to the newest
 pose. `party-updates.ts` listens for recipient-only refresh requests. They
 carry no state or permissions. Polling continues if Realtime is unavailable.
 Hidden tabs abort requests, clear guests and stop polling.
-`PartyStage.tsx` lazy-loads the same renderer and five places with a private
+`PartyStage.tsx` lazy-loads the same renderer and seven places with a private
 overlay. List mode works without WebGL. Public tickets are never used here.
 
-The host can call guests over. Guests choose whether to move. Each table tap
-opens the same active room. Returning does not require another invitation.
-The game continues while a player visits. See `docs/PRIVATE_PARTIES.md`.
+The host can call guests over. Guests choose whether to move. A new
+gathering shows four empty tables with the first reserved for the host.
+Players can opt into **Play inside the party** to keep their avatar parked
+and their existing voice session active while at a table. Returning does
+not require another invitation. The game continues while a player visits. See `docs/PRIVATE_PARTIES.md`.
 
 ## Private voice
 

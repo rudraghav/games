@@ -6,7 +6,7 @@ from typing import Any, Literal, TypeVar
 
 from sqlalchemy import Select, SQLColumnExpression, and_, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.orm import Session, aliased, load_only
 
 from app.models import (
     LoungeBan,
@@ -22,7 +22,7 @@ from app.models import (
     RoomInvite,
     TarotReading,
 )
-from app.rooms.party_types import VoiceRemoval
+from app.rooms.party_types import APPROVED, VoiceRemoval
 
 CHANCE_GAME_IDS = ("roulette", "slots")
 _Query = TypeVar("_Query", bound="Select[Any]")
@@ -135,6 +135,21 @@ class Repository:
             ).all()
         )
 
+    def requested_guests(self, room: Room, now: float) -> list[Profile]:
+        """Current, unexpired profiles, visible to the host of this party only."""
+        ids = [
+            user for user, expiry in room.party_requests.items()
+            if expiry > now and not user.startswith(APPROVED)
+        ]
+        if not ids or not room.party_zone:
+            return []
+        hidden = self.party_exclusions(room, room.party_zone, room.owner_id, now)
+        by_id = {
+            row.id: row
+            for row in self.session.scalars(select(Profile).where(Profile.id.in_(ids)))
+        }
+        return [by_id[user] for user in ids if user not in hidden and user in by_id]
+
     def room_invite(self, room_id: str, user_id: str) -> RoomInvite | None:
         return self.session.get(RoomInvite, (room_id, user_id))
 
@@ -178,7 +193,8 @@ class Repository:
         seated = (
             select(func.count())
             .where(
-                Member.room_id == Room.id, Member.active.is_(True), Member.seated.is_(True)
+                Member.room_id == Room.id, Member.active.is_(True),
+                or_(Room.party_hangout.is_(True), Member.seated.is_(True)),
             )
             .correlate(Room)
             .scalar_subquery()
@@ -197,14 +213,13 @@ class Repository:
         ]
 
     def members(self, room_id: str) -> list[tuple[Member, Profile]]:
-        return list(
-            self.session.execute(
-                select(Member, Profile)
-                .join(Profile, Profile.id == Member.user_id)
-                .where(Member.room_id == room_id, Member.active.is_(True))
-                .order_by(Member.joined_at)
-            ).tuples()
+        rows = self.session.execute(
+            select(Member, Profile)
+            .join(Profile, Profile.id == Member.user_id)
+            .where(Member.room_id == room_id, Member.active.is_(True))
+            .order_by(Member.joined_at)
         )
+        return [(member, profile) for member, profile in rows]
 
     def member(self, room_id: str, user_id: str) -> Member | None:
         return self.session.get(Member, (room_id, user_id))
@@ -253,6 +268,10 @@ class Repository:
             (room, int(count), seated is not None, bool(seated))
             for room, count, seated in self.session.execute(
                 select(Room, seats, viewer)
+                .options(load_only(
+                    Room.id, Room.parent_party_id, Room.party_slot, Room.game_id, Room.capacity,
+                    Room.status, Room.owner_id, raiseload=True,
+                ))
                 .where(or_(Room.id == parent_id, Room.parent_party_id == parent_id),
                        Room.status != "closed")
                 .order_by(Room.party_slot.asc().nulls_first())
@@ -263,7 +282,14 @@ class Repository:
         # Simultaneous guests may move in parallel. Changes to membership,
         # ownership or party settings take the room's exclusive lock instead.
         return self.session.scalar(
-            select(Room).where(Room.id == room_id).with_for_update(read=True)
+            select(Room)
+            # Pulses and parent checks have no use for codes, encrypted
+            # invitations or the host's incoming admission requests.
+            .options(load_only(
+                Room.id, Room.party_zone, Room.owner_id, Room.status, Room.revision,
+                Room.game_id, Room.settings, Room.party_hangout, raiseload=True,
+            ))
+            .where(Room.id == room_id).with_for_update(read=True)
         )
 
     def party_exclusions(
@@ -492,6 +518,13 @@ class Repository:
     ) -> list[tuple[Member, Profile, PartyPresence]]:
         rows = self.session.execute(
             select(Member, Profile, PartyPresence)
+            .options(
+                load_only(
+                    Member.room_id, Member.user_id, Member.is_bot, Member.adult_confirmed_at,
+                    Member.seen_at, raiseload=True,
+                ),
+                load_only(Profile.id, Profile.name, Profile.avatar, Profile.cosmetics, raiseload=True),
+            )
             .join_from(Member, Profile, Profile.id == Member.user_id)
             .join_from(Member, PartyPresence)
             .where(

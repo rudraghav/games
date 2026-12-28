@@ -1,3 +1,4 @@
+import { gaits } from './actor-gait';
 import { fallenCast } from './actors-fall';
 import type { splatter } from './splatter';
 import { actionTravel, recoil } from './combat-motion';
@@ -39,7 +40,9 @@ const monsters: Record<EnemyKind, { size: number; hide: number; accent: number; 
 const tau = 2 * Math.PI;
 const angleDelta = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-type Figure = Enemy & Pick<Mob, 'elite' | 'champion' | 'secondSalvo' | 'impactAngle'>;
+type Figure = Enemy &
+  Partial<Pick<Mob, 'charge'>> &
+  Pick<Mob, 'elite' | 'champion' | 'secondSalvo' | 'impactAngle'>;
 type Gait = {
   phase: number;
   energy: number;
@@ -84,7 +87,15 @@ class Cast extends Rig {
 
   // The front foot plants, rolls through a straight support phase and swings
   // back to the front. Match the duration of foot contact to travel speed.
-  private walk(body: Body, scale: number, time: number, heavy: boolean, hero: boolean, dash = 0) {
+  private walk(
+    body: Body,
+    scale: number,
+    time: number,
+    heavy: boolean,
+    hero: boolean,
+    dash = 0,
+    tempo = 1,
+  ) {
     let step = this.strides.get(body.id);
     if (!step || time < step.time) {
       step = {
@@ -123,7 +134,7 @@ class Cast extends Rig {
     step.energy += (gain - step.energy) * (1 - Math.exp(-dt * 20));
     step.contact = 0.5 - 0.23 * Math.min(1, travel / 5.8);
     const cadence = hero ? 1 : 0.91 + ((appearanceCode(body.id) >>> 10) & 15) * 0.012;
-    const frequency = Math.min(3.2, ((heavy ? 0.8 : 1.1) + 0.245 * travel) * cadence);
+    const frequency = Math.min(3.2, ((heavy ? 0.8 : 1.1) + 0.245 * travel) * cadence * tempo);
     const reach = Math.min(0.337, (travel * step.contact) / (2 * frequency));
     step.reach += (reach - step.reach) * (1 - Math.exp(-dt * 23));
     step.phase = (step.phase + dt * frequency * Math.min(1, step.energy * 6) * (1 - dash)) % 1;
@@ -377,67 +388,51 @@ class Cast extends Rig {
     this.part('cloth', skin, head, 0, 0, 0.011, 0.403, 0.486, 0.409);
     this.part('cloth', 0x452121, head, 0, -0.099, 0.041, 0.402, 0.284, 0.36);
     this.part('cloth', skin, head, 0, -0.002, 0.111, 0.36, 0.298, 0.236);
-    this.part('cloth', skin, head, 0, -0.031, 0.23, 0.068, 0.078, 0.07);
-    for (const s of sides) {
-      this.part('cloth', ink, head, s * 0.081, 0.016, 0.211, 0.041, 0.051, 0.03);
-      this.part('plate', ink, head, s * 0.087, 0.049, 0.196, 0.105, 0.03, 0.04, 0, s * 0.18);
-      this.part('cloth', skin, head, s * 0.192, -0.012, 0.002, 0.108, 0.144, 0.096);
+    // Match the overhead shell. A dark gasket separates the blue visor
+    // from the amber dome even under the warm lamps on the wedding map.
+    this.part('cloth', ink, head, 0, 0.073, 0.036, 0.519, 0.325, 0.501);
+    this.part('cloth', 0x163753, head, 0, 0.063, 0.147, 0.476, 0.253, 0.331);
+    this.part('light', 0x89eaf3, head, -0.058, 0.069, 0.292, 0.233, 0.045, 0.057, 0, -0.121);
+    this.part('shaft', ink, head, 0, 0.132, -0.019, 0.548, 0.078, 0.568, -0.107);
+    this.part('cloth', jacket, head, 0, 0.163, -0.021, 0.571, 0.387, 0.576, -0.107);
+    this.part('shaft', seam, head, 0, 0.168, -0.02, 0.568, 0.041, 0.567, -0.107);
+    this.part('plate', ink, head, 0, 0.178, 0.227, 0.192, 0.117, 0.088, -0.107);
+    this.part('light', pearl, head, 0, 0.181, 0.268, 0.169, 0.095, 0.065);
+    // Three short lengths let the reflective stripe hug the dome.
+    for (let n = -1; n <= 1; n++) {
+      const z = n * 0.119 - 0.019;
+      const y = n ? 0.335 : 0.356;
+      this.part('plate', seam, head, 0, y, z, 0.142, 0.028, 0.138, n * 0.347);
+      this.part('light', 0xfff1c1, head, 0, y + 0.015, z, 0.12, 0.036, 0.168, n * 0.347);
     }
-    this.part('cloth', ink, head, 0, 0.114, -0.036, 0.471, 0.356, 0.48, -0.25);
-    this.part('cloth', 0x2e2131, head, 0.036, 0.203, 0.06, 0.393, 0.204, 0.355, -0.27, 0.153);
-    for (let i = 0; i < 3; i++) {
-      this.part(
-        'cloth',
-        i === 1 ? 0x422d3b : 0x322333,
-        head,
-        -0.098 + 0.079 * i,
-        0.26 + 0.012 * i,
-        0.12,
-        0.101,
-        0.063,
-        0.23,
-        -0.23,
-        0,
-        0.41,
-      );
-    }
-    // A reflective headlamp band remains visible when the shoulders hide the gun.
-    this.part('shaft', seam, head, 0, 0.15, -0.015, 0.521, 0.074, 0.523, -0.18);
-    this.part('plate', ink, head, 0, 0.19, 0.223, 0.169, 0.11, 0.099, -0.23);
-    this.part('light', pearl, head, 0, 0.203, 0.268, 0.165, 0.107, 0.09);
-    // Crossed reflective tape visible at the steep camera angle.
     for (const side of sides) {
       this.part(
         'plate',
         ink,
         head,
-        side * 0.123,
-        0.289,
-        0.036,
-        0.099,
-        0.038,
-        0.204,
-        -0.15,
-        side * -0.33,
-        side * -0.55,
+        side * 0.208,
+        0.275,
+        -0.036,
+        0.062,
+        0.045,
+        0.183,
+        0,
+        side * -0.66,
       );
       this.part(
-        'light',
-        yolk,
+        'plate',
+        steel,
         head,
-        side * 0.123,
-        0.309,
+        side * 0.222,
+        0.294,
+        -0.068,
         0.036,
-        0.056,
-        0.035,
-        0.173,
-        -0.15,
-        side * -0.33,
-        side * -0.55,
+        0.022,
+        0.081,
+        0,
+        side * -0.66,
       );
     }
-    this.part('cloth', ink, head, -0.034, 0.136, -0.251, 0.205, 0.21, 0.192);
-    this.part('shaft', seam, head, -0.034, 0.139, -0.184, 0.158, 0.059, 0.158, halfPi);
 
     // Tail sections pivot at the previous hem. At rest the cloth hangs
     // against the pack. A sidestep pushes it opposite the travel direction.
@@ -467,14 +462,6 @@ class Cast extends Rig {
       }
       this.part('shaft', ink, head, 0.231 * side, 0.042, -0.031, 0.195, 0.087, 0.187, 0, halfPi);
       this.part('shaft', yolk, head, 0.268 * side, 0.043, -0.031, 0.132, 0.029, 0.126, 0, halfPi);
-    }
-    this.part('plate', pearl, head, 0.091, 0.262, -0.155, 0.054, 0.037, 0.153, 0.36);
-
-    // High-visibility crown stripes and a lit comms pack carry the same
-    // amber silhouette as the overhead operator when seen from behind.
-    for (const side of sides) {
-      this.part('plate', ink, head, 0.076 * side, 0.309, 0.012, 0.077, 0.036, 0.254, -0.15);
-      this.part('light', yolk, head, 0.076 * side, 0.329, 0.012, 0.043, 0.013, 0.219, -0.15);
     }
     this.part('plate', ink, body, -0.332, 0.452, -0.035, 0.154, 0.161, 0.305, 0.08, -0.28);
     this.part(
@@ -794,9 +781,11 @@ class Cast extends Rig {
     }
   }
 
-  infected(e: Figure, time: number, map: Arena, compact: boolean) {
+  infected(e: Figure, time: number, map: Arena, compact: boolean, still: boolean) {
     const { kind } = e;
     this.compact = compact;
+    this.still = still || e.frozen > 0;
+    const gait = gaits[kind];
     const { size, eyes } = monsters[kind];
     const walker = kind === 'walker';
     const guard = e.elite === 'guard';
@@ -817,8 +806,10 @@ class Cast extends Rig {
     const slouch = walker ? ((code >>> 15) & 3) * 0.09 - 0.13 : 0;
     const reach = walker ? ((code >>> 17) & 3) * 0.061 : 0;
     const attack = e.windup > 0;
-    const rush = bossRushing(map, e) || (charging && (attack || Math.hypot(e.vx, e.vy) > 7));
-    const duration = e.elite ? elites[e.elite].windup : charging ? 0.58 : 0.95;
+    const rush =
+      bossRushing(map, e) ||
+      (charging && (attack || (e.charge ?? 0) > 0 || Math.hypot(e.vx, e.vy) > 7));
+    const duration = e.elite ? elites[e.elite].windup : charging ? 0.58 : spitter ? 0.72 : 0.95;
     const wind = attack ? (this.still ? 1 : Math.max(0, 1 - e.windup / duration)) : 0;
     const hurt = this.still ? 0 : Math.min(1, e.hit / 0.11);
     const resistance = boss ? 0.24 : heavy || rush || (guard && attack) ? 0.47 : 1;
@@ -830,9 +821,13 @@ class Cast extends Rig {
     else this.wash(0, 0);
     const g = this.frame(this.ground, null, e.x, 0, e.y, halfPi - e.angle, 0, 0, size);
     this.part('shadow', 0x0d071b, g, 0.039, 0.012, -0.048, heavy ? 1.88 : 1.26, 1, 1.25);
-    const hip = this.walk(e, size, time, heavy, false);
+    const hip = this.walk(e, size, time, heavy, false, 0, gait.cadence);
     const step = this.strides.get(e.id)!;
-    const swing = Math.cos(step.phase * tau) * step.energy;
+    // Carry the shoulder over the supporting boot, then turn the chest
+    // against the leading arm. Brace before a lunge without moving aim.
+    const effort = rush || attack || guard ? 0 : step.energy;
+    const swing = Math.cos(step.phase * tau) * effort;
+    const weight = Math.cos((step.phase - step.contact / 2) * tau) * effort;
     const stagger = !this.still && e.hp * 2 < e.maxHp && !rush && !boss ? Math.max(0, swing) : 0;
     const lean =
       (rush ? 0.83 : charging ? 0.58 : runner ? 0.62 : guard ? 0.226 : heavy ? 0.34 : 0.46) +
@@ -854,9 +849,9 @@ class Cast extends Rig {
       0,
       hip - 0.046 - (rush ? 0.1 : 0.035) * wind,
       0,
-      -0.109 * swing - lead * reach * 0.84 + 0.26 * blow.x,
+      -gait.twist * swing - lead * reach * 0.84 + 0.26 * blow.x,
       lean,
-      (heavy ? 0.066 : 0.135) * swing + 0.17 * stagger + lead * slouch * 0.75 - 0.46 * blow.x,
+      -gait.roll * weight + 0.17 * stagger + lead * slouch * 0.75 - 0.46 * blow.x,
     );
     this.part('cloth', hide, torso, 0, 0.277, 0, width, 0.653, heavy ? 0.554 : 0.415);
     this.part('shaft', hide, torso, 0, 0.107, 0, width * 0.68, 0.284, 0.36);
@@ -934,7 +929,9 @@ class Cast extends Rig {
       if (guard) wrist.set(side * 0.231, -0.061, -0.125).applyMatrix4(this.gripSpace);
       else {
         const draw = runner ? 0.354 : heavy ? 0.146 : 0.211;
-        const arc = attack ? 0.619 : (runner ? 0.21 : 0.399) - draw * pump + 0.6 * lift;
+        const arc = attack
+          ? 0.619
+          : (runner ? 0.21 : spitter ? 0.163 : 0.399) - draw * pump + 0.6 * lift;
         const elbowRoom = heavy ? 0.507 : runner ? 0.369 : 0.329;
         wrist.set(
           side * (elbowRoom + 0.26 * lift + 0.087 * hurt) - blow.x * 0.153,
@@ -996,6 +993,23 @@ class Cast extends Rig {
         arm * 1.31,
         arm * 1.47,
       );
+      if (runner) {
+        // The swept fins follow the shoulders. Pale cuffs flash in counterphase.
+        this.part(
+          'fang',
+          accent,
+          torso,
+          side * 0.329,
+          0.511,
+          -0.219,
+          0.235,
+          0.665,
+          0.176,
+          -1.41 + 0.116 * pump,
+          -side * 0.312,
+        );
+        if (!compact) this.bone('plate', 0xffddba, torso, elbow, wrist, arm * 1.21, 0.698, 0.853);
+      }
       if (heavy || charging) {
         this.part(
           'cloth',
@@ -1008,32 +1022,91 @@ class Cast extends Rig {
           0.361,
           0.472,
         );
-        this.part(
-          'plate',
-          accent,
-          torso,
-          side * width * 0.421,
-          0.669,
-          -0.035,
-          0.196,
-          0.056,
-          0.273,
-          0.051,
-          side * -0.118,
-        );
-        this.part(
-          'plate',
-          ink,
-          torso,
-          side * width * 0.421,
-          0.702,
-          -0.022,
-          0.061,
-          0.026,
-          0.156,
-          0.051,
-          side * -0.118,
-        );
+        if (charging || boss) {
+          this.part(
+            'plate',
+            accent,
+            torso,
+            side * width * 0.421,
+            0.669,
+            -0.035,
+            0.196,
+            0.056,
+            0.273,
+            0.051,
+            side * -0.118,
+          );
+          this.part(
+            'plate',
+            ink,
+            torso,
+            side * width * 0.421,
+            0.702,
+            -0.022,
+            0.061,
+            0.026,
+            0.156,
+            0.051,
+            side * -0.118,
+          );
+        }
+        // Broad road guards on the brute, two forward rams on chargers.
+        // Tuck the rams forward on windup and keep them down for the rush.
+        if (charging) {
+          const tucked = attack ? wind : rush ? 1 : 0;
+          this.part(
+            'fang',
+            0xffc477,
+            torso,
+            side * 0.41,
+            0.689,
+            0.058,
+            0.236,
+            0.755,
+            0.237,
+            0.67 - 0.38 * tucked,
+            -side * 0.262,
+          );
+          this.part(
+            'light',
+            attack ? pearl : 0xff7b32,
+            torso,
+            side * 0.413,
+            0.689,
+            -0.127,
+            0.139,
+            0.105,
+            0.16,
+          );
+        } else if (!boss) {
+          this.part(
+            'plate',
+            0xce771b,
+            torso,
+            side * 0.442,
+            0.658,
+            -0.065,
+            0.329,
+            0.098,
+            0.45,
+            0.12,
+            side * -0.19,
+          );
+          this.part(
+            'plate',
+            ink,
+            torso,
+            side * 0.442,
+            0.707,
+            -0.067,
+            0.325,
+            0.033,
+            0.109,
+            0.12,
+            side * -0.19,
+            side * 0.31,
+          );
+        }
         this.bone('shaft', slate, torso, elbow, wrist, arm * 1.405, 0.05, 0.677);
         this.bone('shaft', 0xa7a4b0, torso, elbow, wrist, arm * 1.477, 0.35, 0.464);
       }
@@ -1043,12 +1116,12 @@ class Cast extends Rig {
           'light',
           0xa2ee4d,
           torso,
-          side * 0.207,
-          0.466,
-          -0.284,
-          0.247 + 0.112 * wind,
-          0.319 + 0.121 * wind,
-          0.276 + 0.148 * wind,
+          side * (0.221 + 0.053 * wind),
+          0.486 + 0.094 * wind,
+          -0.313,
+          0.266 + 0.163 * wind,
+          0.341 + 0.167 * wind,
+          0.294 + 0.173 * wind,
         );
       }
     }
@@ -1197,7 +1270,7 @@ export function createActors(
           continue;
       }
       const distant = (enemy.x - player.x) ** 2 + (enemy.y - player.y) ** 2 > 25;
-      cast.infected(enemy, time, map, dense && distant && enemy.kind !== 'boss');
+      cast.infected(enemy, time, map, dense && distant && enemy.kind !== 'boss', still);
     }
     if (!still) collapse(time, map, view, dense);
     cast.retire(time);

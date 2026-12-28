@@ -122,7 +122,7 @@ export function helmet(b: Brush, teammate: boolean) {
     seam,
     0.65,
   );
-  line(6.4, -2, 6.9, 0, '#b1f4f3', 1.15);
+  line(6.4, -2.5, 6.9, 0, '#b1f4f3', 1.55);
   line(6.6, 0.7, 6, 2, '#42bde1');
   shape('M4.7 -3.8L7.2 -2.6L5 0.2Z', '#d2fffb99', seam, 0);
   shape(
@@ -152,7 +152,7 @@ export function helmet(b: Brush, teammate: boolean) {
   if (!teammate) {
     // A cream racing stripe ends above the visor rather than circling
     // the face. Leave the crown centre free on the medic for rank marks.
-    shape('M-5.7-1.3L-0.6-1.8L3.7-1.2L3.4 1L0 0.6L-5.6 1.1Z', '#fff1c1', bronze, 0.38);
+    shape('M-5.7-1.5L-0.6-1.9L3.7-1.5L3.4 1.5L0 1.3L-5.6 1.4Z', '#fff1c1', bronze, 0.38);
     line(-3.9, -1.1, -3.5, 0.7, bronze, 0.7);
   }
   if (teammate) {

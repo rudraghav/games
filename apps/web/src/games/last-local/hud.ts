@@ -1,3 +1,4 @@
+import { overlapsHud, pointerLane, type Bounds } from './label-space';
 import { LUNGE_RANGE } from './field-lunge';
 import { pointToAmmo } from './field-guide';
 import { drawCache } from './cache-art';
@@ -218,6 +219,7 @@ export function effects(canvas: HTMLCanvasElement) {
       stickFloor = 135,
       stickLeft = 79,
       stickRight = 79,
+      reserved: readonly Bounds[] = [],
     ) {
       const { width: w, height: h, scale: u } = v,
         d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3600000 / Math.max(1, w * h)));
@@ -242,6 +244,7 @@ export function effects(canvas: HTMLCanvasElement) {
       const spaceFor = (x: number, y: number, half: number) => {
         if (x < half + 4 || x > w - half - 4 || y < (compact ? 69 : 105) || y > h - 16)
           return false;
+        if (overlapsHud(reserved, x, y, half)) return false;
         if (Math.abs(x - hero.x) < half + u && Math.abs(y - hero.y) < u * 1.35) return false;
         if (
           touch &&
@@ -279,9 +282,16 @@ export function effects(canvas: HTMLCanvasElement) {
         c.strokeRect(x - a / 2, y - b / 2, a, b);
         c.setLineDash([]);
         const top = safe ? y - b / 2 : Math.max(y - b / 2, compact ? 73 : 108);
-        if (!safe && y + b / 2 >= top && top < h - 18 && x + a / 2 > 0 && x - a / 2 < w)
-          pill(clamp(x, 63, w - 63), top, '! ' + m.eventName, col);
-        else if (safe && spaceFor(x, top, 66)) pill(x, top, '+ ' + m.eventName, col);
+        if (!safe && y + b / 2 >= top && top < h - 18 && x + a / 2 > 0 && x - a / 2 < w) {
+          const caption = '! ' + m.eventName;
+          c.font = 'bold 12px system-ui';
+          const half = c.measureText(caption).width / 2 + 9;
+          const tx = clamp(x, half + 4, w - half - 4);
+          // Keep the danger outline even if both edges are occupied.
+          const bottom = Math.min(h - 18, y + b / 2);
+          if (spaceFor(tx, top, half)) pill(tx, top, caption, col);
+          else if (spaceFor(tx, bottom, half)) pill(tx, bottom, caption, col);
+        } else if (safe && spaceFor(x, top, 66)) pill(x, top, '+ ' + m.eventName, col);
       }
       weather(w, h, t, look, still, p.hit);
       if (m.id !== 'field') {
@@ -303,21 +313,23 @@ export function effects(canvas: HTMLCanvasElement) {
         if (s.forging || (p.scrap >= 200 && p.primary && !p.primary.upgraded)) {
           const { x, y } = v.project(m.press, 1.9);
           if (x < 25 || y < 38 || x > w - 25 || y > h - 10) {
-            const sx = clamp(x, 50, w - 50),
-              sy = clamp(y, Math.min(h * 0.29, 113), h - 47);
-            const direction = Math.atan2(y - sy, x - sx);
-            c.save();
-            c.translate(sx, sy);
-            c.rotate(direction);
-            c.fillStyle = gold;
-            c.beginPath();
-            c.moveTo(39, 0);
-            c.lineTo(30, -5);
-            c.lineTo(30, 5);
-            c.closePath();
-            c.fill();
-            c.restore();
-            pill(sx, sy, 'Forge', gold);
+            const sx = clamp(x, 50, w - 50);
+            const sy = pointerLane(reserved, sx, clamp(y, Math.min(h * 0.29, 113), h - 47), h);
+            if (sy !== undefined) {
+              const direction = Math.atan2(y - sy, x - sx);
+              c.save();
+              c.translate(sx, sy);
+              c.rotate(direction);
+              c.fillStyle = gold;
+              c.beginPath();
+              c.moveTo(39, 0);
+              c.lineTo(30, -5);
+              c.lineTo(30, 5);
+              c.closePath();
+              c.fill();
+              c.restore();
+              pill(sx, sy, 'Forge', gold);
+            }
           }
         }
         label(m.shop, 'Shop', '#7ee7d2', 1.8);

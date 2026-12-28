@@ -1,3 +1,4 @@
+import { labelSpace } from './label-space';
 import { graphicsLabel, watchSurface } from './graphics';
 import { configureGear, nextPrimary } from './inventory';
 import { autoTarget, stickGeometry, vibration, type TouchOptions } from './touch-controls';
@@ -94,6 +95,18 @@ export function playfield(
     dash = el('.ll-dash'),
     dashLabel = el('.ll-dash span'),
     streak = el('.ll-streak');
+  const notice = el('.ll-pair-notice');
+  const labels = labelSpace(root, [
+    el('.ll-hud'),
+    msg,
+    boss,
+    notice,
+    foot,
+    streak,
+    special,
+    dash,
+    use,
+  ]);
   const coarse = matchMedia('(pointer:coarse)');
   const view = new View(),
     fx = effects(root.querySelector<HTMLCanvasElement>('.ll-fx')!);
@@ -128,7 +141,6 @@ export function playfield(
     offerKey = '',
     simple = false,
     alive = true;
-  const notice = el('.ll-pair-notice');
   let session: DuoSession | undefined;
   let peerPaused = false;
   function stopDuo() {
@@ -453,6 +465,7 @@ export function playfield(
       stickFloor,
       stickLeft,
       stickRight,
+      labels.boxes,
     );
     hud();
   }
@@ -798,6 +811,7 @@ export function playfield(
       alive = false;
       active = false;
       cancelAnimationFrame(raf);
+      labels.dispose();
       controller.destroy();
       abort.abort();
       releaseSurface();

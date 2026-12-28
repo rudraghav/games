@@ -17,7 +17,7 @@ export function cold(gun: Gun, forged = false) {
 
 // One fracture per chill. Shards don't bypass walls, consume another freeze,
 // increment hit accuracy or keep spreading through a crowd.
-export function fracture(s: SimState, e: Mob) {
+export function fracture(s: SimState, e: Mob, family?: string) {
   e.frozen = 0;
   e.hp -= 32;
   s.run.shatters = (s.run.shatters ?? 0) + 1;
@@ -28,6 +28,7 @@ export function fracture(s: SimState, e: Mob) {
     if (dx * dx + dy * dy > shatterRadius ** 2 || !clear(e, next, s.nav.walls)) continue;
     next.impactAngle = Math.atan2(dy, dx);
     next.hp -= 12;
+    if (next.hp <= 0) next.finish = { family, color: '#b8f2ff', effect: 'frost' };
     next.hit = 0.11;
   }
 }

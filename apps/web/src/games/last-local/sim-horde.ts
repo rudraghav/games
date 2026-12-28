@@ -116,6 +116,7 @@ export function spawn(s: SimState, kind: EnemyKind, spot: Point) {
     champion: undefined,
     secondSalvo: undefined,
     impactAngle: undefined,
+    finish: undefined,
     mark: undefined,
     ralliedUntil: undefined,
     gravityUntil: undefined,
@@ -286,6 +287,7 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
   e.frozen = Math.max(0, e.frozen - dt);
   if (e.burn > 0) {
     e.hp -= e.burnDps * dt;
+    if (e.hp <= 0) e.finish = { color: '#ff853a', effect: 'burn' };
     e.burn = Math.max(0, e.burn - dt);
     if (e.burn === 0) e.burnDps = 0;
   }

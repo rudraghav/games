@@ -13,6 +13,7 @@ export function SegmentedTabs<Value extends string>({
   className,
   variant = 'segmented',
   heading,
+  afterTabs,
 }: {
   label: string;
   items: readonly TabItem<Value>[];
@@ -23,6 +24,8 @@ export function SegmentedTabs<Value extends string>({
   variant?: 'segmented' | 'text';
   /** Shown on the tab row, before the tabs: the section's own heading. */
   heading?: ReactNode;
+  /** Optional related actions, outside the tablist and its arrow-key loop. */
+  afterTabs?: ReactNode;
 }) {
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
@@ -77,6 +80,7 @@ export function SegmentedTabs<Value extends string>({
             </button>
           ))}
         </div>
+        {afterTabs}
       </div>
       {items.map((item, index) => (
         <section

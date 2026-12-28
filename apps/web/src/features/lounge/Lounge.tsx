@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { Award, LayoutGrid, MoreHorizontal, Plus, Sofa } from 'lucide-react';
 import { Button, Menu, Wordmark, SegmentedTabs } from '@games/ui';
+import { destinationOf, type Destination } from '@/shared/lounge-path';
 import { passiveApi } from '@/lib/session';
 import { SiteHeader } from '@/shared/SiteHeader';
 import { keys } from '@/shared/query-keys';
@@ -17,6 +18,9 @@ import { ContinueLine } from './ContinueLine';
 
 // Browsing the catalogue and resuming a game do not need the room setup form.
 const RoomDialog = dynamic(() => import('@/shared/RoomDialog').then((module) => module.RoomDialog));
+
+const Explore = dynamic(() => import('./PartySetup').then((m) => m.Explore));
+const HostParty = dynamic(() => import('./PartySetup').then((m) => m.PartySetup));
 
 /** How often the home page checks for a new invitation while it is in view. */
 const INVITATION_REFRESH_MS = 20000;
@@ -85,7 +89,9 @@ export function LoungeRooms({
   );
 }
 
-export function Lounge() {
+export function Lounge({ publicLounges = false }: { publicLounges?: boolean }) {
+  const [exploring, explore] = useState(false);
+  const [hosting, host] = useState<Destination | null>(null);
   const [dialog, setDialog] = useState<{ mode: 'create' | 'join'; gameId: string } | null>(null);
   const [tab, setTab] = useState<'games' | 'rooms'>('games');
   // Set when the header menu asks for Your games, so the tabs come into view.
@@ -101,7 +107,24 @@ export function Lounge() {
     refetchOnWindowFocus: 'always',
   });
   // The live lounge appears only once the server's flag admits this player.
-  const loungeOpen = useLoungeOpen(played);
+  const personal = useLoungeOpen(played);
+  const loungeOpen = played ? personal : publicLounges;
+  useEffect(() => {
+    if (!loungeOpen) return;
+    const here = new URL(window.location.href);
+    const target = here.searchParams.get('host');
+    if (!target) return;
+    const frame = requestAnimationFrame(() => {
+      here.searchParams.delete('host');
+      window.history.replaceState(
+        window.history.state,
+        '',
+        here.pathname + here.search + here.hash,
+      );
+      host(destinationOf(target));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [loungeOpen]);
   useEffect(() => {
     if (!roomsRequest) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -115,8 +138,6 @@ export function Lounge() {
   }
   return (
     <>
-      {/* The game is the first decision, so the page opens on the games. Joining
-          with a code stays one tap away here; everything else is in More. */}
       <SiteHeader showGamesLink={false} onHomeClick={() => setTab('games')}>
         <Button
           size="sm"
@@ -134,7 +155,7 @@ export function Lounge() {
           icon={<MoreHorizontal size={20} aria-hidden="true" />}
           linkAs={Link}
           items={[
-            ...(loungeOpen
+            ...(played && personal
               ? [
                   {
                     label: 'Lounge',
@@ -173,6 +194,26 @@ export function Lounge() {
               {tab === 'games' ? 'Choose a game' : 'Your games'}
             </h1>
           }
+          afterTabs={
+            tab === 'games' && loungeOpen ? (
+              <nav aria-label="Lounges and parties" className="party-doors">
+                <button onClick={() => explore(true)} aria-haspopup="dialog">
+                  <Sofa size={20} aria-hidden />
+                  Explore lounges
+                </button>
+                <button onClick={() => host('salon')} aria-haspopup="dialog">
+                  <Plus size={18} aria-hidden />
+                  Host a party
+                </button>
+                <button
+                  onClick={() => setDialog({ mode: 'join', gameId: 'uno' })}
+                  aria-haspopup="dialog"
+                >
+                  Join by code
+                </button>
+              </nav>
+            ) : null
+          }
           value={tab}
           onValueChange={setTab}
           items={[
@@ -206,6 +247,8 @@ export function Lounge() {
         <Link href="/privacy">Privacy</Link>
         <span>Free play</span>
       </footer>
+      {exploring ? <Explore close={() => explore(false)} /> : null}
+      {hosting ? <HostParty initial={hosting} close={() => host(null)} /> : null}
       {dialog ? (
         <RoomDialog
           key={`${dialog.mode}-${dialog.gameId}`}

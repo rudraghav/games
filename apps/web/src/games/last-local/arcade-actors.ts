@@ -1,3 +1,4 @@
+import { gaits } from './actor-gait';
 import { angledPart, type Piece } from './angled-art';
 import { carried, fittings, flare } from './carried-art';
 import { brushes } from './actor-paint';
@@ -215,7 +216,7 @@ function infected(
     hy = -26 + bob + (rusher ? 1 : 0) + dy;
   boots(stamp, dx, dy, gait);
   const arm = (sign: number) => {
-    const swing = sign * gait * 2;
+    const swing = sign * gait * (e.kind === 'runner' ? 4 : big ? 1.35 : 2);
     const x = tx + sign * (e.kind === 'boss' ? 9 : big ? 7 : 6);
     const ax = Math.min(20, x + dx * (3 + reach + swing));
     const ay = ty + 4 + (dy || 0.5) * (reach + swing) - (rusher ? 1 : 0);
@@ -279,8 +280,8 @@ export function arcadeActors(stains?: ReturnType<typeof splatter>, compact = fal
     const walk = feet.sample(
       e,
       s.time,
-      still || e.frozen > 0 || e.hp <= 0,
-      e.kind === 'runner' ? 1.3 : 1.08,
+      still || e.frozen > 0 || e.hp <= 0 || e.windup > 0 || e.charge > 0,
+      gaits[e.kind].stride,
     );
     const gait = Math.sin(walk.phase) * walk.effort;
     // The cached stance supplies the feet. Continuously offset its centre
@@ -347,7 +348,8 @@ export function arcadeActors(stains?: ReturnType<typeof splatter>, compact = fal
       });
     const unit = u * scale[e.kind];
     const stagger = e.hp > 0 && e.hp < e.maxHp * 0.4 ? Math.max(0, gait) : 0;
-    const sway = (flip ? -1 : 1) * (gait - frame + stagger) * unit;
+    const shift = Math.cos(walk.phase) * walk.effort * gaits[e.kind].roll * 6;
+    const sway = (flip ? -1 : 1) * (gait - frame + stagger + shift) * unit;
     const bob = (Math.abs(gait) - Math.abs(frame) + 1.6 * stagger) * unit;
     if (effect !== 'hit') {
       bank.draw(c, idx, p.x + sway, p.y + bob, unit);

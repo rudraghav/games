@@ -109,7 +109,37 @@ export function paintHorizon(canvas: HTMLCanvasElement, id: Destination) {
       c.textAlign = 'center';
       c.fillText(a % 256 === 50 ? '27' : '91', a, 102);
     }
-  } else if (id === 'terrace' || id === 'salon') {
+  } else if (id === 'salon') {
+    // Keep the tiled arch and pendant lamps in the centre of the square crop.
+    const mid = w / 2;
+    c.fillStyle = '#432539';
+    c.fillRect(0, 0, w, h);
+    for (const offset of [0, 14, 28]) {
+      const width = 126 - offset;
+      c.beginPath();
+      c.moveTo(mid - width, h);
+      c.lineTo(mid - width, 126);
+      c.bezierCurveTo(mid - width, 48, mid - 30, 44, mid, offset + 2);
+      c.bezierCurveTo(mid + 30, 44, mid + width, 48, mid + width, 126);
+      c.lineTo(mid + width, h);
+      c.fillStyle = offset === 0 ? '#b65c36' : offset === 14 ? '#f4b85e' : '#702735';
+      c.fill();
+    }
+    for (const dx of [-60, 0, 60]) {
+      const a = mid + dx,
+        y = dx === 0 ? 102 : 146;
+      line(c, '#edb86b', 3, a, 0, a, y);
+      halo(c, a, y, 72, '#ff993bd0');
+      disc(c, a, y, 17, '#ffbb49', 1.5);
+      disc(c, a, y, 9, '#ffefaf', 2.2);
+      line(c, '#2c1931', 5, a - 12, y - 22, a + 12, y - 22);
+      line(c, '#2c1931', 5, a - 12, y + 22, a + 12, y + 22);
+    }
+    c.fillStyle = '#302133';
+    c.fillRect(mid - 88, 202, 176, 54);
+    for (let i = 0; i < 26; i++)
+      disc(c, mid - 74 + 148 * r(), 254, 5 + r() * 7, i % 2 ? '#ffb435' : '#eb623b', 1 + r() * 3);
+  } else if (id === 'terrace') {
     halo(c, x, 115, 120, '#ffc364a0');
     disc(c, x, 115, 47, '#ffe0a0');
     for (let i = 0; i < 3; i++) {

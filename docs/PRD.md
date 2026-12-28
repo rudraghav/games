@@ -8,6 +8,11 @@ ready → play → results → rematch/change game. The catalogue now contains 3
 
 ## Lounge destinations
 
+**Explore lounges** shows the Persian salon, Monsoon terrace, Moonlit garden,
+Coral club, Starlight observatory, Dune Palace and Frat House. Public links
+identify a destination. Admission still depends on lounge access and available
+space. Each venue supports private parties, map controls and a list view.
+
 Dune Palace and Frat House support public visits and private party selection with the existing access controls. Dune Palace has two music sources, a camp and a tea cart. Frat House offers four unranked local games against the house or a second person on one device. Neither venue changes catalogue game ownership or writes local match results to server leaderboards.
 
 ## Last Local
@@ -19,6 +24,8 @@ Swarm and Modern 3D with Classic. Both support
 Classic, Swarm and Siege, 28 shared arenas and 80 primary weapons. Arcade adds
 six top-down arenas with crawlers, sprinters, frontal armour and flanking
 groups. Their Siege limit reaches 160 active enemies by round eight.
+
+V25 gives the operator a more visible helmet and visor. Enemies identify their role through their gait and silhouette in both views. The killing hit determines the direction and shape of the effect, even after a weapon switch. District colours and active hazards tint the environment. Lower motion suppresses the moving light and flying fragments. Landmarks leave space for touch controls and changing messages. Results keep the replay and map controls in reach on a short screen.
 
 V24 adds a solo gravity and blast combination with a 1.8 second opening. The range demonstrates both the two-weapon and forged versions. Dropped supplies yield space to nearby gun silhouettes. The pause menu names the active renderer and offers an in-place retry on an unexpected switch to Light graphics. A retry must preserve the current round, timer, inventory and enemies. List-only Lounge visits use no WebGL context. Each 3D view owns its context and colours independently.
 
@@ -61,13 +68,23 @@ Preserve camera coverage and the full HUD resolution during adaptive scaling.
 
 ## House parties
 
-A linked host with lounge access can open a private space for an unlisted
-multiplayer room. Any of the five spaces can host any multiplayer title.
-The host's current invitation and the room's membership carry across visits
-and changes of game. Locking entry preserves members. Ending the party keeps
-the unlisted game. Guest movement is voluntary. Solo games, readings, hands
-and decks stay out of party presence. [Private parties](PRIVATE_PARTIES.md)
-defines the local scope, release checks and proposed pilot.
+A linked host with lounge access can start a named gathering before choosing
+a game or bring an unlisted multiplayer room into one of the seven venues.
+**Just hang out** starts with four empty tables. Only the host can open
+Table 1. Other members can open side tables while the first stays empty.
+
+Hosts can admit guests by link or code, by username invitation, or by
+reviewing requests. The 2–30 member limit includes the host, spectators and
+bots at the main table. Table seats are configured separately. A pending
+request or approval never reserves a place. Changing entry rules clears
+pending invitations and requests. Returning to link entry rotates the code
+and link. Locking the door keeps current members together.
+
+Moving to another venue preserves membership, invitations and games.
+Guests choose whether to approach each other. Ending a gathering without
+a main game closes it. An existing main game remains unlisted after the
+party ends. Solo games, readings, hands and decks stay out of party presence.
+See [Private parties](PRIVATE_PARTIES.md) for the walkthrough and release checks.
 
 [Game tables](PARTY_TABLES.md) let one party run up to four games at once.
 Guests can walk to any rug, host an extra table or watch a full game. Each
@@ -88,6 +105,9 @@ The party host sees only conversations they have joined.
 a private party. Joining starts with listening. Microphone capture requires
 a separate choice. The guest holds a button to talk and can silence an
 individual or leave voice while staying at the party. The pilot defaults off.
+**Play inside the party** parks the avatar while a game is open and preserves
+the existing nearby or circle voice session. Players still hold to talk.
+Hiding the tab or opening a separate game page ends the session.
 
 The [integrated preview](PARTY_INTEGRATION.md) checks one uninterrupted
 party across all five spaces. Changing the room preserves game seats and

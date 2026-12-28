@@ -10,20 +10,53 @@ Tarot generation reserves the selected Classic/Fun style as private match metada
 
 A party uses one unlisted multiplayer room. Its game, players, invite code,
 invitation rotation, seat limits, host transfer and removals stay with that
-room even when the host changes the game or the destination. Any of the
-five destinations may host any of the 34 multiplayer games. No party member
-gets a public lounge ticket from these calls.
+room even when the host changes the game or the destination. All seven
+destinations, including Dunes and Frat, support multiplayer tables. Party
+members still need a public lounge ticket to enter a public space.
 
 - `POST /v1/rooms` may include `party_zone` to create the room and its
   party together. Only a linked host with access to the requested lounge
   may start a party or change its space. The initial door is unlocked.
-- `PUT /v1/rooms/{room_id}/party` takes `zone` and `locked` and returns
-  the updated room. A null zone ends the party and reopens the door. It
-  leaves the room and its game intact. An inherited guest host may manage
-  the door or end the party. A locked door stops new joins by code, link
-  and pending invitation. Current members can reconnect. Locking does
-  not rotate the invite. Use the room's invite reset to retire an old link.
-  Ending a party never lists it. The host must explicitly list it later.
+- `party_limit` counts everyone in the parent room, including the host,
+  spectators and parent bots. It accepts 2–30 and defaults to 30. Each join,
+  bot addition and limit change serializes on the parent. Limits below current
+  attendance are rejected. Table seat counts remain independent.
+- `party_hangout: true` leaves the first table vacant. Omit `game_id` for
+  this mode. All other rooms require an explicit game. The backing room
+  reserves a catalogue key for compatibility. No seat, readiness, match,
+  public preview or history is created. The pulse omits slot 0. Only the
+  host can open it through the standard party tables endpoint. Other
+  members may open side games immediately. Filling the first table seats
+  just its host and preserves any other members' side games.
+- `party_access` defaults to `link`. In `named` mode the host must invite a
+  username first. In `approval` mode the host can also review incoming
+  requests. Both modes enforce host-issued identity grants in the same
+  admission path for codes, secret links and direct invitation acceptance.
+  A successful admission consumes the grant. Current members can reconnect.
+- `POST /v1/rooms/party/requests` accepts the normal join body. It returns
+  204 without revealing a room id or membership. Duplicate requests keep
+  their original expiry. Up to 20 pending requests stay visible to the host
+  for ten minutes. A later queue write or clearing the door removes stale
+  ids. The room revision changes, with no requests on a pulse or screen.
+  `POST /v1/rooms/{room_id}/party/requests` accepts `user_id` and `approve`
+  from the host. Approval gives the requesting identity ten minutes to
+  join once with the current link or code. It does not create a permanent
+  invitation. Unused, unexpired approvals count toward the same limit
+  of 20 as explicit username invitations. Admission still checks the
+  current limit, bans, blocks, membership, door and destination.
+- `PUT /v1/rooms/{room_id}/party` takes `zone`, `locked` and optional access
+  and limit settings. A locked door stops new admissions. Changing access
+  clears outstanding invitations and requests. Switching from restricted
+  access to open link entry also replaces the link and code. A host transfer clears
+  requests and restricted invitations. Rotating the invite clears both
+  requests and approvals, preserving explicit username invitations.
+  Ending a hangout closes it. Ending a party with a game leaves the unlisted
+  game intact and rotates any restricted or limited door credentials.
+- Apply revision `b6f841cd209e` after `a92f6d3b7ce1` before enabling the
+  new backend. Existing parties start with link admission and 30 places.
+  Old servers do not understand the new access rules. End restricted,
+  limited and game-free parties before rolling back the application or
+  schema. The downgrade refuses to remove an active protected door.
 - `POST /v1/rooms/{room_id}/party/pulse` takes a zone, position, optional
   held item, dance step and cue. Send at most one update per second in the
   foreground, with a six-request margin per minute. The response contains
@@ -60,10 +93,18 @@ for subscription. The only effect is to request a fresh authorized pulse.
 The event cannot grant entry, change a pose or renew a voice lease.
 
 An arrival, a change of held item or dance, or a new cue can notify
-up to 29 other eligible visitors. Movement alone sends hints only when
-the sender sees at most six visitors including themselves. In larger
-groups, the next regular pulse delivers the latest position, including
-a final stop. A delayed write cannot replace a newer pose. Voice distance
+up to 29 other eligible visitors. Movement alone targets at most
+`floor(30 / N)` of the other guests, where N includes the sender and their
+eligible recipients. This reaches everyone through six guests, four
+recipients at seven, three at ten and one at thirty. The closest guests
+take priority. Spare capacity allows one rotating observer. Equal-distance
+ties rotate by sender and second. For one movement sample from everyone
+on a common roster, there are at most 30 recipient hints. This is not a
+per-second provider quota. Blocks may give each visitor a different roster,
+and each pose is independently bounded to five recipients. Everyone else
+still gets the latest position on the next regular pulse. Pulse queries
+omit room invitation credentials, pending admissions and profile handles.
+A delayed write cannot replace a newer pose. Voice distance
 uses the accepted pose. The existing 66 pulses per minute per actor
 limit applies. The sender's accepted pose and filtered visitor list
 determine eligibility. The database rechecks membership, zone, bans and

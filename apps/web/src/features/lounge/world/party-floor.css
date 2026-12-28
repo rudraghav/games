@@ -10,6 +10,38 @@
     min-height: 340px;
     isolation: isolate;
   }
+  .house-floor[data-playing] {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    height: auto;
+    min-height: 0;
+  }
+  .house-floor[data-playing] .house-top {
+    padding-block: max(var(--space-1), env(safe-area-inset-top)) var(--space-1);
+    gap: var(--space-1);
+  }
+  .party-back {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    font-size: 12px;
+  }
+  .party-back strong {
+    padding-inline-start: var(--space-2);
+  }
+  .party-stay label {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    min-height: 44px;
+    font-weight: 600;
+  }
+  .party-stay input {
+    width: 18px;
+    height: 18px;
+  }
   .house-floor :is(h1, h2, p, ul) {
     margin: 0;
   }
@@ -383,5 +415,66 @@
     .house-count {
       transition: none;
     }
+  }
+}
+
+@layer components {
+  .party-current,
+  .party-queue strong {
+    overflow-wrap: anywhere;
+  }
+  .party-queue {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .party-queue .house-control-row strong {
+    flex: 1;
+    min-width: 70px;
+  }
+  .party-knock {
+    background: var(--color-pine);
+    color: var(--color-surface);
+    border-radius: 50%;
+    min-width: 22px;
+    padding: 3px;
+    font-size: 12px;
+  }
+  @media (max-width: 760px) {
+    .house-switches .button:has(.party-knock) {
+      position: relative;
+    }
+    .house-switches .party-knock {
+      position: absolute;
+      inset-block-start: -4px;
+      inset-inline-end: -4px;
+      line-height: 16px;
+    }
+  }
+  .party-code {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-1);
+    font-variant-numeric: tabular-nums;
+  }
+  .party-guestbook summary {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .party-guestbook summary::after {
+    content: '+';
+  }
+  .party-guestbook[open] summary::after {
+    content: '−';
+  }
+  .party-guestbook form .input {
+    flex: 1;
+    min-width: 120px;
+  }
+  .party-guestbook .party-admission {
+    margin-block: var(--space-2);
   }
 }

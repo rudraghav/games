@@ -13,6 +13,7 @@ import {
 } from 'three';
 import type { splatter } from './splatter';
 import { createActors } from './actors';
+import { districtLight, tintLamp } from './district-light';
 import { movingLights } from './scenery-motion';
 import { buildScenery } from './scenery';
 import { Kit } from './scenery-kit';
@@ -251,13 +252,14 @@ export function makeWorld(canvas: HTMLCanvasElement, stains?: ReturnType<typeof 
       const style = treatments[look];
       canvas.style.filter = style.filter;
       renderer.setClearColor(style.ink);
-      const sun = new DirectionalLight(style.key, 2.15);
-      sun.position.set(-6, 12, 5);
-      const sky = new HemisphereLight(style.sky, style.ground, 1.7);
+      const light = districtLight(a, look);
+      const sun = new DirectionalLight(light.key, light.daylight);
+      sun.position.copy(light.direction);
+      const sky = new HemisphereLight(light.sky, light.bounce, light.fill);
       scene.add(sky, sun);
       // Preserve the grade of each district, with a low backlight on the
       // silhouette and a warm pool moving only with nearby characters.
-      const rim = new DirectionalLight(new Color(style.sky).lerp(new Color(0xaff0ff), 0.68), 1.15);
+      const rim = new DirectionalLight(light.rim, 1.26);
       rim.position.set(4, 2.4, -7);
       lamp = new PointLight(0xffebcf, 3.1, 5.7, 1.35);
       figures.add(sky.clone(), sun.clone(), rim, lamp);
@@ -289,7 +291,7 @@ export function makeWorld(canvas: HTMLCanvasElement, stains?: ReturnType<typeof 
       for (const o of gate) o.visible = !s.gateOpen;
       const flash = muzzleLight(s, still);
       const p = s.player;
-      lamp.color.setHex(0xffebcf);
+      tintLamp(lamp.color, s, still, flashColor);
       if (flash) {
         const slot = p.sidearm || !p.primary ? p.backup : p.primary;
         const energy =

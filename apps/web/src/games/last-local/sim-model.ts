@@ -26,6 +26,8 @@ export type Mob = Enemy & {
   strain?: 'crawler' | 'sprinter' | 'armored';
   plate?: number;
   impactAngle?: number;
+  // Set only by lethal damage. Never retain a live projectile or gun slot.
+  finish?: { family?: string; color: string; effect: Effect };
   flank?: -1 | 1;
   mark?: Point;
   ralliedUntil?: number;
@@ -113,8 +115,9 @@ export function cue(
     event.owner = at === s.partner ? s.partner.id : s.player.id;
   }
   if (type === 'kill' && 'kind' in at) {
-    const { angle, radius, kind, id, strain, plate, impactAngle } = at;
-    event.fallen = { angle, radius, kind, id, strain, plate, impactAngle };
+    const { angle, radius, kind, id, strain, plate, impactAngle, finish } = at;
+    if (finish?.family) event.family = finish.family;
+    event.fallen = { angle, radius, kind, id, strain, plate, impactAngle, finish };
   }
   s.cues.push(event);
   return event;

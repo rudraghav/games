@@ -22,6 +22,8 @@ import './party-tables.css';
 interface Props {
   tables: readonly PartyTable[];
   initial: Selection | null;
+  reserveMain?: boolean;
+  partyLimit?: number;
   actions: TableActions;
   live: boolean;
   walk: (slot: number) => void;
@@ -65,10 +67,21 @@ function Ring({ table, slot }: { table?: PartyTable; slot: number }) {
   );
 }
 
-export default function PartyTables({ tables, initial, actions, live, walk, dismiss }: Props) {
+export default function PartyTables({
+  tables,
+  initial,
+  reserveMain,
+  partyLimit = 30,
+  actions,
+  live,
+  walk,
+  dismiss,
+}: Props) {
   const [selection, select] = useState(initial);
   const [game, setGame] = useState(() => defaultGame(tables));
-  const [capacity, setCapacity] = useState(game.maxPlayers);
+  const [capacity, setCapacity] = useState(
+    Math.max(game.minPlayers, Math.min(game.maxPlayers, partyLimit)),
+  );
   const [confirm, setConfirm] = useState<'close' | 'leave' | null>(null);
   const leaving = confirm === 'leave';
   const [pending, setPending] = useState(false);
@@ -77,8 +90,10 @@ export default function PartyTables({ tables, initial, actions, live, walk, dism
   const current = tables.find((t) => t.joined);
   const table = tables.find((t) => t.slot === selection?.slot);
   const changed = selection && selectionChanged(selection, tables);
+  const reserved = reserveMain && selection?.slot === 0 && !table;
   const decision = tableDecision(current, table);
   const seats = seatOptions(game);
+  const tooLarge = game.minPlayers > partyLimit;
   const choosing = selection && !table && !changed;
   const gameInfo = table ? gameById(table.gameId) : game;
   const title = selection ? titleFor(selection.slot) : 'Game tables';
@@ -93,7 +108,7 @@ export default function PartyTables({ tables, initial, actions, live, walk, dism
     focusStep();
   }
   async function submit() {
-    if (pending || !selection || changed || !live) return;
+    if (pending || !selection || changed || reserved || !live) return;
     if (!confirm && table?.joined) {
       actions.visit(table);
       dismiss();
@@ -141,7 +156,11 @@ export default function PartyTables({ tables, initial, actions, live, walk, dism
             <ul>
               {slots.map((slot) => {
                 const row = tables.find((t) => t.slot === slot);
-                const name = row ? gameById(row.gameId).name : 'Open a game';
+                const name = row
+                  ? gameById(row.gameId).name
+                  : slot === 0 && reserveMain
+                    ? 'Reserved for the host'
+                    : 'Open a game';
                 return (
                   <li key={slot}>
                     <button
@@ -188,7 +207,11 @@ export default function PartyTables({ tables, initial, actions, live, walk, dism
               <ArrowLeft size={16} />
               All tables
             </Button>
-            {changed ? (
+            {reserved ? (
+              <p role="status">
+                The host can open Table 1. Choose one of the other three tables to start a game.
+              </p>
+            ) : changed ? (
               <p role="status">This spot has changed. Choose again from all tables.</p>
             ) : (
               <>
@@ -243,7 +266,9 @@ export default function PartyTables({ tables, initial, actions, live, walk, dism
                             onChange={(e) => {
                               const next = gameById(e.target.value);
                               setGame(next);
-                              setCapacity(next.maxPlayers);
+                              setCapacity(
+                                Math.max(next.minPlayers, Math.min(partyLimit, next.maxPlayers)),
+                              );
                             }}
                           >
                             {tableGames.map((g) => (
@@ -275,6 +300,15 @@ export default function PartyTables({ tables, initial, actions, live, walk, dism
                         {gameInfo.subtitle} · {gameInfo.minutes} min
                       </p>
                     ) : null}
+                    {choosing && capacity > partyLimit && (
+                      <p className="small muted" role="status">
+                        {tooLarge
+                          ? 'This game needs more players than the party allows. Add bots if available or raise the people limit.'
+                          : 'Only ' +
+                            partyLimit +
+                            ' people can join this party, including spectators.'}
+                      </p>
+                    )}
                     <p className="muted">{decision.note}</p>
                     {decision.blocked && current ? (
                       <Button

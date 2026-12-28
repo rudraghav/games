@@ -29,6 +29,7 @@ const routes: [RegExp, readonly string[]][] = [
   [/^v1\/chance-sessions\/[\da-f-]{36}$/, ['GET']],
   [/^v1\/rooms$/, ['POST']],
   [/^v1\/rooms\/join$/, ['POST']],
+  [/^v1\/rooms\/party\/requests$/, ['POST']],
   // A 6-digit code, an older 8-character code or an invite token; never a path.
   [/^v1\/rooms\/lookup\/[A-Za-z0-9_-]{6,128}$/, ['GET']],
   [/^v1\/rooms\/[\da-f-]{36}$/, ['GET']],
@@ -44,7 +45,7 @@ const routes: [RegExp, readonly string[]][] = [
     ['POST'],
   ],
   [/^v1\/rooms\/[\da-f-]{36}\/(ready|settings|party)$/, ['PUT']],
-  [/^v1\/rooms\/[\da-f-]{36}\/party\/(pulse|circle)$/, ['POST']],
+  [/^v1\/rooms\/[\da-f-]{36}\/party\/(pulse|circle|requests)$/, ['POST']],
   [/^v1\/rooms\/[\da-f-]{36}\/party\/tables(?:\/[\da-f-]{36}\/(?:join|close))?$/, ['POST']],
   [/^v1\/rooms\/[\da-f-]{36}\/party\/voice(?:\/leave)?$/, ['POST']],
   [/^v1\/rooms\/[\da-f-]{36}\/bots(?:\/drive)?$/, ['POST']],

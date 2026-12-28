@@ -64,7 +64,7 @@ from app.models import (
 from app.rooms.adult_content import REFUSED, adult_room, held_back
 from app.rooms.bots import BOT_DELAY_SECONDS, BOT_NAMES, bot_delay, joins_batch, next_bot_view
 from app.rooms.circles import CircleFloor
-from app.rooms.party_types import VoiceRemoval
+from app.rooms.party_types import APPROVED, VoiceRemoval
 from app.rooms.progress import (
     REWARD_BY_ID,
     Cosmetics,
@@ -98,6 +98,7 @@ from app.rooms.schemas import (
     OwnProfileView,
     PartyCircleAction,
     PartyCircleView,
+    PartyEntryReview,
     PartyGuest,
     PartyPulse,
     PartySettings,
@@ -136,10 +137,38 @@ from app.settings import settings
 INVITE_TOKEN = re.compile(r"[A-Za-z0-9_-]{32,128}")
 NO_CARD = "No preview for that link."
 PARTY_VISIBLE = 10.0
-PARTY_MOTION_HINT_LIMIT = 6
+PARTY_MOTION_FANOUT_BUDGET = 30
 PARTY_CUE = 5.0
+ASK_HOST = "Ask the host to approve your visit."
+PICK_FIRST = "Ask the host to open the first table."
+DOOR_TTL = 10 * 60
 PARTY_LOCKED = "The host locked this private party. Ask them to unlock it."
 PARTY_UNAVAILABLE = "This private party is unavailable to your player session."
+
+
+def motion_targets(sender: PartyGuest, guests: list[PartyGuest], second: int) -> list[PartyGuest]:
+    """Pick from already authorized guests. This is a per-sample bound, not a rate limit."""
+    # With the same N-person roster, one change each costs at most 30
+    # deliveries in total, including at N=30. Blocks can give each mover
+    # a different projection, but no pose ever wakes more than five peers.
+    limit = max(1, PARTY_MOTION_FANOUT_BUDGET // (len(guests) + 1))
+    if len(guests) <= limit:
+        return guests
+    # Rank by the accepted pose, never a predicted position or a voice grant.
+    # Walk around a stable ID ring from each sender so guests standing on
+    # the same spot don't all wake the same browser. Rotate ties over time.
+    ring = sorted(guests, key=lambda guest: (guest.id < sender.id, guest.id))
+    offset = second % len(ring)
+    nearest = sorted(
+        ring[offset:] + ring[:offset],
+        key=lambda guest: (guest.x - sender.x) ** 2 + (guest.z - sender.z) ** 2,
+    )
+    if limit == 1:
+        return nearest[:1]
+    # Keep one slot rotating through the rest for distant observers. Everyone
+    # still reconciles through the normal visit heartbeat even without a hint.
+    rest = nearest[limit - 1:]
+    return [*nearest[:limit - 1], rest[second % len(rest)]]
 
 
 def invite() -> tuple[str, str]:
@@ -272,7 +301,20 @@ class RoomService:
                 return code
         raise HTTPException(503, "Couldn't open a room just now. Please try again.")
 
+    @staticmethod
+    def _reset_door(room: Room) -> None:
+        room.party_limit, room.party_access = ROOM_MEMBERS, "link"
+        room.party_requests, room.party_hangout = {}, False
+
+    def _replace_invite(self, room: Room) -> None:
+        token, hashed = invite()
+        room.invite_hash, room.invite_ciphertext, room.code = (
+            hashed, self.cipher.encrypt(token.encode()).decode(), self._fresh_code(),
+        )
+        room.party_requests = {}
+
     def _close(self, room: Room, revoked: list[VoiceRemoval]) -> None:
+        self._reset_door(room)
         room.status = "closed"
         # The six digits go back into circulation; nothing typed reaches this room.
         room.code = self._fresh_code(retired=True)
@@ -347,7 +389,9 @@ class RoomService:
             m.seated for m, _ in members
         ):
             raise HTTPException(422, "Choose a bot for each available multiplayer seat.")
-        if len(members) + count > ROOM_MEMBERS:
+        if room.party_hangout:
+            raise HTTPException(409, PICK_FIRST)
+        if len(members) + count > room.party_limit:
             raise HTTPException(422, "This room has no room for more players.")
         # Names are compared without case so "ada" and "Ada" never sit together.
         used = {p.name.casefold() for _, p in members}
@@ -514,11 +558,15 @@ class RoomService:
         # client asks them to confirm everyone in the room is an adult first).
         confirmed = time.time() if adult_room(data.game_id, values) else None
         # Ready by default: whoever makes or joins a table is in; anyone can step back with Not ready.
-        self.repo.add(Member(room_id=room.id, user_id=actor.id, ready=True, adult_confirmed_at=confirmed))
+        self.repo.add(Member(
+            room_id=room.id, user_id=actor.id, ready=not data.party_hangout,
+            seated=not data.party_hangout, adult_confirmed_at=confirmed,
+        ))
         self.repo.flush()
         if data.party_zone is not None:
             self._party_host(actor, room, data.party_zone)
-            room.party_zone = data.party_zone
+            room.party_zone, room.party_hangout = data.party_zone, data.party_hangout
+            room.party_limit, room.party_access = data.party_limit, data.party_access
             self.repo.flush()
         seats = data.bot_seats if data.bot_seats is not None else [BotSeat()] * data.bots
         if seats:
@@ -627,8 +675,38 @@ class RoomService:
                     raise HTTPException(409, "Finish the other games before ending the party.")
                 for table in tables:
                     self._retire_table(table)
+                if room.party_hangout:
+                    # A gathering with no game cannot leave behind an ordinary open lobby.
+                    for member, _ in self.repo.members(room.id):
+                        member.active = member.ready = member.seated = False
+                    self._close(room, revoked)
+                    room.revision += 1
+                    self.repo.flush()
+                    return room_view(self.repo, room, actor.id, self.cipher)
+                if room.party_access != "link" or room.party_limit != ROOM_MEMBERS:
+                    # Old guests must never use the restricted link to enter a newly open game.
+                    self._replace_invite(room)
+                    self.repo.delete_room_invites(room.id)
+                self._reset_door(room)
             locked = data.locked if data.zone is not None else False
-            if room.party_zone != data.zone or room.party_locked != locked:
+            policy_changed = False
+            if data.zone is not None:
+                if data.party_limit is not None and data.party_limit != room.party_limit:
+                    if len(self.repo.members(room.id)) > data.party_limit:
+                        raise HTTPException(409, "The limit must include everyone already here.")
+                    room.party_limit = data.party_limit
+                    policy_changed = True
+                if data.party_access is not None and data.party_access != room.party_access:
+                    # Invitations from a previous policy must not grant unintended access.
+                    self.repo.delete_room_invites(room.id)
+                    if data.party_access == "link":
+                        # Previously restricted links may have reached people the host declined.
+                        self._replace_invite(room)
+                    else:
+                        room.party_requests = {}
+                    room.party_access = data.party_access
+                    policy_changed = True
+            if room.party_zone != data.zone or room.party_locked != locked or policy_changed:
                 if room.party_zone != data.zone:
                     revoked.extend(self.repo.clear_party(room))
                 room.party_zone, room.party_locked = data.zone, locked
@@ -666,6 +744,7 @@ class RoomService:
                 ),
             )
             for table, count, active, seated in rows
+            if table.parent_party_id or not parent.party_hangout
         ]
 
     def _retire_table(self, table: Room) -> None:
@@ -752,6 +831,18 @@ class RoomService:
                 raise HTTPException(409, "Someone has already opened this table.")
             if zone_of(data.game_id) is None:
                 raise HTTPException(422, "Choose a multiplayer game for this table.")
+            if data.slot == 0:
+                if not parent.party_hangout:
+                    raise HTTPException(422, "The main table already has a game.")
+                if parent.owner_id != actor.id:
+                    raise HTTPException(403, "Only the party host can open the main table.")
+                values = self._settings(data.game_id, data.capacity, {})
+                if adult_room(data.game_id, values):
+                    raise HTTPException(422, "Choose a game for everyone.")
+                parent.game_id, parent.capacity, parent.settings = data.game_id, data.capacity, values
+                parent.party_hangout = False
+                self._switch_party_table(parent, member, tables, parent.id)
+                return room_view(self.repo, parent, actor.id, self.cipher)
             profile = self.repo.profile(actor.id)
             if profile is None:
                 raise HTTPException(404, PARTY_UNAVAILABLE)
@@ -776,6 +867,8 @@ class RoomService:
             table = next((t for t in [parent, *tables] if t.id == table_id), None)
             if table is None:
                 raise HTTPException(404, "This table is no longer available.")
+            if parent.party_hangout and table_id == parent.id:
+                raise HTTPException(409, PICK_FIRST)
             self._switch_party_table(parent, member, tables, table_id)
             if table.id != parent.id:
                 humans = [m for m, _ in self.repo.members(table_id) if not m.is_bot]
@@ -967,25 +1060,108 @@ class RoomService:
                 ))
             # A hint asks for another authorized snapshot. An ordinary refresh
             # must never bounce back into another guest's refresh.
-            # Larger groups already poll for the latest positions. Avoid one
-            # broadcast per pair of walkers on every movement sample.
-            notify = change == "interaction" or (
-                change == "motion" and len(people) <= PARTY_MOTION_HINT_LIMIT
-            )
-            if notify and len(people) > 1 and any(person.id == actor.id for person in people):
-                recipients = [
-                    person.id for person in people
-                    if person.id != actor.id and lounge_open_to(Identity(person.id, False))
-                ]
-                if recipients:
-                    self.repo.notify_party_change(room.id, data.zone, actor.id, recipients)
+            if change and len(people) > 1:
+                sender = next((person for person in people if person.id == actor.id), None)
+                if sender:
+                    eligible = [
+                        person for person in people
+                        if person.id != actor.id and lounge_open_to(Identity(person.id, False))
+                    ]
+                    if change == "motion":
+                        eligible = motion_targets(sender, eligible, int(now))
+                    if eligible:
+                        self.repo.notify_party_change(
+                            room.id, data.zone, actor.id, [person.id for person in eligible],
+                        )
+            # The tab can briefly reuse its own directory. Always check access,
+            # people, voice and conversation state on every pulse.
+            omit_tables = data.tables_revision == room.revision
             return PartyView(
                 zone=data.zone, owner_id=room.owner_id, revision=room.revision, people=people,
                 voice_available=available, voice_peers=nearby if consent else None,
-                tables=self._party_table_views(room, actor.id), circle=circle,
+                tables=[] if omit_tables else self._party_table_views(room, actor.id),
+                tables_omitted=omit_tables, circle=circle,
+                party_hangout=room.party_hangout,
                 # One shared 16-beat cycle at 120 BPM. Send only the phase, after all queries.
                 beat_ms=int(time.time() * 1000) % 8000,
             )
+
+    def _pending_invites(self, room: Room, now: float, replacing: str) -> int:
+        """Explicit username invites and unconsumed approvals share one bounded budget."""
+        approvals = sum(
+            key.startswith(APPROVED) and key != APPROVED + replacing and expiry > now
+            for key, expiry in room.party_requests.items()
+        )
+        return len(self.repo.room_invites(room.id)) + approvals
+
+    @staticmethod
+    def _clear_entry(room: Room, user_id: str, now: float) -> None:
+        if room.party_requests:
+            room.party_requests = {
+                key: expiry for key, expiry in room.party_requests.items()
+                if expiry > now and key not in (user_id, APPROVED + user_id)
+            }
+
+    def request_party_entry(self, actor: Identity, data: JoinRoom) -> None:
+        """Ask the host using a valid invitation, without granting any room visibility."""
+        self._rate(actor, "party-request", 10)
+        self._check_wrong_invites(actor)
+        try:
+            with self.session.begin():
+                room = self.repo.invite(data.invite)
+                if (
+                    room is None or room.status == "closed"
+                    or not room.party_zone or room.party_access != "approval"
+                ):
+                    raise _WrongInvite
+                if room.party_locked:
+                    raise HTTPException(409, PARTY_LOCKED)
+                now = time.time()
+                self._party_access(actor, room, room.party_zone, now)
+                member = self.repo.member(room.id, actor.id)
+                if member and member.active or self.repo.room_invite(room.id, actor.id):
+                    return
+                if len(self.repo.members(room.id)) >= room.party_limit:
+                    raise HTTPException(409, "This room is full.")
+                waiting = {u: t for u, t in room.party_requests.items() if t > now}
+                if actor.id in waiting or APPROVED + actor.id in waiting:
+                    return
+                if sum(not key.startswith(APPROVED) for key in waiting) >= MAX_PENDING_INVITES:
+                    raise HTTPException(409, "The host has too many requests waiting. Try later.")
+                self.repo.save_profile(actor.id, data.name, data.avatar)
+                room.party_requests = {**waiting, actor.id: now + DOOR_TTL}
+                room.revision += 1
+        except _WrongInvite:
+            raise self._wrong_invite(actor, "This invitation is unavailable.") from None
+
+    def review_party_entry(
+        self, actor: Identity, room_id: str, data: PartyEntryReview,
+    ) -> RoomView:
+        """Grant one visitor ten minutes to join. The normal join rechecks the door."""
+        self._rate(actor, "party-review", 40)
+        with self.session.begin():
+            room = self._room(room_id, actor, lock=True, host=True)
+            target, now = str(data.user_id), time.time()
+            if (
+                not room.party_zone or room.party_access != "approval"
+                or room.party_requests.get(target, 0) <= now
+            ):
+                raise HTTPException(404, "This request is no longer waiting.")
+            if data.approve:
+                if room.party_locked:
+                    raise HTTPException(409, PARTY_LOCKED)
+                if target in self._party_access(actor, room, room.party_zone, now):
+                    raise HTTPException(403, "This guest cannot enter the party.")
+                if len(self.repo.members(room_id)) >= room.party_limit:
+                    raise HTTPException(409, "This room is full.")
+                if self._pending_invites(room, now, target) >= MAX_PENDING_INVITES:
+                    raise HTTPException(409, "Please wait for an invitation to be answered.")
+            self._clear_entry(room, target, now)
+            if data.approve:
+                room.party_requests = {**room.party_requests, APPROVED + target: now + DOOR_TTL}
+            room.revision += 1
+            self.repo.flush()
+            return room_view(self.repo, room, actor.id, self.cipher)
 
     def join(self, actor: Identity, data: JoinRoom) -> RoomView:
         self._rate(actor, "join", 30)
@@ -1020,17 +1196,30 @@ class RoomService:
             if room.party_locked:
                 raise HTTPException(409, PARTY_LOCKED)
             self._party_access(actor, room, room.party_zone, time.time())
+            if room.party_access != "link":
+                pending = self.repo.room_invite(room.id, actor.id)
+                approved = (
+                    room.party_access == "approval"
+                    and room.party_requests.get(APPROVED + actor.id, 0) > time.time()
+                )
+                if not approved and (not pending or pending.invited_by != room.owner_id):
+                    if room.party_access == "approval":
+                        raise HTTPException(403, ASK_HOST)
+                    raise HTTPException(403, "This party is open only to people the host invited.")
         refusal = self._solo_refusal(room)
         if refusal and not returning:
             # A solo table has one seat and nothing public to watch; an invite
             # replaced or shared by mistake must not add a silent spectator.
             raise HTTPException(409, refusal)
-        if len(members) >= ROOM_MEMBERS and not returning:
+        if len(members) >= room.party_limit and not returning:
             raise HTTPException(409, "This room is full.")
         if profile is not None:
             self.repo.save_profile(actor.id, profile.name, profile.avatar)
-        seated = room.status != "playing" and sum(m.seated for m, _ in members) < room.capacity
-        if room.status != "playing" and not seated and not returning:
+        seated = (
+            not room.party_hangout and room.status != "playing"
+            and sum(m.seated for m, _ in members) < room.capacity
+        )
+        if not room.party_hangout and room.status != "playing" and not seated and not returning:
             # Friends can replace a lobby bot; never alter a running match.
             replacement = next((m for m, _ in reversed(members) if m.is_bot and m.seated), None)
             if replacement:
@@ -1042,6 +1231,7 @@ class RoomService:
             existing.seen_at = time.time()
         else:
             self.repo.add(Member(room_id=room.id, user_id=actor.id, seated=seated, ready=seated))
+        self._clear_entry(room, actor.id, time.time())
         # However they arrived, an invitation to this room has been answered.
         self.repo.delete_invite(room.id, actor.id)
         if room.starting_at is not None and seated:
@@ -1080,7 +1270,10 @@ class RoomService:
             raise HTTPException(404, NO_CARD)
         with self.session.begin():
             room = self.repo.invite(token, lock=False)
-            if room is None or room.status == "closed" or adult_room(room.game_id, room.settings):
+            if (
+                room is None or room.status == "closed" or room.party_hangout
+                or room.party_access != "link" or adult_room(room.game_id, room.settings)
+            ):
                 raise HTTPException(404, NO_CARD)
             host = self.repo.profile(room.owner_id)
             seated = sum(member.seated for member, _ in self.repo.members(room.id))
@@ -1101,7 +1294,7 @@ class RoomService:
             open_room = room is not None and room.status != "closed"
             member = self.repo.member(room.id, actor.id) if room else None
             if open_room and room and member and member.active and not member.is_bot:
-                return RoomLookup(id=room.id, game_id=room.game_id)
+                return RoomLookup(id=room.id, game_id=room.game_id, party_hangout=room.party_hangout)
         message = "No room of yours matches that code or invite."
         if open_room:
             # A friend's link opened before joining is not a wrong guess: the answer is
@@ -1122,7 +1315,10 @@ class RoomService:
         never keeps a player who walked away "connected".
         """
         with self.session.begin():
-            return screen_view(self.repo, self._room(room_id, actor), actor.id)
+            room = self._room(room_id, actor)
+            if room.party_hangout:
+                raise HTTPException(409, PICK_FIRST)
+            return screen_view(self.repo, room, actor.id)
 
     def heartbeat(self, actor: Identity, room_id: str) -> RoomView:
         with self.session.begin():
@@ -1137,6 +1333,8 @@ class RoomService:
         with self.session.begin():
             room = self._room(room_id, actor, lock=True)
             member = self._member(room_id, actor.id)
+            if room.party_hangout:
+                raise HTTPException(409, PICK_FIRST)
             if room.party_zone and actor.id in self.repo.party_table_guests(room.id):
                 raise HTTPException(409, "Return to the main table before taking a seat.")
             if room.status == "playing":
@@ -1190,6 +1388,8 @@ class RoomService:
                 raise HTTPException(
                     409, "Finish or abandon the current match before changing the game."
                 )
+            if room.party_hangout:
+                raise HTTPException(409, "Open the first table from the party floor.")
             if (room.party_zone or room.parent_party_id) and zone_of(data.game_id) is None:
                 raise HTTPException(409, "End the private party before choosing a solo game.")
             # A host agreed to one audience. Moving the game to another destination
@@ -1255,6 +1455,8 @@ class RoomService:
 
     def _startable(self, room: Room) -> list[Member]:
         """The seated members, or a 409 saying why the match cannot start now."""
+        if room.party_hangout:
+            raise HTTPException(409, PICK_FIRST)
         if room.status == "playing":
             raise HTTPException(409, "A match is already in progress.")
         seated = [m for m, _ in self.repo.members(room.id) if m.seated]
@@ -1783,12 +1985,7 @@ class RoomService:
             elif action == "invite":
                 if room.parent_party_id:
                     raise HTTPException(409, "Invite guests from the main party.")
-                token, hashed = invite()
-                room.invite_hash, room.invite_ciphertext, room.code = (
-                    hashed,
-                    self.cipher.encrypt(token.encode()).decode(),
-                    self._fresh_code(),
-                )
+                self._replace_invite(room)
             elif action == "abandon":
                 match = self.repo.match(room.match_id)
                 if match and room.status == "playing":
@@ -1843,6 +2040,9 @@ class RoomService:
                         room.lounge_spot = None
             if room.party_zone and previous_owner != room.owner_id:
                 # A different host has different blocks and admission rights.
+                room.party_requests = {}
+                if room.party_access != "link":
+                    self.repo.delete_room_invites(room_id)
                 revoked.extend(self.repo.evict_party_voice(room_id))
             room.revision += 1
             self.repo.flush()
@@ -2017,6 +2217,8 @@ class RoomService:
                 raise HTTPException(409, "Invite guests from the main party.")
             if room.party_locked:
                 raise HTTPException(409, PARTY_LOCKED)
+            if room.party_access != "link" and actor.id != room.owner_id:
+                raise HTTPException(403, "Only the party host can invite guests.")
             if refusal := self._solo_refusal(room):
                 raise HTTPException(409, refusal)
             target = self.repo.profile_by_username(username)
@@ -2030,10 +2232,14 @@ class RoomService:
             if self.repo.active_ban("room", room_id, target.id, time.time()):
                 raise HTTPException(409, "That player can't join this room.")
             if self.repo.room_invite(room_id, target.id) is None:
-                if len(self.repo.room_invites(room_id)) >= MAX_PENDING_INVITES:
+                now = time.time()
+                if self._pending_invites(room, now, target.id) >= MAX_PENDING_INVITES:
                     raise HTTPException(
                         409, "This room already has 20 invitations waiting. Cancel one first."
                     )
+                # A deliberate username invitation replaces any temporary approval.
+                # Cancelling it must leave no residual admission grant.
+                self._clear_entry(room, target.id, now)
                 self.repo.add(RoomInvite(room_id=room_id, user_id=target.id, invited_by=actor.id))
                 room.revision += 1
                 self.repo.flush()
@@ -2262,7 +2468,8 @@ class RoomService:
                     game_id=r.game_id,
                     status=r.status,
                     players=count,
-                    capacity=r.capacity,
+                    capacity=r.party_limit if r.party_hangout else r.capacity,
+                    party_hangout=r.party_hangout,
                 )
                 for r, count in self.repo.recent_rooms(actor.id)
             ],
@@ -2289,7 +2496,8 @@ class RoomService:
                     from_name=sender.name,
                     from_avatar=sender.avatar,
                     players=seated,
-                    capacity=room.capacity,
+                    capacity=room.party_limit if room.party_hangout else room.capacity,
+                    party_hangout=room.party_hangout,
                     created_at=invite.created_at,
                 )
                 for invite, room, sender, seated in self.repo.invitations(actor.id)

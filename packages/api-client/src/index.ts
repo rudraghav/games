@@ -1,7 +1,8 @@
-import type { CircleCommand, PartyPulse, PartyZone } from './house-party';
+import type { PartyAccess, CircleCommand, PartyPulse, PartyZone } from './house-party';
 export type {
   Party,
   PartyCircle,
+  PartyAccess,
   CircleCommand,
   PartyPulse,
   PartyZone,
@@ -259,6 +260,9 @@ export function createApi(accessToken?: () => Promise<string | null>) {
       capacity: number;
       settings: Record<string, boolean>;
       partyZone?: PartyZone;
+      partyLimit?: number;
+      partyAccess?: PartyAccess;
+      partyHangout?: boolean;
       bots?: number;
       /** One entry per bot. When present it replaces the plain `bots` count. */
       botSeats?: readonly BotSeat[];
@@ -269,9 +273,16 @@ export function createApi(accessToken?: () => Promise<string | null>) {
             body: {
               name: input.name,
               avatar: input.avatar,
-              game_id: input.gameId,
+              game_id: input.partyHangout ? undefined : input.gameId,
               room_name: input.roomName,
-              ...(input.partyZone ? { party_zone: input.partyZone } : {}),
+              ...(input.partyZone
+                ? {
+                    party_zone: input.partyZone,
+                    party_limit: input.partyLimit,
+                    party_access: input.partyAccess,
+                    party_hangout: input.partyHangout,
+                  }
+                : {}),
               capacity: input.capacity,
               settings: input.settings,
               bots: input.botSeats?.length ?? input.bots ?? 0,
@@ -294,12 +305,41 @@ export function createApi(accessToken?: () => Promise<string | null>) {
         unwrap(await client.GET('/v1/rooms/lookup/{invite}', { params: { path: { invite } } })),
       );
     },
-    async configureParty(id: string, zone: PartyZone, locked: boolean) {
+    async requestPartyEntry(invite: string, name: string, avatar: number) {
+      const { response, error } = await client.POST('/v1/rooms/party/requests', {
+        body: { invite, name, avatar },
+      });
+      unwrap({ data: null, response, error });
+    },
+    async reviewPartyEntry(id: string, userId: string, approve: boolean) {
+      return mapRoom(
+        unwrap(
+          await client.POST('/v1/rooms/{room_id}/party/requests', {
+            params: params(id),
+            body: { user_id: userId, approve },
+          }),
+        ),
+      );
+    },
+    async configureParty(
+      id: string,
+      zone: PartyZone,
+      locked: boolean,
+      options?: {
+        partyLimit?: number;
+        partyAccess?: PartyAccess;
+      },
+    ) {
       return mapRoom(
         unwrap(
           await client.PUT('/v1/rooms/{room_id}/party', {
             params: params(id),
-            body: { zone, locked },
+            body: {
+              zone,
+              locked,
+              party_limit: options?.partyLimit,
+              party_access: options?.partyAccess,
+            },
           }),
         ),
       );
@@ -356,7 +396,12 @@ export function createApi(accessToken?: () => Promise<string | null>) {
           }),
         ),
       );
-      if (next.parentPartyId !== id || next.partySlot !== slot || next.gameId !== gameId)
+      if (
+        next.gameId !== gameId ||
+        (slot === 0
+          ? next.id !== id || next.partyZone !== zone || next.partyHangout
+          : next.parentPartyId !== id || next.partySlot !== slot)
+      )
         throw new Error('Unexpected party table.');
       return next;
     },

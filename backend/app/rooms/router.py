@@ -29,6 +29,7 @@ from app.rooms.schemas import (
     OwnProfileView,
     PartyCircleAction,
     PartyCircleView,
+    PartyEntryReview,
     PartyPulse,
     PartySettings,
     PartyTableOpen,
@@ -143,6 +144,18 @@ def quick_play(game_id: str, data: QuickPlay, actor: Actor, svc: Service) -> Roo
 @router.post("/rooms/join", response_model=RoomView)
 def join(data: JoinRoom, actor: Actor, svc: Service) -> RoomView:
     return svc.join(actor, data)
+
+
+@router.post("/rooms/party/requests", status_code=204)
+def request_party_entry(data: JoinRoom, actor: Actor, svc: Service) -> None:
+    svc.request_party_entry(actor, data)
+
+
+@router.post("/rooms/{room_id}/party/requests", response_model=RoomView)
+def review_party_entry(
+    room_id: UUID, data: PartyEntryReview, actor: Actor, svc: Service,
+) -> RoomView:
+    return svc.review_party_entry(actor, str(room_id), data)
 
 
 @router.put("/rooms/{room_id}/party", response_model=RoomView)

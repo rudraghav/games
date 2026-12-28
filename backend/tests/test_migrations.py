@@ -166,10 +166,13 @@ def test_guestbook_migration_downgrades_and_upgrades():
             AND grantee IN ('PUBLIC', 'anon', 'authenticated')""")).all()
 
 
+SOCIAL_COLUMNS = {"party_hangout", "party_access", "party_limit", "party_requests"}
+
+
 def test_private_party_migration_keeps_existing_columns_and_presence_private():
     require_isolated()
     backend = Path(__file__).resolve().parents[1]
-    columns = {"party_zone", "party_locked", "parent_party_id", "party_slot"}
+    columns = {"party_zone", "party_locked", "parent_party_id", "party_slot"} | SOCIAL_COLUMNS
     previous = _room_columns() - columns
     tables = _games_tables() - {"party_presence"}
 
@@ -194,7 +197,10 @@ def test_private_party_migration_keeps_existing_columns_and_presence_private():
             AND grantee IN ('PUBLIC', 'anon', 'authenticated')""")).all()
         constraints = session.scalars(text("""SELECT conname FROM pg_constraint
             WHERE conrelid='games.rooms'::regclass AND contype='c'"""))
-        assert {"party_lock_active", "party_not_listed"} <= set(constraints)
+        assert {
+            "party_lock_active", "party_not_listed", "party_limit_bounds",
+            "party_door_policy", "party_hangout_lobby",
+        } <= set(constraints)
 
 
 def test_circle_dance_and_voice_downgrades_remove_only_their_ephemeral_fields():
@@ -255,7 +261,7 @@ def test_extra_party_table_migration_preserves_existing_rooms_and_indexes_open_s
 
     alembic("downgrade", "c83adf7015bf")
     try:
-        assert _room_columns() == initial - columns
+        assert _room_columns() == initial - columns - SOCIAL_COLUMNS
     finally:
         alembic("upgrade", "head")
     assert _room_columns() == initial

@@ -1,6 +1,7 @@
 'use client';
 import { useId, useState } from 'react';
 import Link from 'next/link';
+import { PartyAdmission, type GuestPolicy } from '@/shared/PartyAdmission';
 import { useRouter } from 'next/navigation';
 import { CloudRain, Fish, Flame, House, Orbit, Settings2, Shell, Tent, Trophy } from 'lucide-react';
 import { Button, Modal } from '@games/ui';
@@ -10,16 +11,25 @@ import { roomPath } from '@/shared/game-paths';
 import { partyPath, partyPlaces, type Destination } from '@/shared/lounge-path';
 import './room-party.css';
 
-const icons = { salon: Flame, terrace: CloudRain, garden: Fish, reef: Shell, stars: Orbit, dunes: Tent, frat: Trophy };
+const icons = {
+  salon: Flame,
+  terrace: CloudRain,
+  garden: Fish,
+  reef: Shell,
+  stars: Orbit,
+  dunes: Tent,
+  frat: Trophy,
+};
 
 interface Props {
+  returnToParty?: (event: { preventDefault(): void }) => void;
   room: Room;
   host: boolean;
   anonymous: boolean;
   zones: readonly LoungeZone[];
   options: boolean;
   disabled: boolean;
-  configure: (zone: Destination | null, locked: boolean) => Promise<Room>;
+  configure: (zone: Destination | null, locked: boolean, policy?: GuestPolicy) => Promise<Room>;
 }
 
 /** One invitation and membership for the game and the party. Only the host changes the door. */
@@ -53,6 +63,7 @@ export default function RoomParty(props: Props) {
         <Link
           className="button button--secondary button--md"
           href={partyPath(room.parentPartyId)}
+          onNavigate={props.returnToParty}
           prefetch={false}
         >
           {options ? 'See party tables' : 'Go to party'}
@@ -92,6 +103,7 @@ export default function RoomParty(props: Props) {
         <Link
           className="button button--secondary button--md"
           href={partyPath(room.id)}
+          onNavigate={props.returnToParty}
           prefetch={false}
         >
           Go to party
@@ -138,18 +150,26 @@ function PartySettings({
     () => room.partyZone ?? partyPlaces.find(({ id }) => allowed(id))?.id,
   );
   const [locked, lock] = useState(Boolean(room.partyLocked));
+  const [policy, setPolicy] = useState<GuestPolicy>({
+    partyAccess: room.partyAccess ?? 'link',
+    partyLimit: room.partyLimit ?? 30,
+  });
   const [ending, end] = useState(false);
   const [saving, save] = useState(false);
   const [error, showError] = useState('');
   const canSave = choice && allowed(choice) && (choice === room.partyZone || !anonymous);
-  const changed = choice !== room.partyZone || locked !== Boolean(room.partyLocked);
+  const changed =
+    choice !== room.partyZone ||
+    locked !== Boolean(room.partyLocked) ||
+    policy.partyAccess !== (room.partyAccess ?? 'link') ||
+    policy.partyLimit !== (room.partyLimit ?? 30);
 
   async function apply(zone: Destination | null) {
     if (disabled || saving) return;
     save(true);
     showError('');
     try {
-      const result = await configure(zone, zone !== null && locked);
+      const result = await configure(zone, zone !== null && locked, zone ? policy : undefined);
       close();
       if (!active && result.partyZone) router.push(partyPath(result.id));
     } catch (failure) {
@@ -230,6 +250,14 @@ function PartySettings({
                 );
               })}
             </fieldset>
+          )}
+          <PartyAdmission value={policy} onChange={setPolicy} disabled={saving} />
+          {policy.partyAccess !== (room.partyAccess ?? 'link') && (
+            <p className="small muted">
+              Changing who can join clears pending invitations and requests. Current members stay.
+              {policy.partyAccess === 'link' &&
+                ' Share the new link or code after saving. The old ones will expire.'}
+            </p>
           )}
           <label className="room-party-door">
             <input

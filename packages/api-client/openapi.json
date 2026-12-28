@@ -744,6 +744,121 @@
         }
       }
     },
+    "/v1/rooms/party/requests": {
+      "post": {
+        "summary": "Request Party Entry",
+        "operationId": "request_party_entry_v1_rooms_party_requests_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinRoom"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rooms/{room_id}/party/requests": {
+      "post": {
+        "summary": "Review Party Entry",
+        "operationId": "review_party_entry_v1_rooms__room_id__party_requests_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyEntryReview"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/rooms/{room_id}/party": {
       "put": {
         "summary": "Set Party",
@@ -5938,6 +6053,25 @@
             ],
             "title": "Party Zone"
           },
+          "party_limit": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 2.0,
+            "title": "Party Limit"
+          },
+          "party_access": {
+            "type": "string",
+            "enum": [
+              "link",
+              "named",
+              "approval"
+            ],
+            "title": "Party Access"
+          },
+          "party_hangout": {
+            "type": "boolean",
+            "title": "Party Hangout"
+          },
           "game_id": {
             "type": "string",
             "title": "Game Id"
@@ -5989,10 +6123,32 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "name",
-          "game_id"
+          "name"
         ],
         "title": "CreateRoom"
+      },
+      "DoorGuest": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "avatar": {
+            "type": "integer",
+            "title": "Avatar"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "avatar"
+        ],
+        "title": "DoorGuest"
       },
       "DriveBots": {
         "properties": {
@@ -6421,6 +6577,10 @@
       },
       "InvitationView": {
         "properties": {
+          "party_hangout": {
+            "type": "boolean",
+            "title": "Party Hangout"
+          },
           "room_id": {
             "type": "string",
             "title": "Room Id"
@@ -7176,6 +7336,26 @@
         "type": "object",
         "title": "PartyCircleView"
       },
+      "PartyEntryReview": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "approve": {
+            "type": "boolean",
+            "title": "Approve"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "user_id",
+          "approve"
+        ],
+        "title": "PartyEntryReview"
+      },
       "PartyGuest": {
         "properties": {
           "id": {
@@ -7286,6 +7466,18 @@
       },
       "PartyPulse": {
         "properties": {
+          "tables_revision": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tables Revision"
+          },
           "zone": {
             "type": "string",
             "enum": [
@@ -7408,6 +7600,35 @@
           "locked": {
             "type": "boolean",
             "title": "Locked"
+          },
+          "party_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 30.0,
+                "minimum": 2.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party Limit"
+          },
+          "party_access": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "link",
+                  "named",
+                  "approval"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party Access"
           }
         },
         "additionalProperties": false,
@@ -7437,7 +7658,7 @@
           "slot": {
             "type": "integer",
             "maximum": 3.0,
-            "minimum": 1.0,
+            "minimum": 0.0,
             "title": "Slot"
           },
           "game_id": {
@@ -7548,6 +7769,14 @@
       },
       "PartyView": {
         "properties": {
+          "party_hangout": {
+            "type": "boolean",
+            "title": "Party Hangout"
+          },
+          "tables_omitted": {
+            "type": "boolean",
+            "title": "Tables Omitted"
+          },
           "circle": {
             "anyOf": [
               {
@@ -8917,6 +9146,10 @@
       },
       "RoomLookup": {
         "properties": {
+          "party_hangout": {
+            "type": "boolean",
+            "title": "Party Hangout"
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -8964,6 +9197,10 @@
       },
       "RoomSummary": {
         "properties": {
+          "party_hangout": {
+            "type": "boolean",
+            "title": "Party Hangout"
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -9002,6 +9239,10 @@
       },
       "RoomView": {
         "properties": {
+          "party_hangout": {
+            "type": "boolean",
+            "title": "Party Hangout"
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -9198,6 +9439,43 @@
               }
             ],
             "title": "Party Zone"
+          },
+          "party_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 30.0,
+                "minimum": 2.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party Limit"
+          },
+          "party_access": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "link",
+                  "named",
+                  "approval"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party Access"
+          },
+          "party_requests": {
+            "items": {
+              "$ref": "#/components/schemas/DoorGuest"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Party Requests"
           },
           "party_locked": {
             "type": "boolean",

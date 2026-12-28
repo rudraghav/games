@@ -1,5 +1,17 @@
 # Room shell
 
+In-party play uses the same authorized room query and actions. The party
+route provides optional navigation callbacks. A confirmed parent or matching
+main table keeps the party URL, and the return controls restore the floor.
+Opening a normal room URL keeps the existing full-page experience.
+
+The room, big screen and private floor share revision handling in
+`shared/useRoomChanges.ts`. Only a matching room ID and a newer integer
+revision can request an update. Current membership and the authorized
+projection come from the corresponding API read. Screen and member cache
+keys stay separate. On a switch between floor and main game, the previous
+subscription must finish leaving before the SDK reuses that topic.
+
 `Room.tsx` frames every game table: header, connection state, turn banner,
 results, rematch lobby and the table itself. Game tables render inside it and
 never duplicate these pieces. A host opening configuration loads the setup
@@ -26,7 +38,7 @@ A linked host can choose **Host a house party** in an unlisted multiplayer
 lobby or in **Room options**. The existing room link and code admit friends
 to this game. The party uses those same memberships. Its own route carries
 only the room ID. Public listing stays hidden until the host ends the party.
-The lounge directory controls which of the five spaces a player may enter.
+The lounge directory controls which of the seven spaces a player may enter.
 The room's normal adult confirmation still comes first.
 
 **Go to party** appears above the seats in the lobby and between rounds. In
@@ -129,6 +141,21 @@ driven while offline. The table also receives a local pause while offline, so
 move panels portalled outside the inert frame disable their commit controls.
 `useRoom.move` independently rejects new offline submissions. Draft choices stay
 in place and become usable again on reconnect; the cached server room is unchanged.
+
+## Room refreshes
+
+The visible member's first read and each 15-second reconciliation use the
+heartbeat response. In polling mode the 2-second lobby and 4-second play reads
+share that schedule. Private channel hints are scoped to the same room and
+revision. A burst during an active read needs another read only if a newer
+revision remains outstanding. A tab with a save underway gives the matching
+response up to 75 ms to arrive. Tab focus, reconnect and subscription still
+refresh the authorized view. The big screen uses its own projection and cache.
+
+Public lounge spectators have no access to a room's private channel. They
+check the public screen once per second during active play and every 2.5
+seconds while paused or between games. A refusal hides the screen immediately
+and stops polling. Leaving the view releases its cached projection.
 
 ## Failed moves
 

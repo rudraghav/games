@@ -79,9 +79,17 @@ interface Props {
   index: number;
   ownerId: string;
   locked: boolean;
+  hangout?: boolean;
+  partyLimit?: number;
+  partyName?: string;
+  waitingGuests?: number;
+  doorLabel?: string;
   gameName: string;
   tableStatus?: string;
   gameHref: string;
+  mainId?: string;
+  playHere?: (id: string) => void;
+  backToFloor?: () => void;
   danceEnabled?: boolean;
   circleAction?: CircleDoor;
   voice?: VoiceDoor;
@@ -102,9 +110,17 @@ export default function PartyFloor({
   index,
   ownerId,
   locked,
+  hangout = false,
+  partyLimit = 30,
+  partyName,
+  waitingGuests = 0,
+  doorLabel = 'Invite only',
   gameName,
   tableStatus = 'Your game',
   gameHref,
+  mainId,
+  playHere,
+  backToFloor,
   pulse,
   listenForChange,
   danceEnabled = false,
@@ -117,6 +133,10 @@ export default function PartyFloor({
 }: Props) {
   const [visit] = useState(() => new Visit(partyWorld(zone, self, index), zone));
   const { world } = visit;
+  const playing = !!backToFloor;
+  useEffect(() => {
+    if (playing) world.park();
+  }, [world, playing]);
   const [session] = useState(() => new PartyVoiceSession(world, voice));
   const [circles] = useState(() => new CircleSession(self.id, circleAction, session.leave));
   const { circle, unread } = useSyncExternalStore(
@@ -153,7 +173,9 @@ export default function PartyFloor({
         : current.status === 'finished'
           ? 'Round over'
           : 'In lobby')
-    : tableStatus;
+    : hangout
+      ? 'House party'
+      : tableStatus;
   const [people, setPeople] = useState<Guest[]>([]);
   const [status, setStatus] = useState<'connecting' | 'live' | 'retrying'>('connecting');
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -166,16 +188,27 @@ export default function PartyFloor({
   const cue = useRef<Cue | null>(null);
   const [pacing] = useState(() => new PartyPacing());
   const schedulePulse = useRef<(() => void) | null>(null);
+  const previousTableView = useRef(playing);
+  useEffect(() => {
+    if (previousTableView.current === playing) return;
+    previousTableView.current = playing;
+    // A side game may have changed seats without bumping the parent version.
+    pacing.wake();
+    schedulePulse.current?.();
+  }, [playing, pacing]);
   const live = status === 'live';
   // The map owns sound while mounted. List visits still hear both stages.
   useEffect(() => {
-    if (!list || zone !== 'dunes' || !sound || !live) return;
+    if (playing || !list || zone !== 'dunes' || !sound || !live) return;
     const stages = createDestinationAudio(zone);
     const listen = () => stages.update(world.position, world.yaw);
     listen();
     const unsubscribe = world.onSpatialChange(listen);
-    return () => { unsubscribe(); stages.dispose(); };
-  }, [list, live, sound, world, zone]);
+    return () => {
+      unsubscribe();
+      stages.dispose();
+    };
+  }, [list, live, playing, sound, world, zone]);
   const hostGuest = people.find((p) => p.id === ownerId);
 
   const circleNames = circle?.id
@@ -392,7 +425,7 @@ export default function PartyFloor({
       const now = performance.now();
       dance.expire(now);
       circles.expire(now);
-      if (list) world.tick(now, 0.1, true);
+      if (list && !playing) world.tick(now, 0.1, true);
       // The stationary path also covers the last fraction of a step, instant
       // jumps, a changed audience and the expiry of a voice lease.
       if (!document.hidden && now - movedAt >= 85 && pacing.observe(world.position, active())) {
@@ -405,7 +438,7 @@ export default function PartyFloor({
       stopListening();
       window.clearInterval(timer);
     };
-  }, [world, zone, list, session, dance, circles, pacing]);
+  }, [world, zone, list, playing, session, dance, circles, pacing]);
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(null), notice.who ? 12000 : 4700);
@@ -482,29 +515,69 @@ export default function PartyFloor({
           : notice?.message;
   const meetText = invited?.id === ownerId ? 'Walk to host' : 'Walk over';
   return (
-    <main className="house-floor" aria-label="Private house party">
-      {live && isVenue(zone) && activity && (
-        <VenueGuide zone={zone} world={world} instant={reduced || list} activity={activity}
-          close={() => setActivity(null)} chai={() => { setHeld(true); schedulePulse.current?.(); }} />
+    <div
+      role={playing ? 'region' : 'main'}
+      className="house-floor"
+      data-playing={playing || undefined}
+      aria-label="Private house party"
+    >
+      {!playing && live && isVenue(zone) && activity && (
+        <VenueGuide
+          zone={zone}
+          world={world}
+          instant={reduced || list}
+          activity={activity}
+          close={() => setActivity(null)}
+          chai={() => {
+            setHeld(true);
+            schedulePulse.current?.();
+          }}
+        />
       )}
       <header className="house-top">
-        <div className="house-heading">
-          <p>
-            {locked ? <Lock size={14} /> : <Unlock size={14} />}Private party ·{' '}
-            {locked ? 'Locked' : 'Invite only'}
-          </p>
-          <h1>{place.name}</h1>
-        </div>
+        {backToFloor ? (
+          <div className="party-back">
+            <Button variant="secondary" onClick={backToFloor}>
+              Back to floor
+            </Button>
+            {voiceAvailable && voiceState.status === 'live' && (
+              <strong>{circle?.id ? 'Circle voice' : 'Nearby voice'}</strong>
+            )}
+          </div>
+        ) : (
+          <div className="house-heading">
+            <p>
+              {locked ? <Lock size={14} /> : <Unlock size={14} />}Private party ·{' '}
+              {locked ? 'Locked' : doorLabel}
+            </p>
+            <h1>{place.name}</h1>
+          </div>
+        )}
         <div className="house-switches">
-          <Arcade world={world} live={live} instant={reduced || list} open={arcade} toggle={setArcade}
-            voice={voiceState.status === 'live'} circle={circle} send={async (text) => {
-              if (!circle?.id) return null;
-              await circles.act({ action: 'send', text }, circle);
-              const next = circles.snapshot().circle;
-              const note = next?.notes.find(n => n.userId === self.id && n.text === text && !circle.notes.some(old => old.id === n.id));
-              if (next?.id !== circle.id || !note) return null;
-              return { id: note.id, body: text, userId: self.id, sentAt: Date.now() / 1000 };
-            }} />
+          {!playing && (
+            <Arcade
+              world={world}
+              live={live}
+              instant={reduced || list}
+              open={arcade}
+              toggle={setArcade}
+              voice={voiceState.status === 'live'}
+              circle={circle}
+              send={async (text) => {
+                if (!circle?.id) return null;
+                await circles.act({ action: 'send', text }, circle);
+                const next = circles.snapshot().circle;
+                const note = next?.notes.find(
+                  (n) =>
+                    n.userId === self.id &&
+                    n.text === text &&
+                    !circle.notes.some((old) => old.id === n.id),
+                );
+                if (next?.id !== circle.id || !note) return null;
+                return { id: note.id, body: text, userId: self.id, sentAt: Date.now() / 1000 };
+              }}
+            />
+          )}
           {voiceAvailable && (
             <Suspense fallback={null}>
               <VoiceControls
@@ -526,17 +599,19 @@ export default function PartyFloor({
               />
             </Suspense>
           )}
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Party sounds"
-            title="Party sounds"
-            aria-pressed={sound}
-            onClick={() => setSounds(!sound)}
-          >
-            {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
-          </button>
-          {mapReady ? (
+          {!playing && (
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Party sounds"
+              title="Party sounds"
+              aria-pressed={sound}
+              onClick={() => setSounds(!sound)}
+            >
+              {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
+            </button>
+          )}
+          {mapReady && !playing ? (
             <button
               type="button"
               className="icon-button"
@@ -553,297 +628,357 @@ export default function PartyFloor({
             aria-haspopup="dialog"
             onClick={onControls}
           >
+            {waitingGuests > 0 && (
+              <b
+                className="party-knock"
+                role="status"
+                aria-label={waitingGuests + ' waiting to join'}
+              >
+                {waitingGuests}
+              </b>
+            )}
             <Settings2 size={17} />
             <span>Party controls</span>
           </Button>
         </div>
       </header>
-      <div className="house-body">
-        <section className="house-scene" aria-label={place.name}>
-          {list ? (
-            <div className="house-list">
-              <p className="eyebrow">{people.length} here</p>
-              <h2>{place.landmark}</h2>
-              <p className="muted">
-                {place.games} · {place.sound}
-              </p>
-              {isVenue(zone) && live && <VenuePlan zone={zone} layout={world.zone} self={world.position} onStop={setActivity} />}
-              <ul>
-                {people.map((person) => (
-                  <li key={person.id}>
-                    <Avatar
-                      name={person.name}
-                      seed={person.avatar}
-                      frame={person.frame}
-                      size="sm"
+      {!playing && (
+        <>
+          <div className="house-body">
+            <section className="house-scene" aria-label={place.name}>
+              {list ? (
+                <div className="house-list">
+                  <p className="eyebrow">{people.length} here</p>
+                  <h2>{place.landmark}</h2>
+                  <p className="muted">
+                    {place.games} · {place.sound}
+                  </p>
+                  {isVenue(zone) && live && (
+                    <VenuePlan
+                      zone={zone}
+                      layout={world.zone}
+                      self={world.position}
+                      onStop={setActivity}
                     />
-                    <div>
-                      <strong>{person.id === self.id ? 'You' : person.name}</strong>
-                      <small>
-                        {[
-                          person.id === ownerId ? 'Host' : 'Guest',
-                          speaking.has(person.id) ? 'Speaking' : '',
-                          dancing.available && person.id === self.id && dancing.step
-                            ? moving[dancing.step]
-                            : '',
-                          dancing.available && person.id !== self.id && person.dance
-                            ? moving[person.dance]
-                            : '',
-                          person.held ? 'Holding ' + person.held : '',
-                          person.cue ? actionText(person, zone) : '',
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </small>
-                    </div>
-                    {person.id !== self.id ? (
-                      <Button variant="secondary" size="sm" onClick={() => walk(person.id)}>
-                        Walk over
-                      </Button>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : (
-            <Suspense fallback={<p className="house-loading">Opening {place.name}…</p>}>
-              <Stage
-                key={zone}
-                world={world}
-                zone={zone}
-                sound={sound}
-                speaking={speaking}
-                reducedMotion={reduced}
-                onStop={setActivity}
-                onSlow={fallback}
-                onLandmark={activate}
-                tables={tableActions ? tables : undefined}
-                onTable={(slot) => {
-                  if (!tableActions) window.location.assign(gameHref);
-                  else if (live && tables.length) setPicker(chooseTable(tables, slot));
-                }}
-                onPerson={walk}
-              />
-            </Suspense>
-          )}
-          {!list ? (
-            <button
-              type="button"
-              className="house-count"
-              onClick={() => setList(true)}
-              aria-label={'See guests, ' + people.length + ' here'}
-            >
-              <Users size={16} />
-              {people.length} here
-            </button>
-          ) : null}
-        </section>
-        <aside className="house-console" aria-label="Party actions">
-          <div className="house-group">
-            <h2>{place.landmark}</h2>
-            <p>
-              {place.sound} · {sound ? 'Sound on' : 'Sound off'}
-              {voiceState.status === 'live'
-                ? ' · ' +
-                  voiceState.peers.length +
-                  (circle?.id ? ' in circle voice' : ' in earshot')
-                : ''}
-            </p>
-          </div>
-          <div
-            className="house-actions"
-            data-dance={dancing.available || undefined}
-            data-circle={circle ? true : undefined}
-          >
-            {isVenue(zone) && <Button disabled={!live} onClick={() => setActivity('guide')}>{guideTitle(zone)}</Button>}
-            <Button variant="secondary" disabled={!live || (near && pending)} onClick={activate}>
-              {near ? place.act : place.walk}
-            </Button>
-            {host ? (
-              <Button
-                variant="secondary"
-                disabled={!live || pending}
-                onClick={() => send('gather')}
+                  )}
+                  <ul>
+                    {people.map((person) => (
+                      <li key={person.id}>
+                        <Avatar
+                          name={person.name}
+                          seed={person.avatar}
+                          frame={person.frame}
+                          size="sm"
+                        />
+                        <div>
+                          <strong>{person.id === self.id ? 'You' : person.name}</strong>
+                          <small>
+                            {[
+                              person.id === ownerId ? 'Host' : 'Guest',
+                              speaking.has(person.id) ? 'Speaking' : '',
+                              dancing.available && person.id === self.id && dancing.step
+                                ? moving[dancing.step]
+                                : '',
+                              dancing.available && person.id !== self.id && person.dance
+                                ? moving[person.dance]
+                                : '',
+                              person.held ? 'Holding ' + person.held : '',
+                              person.cue ? actionText(person, zone) : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </small>
+                        </div>
+                        {person.id !== self.id ? (
+                          <Button variant="secondary" size="sm" onClick={() => walk(person.id)}>
+                            Walk over
+                          </Button>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <Suspense fallback={<p className="house-loading">Opening {place.name}…</p>}>
+                  <Stage
+                    key={zone}
+                    world={world}
+                    zone={zone}
+                    sound={sound}
+                    speaking={speaking}
+                    reducedMotion={reduced}
+                    onStop={setActivity}
+                    onSlow={fallback}
+                    onLandmark={activate}
+                    tables={tableActions ? tables : undefined}
+                    onTable={(slot) => {
+                      if (!tableActions) window.location.assign(gameHref);
+                      else if (live && (tables.length || hangout))
+                        setPicker(chooseTable(tables, slot));
+                    }}
+                    onPerson={walk}
+                  />
+                </Suspense>
+              )}
+              {!list ? (
+                <button
+                  type="button"
+                  className="house-count"
+                  onClick={() => setList(true)}
+                  aria-label={'See guests, ' + people.length + ' here'}
+                >
+                  <Users size={16} />
+                  {people.length} here
+                </button>
+              ) : null}
+            </section>
+            <aside className="house-console" aria-label="Party actions">
+              <div className="house-group">
+                <h2>{place.landmark}</h2>
+                <p>
+                  {place.sound} · {sound ? 'Sound on' : 'Sound off'}
+                  {voiceState.status === 'live'
+                    ? ' · ' +
+                      voiceState.peers.length +
+                      (circle?.id ? ' in circle voice' : ' in earshot')
+                    : ''}
+                </p>
+              </div>
+              <div
+                className="house-actions"
+                data-dance={dancing.available || undefined}
+                data-circle={circle ? true : undefined}
               >
-                <Radio size={16} />
-                Gather everyone
-              </Button>
-            ) : (
-              <Button
-                variant="secondary"
-                disabled={!hostGuest || !live}
-                onClick={() => walk(ownerId)}
-              >
-                <Footprints size={16} />
-                Find host
-              </Button>
-            )}
-            {circle && (
-              <>
+                {isVenue(zone) && (
+                  <Button disabled={!live} onClick={() => setActivity('guide')}>
+                    {guideTitle(zone)}
+                  </Button>
+                )}
                 <Button
                   variant="secondary"
-                  className="house-circle-trigger"
-                  aria-label="Conversation circle"
-                  aria-description={circleLabel || undefined}
-                  aria-haspopup="dialog"
-                  data-circle-active={Boolean(circle.id)}
-                  data-circle-update={Boolean(invitation || unread)}
-                  disabled={!live}
-                  onClick={() => showCircle(true)}
+                  disabled={!live || (near && pending)}
+                  onClick={activate}
                 >
-                  {circle.id ? <Lock size={16} /> : <MessageCircle size={16} />}
-                  {invitation
-                    ? 'Circle invite'
-                    : unread
-                      ? 'New message'
-                      : circle.id
-                        ? 'Circle · ' + circle.memberIds.length
-                        : 'Circle'}
+                  {near ? place.act : place.walk}
                 </Button>
-                <span className="sr-only" aria-live="polite">
-                  {circleLabel}
-                </span>
-              </>
-            )}
-            <Button variant="secondary" disabled={!live || pending} onClick={() => send('wave')}>
-              <Hand size={16} />
-              Wave
-            </Button>
-            {dancing.available && (
-              <Button
-                variant="secondary"
-                aria-haspopup="dialog"
-                aria-label="Dance"
-                aria-description={
-                  (dancing.step ? moving[dancing.step] + '. ' : '') + dancers + ' dancing'
-                }
-                aria-pressed={Boolean(dancing.step)}
-                disabled={!live}
-                onClick={() => openDance(true)}
-              >
-                <Music2 size={16} />
-                Dance
-                {dancers ? ' · ' + dancers : ''}
-              </Button>
-            )}
-            <Button
-              variant="secondary"
-              disabled={!live}
-              aria-pressed={held}
-              onClick={() => {
-                world.hold(held ? null : 'chai');
-                schedulePulse.current?.();
-                setHeld(!held);
-              }}
-            >
-              <Coffee size={16} />
-              {held ? 'Put down chai' : 'Hold chai'}
-            </Button>
+                {host ? (
+                  <Button
+                    variant="secondary"
+                    disabled={!live || pending}
+                    onClick={() => send('gather')}
+                  >
+                    <Radio size={16} />
+                    Gather everyone
+                  </Button>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    disabled={!hostGuest || !live}
+                    onClick={() => walk(ownerId)}
+                  >
+                    <Footprints size={16} />
+                    Find host
+                  </Button>
+                )}
+                {circle && (
+                  <>
+                    <Button
+                      variant="secondary"
+                      className="house-circle-trigger"
+                      aria-label="Conversation circle"
+                      aria-description={circleLabel || undefined}
+                      aria-haspopup="dialog"
+                      data-circle-active={Boolean(circle.id)}
+                      data-circle-update={Boolean(invitation || unread)}
+                      disabled={!live}
+                      onClick={() => showCircle(true)}
+                    >
+                      {circle.id ? <Lock size={16} /> : <MessageCircle size={16} />}
+                      {invitation
+                        ? 'Circle invite'
+                        : unread
+                          ? 'New message'
+                          : circle.id
+                            ? 'Circle · ' + circle.memberIds.length
+                            : 'Circle'}
+                    </Button>
+                    <span className="sr-only" aria-live="polite">
+                      {circleLabel}
+                    </span>
+                  </>
+                )}
+                <Button
+                  variant="secondary"
+                  disabled={!live || pending}
+                  onClick={() => send('wave')}
+                >
+                  <Hand size={16} />
+                  Wave
+                </Button>
+                {dancing.available && (
+                  <Button
+                    variant="secondary"
+                    aria-haspopup="dialog"
+                    aria-label="Dance"
+                    aria-description={
+                      (dancing.step ? moving[dancing.step] + '. ' : '') + dancers + ' dancing'
+                    }
+                    aria-pressed={Boolean(dancing.step)}
+                    disabled={!live}
+                    onClick={() => openDance(true)}
+                  >
+                    <Music2 size={16} />
+                    Dance
+                    {dancers ? ' · ' + dancers : ''}
+                  </Button>
+                )}
+                <Button
+                  variant="secondary"
+                  disabled={!live}
+                  aria-pressed={held}
+                  onClick={() => {
+                    world.hold(held ? null : 'chai');
+                    schedulePulse.current?.();
+                    setHeld(!held);
+                  }}
+                >
+                  <Coffee size={16} />
+                  {held ? 'Put down chai' : 'Hold chai'}
+                </Button>
+              </div>
+              <div className="house-table">
+                <div>
+                  <small
+                    aria-live="polite"
+                    aria-atomic="true"
+                    data-active={activeStatus !== 'Your game' || undefined}
+                  >
+                    {activeStatus}
+                  </small>
+                  <strong>{hangout && !current ? partyName : activeTitle}</strong>
+                </div>
+                {tableActions && (tables.length > 0 || hangout) ? (
+                  <Button
+                    variant="secondary"
+                    className="house-tables-trigger"
+                    aria-label="Game tables"
+                    aria-haspopup="dialog"
+                    disabled={!live}
+                    onClick={() => setPicker(null)}
+                  >
+                    <LayoutGrid size={16} /> Tables · {tables.length}
+                  </Button>
+                ) : null}
+                {hangout && !current ? (
+                  <Button
+                    disabled={!live}
+                    aria-haspopup="dialog"
+                    onClick={self.id === ownerId ? onControls : () => setPicker(null)}
+                  >
+                    {self.id === ownerId ? 'Invite friends' : 'Pick a table'}
+                  </Button>
+                ) : (
+                  <a
+                    className="button button--primary button--md"
+                    aria-label="Go to game"
+                    href={current ? (tableActions?.href?.(current) ?? gameHref) : gameHref}
+                    onClick={(event) => {
+                      if (
+                        event.button !== 0 ||
+                        event.ctrlKey ||
+                        event.altKey ||
+                        event.shiftKey ||
+                        event.metaKey
+                      )
+                        return;
+                      if (playHere && mainId) {
+                        event.preventDefault();
+                        playHere(current?.id ?? mainId);
+                      } else if (current && tableActions && !tableActions.href) {
+                        event.preventDefault();
+                        tableActions.visit(current);
+                      }
+                    }}
+                  >
+                    Go to game
+                    <ArrowRight size={16} />
+                  </a>
+                )}
+              </div>
+            </aside>
           </div>
-          <div className="house-table">
-            <div>
-              <small
-                aria-live="polite"
-                aria-atomic="true"
-                data-active={activeStatus !== 'Your game' || undefined}
-              >
-                {activeStatus}
-              </small>
-              <strong>{activeTitle}</strong>
-            </div>
-            {tableActions && tables.length > 0 ? (
-              <Button
-                variant="secondary"
-                className="house-tables-trigger"
-                aria-label="Game tables"
-                aria-haspopup="dialog"
-                disabled={!live}
-                onClick={() => setPicker(null)}
-              >
-                <LayoutGrid size={16} /> Tables · {tables.length}
-              </Button>
-            ) : null}
-            <a
-              className="button button--primary button--md"
-              aria-label="Go to game"
-              href={current ? (tableActions?.href?.(current) ?? gameHref) : gameHref}
-              onClick={(event) => {
-                if (current && tableActions && !tableActions.href) {
-                  event.preventDefault();
-                  tableActions.visit(current);
-                }
-              }}
-            >
-              Go to game
-              <ArrowRight size={16} />
-            </a>
-          </div>
-        </aside>
-      </div>
-      {circleOpen && circle && live ? (
-        <Suspense fallback={null}>
-          <Circles
-            circle={circle}
-            selfId={self.id}
-            people={people}
-            act={(command) => circles.act(command, circle)}
-            dismiss={() => showCircle(false)}
-            voiceEnabled={voiceAvailable}
-            voiceLive={voiceState.status === 'live' || voiceState.status === 'joining'}
-          />
-        </Suspense>
-      ) : null}
-      {danceOpen && dancing.available && live ? (
-        <Suspense fallback={null}>
-          <Dance
-            zone={zone}
-            guests={people}
-            selfId={self.id}
-            reduced={reduced}
-            sound={sound}
-            session={dance}
-            state={dancing}
-            dismiss={() => openDance(false)}
-            cheer={() => send('cheer')}
-            pending={pending}
-            join={joinDance}
-          />
-        </Suspense>
-      ) : null}
-      {picker !== undefined && tableActions ? (
-        <Suspense fallback={null}>
-          <Tables
-            tables={tables}
-            initial={picker}
-            live={live}
-            actions={tableActions}
-            walk={walkToTable}
-            dismiss={() => setPicker(undefined)}
-          />
-        </Suspense>
-      ) : null}
-      <div className="house-announcement" role="status">
-        {announcement ? (
-          <div>
-            <span>{announcement}</span>
-            {lead && live ? (
-              <Button size="sm" variant="secondary" onClick={() => joinDance(lead.id)}>
-                Join dance
-              </Button>
-            ) : null}
-            {invited && live ? (
-              <Button size="sm" variant="secondary" onClick={() => walk(invited.id)}>
-                {meetText}
-              </Button>
-            ) : null}
-            {notice && live ? (
-              <button className="icon-button" aria-label="Dismiss" onClick={() => setNotice(null)}>
-                <X size={16} />
-              </button>
+          {circleOpen && circle && live ? (
+            <Suspense fallback={null}>
+              <Circles
+                circle={circle}
+                selfId={self.id}
+                people={people}
+                act={(command) => circles.act(command, circle)}
+                dismiss={() => showCircle(false)}
+                voiceEnabled={voiceAvailable}
+                voiceLive={voiceState.status === 'live' || voiceState.status === 'joining'}
+              />
+            </Suspense>
+          ) : null}
+          {danceOpen && dancing.available && live ? (
+            <Suspense fallback={null}>
+              <Dance
+                zone={zone}
+                guests={people}
+                selfId={self.id}
+                reduced={reduced}
+                sound={sound}
+                session={dance}
+                state={dancing}
+                dismiss={() => openDance(false)}
+                cheer={() => send('cheer')}
+                pending={pending}
+                join={joinDance}
+              />
+            </Suspense>
+          ) : null}
+          {picker !== undefined && tableActions ? (
+            <Suspense fallback={null}>
+              <Tables
+                tables={tables}
+                initial={picker}
+                reserveMain={hangout && self.id !== ownerId}
+                partyLimit={partyLimit}
+                live={live}
+                actions={tableActions}
+                walk={walkToTable}
+                dismiss={() => setPicker(undefined)}
+              />
+            </Suspense>
+          ) : null}
+          <div className="house-announcement" role="status">
+            {announcement ? (
+              <div>
+                <span>{announcement}</span>
+                {lead && live ? (
+                  <Button size="sm" variant="secondary" onClick={() => joinDance(lead.id)}>
+                    Join dance
+                  </Button>
+                ) : null}
+                {invited && live ? (
+                  <Button size="sm" variant="secondary" onClick={() => walk(invited.id)}>
+                    {meetText}
+                  </Button>
+                ) : null}
+                {notice && live ? (
+                  <button
+                    className="icon-button"
+                    aria-label="Dismiss"
+                    onClick={() => setNotice(null)}
+                  >
+                    <X size={16} />
+                  </button>
+                ) : null}
+              </div>
             ) : null}
           </div>
-        ) : null}
-      </div>
-    </main>
+        </>
+      )}
+    </div>
   );
 }

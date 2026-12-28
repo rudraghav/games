@@ -1,3 +1,4 @@
+import { finishProfile } from './kill-art';
 import { cacheStyle } from './cache';
 import { heavyRound } from './ice';
 import { battlefield } from './battlefield';
@@ -307,6 +308,7 @@ export function splatter() {
     const size = fallen ? (s.map.overhead ? 1.8 : 2.3) + rand() * 0.7 : 0.84 + rand() * 0.38;
     // Follow actual projectile heading on a bank shot, and stop at the
     // same barricade as a living body. The landing is fixed at impact.
+    const profile = f.fallen?.finish && finishProfile(f.fallen.finish);
     let landing: Point | undefined;
     if (f.fallen) {
       angle = f.fallen.impactAngle ?? angle;
@@ -317,7 +319,8 @@ export function splatter() {
             ? 0.61
             : 0.44;
       landing = { x: p.x, y: p.y };
-      move(landing, reach * Math.cos(angle), reach * Math.sin(angle), s.nav.walls, roaming(s));
+      const travel = reach * (profile?.push ?? 1);
+      move(landing, travel * Math.cos(angle), travel * Math.sin(angle), s.nav.walls, roaming(s));
     }
     if (marks.length >= (s.map.overhead ? 125 : 72)) marks.shift();
     marks.push({
@@ -333,15 +336,17 @@ export function splatter() {
       landing,
       ink: true,
     });
-    for (let j = 0; j < (fallen ? 10 : 4); j++) {
-      const heading = angle + (rand() - 0.5) * (j % 4 ? 1.34 : 4.9);
+    const drops = profile?.drops ?? (fallen ? 10 : 4);
+    for (let j = 0; j < drops; j++) {
+      const cone = profile ? 0.61 + profile.spread : 1.34;
+      const heading = angle + (rand() - 0.5) * (j % 4 ? cone : 4.9);
       toss(
         s,
         p,
         'drop',
         j % 3 === 0 ? '#ff4052' : j % 3 === 1 ? '#be123c' : '#8d0c27',
         heading,
-        (fallen ? 2.32 : 1.42) * (0.22 + rand() * 0.78),
+        (profile ? 0.6 + 1.32 * profile.reach : fallen ? 2.32 : 1.42) * (0.22 + rand() * 0.78),
         0.057 + rand() * 0.078,
       );
     }

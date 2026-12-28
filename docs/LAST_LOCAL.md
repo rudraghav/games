@@ -4,6 +4,14 @@
 
 All 80 standard guns are available from the start. Pick **All** or **Solo** in Games, search for **shooter**, or open the arcade cabinet in a Lounge. V14 progression remains a proposal.
 
+## V25 · Local playtest
+
+- Try Indian Wedding in Modern 3D and Open Field in Arcade 2D. Watch for the operator’s visor, fins on runners, horns on chargers and the spitter’s glowing sacs. The gait changes with the enemy’s role and attack.
+- Compare a shotgun with a laser or frost gun. The last damaging shot determines the finish, including a delayed hit after switching weapons. Falls stop at solid cover. Reduced motion suppresses extra fragments.
+- Look for reflected light on the dance floor before and during the event. The same district colours reach Modern and Light graphics. In Modern the strongest nearby event also tints the operator’s lamp. Muzzle flashes still follow the weapon.
+- Rotate to landscape, finish a run and try again without scrolling. With a message on screen, the map should keep the Forge and Shop labels clear of it. The hazard outline stays visible when there is no room for a label.
+- The new party admission migration is separate. The shooter itself keeps its earlier save format, controls, weapon damage and solo rules.
+
 ## V24 · Local playtest
 
 - In **Armory → Launchers → Little Planet**, tap **Try combo**. The purple orbit marks a pulled target. Switch to **Firecracker** and blast the group within 1.8 seconds. The gold centre tells you the current gun can finish the combo. Each marked enemy in the blast takes 24 extra damage once. Walls block both effects. With **Forged** on, two separate shots from **Supernova** can trigger the same bonus. The drill performs the switch for you.

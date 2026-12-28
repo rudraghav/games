@@ -112,3 +112,107 @@
     }
   }
 }
+
+@layer components {
+  .party-doors {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-inline-start: auto;
+  }
+  .home-browse .segmented-tabs-bar:has(.party-doors) {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+  @media (max-width: 1020px) {
+    .party-doors {
+      flex-basis: 100%;
+    }
+    .lounge-dashboard:has(.party-doors) {
+      padding-top: var(--space-1);
+    }
+    .home-browse[data-variant='text'] > .segmented-tabs-bar:has(.party-doors) {
+      row-gap: 0;
+      margin-bottom: var(--space-1);
+    }
+    .home-browse:has(.party-doors) .game-library .library-controls {
+      margin-bottom: var(--space-3);
+    }
+  }
+  .party-doors button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    background: transparent;
+    border: 0;
+    color: var(--color-pine);
+    min-height: 44px;
+    border-radius: 12px;
+    gap: var(--space-2);
+    font-size: 15px;
+    font-weight: 600;
+    padding: 0 var(--space-3);
+    cursor: pointer;
+  }
+  .party-doors button:first-child {
+    background: var(--color-surface);
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 500;
+  }
+  .party-doors button:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .party-doors button:active {
+    transform: translateY(1px);
+  }
+  .party-admission {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(90px, 0.45fr);
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .party-admission label,
+  .party-admission .input {
+    width: 100%;
+    min-width: 0;
+  }
+  .party-admission p {
+    grid-column: 1/-1;
+    margin: 0;
+    line-height: 1.45;
+  }
+  @media (max-width: 600px) {
+    .party-doors {
+      gap: 4px;
+      justify-content: space-between;
+    }
+    .party-doors button,
+    .party-doors button:first-child {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding-inline: 4px;
+      line-height: 1.3;
+      gap: 4px;
+    }
+    .party-doors button:nth-child(2) svg {
+      display: none;
+    }
+    .party-doors button:first-child svg {
+      width: 17px;
+    }
+    .party-admission {
+      grid-template-columns: minmax(0, 1fr) 94px;
+    }
+  }
+  @media (max-width: 410px) {
+    .party-admission {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .party-doors button:first-child svg {
+      display: none;
+    }
+  }
+}

@@ -9,6 +9,7 @@ import {
   MeshBasicMaterial,
   type Scene,
 } from 'three';
+import { spillColor } from './district-light';
 import { phase } from './sim-horde';
 import type { State } from './types';
 import type { SimState } from './sim-model';
@@ -50,6 +51,20 @@ function stage(s: Stage, still: boolean, paint: Mark) {
   if (!still)
     for (const h of map.hazards) {
       const mode = phase(h, t);
+      if (mode !== 'off') {
+        // Add a soft reflection just outside the hard gameplay boundary.
+        paint(
+          h.x,
+          h.y,
+          0.028,
+          h.w + 2,
+          h.h + 2,
+          0,
+          spillColor[h.kind],
+          mode === 'active' ? 0.13 : 0.045,
+          true,
+        );
+      }
       if (mode === 'active') energy = Math.max(energy, 0.6);
       else if (mode === 'warn') energy = Math.max(energy, 0.25);
     }

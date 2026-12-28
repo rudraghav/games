@@ -209,6 +209,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rooms/party/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request Party Entry */
+        post: operations["request_party_entry_v1_rooms_party_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rooms/{room_id}/party/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Party Entry */
+        post: operations["review_party_entry_v1_rooms__room_id__party_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rooms/{room_id}/party": {
         parameters: {
             query?: never;
@@ -1763,8 +1797,17 @@ export interface components {
             avatar: number;
             /** Party Zone */
             party_zone?: ("salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat") | null;
+            /** Party Limit */
+            party_limit?: number;
+            /**
+             * Party Access
+             * @enum {string}
+             */
+            party_access?: "link" | "named" | "approval";
+            /** Party Hangout */
+            party_hangout?: boolean;
             /** Game Id */
-            game_id: string;
+            game_id?: string;
             /**
              * Room Name
              * @default Game night
@@ -1786,6 +1829,15 @@ export interface components {
             bots: number;
             /** Bot Seats */
             bot_seats?: components["schemas"]["BotSeat"][] | null;
+        };
+        /** DoorGuest */
+        DoorGuest: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Avatar */
+            avatar: number;
         };
         /** DriveBots */
         DriveBots: {
@@ -1975,6 +2027,8 @@ export interface components {
          * @description An invitation waiting for the signed-in player.
          */
         InvitationView: {
+            /** Party Hangout */
+            party_hangout?: boolean;
             /** Room Id */
             room_id: string;
             /** Room Name */
@@ -2233,6 +2287,16 @@ export interface components {
             /** Notes */
             notes?: components["schemas"]["PartyCircleNote"][];
         };
+        /** PartyEntryReview */
+        PartyEntryReview: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Approve */
+            approve: boolean;
+        };
         /** PartyGuest */
         PartyGuest: {
             /** Id */
@@ -2258,6 +2322,8 @@ export interface components {
         };
         /** PartyPulse */
         PartyPulse: {
+            /** Tables Revision */
+            tables_revision?: number | null;
             /**
              * Zone
              * @enum {string}
@@ -2285,6 +2351,10 @@ export interface components {
             zone: ("salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat") | null;
             /** Locked */
             locked: boolean;
+            /** Party Limit */
+            party_limit?: number | null;
+            /** Party Access */
+            party_access?: ("link" | "named" | "approval") | null;
         };
         /** PartyTableOpen */
         PartyTableOpen: {
@@ -2334,6 +2404,10 @@ export interface components {
         };
         /** PartyView */
         PartyView: {
+            /** Party Hangout */
+            party_hangout?: boolean;
+            /** Tables Omitted */
+            tables_omitted?: boolean;
             circle?: components["schemas"]["PartyCircleView"] | null;
             /** Beat Ms */
             beat_ms?: number | null;
@@ -2820,6 +2894,8 @@ export interface components {
          * @description Where a room code or invite leads for a player who is already in that room.
          */
         RoomLookup: {
+            /** Party Hangout */
+            party_hangout?: boolean;
             /** Id */
             id: string;
             /** Game Id */
@@ -2838,6 +2914,8 @@ export interface components {
         };
         /** RoomSummary */
         RoomSummary: {
+            /** Party Hangout */
+            party_hangout?: boolean;
             /** Id */
             id: string;
             /** Name */
@@ -2853,6 +2931,8 @@ export interface components {
         };
         /** RoomView */
         RoomView: {
+            /** Party Hangout */
+            party_hangout?: boolean;
             /** Id */
             id: string;
             /** Name */
@@ -2908,6 +2988,12 @@ export interface components {
             party_slot?: number | null;
             /** Party Zone */
             party_zone?: ("salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat") | null;
+            /** Party Limit */
+            party_limit?: number | null;
+            /** Party Access */
+            party_access?: ("link" | "named" | "approval") | null;
+            /** Party Requests */
+            party_requests?: components["schemas"]["DoorGuest"][];
             /** Party Locked */
             party_locked?: boolean;
             /** Listed */
@@ -3745,6 +3831,76 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["JoinRoom"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_party_entry_v1_rooms_party_requests_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinRoom"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_party_entry_v1_rooms__room_id__party_requests_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartyEntryReview"];
             };
         };
         responses: {

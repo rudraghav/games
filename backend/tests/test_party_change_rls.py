@@ -49,12 +49,13 @@ def require_empty_cluster(conn, target):
         or re.fullmatch(r"/(?:private/)?tmp/games-[a-z0-9_-]+/(?:stack/)?postgres", data)
     ):
         raise RuntimeError("The connected server is not the ephemeral Games cluster.")
+    scripts = ScriptDirectory(str(Path(__file__).resolve().parents[1] / "alembic"))
     if not conn.scalar(text("""
         SELECT to_regnamespace('auth') IS NULL AND to_regnamespace('realtime') IS NULL
           AND NOT EXISTS (SELECT FROM pg_roles WHERE rolname IN ('authenticated', 'anon'))
           AND NOT EXISTS (SELECT FROM games.profiles)
           AND (SELECT version_num FROM public.alembic_version) = :revision
-    """), {"revision": REVISION}):
+    """), {"revision": scripts.get_current_head()}):
         raise RuntimeError("This test requires a fresh vanilla PostgreSQL database.")
 
 
@@ -121,6 +122,10 @@ def test_party_broadcast_recipient_policy_under_actual_client_roles():
                 INSERT INTO realtime.messages VALUES (:t, 'broadcast'), (:t, 'presence')
             """), {"t": topic})
         for role in ("authenticated", "anon"):
+            # Realtime recipients cannot read the private approval queue directly.
+            assert not conn.scalar(text("""
+                SELECT has_column_privilege(:role, 'games.rooms', 'party_requests', 'SELECT')
+            """), {"role": role})
             assert not conn.scalar(text("""
                 SELECT has_function_privilege(:role,
                     'games.notify_party_change(text,text,text,text[])', 'EXECUTE')

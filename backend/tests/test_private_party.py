@@ -464,3 +464,390 @@ def test_last_member_leaving_closes_the_party_and_releases_the_lock(client, hous
         saved = db.get(Room, room["id"])
         assert saved.status == "closed" and saved.party_zone is None and not saved.party_locked
         assert not db.get(Member, (room["id"], user_of(host))).active
+
+
+def gathering(client, **options):
+    host = linked_player(client)
+    response = client.post("/v1/rooms", headers=host, json={
+        "name": "Host", "party_zone": "garden", "party_hangout": True,
+        "party_limit": 4, "room_name": "Sunday supper", "game_id": "uno",
+        **options,
+    })
+    assert response.status_code == 201
+    room = response.json()
+    return host, room, f"/v1/rooms/{room['id']}"
+
+
+def ask(client, invite, who):
+    return client.post("/v1/rooms/party/requests", headers=who, json={
+        "name": "Pat", "avatar": 3, "invite": invite,
+    })
+
+
+def review(client, path, host, who, approve=True):
+    return client.post(path + "/party/requests", headers=host, json={
+        "user_id": user_of(who), "approve": approve,
+    })
+
+
+def test_hangout_has_no_seats_or_false_table_and_first_game_needs_host(client):
+    host, room, path = gathering(client)
+    guest = player(client)
+    assert room["party_hangout"] and room["name"] == "Sunday supper"
+    assert room["party_limit"] == 4 and room["party_access"] == "link"
+    joined = join(client, guest, room["code"]).json()
+    assert len(joined["members"]) == 2
+    assert not any(m["seated"] or m["ready"] for m in joined["members"])
+    assert client.get("/v1/me", headers=guest).json()["rooms"][0]["party_hangout"]
+    assert client.get("/v1/rooms/lookup/" + room["code"], headers=guest).json()["party_hangout"]
+    assert client.get("/v1/invites/" + room["invite_token"] + "/card").status_code == 404
+    visit = pulse(client, path, guest).json()
+    assert visit["party_hangout"] and visit["tables"] == []
+    assert client.put(path + "/ready", headers=guest, json={"ready": True}).status_code == 409
+    assert client.post(path + "/start", headers=host).status_code == 409
+    assert client.get(path + "/screen", headers=host).status_code == 409
+    assert client.post(path + "/bots", headers=host, json={"count": 1}).status_code == 409
+    assert client.put(path + "/settings", headers=host, json={
+        "game_id": "checkers", "capacity": 2,
+    }).status_code == 409
+    tables = path + "/party/tables"
+    main = {"zone": "garden", "game_id": "checkers", "slot": 0, "capacity": 2}
+    assert client.post(tables, headers=guest, json=main).status_code == 403
+    assert client.post(tables, headers=guest, json={**main, "slot": 1}).status_code == 201
+    assert [t["slot"] for t in pulse(client, path, host).json()["tables"]] == [1]
+    opened = client.post(tables, headers=host, json=main)
+    assert opened.status_code == 201
+    active = opened.json()
+    assert active["id"] == room["id"] and active["game_id"] == "checkers"
+    assert active["party_limit"] == 4 and not active.get("party_hangout")
+    assert [m["id"] for m in active["members"] if m["seated"]] == [user_of(host)]
+    assert client.post(tables, headers=host, json=main).status_code == 422
+    assert [t["slot"] for t in pulse(client, path, host).json()["tables"]] == [0, 1]
+    assert client.post(tables + "/" + room["id"] + "/join", headers=guest, json={
+        "zone": "garden",
+    }).status_code == 200
+    assert client.post(path + "/start", headers=host).status_code == 200
+
+
+def test_hangout_closes_and_retires_access_without_a_game(client):
+    host, room, path = gathering(client)
+    guest = player(client)
+    assert join(client, guest, room["code"]).status_code == 200
+    ended = configure(client, path, host, zone=None)
+    assert ended.status_code == 200 and ended.json()["status"] == "closed"
+    for who in [host, guest]:
+        assert client.get(path, headers=who).status_code == 404
+        assert not client.get("/v1/me", headers=who).json()["rooms"]
+        assert join(client, who, room["invite_token"]).status_code == 404
+
+
+def test_attendance_is_independent_of_seats_and_survives_zone_changes(client):
+    host, room, path = gathering(client, party_hangout=False, party_limit=3, capacity=2)
+    one, two, three = [player(client) for _ in range(3)]
+    assert join(client, one, room["code"]).status_code == 200
+    audience = join(client, two, room["invite_token"]).json()["members"]
+    assert len(audience) == 3 and sum(m["seated"] for m in audience) == 2
+    assert configure(client, path, host, zone="stars").json()["party_limit"] == 3
+    assert join(client, three, room["code"]).status_code == 409
+    assert join(client, two, room["code"]).status_code == 200
+    assert client.put(path + "/party", headers=host, json={
+        "zone": "stars", "locked": False, "party_limit": 2,
+    }).status_code == 409
+    assert client.post(path + "/leave", headers=one).status_code == 200
+    assert join(client, three, room["code"]).status_code == 200
+    ended = configure(client, path, host, zone=None).json()
+    assert not ended.get("party_zone") and ended["status"] == "lobby"
+    assert ended["code"] != room["code"]
+    assert join(client, one, room["invite_token"]).status_code == 404
+
+
+def test_main_table_bot_counts_toward_party_limit_even_with_spare_game_seats(client):
+    host, room, path = gathering(client, party_hangout=False, party_limit=2, capacity=4)
+    guest = player(client)
+    add = client.post(path + "/bots", headers=host, json={"count": 1})
+    assert add.status_code == 200
+    bot = next(member for member in add.json()["members"] if member["is_bot"])
+    assert client.post(path + "/bots", headers=host, json={"count": 1}).status_code == 422
+    assert join(client, guest, room["code"]).status_code == 409
+    assert client.delete(path + "/members/" + bot["id"], headers=host).status_code == 200
+    assert join(client, guest, room["code"]).status_code == 200
+
+
+def test_named_only_requires_a_current_host_invitation_and_cannot_be_forwarded(client):
+    host, room, path = gathering(client, party_access="named", party_limit=2)
+    guest, stranger = linked_player(client), player(client)
+    for invite in [room["invite_token"], room["code"]]:
+        assert join(client, stranger, invite).status_code == 403
+    assert ask(client, room["code"], stranger).status_code == 404
+    assert client.put("/v1/profile", headers=guest, json={"name": "Mira"}).status_code == 200
+    handle = {"username": "mira_name"}
+    assert client.put("/v1/profile/username", headers=guest, json=handle).status_code == 200
+    assert client.post(path + "/invites", headers=host, json=handle).status_code == 200
+    inv = client.get("/v1/me", headers=guest).json()["invitations"][0]
+    assert inv["party_hangout"] and inv["players"] == 1 and inv["capacity"] == 2
+    accept = f"/v1/invitations/{room['id']}/accept"
+    assert client.post(accept, headers=stranger).status_code == 404
+    assert client.post(accept, headers=guest).status_code == 200
+    assert client.post(path + "/invites", headers=guest, json=handle).status_code == 403
+    assert configure(client, path, host, locked=True).status_code == 200
+    assert join(client, guest, room["code"]).status_code == 200
+    assert configure(client, path, host).status_code == 200
+    assert client.post(path + "/leave", headers=guest).status_code == 200
+    assert join(client, guest, room["code"]).status_code == 403
+
+
+def test_private_requests_are_explicit_idempotent_and_approval_rechecks_limits(client):
+    host, room, path = gathering(client, party_access="approval", party_limit=2)
+    guest, other, stranger = [player(client) for _ in range(3)]
+    code = room["code"]
+    denied = join(client, guest, code)
+    assert denied.status_code == 403 and denied.json()["detail"] == "Ask the host to approve your visit."
+    assert "party_requests" not in client.get(path, headers=host).json()
+    for _ in range(2):
+        assert ask(client, code, guest).status_code == 204
+    queued = client.get(path, headers=host).json()
+    assert queued["party_requests"] == [{"id": user_of(guest), "name": "Pat", "avatar": 3}]
+    assert queued["revision"] == room["revision"] + 1
+    assert "party_requests" not in pulse(client, path, host).json()
+    assert client.get(path, headers=guest).status_code == 404
+    assert review(client, path, host, stranger).status_code == 404
+    assert ask(client, code, other).status_code == 204
+    assert ask(client, room["invite_token"], stranger).status_code == 204
+    assert review(client, path, host, guest).status_code == 200
+    assert review(client, path, host, other).status_code == 200
+    assert review(client, path, host, other).status_code == 404
+    assert configure(client, path, host, locked=True).status_code == 200
+    assert join(client, guest, code).status_code == 409
+    assert review(client, path, host, stranger).status_code == 409
+    assert configure(client, path, host).status_code == 200
+    joined = join(client, guest, code)
+    assert joined.status_code == 200 and "party_requests" not in joined.json()
+    assert review(client, path, guest, stranger).status_code == 403
+    assert review(client, path, host, stranger, approve=False).status_code == 200
+    assert join(client, stranger, code).status_code == 403
+    assert join(client, other, room["invite_token"]).status_code == 409
+    assert client.post(path + "/leave", headers=guest).status_code == 200
+    assert join(client, other, code).status_code == 200
+    assert join(client, guest, code).status_code == 403
+
+
+def test_request_expiration_rotation_and_host_transfer(client, database):
+    host, room, path = gathering(client, party_access="approval")
+    guest, other, successor = [player(client) for _ in range(3)]
+    assert ask(client, room["code"], guest).status_code == 204
+    with database() as db, db.begin():
+        db.get(Room, room["id"]).party_requests = {user_of(guest): time.time() - 1}
+    assert "party_requests" not in client.get(path, headers=host).json()
+    assert review(client, path, host, guest).status_code == 404
+    assert ask(client, room["code"], other).status_code == 204
+    next_code = client.post(path + "/invite", headers=host).json()["code"]
+    assert review(client, path, host, other).status_code == 404
+    assert ask(client, next_code, successor).status_code == 204
+    assert review(client, path, host, successor).status_code == 200
+    assert join(client, successor, next_code).status_code == 200
+    assert ask(client, next_code, guest).status_code == 204
+    assert review(client, path, host, guest).status_code == 200
+    assert ask(client, next_code, other).status_code == 204
+    assert client.post(path + "/leave", headers=host).status_code == 200
+    assert join(client, guest, next_code).status_code == 403
+    assert review(client, path, successor, other).status_code == 404
+
+
+@pytest.mark.parametrize("invalid", [
+    {"party_limit": True}, {"party_limit": 1}, {"party_limit": 31},
+    {"party_access": "open"}, {"party_hangout": "yes"}, {"party_hangout": True, "bots": 1},
+    {"party_hangout": True, "party_zone": None},
+])
+def test_party_setting_bounds_fail_before_room_creation(client, invalid):
+    host = linked_player(client)
+    assert client.post("/v1/rooms", headers=host, json={
+        "name": "Host", "game_id": "uno", "party_zone": "stars", **invalid,
+    }).status_code == 422
+    assert not client.get("/v1/me", headers=host).json()["rooms"]
+
+
+@pytest.mark.parametrize("access", ["named", "approval"])
+def test_switching_to_restricted_entry_retires_existing_guest_invitations(client, access):
+    host, room, path = gathering(client, party_hangout=False)
+    member, outside = player(client), linked_player(client)
+    assert join(client, member, room["code"]).status_code == 200
+    assert client.put("/v1/profile", headers=outside, json={"name": "Lee"}).status_code == 200
+    handle = {"username": "lee_party"}
+    assert client.put("/v1/profile/username", headers=outside, json=handle).status_code == 200
+    assert client.post(path + "/invites", headers=member, json=handle).status_code == 200
+    assert client.get("/v1/me", headers=outside).json()["invitations"]
+    changed = client.put(path + "/party", headers=host, json={
+        "zone": "garden", "locked": False, "party_access": access,
+    })
+    assert changed.status_code == 200 and not changed.json()["pending_invites"]
+    assert client.post(path + "/invites", headers=member, json=handle).status_code == 403
+    assert not client.get("/v1/me", headers=outside).json()["invitations"]
+    assert client.post(f"/v1/invitations/{room['id']}/accept", headers=outside).status_code == 404
+    assert join(client, outside, room["code"]).status_code == 403
+    assert client.get("/v1/invites/" + room["invite_token"] + "/card").status_code == 404
+    assert client.post(path + "/invites", headers=host, json=handle).status_code == 200
+    assert client.get(path, headers=member).json()["pending_invites"] == []
+    assert join(client, outside, room["code"]).status_code == 200
+
+
+def test_hangouts_never_create_a_match_or_history_entry(client, database):
+    host, room, path = gathering(client, party_access="named")
+    assert client.get("/v1/me", headers=host).json()["history"] == []
+    assert configure(client, path, host, zone=None).json()["status"] == "closed"
+    with database() as db:
+        assert db.get(Room, room["id"]).match_id is None
+    assert client.get("/v1/me", headers=host).json()["history"] == []
+
+
+def test_a_game_is_optional_only_when_hosting_a_hangout(client):
+    host = linked_player(client)
+    body = {"name": "Host", "party_zone": "garden"}
+    for data in [{"name": "Host"}, body, {**body, "party_hangout": False}]:
+        assert client.post("/v1/rooms", headers=host, json=data).status_code == 422
+    created = client.post("/v1/rooms", headers=host, json={**body, "party_hangout": True})
+    assert created.status_code == 201 and created.json()["party_hangout"]
+    assert created.json()["match_id"] is None
+
+
+def test_pulse_can_skip_unchanged_table_counts_but_never_permissions(client, monkeypatch):
+    from app.rooms.repository import Repository
+
+    host, room, path = gathering(client, party_hangout=False)
+    guest = player(client)
+    first = pulse(client, path, host).json()
+    assert first["tables"][0]["slot"] == 0
+    revision = first["revision"]
+    original = Repository.party_table_counts
+    calls = []
+
+    def counted(self, parent_id, user_id):
+        calls.append(user_id)
+        return original(self, parent_id, user_id)
+
+    monkeypatch.setattr(Repository, "party_table_counts", counted)
+    move = pulse(client, path, host, tables_revision=revision, x=5).json()
+    assert move["tables_omitted"] and not move["tables"] and not calls
+    assert move["people"][0]["x"] == 5
+    assert pulse(client, path, guest, tables_revision=revision).status_code in (403, 404)
+    assert not calls
+    assert pulse(client, path, host, tables_revision=revision+1).json()["tables"]
+    assert pulse(client, path, host).json()["tables"]
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("identity", [player, linked_player])
+def test_approval_uses_a_fresh_ten_minute_window_once(client, monkeypatch, identity):
+    from types import SimpleNamespace
+
+    host, room, path = gathering(client, party_access="approval")
+    guest = identity(client)
+    now = time.time()
+    monkeypatch.setattr("app.rooms.service.time", SimpleNamespace(time=lambda: now))
+    assert ask(client, room["code"], guest).status_code == 204
+    now += 500
+    assert review(client, path, host, guest).status_code == 200
+    assert "party_requests" not in client.get(path, headers=host).json()
+    assert not client.get("/v1/me", headers=guest).json()["invitations"]
+    now += 599
+    assert join(client, guest, room["invite_token"]).status_code == 200
+    assert client.post(path + "/leave", headers=guest).status_code == 200
+    assert join(client, guest, room["code"]).status_code == 403
+    assert ask(client, room["code"], guest).status_code == 204
+    assert review(client, path, host, guest).status_code == 200
+    now += 600
+    assert join(client, guest, room["code"]).status_code == 403
+    assert ask(client, room["invite_token"], guest).status_code == 204
+    assert review(client, path, host, guest).status_code == 200
+    assert join(client, guest, room["code"]).status_code == 200
+
+
+def test_only_live_approvals_compete_with_explicit_invites_for_the_limit(client, monkeypatch):
+    from types import SimpleNamespace
+
+    host, room, path = gathering(client, party_access="approval")
+    first, other, named = player(client), player(client), linked_player(client)
+    handle = {"username": "stillinvited"}
+    assert client.put("/v1/profile", headers=named, json={"name": "Lee"}).status_code == 200
+    assert client.put("/v1/profile/username", headers=named, json=handle).status_code == 200
+    now = time.time()
+    monkeypatch.setattr("app.rooms.service.time", SimpleNamespace(time=lambda: now))
+    monkeypatch.setattr("app.rooms.service.MAX_PENDING_INVITES", 2)
+    assert client.post(path + "/invites", headers=host, json=handle).status_code == 200
+    assert ask(client, room["code"], first).status_code == 204
+    assert review(client, path, host, first).status_code == 200
+    now += 20
+    assert ask(client, room["code"], other).status_code == 204
+    assert review(client, path, host, other).status_code == 409
+    now += 580
+    assert review(client, path, host, other).status_code == 200
+    assert join(client, first, room["code"]).status_code == 403
+    replaced = client.post(path + "/invite", headers=host).json()
+    assert join(client, other, replaced["code"]).status_code == 403
+    assert client.post(f"/v1/invitations/{room['id']}/accept", headers=named).status_code == 200
+
+
+def test_a_host_block_still_denies_an_approved_guest(client):
+    host, room, path = gathering(client, party_access="approval")
+    guest = player(client)
+    assert ask(client, room["code"], guest).status_code == 204
+    assert review(client, path, host, guest).status_code == 200
+    assert client.post(
+        "/v1/lounge/blocks", headers=host, json={"user_id": user_of(guest)},
+    ).status_code == 200
+    assert join(client, guest, room["code"]).status_code == 403
+    assert ask(client, room["code"], guest).status_code == 403
+
+
+def test_cancelling_an_explicit_invite_also_removes_any_prior_approval(client):
+    host, room, path = gathering(client, party_access="approval")
+    guest = linked_player(client)
+    assert ask(client, room["code"], guest).status_code == 204
+    handle = {"username": "guestwithname"}
+    assert client.put("/v1/profile/username", headers=guest, json=handle).status_code == 200
+    assert review(client, path, host, guest).status_code == 200
+    assert client.post(path + "/invites", headers=host, json=handle).status_code == 200
+    assert client.delete(path + "/invites/guestwithname", headers=host).status_code == 200
+    assert join(client, guest, room["code"]).status_code == 403
+
+
+@pytest.mark.parametrize("access", ["approval", "named"])
+def test_open_link_replaces_credentials_shared_under_restricted_access(client, access):
+    host, room, path = gathering(client, party_access=access)
+    guest = player(client)
+    if access == "approval":
+        assert ask(client, room["code"], guest).status_code == 204
+        assert review(client, path, host, guest, approve=False).status_code == 200
+    opened = client.put(path + "/party", headers=host, json={
+        "zone": "garden", "locked": False, "party_access": "link",
+    })
+    assert opened.status_code == 200
+    for key in ("code", "invite_token"):
+        assert opened.json()[key] != room[key]
+        assert join(client, guest, room[key]).status_code == 404
+    assert join(client, guest, opened.json()["invite_token"]).status_code == 200
+
+
+@pytest.mark.parametrize(("start", "destination"), [
+    ("dunes", "frat"), ("frat", "salon"), ("salon", "terrace"), ("terrace", "garden"),
+    ("garden", "reef"), ("reef", "stars"), ("stars", "dunes"),
+])
+def test_approved_hangout_moves_with_its_limit_and_opens_a_table(client, start, destination):
+    host, room, path = gathering(client, party_zone=start, party_access="approval", party_limit=2)
+    guest, outsider = player(client), player(client)
+    assert ask(client, room["code"], guest).status_code == 204
+    assert review(client, path, host, guest).status_code == 200
+    assert join(client, guest, room["invite_token"]).status_code == 200
+    assert pulse(client, path, guest, zone=start).json()["tables"] == []
+    move = configure(client, path, host, zone=destination)
+    assert move.status_code == 200
+    assert move.json()["party_limit"] == 2 and move.json()["party_access"] == "approval"
+    assert pulse(client, path, guest, zone=start).status_code == 409
+    assert ask(client, room["code"], outsider).status_code == 409
+    tables = path + "/party/tables"
+    main = {"zone": destination, "game_id": "checkers", "slot": 0, "capacity": 2}
+    assert client.post(tables, headers=guest, json=main).status_code == 403
+    assert client.post(tables, headers=host, json=main).status_code == 201
+    visit = pulse(client, path, guest, zone=destination, tables_revision=move.json()["revision"])
+    assert [table["slot"] for table in visit.json()["tables"]] == [0]
+    assert not visit.json().get("party_hangout")
+    assert join(client, outsider, room["code"]).status_code == 403

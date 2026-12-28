@@ -20,7 +20,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from app.rooms.party_types import PartyCue, PartyDance, PartyHeld, PartyZone
+from app.rooms.party_types import PartyAccess, PartyCue, PartyDance, PartyHeld, PartyZone
 
 
 class Base(DeclarativeBase):
@@ -47,6 +47,12 @@ class Room(Base):
     __table_args__ = (
         CheckConstraint("party_zone IS NULL OR listed_at IS NULL", name="party_not_listed"),
         CheckConstraint("party_zone IS NOT NULL OR NOT party_locked", name="party_lock_active"),
+        CheckConstraint("party_limit BETWEEN 2 AND 30", name="party_limit_bounds"),
+        CheckConstraint("party_access IN ('link', 'named', 'approval')", name="party_door_policy"),
+        CheckConstraint(
+            "NOT party_hangout OR (party_zone IS NOT NULL AND status = 'lobby' AND match_id IS NULL)",
+            name="party_hangout_lobby",
+        ),
         CheckConstraint(
             "(parent_party_id IS NULL AND party_slot IS NULL) OR "
             "(parent_party_id IS NOT NULL AND parent_party_id <> id AND party_slot IS NOT NULL "
@@ -85,6 +91,11 @@ class Room(Base):
     # A private party uses this room's membership, never a public lounge instance.
     party_zone: Mapped[PartyZone | None] = mapped_column(String(32), nullable=True)
     party_locked: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    party_limit: Mapped[int] = mapped_column(Integer, default=30, server_default="30")
+    party_access: Mapped[PartyAccess] = mapped_column(String(8), default="link", server_default="link")
+    party_hangout: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # Bounded, short-lived requests (user id to expiry). Never broadcast or sent to other guests.
+    party_requests: Mapped[dict[str, float]] = mapped_column(JSON, default=dict, server_default="{}")
     # The main table is the original room. Extra rooms keep their parent even
     # after closing, so their internal code can never become an invitation.
     parent_party_id: Mapped[str | None] = mapped_column(

@@ -135,7 +135,10 @@ export type Cue = Point & {
   angle?: number;
   family?: string;
   owner?: number;
-  fallen?: Pick<Mob, 'angle' | 'radius' | 'kind' | 'id' | 'strain' | 'plate' | 'impactAngle'>;
+  fallen?: Pick<
+    Mob,
+    'angle' | 'radius' | 'kind' | 'id' | 'strain' | 'plate' | 'impactAngle' | 'finish'
+  >;
   signal?: EliteKind | 'contract' | 'quick';
   type:
     | 'dash'

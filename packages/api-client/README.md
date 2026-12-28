@@ -76,9 +76,20 @@ can draw.
 
 ## Private parties
 
-The optional `partyZone` on `create` creates a private space with its first
-table. `configureParty` changes the space and door or ends the visit. Room
-snapshots map both optional fields without changing older responses.
+With `partyZone`, `create` also accepts `partyLimit` (2–30 including the host),
+`partyAccess` (link, named, approval) and `partyHangout` (leave Table 1 vacant).
+`configureParty` changes the space and lock with optional access and attendance
+settings or ends the visit. Hosts open the vacant first table through
+`openPartyTable` with slot 0. The pulse may omit the parent table while the
+hangout flag is set. Use that flag on recent rooms, accepted invitations and
+short links to route to the floor. Never advertise the reserved game key.
+
+`requestPartyEntry` uses the invite in the body of an explicit POST. It returns
+no room or session data. Only the host's room includes `partyRequests`.
+`reviewPartyEntry` approves or declines one identity. An approved visitor
+still joins through the ordinary code, invitation link or invitation inbox.
+Message and game state never appear in a guest's admission request.
+
 `pulseParty` accepts a generated `PartyPulse` and an abort signal. The
 `house-party.ts` boundary validates room revision, place, coordinates, cues
 and guest IDs, rejects duplicate identities and projects only the fields

@@ -13,6 +13,11 @@ const Party = dynamic(() => import('./PrivateParty').then((m) => m.PrivateParty)
   ),
 });
 
-export function PartyEntry({ id }: { id: string }) {
-  return <Party id={id} />;
+export type PartyProps = {
+  id: string;
+  renderGame?: (table: string, back: () => void) => React.ReactNode;
+};
+
+export function PartyEntry(props: PartyProps) {
+  return <Party {...props} />;
 }

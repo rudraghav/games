@@ -1,5 +1,23 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
+import type { Room } from '@games/api-client';
 import type { Destination } from '@/shared/lounge-path';
+
+/** A pending visitor has no floor presence, so the host needs the private
+ * room signal. A seated player can also see their turn while on the floor.
+ * Passive guests follow pulse revisions. The open main game owns its topic. */
+export function floorRoomSource(room: Room | undefined, viewer?: string, playing?: string) {
+  if (!viewer || !room?.partyZone || room.status === 'closed' || room.adultConfirmationRequired)
+    return null;
+  const member = room.members.find((person) => person.id === viewer && !person.isBot);
+  if (!member) return null;
+  const approving = room.ownerId === viewer && room.partyAccess === 'approval';
+  const waitingForTurn = room.status === 'playing' && member.seated;
+  return {
+    view: 'floor' as const,
+    viewer,
+    listen: playing !== room.id && (approving || waitingForTurn),
+  };
+}
 
 /** A hint can only bring forward the next checked request. Never merge
  * a broadcast into the floor, the guest list or voice permissions. */

@@ -120,11 +120,13 @@ export function RoomTools({
   onCloseTools,
   lounge,
   party,
+  returnToParty,
 }: {
   /** The lounge's path, when it is open to this player. */
   lounge?: string;
   /** The room's own party takes the same toolbar slot during play. */
   party?: string;
+  returnToParty?: (event: { preventDefault(): void }) => void;
   layout: 'rail' | 'sheet';
   tools: RoomTool[];
   state: RoomToolsState;
@@ -268,6 +270,7 @@ export function RoomTools({
         {visit ? (
           <Link
             href={visit}
+            onNavigate={party ? returnToParty : undefined}
             prefetch={false}
             data-tool={party ? 'party' : 'lounge'}
             className="room-tool"

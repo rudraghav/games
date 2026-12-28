@@ -133,8 +133,8 @@ export function runMenu(
     return `<div class="ll-panel ll-milestone">${location}<h2 id="ll-heading">Squad down</h2>
     ${report(s)}
     <p>Team run complete. Your solo best stays separate.</p>
-    <button class="ll-start" data-action="duo">${icons.RotateCcw} New team run</button>
-    <div class="ll-row"><button data-action="leave">${icons.ArrowLeft} Map select</button>${sound}</div></div>`;
+    <div class="ll-replay"><button class="ll-start" data-action="duo">${icons.RotateCcw} New team run</button>
+    <div class="ll-row"><button data-action="leave">${icons.ArrowLeft} Map select</button>${sound}</div></div></div>`;
   }
   if (s.over) {
     const won = s.run.extracted;
@@ -147,8 +147,8 @@ export function runMenu(
     ${s.run.shatters ? '<p>Ice shatters · ' + s.run.shatters + '</p>' : ''}
     ${objectives}
     ${mods ? `<p class="ll-owned">${mods}</p>` : ''}
-    <button class="ll-start" data-action="start">${icons.RotateCcw} ${won ? 'Play again' : 'Try again'}</button>
-    <div class="ll-row"><button data-action="leave">${icons.ArrowLeft} Map select</button>${sound}</div></div>`;
+    <div class="ll-replay"><button class="ll-start" data-action="start">${icons.RotateCcw} ${won ? 'Play again' : 'Try again'}</button>
+    <div class="ll-row"><button data-action="leave">${icons.ArrowLeft} Map select</button>${sound}</div></div></div>`;
   }
   const advice = s.enemies.some((e) => e.kind === 'boss')
     ? boss.hint

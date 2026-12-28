@@ -1,3 +1,4 @@
+import { gaits } from './actor-gait';
 import { recoil, footwork, actionTravel } from './combat-motion';
 import { falls, type splatter } from './splatter';
 import type { Cue, Player, Point } from './types';
@@ -447,16 +448,8 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
       for (const { mob, at, unit } of visible) {
         const skin = skinIndex(mob, mob.kind === 'boss' ? bossPhase(mob) : 1);
         const effect = !still && mob.hit > 0 ? 1 : mob.frozen > 0 ? 2 : mob.burn > 0 ? 3 : 0;
-        const stride =
-          skin === 11
-            ? 1.38
-            : skin === 4
-              ? 1.31
-              : skin === 10
-                ? 0.94
-                : skin === 6 || skin === 17
-                  ? 1.62
-                  : 1.03;
+        const gait = gaits[mob.kind];
+        const stride = skin === 11 ? 1.38 : skin === 10 ? 0.94 : gait.stride;
         const resting = mob.shoulder === 'recover';
         const locked = mob.charge > 0 || mob.windup > 0 || resting;
         const walk = feet.sample(mob, s.time, still || locked || mob.frozen > 0, stride);
@@ -492,11 +485,21 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
         // A locked rush and a shield must always face the actual attack.
         const sway = Math.sin(cycle) * walk.effort;
         const limping = mob.hp < mob.maxHp * 0.4 && !mob.plate && !mob.elite;
-        const lean = skin < 5 ? sway * 0.105 + (limping ? 0.12 * Math.max(0, sway) : 0) : 0;
+        const lean = braced
+          ? 0
+          : sway * gait.twist * 0.75 + (limping ? 0.12 * Math.max(0, sway) : 0);
         const twist = braced ? 0 : side * flinch * (heavy ? 0.08 : 0.23);
         c.rotate(mob.angle + lean + twist);
-        const rise = locked ? 0 : Math.abs(sway) * (limping ? 0.067 : 0.033);
-        crowd.draw(c, n, 0, 0, unit * (1 + rise));
+        // Shift the weight toward the planted foot without inflating the
+        // sprite or moving a locked bearing. Keep the hit circle fixed.
+        if (!braced && walk.effort > 0) {
+          const weight = Math.cos(cycle) * walk.effort;
+          c.translate(
+            unit * Math.abs(sway) * (limping ? 1.14 : 0.57),
+            unit * weight * gait.roll * 7,
+          );
+        }
+        crowd.draw(c, n, 0, 0, unit);
         if (limping && skin < 5) {
           // Broken shoulder strap with exposed backing. A persistent cue
           // below 40% health even with motion and blood turned off.

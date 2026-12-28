@@ -98,14 +98,29 @@ export function infected(
         line(x, -2, x - 0.6, 2.4, seam, 1.85);
         line(x, -1.7, x - 0.6, 1.1, trim, 0.9);
       }
+      // Salvaged road guard with the same slashed panel as the rig.
+      shape(
+        'M-7-2L-3-4L2-3L3 3L-4 5L-7 3Z',
+        shade(-4, 9, '#fac775', '#c47625', '#723c26'),
+        seam,
+        0.9,
+      );
+      line(-4, -2, -1.5, 3.1, '#28252a', 2.3);
+    } else if (skin === 4) {
+      // Paired swept fins on runners. The ragged tips stay behind the elbows.
+      shape('M2 -2L-5 -3L-14 3L-8 2L-11 5L1 3Z', sleeve, seam, 0.9);
+      line(-9, 1, -4, -1, ink.b, 1.15);
+      line(reach - 3, -2, reach - 2, 2, bone, 1.7);
     } else if (skin === 3 && side < 0) {
       for (const x of [4.1, 5.8, 7.5]) line(x, -1.9, x - 0.8, 1.7, bone, 1.15);
     } else if (skin === 1 && side > 0) {
       shape('M-6 -1Q-4 -4 1 -3L3 2L-1 4L-3 2L-5 4Z', sleeve);
       line(-4, -1, -2.5, 2, ink.b, 0.98);
     } else if (skin === 5) {
-      oval(0, 1, 3.8, 3.1, dome(0, 1, 3.8, '#eaffaa', '#78bb46', '#2b5a45'));
-      oval(-2.5, -1, 1.65, 1.8, '#7bb74f');
+      const sac = crouch ? 5.8 : 4.1;
+      oval(-1, 1, sac, sac * 0.86, dome(-1, 1, sac, '#eaffaa', '#78bb46', '#2b5a45'));
+      oval(-4.4, -1, 2.4, 2.1, '#7bb74f');
+      oval(-2.1, -0.4, 1.2, 0.86, crouch ? '#ffffdd' : '#ccfb82', seam, 0);
     }
     if (skin === 11) {
       shape('M4 1Q-4 7-17 3L-10 2L-16 0Q-8 1-4-2Z', sleeve);
@@ -258,7 +273,25 @@ export function infected(
     }
   }
   c.restore();
-  if (skin === 7 || titan) regalia(b, skin === 7 ? 'breaker' : boss, ink, skin === 9, crouch);
+  if (skin === 7) {
+    // A charger carries two tusks, leaving the breaker's crown to the boss.
+    for (const side of [-1, 1]) {
+      c.save();
+      c.scale(1, side);
+      c.translate(crouch ? -2 : leap ? 3 : 0, 8);
+      c.rotate(crouch ? 0.33 : leap ? -0.15 : 0.1);
+      shape(
+        'M-6 -3L1 -4Q7 -4 14 2Q4 0 0 4L-5 4Z',
+        shade(-4, 8, '#fff3c8', '#de9957', '#6f382a'),
+        seam,
+        1.15,
+      );
+      shape('M-6 -3L-2 -5L2 -4L0 4L-5 5Z', cloth);
+      line(-2.2, -2.6, -3.1, 2.6, crouch ? '#fff3b9' : '#ff8235', 1.8);
+      c.restore();
+    }
+  }
+  if (titan) regalia(b, boss, ink, skin === 9, crouch);
   if (skin >= 12) kit(b, skin, ink, crouch);
   if (shoulder) {
     // A salvaged, striped road guard. The leading shoulder tucks under

@@ -7,8 +7,8 @@ import { keys } from './query-keys';
 /**
  * Whether the live lounge is open to this player. The server's feature flag decides
  * (`GET /v1/lounge/zones`, `may_enter`); while it says no, no lounge link appears anywhere.
- * It never creates a guest: only a player this browser already knows is asked, so a visitor
- * who has not played sees no lounge link at all. Shared by the home page, the room and
+ * It never creates a guest: only a player this browser already knows is asked, so the public home page
+ * uses the server’s everyone setting to advertise open destinations before play. Shared by the home page, the room and
  * `/lounge`; nothing here loads the lounge itself.
  */
 export function useLoungeZones(enabled: boolean) {

@@ -1,5 +1,5 @@
 import { Color, Mesh, MeshBasicMaterial, type Scene } from 'three';
-import { treatments, type Treatment } from './direction';
+import type { districtLight } from './district-light';
 import { tilt } from './world';
 
 const texels = 36;
@@ -14,7 +14,11 @@ const stage: Frame = { x: -2, y: -8, w: 44, h: 40 };
  * Textured floor meshes are separate layers, so a shutter can open without
  * rebuilding a frame. Frame coordinates are edges, with north at the top.
  */
-export function bake(scene: Scene, look: Treatment, tightRect: Frame = stage): HTMLCanvasElement {
+export function bake(
+  scene: Scene,
+  light: ReturnType<typeof districtLight>,
+  tightRect: Frame = stage,
+): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   const { x, y, w, h } = tightRect;
   const width = (canvas.width = Math.ceil(w * texels)),
@@ -22,10 +26,10 @@ export function bake(scene: Scene, look: Treatment, tightRect: Frame = stage): H
   const ctx = canvas.getContext('2d')!;
   const pixels = ctx.createImageData(width, height);
   const depth = new Float32Array(width * height).fill(-Infinity);
-  const profile = treatments[look];
-  const sky = new Color(profile.sky).multiplyScalar(1.7 / Math.PI);
-  const ambient = new Color(profile.ground).multiplyScalar(1.7 / Math.PI);
-  const sun = new Color(profile.key).multiplyScalar(2.15 / Math.PI);
+  const direction = light.direction;
+  const sky = light.sky.clone().multiplyScalar(light.fill / Math.PI);
+  const ambient = light.bounce.clone().multiplyScalar(light.fill / Math.PI);
+  const sun = light.key.clone().multiplyScalar(light.daylight / Math.PI);
   const rgb = new Color();
   for (const mesh of scene.children) {
     if (!(mesh instanceof Mesh) || !mesh.visible) continue;
@@ -48,7 +52,7 @@ export function bake(scene: Scene, look: Treatment, tightRect: Frame = stage): H
         const a = n.getX(i),
           b = n.getY(i),
           c = n.getZ(i);
-        const cosine = Math.max(0, (-6 * a + 12 * b + 5 * c) / Math.sqrt(205));
+        const cosine = Math.max(0, direction.x * a + direction.y * b + direction.z * c);
         rgb.copy(ambient).lerp(sky, b * 0.5 + 0.5);
         rgb.r += sun.r * cosine;
         rgb.g += sun.g * cosine;

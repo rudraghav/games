@@ -10,12 +10,12 @@ import { gameById } from '@games/api-client/catalog';
 import { Wordmark } from '@games/ui';
 import { sessionToken } from '@/lib/session';
 import { groupRoomCode } from '@/shared/room-invite';
+import { watchDelay } from '../room-refresh';
 import { RailCheers } from '../RailCheers';
 import { ScreenBody, useOrigin } from './BigScreen';
 import { joinLine } from './screen-layout';
 
 const lounge = createWatchApi(sessionToken);
-const WATCH_REFRESH_MS = 1000;
 
 /**
  * Watching a lounge table: the same public view as the big screen (no hands, no controls),
@@ -26,7 +26,10 @@ export function WatchTable({ zone, table }: { zone: string; table: string }) {
   const screen = useQuery({
     queryKey: ['lounge-watch', zone, table],
     queryFn: () => lounge.tableScreen(zone, table),
-    refetchInterval: WATCH_REFRESH_MS,
+    refetchInterval: (query) => watchDelay(query.state.data, query.state.error),
+    refetchOnWindowFocus: 'always',
+    refetchOnReconnect: 'always',
+    gcTime: 0,
     refetchIntervalInBackground: false,
     retry: false,
   });
@@ -36,7 +39,7 @@ export function WatchTable({ zone, table }: { zone: string; table: string }) {
       await lounge.cheer(zone, table, emoji);
       setCheerError(null);
       // Your own cheer rises here too, from the next view.
-      void screen.refetch();
+      void screen.refetch({ cancelRefetch: false });
     } catch (error) {
       setCheerError(error instanceof Error ? error.message : 'Your cheer did not send. Try again.');
     }

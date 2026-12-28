@@ -1,0 +1,146 @@
+@layer components {
+  .party-auth,
+  .lounge-places,
+  .lounge-places span {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .party-auth {
+    margin-top: var(--space-4);
+  }
+  .lounge-places a {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2);
+    border-radius: 12px;
+    color: var(--color-ink);
+    text-decoration: none;
+  }
+  .lounge-places a:is(:hover, :focus-visible) {
+    background: var(--color-canvas);
+  }
+  .lounge-places span {
+    gap: 2px;
+    flex: 1;
+  }
+  .lounge-places small {
+    font-size: 13px;
+    color: var(--color-ink-muted);
+  }
+  .lounge-places canvas {
+    width: clamp(68px, 22vw, 112px);
+    aspect-ratio: 2;
+    border-radius: 8px;
+  }
+  .party-destinations {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-inline-size: 0;
+  }
+  .party-destinations legend {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .party-destinations > div {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin-block: var(--space-2);
+  }
+  .party-destinations label {
+    position: relative;
+    cursor: pointer;
+    display: grid;
+    align-content: start;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-align: center;
+    gap: var(--space-1);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .party-destinations label:nth-last-child(3) {
+    grid-column: span 2;
+  }
+  .party-destinations input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    margin: 0;
+  }
+  .party-destinations canvas {
+    width: 100%;
+    height: clamp(48px, 12vw, 72px);
+    object-fit: cover;
+    border-radius: 12px;
+  }
+  .party-destinations input:checked + canvas {
+    outline: 2px solid var(--color-pine);
+    outline-offset: 2px;
+  }
+  .party-destinations input:focus-visible + canvas {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+  .party-destinations svg {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    border-radius: 50%;
+    padding: 2px;
+    background: var(--color-surface);
+    color: var(--color-pine);
+    pointer-events: none;
+  }
+  .party-destinations p {
+    margin: 0;
+  }
+  @media (max-width: 400px) {
+    .party-destinations > div {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .party-destinations label:nth-last-child(3) {
+      grid-column: auto;
+    }
+    .party-destinations label:last-child {
+      grid-column: 2;
+    }
+  }
+}
+
+@layer components {
+  .room-setup-form.party-setup {
+    gap: 12px;
+  }
+  .party-setup .party-admission .field {
+    margin: 0;
+  }
+  .party-setup .room-player-fields {
+    padding: 0;
+  }
+  .party-setup .form-footer {
+    position: sticky;
+    bottom: 0;
+    background: var(--color-surface);
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(70px, auto) minmax(0, 1fr);
+    padding-block: 8px 0;
+    border-top: 1px solid var(--color-border);
+  }
+  .party-setup .form-footer > .button[type='submit'] {
+    order: 0;
+  }
+  .modal:has(.party-setup) {
+    scroll-padding-bottom: 70px;
+  }
+  .party-setup .room-avatar-picker[open] {
+    z-index: 2;
+  }
+}

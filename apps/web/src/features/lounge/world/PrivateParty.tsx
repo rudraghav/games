@@ -1,23 +1,28 @@
 'use client';
 
+import type { PartyProps } from './PartyEntry';
 import { useCallback, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, Lock, Unlock, Share2 } from 'lucide-react';
+import { Copy, Lock, Unlock, Share2, QrCode } from 'lucide-react';
 import { ApiError, type Room } from '@games/api-client';
 import { gameById } from '@games/api-client/catalog';
 import { Button, Modal } from '@games/ui';
 import { api, supabase } from '@/lib/session';
-import { listenForPartyChanges } from './party-updates';
+import { floorRoomSource, listenForPartyChanges } from './party-updates';
 import { voiceSdkConfigured } from './model/livekit-loader';
 import { tableSignal } from './model/party-visit';
 import { roomPath } from '@/shared/game-paths';
 import { useLoungeZones } from '@/shared/lounge-access';
 import { partyPlaces, type Destination } from '@/shared/lounge-path';
 import { keys } from '@/shared/query-keys';
-import { roomJoinPath, roomShortPath } from '@/shared/room-invite';
+import { useRoomChanges } from '@/shared/useRoomChanges';
+import { PartyAdmission, type GuestPolicy } from '@/shared/PartyAdmission';
+import { typedUsername, usernameProblem } from '@/shared/username';
+import { groupRoomCode, roomJoinPath, roomShortPath } from '@/shared/room-invite';
 
+const Code = dynamic(() => import('qrcode.react').then((m) => m.QRCodeSVG), { ssr: false });
 const Floor = dynamic(() => import('./PartyFloor'), {
   ssr: false,
   loading: () => (
@@ -50,7 +55,15 @@ function Controls({
   anonymous,
   close,
   apply,
+  stay,
+  setStay,
+  playHere,
+  invitationChanged,
 }: {
+  invitationChanged: boolean;
+  stay: boolean;
+  setStay?: (value: boolean) => void;
+  playHere: (id: string) => void;
   room: Room;
   selfId: string;
   zone: Destination;
@@ -62,15 +75,43 @@ function Controls({
   const host = room.ownerId === selfId;
   const locked = Boolean(room.partyLocked);
   const [pending, setPending] = useState(false);
+  const [depart, setDepart] = useState(false);
+  const [target, setTarget] = useState<string>();
+  const [username, setUsername] = useState('');
+  const [qr, showQr] = useState(false);
+  const access = room.partyAccess ?? 'link';
+  const [policy, setPolicy] = useState<GuestPolicy>({
+    partyAccess: access,
+    partyLimit: room.partyLimit ?? 30,
+  });
+  const selected = room.members.find((m) => m.id === target && !m.isBot && m.id !== selfId);
+  const short = new URL(roomShortPath(room.code), window.location.origin).href;
+  const changed = policy.partyAccess !== access || policy.partyLimit !== (room.partyLimit ?? 30);
   const [message, setMessage] = useState('');
   const [link, setLink] = useState('');
   const [confirm, setConfirm] = useState<'rotate' | 'end' | null>(null);
   const [choice, setChoice] = useState<Destination>(zone);
-  async function change(action: 'rotate' | 'end' | 'move' | 'lock') {
+  async function review(operation: () => Promise<Room>, success: string) {
+    if (pending) return;
+    setPending(true);
+    setMessage('');
+    try {
+      apply(await operation());
+      setTarget(undefined);
+      setMessage(success);
+      setUsername('');
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Could not update the guest list.');
+    } finally {
+      setPending(false);
+    }
+  }
+  async function change(action: 'rotate' | 'end' | 'move' | 'lock' | 'save') {
     if (pending) return;
     setPending(true);
     setMessage('');
     setLink('');
+    showQr(false);
     try {
       const next =
         action === 'rotate'
@@ -79,17 +120,24 @@ function Controls({
               room.id,
               action === 'end' ? null : action === 'move' ? choice : zone,
               action === 'lock' ? !locked : locked,
+              action === 'save' ? policy : undefined,
             );
       setConfirm(null);
       apply(next);
+      if (action === 'end' && room.partyHangout) {
+        window.location.replace('/');
+        return;
+      }
       if (action === 'move' || action === 'end') close();
       else
         setMessage(
-          action === 'rotate'
-            ? 'The old link and code no longer work.'
-            : next.partyLocked
-              ? 'Door locked. Members can come back.'
-              : 'Door unlocked. Your existing invitations work again.',
+          action === 'save'
+            ? 'Guest settings saved.'
+            : action === 'rotate'
+              ? 'The old link and code no longer work.'
+              : next.partyLocked
+                ? 'Door locked. Members can come back.'
+                : 'Door unlocked. Your existing invitations work again.',
         );
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'Could not change this party. Try again.');
@@ -107,7 +155,9 @@ function Controls({
         await navigator.share({
           url,
           title: 'Join my house party',
-          text: 'Come hang out and play ' + gameById(room.gameId).name + '.',
+          text: room.partyHangout
+            ? 'Join me for ' + room.name + '.'
+            : 'Come hang out and play ' + gameById(room.gameId).name + '.',
         });
       else {
         await navigator.clipboard.writeText(url);
@@ -128,11 +178,39 @@ function Controls({
       }}
     >
       <div className="house-control-stack">
+        <strong className="party-current">
+          {room.name} · {room.members.length} of {room.partyLimit ?? 30} people
+          {room.members.some((member) => member.isBot) && ' (including bots)'}
+        </strong>
         <p>
           {locked
             ? 'The door is locked. Existing members can still return.'
-            : 'Anyone with a current invitation or room code can join while there’s space.'}
+            : access === 'named'
+              ? 'Only invited accounts can join this party.'
+              : access === 'approval'
+                ? 'New visitors need the host’s approval.'
+                : 'Anyone with a current invitation or room code can join while there’s space.'}
         </p>
+        {host && invitationChanged && access === 'link' && (
+          <p role="status">Share the new invitation. The previous link and code have expired.</p>
+        )}
+        {setStay && (
+          <div className="party-stay">
+            <label>
+              <input
+                type="checkbox"
+                checked={stay}
+                onChange={(event) => setStay(event.target.checked)}
+                aria-describedby="party-stay-help"
+              />
+              Play inside the party
+            </label>
+            <p className="small muted" id="party-stay-help">
+              Stay where you are while playing. If voice is on, nearby guests or your circle can
+              still hear you when you hold the mic, even outside the game.
+            </p>
+          </div>
+        )}
         {host ? (
           <>
             {confirm ? (
@@ -145,7 +223,9 @@ function Controls({
                 <p>
                   {confirm === 'rotate'
                     ? 'Old links and codes will stop working. Current members stay.'
-                    : 'The game room stays available and new guests can join with a valid invitation.'}
+                    : room.partyHangout
+                      ? 'This closes the gathering and its invitations.'
+                      : 'The game room stays available. Party entry restrictions will end.'}
                 </p>
                 <div className="house-control-row">
                   <Button variant="secondary" disabled={pending} onClick={() => setConfirm(null)}>
@@ -158,11 +238,49 @@ function Controls({
               </div>
             ) : (
               <>
-                {!locked ? (
+                {!!room.partyRequests?.length && (
+                  <section className="party-queue">
+                    <strong>Waiting to join</strong>
+                    {room.partyRequests.map((person) => (
+                      <div className="house-control-row" key={person.id}>
+                        <strong>{person.name}</strong>
+                        <Button
+                          variant="secondary"
+                          disabled={pending || locked}
+                          onClick={() =>
+                            void review(
+                              () => api.reviewPartyEntry(room.id, person.id, true),
+                              'Approved. They can now join.',
+                            )
+                          }
+                        >
+                          Admit
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          disabled={pending}
+                          onClick={() =>
+                            void review(
+                              () => api.reviewPartyEntry(room.id, person.id, false),
+                              'Request declined.',
+                            )
+                          }
+                        >
+                          Decline
+                        </Button>
+                      </div>
+                    ))}
+                  </section>
+                )}
+                {!locked && access !== 'named' ? (
                   <div className="house-control-row">
                     <Button disabled={pending} onClick={() => void invite(false)}>
                       <Copy size={16} />
                       Copy invitation
+                    </Button>
+                    <Button variant="secondary" aria-expanded={qr} onClick={() => showQr(!qr)}>
+                      <QrCode size={16} />
+                      QR code
                     </Button>
                     {typeof navigator.share === 'function' ? (
                       <Button
@@ -176,7 +294,69 @@ function Controls({
                     ) : null}
                   </div>
                 ) : null}
-                {link && !locked ? (
+                {qr && !locked && access !== 'named' && (
+                  <div className="party-code">
+                    <Code
+                      value={short}
+                      size={192}
+                      level="M"
+                      marginSize={4}
+                      aria-label="Scan to open this party invitation"
+                    />
+                    <strong>{groupRoomCode(room.code)}</strong>
+                  </div>
+                )}
+                {!locked && (
+                  <details className="party-guestbook" open={access === 'named' || undefined}>
+                    <summary>Invite by username</summary>
+                    <form
+                      className="house-control-row"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const problem = usernameProblem(username);
+                        if (problem) {
+                          setMessage(problem);
+                          return;
+                        }
+                        void review(
+                          () => api.invite(room.id, username),
+                          'Invited @' + username + '.',
+                        );
+                      }}
+                    >
+                      <input
+                        className="input"
+                        aria-label="Friend’s username"
+                        placeholder="@username"
+                        autoComplete="off"
+                        required
+                        value={username}
+                        onChange={(e) => setUsername(typedUsername(e.target.value))}
+                      />
+                      <Button variant="secondary" type="submit" disabled={pending}>
+                        Invite
+                      </Button>
+                    </form>
+                    {room.pendingInvites.map((person) => (
+                      <div className="house-control-row" key={person.username}>
+                        <span>@{person.username}</span>
+                        <Button
+                          variant="ghost"
+                          disabled={pending}
+                          onClick={() =>
+                            void review(
+                              () => api.cancelInvite(room.id, person.username),
+                              'Invitation cancelled.',
+                            )
+                          }
+                        >
+                          Cancel invite
+                        </Button>
+                      </div>
+                    ))}
+                  </details>
+                )}
+                {link && !locked && access !== 'named' ? (
                   <input
                     aria-label="Party invitation"
                     className="input"
@@ -226,6 +406,78 @@ function Controls({
                     ) : null}
                   </>
                 ) : null}
+                <details className="party-guestbook">
+                  <summary>People in this party ({room.members.length})</summary>
+                  {room.members.map((member) => (
+                    <div key={member.id} className="house-control-row">
+                      <strong>{member.name}</strong>
+                      {member.id === selfId ? (
+                        <small>Host</small>
+                      ) : member.isBot ? (
+                        <small>Bot</small>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          disabled={pending}
+                          onClick={() => setTarget(member.id)}
+                        >
+                          Manage
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                  {selected && (
+                    <div className="party-queue">
+                      <p>
+                        Remove {selected.name} from this party and their tables? An active game may
+                        end. A ban also prevents them returning to this room.
+                      </p>
+                      <div className="house-control-row">
+                        <Button
+                          variant="secondary"
+                          disabled={pending}
+                          onClick={() => setTarget(undefined)}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          disabled={pending}
+                          onClick={() =>
+                            void review(() => api.kick(room.id, selected.id), 'Guest removed.')
+                          }
+                        >
+                          Remove
+                        </Button>
+                        <Button
+                          variant="danger"
+                          disabled={pending}
+                          onClick={() =>
+                            void review(() => api.kick(room.id, selected.id, true), 'Guest banned.')
+                          }
+                        >
+                          Ban
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </details>
+                <details className="party-guestbook">
+                  <summary>Guest settings</summary>
+                  <PartyAdmission value={policy} onChange={setPolicy} disabled={pending} />
+                  {policy.partyAccess !== access && (
+                    <p className="small muted">
+                      Changing entry rules clears pending invitations and requests. Current members
+                      stay.
+                      {policy.partyAccess === 'link' && ' You’ll need to share a new link or code.'}
+                    </p>
+                  )}
+                  {changed && (
+                    <Button disabled={pending} onClick={() => void change('save')}>
+                      Save guest settings
+                    </Button>
+                  )}
+                </details>
                 <Button variant="ghost" disabled={pending} onClick={() => setConfirm('end')}>
                   End party
                 </Button>
@@ -233,11 +485,62 @@ function Controls({
             )}
           </>
         ) : (
-          <p>Only the host can change spaces or control the door.</p>
+          <>
+            <p>Only the host can change spaces or control the door.</p>
+            {depart ? (
+              <div className="party-queue">
+                <p>
+                  Give up your place and any game seats? You may need another invitation to come
+                  back.
+                </p>
+                <div className="house-control-row">
+                  <Button variant="secondary" disabled={pending} onClick={() => setDepart(false)}>
+                    Stay
+                  </Button>
+                  <Button
+                    variant="danger"
+                    pending={pending}
+                    onClick={async () => {
+                      setPending(true);
+                      try {
+                        await api.leave(room.id);
+                        window.location.replace('/');
+                      } catch (e) {
+                        setMessage(e instanceof Error ? e.message : 'Could not leave this party.');
+                        setPending(false);
+                      }
+                    }}
+                  >
+                    Yes, leave party
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Button variant="secondary" onClick={() => setDepart(true)}>
+                Leave party
+              </Button>
+            )}
+          </>
         )}
         {message ? <p role="status">{message}</p> : null}
-        <Link className="button button--secondary button--md" href={roomPath(room)}>
-          Open main table
+        {!room.partyHangout && setStay && (
+          <Link
+            className="button button--secondary button--md"
+            href={roomPath(room)}
+            onNavigate={
+              stay
+                ? (event) => {
+                    event.preventDefault();
+                    playHere(room.id);
+                  }
+                : undefined
+            }
+          >
+            Open main table
+          </Link>
+        )}
+        <Link className="button button--ghost button--md" href="/">
+          Back to Games
         </Link>
       </div>
     </Modal>
@@ -245,9 +548,12 @@ function Controls({
 }
 
 /** Fetch fresh member access before mounting a map, even on a return with a warm room cache. */
-export function PrivateParty({ id }: { id: string }) {
+export function PrivateParty({ id, renderGame }: PartyProps) {
+  const [stay, setStay] = useState(false);
+  const [playing, setPlaying] = useState<string>();
   const cache = useQueryClient();
   const [controls, setControls] = useState(false);
+  const [invitationChanged, setInvitationChanged] = useState(false);
   const [failure, setFailure] = useState('');
   const [attempt, setAttempt] = useState(0);
   const key = keys.room(id);
@@ -273,6 +579,12 @@ export function PrivateParty({ id }: { id: string }) {
   const profile = me.data?.profile;
   const viewer = profile?.id;
   const destination = data?.partyZone;
+  const onRevision = useRoomChanges(
+    id,
+    fresh && !me.isError && !room.isError && !failure && data?.id === id
+      ? floorRoomSource(data, viewer, playing)
+      : null,
+  );
   const listen = useCallback(
     (wake: () => void) =>
       viewer && destination
@@ -281,6 +593,7 @@ export function PrivateParty({ id }: { id: string }) {
     [id, destination, viewer],
   );
   const retry = () => {
+    setPlaying(undefined);
     setFailure('');
     setAttempt((n) => n + 1);
     void me.refetch();
@@ -312,12 +625,27 @@ export function PrivateParty({ id }: { id: string }) {
   if (failure) return <State room={data} message={failure} again={retry} />;
   const zone = data.partyZone;
   function update(next: Room) {
+    if (next.partyAccess === 'link' && data?.partyAccess !== 'link') setInvitationChanged(true);
     cache.setQueryData<Room>(key, (old) => (old && old.revision > next.revision ? old : next));
+  }
+  function playHere(table: string) {
+    setControls(false);
+    setPlaying(table);
+    window.scrollTo(0, 0);
+  }
+  function back() {
+    setPlaying(undefined);
+    window.scrollTo(0, 0);
+    if (!room.isFetching) void room.refetch();
+  }
+  function visit(next: Pick<Room, 'id' | 'gameId'>) {
+    if (stay && renderGame) playHere(next.id);
+    else window.location.assign(roomPath(next));
   }
   function arrive(next: Room) {
     // Do not render a cached seat from a previous table visit.
     cache.setQueryData(keys.room(next.id), next);
-    window.location.assign(roomPath(next));
+    visit(next);
   }
   function handleFailure(error: unknown) {
     setControls(false);
@@ -339,20 +667,34 @@ export function PrivateParty({ id }: { id: string }) {
         index={index}
         ownerId={data.ownerId}
         locked={Boolean(data.partyLocked)}
-        gameName={gameById(data.gameId).name}
+        hangout={!!data.partyHangout}
+        partyLimit={data.partyLimit}
+        partyName={data.name}
+        waitingGuests={data.ownerId === profile.id ? data.partyRequests?.length : undefined}
+        doorLabel={
+          data.partyAccess === 'approval'
+            ? 'Ask to join'
+            : data.partyAccess === 'named'
+              ? 'Named guests'
+              : 'Invite only'
+        }
+        gameName={data.partyHangout ? data.name : gameById(data.gameId).name}
         tableStatus={tableSignal(
           data.status,
           data.startsIn,
           data.game?.currentPlayer === profile.id,
         )}
         gameHref={roomPath(data)}
+        playHere={stay && renderGame ? playHere : undefined}
+        backToFloor={playing ? back : undefined}
+        mainId={id}
         danceEnabled
         circleAction={(command, circleId, signal) =>
           api.changePartyCircle(id, zone, command, circleId, signal)
         }
         tableActions={{
           href: roomPath,
-          visit: (table) => window.location.assign(roomPath(table)),
+          visit,
           open: async (slot, gameId, capacity) =>
             arrive(await api.openPartyTable(id, zone, slot, gameId, capacity)),
           join: async (tableId) => arrive(await api.joinPartyTable(id, zone, tableId)),
@@ -378,20 +720,26 @@ export function PrivateParty({ id }: { id: string }) {
         listenForChange={listen}
         pulse={(body, signal) => api.pulseParty(id, body, signal)}
         onFailure={handleFailure}
-        onControls={() => setControls(true)}
-        onRevision={(revision) => {
-          if (revision > data.revision && !room.isFetching) void room.refetch();
+        onControls={() => {
+          setInvitationChanged(false);
+          setControls(true);
         }}
+        onRevision={onRevision}
       />
+      {playing && renderGame?.(playing, back)}
       {controls ? (
         <Controls
-          key={zone + data.ownerId}
+          key={[zone, data.ownerId, data.partyAccess, data.partyLimit].join('/')}
           room={data}
           selfId={profile.id}
           zone={zone}
           anonymous={Boolean(me.data?.anonymous)}
           close={() => setControls(false)}
           apply={update}
+          stay={stay}
+          setStay={renderGame && !playing ? setStay : undefined}
+          playHere={playHere}
+          invitationChanged={invitationChanged}
         />
       ) : null}
     </>

@@ -1,3 +1,4 @@
+import { drawFinish } from './kill-art';
 import { blastRadius, collapseDamage } from './blast';
 import { drawBlast } from './blast-art';
 import { drawFracture } from './fracture-art';
@@ -369,7 +370,7 @@ function impact(c: Canvas, v: View, f: Timed, age: number, still: boolean) {
   // A body hit fans sparks along the contact normal. Ricochets and
   // armour use the separate radial chips below.
   if (f.type === 'hit' && !still && f.to && Math.hypot(f.to.x - f.x, f.to.y - f.y) > 0.02) {
-    const heading = Math.atan2(f.to.y - f.y, f.to.x - f.x);
+    const heading = f.angle ?? Math.atan2(f.to.y - f.y, f.to.x - f.x);
     const heavy =
       f.family === 'Rail' ||
       f.family === 'Marksman' ||
@@ -399,6 +400,23 @@ function impact(c: Canvas, v: View, f: Timed, age: number, still: boolean) {
     return;
   }
   const kill = f.type === 'kill';
+  if (kill && f.fallen?.finish) {
+    if (!still) {
+      const a = f.fallen;
+      drawFinish(
+        c,
+        f.fallen.finish,
+        a.id,
+        a.impactAngle ?? a.angle + Math.PI,
+        x,
+        y,
+        u,
+        v.squash,
+        age,
+      );
+    }
+    return;
+  }
   if (kill && !f.fallen) {
     // A split mask briefly marks the defeat without covering the dropped item.
     const size = clamp(0.3 * u, 8, 14) * (still ? 1 : 1 - age * 0.48);
@@ -544,17 +562,19 @@ export function combatVfx(c: Canvas) {
         ...f,
         collapsed,
         at,
-        life: collapsed
-          ? 0.58
-          : f.blast && f.blast !== 'splash'
-            ? 0.46
-            : burst
-              ? 0.34
-              : f.type === 'hit'
-                ? 0.14
-                : f.type === 'link'
-                  ? 0.18
-                  : 0.32,
+        life: f.fallen?.finish
+          ? 0.23
+          : collapsed
+            ? 0.58
+            : f.blast && f.blast !== 'splash'
+              ? 0.46
+              : burst
+                ? 0.34
+                : f.type === 'hit'
+                  ? 0.14
+                  : f.type === 'link'
+                    ? 0.18
+                    : 0.32,
       });
     },
     draw(v: View, s: SimState, still: boolean, cursor?: Point) {

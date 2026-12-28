@@ -10,7 +10,7 @@ export function Join({ invite }: { invite: string }) {
       <Link href="/">
         <Wordmark />
       </Link>
-      <h1 className="heading-md">There’s a seat for you.</h1>
+      <h1 className="heading-md">You’re invited.</h1>
       <RoomDialog
         open
         mode="join"

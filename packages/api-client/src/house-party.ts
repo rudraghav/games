@@ -5,6 +5,7 @@ import { partyZone } from './party-zone';
 import { cosmeticId } from './progress';
 
 type Wire = components['schemas'];
+export type PartyAccess = NonNullable<Wire['PartySettings']['party_access']>;
 export type PartyPulse = Wire['PartyPulse'];
 export type PartyZone = Wire['PartySettings']['zone'];
 const guest = z.object({
@@ -114,6 +115,8 @@ export function mapPartyCircle(wire: Wire['PartyCircleView']) {
 export type PartyCircle = ReturnType<typeof mapPartyCircle>;
 
 const projection = z.object({
+  tables_omitted: z.boolean().optional(),
+  party_hangout: z.boolean().optional(),
   beat_ms: z.number().int().min(0).max(7999).nullable().default(null),
   tables: z.array(partyTable).max(4).default([]),
   zone: partyZone,
@@ -148,12 +151,13 @@ export type PartyVoiceGrant = ReturnType<typeof mapPartyVoice>;
 export function mapParty(wire: Wire['PartyView']) {
   const data = projection.parse(wire);
   const tables = data.tables.sort((a, b) => a.slot - b.slot);
+  const joined = tables.filter((t) => t.joined).length;
   if (
     tables.length &&
-    (tables[0].slot !== 0 ||
+    ((data.party_hangout ? tables[0].slot === 0 : tables[0].slot !== 0) ||
       new Set(tables.map((t) => t.id)).size !== tables.length ||
       new Set(tables.map((t) => t.slot)).size !== tables.length ||
-      tables.filter((t) => t.joined).length !== 1)
+      (data.party_hangout ? joined > 1 : joined !== 1))
   )
     throw new Error('Invalid party tables.');
   const present = new Set(data.people.map((person) => person.id));
@@ -178,6 +182,8 @@ export function mapParty(wire: Wire['PartyView']) {
     throw new Error('Invalid voice roster.');
   return {
     zone: data.zone,
+    ...(data.tables_omitted ? { tablesOmitted: true as const } : {}),
+    ...(data.party_hangout ? { partyHangout: true as const } : {}),
     circle,
     tables,
     ownerId: data.owner_id,

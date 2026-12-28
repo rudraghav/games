@@ -88,7 +88,15 @@ const ERROR_READ_MS = 6000;
  */
 const ownsItsStatus = (family: string) => family === 'tarot' || family === 'organiser';
 
-export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchId?: string }) {
+export function RoomScreen({
+  id,
+  tutorialMatchId,
+  insideParty,
+}: {
+  id: string;
+  tutorialMatchId?: string;
+  insideParty?: { id: string; back: () => void };
+}) {
   const cache = useQueryClient();
   const { room: query, me, live, connection, mutation, move, botError, retryBots } = useRoom(id);
   // Wide screens keep the room's tools on a right-hand toolbar; narrower ones use a sheet.
@@ -121,6 +129,12 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
   const room = query.data;
   // Only an authorized room projection can provide a party return path.
   const parentPartyHref = room?.parentPartyId ? partyPath(room.parentPartyId) : undefined;
+  const returnToParty = insideParty
+    ? (event: { preventDefault(): void }) => {
+        event.preventDefault();
+        insideParty.back();
+      }
+    : undefined;
   const selfId = me.data?.profile?.id || '';
   // The lounge's entry point and listing appear only once the server's flag admits you.
   const zones = useLoungeZones(Boolean(selfId));
@@ -159,7 +173,13 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
     // A slug is navigation context, never permission or authority over the game.
     // Resolve legacy and stale links only from a successful member-only read.
     if (!room || !selfId || query.isError || me.isError) return;
-    const canonical = roomPath(room);
+    if (
+      insideParty &&
+      pathname === partyPath(insideParty.id) &&
+      (room.parentPartyId === insideParty.id || (room.id === insideParty.id && room.partyZone))
+    )
+      return;
+    const canonical = room.partyHangout && room.partyZone ? partyPath(room.id) : roomPath(room);
     if (pathname === canonical) return;
     // After a change of game the table is already the right page with a stale slug.
     // Correct the address in place: a navigation would remount the room and drop an
@@ -168,7 +188,7 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
     if (table.test(pathname) && table.test(canonical))
       window.history.replaceState(null, '', canonical + window.location.search);
     else router.replace(canonical, { scroll: false });
-  }, [room, selfId, query.isError, me.isError, pathname, router]);
+  }, [room, selfId, query.isError, me.isError, pathname, router, insideParty]);
   // A failed move stays readable until the table moves on after it, never for the
   // whole match. A stale move first refreshes the table, so the note belongs to
   // the version shown once that refresh settles, not to the one it was sent from.
@@ -213,6 +233,12 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
     selfId,
     Boolean(room && ownsItsStatus(gameById(room.gameId).family)),
   );
+  if (room?.partyHangout && room.partyZone && !query.isError && !me.isError)
+    return (
+      <main className="center-state" role="status">
+        Opening your party…
+      </main>
+    );
   // A stale side-table snapshot must not show a hand after a switch, removal or closure.
   // A temporary network error can still use the offline table.
   if (parentPartyHref && (room?.status === 'closed' || roomAccessLost(query.error))) {
@@ -224,7 +250,11 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
             If you still have a seat, open the table in the party to leave it.
           </p>
         ) : null}
-        <Link href={parentPartyHref} className="button button--secondary button--md">
+        <Link
+          href={parentPartyHref}
+          onNavigate={returnToParty}
+          className="button button--secondary button--md"
+        >
           Go to party
         </Link>
       </main>
@@ -284,7 +314,8 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
           mutation.mutate(() => api.leave(id), {
             onSuccess: async () => {
               await forgetRoomMembership(cache, id);
-              if (parentPartyHref) router.replace(parentPartyHref);
+              if (parentPartyHref && insideParty) insideParty.back();
+              else if (parentPartyHref) router.replace(parentPartyHref);
               else router.push('/');
             },
           });
@@ -367,14 +398,15 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
     room.status !== 'closed' &&
     (parentPartyHref || (host ? loungeOpen || Boolean(room.partyZone) : !options && partyOpen)) ? (
       <RoomParty
+        returnToParty={returnToParty}
         room={room}
         host={host}
         anonymous={me.data?.anonymous ?? true}
         zones={zones ?? []}
         options={options}
         disabled={offline || query.isError || mutation.isPending || room.startsIn !== null}
-        configure={(zone, locked) =>
-          mutation.mutateAsync(() => api.configureParty(id, zone, locked))
+        configure={(zone, locked, policy) =>
+          mutation.mutateAsync(() => api.configureParty(id, zone, locked, policy))
         }
       />
     ) : null;
@@ -633,7 +665,8 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
               mutation.mutate(() => api.leave(id), {
                 onSuccess: async () => {
                   await forgetRoomMembership(cache, id);
-                  if (parentPartyHref) router.replace(parentPartyHref);
+                  if (parentPartyHref && insideParty) insideParty.back();
+                  else if (parentPartyHref) router.replace(parentPartyHref);
                   else router.push('/');
                 },
               });
@@ -750,8 +783,11 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
     >
       <header className="room-header">
         <Link
-          href={parentPartyHref ?? gamePath(room.gameId)}
-          aria-label={parentPartyHref ? 'Back to party' : `Back to ${game.name}`}
+          href={
+            insideParty ? partyPath(insideParty.id) : (parentPartyHref ?? gamePath(room.gameId))
+          }
+          onNavigate={returnToParty}
+          aria-label={insideParty || parentPartyHref ? 'Back to party' : `Back to ${game.name}`}
           className="room-brand"
         >
           <ArrowLeft size={17} />
@@ -973,6 +1009,7 @@ export function RoomScreen({ id, tutorialMatchId }: { id: string; tutorialMatchI
         }}
         bigScreen={solo || parentPartyHref ? undefined : screenPath(room)}
         lounge={loungeOpen && !solo && !parentPartyHref ? LOUNGE_PATH : undefined}
+        returnToParty={returnToParty}
         party={
           !solo && room.status === 'playing'
             ? (parentPartyHref ?? (partyOpen ? partyPath(room.id) : undefined))

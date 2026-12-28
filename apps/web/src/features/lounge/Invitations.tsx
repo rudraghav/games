@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { partyPath } from '@/shared/lounge-path';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Invitation, Me } from '@games/api-client';
@@ -79,8 +80,14 @@ export function InvitationList({
                           {invitation.fromName} invited you to {invitation.roomName}
                         </strong>
                         <span>
-                          {game?.name ?? 'A game'} · {invitation.players} of {invitation.capacity}{' '}
-                          players
+                          {invitation.partyHangout ? (
+                            'House party'
+                          ) : (
+                            <>
+                              {game?.name ?? 'A game'} · {invitation.players} of{' '}
+                              {invitation.capacity} players
+                            </>
+                          )}
                         </span>
                       </p>
                     </Ticket>
@@ -127,7 +134,9 @@ export function Invitations({ invitations }: { invitations: readonly Invitation[
       cache.setQueryData(keys.room(room.id), room);
       // The seat is taken; a failed identity read must not offer Join again.
       await refreshPlayer(cache, () => api.me()).catch(() => undefined);
-      router.push(roomPath(room));
+      router.push(
+        room.partyZone && !room.adultConfirmationRequired ? partyPath(room.id) : roomPath(room),
+      );
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Please try again.');
       // The room may have filled or closed; show what is still on offer.

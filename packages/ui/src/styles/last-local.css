@@ -4210,8 +4210,46 @@
   color: #c7d2d6;
 }
 .ll .ll-pause-meta [data-action='retry-3d'] {
-  min-height: 42px;
+  min-height: 44px;
   padding: 6px 12px;
   font-size: 14px;
   color: var(--gold);
+}
+
+
+/* Keep another run one tap away when a long results card scrolls. */
+@media (max-height: 760px) {
+  .ll .ll-panel:has(.ll-replay) {
+    scroll-padding-bottom: 130px;
+  }
+  .ll .ll-replay {
+    position: sticky;
+    bottom: 0;
+    padding-top: 8px;
+    background: var(--felt);
+    box-shadow: 0 -8px 12px var(--felt);
+  }
+  .ll .ll-replay button.ll-start {
+    min-height: 48px;
+    margin-top: 0;
+  }
+}
+@media (max-height: 520px) and (min-width: 460px) {
+  .ll .ll-panel:has(.ll-replay) {
+    scroll-padding-bottom: 64px;
+  }
+  .ll .ll-replay {
+    display: grid;
+    grid-template-columns: minmax(145px, 1fr) minmax(185px, 1fr);
+    align-items: center;
+    gap: 16px;
+    border-top: 1px solid var(--rule);
+  }
+  .ll .ll-replay .ll-row {
+    margin: 0;
+  }
+  .ll .ll-replay button.ll-start {
+    font-size: 16px;
+    height: 48px;
+  }
 }

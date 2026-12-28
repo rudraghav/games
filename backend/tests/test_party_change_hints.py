@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 from room_helpers import player, user_of
+from sqlalchemy import event
 from test_party_voice import connect, leave
 from test_party_voice import party as party
 from test_party_voice import provider as provider
@@ -15,6 +16,8 @@ from test_private_party import house as house
 
 from app.models import PartyPresence
 from app.rooms.repository import Repository
+from app.rooms.schemas import PartyGuest
+from app.rooms.service import motion_targets
 from app.settings import settings
 
 
@@ -60,6 +63,31 @@ def test_only_arrivals_new_poses_and_explicit_cues_wake_other_visitors(client, f
         body.pop("cue", None)
     assert people(pulse(client, path, host, **body))[user_of(host)]["cue"] == "wave"
     assert not hints
+
+
+def test_pulse_sql_skips_admission_secrets_private_handles_and_game_state(client, floor, database):
+    host, guest, _, path = floor
+    assert pulse(client, path, guest).status_code == 200
+    statements = []
+
+    def read_sql(_conn, _cursor, statement, _parameters, _context, _many):
+        # Only inspect SQL identifiers. No guest values, tokens or hands.
+        statements.append(statement.lower())
+
+    with database() as session:
+        engine = session.get_bind()
+    event.listen(engine, "before_cursor_execute", read_sql)
+    try:
+        response = pulse(client, path, host)
+    finally:
+        event.remove(engine, "before_cursor_execute", read_sql)
+    assert user_of(guest) in people(response)
+    assert response.json()["tables"]
+    sql = " ".join(statements)
+    assert "party_presence" in sql and "rooms" in sql
+    for private in ("invite_hash", "invite_ciphertext", "rooms.code", "party_requests",
+                    "profiles.username", "matches.state"):
+        assert private not in sql
 
 
 def test_wrong_zone_block_both_directions_removal_and_access_revocation(
@@ -112,7 +140,7 @@ def test_expiry_reentry_and_stale_voice_tabs(client, database, floor, hints):
     assert not hints
 
 
-def test_six_visible_visitors_receive_motion_seven_fall_back_to_polls(client, house, hints):
+def test_seven_visitors_share_bounded_motion_hints_and_keep_full_interactions(client, house, hints):
     host, room, path = house
     assert configure(client, path, host).status_code == 200
     assert pulse(client, path, host).status_code == 200
@@ -133,7 +161,11 @@ def test_six_visible_visitors_receive_motion_seven_fall_back_to_polls(client, ho
     for i, visitor in enumerate([host, *guests]):
         assert pulse(client, path, visitor, x=7 + i).status_code == 200
     assert people(pulse(client, path, guests[0], x=8))[user_of(host)]["x"] == 7
-    assert not hints
+    assert len(hints) == 7
+    assert all(len(targets) == 4 and actor not in targets for _, _, actor, targets in hints)
+    # Guest 0 is now one unit from the host and five from all others.
+    assert user_of(host) in hints[1][-1]
+    hints.clear()
     for change in ({"cue": "wave"}, {"held": "chai"}, {"dance": "spin"}, {"dance": None}):
         assert pulse(client, path, host, x=8, **change).status_code == 200
         assert hints == [(room["id"], "garden", user_of(host), set(map(user_of, guests)))]
@@ -143,6 +175,32 @@ def test_six_visible_visitors_receive_motion_seven_fall_back_to_polls(client, ho
     ).status_code == 200
     assert pulse(client, path, host, x=9).status_code == 200
     assert hints == [(room["id"], "garden", user_of(host), set(map(user_of, guests[:5])))]
+
+
+def test_motion_delivery_cost_for_every_room_size_and_equal_distance_ties():
+    for count in range(2, 31):
+        guests = [
+            PartyGuest(
+                id=str(i), name="Guest", avatar=1, held=None, cue=None,
+                cue_id=None, x=0, z=0,
+            ) for i in range(count)
+        ]
+        for second in (0, 1, 1723310079):
+            deliveries = []
+            for sender in guests:
+                others = [g for g in guests if g.id != sender.id]
+                selected = motion_targets(sender, others, second)
+                targets = {guest.id for guest in selected}
+                assert 1 <= len(targets) == len(selected) <= 5
+                assert sender.id not in targets
+                deliveries.extend(targets)
+            assert len(deliveries) <= 30
+            assert set(deliveries) == {guest.id for guest in guests}
+    # In a packed room the sole hint goes to the closest eligible observer,
+    # even if all other listeners have lower IDs.
+    guests[0].x = 10
+    guests[-1].x = 9
+    assert motion_targets(guests[0], guests[1:], 0) == [guests[-1]]
 
 
 def test_late_voice_pulse_uses_newer_position_preserves_lease_and_allows_leave(

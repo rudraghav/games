@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Wordmark } from '@games/ui';
 import { passiveApi } from '@/lib/session';
+import { partyPath } from '@/shared/lounge-path';
 import { roomPath } from '@/shared/game-paths';
 import { roomInvite } from '@/shared/room-invite';
 
@@ -27,7 +28,8 @@ const Join = dynamic(() => import('./Join').then((module) => module.Join), {
 });
 
 /** Where a member's short link leads: their table, or the old room address as a fallback. */
-export function shortLinkDestination(room: { id: string; gameId: string }) {
+export function shortLinkDestination(room: { id: string; gameId: string; partyHangout?: boolean }) {
+  if (room.partyHangout) return partyPath(room.id);
   try {
     return roomPath(room);
   } catch {

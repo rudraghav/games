@@ -16,6 +16,7 @@ from app.rooms.schemas import (
     CHEERS_SHOWN,
     BotLevel,
     CheerView,
+    DoorGuest,
     MemberView,
     MessageView,
     PendingInviteView,
@@ -161,12 +162,19 @@ def room_view(repo: Repository, room: Room, user_id: str, cipher: Fernet) -> Roo
         invite_token=cipher.decrypt(room.invite_ciphertext.encode()).decode()
         if room.owner_id == user_id and not room.parent_party_id
         else None,
-        # Only members receive a room view, so only they see who has been asked.
+        # A restricted guest list and pending requests are private to the host.
         pending_invites=[
             PendingInviteView(username=p.username, name=p.name, avatar=p.avatar)
             for _, p in repo.room_invites(room.id)
             if p.username
-        ][:20],
+        ][:20] if room.party_access == "link" or room.owner_id == user_id and still_here else [],
+        party_requests=[
+            DoorGuest(id=p.id, name=p.name, avatar=p.avatar)
+            for p in repo.requested_guests(room, now)
+        ] if room.owner_id == user_id and still_here and room.party_access == "approval" else [],
+        party_limit=room.party_limit if still_here and room.party_zone else None,
+        party_access=room.party_access if still_here and room.party_zone else None,
+        party_hangout=room.party_hangout and still_here,
         bot_pending=pending_bot,
         bot_due_at=match.bot_due_at if match and pending_bot else None,
         last_action=PublicActionView.model_validate(cue) if cue else None,

@@ -1,9 +1,11 @@
 'use client';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, type Action, type Room } from '@games/api-client';
-import { api, ensureSession, supabase } from '@/lib/session';
+import { api } from '@/lib/session';
 import { keys } from '@/shared/query-keys';
+import { roomReader } from './room-refresh';
+import { roomWrite, useRoomChanges } from '@/shared/useRoomChanges';
 import { acceptRoomSnapshot, roomAccessLost } from './room-snapshot';
 
 function subscribeToNetwork(notify: () => void) {
@@ -30,68 +32,23 @@ export function useRoom(id: string) {
     () => true,
   );
   const me = useQuery({ queryKey: keys.me, queryFn: () => api.me() });
+  const reader = useMemo(() => roomReader(id, api), [id]);
   const room = useQuery({
     queryKey: keys.room(id),
-    queryFn: () => api.room(id),
+    queryFn: () => reader.read(document.visibilityState === 'visible', performance.now()),
     structuralSharing: (current, incoming) =>
       acceptRoomSnapshot(current as Room | undefined, incoming as Room),
     // Without Realtime, a lobby checks every 2 s so a 3-2-1 start countdown is seen in time.
-    refetchInterval: (query) => (live ? 15000 : query.state.data?.status === 'playing' ? 4000 : 2000),
+    refetchInterval: (query) =>
+      reader.delay(live && !query.state.error, query.state.data?.status, performance.now()),
+    refetchOnMount: 'always',
     refetchOnWindowFocus: 'always',
     refetchOnReconnect: 'always',
     retry: (count, error) => count < 2 && (!(error instanceof ApiError) || error.status >= 500),
   });
-  useEffect(() => {
-    let cancelled = false;
-    const heartbeat = () => {
-      if (document.visibilityState !== 'visible' || cancelled) return;
-      void api
-        .heartbeat(id)
-        .then((snapshot) => {
-          if (!cancelled)
-            cache.setQueryData<Room>(keys.room(id), (current) =>
-              acceptRoomSnapshot(current, snapshot),
-            );
-        })
-        .catch(() => {
-          if (!cancelled) setLive(false);
-        });
-    };
-    heartbeat();
-    const interval = window.setInterval(heartbeat, 15000);
-    window.addEventListener('online', heartbeat);
-    document.addEventListener('visibilitychange', heartbeat);
-    const client = supabase;
-    const channel = client?.channel(`room:${id}`, { config: { private: true } });
-    if (channel && client)
-      void ensureSession()
-        .then(async () => {
-          if (cancelled) return;
-          const token = (await client.auth.getSession()).data.session?.access_token;
-          await client.realtime.setAuth(token);
-          channel
-            .on('broadcast', { event: 'state_changed' }, () => {
-              void cache.invalidateQueries({ queryKey: keys.room(id) });
-            })
-            .subscribe((status) => {
-              if (!cancelled) {
-                setLive(status === 'SUBSCRIBED');
-                if (status === 'SUBSCRIBED') heartbeat();
-              }
-            });
-        })
-        .catch(() => {
-          if (!cancelled) setLive(false);
-        });
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-      window.removeEventListener('online', heartbeat);
-      document.removeEventListener('visibilitychange', heartbeat);
-      if (channel && client) void client.removeChannel(channel);
-    };
-  }, [cache, id]);
+  useRoomChanges(id, { view: 'room', setLive });
   const mutation = useMutation({
+    mutationKey: roomWrite(id),
     mutationFn: (operation: () => Promise<Room>) => operation(),
     onSuccess: (snapshot) => {
       cache.setQueryData<Room>(keys.room(id), (current) => acceptRoomSnapshot(current, snapshot));
@@ -110,6 +67,7 @@ export function useRoom(id: string) {
     reset: retryBots,
     variables: driven,
   } = useMutation({
+    mutationKey: roomWrite(id),
     mutationFn: ({ matchId, version }: { matchId: string; version: number }) =>
       api.driveBots(id, matchId, version),
     onSuccess: (snapshot) =>

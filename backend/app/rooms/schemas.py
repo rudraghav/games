@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from app.core.contracts import Action, CardView, GameView
 from app.games.tarot.reading import Reading
 from app.games.tarot.style import ReadingStyle
-from app.rooms.party_types import PartyCue, PartyDance, PartyHeld, PartyZone
+from app.rooms.party_types import PartyAccess, PartyCue, PartyDance, PartyHeld, PartyZone
 
 
 class Request(BaseModel):
@@ -70,15 +70,40 @@ class BotSeat(Request):
         return None if value is None else readable_name(value)
 
 
+def _no_default(schema: dict[str, Any]) -> None:
+    """A field omitted from responses when false has no default for clients to assume."""
+    schema.pop("default", None)
+
+
 class CreateRoom(ProfileInput):
     party_zone: PartyZone | None = None
-    game_id: str
+    party_limit: int = Field(
+        default=ROOM_MEMBERS, ge=2, le=ROOM_MEMBERS, strict=True, json_schema_extra=_no_default,
+    )
+    party_access: PartyAccess = Field(default="link", json_schema_extra=_no_default)
+    party_hangout: bool = Field(default=False, strict=True, json_schema_extra=_no_default)
+    # A game-free room reserves a registry key, never a match or a seat.
+    game_id: str = Field(default="uno", json_schema_extra=_no_default)
     room_name: str = Field(default="Game night", min_length=1, max_length=60)
     capacity: int = Field(default=4, ge=1, le=ROOM_SEATS)
     settings: dict[str, bool] = Field(default_factory=dict)
     bots: int = Field(default=0, ge=0, le=ROOM_BOTS)
     # When given, these seats replace the plain `bots` count.
     bot_seats: list[BotSeat] | None = Field(default=None, max_length=ROOM_BOTS)
+
+    @model_validator(mode="after")
+    def check_door(self) -> "CreateRoom":
+        if not self.party_hangout and "game_id" not in self.model_fields_set:
+            raise ValueError("Choose a game for this room.")
+        if not self.party_zone and (
+            self.party_limit != ROOM_MEMBERS or self.party_access != "link" or self.party_hangout
+        ):
+            raise ValueError("Choose a destination for your party.")
+        if self.party_hangout and (
+            self.game_id != "uno" or self.settings or self.bots or self.bot_seats
+        ):
+            raise ValueError("Choose your first game before setting rules or adding bots.")
+        return self
 
 
 class QuickPlay(Request):
@@ -101,6 +126,13 @@ class PartySettings(Request):
 
     zone: PartyZone | None
     locked: bool = Field(strict=True)
+    party_limit: int | None = Field(default=None, ge=2, le=ROOM_MEMBERS, strict=True)
+    party_access: PartyAccess | None = None
+
+
+class PartyEntryReview(Request):
+    user_id: UUID
+    approve: bool = Field(strict=True)
 
 
 class PartyTableVisit(Request):
@@ -108,12 +140,14 @@ class PartyTableVisit(Request):
 
 
 class PartyTableOpen(PartyTableVisit):
-    slot: int = Field(ge=1, le=3, strict=True)
+    slot: int = Field(ge=0, le=3, strict=True)
     game_id: str = Field(pattern=r"^[a-z][a-z0-9-]{0,31}$")
     capacity: int = Field(ge=2, le=ROOM_SEATS, strict=True)
 
 
 class PartyPulse(Request):
+    # The last complete, member-specific directory this tab received.
+    tables_revision: int | None = Field(default=None, ge=0, strict=True)
     zone: PartyZone
     x: float = Field(ge=-18, le=18, allow_inf_nan=False, strict=True)
     z: float = Field(ge=-12, le=12, allow_inf_nan=False, strict=True)
@@ -293,7 +327,18 @@ class PartyTableView(BaseModel):
     can_close: bool
 
 
-class PartyView(BaseModel):
+class PartyOrigin(BaseModel):
+    """A room backing a social gathering has no active main game yet."""
+
+    party_hangout: bool = Field(
+        default=False, exclude_if=lambda value: not value, json_schema_extra=_no_default,
+    )
+
+
+class PartyView(PartyOrigin):
+    tables_omitted: bool = Field(
+        default=False, exclude_if=lambda value: not value, json_schema_extra=_no_default,
+    )
     circle: PartyCircleView | None = None
     beat_ms: int | None = Field(default=None, ge=0, lt=8000)
     tables: list[PartyTableView] = Field(default_factory=list, max_length=4)
@@ -403,7 +448,7 @@ class PendingInviteView(BaseModel):
     avatar: int
 
 
-class InvitationView(BaseModel):
+class InvitationView(PartyOrigin):
     """An invitation waiting for the signed-in player."""
 
     room_id: str
@@ -454,7 +499,7 @@ class InviteCard(BaseModel):
     playing: bool
 
 
-class RoomLookup(BaseModel):
+class RoomLookup(PartyOrigin):
     """Where a room code or invite leads for a player who is already in that room."""
 
     id: str
@@ -515,12 +560,13 @@ class RoomBanList(BaseModel):
     bans: list[RoomBanView]
 
 
-def _no_default(schema: dict[str, Any]) -> None:
-    """A field omitted from responses when false has no default for clients to assume."""
-    schema.pop("default", None)
+class DoorGuest(BaseModel):
+    id: str
+    name: str
+    avatar: int
 
 
-class RoomView(BaseModel):
+class RoomView(PartyOrigin):
     id: str
     name: str
     code: str
@@ -562,6 +608,17 @@ class RoomView(BaseModel):
     # Only room members learn about the private party. Never included on ScreenView.
     party_zone: PartyZone | None = Field(
         default=None, exclude_if=lambda value: value is None, json_schema_extra=_no_default,
+    )
+    party_limit: int | None = Field(
+        default=None, ge=2, le=ROOM_MEMBERS, exclude_if=lambda value: value is None,
+        json_schema_extra=_no_default,
+    )
+    party_access: PartyAccess | None = Field(
+        default=None, exclude_if=lambda value: value is None, json_schema_extra=_no_default,
+    )
+    party_requests: list[DoorGuest] = Field(
+        default_factory=list, max_length=20, exclude_if=lambda value: not value,
+        json_schema_extra=_no_default,
     )
     party_locked: bool = Field(
         default=False, exclude_if=lambda value: not value, json_schema_extra=_no_default,
@@ -640,7 +697,7 @@ class ScreenView(BaseModel):
     )
 
 
-class RoomSummary(BaseModel):
+class RoomSummary(PartyOrigin):
     id: str
     name: str
     game_id: str

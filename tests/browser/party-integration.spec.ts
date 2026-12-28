@@ -26,11 +26,28 @@ async function identify(page: Page, name: string) {
   return body.id;
 }
 
-async function nextFloor(page: Page, roomId: string): Promise<Floor> {
-  const response = await page.waitForResponse(
-    (r) => r.url().endsWith('/rooms/' + roomId + '/party/pulse') && r.status() === 200,
-  );
-  return response.json();
+// The floor may reuse table counts for four seconds. Verify privacy on the
+// first pulse and every subsequent one, then check seats on the first full directory.
+async function nextDirectory(
+  page: Page,
+  roomId: string,
+  checkPulse: (floor: Floor) => void,
+): Promise<Floor> {
+  const deadline = Date.now() + 12_000;
+  for (;;) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw new Error('The party did not refresh its table directory.');
+    const response = await page.waitForResponse(
+      (r) => r.url().endsWith('/rooms/' + roomId + '/party/pulse') && r.status() === 200,
+      { timeout: remaining },
+    );
+    const floor: Floor = await response.json();
+    checkPulse(floor);
+    const sent = response.request().postDataJSON() as components['schemas']['PartyPulse'];
+    expect(Boolean(floor.tables_omitted)).toBe(sent.tables_revision === floor.revision);
+    if (!floor.tables_omitted) return floor;
+    expect(floor.tables).toEqual([]);
+  }
 }
 
 async function returnToParty(page: Page, party: string) {
@@ -138,11 +155,12 @@ test('three friends move their party, keeping side seats and clearing the old co
       await send(nila, ravi, 'After the next dance.');
       // Inspect the actual third browser's next response, without sending a
       // synthetic position or assuming a hidden panel means a private reply.
-      const outside = await nextFloor(host, id);
-      expect(outside.people).toHaveLength(3);
-      expect(outside.circle?.notes).toEqual([]);
-      expect(outside.circle?.member_ids).toEqual([]);
-      expect(outside.circle?.offer).toBeNull();
+      const outside = await nextDirectory(host, id, (pulse) => {
+        expect(pulse.people).toHaveLength(3);
+        expect(pulse.circle?.notes).toEqual([]);
+        expect(pulse.circle?.member_ids).toEqual([]);
+        expect(pulse.circle?.offer).toBeNull();
+      });
       expect(outside.tables?.find((table) => table.id === sideId)).toMatchObject({
         joined: false,
         my_seat: false,
@@ -162,10 +180,11 @@ test('three friends move their party, keeping side seats and clearing the old co
           ).toBeVisible();
           await expect(circle(page)).toBeEnabled();
           await expect(page.getByRole('dialog', { name: 'Conversation circle' })).toHaveCount(0);
-          const floor = await nextFloor(page, id);
-          expect(floor.zone).toBe('stars');
-          expect(floor.circle?.id).toBeNull();
-          expect(floor.circle?.notes).toEqual([]);
+          const floor = await nextDirectory(page, id, (pulse) => {
+            expect(pulse.zone).toBe('stars');
+            expect(pulse.circle?.id).toBeNull();
+            expect(pulse.circle?.notes).toEqual([]);
+          });
           const current = floor.tables?.filter((table) => table.joined);
           expect(current).toHaveLength(1);
           expect(current?.[0].my_seat).toBe(true);

@@ -96,7 +96,9 @@ export function InvitePanel({
     return (
       <p className="small muted" role="status">
         The door is locked. Existing guests can return.{' '}
-        {host ? 'Unlock it in Party settings to invite friends.' : 'Only the host can admit new guests.'}
+        {host
+          ? 'Unlock it in Party settings to invite friends.'
+          : 'Only the host can admit new guests.'}
       </p>
     );
   }
@@ -107,61 +109,72 @@ export function InvitePanel({
       aria-label="Invite friends"
       data-open-seats={openSeats > 0 || undefined}
     >
-      {/* The code is the stub: large, grouped and the first thing to read aloud. */}
-      <Ticket
-        className="invite-hub-share invite-ticket"
-        variant={openSeats > 0 ? 'default' : 'muted'}
-        stubSide="start"
-        stubClassName="invite-hub-code"
-        stub={
-          <>
-            <span className="eyebrow">Room code</span>
-            <strong className="room-code">{groupRoomCode(room.code)}</strong>
-          </>
-        }
-      >
-        <div className="invite-hub-heading">
-          {showHeading ? <h3>Invite friends</h3> : null}
-          {openSeats > 0 ? (
-            <span className="small muted">
-              {openSeats} open {openSeats === 1 ? 'seat' : 'seats'}
+      {room.partyZone && room.partyAccess === 'named' ? (
+        <p className="small muted">Only accounts invited by the party host can join.</p>
+      ) : (
+        <>
+          {room.partyZone && room.partyAccess === 'approval' && (
+            <p className="small muted">New visitors need host approval in Party controls.</p>
+          )}
+          {/* The code is the stub: large, grouped and the first thing to read aloud. */}
+          <Ticket
+            className="invite-hub-share invite-ticket"
+            variant={openSeats > 0 ? 'default' : 'muted'}
+            stubSide="start"
+            stubClassName="invite-hub-code"
+            stub={
+              <>
+                <span className="eyebrow">Room code</span>
+                <strong className="room-code">{groupRoomCode(room.code)}</strong>
+              </>
+            }
+          >
+            <div className="invite-hub-heading">
+              {showHeading ? <h3>Invite friends</h3> : null}
+              {openSeats > 0 ? (
+                <span className="small muted">
+                  {openSeats} open {openSeats === 1 ? 'seat' : 'seats'}
+                </span>
+              ) : null}
+            </div>
+            <span className="invite-link" translate="no">
+              {(origin.replace(/^https?:\/\//, '') || '') + path}
             </span>
-          ) : null}
-        </div>
-        <span className="invite-link" translate="no">
-          {(origin.replace(/^https?:\/\//, '') || '') + path}
-        </span>
-        <div className="invite-actions invite-hub-actions">
-          {/* Quiet buttons: the lobby's one filled action is readying up or starting. */}
-          {canShare ? (
-            <Button variant="secondary" onClick={() => void share()}>
-              <Share2 size={16} aria-hidden="true" />
-              Share
-            </Button>
-          ) : null}
-          <Button variant="secondary" onClick={() => void copy('link')}>
-            {copied === 'link' ? (
-              <Check size={16} aria-hidden="true" />
-            ) : (
-              <Link2 size={16} aria-hidden="true" />
-            )}
-            {copied === 'link' ? 'Link copied' : 'Copy link'}
-          </Button>
-          <Button variant="secondary" onClick={() => void copy('code')}>
-            {copied === 'code' ? (
-              <Check size={16} aria-hidden="true" />
-            ) : (
-              <Copy size={16} aria-hidden="true" />
-            )}
-            {copied === 'code' ? 'Code copied' : 'Copy code'}
-          </Button>
-        </div>
-        <p className="small invite-status" role="status">
-          {status}
-        </p>
-      </Ticket>
+            <div className="invite-actions invite-hub-actions">
+              {/* Quiet buttons: the lobby's one filled action is readying up or starting. */}
+              {canShare ? (
+                <Button variant="secondary" onClick={() => void share()}>
+                  <Share2 size={16} aria-hidden="true" />
+                  Share
+                </Button>
+              ) : null}
+              <Button variant="secondary" onClick={() => void copy('link')}>
+                {copied === 'link' ? (
+                  <Check size={16} aria-hidden="true" />
+                ) : (
+                  <Link2 size={16} aria-hidden="true" />
+                )}
+                {copied === 'link' ? 'Link copied' : 'Copy link'}
+              </Button>
+              <Button variant="secondary" onClick={() => void copy('code')}>
+                {copied === 'code' ? (
+                  <Check size={16} aria-hidden="true" />
+                ) : (
+                  <Copy size={16} aria-hidden="true" />
+                )}
+                {copied === 'code' ? 'Code copied' : 'Copy code'}
+              </Button>
+            </div>
+            <p className="small invite-status" role="status">
+              {status}
+            </p>
+          </Ticket>
+        </>
+      )}
       <div className="invite-hub-friends">
-        <InviteByUsername room={room} host={host} ownUsername={username} />
+        {(host || !room.partyZone || !room.partyAccess || room.partyAccess === 'link') && (
+          <InviteByUsername room={room} host={host} ownUsername={username} />
+        )}
         {!me.data?.profile ? null : choosing ? (
           <UsernameField username={username} />
         ) : username ? (

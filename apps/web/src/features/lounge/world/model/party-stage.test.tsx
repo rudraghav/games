@@ -166,6 +166,33 @@ describe('private party map', () => {
     },
   );
 
+  it.each(destinations)('opens the selected rug before any game starts in %s', (id) => {
+    const world = new LoungeWorld(layoutFor(id));
+    world.setProfile(me);
+    const callbacks = { ...actions(), tables: [] };
+    for (const { slot, spot } of partySigns([])) {
+      partyPick(world, { kind: 'table', spot }, true, callbacks);
+      expect(callbacks.onTable).toHaveBeenLastCalledWith(slot);
+    }
+    expect(callbacks.onTable).toHaveBeenCalledTimes(4);
+  });
+
+  it('parks the avatar during a table game and clears held input before returning', () => {
+    const world = new LoungeWorld(layoutFor('frat'));
+    world.setProfile(me);
+    expect(approachPartyTable(world, 2, false)).toBe(true);
+    expect(world.path.length).toBeGreaterThan(0);
+    world.keys.add('up');
+    world.joystick = { x: 1, z: 0 };
+    const position = { ...world.position };
+    world.park();
+    world.tick(40, 0.04, false);
+    expect(world.keys.size).toBe(0);
+    expect(world.joystick).toEqual({ x: 0, z: 0 });
+    expect(world.path).toEqual([]);
+    expect(world.position).toEqual(position);
+  });
+
   it('keeps private map labels, game cloths and seat counts independent of join rights and table order', () => {
     const world = new LoungeWorld(layoutFor('garden'));
     world.setProfile(me);
@@ -191,7 +218,13 @@ describe('private party map', () => {
     const closed = partySigns([primary]);
     expect(closed[2].spot).toBe(signs[2].spot);
     expect(closed[2].activity).toBeNull();
-    expect(partySigns([])).toEqual([]);
+    expect(partySigns(undefined)).toEqual([]);
+    expect(partySigns([]).map((s) => s.label)).toEqual([
+      'Table 1 · Empty',
+      'Table 2 · Empty',
+      'Table 3 · Empty',
+      'Table 4 · Empty',
+    ]);
   });
 
   it('draws authorized guests only and drops stale taps as soon as they leave', () => {

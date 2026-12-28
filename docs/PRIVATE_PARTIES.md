@@ -1,11 +1,10 @@
 # The first ten minutes of a house party
 
-**Product direction · 12 December 2026 · Local implementation and next experiments**
+**28 December 2026 · Hosting and entry**
 
-A good first session starts when a friend meets you somewhere, gives you
-something to do together, and stays with you after the game. The initial
-product decision is to make the friends room the party's home. Its membership
-survives a walk, a table visit, a rematch and a change of scenery.
+A group can meet before deciding what to play. Members keep their place
+through a walk, a game, a rematch or a change of venue. The private floor
+and its game tables share one guest list.
 
 ## Loading and verification
 
@@ -18,24 +17,35 @@ check the existing first-load and lounge asset budgets.
 
 ## What to try
 
-1. In a public space, choose **Spaces** and **Host a house party**. Pick the
-   first multiplayer game. Alternatively, open a private friends lobby and
-   select a destination there. A linked account with lounge access hosts.
-2. Open **Party controls** and copy the invitation for a friend. The browser's
-   party URL alone cannot admit them. In the game lobby the existing room
-   code, invitations and people tools still work. Guests need lounge access.
+1. Choose **Host a party** at home or **Spaces → Host a house party** from
+   a public venue. A linked account with lounge access can host. Pick one
+   of the seven spaces, name the party, set **Who can join** and choose a
+   **People limit** from 2 to 30. Leave **First game** at **Just hang out**
+   or choose a game. An unlisted friends lobby can also host a party.
+2. Open **Party controls**. Share the invitation or QR code, or have a
+   friend use **Join by code** at home. In username mode, invite their
+   account directly. In approval mode, a visitor chooses **Ask to join**
+   and you choose **Admit** or **Decline**. An admitted guest selects
+   **Check approval** to enter. Each request expires after ten minutes.
+   An approval is valid once for ten minutes and reserves no space.
+   Guests need lounge access. The map address only works for members.
 3. Walk apart, wave, then **Gather everyone**. Your friend can select
-   **Walk to host** or dismiss it. Tap the pond to approach and feed the koi.
+   **Walk to host** or dismiss it. In the garden, tap the pond to feed the koi.
    The list view offers the same social actions without a graphics requirement.
    Try [Dance](PARTY_DANCE.md) to match a friend and hear the beat nearby.
    Open [Circle](PARTY_CIRCLES.md) to invite a friend into a conversation
    while you walk. A change of group clears old notes and disconnects voice.
-4. Lock the door and choose **Go to game**. Ready up and play using the normal
-   game rules. **Go to party** takes a member back even while the door is locked.
-   During play, game turns and clocks continue. Use [Tables](PARTY_TABLES.md) to play up to four games together. People in the game are still members, even when absent from the map.
-5. Move everyone to the observatory or open the terrace for a new game.
-   A destination change keeps the game, invitation and members. Guests who
-   lack access to a destination can still return to their game.
+4. Open [Tables](PARTY_TABLES.md). The host can start the first game on
+   Table 1. Members can open the three side tables even if Table 1 is empty.
+   Try **Party controls → Play inside the party**, then **Go to game**.
+   Your avatar stays put and any existing voice session stays connected.
+   Hold the mic to speak to nearby guests or your circle. **Back to floor**
+   returns you to the party. A separate game page offers **Go to party**.
+   Your seat survives either route and game clocks keep running.
+5. Move the group to Dune Palace to visit the stages and tea cart, then
+   try a local game at Frat House. Moving keeps the games, invitations and
+   members. Guests need access to each destination to follow the group.
+   A lock prevents new arrivals while allowing members back in.
 
 ## What private means
 
@@ -43,10 +53,15 @@ check the existing first-load and lounge asset budgets.
 | --- | --- |
 | Copy space link in the public directory | Opens a public destination. Capacity can split groups. |
 | Copy invitation in a private party | Uses the current room invitation. Anyone who obtains it may try to join, subject to the door and normal access checks. |
+| Anyone with the link | Any eligible person with the current link or code can join, including someone who receives a forwarded copy. |
+| Invited usernames only | The visitor must sign in with the invited account. |
+| Ask to join | The visitor needs an account invitation or a current host approval for their identity. |
+| People limit | Counts the host, spectators and main-table bots. The host cannot lower it below current membership. Each game has a separate seat count. |
+| Change entry rules | Clears pending invitations, requests and approvals. Switching back to link entry also replaces the link and code. |
 | Lock door | Pauses new admissions. Members can come back. Unlocking restores current invitations. |
 | Replace invite | Rotates the link and room code. Current members stay. |
-| Remove or ban | Managed through the room's people tools. Removal ends current access. A ban also refuses re-entry while active. |
-| End party | Waits for side games to finish, closes extra tables, clears positions and unlocks admission. The unlisted game room stays. |
+| Remove or ban | Available in Party controls and the room’s people tools. Removal ends current access. A ban also refuses re-entry while active. |
+| End party | Finish active side games first. The party closes along with its side tables. An existing main game remains unlisted. With Table 1 still empty, the whole gathering closes. |
 
 Position sharing uses a server check on each update. The display drops inactive
 guests after ten seconds. The next update in that room clears expired rows.
@@ -63,10 +78,14 @@ step, a stop, a reaction and a changed drink can bring the next update
 forward within the same budget. The server still stores the latest private
 pose. A backend round trip remains part of remote delivery.
 
-Apply migration `a92f6d3b7ce1` before deploying the backend. Games production
-applied it on 21 December 2026. A server-accepted
-change can send a private, empty `party_changed` notification to eligible
-guests. With more than six visible visitors only arrivals and interactions
+Hosts waiting for requests and seated players waiting on a main-game turn
+use the private room change signal to refresh the guest list or turn
+indicator. When the main table is open it owns that subscription. Other
+guests follow the revision sent with the next floor update. Each read
+rechecks membership.
+
+An accepted change can send a private, empty `party_changed` notification
+to eligible guests. With more than six visible visitors only arrivals and interactions
 trigger it. Movement then relies on polling. Each notification can only ask
 for a fresh authorized response. No game or voice decision uses notification
 contents. Two disposable guests verified hosted notification delivery,
@@ -111,9 +130,14 @@ coordinate histories. This small pilot tests usability, not retention lift.
 
 ## Engineering checklist
 
-Review and apply Alembic revisions `89b6d8abae21`, `c83adf7015bf`, `d4bc157f409e` and `68d72a83c610` on a disposable PostgreSQL
-database before a deployment. Test simultaneous joins during locking, direct
-client grants and upgrade from `63889283cab3`. End all active parties before
-a downgrade. Run the full verification groups, including the standard bundle
-budget and `tests/browser/private-party.spec.ts`, then walk the route on an
-actual phone. Current evidence is in the checkout's verification notes.
+For public discovery on a fresh visit, build the web app with `LOUNGE_ACCESS=everyone`
+only when the API admits everyone. A restricted build leaves discovery to the
+authenticated directory. The API enforces access in both cases.
+
+Apply Alembic revision `b6f841cd209e` after `a92f6d3b7ce1` before serving
+the new API. Verify the upgrade on disposable PostgreSQL. Check concurrent
+joins at the limit, a locked door, expired approvals and rejection of old
+codes after a switch to link entry. End active parties before a downgrade.
+Run `tests/browser/private-party.spec.ts` and `tests/browser/party-social.spec.ts`
+against an isolated development instance. Confirm invitation flows on a real
+phone and verify that opening the game without voice never requests the mic.

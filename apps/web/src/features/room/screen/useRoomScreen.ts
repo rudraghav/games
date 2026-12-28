@@ -1,9 +1,10 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { ApiError, type Room } from '@games/api-client';
-import { api, ensureSession, supabase } from '@/lib/session';
+import { api } from '@/lib/session';
 import { keys } from '@/shared/query-keys';
+import { useRoomChanges } from '@/shared/useRoomChanges';
 import { acceptRoomSnapshot } from '../room-snapshot';
 
 /**
@@ -13,7 +14,6 @@ import { acceptRoomSnapshot } from '../room-snapshot';
  * TV does not keep anyone "connected", and it never drives bots.
  */
 export function useRoomScreen(id: string) {
-  const cache = useQueryClient();
   const [live, setLive] = useState(false);
   const me = useQuery({ queryKey: keys.me, queryFn: () => api.me() });
   const screen = useQuery({
@@ -23,35 +23,11 @@ export function useRoomScreen(id: string) {
       acceptRoomSnapshot(current as Room | undefined, incoming as Room),
     // A quiz's answered count must move within a few seconds without realtime.
     refetchInterval: live ? 15000 : 3000,
+    refetchOnMount: 'always',
     refetchOnWindowFocus: 'always',
     refetchOnReconnect: 'always',
     retry: (count, error) => count < 2 && (!(error instanceof ApiError) || error.status >= 500),
   });
-  useEffect(() => {
-    let cancelled = false;
-    const client = supabase;
-    const channel = client?.channel(`room:${id}`, { config: { private: true } });
-    if (channel && client)
-      void ensureSession()
-        .then(async () => {
-          if (cancelled) return;
-          const token = (await client.auth.getSession()).data.session?.access_token;
-          await client.realtime.setAuth(token);
-          channel
-            .on('broadcast', { event: 'state_changed' }, () => {
-              void cache.invalidateQueries({ queryKey: keys.screen(id) });
-            })
-            .subscribe((status) => {
-              if (!cancelled) setLive(status === 'SUBSCRIBED');
-            });
-        })
-        .catch(() => {
-          if (!cancelled) setLive(false);
-        });
-    return () => {
-      cancelled = true;
-      if (channel && client) void client.removeChannel(channel);
-    };
-  }, [cache, id]);
+  useRoomChanges(id, { view: 'screen', setLive });
   return { screen, me, live };
 }

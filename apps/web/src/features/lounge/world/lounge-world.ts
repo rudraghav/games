@@ -188,6 +188,17 @@ export class LoungeWorld {
     this.keys.clear();
   }
 
+  /** Park the avatar when the player switches to a game in the party. */
+  park() {
+    this.releaseKeys();
+    this.joystick = { x: 0, z: 0 };
+    this.path = [];
+    this.pathGoal = null;
+    this.pathAnchor = null;
+    this.pathDoneAt = null;
+    this.motion = { ...still(), heading: this.motion.heading };
+  }
+
   setRooms(rooms: ListedRoom[]) {
     this.rooms = rooms;
     this.version += 1;

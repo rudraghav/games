@@ -462,7 +462,8 @@ test('a guest claims a username, is found by search, and answers invitations fro
     `Invitation to ${friendName} cancelled.`,
   );
   await expect(cancel).toHaveCount(0);
-  await friend.reload();
+  // Wait for the invitation UI below without waiting on unrelated catalogue artwork.
+  await friend.reload({ waitUntil: 'domcontentloaded' });
   await expect(friend.getByRole('heading', { name: 'Choose a game', exact: true })).toBeVisible();
   await expect
     .poll(
@@ -476,7 +477,7 @@ test('a guest claims a username, is found by search, and answers invitations fro
   answered = sent('POST');
   await invite.click();
   expect((await answered).status()).toBe(200);
-  await friend.reload();
+  await friend.reload({ waitUntil: 'domcontentloaded' });
   const decline = invitations.getByRole('button', {
     name: 'Decline invitation to Username invite table',
     exact: true,
@@ -500,7 +501,7 @@ test('a guest claims a username, is found by search, and answers invitations fro
   answered = sent('POST');
   await invite.click();
   expect((await answered).status()).toBe(200);
-  await friend.reload();
+  await friend.reload({ waitUntil: 'domcontentloaded' });
   const accepting = friend.waitForResponse(
     (response) =>
       response.url().endsWith(`/invitations/${roomId}/accept`) &&

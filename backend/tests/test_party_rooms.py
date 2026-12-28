@@ -5,13 +5,14 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from room_helpers import player, require_isolated, seated_room
+from room_helpers import linked_player, player, require_isolated, seated_room
 from sqlalchemy import select
 
 from app.db import sessions
 from app.main import app
 from app.models import Match, Receipt
 from app.rooms.schemas import PublicMoveView
+from app.settings import settings
 
 
 @pytest.fixture
@@ -110,3 +111,31 @@ def test_simultaneous_private_choices_retries_and_lifespan_restart(client, game_
             assert public.label in {"Locked a choice", "Locked a prediction"}
             assert public.targets == [] and public.cards == []
             assert public.amount is None and public.destination is None and public.count is None
+
+
+def test_two_concurrent_guests_cannot_take_the_last_party_space(client, monkeypatch):
+    # The private door serializes admission on the parent even when one visitor
+    # uses the host link and the other uses the code. Requires real row locks.
+    monkeypatch.setattr(settings(), "lounge_access", "everyone")
+    host, first, second = linked_player(client), player(client), player(client)
+    response = client.post("/v1/rooms", headers=host, json={
+        "name": "Host", "game_id": "uno", "party_zone": "garden",
+        "party_limit": 2, "party_hangout": True,
+    })
+    assert response.status_code == 201
+    room = response.json()
+
+    def enter(which):
+        return client.post("/v1/rooms/join", headers=(first, second)[which], json={
+            "name": "Guest", "invite": (room["code"], room["invite_token"])[which],
+        }).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(enter, (0, 1)))
+    assert sorted(results) == [200, 409]
+    path = f"/v1/rooms/{room['id']}"
+    assert len(client.get(path, headers=host).json()["members"]) == 2
+    assert enter(results.index(200)) == 200
+    assert client.put(path + "/party", headers=host, json={
+        "zone": None, "locked": False,
+    }).json()["status"] == "closed"
