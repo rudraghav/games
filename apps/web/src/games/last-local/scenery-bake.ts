@@ -1,4 +1,4 @@
-import { Color, Mesh, MeshBasicMaterial, type Scene } from 'three';
+import { Color, DataTexture, Mesh, MeshBasicMaterial, type Scene } from 'three';
 import type { districtLight } from './district-light';
 import { tilt } from './world';
 
@@ -33,10 +33,11 @@ export function bake(
   const rgb = new Color();
   for (const mesh of scene.children) {
     if (!(mesh instanceof Mesh) || !mesh.visible) continue;
-    const { position: p, normal: n, color: color } = mesh.geometry.attributes;
+    const { position: p, normal: n, color, uv } = mesh.geometry.attributes;
     const ids = mesh.geometry.index?.array;
     const unlit = mesh.material instanceof MeshBasicMaterial;
     if (!p || (!unlit && !n) || !color || !ids) continue;
+    const atlas = uv && mesh.material.map instanceof DataTexture ? mesh.material.map.image : null;
     const verts = new Float32Array(p.count * 6);
     for (let i = 0; i < p.count; i++) {
       const base = i * 6;
@@ -83,6 +84,12 @@ export function bake(
       const minY = Math.max(0, Math.floor(Math.min(ay, by, cy)));
       const maxX = Math.min(width - 1, Math.floor(Math.max(ax, bx, cx)));
       const maxY = Math.min(height - 1, Math.floor(Math.max(ay, by, cy)));
+      const axel = atlas ? uv.getX(ids[i]) * atlas.width : 0;
+      const ayel = atlas ? uv.getY(ids[i]) * atlas.height : 0;
+      const bxel = atlas ? uv.getX(ids[i + 1]) * atlas.width : 0;
+      const byel = atlas ? uv.getY(ids[i + 1]) * atlas.height : 0;
+      const cxel = atlas ? uv.getX(ids[i + 2]) * atlas.width : 0;
+      const cyel = atlas ? uv.getY(ids[i + 2]) * atlas.height : 0;
       const uX = (cy - ay) / area,
         uY = (ax - cx) / area,
         vX = (ay - by) / area,
@@ -97,8 +104,17 @@ export function bake(
           const index = row * width + col;
           if (d < depth[index]) continue;
           depth[index] = d;
+          // The interpolated base is already in sRGB. Approximate linear
+          // reflectance with a square root for this one-time software pass.
+          const texel = atlas
+            ? 4 *
+              (Math.floor(s * axel + u * bxel + v * cxel) +
+                atlas.width * Math.floor(s * ayel + u * byel + v * cyel))
+            : 0;
           for (let j = 3; j < 6; j++) {
-            pixels.data[index * 4 + j - 3] = s * verts[a + j] + u * verts[b + j] + v * verts[c + j];
+            pixels.data[index * 4 + j - 3] =
+              (s * verts[a + j] + u * verts[b + j] + v * verts[c + j]) *
+              (atlas ? Math.sqrt(atlas.data[texel + j - 3] / 255) : 1);
           }
           pixels.data[index * 4 + 3] = 255;
         }

@@ -2,6 +2,7 @@ import {
   type Kit,
   type Paint,
   brass,
+  finish,
   coral,
   cream,
   gold,
@@ -25,12 +26,20 @@ import {
 import type { District } from './scenery-asia';
 
 function lattice(k: Kit) {
-  plinth(k, slate, brass, 0x835848, 0.27);
+  plinth(k, slate, brass, finish(0x96755b, 'limestone'), 0.27);
+  for (const side of sides) {
+    for (let n = 0; n < 6; n++) {
+      const x = side * (0.81 + 0.145 * n),
+        y = 1.945 - 0.192 * n;
+      k.beam(brass, [x, y, 0.512 + 0.047 * n], [x, y, -0.512 - 0.047 * n], 0.029);
+      k.bud(moon, x, y, 0.512 + 0.047 * n, 0.04, true);
+    }
+  }
   for (const i of sides) {
     for (const j of sides) {
       const a = i * 1.69,
         b = 0.911 * j;
-      k.box(steel, a, 0.38, b, 0.55, 0.31, 0.47);
+      k.box(finish(steel, 'steel'), a, 0.38, b, 0.55, 0.31, 0.47);
       k.beam(teak, [a, 0.4, b], [i * 0.58, 2.11, j * 0.42], 0.117);
       k.beam(gold, [a, 0.4, b + 0.056], [i * 0.58, 2.11, j * 0.42 + 0.056], 0.061);
       k.bud(moon, a, 0.568, b, 0.093, true);
@@ -42,17 +51,27 @@ function lattice(k: Kit) {
       k.beam(gold, [x1, 0.94, i * 0.721], [x2 * 0.68, 1.68, i * 0.5], 0.04);
       k.beam(brass, [x2, 0.94, i * 0.721], [x1 * 0.68, 1.68, i * 0.5], 0.04);
     }
+    // Curved ironwork over the open arch. A second line of scalloped
+    // braces hangs from the truss, readable even in the short camera axis.
+    const arch = (j: number): [number, number, number] => {
+      const t = j / 6;
+      return [1.43 * t, 0.86 - 0.43 * t ** 4, i * (0.763 + 0.119 * t * t)];
+    };
+    for (let j = -6; j < 6; j++) {
+      k.beam(0xd08b47, arch(j), arch(j + 1), 0.043);
+      if (j % 2 === 0) k.beam(brass, arch(j), [(1.43 * j) / 6, 0.957, 0.758 * i], 0.027);
+    }
     k.box(brass, 0, 0.93, i * 0.75, 2.91, 0.079, 0.086);
   }
   k.box(teak, 0, 2.02, 0, 1.81, 0.18, 1.27);
-  k.box(gold, 0, 2.124, 0, 1.86, 0.068, 1.31);
+  k.box(finish(gold, 'brass'), 0, 2.124, 0, 1.86, 0.068, 1.31);
   for (const i of sides) {
     k.box(teak, 0, 2.174, 0.568 * i, 1.637, 0.06, 0.06);
     k.box(teak, 0.793 * i, 2.174, 0, 0.06, 0.06, 1.11);
     for (const j of sides)
       k.beam(brass, [0.731 * i, 2.17, 0.531 * j], [0.317 * i, 2.89, 0.317 * j], 0.065);
   }
-  k.drum(0x8f5334, 0, 2.37, 0, 0.71, 0.42, 0.44, 4, 0, Math.PI / 4);
+  k.drum(finish(0x8f5334, 'brass'), 0, 2.37, 0, 0.71, 0.42, 0.44, 4, 0, Math.PI / 4);
   k.box(ink, 0, 2.903, 0, 0.796, 0.094, 0.772);
   k.box(gold, 0, 2.956, 0, 0.657, 0.045, 0.632);
   k.drum(brass, 0, 3.11, 0, 0.291, 0.28, 0.311, 4, 0, Math.PI / 4);
@@ -67,7 +86,7 @@ function lattice(k: Kit) {
 }
 
 function lamp(k: Kit) {
-  k.drum(steel, 0, 0.14, 0, 1.18, 0.29, 1.16);
+  k.drum(finish(steel, 'marble'), 0, 0.14, 0, 1.18, 0.29, 1.16);
   k.drum(ink, 0, 0.37, 0, 0.55, 0.33, 0.52);
   k.drum(ink, 0, 1.04, 0, 0.129, 1.22);
   k.drum(gold, 0, 1.34, 0, 0.188, 0.084);
@@ -108,8 +127,8 @@ function colosseum(k: Kit) {
     for (let row = 0; row < (i === 1 ? 1 : 2); row++) {
       const h = 1.01 * row + 0.31,
         x = i * 1.264;
-      k.box(stone, x, h + 0.51, 0, 1.24, 1.02, 1.733);
-      k.box(sand, x, h + 1, 0, 1.28, 0.101, 2.12);
+      k.box(finish(stone, 'limestone'), x, h + 0.51, 0, 1.24, 1.02, 1.733);
+      k.box(finish(sand, 'marble'), x, h + 1, 0, 1.28, 0.101, 2.12);
       for (const j of sides) {
         k.box(ink, x, h + 0.25, 0.876 * j, 0.698, 0.493, 0.02);
         k.orb(ink, x, h + 0.486, 0.88 * j, 0.35, 0.329, 0.029);
@@ -138,7 +157,7 @@ function rubble(k: Kit) {
     for (let j = 0; j < 2; j++) {
       const x = -1.53 + i * 0.767,
         z = j - 0.5;
-      k.box(j % 2 === i % 2 ? stone : sand, x, 0.39, z, 0.741, 0.34, 0.978);
+      k.box(finish(j % 2 === i % 2 ? stone : sand, 'limestone'), x, 0.39, z, 0.741, 0.34, 0.978);
       if ((i * j) % 2 === 0)
         k.box(
           sand,
@@ -165,12 +184,12 @@ function column(k: Kit) {
     k.drum(stone, 0.741 * Math.sin(a), 1.04, 0.741 * Math.cos(a), 0.097, 1.32, 1, 6);
   }
   k.drum(sand, 0, 1.759, 0, 0.977, 0.172, 1.212);
-  k.box(cream, 0, 1.893, 0, 2.4, 0.141, 1.844);
+  k.box(finish(cream, 'marble'), 0, 1.893, 0, 2.4, 0.141, 1.844);
 }
 
 function clock(k: Kit) {
   plinth(k, slate, gold, brass, 0.21);
-  k.box(0x91562d, 0, 1.228, 0, 2.32, 2.04, 1.79);
+  k.box(finish(0x91562d, 'limestone'), 0, 1.228, 0, 2.32, 2.04, 1.79);
   for (const i of sides) {
     for (const j of sides) {
       k.box(0xf0bf71, i * 1.139, 1.375, j * 0.894, 0.168, 2.32, 0.156);
@@ -214,18 +233,26 @@ function clock(k: Kit) {
 }
 function bus(k: Kit) {
   plinth(k, shade, steel, coral, 0.233);
-  k.bevel(0xb51c33, 0, 1.026, 0, 3.933, 1.518, 2.034);
+  k.bevel(finish(0xb51c33, 'lacquer'), 0, 1.026, 0, 3.933, 1.518, 2.034);
   for (const i of sides) {
     for (const j of sides)
       k.drum(ink, i * 1.25, 0.305, j * 1.032, 0.281, 0.192, 1, 10, Math.PI / 2);
     for (let j = 0; j < 7; j++) {
       for (const h of [0.788, 1.484])
-        k.box(j % 3 === 1 ? steel : ink, -1.65 + j * 0.551, h, i * 1.032, 0.483, 0.376, 0.058);
+        k.box(
+          finish(j % 3 === 1 ? steel : ink, 'glass'),
+          -1.65 + j * 0.551,
+          h,
+          i * 1.032,
+          0.483,
+          0.376,
+          0.058,
+        );
     }
     k.box(cream, 0, 1.109, i * 1.03, 3.891, 0.087, 0.07);
     k.box(slate, i * 1.97, 1.493, 0, 0.067, 0.362, 1.796);
   }
-  k.bevel(coral, 0, 1.899, 0, 3.922, 0.231, 2.055);
+  k.bevel(finish(coral, 'lacquer'), 0, 1.899, 0, 3.922, 0.231, 2.055);
   k.box(0xab1b34, 0.479, 2.026, 0, 1.191, 0.052, 1.142);
   // Upper-deck hatch, fan grilles and edge lights, including vertical buses.
   k.box(ink, 0.479, 2.079, 0, 1.034, 0.068, 0.94);
@@ -264,9 +291,9 @@ function fountain(k: Kit) {
   for (let i = 0; i < 3; i++) {
     const r = 0.994 - 0.308 * i,
       h = 0.47 + i * 0.601;
-    k.drum(stone, 0, h - 0.032, 0, r * 0.684, 0.25, 1.39, 16);
+    k.drum(finish(stone, 'marble'), 0, h - 0.032, 0, r * 0.684, 0.25, 1.39, 16);
     k.ring(cream, 0, h + 0.093, 0, r * 0.918);
-    k.drum(sea, 0, h + 0.082, 0, r * 0.849, 0.045);
+    k.drum(finish(sea, 'water'), 0, h + 0.082, 0, r * 0.849, 0.045);
     if (i < 2) k.drum(cream, 0, h + 0.381, 0, 0.175, 0.641, 0.914);
     for (let j = 0; j < 8; j++) {
       const a = (j * tau) / 8,
@@ -293,7 +320,7 @@ function striped(k: Kit, a: Paint, b: Paint) {
 function chapel(k: Kit) {
   const blue = 0x2770c7;
   plinth(k, stone, cream, cream, 0.33);
-  k.box(cream, 0.42, 0.805, 0, 2.67, 1.326, 1.9);
+  k.box(finish(cream, 'limestone'), 0.42, 0.805, 0, 2.67, 1.326, 1.9);
   k.drum(cream, 0.61, 1.457, 0, 0.906, 0.597, 1, 16);
   k.orb(blue, 0.61, 1.715, 0, 0.969, 0.797, 0.972);
   k.bud(moon, 0.61, 2.527, 0, 0.112);
@@ -314,7 +341,7 @@ function church(k: Kit) {
   plinth(k, slate, steel, cream, 0.272);
   for (let i = -6; i <= 6; i++) {
     const h = 0.54 + 3.04 / (1 + 0.093 * i * i);
-    k.box(i % 2 ? 0x92a9c3 : 0xc0cdde, i * 0.281, h * 0.5, 0, 0.251, h, 1.457);
+    k.box(finish(i % 2 ? 0x92a9c3 : 0xc0cdde, 'marble'), i * 0.281, h * 0.5, 0, 0.251, h, 1.457);
     k.box(cream, i * 0.281, h, 0.017, 0.261, 0.072, 1.559);
     if (i) {
       k.box(slate, i * 0.281, h * 0.535, 0.735, 0.076, h * 0.619, 0.044);
@@ -337,7 +364,17 @@ export const europeScenes: Record<string, District> = {
         table(k, i * 0.94, 0, coral);
         for (const j of sides) {
           k.drum(teak, 0.94 * i, 0.371, 0.939 * j, 0.21, 0.742);
-          k.drum(coral, 0.94 * i, 0.764, 0.939 * j, 0.287, 0.092);
+          k.drum(finish(coral, 'wicker'), 0.94 * i, 0.764, 0.939 * j, 0.287, 0.092);
+          const x = 0.94 * i;
+          for (const arm of sides)
+            k.beam(
+              teak,
+              [x + 0.184 * arm, 0.72, j * 1.06],
+              [x + 0.224 * arm, 1.151, j * 1.125],
+              0.038,
+            );
+          k.box(finish(0xd7ac72, 'wicker'), x, 1.061, j * 1.123, 0.47, 0.228, 0.076, -0.138 * j);
+          k.beam(teak, [x - 0.24, 1.172, j * 1.133], [x + 0.24, 1.172, j * 1.133], 0.041);
         }
       }
     },
@@ -374,7 +411,7 @@ export const europeScenes: Record<string, District> = {
     (k) => {
       skiff(k, coral, cream);
       k.box(cream, 0.573, 1.124, 0, 1.114, 0.687, 1.316);
-      k.box(sea, 0.573, 1.3, 0.661, 0.938, 0.234, 0.059);
+      k.box(finish(sea, 'glass'), 0.573, 1.3, 0.661, 0.938, 0.234, 0.059);
       k.box(steel, 0.573, 1.494, 0, 1.214, 0.124, 1.399);
       k.drum(slate, 0.841, 1.762, 0, 0.123, 0.451);
       k.ring(coral, -0.481, 1.046, 0, 0.243);

@@ -2,6 +2,7 @@ import type { District } from './scenery-asia';
 import {
   type Kit,
   brass,
+  finish,
   bulbs,
   cream,
   dais,
@@ -41,7 +42,7 @@ function charminar(k: Kit) {
     for (const end of sides) {
       const x = 1.49 * s,
         z = 0.81 * end;
-      k.drum(stone, x, 1.35, z, 0.39, 2.43, 0.7, 8);
+      k.drum(finish(stone, 'limestone'), x, 1.35, z, 0.39, 2.43, 0.7, 8);
       for (const y of [0.65, 1.53, 2.23, 2.76]) {
         k.drum(brass, x, y, z, 0.365, 0.125, 1.12, 8);
         k.drum(cream, x, y + 0.085, z, 0.37, 0.063, 1, 8);
@@ -51,7 +52,7 @@ function charminar(k: Kit) {
       k.gem(gold, x, 3.34, z, 0.07, 0.25, 0.07, true);
     }
     const z = 0.79 * s;
-    k.box(stone, 0, 1.95, z, 2.94, 0.6, 0.38);
+    k.box(finish(stone, 'limestone'), 0, 1.95, z, 2.94, 0.6, 0.38);
     k.box(cream, 0, 2.29, z, 3.02, 0.105, 0.48);
     for (let i = -4; i <= 4; i++) {
       const x = i * 0.314;
@@ -59,7 +60,7 @@ function charminar(k: Kit) {
       k.bud(gold, x, 1.94, 1.035 * s, 0.074, true);
       k.box(stone, x, 2.39, z, 0.175, 0.157, 0.285);
     }
-    k.box(stone, s * 1.46, 1.22, 0, 0.38, 1.94, 1.55);
+    k.box(finish(stone, 'limestone'), s * 1.46, 1.22, 0, 0.38, 1.94, 1.55);
     k.box(cream, s * 1.46, 2.21, 0, 0.47, 0.089, 1.58);
     for (const a of sides) {
       k.beam(stone, [a * 1.25, 0.93, z], [a * 0.22, 1.85, z], 0.235);
@@ -77,7 +78,7 @@ function bangles(k: Kit) {
   for (const s of sides) k.box(brass, s * 1.77, 0.94, -0.77, 0.09, 1.77, 0.09);
   for (let i = 0; i < 9; i++) {
     const x = (i - 4) * 0.431;
-    k.box(i % 2 ? lacquer : jade, x, 1.68, -0.63, 0.43, 0.14, 1.02, 0.23);
+    k.box(finish(i % 2 ? lacquer : jade, 'brocade'), x, 1.68, -0.63, 0.43, 0.14, 1.02, 0.23);
     k.box(gold, x, 1.497, -0.121, 0.4, 0.098, 0.06);
     for (let j = 0; j < 3; j++) {
       const z = 0.03 + j * 0.42;
@@ -101,7 +102,8 @@ function bazaarLamp(k: Kit) {
 
 function pier(k: Kit) {
   plinth(k, sea, brass, teak);
-  for (let i = -4; i <= 4; i++) k.box(stone, i * 0.428, 0.399, 0, 0.406, 0.096, 2.22);
+  for (let i = -4; i <= 4; i++)
+    k.box(finish(stone, 'timber'), i * 0.428, 0.399, 0, 0.406, 0.096, 2.22);
   for (const s of sides) {
     for (const end of sides) {
       k.drum(teak, s * 1.65, 1, end * 0.86, 0.11, 2);
@@ -109,7 +111,16 @@ function pier(k: Kit) {
     }
     for (let i = -5; i <= 5; i++) {
       const x = i * 0.349;
-      k.box(i % 2 ? jade : 0x458896, x, 2.03, s * 0.491, 0.347, 0.118, 1.19, 0.51 * s);
+      k.box(
+        finish(i % 2 ? jade : 0x458896, 'shingle'),
+        x,
+        2.03,
+        s * 0.491,
+        0.347,
+        0.118,
+        1.19,
+        0.51 * s,
+      );
       k.beam(gold, [x - 0.146, 1.756, s * 1.034], [x + 0.146, 1.756, s * 1.034], 0.038);
     }
     k.beam(teak, [s * 1.95, 1.62, -1.07], [s * 1.95, 2.396, 0], 0.064);
@@ -174,7 +185,7 @@ function barrels(k: Kit, polar = false) {
 
 function roulette(k: Kit) {
   plinth(k, lacquer, gold, 0x116052, 0.516);
-  k.drum(teak, 0, 0.71, 0, 1.101, 0.35, 1, 28);
+  k.drum(finish(teak, 'timber'), 0, 0.71, 0, 1.101, 0.35, 1, 28);
   k.ring(gold, 0, 0.9, 0, 1.024);
   k.drum(ink, 0, 0.904, 0, 0.938, 0.055, 1, 28);
   for (let i = 0; i < 24; i++) {
@@ -194,7 +205,7 @@ function roulette(k: Kit) {
     );
     k.box(cream, x * 0.887, 0.992, z * 0.887, 0.053, 0.012, 0.062, 0, a);
   }
-  k.drum(brass, 0, 1, 0, 0.612, 0.159, 0.77, 24);
+  k.drum(finish(brass, 'brass'), 0, 1, 0, 0.612, 0.159, 0.77, 24);
   k.drum(gold, 0, 1.218, 0, 0.223, 0.422, 0.38);
   for (let i = 0; i < 4; i++) {
     const x = 0.42 * Math.sin(face * i),
@@ -203,7 +214,7 @@ function roulette(k: Kit) {
     k.bud(moon, x, 1.41, z, 0.077, true);
   }
   for (const s of sides) {
-    k.box(brass, s * 1.57, 0.531, 0, 0.616, 0.047, 1.952);
+    k.box(finish(brass, 'brass'), s * 1.57, 0.531, 0, 0.616, 0.047, 1.952);
     for (let i = 0; i < 6; i++) {
       k.box(i % 2 ? red : ink, s * 1.57, 0.572, (i - 2.5) * 0.31, 0.543, 0.055, 0.265);
       k.drum(i % 2 ? pink : gold, s * 1.57, 0.65, (i - 2.5) * 0.31, 0.108, 0.117, 1, 8);
@@ -235,7 +246,7 @@ function dice(k: Kit) {
   for (const s of sides) {
     const x = s * 0.861,
       y = s > 0 ? 1.41 : 1.719;
-    k.box(s > 0 ? red : cream, x, (y + 0.22) / 2, 0, 1.604, y - 0.22, 1.52);
+    k.box(finish(s > 0 ? red : cream, 'lacquer'), x, (y + 0.22) / 2, 0, 1.604, y - 0.22, 1.52);
     const p = s > 0 ? cream : ink;
     for (const a of sides)
       for (const b of sides) if (a === b || s > 0) k.bud(p, x + 0.38 * a, y, 0.38 * b, 0.141);
@@ -246,14 +257,24 @@ function dice(k: Kit) {
 
 function dish(k: Kit) {
   plinth(k, slate, steel, frost);
-  k.drum(slate, 0, 0.73, 0, 0.676, 0.797, 0.58, 8);
+  k.drum(finish(slate, 'steel'), 0, 0.73, 0, 0.676, 0.797, 0.58, 8);
   k.drum(amber, 0, 0.973, 0, 0.493, 0.163, 1, 8);
   // A concave receiver with radial ribs and a suspended feed horn.
   for (let i = 0; i < 18; i++) {
     const a = (tau * i) / 18,
       x = Math.sin(a),
       z = Math.cos(a);
-    k.box(i % 2 ? frost : 0x8eb9d7, x * 0.62, 1.441, z * 0.62, 0.312, 0.114, 1.029, -0.523, a);
+    k.box(
+      finish(i % 2 ? frost : 0x8eb9d7, 'grille'),
+      x * 0.62,
+      1.441,
+      z * 0.62,
+      0.312,
+      0.114,
+      1.029,
+      -0.523,
+      a,
+    );
     k.beam(steel, [0, 1.17, 0], [x * 1.029, 1.755, z * 1.029], 0.029);
     if (i % 6 === 0) k.beam(ink, [0, 2.53, 0], [x, 1.764, z], 0.049);
   }
@@ -282,10 +303,10 @@ function dish(k: Kit) {
 
 function moduleLab(k: Kit) {
   plinth(k, ink, steel, slate);
-  k.box(0x67899d, 0, 0.885, 0, 3.676, 1.179, 1.983);
+  k.box(finish(0x67899d, 'steel'), 0, 0.885, 0, 3.676, 1.179, 1.983);
   for (let i = -3; i <= 3; i++)
     k.box(i === 0 ? amber : pool, i * 0.45, 0.943, 1.019, 0.357, 0.426, 0.058, 0, 0, 0, i !== 0);
-  k.box(frost, 0, 1.534, 0, 3.762, 0.155, 2.041);
+  k.box(finish(frost, 'steel'), 0, 1.534, 0, 3.762, 0.155, 2.041);
   for (const s of sides) {
     k.box(amber, s * 1.713, 0.989, 0, 0.143, 1.31, 2.082);
     k.box(slate, s * 0.84, 1.628, 0, 1.348, 0.115, 1.39);
@@ -297,12 +318,21 @@ function moduleLab(k: Kit) {
 function soundstage(k: Kit) {
   plinth(k, teak, brass, shade);
   k.box(ink, 0, 1.582, -0.716, 3.798, 2.452, 0.387);
-  k.box(0xcbbda8, 0, 1.62, -0.497, 3.637, 2.037, 0.074);
+  k.box(finish(0xcbbda8, 'canvas'), 0, 1.62, -0.497, 3.637, 2.037, 0.074);
   for (const s of sides) {
     for (let j = 0; j < 3; j++)
-      k.drum(j % 2 ? red : lacquer, s * (1.81 - 0.149 * j), 1.565, -0.391, 0.132, 2.433, 1.14, 8);
+      k.drum(
+        finish(j % 2 ? red : lacquer, 'brocade'),
+        s * (1.81 - 0.149 * j),
+        1.565,
+        -0.391,
+        0.132,
+        2.433,
+        1.14,
+        8,
+      );
     k.drum(ink, s * 0.573, 1.857, -0.304, 0.518, 0.181, 1, 16, face);
-    k.drum(brass, s * 0.573, 1.857, -0.184, 0.463, 0.081, 1, 16, face);
+    k.drum(finish(brass, 'brass'), s * 0.573, 1.857, -0.184, 0.463, 0.081, 1, 16, face);
     for (let i = 0; i < 5; i++)
       k.bud(
         shade,
@@ -337,15 +367,15 @@ function soundstage(k: Kit) {
 
 function sedan(k: Kit) {
   const paint = 0x9d3b3c;
-  k.box(paint, 0, 0.626, 0, 3.8, 0.695, 1.74);
+  k.box(finish(paint, 'lacquer'), 0, 0.626, 0, 3.8, 0.695, 1.74);
   k.box(brass, 0, 0.565, 0, 3.888, 0.104, 1.792);
-  k.box(0x274459, -0.138, 1.26, 0, 1.314, 0.644, 1.52);
+  k.box(finish(0x274459, 'glass'), -0.138, 1.26, 0, 1.314, 0.644, 1.52);
   k.box(0xdc9f69, -0.138, 1.634, 0, 1.352, 0.139, 1.561);
   k.box(cream, 1.522, 1.012, 0, 0.736, 0.057, 0.06);
   for (const s of sides) {
     // Sloped glass and chrome stay visible above the roof line from overhead.
     const x = -0.138 + 0.841 * s;
-    k.box(0x3e5b70, x, 1.291, 0, 0.786, 0.101, 1.48, 0, 0, -0.942 * s);
+    k.box(finish(0x3e5b70, 'glass'), x, 1.291, 0, 0.786, 0.101, 1.48, 0, 0, -0.942 * s);
     k.box(0x73989f, x, 1.334, 0, 0.057, 0.116, 1.36, 0, 0, -0.942 * s);
     for (const side of sides)
       k.box(cream, x, 1.289, 0.746 * side, 0.795, 0.087, 0.064, 0, 0, -0.942 * s);
@@ -381,7 +411,7 @@ function filmLight(k: Kit) {
 
 function supertree(k: Kit) {
   plinth(k, jade, steel, leaf);
-  k.drum(jade, 0, 1.26, 0, 0.49, 1.921, 0.7, 9);
+  k.drum(finish(jade, 'wicker'), 0, 1.26, 0, 0.49, 1.921, 0.7, 9);
   for (let i = 0; i < 15; i++) {
     const a = (i * tau) / 15,
       x = Math.sin(a),
@@ -399,7 +429,7 @@ function supertree(k: Kit) {
     k.bud(i % 2 ? leaf : 0x459664, x * 0.79, 2.171, z * 0.524, 0.245);
   }
   k.ring(pink, 0, 1.712, 0, 0.567, face, 0, true);
-  k.drum(jade, 0, 2.293, 0, 0.59, 0.379, 1.19);
+  k.drum(finish(jade, 'wicker'), 0, 2.293, 0, 0.59, 0.379, 1.19);
   k.ring(pool, 0, 2.52, 0, 0.585, face, 0, true);
   k.bud(mint, 0, 2.473, 0, 0.349);
 }
@@ -407,7 +437,7 @@ function supertree(k: Kit) {
 function terrarium(k: Kit) {
   plinth(k, slate, sea, jade, 0.658);
   for (let i = -3; i <= 3; i++) {
-    k.box(0x477e93, 0.518 * i, 0.413, 1.182, 0.465, 0.356, 0.047);
+    k.box(finish(0x477e93, 'glass'), 0.518 * i, 0.413, 1.182, 0.465, 0.356, 0.047);
     k.box(mint, 0.518 * i, 0.418, 1.216, 0.025, 0.327, 0.043, 0, 0, -0.36, true);
   }
   for (let i = -2; i <= 2; i++) plant(k, 0.716 * i, 0.645, (i % 2) * 0.315, 0.835, i % 2 === 0);
@@ -437,7 +467,7 @@ function gardenLight(k: Kit) {
 function booth(k: Kit) {
   dais(k, slate, red);
   for (const s of sides) k.box(steel, s * 1.746, 1.48, -0.903, 0.119, 2.229, 0.147);
-  k.box(ink, 0, 1.67, -0.844, 3.528, 1.61, 0.126);
+  k.box(finish(ink, 'grille'), 0, 1.67, -0.844, 3.528, 1.61, 0.126);
   for (let i = -7; i <= 7; i++) {
     const h = 0.346 + Math.abs(Math.cos(1.141 * i)) * 0.79;
     k.box(i % 2 ? red : 0xf05649, 0.212 * i, 1.049 + h / 2, -0.746, 0.153, h, 0.069, 0, 0, 0, true);
@@ -456,7 +486,7 @@ function soundwall(k: Kit) {
   for (let i = 0; i < 4; i++) {
     const x = (i - 1.5) * 0.926;
     speaker(k, x, 0.318, 0.453, 1.574);
-    k.box(slate, x, 1.098, -0.411, 0.812, 1.519, 0.797);
+    k.box(finish(slate, 'steel'), x, 1.098, -0.411, 0.812, 1.519, 0.797);
     for (let j = 0; j < 3; j++) k.box(ink, x, 1.875, -0.282 - j * 0.186, 0.614, 0.041, 0.079);
     k.box(red, x, 1.93, 0.44, 0.721, 0.042, 0.108, 0, 0, 0, true);
   }
@@ -464,7 +494,7 @@ function soundwall(k: Kit) {
 
 function fan(k: Kit) {
   plinth(k, slate, red, shade, 0.895);
-  k.drum(ink, 0, 0.919, 0, 1.025, 0.064, 1, 16);
+  k.drum(finish(ink, 'grille'), 0, 0.919, 0, 1.025, 0.064, 1, 16);
   k.ring(steel, 0, 0.98, 0, 0.979);
   for (let i = 0; i < 7; i++) {
     const a = (tau * i) / 7;
@@ -502,8 +532,8 @@ function torii(k: Kit) {
     plant(k, 1.622 * s, 0.345, 0.533, 0.822);
   }
   k.box(vermilion, 0, 2.33, 0, 3.218, 0.164, 0.286);
-  k.box(vermilion, 0, 2.897, 0, 3.025, 0.224, 0.472);
-  k.box(ink, 0, 3.059, 0, 3.03, 0.121, 0.536);
+  k.box(finish(vermilion, 'timber'), 0, 2.897, 0, 3.025, 0.224, 0.472);
+  k.box(finish(ink, 'shingle'), 0, 3.059, 0, 3.03, 0.121, 0.536);
   k.box(vermilion, 0, 3.142, 0, 3.03, 0.049, 0.227);
   k.box(brass, 0, 2.599, 0.098, 0.397, 0.664, 0.169);
   k.box(ink, 0, 2.599, 0.207, 0.322, 0.574, 0.066);
@@ -527,7 +557,7 @@ function mossWall(k: Kit) {
       );
     }
   for (let j = -4; j <= 4; j++) {
-    k.box(j % 2 ? slate : 0x465066, j * 0.427, 1.207, 0, 0.413, 0.155, 1.967);
+    k.box(finish(j % 2 ? slate : 0x465066, 'shingle'), j * 0.427, 1.207, 0, 0.413, 0.155, 1.967);
     if (j % 3 !== 0)
       k.bud(j % 2 ? leaf : 0x63974d, j * 0.388, 1.245, 0.756 * Math.sin(j * 3.74), 0.271);
   }
@@ -535,7 +565,7 @@ function mossWall(k: Kit) {
 
 function stoneLamp(k: Kit) {
   plinth(k, slate, steel, leaf, 0.23);
-  k.drum(steel, 0, 0.722, 0, 0.631, 1.087, 0.718, 6);
+  k.drum(finish(steel, 'limestone'), 0, 0.722, 0, 0.631, 1.087, 0.718, 6);
   k.drum(slate, 0, 1.093, 0, 0.921, 0.218, 1, 6);
   k.box(amber, 0, 1.516, 0, 0.991, 0.673, 0.828, 0, 0, 0, true);
   for (const s of sides)

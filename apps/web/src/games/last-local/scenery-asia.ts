@@ -1,6 +1,7 @@
 import {
   type Kit,
   brass,
+  finish,
   bulbs,
   coral,
   cream,
@@ -39,7 +40,7 @@ const saffron = 0xff881b,
 function mandap(k: Kit) {
   plinth(k, vermilion, gold, rani, 0.31);
   k.box(gold, 0, 0.32, 0, 3.52, 0.04, 1.9);
-  k.box(vermilion, 0, 0.35, 0, 3.43, 0.04, 1.8);
+  k.box(finish(vermilion, 'brocade'), 0, 0.35, 0, 3.43, 0.04, 1.8);
   // Square havan brazier on the open edge, visible under the garland.
   k.box(brass, 0, 0.44, 0.782, 0.77, 0.163, 0.574);
   k.box(gold, 0, 0.54, 0.782, 0.84, 0.076, 0.619);
@@ -66,7 +67,7 @@ function mandap(k: Kit) {
       smallSpire(k, x, 2.3, z, cream, 0.205);
     }
     k.box(gold, i * 1.67, 2.27, 0, 0.15, 0.13, 2.15);
-    k.box(rani, i * 1.67, 2.2, 0, 0.49, 0.09, 2);
+    k.box(finish(rani, 'brocade'), i * 1.67, 2.2, 0, 0.49, 0.09, 2);
     for (const j of sides) {
       k.box(saffron, i * 1.67 + j * 0.19, 2.258, 0, 0.042, 0.044, 1.81);
       k.gem(moon, i * 1.67, 2.368, j * 0.32, 0.073, 0.065, 0.168, true);
@@ -90,7 +91,7 @@ function mandap(k: Kit) {
       const z = (pleat - 3) * 0.26,
         fall = Math.abs(pleat - 3) / 3;
       k.box(
-        pleat % 2 ? vermilion : rani,
+        finish(pleat % 2 ? vermilion : rani, 'canvas'),
         side * 1.33,
         2.34 + 0.21 * fall,
         z,
@@ -140,13 +141,30 @@ function dessertCart(k: Kit) {
     k.drum(teak, s * 1.761, 1.128, -0.822, 0.054, 1.868, 1, 6);
     k.drum(brass, s * 1.761, 2.133, -0.822, 0.128, 0.33, 0, 8);
   }
-  k.bevel(vermilion, 0, 0.551, 0, 3.95, 0.574, 2.039);
+  k.bevel(finish(vermilion, 'brocade'), 0, 0.551, 0, 3.95, 0.574, 2.039);
   k.box(gold, 0, 0.837, 0, 3.988, 0.076, 2.107);
-  k.box(cream, 0, 0.875, 0, 3.851, 0.057, 2.039);
+  k.box(finish(cream, 'marble'), 0, 0.875, 0, 3.851, 0.057, 2.039);
   // The two outer trays flank a raised three-tier stand of laddus.
   for (const side of sides) {
     const x = side * 1.323;
-    k.bevel(teak, x, 0.944, 0, 0.959, 0.109, 1.623);
+    // Almond slivers and pistachio garnish above each piece of barfi.
+    for (let j = -1; j <= 1; j++)
+      for (let l = -1; l <= 1; l++) {
+        k.gem(
+          side === 1 ? leaf : cream,
+          x + j * 0.263,
+          1.137,
+          l * 0.454,
+          0.038,
+          0.027,
+          0.107,
+          false,
+          0,
+          0.09,
+        );
+        k.bud(gold, x + j * 0.263 + 0.052, 1.14, l * 0.454 + 0.051, 0.028);
+      }
+    k.bevel(finish(teak, 'timber'), x, 0.944, 0, 0.959, 0.109, 1.623);
     for (let j = -1; j <= 1; j++)
       for (let l = -1; l <= 1; l++)
         k.bevel(
@@ -215,7 +233,7 @@ function urn(k: Kit) {
   }
   k.drum(teak, 0, 0.14, 0, 0.97, 0.28, 1.1);
   k.drum(gold, 0, 0.3, 0, 1.08, 0.12);
-  k.orb(brass, 0, 0.78, 0, 1.11, 0.6, 0.75);
+  k.orb(finish(brass, 'brass'), 0, 0.78, 0, 1.11, 0.6, 0.75);
   k.drum(gold, 0, 1.1, 0, 0.49, 0.43, 1.33);
   k.ring(cream, 0, 1.28, 0, 0.67);
   for (let i = 0; i < 27; i++) {
@@ -227,13 +245,17 @@ function urn(k: Kit) {
     k.bud([rani, saffron, cream, pink, gold][i % 5], x, 1.43 + (1 - r) * 0.72, z, 0.24);
   }
   k.orb(rani, 0, 1.77, 0, 0.8, 0.36, 0.6);
-  k.bud(cream, 0, 2.11, 0, 0.26);
+  for (let n = 0; n < 9; n++) {
+    const a = (n * tau) / 9;
+    k.petal(n % 2 ? pink : rani, 0, 2.068, 0, 0.29, 0.161, 0.637, a);
+  }
+  k.bud(gold, 0, 2.225, 0, 0.21);
 }
 
 function aquarium(k: Kit) {
   plinth(k, ink, gold, sea, 0.44);
-  k.bevel(0x125b95, 0, 0.938, 0, 3.78, 1.08, 2.18);
-  k.box(0x22aabf, 0, 1.49, 0, 3.82, 0.05, 2.21);
+  k.bevel(finish(0x125b95, 'glass'), 0, 0.938, 0, 3.78, 1.08, 2.18);
+  k.box(finish(0x22aabf, 'water'), 0, 1.49, 0, 3.82, 0.05, 2.21);
   for (const i of sides) {
     for (const j of sides) k.box(brass, 1.9 * i, 0.98, 1.1 * j, 0.112, 1.3, 0.12);
     k.box(cream, 0, 1.554, i * 1.118, 3.92, 0.08, 0.085);
@@ -250,6 +272,35 @@ function aquarium(k: Kit) {
     k.box(ink, x * 0.844, 1.558, 0.925, 0.896, 0.056, 0.247);
     for (let j = -3; j <= 3; j++)
       k.box(steel, x * 0.844 + j * 0.105, 1.605, 0.925, 0.039, 0.064, 0.207);
+  }
+  // Two illuminated water jets return to the tank in arcs. Their broken
+  // ends skim the surface beside the dorsal fin, between the spillways.
+  for (const side of sides) {
+    const jet = (t: number): [number, number, number] => [
+      side * (1.59 - 1.22 * t),
+      1.55 + 2.32 * t * (1 - t),
+      -0.68 + 0.19 * t,
+    ];
+    for (let i = 0; i < 8; i++)
+      k.beam(
+        i < 5 ? 0x77dbe0 : pool,
+        jet(i / 8),
+        jet((i + 1) / 8),
+        0.044 - i * 0.002,
+        i === 3 || i === 6,
+      );
+    k.ring(0xb0ece7, side * 0.37, 1.535, -0.49, 0.193);
+    for (let i = 0; i < 6; i++) {
+      const a = (i * tau) / 6;
+      k.bud(
+        i % 2 ? pool : cream,
+        side * 0.37 + Math.sin(a) * 0.134,
+        1.55 + 0.11 * Math.sin(i * 3.7) ** 2,
+        -0.49 + Math.cos(a) * 0.134,
+        0.041,
+        i % 2 === 0,
+      );
+    }
   }
   // Shoal along the glass front and shark breaking the surface.
   for (let i = 0; i < 8; i++) {
@@ -325,11 +376,25 @@ function showcase(k: Kit, variant = 0) {
   }
   for (let i = -1; i <= 1; i++) {
     const x = i * 1.18;
-    k.box(brass, x, 0.754, 0, 0.995, 0.196, 1.725);
-    k.box(slate, x, 0.79, 0, 0.908, 0.169, 1.533);
+    k.bevel(finish(brass, 'brass'), x, 0.754, 0, 0.995, 0.196, 1.725);
+    k.box(finish(0x47496d, 'wicker'), x, 0.79, 0, 0.908, 0.169, 1.533);
     k.orb(gold, x, 0.87, 0.105, 0.331, 0.071, 0.607);
     k.orb(ink, x, 0.882, 0.105, 0.288, 0.079, 0.534);
-    k.gem([pool, pink, moon][i + 1], x, 1.093, 0.173, 0.23, 0.3, 0.44, true);
+    // Facets need real normals. Keep only the white glint luminous.
+    const jewel = [pool, pink, moon][i + 1];
+    k.gem(jewel, x, 1.094, 0.136, 0.222, 0.271, 0.426);
+    k.gem(cream, x - 0.123, 1.211, 0.112, 0.027, 0.036, 0.087, true);
+    for (let n = 0; n < 12; n++) {
+      const a = (tau * n) / 12;
+      k.bud(
+        n % 3 === 0 ? jewel : gold,
+        x + 0.345 * Math.sin(a),
+        0.955,
+        0.088 + 0.636 * Math.cos(a),
+        0.043,
+        n % 3 === 0,
+      );
+    }
     k.box(cream, x, 0.906, 0.699, 0.223, 0.041, 0.105);
   }
 }
@@ -342,7 +407,15 @@ function splitGate(k: Kit) {
     for (let j = 0; j < 5; j++) {
       const w = 1.46 - j * 0.2,
         x = (0.44 + w / 2) * i;
-      k.box(j % 2 ? slate : steel, x, 0.58 + j * 0.43, -0.05, w, 0.37, 1.27 - 0.14 * j);
+      k.box(
+        finish(j % 2 ? slate : steel, 'limestone'),
+        x,
+        0.58 + j * 0.43,
+        -0.05,
+        w,
+        0.37,
+        1.27 - 0.14 * j,
+      );
       k.box(ink, x, 0.795 + j * 0.43, -0.05, w + 0.15, 0.09, 1.46 - 0.14 * j);
       const y = 0.854 + j * 0.43;
       k.box(j === 4 ? gold : brass, x, y, -0.05, w * 0.91, 0.032, 1.23 - 0.14 * j);
@@ -350,6 +423,29 @@ function splitGate(k: Kit) {
       k.box(gold, x, y + 0.024, 0.55 - j * 0.07, w * 0.85, 0.052, 0.041);
       k.gem(moon, x, y + 0.038, 0.59 - j * 0.07, 0.121, 0.091, 0.057, true);
     }
+    // Carved fan finials above the twin towers. The gold centres face
+    // the steps and the outer leaves roll back around the stone.
+    for (let level = 0; level < 3; level++) {
+      const x = i * (1.56 - level * 0.21),
+        y = 0.76 + 0.43 * level,
+        z = 0.61 - level * 0.07;
+      k.drum(finish(0x956441, 'brass'), x, y, z, 0.195, 0.142, 0.92, 8, Math.PI / 2);
+      k.bud(gold, x, y, z + 0.085, 0.081);
+      for (let n = -1; n < 2; n++)
+        k.gem(
+          n === 0 ? 0x599380 : 0x366066,
+          x + 0.149 * n,
+          y + 0.131,
+          z + 0.027,
+          0.11,
+          0.209,
+          0.084,
+          false,
+          -0.73 * n,
+        );
+    }
+    for (let n = -1; n < 2; n++)
+      k.petal(n === 0 ? gold : brass, 0.71 * i, 2.543, -0.05, 0.235, 0.265, 0.43, n * 0.96);
     k.drum(ink, 0.71 * i, 2.77, -0.05, 0.28, 0.53, 0, 4);
     k.bud(gold, 0.71 * i, 3.051, -0.05, 0.076, true);
     k.drum(teak, 0.805 * i, 0.721, 0.894, 0.17, 0.545, 1.31, 8);
@@ -453,7 +549,7 @@ function mascot(k: Kit) {
   // so no sign or crossbar runs through its face at the camera angle.
   k.bevel(ink, 0, 0.17, 0, 3.98, 0.34, 2.34);
   k.bevel(0x612040, 0, 0.37, 0, 3.86, 0.14, 2.26);
-  k.bevel(vermilion, 0, 0.492, 0, 3.55, 0.16, 2.14);
+  k.bevel(finish(vermilion, 'lacquer'), 0, 0.492, 0, 3.55, 0.16, 2.14);
   const point = (i: number): [number, number, number] => {
     const a = (i * Math.PI) / 14;
     return [1.77 * Math.cos(a), 0.77 + 1.68 * Math.sin(a), -0.16 - 0.75 * Math.sin(a)];
@@ -566,10 +662,10 @@ function noodle(k: Kit, variant = 0) {
       : variant === 4
         ? [0x473366, indigo, pink]
         : [vermilion, coral, moon];
-  k.bevel(teak, 0, 0.414, -0.03, 3.84, 0.793, 1.996);
+  k.bevel(finish(teak, 'timber'), 0, 0.414, -0.03, 3.84, 0.793, 1.996);
   for (let i = -6; i <= 6; i++)
     k.box(i % 2 ? brass : 0x925333, i * 0.275, 0.429, 0.97, 0.23, 0.662, 0.055);
-  k.bevel(0xdb9956, 0, 0.871, 0, 3.984, 0.16, 2.226);
+  k.bevel(finish(0xdb9956, 'timber'), 0, 0.871, 0, 3.984, 0.16, 2.226);
   for (const side of sides) {
     const x = 1.789 * side;
     k.drum(ink, x, 1.602, -0.873, 0.078, 1.39, 1, 8);
@@ -579,7 +675,7 @@ function noodle(k: Kit, variant = 0) {
   }
   for (let i = -1; i <= 1; i++) {
     k.box(
-      i ? cloth : hem,
+      finish(i ? cloth : hem, 'scale'),
       0,
       2.281 - i * i * 0.113,
       i * 0.419 - 0.486,
@@ -594,13 +690,31 @@ function noodle(k: Kit, variant = 0) {
   for (let i = -3; i <= 3; i++) {
     const x = i * 0.424,
       angle = 0.144 * Math.sin(i + variant);
-    k.box(i % 2 ? cloth : hem, x, 1.846, 0.173, 0.402, 0.451, 0.058, angle);
+    k.box(finish(i % 2 ? cloth : hem, 'canvas'), x, 1.846, 0.173, 0.402, 0.451, 0.058, angle);
     k.gem(light, x, 1.854, 0.226, 0.089, 0.144, 0.042, true);
   }
   // Raised bowl sign with a striped rim, paired chopsticks and steam.
   k.drum(cream, 0, 2.526, -0.471, 0.288, 0.384, 1.92, 12);
   k.drum(cloth, 0, 2.679, -0.471, 0.538, 0.065, 1.04, 12);
-  k.drum(brass, 0, 2.732, -0.471, 0.457, 0.043);
+  k.drum(0x8d4725, 0, 2.732, -0.471, 0.457, 0.043);
+  // An egg, scallions and three curled noodles read from the camera
+  // even when the shop runs vertically along the lane.
+  k.orb(cream, 0.143, 2.777, -0.544, 0.159, 0.065, 0.192);
+  k.bud(saffron, 0.155, 2.839, -0.549, 0.087);
+  for (let i = 0; i < 3; i++) {
+    k.ring(0xf3c16a, -0.172 + 0.072 * i, 2.777 + 0.009 * i, -0.398 + 0.06 * i, 0.134);
+    k.box(
+      mint,
+      -0.274 + 0.12 * i,
+      2.814,
+      -0.635 + 0.034 * i,
+      0.059,
+      0.043,
+      0.105,
+      0,
+      0.71 - 0.69 * i,
+    );
+  }
   for (const s of sides) {
     k.beam(gold, [0.026, 2.738, -0.379], [0.656 + s * 0.09, 3.011, -0.762], 0.028);
     const x = s * 0.097 - 0.143;
@@ -631,10 +745,10 @@ function vending(k: Kit, variant = 0) {
     [0x146258, mint],
   ][variant % 5];
   k.bevel(ink, 0, 0.116, 0, 3.65, 0.23, 1.992);
-  k.bevel(shell, 0, 0.683, -0.032, 3.83, 0.981, 2.103);
-  k.bevel(shell, 0, 1.48, -0.679, 3.738, 1.043, 0.678);
+  k.bevel(finish(shell, 'steel'), 0, 0.683, -0.032, 3.83, 0.981, 2.103);
+  k.bevel(finish(shell, 'lacquer'), 0, 1.48, -0.679, 3.738, 1.043, 0.678);
   const pitch = 0.486;
-  k.box(shade, 0, 1.589, -0.046, 3.498, 0.116, 2.117, pitch);
+  k.box(finish(shade, 'glass'), 0, 1.589, -0.046, 3.498, 0.116, 2.117, pitch);
   for (const side of sides) {
     k.box(shell, side * 1.783, 1.65, -0.051, 0.25, 0.31, 2.26, pitch);
     k.box(neon, side * 1.749, 1.808, -0.019, 0.068, 0.044, 2.136, pitch, 0, 0, true);
@@ -680,7 +794,7 @@ function localTrain(k: Kit) {
       i === 2 || i === 3,
     );
   k.box(coral, 0, 1.52, 0, 3.91, 0.179, 2.34);
-  k.box(steel, 0, 1.69, 0, 3.89, 0.21, 2.24);
+  k.box(finish(steel, 'steel'), 0, 1.69, 0, 3.89, 0.21, 2.24);
   for (const s of sides) {
     k.box(coral, 0, 1.809, 0.944 * s, 3.863, 0.056, 0.284);
     k.box(cream, 0, 1.844, 0.853 * s, 3.863, 0.048, 0.05);
@@ -700,7 +814,7 @@ function haveli(k: Kit) {
   for (let i = -2; i <= 2; i++) {
     const x = i * 0.762,
       h = i === 0 ? 1.92 : 1.35;
-    k.box(0xd26a4d, x, 0.44 + h / 2, 0, 0.76, h, 1.81);
+    k.box(finish(0xd26a4d, 'limestone'), x, 0.44 + h / 2, 0, 0.76, h, 1.81);
     k.box(cream, x, 0.43 + h, 0, 0.79, 0.083, 1.96);
     for (const j of sides) {
       k.box(vermilion, x, h + 0.49, j * 0.761, 0.771, 0.115, 0.139);
@@ -708,7 +822,7 @@ function haveli(k: Kit) {
     }
     if (i === 0 || Math.abs(i) === 2) smallSpire(k, x, 0.5 + h, 0, 0xee916a, 0.377);
     for (const j of sides) {
-      k.box(vermilion, x, 0.72, j * 0.912, 0.44, 0.58, 0.035);
+      k.box(finish(vermilion, 'brocade'), x, 0.72, j * 0.912, 0.44, 0.58, 0.035);
       k.orb(vermilion, x, 1.03, j * 0.916, 0.217, 0.259, 0.027);
       k.box(gold, x, 1.32, j * 0.98, 0.55, 0.042, 0.24);
       k.box(cream, x * 0.99 + 0.301, 1.02, j * 0.93, 0.043, 1.12, 0.066);
@@ -744,18 +858,31 @@ export const asianScenes: Record<string, District> = {
         }
         k.beam(teak, [-1.648, 1.03, 0], [-0.825, 2.01, 0], 0.037);
         for (let i = 0; i < 3; i++) {
-          k.drum(teak, -0.34 + i * 0.445, 1.012, -0.107, 0.22, 0.338, 1.09, 9);
+          k.drum(finish(teak, 'wicker'), -0.34 + i * 0.445, 1.012, -0.107, 0.22, 0.338, 1.09, 9);
           k.drum(ink, -0.34 + i * 0.445, 1.182, -0.107, 0.182, 0.037, 1, 9);
           k.gem(steel, -0.34 + i * 0.445, 1.232, -0.107, 0.092, 0.082, 0.181);
         }
       }
       for (const s of sides) {
-        k.box(brass, 0, 0.69, 1.034 * s, 3.14, 0.15, 0.137);
+        k.box(finish(brass, 'timber'), 0, 0.69, 1.034 * s, 3.14, 0.15, 0.137);
+        for (const j of sides) {
+          k.beam(coral, [j * 1.54, 0.69, s * 1.034], [j * 1.81, 0.825, s * 1.021], 0.069);
+          for (let n = -1; n <= 1; n++)
+            k.box(
+              n === 0 ? vermilion : brass,
+              j * 1.06 + n * 0.049,
+              0.784,
+              1.033 * s,
+              0.029,
+              0.132,
+              0.174,
+            );
+        }
         for (const j of sides) k.box(cream, 1.06 * j, 0.775, 0.655 * s, 0.066, 0.081, 0.92);
         k.beam(teak, [0.46, 0.971, s * 0.381], [-0.68, 0.986, s * 0.906], 0.058);
         k.box(gold, -0.676, 1.005, s * 0.908, 0.376, 0.065, 0.183, 0, -s * 0.47);
       }
-      k.box(leaf, 1.169, 0.912, 0, 0.517, 0.189, 0.711);
+      k.box(finish(leaf, 'wicker'), 1.169, 0.912, 0, 0.517, 0.189, 0.711);
       for (const i of sides) k.box(cream, 1.169 + i * 0.121, 1.021, 0, 0.033, 0.037, 0.713);
     },
     (k) => {
@@ -774,7 +901,7 @@ export const asianScenes: Record<string, District> = {
       k.beam(teak, [-1.53, 0.74, 0], [-1.95, 1.5, 0], 0.093);
       for (let j = 0; j < 6; j++)
         k.bud(j % 2 ? pool : pink, -1.9 + 0.119 * j, 1.45 - 0.114 * j, 0, 0.088, true);
-      k.box(ink, 1.33, 0.933, 0, 0.55, 0.41, 0.791);
+      k.box(finish(ink, 'steel'), 1.33, 0.933, 0, 0.55, 0.41, 0.791);
       k.beam(slate, [1.39, 0.99, 0], [1.986, 0.4, 0], 0.065);
       for (const i of sides) {
         k.beam(
@@ -825,7 +952,7 @@ export const asianScenes: Record<string, District> = {
     haveli,
     (k) => {
       plinth(k, coral, cream, sea, 0.6);
-      k.box(pool, 0, 0.601, 0, 3.31, 0.039, 1.8);
+      k.box(finish(pool, 'water'), 0, 0.601, 0, 3.31, 0.039, 1.8);
       for (let i = -2; i <= 2; i++) {
         k.drum(cream, i * 0.67, 0.84, 0, 0.126, 0.48, 0.49);
         k.orb(moon, i * 0.67, 1.12, 0, 0.132, 0.163, 0.132);

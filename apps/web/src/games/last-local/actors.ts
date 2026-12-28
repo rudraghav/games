@@ -24,7 +24,8 @@ const skin = 0xb95f39,
   jacket = 0xffac13,
   seam = 0xcb5209,
   yolk = 0xffcb29;
-const pearl = 0xffefd5,
+const glass = 0x51e7ff,
+  pearl = 0xffefd5,
   steel = 0x8295a7,
   coral = 0xff2844,
   ember = 0xff5c29;
@@ -367,7 +368,7 @@ class Cast extends Rig {
     this.part('plate', 0xb8996e, body, 0, 0.066, 0.224, 0.123, 0.062, 0.032);
     this.part('plate', seam, body, 0, 0.304, 0.211, 0.025, 0.36, 0.015);
     for (const s of sides) {
-      this.part('cloth', yolk, body, 0.235 * s, 0.416, 0.005, 0.287, 0.273, 0.345);
+      this.part('cloth', yolk, body, 0.265 * s, 0.416, 0.005, 0.326, 0.303, 0.378);
       this.part(
         'plate',
         ink,
@@ -405,53 +406,89 @@ class Cast extends Rig {
       0.691,
       0.094,
       -twist,
-      -brace * 0.74 + 0.28 * reload + 0.211 * blow.z,
+      -0.245 - brace * 0.74 + 0.43 * reload + 0.211 * blow.z,
       sideLean * 0.58 - 0.165 * blow.x - 0.035 * rocking,
+      1.1,
     );
     this.part('cloth', skin, head, 0, 0, 0.011, 0.403, 0.486, 0.409);
     this.part('cloth', 0x452121, head, 0, -0.099, 0.041, 0.402, 0.284, 0.36);
     this.part('cloth', skin, head, 0, -0.002, 0.111, 0.36, 0.298, 0.236);
-    // Match the overhead shell. A dark gasket separates the blue visor
-    // from the amber dome even under the warm lamps on the wedding map.
-    this.part('cloth', ink, head, 0, 0.073, 0.036, 0.519, 0.325, 0.501);
-    this.part('cloth', 0x163753, head, 0, 0.063, 0.147, 0.476, 0.253, 0.331);
-    this.part('light', 0x89eaf3, head, -0.058, 0.069, 0.292, 0.233, 0.045, 0.057, 0, -0.121);
+    // A wraparound diving visor. Keep its cool reflection clear of the
+    // damage wash, with a black gasket against bright floors and hot lights.
+    this.part('cloth', ink, head, 0, 0.041, 0.071, 0.574, 0.389, 0.566);
+    this.part('cloth', 0x0b3a58, head, 0, 0.032, 0.155, 0.543, 0.287, 0.46);
+    this.part('light', 0x89eaf3, head, 0, 0.053, 0.363, 0.351, 0.094, 0.088);
+    this.part('light', 0xe0ffff, head, -0.081, 0.076, 0.383, 0.118, 0.042, 0.056, 0, -0.121);
+    // The respirator and its filters read in profile. The side highlights
+    // taper towards the hinges so aim is visible even looking up the street.
+    this.part('shaft', ink, head, 0, -0.112, 0.231, 0.196, 0.148, 0.158, halfPi);
+    this.part('shaft', steel, head, 0, -0.112, 0.309, 0.136, 0.023, 0.113, halfPi);
+    for (const side of sides) {
+      this.part(
+        'light',
+        glass,
+        head,
+        side * 0.183,
+        0.054,
+        0.301,
+        0.228,
+        0.089,
+        0.07,
+        0,
+        0,
+        side * 0.81,
+      );
+      this.part(
+        'plate',
+        seam,
+        head,
+        side * 0.143,
+        -0.111,
+        0.191,
+        0.098,
+        0.129,
+        0.145,
+        0.14,
+        0,
+        0.48 * side,
+      );
+    }
     this.part('shaft', ink, head, 0, 0.132, -0.019, 0.548, 0.078, 0.568, -0.107);
     this.part('cloth', jacket, head, 0, 0.163, -0.021, 0.571, 0.387, 0.576, -0.107);
     this.part('shaft', seam, head, 0, 0.168, -0.02, 0.568, 0.041, 0.567, -0.107);
-    this.part('plate', ink, head, 0, 0.178, 0.227, 0.192, 0.117, 0.088, -0.107);
-    this.part('light', pearl, head, 0, 0.181, 0.268, 0.169, 0.095, 0.065);
+    this.part('plate', ink, head, 0, 0.178, 0.227, 0.227, 0.085, 0.101, -0.107);
+    this.part('light', pearl, head, 0, 0.181, 0.268, 0.156, 0.054, 0.058);
     // Three short lengths let the reflective stripe hug the dome.
     for (let n = -1; n <= 1; n++) {
       const z = n * 0.119 - 0.019;
       const y = n ? 0.335 : 0.356;
-      this.part('plate', seam, head, 0, y, z, 0.142, 0.028, 0.138, n * 0.347);
-      this.part('light', 0xfff1c1, head, 0, y + 0.015, z, 0.12, 0.036, 0.168, n * 0.347);
+      this.part('plate', ink, head, 0, y, z, 0.213, 0.039, 0.15, n * 0.347);
+      this.part('light', 0xfff1c1, head, 0, y + 0.019, z, 0.139, 0.042, 0.172, n * 0.347);
     }
     for (const side of sides) {
       this.part(
         'plate',
         ink,
         head,
-        side * 0.208,
-        0.275,
+        side * 0.202,
+        0.274,
         -0.036,
-        0.062,
-        0.045,
-        0.183,
+        0.09,
+        0.047,
+        0.244,
         0,
         side * -0.66,
       );
       this.part(
-        'plate',
-        steel,
+        'light',
+        glass,
         head,
         side * 0.222,
-        0.294,
-        -0.068,
-        0.036,
-        0.022,
-        0.081,
+        0.299,
+        -0.042,
+        0.063,
+        0.043,
+        0.193,
         0,
         side * -0.66,
       );
@@ -486,27 +523,27 @@ class Cast extends Rig {
       this.part('shaft', ink, head, 0.231 * side, 0.042, -0.031, 0.195, 0.087, 0.187, 0, halfPi);
       this.part('shaft', yolk, head, 0.268 * side, 0.043, -0.031, 0.132, 0.029, 0.126, 0, halfPi);
     }
-    this.part('plate', ink, body, -0.332, 0.452, -0.035, 0.154, 0.161, 0.305, 0.08, -0.28);
+    this.part('plate', ink, body, -0.381, 0.475, -0.035, 0.177, 0.173, 0.371, 0.08, -0.28);
     this.part(
       'light',
       slot.primed ? 0x68ffdf : pearl,
       body,
-      -0.346,
-      0.546,
+      -0.398,
+      0.572,
       -0.035,
-      0.112,
-      0.028,
-      0.115,
+      0.128,
+      0.047,
+      0.197,
       0.08,
       -0.28,
     );
-    this.part('shaft', ink, body, -0.324, 0.593, -0.148, 0.038, 0.28, 0.038, -0.29);
-    this.part('light', 0xff8545, body, -0.324, 0.733, -0.191, 0.055, 0.056, 0.055);
+    this.part('shaft', ink, body, -0.373, 0.593, -0.148, 0.038, 0.28, 0.038, -0.29);
+    this.part('light', 0xff8545, body, -0.373, 0.733, -0.191, 0.055, 0.056, 0.055);
 
     // A shoulder saddle shows the last three loaded shotgun shells.
     // Other loadouts carry the operator's slashed reflective badge.
-    const pad = this.frame(this.motion, body, 0.327, 0.508, -0.012, 0.07, 0.103, -0.41);
-    this.part('plate', ink, pad, 0, 0, 0, 0.196, 0.112, 0.373);
+    const pad = this.frame(this.motion, body, 0.373, 0.523, -0.012, 0.07, 0.103, -0.41);
+    this.part('plate', ink, pad, 0, 0, 0, 0.218, 0.127, 0.394);
     this.part('plate', slate, pad, 0, 0.056, 0, 0.151, 0.031, 0.324);
     if (pump) {
       for (let i = 0; i < 3; i++) {
@@ -546,17 +583,23 @@ class Cast extends Rig {
         0.47 * reload,
       -0.53 * reload - 0.114 * blow.x + 0.052 * rocking,
     );
+    // Work in gun space so the trigger hand never slides off the grip.
+    // A loose cylinder swings sideways. A drum sits across the receiver.
+    // For a box magazine, pull down parallel to its rail before seating.
+    const revolver = slot.gun.family === 'Revolver';
+    const drum = slot.gun.family === 'SMG' || slot.gun.family === 'LMG';
+    const grip = pistol ? 0.058 : pump ? 0.328 - 0.118 * cycle : heavy ? 0.337 : 0.284;
+    const loadX = revolver ? 0.228 : drum ? 0.185 : 0.074;
+    const loadY = revolver ? 0.065 : drum ? -0.244 : -0.3;
+    const loadZ = revolver ? 0.102 : pistol ? 0.018 : 0.12;
     for (const s of sides) {
-      const shoulder = this.joint.set(s * 0.264, 0.401, 0.009).applyMatrix4(body);
+      const shoulder = this.joint.set(s * 0.295, 0.401, 0.009).applyMatrix4(body);
       const support = s > 0;
-      const grip = pistol ? 0.074 : pump ? 0.309 - 0.118 * cycle : heavy ? 0.337 : 0.262;
-      const wrist = this.end
-        .set(
-          s * 0.052 + (support ? 0.094 * reload : 0),
-          -0.061 - (support ? 0.233 * reload : 0),
-          support ? grip + (0.119 - grip) * reload : 0.004,
-        )
-        .applyMatrix4(gun);
+      const reach = support ? reload : 0;
+      const x = support ? 0.084 + (loadX - 0.084) * reach : -0.062;
+      const y = support ? -0.079 + (loadY + 0.079) * reach : -0.068;
+      const z = support ? grip + (loadZ - grip) * reach : -0.014;
+      const wrist = this.end.set(x, y, z).applyMatrix4(gun);
       // The elbow pole follows the shoulders. Both wrists remain attached to
       // their grip while the support hand draws the magazine down and back.
       const flare = (heavy ? 0.995 : pistol ? 0.434 : 0.716) + (support ? 0.17 : 0.482) * kick;
@@ -576,7 +619,22 @@ class Cast extends Rig {
       this.bone('shaft', jacket, identity, wrist, elbow, 0.207, 0.236, 1.04);
       this.bone('shaft', ink, identity, wrist, elbow, 0.224, 0.209, 0.352);
       this.bone('shaft', steel, identity, wrist, elbow, 0.228, 0.237, 0.285);
-      this.part('cloth', trouser, identity, wrist.x, wrist.y, wrist.z, 0.169, 0.186, 0.167);
+      this.part('cloth', trouser, gun, x, y, z, 0.17, 0.176, 0.193);
+      this.part(
+        'plate',
+        0x465474,
+        gun,
+        x + s * 0.056,
+        y + 0.034,
+        z,
+        0.069,
+        0.107,
+        0.159,
+        0,
+        -s * 0.23,
+      );
+      this.part('plate', 0x202439, gun, x - s * 0.04, y, z + 0.067, 0.139, 0.124, 0.064);
+      this.part('cloth', 0xbd7344, gun, x - s * 0.038, y + 0.076, z - 0.034, 0.08, 0.074, 0.118);
     }
     carriedGun(this, gun, slot, Math.min(1, Math.sqrt(kick)), reload, cycle);
   }
@@ -807,7 +865,14 @@ class Cast extends Rig {
     }
   }
 
-  infected(e: Figure, time: number, map: Arena, compact: boolean, still: boolean) {
+  infected(
+    e: Figure,
+    time: number,
+    map: Arena,
+    compact: boolean,
+    still: boolean,
+    proximity: number,
+  ) {
     const { kind } = e;
     this.compact = compact;
     this.still = still || e.frozen > 0;
@@ -854,7 +919,14 @@ class Cast extends Rig {
     // Carry the shoulder over the supporting boot, then turn the chest
     // against the leading arm. Brace before a lunge without moving aim.
     const effort = rush || attack || guard ? 0 : step.energy;
-    const swing = Math.cos(step.phase * tau) * effort;
+    // Approach with one hand leading, then rake with the other. The reach
+    // anticipates contact without moving the attack origin or the hitbox.
+    const grab =
+      !this.still && (walker || runner || kind === 'brute') && !e.elite && !attack && !rush
+        ? proximity
+        : 0;
+    const rake = grab ? Math.sin(time * (runner ? 11 : heavy ? 6 : 8) + e.id * 2.43) : 0;
+    const swing = Math.cos(step.phase * tau) * effort * (1 - grab * 0.67);
     const weight = Math.cos((step.phase - step.contact / 2) * tau) * effort;
     const stagger = !this.still && e.hp * 2 < e.maxHp && !rush && !boss ? Math.max(0, swing) : 0;
     const lean =
@@ -878,7 +950,7 @@ class Cast extends Rig {
       weight * (heavy ? 0.066 : runner ? 0.025 : 0.042),
       hip - 0.046 - (rush ? 0.1 : 0.035) * wind - 0.21 * follow * resistance,
       0,
-      -gait.twist * swing - lead * reach * 0.84 + 0.26 * blow.x,
+      -gait.twist * swing - lead * reach * 0.84 + 0.26 * blow.x + 0.205 * grab * rake,
       lean,
       -gait.roll * weight + 0.17 * stagger + lead * slouch * 0.75 - 0.46 * blow.x,
     );
@@ -922,7 +994,26 @@ class Cast extends Rig {
         lead * 0.24,
       );
     }
+    // A broken collar or sleeveless running vest frames the pale neck.
+    // Use shoulder seams wide enough to read from the overhead camera.
+    const lining = runner ? 0xfc8748 : sling ? 0xb58660 : code & 0x800000 ? 0x75354b : 0x304254;
     for (const side of sides) {
+      if (!compact && (walker || runner)) {
+        this.part(
+          'plate',
+          lining,
+          torso,
+          side * width * 0.308,
+          0.49,
+          -0.066,
+          0.092,
+          0.105,
+          0.324,
+          0.225,
+          side * -0.29,
+          side * 0.23,
+        );
+      }
       // Keep both long red streamers exclusive to runners.
       if (!walker || (!sling && side === lead))
         this.part(
@@ -958,14 +1049,20 @@ class Cast extends Rig {
       if (guard) wrist.set(side * 0.231, -0.061, -0.125).applyMatrix4(this.gripSpace);
       else {
         const draw = runner ? 0.354 : heavy ? 0.146 : 0.211;
+        const claw = grab * (0.76 + 0.24 * side * rake);
         const arc = attack
           ? 0.619
           : (runner ? 0.21 : spitter ? 0.163 : 0.399) - draw * pump + 0.6 * lift;
         const elbowRoom = heavy ? 0.507 : runner ? 0.369 : 0.329;
         wrist.set(
-          side * (elbowRoom + 0.26 * lift + 0.087 * hurt) - blow.x * 0.153,
-          (attack ? 0.352 : runner ? 0.211 : 0.071) - 0.113 * pump + 1.29 * lift + 0.065 * hurt,
-          arc - 0.146 * blow.z,
+          side * (elbowRoom + 0.26 * lift + 0.087 * hurt + 0.159 * grab - 0.132 * claw) -
+            blow.x * 0.153,
+          (attack ? 0.352 : runner ? 0.211 : 0.071) -
+            0.113 * pump +
+            1.29 * lift * (1 - grab) +
+            0.065 * hurt +
+            (runner ? 0.294 : 0.468) * claw,
+          arc + (0.698 - arc) * claw - 0.146 * blow.z,
         );
       }
       // Limit the reach before solving so a recoil or long stride cannot
@@ -1022,6 +1119,22 @@ class Cast extends Rig {
         arm * 1.31,
         arm * 1.47,
       );
+      if (!compact && !guard && (runner || walker || heavy)) {
+        // Hooked fingers angle inward as the hand closes.
+        this.part(
+          'fang',
+          heavy ? steel : face,
+          torso,
+          wrist.x + side * arm * 0.272,
+          wrist.y + arm * 0.185,
+          wrist.z + arm * 0.691,
+          arm * 0.843,
+          arm * 1.387,
+          arm * 0.895,
+          1.42 + 0.34 * grab,
+          side * 0.4,
+        );
+      }
       if (runner) {
         // The swept fins follow the shoulders. Pale cuffs flash in counterphase.
         this.part(
@@ -1161,6 +1274,21 @@ class Cast extends Rig {
         this.part('plate', accent, torso, 0, 0.25 + i * 0.109, -0.308, 0.272, 0.048, 0.043);
       }
     }
+    if (!compact && (walker || runner)) {
+      this.part(
+        'shaft',
+        lining,
+        torso,
+        0,
+        0.484,
+        -0.021,
+        width * 0.88,
+        0.203,
+        0.541,
+        -0.238,
+        -0.11 * lead,
+      );
+    }
     if (boss) this.regalia(map, e, torso, time, wind);
 
     const head = this.frame(
@@ -1169,13 +1297,35 @@ class Cast extends Rig {
       0,
       0.593,
       0.111,
-      swing * 0.077 + lead * reach * 0.58,
-      -lean - 0.245 + 0.49 * slouch + 0.238 * blow.z + 0.66 * follow * resistance,
+      swing * 0.077 + lead * reach * 0.58 - 0.124 * grab * rake,
+      -lean -
+        (charging ? 0.253 : 0.476) +
+        0.49 * slouch +
+        0.238 * blow.z +
+        0.66 * follow * resistance +
+        0.097 * grab * rake,
       0.073 * s - lead * slouch - 0.19 * blow.x,
+      heavy ? 1.03 : 1.08,
     );
     this.part('cloth', boss ? ink : locks(code), head, 0, 0.022, -0.072, 0.492, 0.487, 0.436);
     this.part('cloth', face, head, 0, 0.018, 0.088, 0.453 + slouch * 0.21, 0.489, 0.374);
-    if (!compact) this.part('cloth', face, head, 0, -0.113, 0.099, 0.313, 0.303, 0.281);
+    // Sink the jaw beneath a dark, widening mouth. A spitter opens as its
+    // sacs inflate, and contact enemies snap in sync with their reaching arm.
+    const gape = spitter ? 0.095 * wind : grab * (0.051 + 0.044 * rake);
+    if (!compact)
+      this.part(
+        'cloth',
+        face,
+        head,
+        0,
+        -0.148 - gape,
+        0.147,
+        0.329,
+        0.207,
+        0.267,
+        -0.22 + gape * 3,
+      );
+
     this.part(
       'plate',
       accent,
@@ -1189,19 +1339,32 @@ class Cast extends Rig {
       -0.586,
       walker ? -0.31 * lead : 0,
     );
-    if (!compact) this.part('plate', ink, head, 0, -0.114, 0.236, 0.132, 0.064, 0.025);
+    if (!compact)
+      this.part(
+        'plate',
+        0x301429,
+        head,
+        0,
+        -0.109 - gape * 0.5,
+        0.268,
+        0.217,
+        0.104 + gape,
+        0.074,
+        -0.123,
+        0.056 * lead,
+      );
     // Glow from the deep sockets shows above the brow as well as in front.
     for (const side of sides) {
       this.part(
         'cloth',
-        0x45142e,
+        0x2b142b,
         head,
-        side * 0.101,
-        0.057,
-        0.232,
-        0.172,
-        0.126,
-        0.105,
+        side * 0.104,
+        0.049,
+        0.235,
+        0.234,
+        0.186,
+        0.157,
         0,
         side * 0.44,
       );
@@ -1209,32 +1372,44 @@ class Cast extends Rig {
         'light',
         attack ? 0xfff2a7 : eyes,
         head,
-        side * 0.103,
-        0.057,
-        0.262,
-        0.139,
-        0.074,
-        0.091,
+        side * 0.112,
+        0.053,
+        0.292,
+        0.159,
+        0.096,
+        0.092,
         0,
         side * 0.42,
       );
       if (!compact)
-        this.part('light', 0xffdfb4, head, side * 0.102, 0.061, 0.308, 0.053, 0.059, 0.027);
+        this.part('light', 0xffdfb4, head, side * 0.097, 0.053, 0.336, 0.057, 0.064, 0.028);
       this.part(
         'plate',
         face,
         head,
-        side * 0.099,
-        0.113,
-        0.239,
-        0.179,
-        0.049,
-        0.061,
+        side * 0.114,
+        0.14,
+        0.234,
+        0.216,
+        0.056,
+        0.084,
         0,
         side * 0.41,
       );
       if (!compact)
-        this.part('plate', pearl, head, side * 0.027, -0.108, 0.252, 0.019, 0.042, 0.017);
+        this.part(
+          'fang',
+          pearl,
+          head,
+          side * 0.066,
+          -0.094,
+          0.31,
+          0.075,
+          0.115,
+          0.056,
+          Math.PI - 0.169,
+          -side * 0.142,
+        );
       if (runner || charging) {
         this.part(
           'fang',
@@ -1250,7 +1425,18 @@ class Cast extends Rig {
           -side * 0.38,
         );
       }
-      if (spitter) this.part('light', eyes, head, side * 0.075, -0.11, 0.235, 0.091, 0.117, 0.091);
+      if (spitter)
+        this.part(
+          'light',
+          eyes,
+          head,
+          side * 0.075,
+          -0.12 - gape * 0.5,
+          0.306,
+          0.094,
+          0.117 + gape,
+          0.091,
+        );
     }
     if (e.elite) {
       this.part('shaft', ink, head, 0, 0.123, -0.045, 0.552, 0.224, 0.526, -0.171);
@@ -1302,8 +1488,13 @@ export function createActors(
         )
           continue;
       }
-      const distant = (enemy.x - player.x) ** 2 + (enemy.y - player.y) ** 2 > 25;
-      cast.infected(enemy, time, map, dense && distant && enemy.kind !== 'boss', still);
+      const distanceSq = (enemy.x - player.x) ** 2 + (enemy.y - player.y) ** 2;
+      const compact = dense && distanceSq > 25 && enemy.kind !== 'boss';
+      const proximity =
+        distanceSq > 6.25
+          ? 0
+          : Math.min(1, Math.max(0, player.radius + enemy.radius + 1 - Math.sqrt(distanceSq)));
+      cast.infected(enemy, time, map, compact, still, proximity);
     }
     brass(player, time, still || reducedDetail);
     if (!still) collapse(time, map, view, dense);

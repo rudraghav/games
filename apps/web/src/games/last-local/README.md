@@ -1,5 +1,11 @@
 # Last Local practice module
 
+V29. The fixed 256 × 256 surface atlas in `scenery-surfaces.ts` supplies the
+lit geometry and fallback bake. Keep its face routes and gutters in sync.
+The actor rig still shares seven batches. `fx-threat.ts` prioritizes paths
+by predicted contact and leaves committed trajectories in the simulation.
+Check the V29 actor, material and warning tests alongside map sweeps.
+
 V28. For repeatable combat captures, use `?three&verify&id=wedding&gun=15&tick=56`
 or `?three&verify&id=tokyo&gun=44` with the render check below. This runs the
 actual arena at wave 14 with a fixed seed and extra player health. Readback

@@ -1,3 +1,7 @@
+## 28 December 2026 · V29 character and environment pass
+
+Start from d685093. Improve Last Local characters, authored surface detail, shadow, reflected light and crowded combat cues. Give the seven lounges articulated people with movement, seating and gestures. Preserve game rules, local/remote visibility, privacy, avatars, fallbacks, input mapping and existing room navigation. Do not alter server, database or party contracts. Check matched hardware WebGL frames, multiple viewport sizes, scene costs, 34 maps and seven spaces before release. Use .vercel/llship/qa/v29 and .vercel/llship/provider/work-lastlocal29 for disposable checks. Retain selected evidence and any follow-up for Claude in docs/evidence/lastlocal29-2026-12-28.
+
 ## 28 December 2026 · V28 GPU review and release
 
 Start from 7fba6c9. Inspect the 3D renderer output of the shooter and the social spaces. Improve depth cues, identity, movement, weapon feedback, and render cost while keeping all game rules, controls, privacy boundaries and fallbacks. Verify scenes before and after, retire the V27 opt-in runner, test the affected modules and confirm the personal Games deployment and public routes. No database changes. Keep other checkouts intact. Isolate disposable files under .vercel/llship/qa/v28 and .vercel/llship/provider/work-lastlocal28.

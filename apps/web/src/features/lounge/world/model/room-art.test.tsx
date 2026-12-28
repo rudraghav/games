@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAMERA_TILT, PORTRAIT_YAW, keepInRoom } from './camera';
+import { layoutFor } from './destinations';
 import { salon } from './layout';
 import {
   CURTAIN_HOLD_MS,
@@ -157,6 +158,25 @@ describe('the room’s quiet life', () => {
 });
 
 describe('sitting reads as sitting', () => {
+  it.each([
+    ['frat', 0.41], ['dunes', 0.32], ['salon', 0.2], ['reef', 0.25],
+    ['garden', 0.25], ['terrace', 0.25], ['stars', 0.25],
+  ] as const)('matches the table seat in %s and resets on standing', (id, surface) => {
+    const room = layoutFor(id);
+    const anchor = room.anchors.find((a) => a.id.startsWith('seat:'))!;
+    expect(seatPose(room, { ...anchor, seated: true }, 0).surface).toBe(surface);
+    expect(seatPose(room, { ...anchor, seated: false }, 0).surface).toBe(0);
+  });
+
+  it('places the sitter inside the diwan without shifting the walk target', () => {
+    const bench = salon.anchors.find((a) => a.id === 'diwan:0:1')!;
+    const point = { x: bench.x, z: bench.z, seated: true };
+    const pose = seatPose(salon, point, PORTRAIT_YAW);
+    expect(pose.surface).toBe(0.6);
+    expect(Math.abs(pose.shift.z)).toBeCloseTo(0.79);
+    expect(point).toEqual({ x: bench.x, z: bench.z, seated: true });
+  });
+
   const seat = salon.anchors.find((anchor) => anchor.id === 'seat:t2:0')!;
   const table = salon.spots.find((spot) => spot.id === 't2')!;
 

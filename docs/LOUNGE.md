@@ -1,5 +1,18 @@
 # The lounge: a social world around the tables
 
+## V29 · People in the room
+
+At room and close zoom, guests walk, sit, hold drinks and gesture in 3D.
+The same avatar colours and earned frames appear in initials beside guests.
+A ring marks your own feet. The floor overview uses dots and group counts.
+Tap a group count to see individual people. Your character stays put. Walk, reset the view or return to the overview to follow yourself again.
+Seated guests rest on the local chair or cushion, including the upstairs tables.
+Walking follows distance travelled. A jump in location resets the stride.
+Reduced motion keeps poses still. The camera and body projection determine
+where labels and taps land, including on the upper floor and in portrait.
+The appearance is illustrative and local. No new profile or presence fields
+are transmitted. The list, photo booth and voice controls keep their existing roles.
+
 ## V28 · Stage and room detail
 
 The Frat House booth has two platters, side grilles, faders and a level display.

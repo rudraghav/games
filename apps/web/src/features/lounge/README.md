@@ -13,6 +13,17 @@ from the workspace root. Serve the generated file locally with the public
 The harness uses local simulated occupants and the real renderer. Compare
 a moving stage with `&reduced`. No party account or networking is involved.
 
+V29. `world/guest-figures.ts` renders all visible bodies in one instanced
+draw. Keep presence, name, blocking, seating and hover decisions in the
+existing models. Standing spots and sitting anchors have different poses.
+Check the seat surface in `world/model/sitting.ts` against the room mesh
+when changing furniture. Keep the walking anchor separate from the seated
+body offset. A visible group count takes priority over picking the floor.
+For repeatable checks use `?zone=frat&view=dj&zoom=84&pose=sway&cast&guests=5`,
+`?zone=salon&pose=seat&held=chai&zoom=108` or `?zone=garden&pose=wave`.
+For foreground frame intervals append `&timed`. The test clock discards the
+first 20 frames and the synthetic presence never reaches the network.
+
 V26 builds the first five rooms with `world/destination-furniture.ts`. Match the seat anchor, table height and sightline to the card overlay in both camera angles. The Frat House loft uses a single walkable height for each x,z in `world/model/house.ts`. Both staircases interpolate that height. Camera, name tags, furniture, ray picking and party guests must all agree. Keep the four table matches first in the station array because they own independent animated meshes. The additional fixtures share a mesh and retain station-specific triangle ranges.
 
 `HouseActivities` loads on demand. Serve the existing drink or sweet token to presence. Recipes, toast timing and both turntables stay local. Dance steps use the existing party session when available. A public visitor sees a local animation. Dune Palace shares the fire activity and keeps its stage mix.

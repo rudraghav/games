@@ -9,6 +9,7 @@ import { europeScenes } from './scenery-europe';
 import { buildFloor } from './scenery-floor';
 import {
   Kit,
+  type Lamp,
   brass,
   bulbs,
   cream,
@@ -61,7 +62,7 @@ const urban = new Set([
   'berlin',
 ]);
 
-function castLight(scene: Scene, map: Arena, look: Treatment) {
+function castLight(scene: Scene, map: Arena, look: Treatment, fixtures: Iterable<Lamp>) {
   const floor = scene.children.find(
     (o) => o instanceof Mesh && o.position.y === 0 && o.material.map instanceof CanvasTexture,
   );
@@ -82,15 +83,20 @@ function castLight(scene: Scene, map: Arena, look: Treatment) {
     stamp.data[4 * i] = 5;
     stamp.data[4 * i + 1] = 9;
     stamp.data[4 * i + 2] = 26;
-    stamp.data[4 * i + 3] = 255;
+    // Keep contact shadows dense. A high canopy admits more skylight,
+    // so give its cast shadow a softer penumbra than a low kerb.
+    stamp.data[4 * i + 3] = 255 - Math.min(70, 24 * heights[i]);
   }
   pen.putImageData(stamp, 0, 0);
   c.save();
   c.setTransform(image.width / 40, 0, 0, image.height / 30, 0, 0);
-  c.globalAlpha = 0.32;
+  c.globalAlpha = 0.35;
   c.drawImage(mask, 0, 0, 40, 30);
-  c.globalAlpha = 0.12;
-  c.drawImage(mask, 0.09, -0.07, 40, 30);
+  c.globalAlpha = 0.055;
+  for (const offset of [-0.14, 0.14]) {
+    c.drawImage(mask, offset, 0, 40, 30);
+    c.drawImage(mask, 0, offset, 40, 30);
+  }
   mask.width = mask.height = 0;
   const pool = (x: number, z: number, r: number, color: string, alpha: number) => {
     const glow = c.createRadialGradient(x, z, 0, x, z, r);
@@ -102,6 +108,26 @@ function castLight(scene: Scene, map: Arena, look: Treatment) {
   };
   // Bake the practical lights after the directional shadow. A canopy blocks
   // the key but its lanterns still light up the pavement directly below.
+  // The same practicals that tint nearby faces leave an elliptical
+  // reflection on the floor. Keep the bespoke lantern streaks separate.
+  if (map.id !== 'tokyo' && map.id !== 'wedding') {
+    const polished = urban.has(map.id) || map.id === 'venice';
+    c.save();
+    c.globalCompositeOperation = 'screen';
+    for (const { x, y, z, intensity, tint } of fixtures) {
+      if (x < 0 || x > 40 || z < 0 || z > 30) continue;
+      const radius = Math.min(2.18, 0.91 + y * 0.46);
+      const color = '#' + tint.getHexString();
+      pool(x, z, radius, color, 0.12 + 0.22 * intensity);
+      if (!polished) continue;
+      c.save();
+      c.translate(x, z + 0.45 * y);
+      c.scale(0.24, 1);
+      pool(0, 0, radius * 0.72, color, 0.26 * intensity);
+      c.restore();
+    }
+    c.restore();
+  }
   for (const b of map.blocks) {
     const edge = b.y + b.h * 0.5;
     if (map.id === 'tokyo' || map.id === 'wedding') {
@@ -273,7 +299,7 @@ export function buildSet(scene: Scene, map: Arena) {
   }
   perimeter(k, map);
   skyline(k, map);
-  k.flush(scene);
+  return k.flush(scene);
 }
 
 export function buildScenery(
@@ -282,8 +308,8 @@ export function buildScenery(
   look: Treatment = grade(map.id, 'auto'),
 ): (timeSeconds: number) => void {
   buildFloor(scene, map);
-  buildSet(scene, map);
-  castLight(scene, map, look);
+  const fixtures = buildSet(scene, map);
+  castLight(scene, map, look, fixtures);
   const lights = scene.getObjectByName('Scenery lights');
   const m =
     lights instanceof Mesh && lights.material instanceof MeshBasicMaterial ? lights.material : null;

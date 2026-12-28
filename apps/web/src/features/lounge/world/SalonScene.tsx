@@ -7,12 +7,10 @@ import {
   CanvasTexture,
   CircleGeometry,
   type Color,
-  CylinderGeometry,
   DirectionalLight,
   DoubleSide,
   Float32BufferAttribute,
   Group,
-  Matrix4,
   InstancedBufferAttribute,
   InstancedMesh,
   LinearSRGBColorSpace,
@@ -36,7 +34,7 @@ import {
   WebGLRenderer,
   type Material,
 } from 'three';
-import { ATLAS_CELL, ATLAS_CELLS, ATLAS_COLUMNS, AvatarAtlas, CENTRE_Y, DIAMETER, palette } from './avatar-atlas';
+import { ATLAS_CELL, ATLAS_CELLS, ATLAS_COLUMNS, AvatarAtlas, DIAMETER, palette } from './avatar-atlas';
 import { fitTableButton, place, TABLE_TARGET, type Placement } from './model/declutter';
 import { FrameGovernor, venueRatio } from './model/frame-governor';
 import {
@@ -44,6 +42,7 @@ import {
   FIELD_OF_VIEW,
   WALL_MARGIN,
   clampZoom,
+  defaultZoom,
   distanceFor,
   keepInRoom,
   keepInSafeArea,
@@ -87,7 +86,8 @@ import { DRINK_CELL } from './model/drinks';
 import { backWallMargin, type WallSide } from './model/walls';
 import { roomLights } from './lounge-light';
 import { localHour, moodAt, type Mood } from './model/room-life';
-import { STAND, lipPlacement, seatPose } from './model/sitting';
+import { GuestFigures } from './guest-figures';
+import { lipPlacement, seatPose } from './model/sitting';
 import { CLUSTER_POOL, type OverlayRegistry } from './overlay';
 
 const ART = '/lounge';
@@ -96,12 +96,10 @@ const MEDALLION_LEAN = CAMERA_TILT * 0.6;
 /** The plane carrying a medallion: the atlas cell is wider than the circle inside it. */
 const MEDALLION_PLANE = (PERSON_DIAMETER * ATLAS_CELL) / (DIAMETER + 8);
 const TABLE_HEIGHT = 0.36;
-/** An instance hidden without changing the count: scaled to nothing. */
-const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 /** The house cat's 128 px cell in world units: curled up, a little wider than a cushion. */
 const CAT_SIZE = 1.5;
 /** A held drink's 96 px cell in world units. */
-const DRINK_SIZE = 0.5;
+const DRINK_SIZE = 0.32;
 
 export type ScenePick =
   | { kind: 'person'; id: string }
@@ -496,10 +494,8 @@ interface TagState {
 
 /**
  * The salon drawn with three.js from the scene descriptor: a perspective camera tilted 55°
- * with a narrow field of view, furniture with height, standing medallions on small bases with
- * contact shadows, warm light and lamp glow. People are three instanced draws (medallions,
- * bases, shadows), plus dots at far zoom. Imperative on purpose: it runs in the frame loop,
- * outside React. Reads only `SceneSpec` and the world's position for the camera.
+ * with projected guest labels and warm lamps. Bodies, badges and shadows each share
+ * one instanced draw. The overview uses dots. The frame loop runs outside React.
  */
 class SalonRenderer {
   readonly renderer: WebGLRenderer;
@@ -508,7 +504,7 @@ class SalonRenderer {
   readonly camera: PerspectiveCamera;
   private readonly people: InstancedMesh;
   private glints?: ReturnType<typeof danceGlints>;
-  private readonly bases: InstancedMesh;
+  private readonly guests = new GuestFigures(ATLAS_CELLS);
   private readonly shadows: InstancedMesh;
   private readonly dots: InstancedMesh;
   /** A dark rim under each far-zoom dot, so people never read as cushions. */
@@ -542,7 +538,12 @@ class SalonRenderer {
   private readonly target = new Vector3();
   private ppu: number;
   private readonly tagState = new WeakMap<HTMLElement, TagState | null>();
-  private order: { id: string; x: number; z: number; self: boolean }[] = [];
+  private readonly crowdTargets: { x: number; y: number; centre: Point }[] = [];
+  private inspecting: { centre: Point; origin: Point } | null = null;
+  private readonly bodies = new Map<string, {
+    x: number; top: number; foot: number; width: number; self: boolean;
+    head?: { x: number; y: number }; badge?: { x: number; y: number };
+  }>();
   private lastSpec: SceneSpec | null = null;
   private resizeObserver: ResizeObserver;
   private size = { width: 0, height: 0 };
@@ -597,7 +598,6 @@ class SalonRenderer {
     this.atlasTexture = new CanvasTexture(this.atlas.canvas);
     this.atlasTexture.anisotropy = 4;
     this.people = new InstancedMesh(atlasGeometry(ATLAS_CELLS), atlasMaterial(this.atlasTexture, ATLAS_COLUMNS, ATLAS_COLUMNS), ATLAS_CELLS);
-    this.bases = new InstancedMesh(new CylinderGeometry(0.3, 0.34, STAND, 20), new MeshLambertMaterial({ color: paintedColour('#8a6a3c') }), ATLAS_CELLS);
     const shadowTexture = gradient(64, [[0, 'rgba(20,10,4,0.6)'], [1, 'rgba(20,10,4,0)']]);
     this.shadows = new InstancedMesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false }), ATLAS_CELLS);
     this.dots = new InstancedMesh(new CircleGeometry(0.42, 20), new MeshBasicMaterial({ transparent: true }), ATLAS_CELLS);
@@ -613,7 +613,7 @@ class SalonRenderer {
     this.cat = this.catTexture && new InstancedMesh(atlasGeometry(1), atlasMaterial(this.catTexture, 3, 2, true), 1);
     this.drinksTexture = new TextureLoader().load(`${ART}/drinks.webp`);
     this.drinks = new InstancedMesh(atlasGeometry(ATLAS_CELLS), atlasMaterial(this.drinksTexture, 4, 1, true), ATLAS_CELLS);
-    for (const mesh of [this.people, this.bases, this.shadows, this.dots, this.dotRims, this.rings, this.pathDots, this.lips, this.cat, this.drinks]) {
+    for (const mesh of [this.people, this.shadows, this.dots, this.dotRims, this.rings, this.pathDots, this.lips, this.cat, this.drinks]) {
       if (!mesh) continue;
       mesh.frustumCulled = false;
       mesh.count = 0;
@@ -626,7 +626,7 @@ class SalonRenderer {
     this.selfRing.renderOrder = 5;
     this.dotRims.renderOrder = 6;
     this.dots.renderOrder = 7;
-    this.scene.add(this.shadows, this.rings, this.pathDots, this.selfRing, this.bases, this.people, this.dotRims, this.dots);
+    this.scene.add(this.shadows, this.rings, this.pathDots, this.selfRing, this.guests.mesh, this.people, this.dotRims, this.dots);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(host);
@@ -680,6 +680,16 @@ class SalonRenderer {
   private follow(): Vector3 {
     const { world, controls } = this.props;
     const view = this.view();
+    // A count can be on the other side of the room. While stationary, inspect
+    // its world position. Walking, Fit or returning to the overview resumes follow.
+    if (this.inspecting) {
+      const { centre, origin } = this.inspecting;
+      if (world.position.x === origin.x && world.position.z === origin.z && levelOf(controls.zoom.current) !== 'far') {
+        const aim = safeCentreTarget(this.size, controls.insets.current, centre, this.ppu, view);
+        return new Vector3(aim.x, this.elevation(centre.x, centre.z) + 0.8, aim.z);
+      }
+      this.inspecting = null;
+    }
     const at = { x: world.position.x + world.look.x, z: world.position.z + world.look.z };
     const centre = safeCentreTarget(this.size, controls.insets.current, at, this.ppu, view);
     const pan = controls.pan.current;
@@ -727,6 +737,7 @@ class SalonRenderer {
   }
 
   frameCamera() {
+    this.inspecting = null;
     this.ppu = this.props.controls.zoom.current;
     this.target.copy(this.follow());
     this.placeCamera();
@@ -773,7 +784,7 @@ class SalonRenderer {
       // For measurements and browser checks: the latest descriptor and screen projection.
       stats.spec = this.lastSpec;
       stats.circles = this.circles;
-      // How many sitters show a cushion front, and how many circles stand on a stand.
+      // How many sitters show a cushion front.
       stats.cushionFronts = this.lips?.count ?? 0;
       stats.cat = this.catPose;
       // Whether the guestbook's stand shows its lit page (B8).
@@ -924,58 +935,82 @@ class SalonRenderer {
     const beat = reducedMotion ? 0 : this.props.world.danceBeat(now);
     const yaw = this.props.controls.yaw.current;
     const { right, down } = screenAxes(yaw);
-    this.order = [];
+    this.bodies.clear();
+    this.guests.begin();
+    const tilt = this.view().tilt;
+    let badges = 0;
+    this.selfRing.visible = false;
     for (const person of spec.people) {
       seen.add(person.id);
       const cell = this.cellFor(person);
       if (cell < 0) continue;
-      this.order.push({ id: person.id, x: person.x, z: person.z, self: person.self });
       const settle = person.self && now < this.glowUntil ? 1 - (this.glowUntil - now) / 400 : 1;
       // An emote (wave, cheer…) or a toy makes the person hop twice; nothing with reduced motion.
       const emote = this.props.world.bubbles.get(person.id);
       const hop = emote?.emote || emote?.toy ? emoteHop(now - emote.at, reducedMotion) : 0;
-      // Sitting reads as sitting: on a cushion the circle loses its stand, sinks into the
-      // cushion and leans a little toward the table; the cushion's painted front covers its edge.
       const pose = seatPose(this.props.world.zone, person, yaw);
       const step = !person.clustered && this.props.world.danceStep(person.id);
       const dance = step ? dancePose(step, beat, person.seated, reducedMotion) : null;
       const x = person.x + pose.shift.x + right.x * (dance?.side ?? 0);
       const z = person.z + pose.shift.z + right.z * (dance?.side ?? 0);
-      // The low chairs have real backs and a padded seat above the salon's poufs.
-      const chair = pose.cushion && this.props.world.zone.id !== 'salon' && !isVenue(this.props.world.zone.id);
       const floor = this.elevation(person.x, person.z);
-      const lift = floor + pose.bottom + (chair ? 0.1 : 0) + person.bob + hop + (dance?.rise ?? 0) + (MEDALLION_PLANE * closeScale) / 2 * Math.cos(MEDALLION_LEAN) - (settle < 1 ? (1 - settle) * 0.08 : 0);
-      helper.position.set(x, lift, z);
-      // Lean back toward the camera, turned with the view, then lean into turns.
-      const life = idle(person.id, now / 1000, person.seated, reducedMotion);
-      helper.rotation.set(-MEDALLION_LEAN, yaw + (dance?.turn ?? 0), person.lean + life.sway + pose.roll + (dance?.lean ?? 0), 'YXZ');
-      helper.scale.setScalar(MEDALLION_PLANE * closeScale * life.breath);
-      helper.updateMatrix();
-      this.people.setMatrixAt(count, helper.matrix);
-      cellArray[count] = cell;
-      fadeArray[count] = person.clustered ? 0 : far;
-      if (dance) {
+      const seated = pose.sitting !== 'standing';
+      const seat = pose.surface;
+      if (person.self && far > 0.5) {
+        this.selfRing.visible = true;
+        this.selfRing.position.set(person.x + pose.shift.x, floor + seat + 0.045, person.z + pose.shift.z);
+      }
+      const lift = floor + seat + person.bob + hop + (dance?.rise ?? 0) + (settle < 1 ? (1 - settle) * 0.08 : 0);
+      const life = idle(person.id, now / 1000, seated, reducedMotion);
+      const scale = (1 + (closeScale - 1) * 0.45) * life.breath * (0.52 + 0.48 * far);
+      const foot = this.projectAtHeight(x, floor + seat, z);
+      const dot = far < 0.5;
+      const radius = this.ppu * 0.45;
+      // Skip off-screen detail, keeping a margin for guests partly in frame.
+      const visible = !person.clustered && foot.x > -2 * radius && foot.x < this.size.width + 2 * radius &&
+        foot.y > -2 * radius && foot.y < this.size.height + 5 * radius;
+      const figure = visible && !dot;
+      let top = foot.y - radius;
+      let head, badge;
+      if (figure) {
+        this.guests.add(person, {
+          x, y: lift, z, scale, now, seated, detail: this.ppu >= 43, still: reducedMotion,
+          yaw: yaw + (dance?.turn ?? 0) - pose.roll * 3, tilt: tilt - 0.6,
+          lean: person.lean + life.sway + pose.roll + (dance?.lean ?? 0),
+          step: step || undefined, beat, gesture: emote?.emote, elapsed: emote ? now - emote.at : 0,
+        });
+        const face = this.guests.face;
+        head = this.projectAtHeight(face.x, face.y, face.z);
+        top = head.y - radius * scale;
+        // Keep the atlas identity and reward frame beside the face, clear of the eyes.
+        if (person.frame || person.speaking || !person.self) {
+          const offset = 0.47 * scale;
+          helper.position.set(face.x + right.x * offset + down.x * 0.2, face.y + 0.32, face.z + right.z * offset + down.z * 0.2);
+          badge = this.projectAtHeight(helper.position.x, helper.position.y, helper.position.z);
+          helper.rotation.set(-tilt, yaw, 0, 'YXZ');
+          helper.scale.setScalar(MEDALLION_PLANE * (person.frame ? 0.43 : 0.34) * scale);
+          helper.updateMatrix();
+          this.people.setMatrixAt(badges, helper.matrix);
+          cellArray[badges] = cell;
+          fadeArray[badges++] = far;
+        }
+      }
+      if (visible) this.bodies.set(person.id, {
+        x: foot.x, top, head, badge, foot: foot.y + radius * (dot || seated ? 1 : 0.4),
+        width: this.ppu * (dot ? 0.84 : 1.02 * scale), self: person.self,
+      });
+      if (dance && visible) {
         if (!this.glints) {
           this.glints = danceGlints();
           this.scene.add(this.glints);
         }
-        // Centre on the portrait inside the atlas cell. At far zoom mark the
-        // floor dot instead. The glints move independently of the guest's face.
-        const dot = far < 0.5;
-        if (dot) helper.position.set(person.x, floor + 0.034, person.z);
-        else helper.translateY(((ATLAS_CELL / 2 - CENTRE_Y) / ATLAS_CELL) * helper.scale.y);
+        if (dot) helper.position.set(x, floor + seat + 0.065, z);
+        else helper.position.copy(this.guests.face);
         helper.rotation.set(dot ? -Math.PI / 2 : -MEDALLION_LEAN, yaw, dance.ornament, 'YXZ');
-        helper.scale.setScalar((dot ? 1 : closeScale * (person.frame ? 1.12 : 1)) * dance.size);
+        helper.scale.setScalar((dot ? 1 : scale * (person.frame ? 0.92 : 0.84)) * dance.size);
         helper.updateMatrix();
         this.glints.setMatrixAt(glints++, helper.matrix);
       }
-      if (pose.stand) {
-        helper.position.set(person.x, floor + STAND / 2, person.z);
-        helper.rotation.set(0, 0, 0);
-        helper.scale.set(closeScale, 1, closeScale);
-        helper.updateMatrix();
-        this.bases.setMatrixAt(count, helper.matrix);
-      } else this.bases.setMatrixAt(count, HIDDEN);
       if (pose.cushion && pose.lip !== null && this.lips && lipCells && lipFades && !person.clustered) {
         const lip = lipPlacement(pose.cushion, yaw);
         // The sheet's cells keep a 4 px gutter around the painted 120 × 56 px front. It leans
@@ -991,15 +1026,9 @@ class SalonRenderer {
         lipFades[lips] = far;
         lips += 1;
       }
-      // Something from the tray in hand (B7): at the circle's right, a little low, leaning back
-      // like the circle and just in front of it.
-      if (person.held && !person.clustered) {
-        const size = DRINK_SIZE * closeScale;
-        helper.position.set(
-          x + right.x * 0.62 + down.x * 0.08,
-          lift - 0.2,
-          z + right.z * 0.62 + down.z * 0.08,
-        );
+      if (person.held && figure) {
+        const size = DRINK_SIZE * scale;
+        helper.position.copy(this.guests.hand);
         helper.rotation.set(-MEDALLION_LEAN, yaw, 0, 'YXZ');
         helper.scale.set(size, size, 1);
         helper.updateMatrix();
@@ -1009,13 +1038,13 @@ class SalonRenderer {
         drinks += 1;
       }
       const shadow = 1 - (dance?.rise ?? 0) * 0.8;
-      placeFlat(this.shadows, count, person.x, floor + 0.014, person.z + 0.05, 1.1 * shadow, 0.9 * shadow, 0);
+      placeFlat(this.shadows, count, x, floor + seat + 0.036, z + 0.045, 1.15 * shadow, 0.77 * shadow, 0);
       if (far < 1 && !person.clustered) {
         // A light disc with a dark rim: the reverse of a cushion (dark, saturated), so people
         // read as people at a glance. Yours has a sage rim and a white middle.
-        placeFlat(this.dotRims, dots, person.x, floor + 0.028, person.z, 1, 1, 0);
+        placeFlat(this.dotRims, dots, x, floor + seat + 0.051, z, 1, 1, 0);
         this.dotRims.setColorAt(dots, paintedColour(person.self ? '#4d6550' : '#2a1a10'));
-        placeFlat(this.dots, dots, person.x, floor + 0.03, person.z, 1, 1, 0);
+        placeFlat(this.dots, dots, x, floor + seat + 0.055, z, 1, 1, 0);
         this.dots.setColorAt(dots, paintedColour(person.self ? '#fffcf7' : palette[person.avatar % 4][0]));
         dots += 1;
       }
@@ -1029,8 +1058,8 @@ class SalonRenderer {
       this.glints.count = glints;
       if (glints) this.glints.instanceMatrix.needsUpdate = true;
     }
-    this.people.count = far > 0.02 ? count : 0;
-    this.bases.count = far > 0.02 ? count : 0;
+    this.guests.finish(seen);
+    this.people.count = badges;
     if (this.lips) this.lips.count = far > 0.02 ? lips : 0;
     this.drinks.count = far > 0.02 ? drinks : 0;
     for (const mesh of [this.lips, this.drinks, this.people]) {
@@ -1042,14 +1071,12 @@ class SalonRenderer {
     this.shadows.count = count;
     this.dots.count = dots;
     this.dotRims.count = dots;
-    (this.dots.material as MeshBasicMaterial).opacity = 1 - far;
-    (this.dotRims.material as MeshBasicMaterial).opacity = 1 - far;
-    for (const mesh of [this.bases, this.shadows, this.dots, this.dotRims]) if (mesh.count) mesh.instanceMatrix.needsUpdate = true;
+    (this.dots.material as MeshBasicMaterial).opacity = Math.min(1, 2 - 2 * far);
+    (this.dotRims.material as MeshBasicMaterial).opacity = Math.min(1, 2 - 2 * far);
+    for (const mesh of [this.shadows, this.dots, this.dotRims]) if (mesh.count) mesh.instanceMatrix.needsUpdate = true;
     if (dots && this.dots.instanceColor) this.dots.instanceColor.needsUpdate = true;
     if (dots && this.dotRims.instanceColor) this.dotRims.instanceColor.needsUpdate = true;
-    const self = spec.people.find((person) => person.self);
-    this.selfRing.visible = Boolean(self) && far > 0.5;
-    if (self) this.selfRing.position.set(self.x, this.elevation(self.x, self.z) + 0.016, self.z);
+
   }
 
   /** Rings on anchors: yours glows when you settle; open seats at listed tables show faintly. */
@@ -1062,10 +1089,14 @@ class SalonRenderer {
     const glowing = now < this.glowUntil;
     for (const entry of spec.anchors) {
       if (!(entry.mine || entry.open) || count >= 96) continue;
-      // On a cushion your pose shows you are seated: your ring glows as you settle, then goes.
-      if (entry.mine && !glowing && entry.anchor.kind === 'seat') continue;
-      const size = entry.mine ? (glowing ? 1.35 + (this.glowUntil - now) / 1000 : 1.3) : 1.1;
-      placeFlat(this.rings, count, entry.anchor.x, this.elevation(entry.anchor.x, entry.anchor.z) + 0.3, entry.anchor.z, size, size, 0);
+      // The self ring already identifies you. Overlay a brief glow on the
+      // actual seat, never a second ring at the bench's walk-up point.
+      if (entry.mine && !glowing) continue;
+      const { x, z } = entry.anchor;
+      const pose = seatPose(this.props.world.zone, { x, z, seated: true }, this.view().yaw);
+      const size = entry.mine ? 1.35 + (this.glowUntil - now) / 1000 : 1.1;
+      const y = this.elevation(x, z) + (pose.sitting === 'standing' ? 0.3 : pose.surface + 0.055);
+      placeFlat(this.rings, count, x + pose.shift.x, y, z + pose.shift.z, size, size, 0);
       // Yours glows; a free seat at a waiting table is warm gold, an invitation to sit.
       this.rings.setColorAt(count, paintedColour(entry.mine ? '#ffffff' : '#f6e3b0'));
       count += 1;
@@ -1100,7 +1131,12 @@ class SalonRenderer {
 
   /** Project a world point to CSS pixels in the canvas. */
   project(x: number, y: number, z: number) {
-    const point = new Vector3(x, y + this.elevation(x, z), z).project(this.camera);
+    return this.projectAtHeight(x, y + this.elevation(x, z), z);
+  }
+
+  /** Attached parts already include floor and stair elevation. */
+  private projectAtHeight(x: number, y: number, z: number) {
+    const point = new Vector3(x, y, z).project(this.camera);
     return {
       x: ((point.x + 1) / 2) * this.size.width,
       y: ((1 - point.y) / 2) * this.size.height,
@@ -1137,23 +1173,19 @@ class SalonRenderer {
   /** Place the HTML name tags, bubbles, table labels and crowd counts, decluttered. */
   private drawOverlay(spec: SceneSpec, now: number) {
     const { overlay, world } = this.props;
-    const closeScale = spec.level === 'close' ? 1.18 : 1;
     const boxes: Placement[] = [];
     const places = new Map<string, { x: number; y: number; top: number; z: number }>();
     const far = spec.level === 'far';
     this.circles = [];
     for (let i = 0; i < spec.people.length; i += 1) {
       const person = spec.people[i];
-      const foot = this.project(person.x, 0, person.z + 0.32);
-      if (!foot.visible) continue;
-      const head = this.project(person.x, STAND + MEDALLION_PLANE * closeScale * 0.95, person.z);
-      places.set(person.id, { x: foot.x, y: foot.y + 4, top: head.y, z: i + 10 });
-      if (person.clustered) continue;
-      // The circle (or, far out, the dot) as an obstacle no label may cover.
-      const base = this.project(person.x, 0, person.z);
-      const size = far ? Math.max(6, this.ppu * 0.84) : Math.max(8, base.y - head.y);
-      const centre = { x: base.x, y: far ? base.y : (base.y + head.y) / 2 };
-      const width = far ? size : size * 0.9;
+      const body = this.bodies.get(person.id);
+      if (!body) continue;
+      places.set(person.id, { x: body.x, y: body.foot + 4, top: body.top, z: i + 10 });
+      // Use the projected pose for both labels and tap targets, also on portrait cameras.
+      const size = Math.max(6, body.foot - body.top);
+      const centre = { x: body.x, y: (body.foot + body.top) / 2 };
+      const width = body.width;
       const circle = { id: person.id, left: centre.x - width / 2, top: centre.y - size / 2, right: centre.x + width / 2, bottom: centre.y + size / 2 };
       this.circles.push(circle);
       boxes.push({ id: `circle:${person.id}`, x: centre.x, y: centre.y, width, height: size, priority: -100, fixed: true });
@@ -1248,10 +1280,12 @@ class SalonRenderer {
       }
       this.positionLabel(element, at?.x ?? 0, at ? at.y + at.height / 2 : 0, Boolean(at && place), 300, true);
     }
+    this.crowdTargets.length = 0;
     overlay.clusters.forEach((element, index) => {
       const entry = spec.clusters[index];
       const at = entry ? clusterAt.get(entry.id) : undefined;
       const show = Boolean(entry && at && chosen.has(entry.id));
+      if (show && at && entry) this.crowdTargets.push({ x: at.x, y: at.y, centre: { x: entry.x, z: entry.z } });
       if (show && element.textContent !== String(entry!.count)) element.textContent = String(entry!.count);
       this.positionLabel(element, at?.x ?? 0, (at?.y ?? 0) - 24, show, 60);
     });
@@ -1297,12 +1331,28 @@ class SalonRenderer {
     const x = clientX - rect.left;
     const y = clientY - rect.top;
     let best: { id: string; distance: number } | null = null;
+    // A visible count opens the group at room zoom. Never select an
+    // arbitrary hidden member or walk to the floor beneath the count.
+    const crowd = this.crowdTargets.find((at) => Math.hypot(x - at.x, y - at.y) <= 24);
+    if (crowd) {
+      const { controls, world } = this.props;
+      this.inspecting = { centre: crowd.centre, origin: { ...world.position } };
+      controls.zoom.current = Math.max(controls.floor.current, defaultZoom(this.size.width));
+      this.props.onZoom();
+      return null;
+    }
     const reach = Math.max(24, (this.ppu * PERSON_DIAMETER) / 2);
-    for (const person of this.order) {
-      if (person.self) continue;
-      const at = this.project(person.x, STAND + MEDALLION_PLANE / 2, person.z);
-      const distance = Math.hypot(at.x - x, at.y - y);
-      if (distance < reach && (!best || distance < best.distance)) best = { id: person.id, distance };
+    for (const [id, body] of this.bodies) {
+      if (body.self) continue;
+      const centre = (body.foot + body.top) / 2;
+      const height = body.foot - body.top;
+      const rx = Math.max(reach, body.width / 2);
+      // Limit the minimum touch radius to each axis independently. Stretching
+      // it by the figure's aspect ratio would steal taps from nearby chairs.
+      let distance = Math.hypot((body.x - x) / rx, (centre - y) / Math.max(reach, height / 2));
+      if (body.head) distance = Math.min(distance, Math.hypot(body.head.x - x, body.head.y - y) / Math.max(18, body.width * 0.36));
+      if (body.badge) distance = Math.min(distance, Math.hypot(body.badge.x - x, body.badge.y - y) / Math.max(10, body.width * 0.21));
+      if (distance < 1 && (!best || distance < best.distance)) best = { id, distance };
     }
     if (best) return { kind: 'person', id: best.id };
     if (this.landmark || this.arcade) {
@@ -1373,7 +1423,7 @@ class SalonRenderer {
     this.landmark?.dispose();
     this.room?.dispose();
     if (this.scene.background instanceof CanvasTexture) this.scene.background.dispose();
-    for (const mesh of [this.people, this.bases, this.shadows, this.dots, this.dotRims, this.rings, this.pathDots, this.selfRing, this.lips, this.cat, this.drinks]) {
+    for (const mesh of [this.people, this.shadows, this.dots, this.dotRims, this.rings, this.pathDots, this.selfRing, this.lips, this.cat, this.drinks]) {
       if (!mesh) continue;
       if (mesh instanceof InstancedMesh) mesh.dispose();
       mesh.geometry.dispose();
@@ -1384,6 +1434,7 @@ class SalonRenderer {
     this.glints?.geometry.dispose();
     this.glints?.material.dispose();
     this.glints?.dispose();
+    this.guests.dispose();
     this.atlasTexture.dispose();
     this.lipTexture?.dispose();
     this.catTexture?.dispose();

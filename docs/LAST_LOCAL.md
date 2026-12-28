@@ -1,5 +1,18 @@
 # Last Local
 
+## V29 · Combat readability and materials
+
+In Modern 3D, the visor and shoulder trim follow aim. Reload hand placement
+follows the weapon. Nearby enemies reach and bite, with less detail at distance.
+Wood grain, woven fabric, glass and metal follow model faces across the 28 districts.
+Dubai displays faceted gems, Bali has folded palms and bound skiffs, Paris has
+iron ribs and wicker seats, and Tokyo serves bowls with noodles and eggs.
+
+The two ordinary attack paths with the shortest predicted time to contact get
+the strongest warnings. Boss patterns and field lunges keep dedicated cues.
+Labels avoid the player, the reload meter and thumb areas. No changes to
+damage, weapons, movement, progression or the endless Open Field.
+
 ## V28 · Combat and scene clarity
 
 The Wedding dance floor uses carved flowers, marigold garlands and wood panels.

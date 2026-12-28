@@ -13,11 +13,18 @@ Coral club, Starlight observatory, Dune Palace and Frat House. Public links
 identify a destination. Admission still depends on lounge access and available
 space. Each venue supports private parties, map controls and a list view.
 
+Show articulated guests in all seven WebGL lounges, retaining identity cues,
+accessible lists, reduced motion, blocked guest filtering and the overview.
+
 Frat House uses a ground floor, a connected gallery and a backyard. The two stairs and cutaway walls determine movement. Walk to the drinks bar, DJ, illuminated floor, games, upstairs vinyl and darts or the firepit. Visitors can make a drink or a s’more, including an untimed option. Each listener chooses their records. Party guests can see held items and supported dances. Public visitors dance locally.
 
 Dune Palace and Frat House support public visits and private party selection with the existing access controls. Dune Palace has two music sources, a camp and a tea cart. Frat House offers four unranked local games against the house or a second person on one device. Neither venue changes catalogue game ownership or writes local match results to server leaderboards.
 
 ## Last Local
+
+V29 keeps encounter rules and the open horde map intact. Make the player
+and imminent attacks readable during a swarm. Give each 3D destination
+surface detail without introducing additional model downloads.
 
 V28 keeps the same map and weapon rules. Model the Wedding and Tokyo props in the existing scene batches. Preserve the player's markers over walkable floors. Recover rendering detail when the device has sustained capacity. Both party venues keep their table, navigation and activity coordinates.
 

@@ -1,5 +1,5 @@
 import { overlapsHud, pointerLane, type Bounds } from './label-space';
-import { LUNGE_RANGE } from './field-lunge';
+import { threatOverlay } from './fx-threat';
 import { pointToAmmo } from './field-guide';
 import { drawCache } from './cache-art';
 import type { splatter } from './splatter';
@@ -16,9 +16,8 @@ import { drawLoot } from './loot';
 import type { Treatment } from './direction';
 import { atmosphere } from './atmosphere';
 import { combatFeedback } from './combat-feedback';
-import { combatVfx, sightLine } from './combat-vfx';
+import { combatVfx } from './combat-vfx';
 import { reloadMeter } from './sim-ballistics';
-import { BOSS_RUSH_RANGE, BOSS_SHOT_RANGE, bossRushing, bossWarnings } from './bosses';
 
 const ink = '#101218',
   white = '#f6f2e6',
@@ -68,6 +67,7 @@ export function drawBossCounter(c: CanvasRenderingContext2D, v: View, en: Mob, t
 export function effects(canvas: HTMLCanvasElement) {
   const c = canvas.getContext('2d')!;
   const combat = combatVfx(c);
+  const threats = threatOverlay(c);
   const weather = atmosphere(c);
   const feedback = combatFeedback(c);
   const edgeCounts = new Uint8Array(48);
@@ -93,58 +93,6 @@ export function effects(canvas: HTMLCanvasElement) {
     c.fillStyle = color;
     c.fillText(txt, x, y + 0.4);
   };
-  const telegraph = (v: View, s: SimState, en: Mob) => {
-    const boss = en.kind === 'boss';
-    const rush = boss
-      ? bossRushing(s.map, en)
-      : en.kind === 'charger' || en.strain === 'sprinter' || !!en.shoulder;
-    const angles = boss ? bossWarnings(s.map, en) : [en.angle];
-    const range = rush
-      ? boss
-        ? BOSS_RUSH_RANGE
-        : en.strain === 'sprinter'
-          ? 4.5
-          : en.shoulder
-            ? LUNGE_RANGE
-            : 6.5
-      : BOSS_SHOT_RANGE;
-    const height = rush ? 0 : 1.04;
-    const origin = v.project(en, height);
-    const ground = v.project(en);
-    const radius = en.radius * v.scale * 1.32;
-    c.save();
-    c.lineCap = 'round';
-    c.beginPath();
-    c.ellipse(ground.x, ground.y, radius, radius * v.squash, 0, 0, 2 * Math.PI);
-    c.strokeStyle = ink;
-    c.lineWidth = 4.5;
-    c.stroke();
-    c.strokeStyle = en.shoulder ? '#ffc15e' : '#ff7053';
-    c.lineWidth = 2.5;
-    c.stroke();
-
-    // Keep lanes fixed to the locked attack direction until it releases.
-    // A rush is drawn on the ground, a volley at the projectile's height.
-    const stretch = rush ? v.squash : 1;
-    c.scale(1, stretch);
-    c.beginPath();
-    for (const angle of angles) {
-      // Use the same clearance tolerance as a body sliding past an edge.
-      const target = sightLine(s, en, angle, range, rush ? 0.42 - 1e-6 : 0);
-      const end = v.project(target, height);
-      c.moveTo(origin.x, origin.y / stretch);
-      c.lineTo(end.x, end.y / stretch);
-    }
-    c.strokeStyle = en.shoulder ? '#ffa32b40' : rush ? '#ff492d29' : '#320c11a8';
-    c.lineWidth = rush ? 2 * (en.radius + s.player.radius + 0.06) * v.scale : 4;
-    c.stroke();
-    c.setLineDash(rush ? [10, 5] : [5, 6]);
-    c.strokeStyle = en.shoulder ? '#ffdc92' : rush ? '#ffad75' : '#ff7358';
-    c.lineWidth = rush ? 3 : 1.75;
-    c.stroke();
-    c.restore();
-  };
-
   const bossPointer = (v: View, origin: Point, target: Point, touch: boolean) => {
     const { width: w, height: h } = v;
     const top = Math.min(h * 0.32, w <= 740 ? 168 : 145);
@@ -364,6 +312,7 @@ export function effects(canvas: HTMLCanvasElement) {
         drawCache(c, v, s, arcade, still);
       }
       drawLoot(c, v, s, still, arcade, left, right);
+      threats(v, s, hero);
       const showRadar =
         !!s.map.overhead &&
         w >= 780 &&
@@ -378,7 +327,6 @@ export function effects(canvas: HTMLCanvasElement) {
         const point = v.project(en, 1.32);
         const { x, y } = point;
         if (en.elite || (en.ralliedUntil && en.ralliedUntil > s.time)) drawElite(c, v, en);
-        if (en.windup > 0 && !en.elite) telegraph(v, s, en);
         if (en.plate && x > -20 && y > -20 && x < w + 20 && y < h + 20) {
           const r = en.radius * u * 1.38;
           c.beginPath();
@@ -427,6 +375,8 @@ export function effects(canvas: HTMLCanvasElement) {
             continue;
           const bw = heavy ? 32 : crowded ? 16 : 24;
           const y0 = y - u * en.radius * (s.map.overhead ? 1.6 : 0.78);
+          if (Math.abs(x - hero.x) < bw / 2 + u * 0.75 && Math.abs(y0 - hero.y) < u * 0.78)
+            continue;
           c.fillStyle = ink;
           c.fillRect(x - bw / 2 - 1, y0 - 1, bw + 2, 5);
           c.fillStyle = en.frozen > 0 ? '#7dc7ff' : en.burn > 0 ? '#ffa057' : '#ff7657';
@@ -473,12 +423,10 @@ export function effects(canvas: HTMLCanvasElement) {
       if (s.partner) mateDirection(c, v, s.partner, compact);
       if (defeat && defeat.until > s.time) {
         const at = v.project(defeat, 1.8);
-        pill(
-          at.x,
-          at.y - (still ? 0 : (0.8 - defeat.until + s.time) * 20),
-          defeat.text,
-          defeat.color,
-        );
+        const y = at.y - (still ? 0 : (0.8 - defeat.until + s.time) * 20);
+        c.font = 'bold 12px system-ui';
+        if (spaceFor(at.x, y, c.measureText(defeat.text).width / 2 + 8))
+          pill(at.x, y, defeat.text, defeat.color);
       }
       for (const boss of hiddenBosses) bossPointer(v, hero, boss, touch);
       const marker = v.project(p, arcade ? 2.25 : 1.9);
@@ -548,8 +496,10 @@ export function effects(canvas: HTMLCanvasElement) {
       feedback.draw(s, v, hero, still);
       if ((p.reload > 0 || quickUntil > s.time) && p.hp > 0) {
         const x = clamp(marker.x, 66, w - 66);
-        const y =
-          marker.y < (h <= 490 ? 101 : 151) ? v.project(p).y + u * 0.85 + 13 : marker.y - 26;
+        // Reserve the full helmet and muzzle above the head marker. At the
+        // northern wall, keep the meter below the feet and outside the HUD.
+        const above = marker.y - 26 - (arcade ? 0 : u * 0.38);
+        const y = above < (h <= 490 ? 75 : 125) ? v.project(p).y + u * 0.85 + 13 : above;
         const green = '#7af3ba';
         if (!p.reload) pill(x, y, 'Quick reload', green);
         else {

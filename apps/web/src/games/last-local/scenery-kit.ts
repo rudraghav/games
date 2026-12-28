@@ -20,8 +20,13 @@ import {
   type Scene,
 } from 'three';
 
-export type Paint = string | number;
-type Lamp = { x: number; y: number; z: number; tint: Color; intensity: number };
+import { neutral, surfaces, surfaceAtlas, type Surface } from './scenery-surfaces';
+
+export type Paint = string | number | { color: string | number; surface: Surface };
+export function finish(color: string | number, surface: Surface): Paint {
+  return { color, surface };
+}
+export type Lamp = { x: number; y: number; z: number; tint: Color; intensity: number };
 type XYZ = [number, number, number];
 const cube = new BoxGeometry();
 
@@ -169,16 +174,17 @@ class Batch {
   xyz: number[] = [];
   normal: number[] = [];
   tint: number[] = [];
+  uv: number[] = [];
   index: number[] = [];
 
   submit(scene: Scene, glowing: boolean) {
     if (!this.xyz.length) return;
     const geo = new BufferGeometry();
     geo.setAttribute('position', new Float32BufferAttribute(this.xyz, 3));
-    // Preserve the precision of dark linear paints. Both WebGL and the
-    // software bake read the same normalized channels. Emissive fixtures
-    // don't need normals for either renderer.
-    if (!glowing)
+    // Use byte UVs and linear RGB8 on lit geometry. This costs one byte
+    // less per vertex than the old RGB16 stream, even with the texture.
+    if (!glowing) {
+      geo.setAttribute('uv', new BufferAttribute(Uint8Array.from(this.uv), 2, true));
       geo.setAttribute(
         'normal',
         new BufferAttribute(
@@ -187,18 +193,23 @@ class Batch {
           true,
         ),
       );
+    }
     geo.setAttribute(
       'color',
       new BufferAttribute(
-        Uint16Array.from(this.tint, (t) => Math.round(Math.min(1, t) * 65535)),
+        glowing
+          ? Uint16Array.from(this.tint, (t) => Math.round(Math.min(1, t) * 65535))
+          : Uint8Array.from(this.tint, (t) => Math.round(Math.min(1, t) * 255)),
         3,
         true,
       ),
     );
     geo.setIndex(this.index);
+    const atlas = this.uv.length ? surfaceAtlas() : null;
     const material = glowing
       ? new MeshBasicMaterial({ vertexColors: true, toneMapped: false })
-      : new MeshLambertMaterial({ vertexColors: true });
+      : new MeshLambertMaterial({ vertexColors: true, map: atlas });
+    if (atlas) material.addEventListener('dispose', () => atlas.dispose());
     const mesh = new Mesh(geo, material);
     mesh.name = glowing ? 'Scenery lights' : 'Scenery';
     mesh.castShadow = !glowing;
@@ -238,7 +249,8 @@ export class Kit {
     const offset = xyz.length / 3;
     this.transform.compose(this.pos, this.q, this.size).premultiply(this.local);
     if (!lit) this.normalTransform.getNormalMatrix(this.transform);
-    this.paint.set(paint);
+    const tile = typeof paint === 'object' ? surfaces[paint.surface] : surfaces.plain;
+    this.paint.set(typeof paint === 'object' ? paint.color : paint);
     const lum = this.paint.r * 0.2126 + this.paint.g * 0.7152 + this.paint.b * 0.0722;
     // Lift the blue channel a little on the unlit side. Lamps stay legible
     // without competing with health, loot and projectile effects.
@@ -255,7 +267,11 @@ export class Kit {
       if (y > 0.6 && (this.lamps.get(cell)?.intensity ?? 0) < lum)
         this.lamps.set(cell, { x, y, z, intensity: lum, tint: this.paint.clone() });
     }
-    const { position: p, normal: n } = g.attributes;
+    const { position: p, normal: n, uv } = g.attributes;
+    // Keep UVs in local coordinates so finishes rotate with their model.
+    // The custom bevel shell uses local planar projection on the dominant axis.
+    const u0 = 4 + (tile % 4) * 64,
+      v0 = 4 + Math.floor(tile / 4) * 64;
     for (let i = 0; i < p.count; i++) {
       const v = this.vertex.fromBufferAttribute(p, i).applyMatrix4(this.transform);
       xyz.push(v.x, v.y, v.z);
@@ -266,7 +282,15 @@ export class Kit {
           .applyMatrix3(this.normalTransform)
           .normalize();
         normal.push(a.x, a.y, a.z);
-        shade = 0.54 + Math.min(0.36, Math.max(0, v.y) * 0.23) + 0.13 * Math.max(0, a.y);
+        if (!tile) this.solid.uv.push(32, 32);
+        else {
+          const u = uv ? uv.getX(i) : 0.5 + (Math.abs(n.getX(i)) > 0.7 ? p.getZ(i) : p.getX(i));
+          const v = uv ? uv.getY(i) : 0.5 + (Math.abs(n.getY(i)) > 0.7 ? -p.getZ(i) : p.getY(i));
+          this.solid.uv.push(u0 + Math.round(55 * u), v0 + Math.round(55 * v));
+        }
+        shade =
+          ((0.54 + Math.min(0.36, Math.max(0, v.y) * 0.23) + 0.13 * Math.max(0, a.y)) * 255) /
+          neutral;
       }
       tint.push(this.paint.r * shade, this.paint.g * shade, this.paint.b * shade);
     }
@@ -418,6 +442,7 @@ export class Kit {
     }
     this.solid.submit(scene, false);
     this.glow.submit(scene, true);
+    return this.lamps.values();
   }
 }
 
@@ -481,7 +506,16 @@ export function canopy(k: Kit, c: Paint, alt: Paint, h = 1.5) {
   for (let i = 0; i < 10; i++) {
     const paint = i % 2 ? c : alt,
       x = -1.8 + 0.4 * i;
-    k.box(paint, x, h, 0, 0.4, 0.12, 2.32, 0.17);
+    k.box(
+      typeof paint === 'object' ? paint : finish(paint, 'canvas'),
+      x,
+      h,
+      0,
+      0.4,
+      0.12,
+      2.32,
+      0.17,
+    );
     k.orb(paint, x, h - 0.24, 1.12, 0.2, 0.18, 0.06);
   }
 }
@@ -513,23 +547,21 @@ export function palm(k: Kit, x = 0, z = 0, h = 1.6, planter = true) {
   }
   k.drum(teak, x, h / 2, z, 0.19, h, 0.6, 8);
   for (let j = 2; j <= 6; j++) k.drum(brass, x, (h * j) / 7, z, 0.19 - 0.01 * j, 0.05, 1, 8);
-  for (let j = 0; j < 10; j++) {
-    const t = (j * tau) / 10;
-    const b = x + 0.66 * Math.cos(t),
-      c = z + 0.66 * Math.sin(t);
-    k.gem(
-      j % 2 ? mint : leaf,
-      b,
-      h + (j % 2) * 0.34,
-      c,
-      0.29,
-      0.91,
-      0.27,
-      false,
-      -1.52 * Math.cos(t),
-      1.52 * Math.sin(t),
+  // Drooping outer leaves and a second, upright crown. Folded surfaces
+  // replace the old diamonds and stems without increasing the vertex count.
+  for (let j = 0; j < 14; j++) {
+    const angle = (j * tau) / 14 + 0.13 * Math.sin(j * 4.7);
+    const inner = j % 2;
+    k.petal(
+      inner ? 0x89d681 : j % 4 ? 0x399860 : 0x22745f,
+      x,
+      h - 0.03,
+      z,
+      inner ? 0.41 : 0.55,
+      inner ? 0.56 : 0.29,
+      (inner ? 0.92 : 1.46) + 0.12 * Math.cos(j * 7),
+      angle,
     );
-    k.beam(leaf, [x, h, z], [b, h + (j % 2) * 0.34, c], 0.08);
   }
   for (let j = 0; j < 3; j++)
     k.bud(j % 2 ? gold : brass, x - 0.22 + j * 0.22, h - 0.12, z + 0.12, 0.17);
@@ -539,7 +571,7 @@ export function speaker(k: Kit, x: number, y: number, z: number, h = 1.7) {
   k.bevel(ink, x, y + h * 0.5, z, 0.8, h, 0.76);
   k.box(slate, x, y + h, z, 0.76, 0.055, 0.73);
   for (const f of [0.26, 0.73]) {
-    k.drum(shade, x, y + h * f, z + 0.382, 0.305, 0.055, 1, 12, Math.PI / 2);
+    k.drum(finish(shade, 'grille'), x, y + h * f, z + 0.382, 0.305, 0.055, 1, 12, Math.PI / 2);
     k.ring(steel, x, y + h * f, z + 0.404, 0.275, 0);
     k.orb(steel, x, y + h * f, z + 0.42, 0.13, 0.13, 0.065);
   }
@@ -565,11 +597,14 @@ export function market(k: Kit, c: Paint, light: Paint, produce: Paint = gold) {
 }
 
 export function skiff(k: Kit, c: Paint, alt: Paint) {
-  plinth(k, sea, 0x328ba2, 0x45a2b6, 0.1);
+  plinth(k, sea, 0x328ba2, finish(0x47bcc9, 'water'), 0.1);
   k.orb(c, 0, 0.33, 0, 2.01, 0.4, 0.85);
   k.orb(alt, 0, 0.41, 0, 1.95, 0.41, 0.83);
-  k.orb(teak, 0, 0.56, 0, 1.81, 0.32, 0.67);
-  for (const x of [-1, -0.44, 0.12, 0.68]) k.box(cream, x, 0.88, 0, 0.17, 0.07, 1.1);
+  k.orb(finish(teak, 'timber'), 0, 0.56, 0, 1.81, 0.32, 0.67);
+  for (const x of [-1, -0.44, 0.12, 0.68]) {
+    k.box(finish(0xd5ac77, 'timber'), x, 0.88, 0, 0.17, 0.07, 1.1);
+    for (const side of sides) k.bud(brass, x, 0.915, 0.431 * side, 0.034);
+  }
   for (let j = 0; j < 5; j++)
     k.box(pool, 1.35 - 0.73 * j, 0.161, (j % 2 ? 1 : -1) * 0.93, 0.36, 0.02, 0.043, 0, 0, 0, true);
 }
@@ -585,7 +620,7 @@ export function dais(k: Kit, farbe: Paint, trim: Paint) {
   plinth(k, shade, trim, ink, 0.32);
   for (const i of sides) speaker(k, 1.46 * i, 0.34, -0.07);
   k.bevel(farbe, 0, 0.55, 0.31, 2, 0.42, 1.31);
-  k.box(shade, 0, 0.79, 0.28, 1.92, 0.075, 1.23);
+  k.box(finish(slate, 'steel'), 0, 0.79, 0.28, 1.92, 0.075, 1.23);
   for (const s of sides) {
     k.drum(slate, 0.54 * s, 0.84, 0.34, 0.34, 0.08);
     k.ring(trim, 0.54 * s, 0.89, 0.34, 0.28, Math.PI / 2, 0, true);
@@ -619,7 +654,7 @@ export function garland(
 export function table(k: Kit, x: number, z: number, c: Paint) {
   k.drum(teak, x, 0.34, z, 0.12, 0.65);
   k.drum(c, x, 0.68, z, 0.71, 0.11, 1, 16);
-  k.drum(cream, x, 0.75, z, 0.66, 0.03, 1, 16);
+  k.drum(finish(cream, 'marble'), x, 0.75, z, 0.66, 0.03, 1, 16);
   for (const i of sides) {
     k.drum(gold, x + 0.35 * i, 0.785, z, 0.185, 0.034);
     k.drum(cream, x + 0.35 * i, 0.806, z, 0.151, 0.02);

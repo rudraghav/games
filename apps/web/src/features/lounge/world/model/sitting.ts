@@ -1,20 +1,14 @@
 import { anchorAt, type Zone } from './layout';
 import { screenAxes } from './camera';
 
-/**
- * How someone on an anchor is drawn, so sitting reads as sitting. Pure and unit-tested; the
- * renderer only applies it.
- *
- * - On a cushion: no brass stand; the circle sinks into the cushion so the cushion's own top
- *   hides its lower edge, Codex's painted cushion front (`cushion-lips.webp`) is drawn over it,
- *   and it leans a little toward the table.
- * - On a diwan's edge: no stand, the circle rests on the floor at the diwan.
- * - On a standing spot, or walking: the stand, as before.
- */
+/** The body and the painted cushion lip use different origins. The walking
+ * anchor never moves when a seated guest is aligned with the furniture. */
 export type Sitting = 'standing' | 'cushion' | 'diwan';
 
 export interface SeatPose {
   sitting: Sitting;
+  /** Rendered seat surface above the local floor, including upper-storey furniture. */
+  surface: number;
   /** The height of the circle's lower edge above the floor. */
   bottom: number;
   /** Whether the brass stand shows under the circle. */
@@ -45,15 +39,21 @@ export const LIP_CELL: Record<string, number> = {
   'cushion-red': 3,
 };
 
-const standing: SeatPose = { sitting: 'standing', bottom: STAND, stand: true, shift: { x: 0, z: 0 }, roll: 0, lip: null, cushion: null };
+const standing: SeatPose = { sitting: 'standing', surface: 0, bottom: STAND, stand: true, shift: { x: 0, z: 0 }, roll: 0, lip: null, cushion: null };
 
 /** The pose for someone at `point`, seated (on an anchor) or not, for a view turned by `yaw`. */
 export function seatPose(zone: Zone, point: { x: number; z: number; seated: boolean }, yaw: number): SeatPose {
   if (!point.seated) return standing;
   const anchor = anchorAt(zone, point, 0.3);
   if (!anchor || anchor.kind === 'stand') return standing;
-  // A diwan or the hearth's cushion: low and soft, with no stand and no table to lean to.
-  if (anchor.kind === 'diwan' || anchor.kind === 'hearth') return { ...standing, sitting: 'diwan', bottom: 0.02, stand: false };
+  if (anchor.kind === 'hearth') return { ...standing, sitting: 'diwan', surface: 0.25, bottom: 0.02, stand: false };
+  if (anchor.kind === 'diwan') {
+    // Bench anchors are 0.45 outside the seat so walkers can reach them. Move
+    // the hips just inside the cushion, leaving movement and audio untouched.
+    const surface = zone.id === 'reef' || zone.id === 'garden' ? 0.46 : zone.id === 'terrace' ? 0.53 : 0.6;
+    return { ...standing, sitting: 'diwan', surface, bottom: 0.02, stand: false,
+      shift: { x: 0, z: -0.79 * Math.sin(anchor.facing) } };
+  }
   const table = zone.spots.find((spot) => spot.id === anchor.spot);
   const cushion = zone.props.find((prop) => prop.kind.startsWith('cushion') && Math.hypot(prop.x - anchor.x, prop.z - anchor.z) < 0.05);
   let shift = { x: 0, z: 0 };
@@ -69,6 +69,8 @@ export function seatPose(zone: Zone, point: { x: number; z: number; seated: bool
   }
   return {
     sitting: 'cushion',
+    // Model tops in venue-models, palace and destination-furniture.
+    surface: zone.id === 'frat' ? 0.41 : zone.id === 'dunes' ? 0.32 : zone.id === 'salon' ? 0.2 : 0.25,
     bottom: SUNK,
     stand: false,
     shift,

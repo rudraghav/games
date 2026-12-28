@@ -3,6 +3,7 @@ import {
   type Kit,
   type Paint,
   brass,
+  finish,
   cream,
   coral,
   garland,
@@ -46,8 +47,8 @@ function car(k: Kit, taxi: boolean) {
         true,
       );
     }
-  k.bevel(c, 0, 0.569, 0, 3.872, 0.42, 2.044);
-  k.box(c, 0, 0.813, 0, 3.643, 0.116, 1.92);
+  k.bevel(finish(c, 'lacquer'), 0, 0.569, 0, 3.872, 0.42, 2.044);
+  k.box(finish(c, 'lacquer'), 0, 0.813, 0, 3.643, 0.116, 1.92);
   k.box(ink, -0.184, 0.886, 0, 2.064, 0.2, 1.77);
   k.box(steel, 0.811, 1.179, 0, 0.075, 0.601, 1.75, 0, 0, 0.454);
   k.box(cream, 0.68, 1.455, 0, 0.087, 0.055, 1.81);
@@ -62,7 +63,7 @@ function car(k: Kit, taxi: boolean) {
   }
   if (taxi) {
     k.box(slate, -1.029, 1.168, 0, 0.085, 0.657, 1.754, 0, 0, -0.55);
-    k.box(c, -0.124, 1.485, 0, 1.601, 0.133, 1.83);
+    k.box(finish(c, 'lacquer'), -0.124, 1.485, 0, 1.601, 0.133, 1.83);
     k.box(moon, -0.232, 1.643, 0, 0.321, 0.223, 0.776, 0, 0, 0, true);
     for (const side of sides) {
       for (let j = -3; j <= 3; j++)
@@ -82,11 +83,11 @@ function beachTower(k: Kit) {
       k.beam(pink, [1.287 * i, 0.155, 0.807 * j], [-1.075 * i, 1.142, 0.546 * j], 0.044);
     }
   k.box(pool, 0, 1.016, 0, 3.471, 0.23, 1.988);
-  k.box(pink, 0, 1.613, -0.219, 2.369, 1.103, 1.324);
-  k.box(ink, 0, 1.715, 0.47, 2.105, 0.476, 0.106);
+  k.box(finish(pink, 'lacquer'), 0, 1.613, -0.219, 2.369, 1.103, 1.324);
+  k.box(finish(ink, 'glass'), 0, 1.715, 0.47, 2.105, 0.476, 0.106);
   k.box(cream, 0, 1.709, 0.535, 0.071, 0.477, 0.08);
   k.box(cream, 0, 2.115, -0.14, 2.84, 0.132, 1.673);
-  k.box(0x57d5d1, 0, 2.241, -0.14, 2.781, 0.117, 1.623);
+  k.box(finish(0x57d5d1, 'tile'), 0, 2.241, -0.14, 2.781, 0.117, 1.623);
   k.ring(cream, 0.747, 1.283, 0.776, 0.289, 0);
   for (let j = -4; j <= 4; j++)
     k.box(j % 2 ? cream : sea, 0, 2.305, -0.14 + 0.178 * j, 2.666, 0.032, 0.035);
@@ -135,7 +136,7 @@ function pyramid(k: Kit) {
   for (let i = 0; i < 11; i++) {
     const f = 1 - i * 0.081;
     k.box(
-      i === 10 ? gold : i % 2 ? 0xe6b35d : 0xd9944a,
+      finish(i === 10 ? gold : i % 2 ? 0xe6b35d : 0xd9944a, 'limestone'),
       0,
       0.124 + i * 0.232,
       0,
@@ -162,7 +163,7 @@ function pyramid(k: Kit) {
 }
 function monument(k: Kit) {
   plinth(k, ochre, gold, teak, 0.3);
-  k.drum(0xe5af6d, 0, 1.183, 0, 0.91, 1.811, 0.59, 4, 0, Math.PI / 4);
+  k.drum(finish(0xe5af6d, 'limestone'), 0, 1.183, 0, 0.91, 1.811, 0.59, 4, 0, Math.PI / 4);
   k.drum(gold, 0, 2.369, 0, 0.575, 0.651, 0, 4, 0, Math.PI / 4);
   for (let i = 0; i < 4; i++) {
     k.gem(ochre, 0, 0.712 + 0.294 * i, 0.593 - 0.045 * i, 0.203, 0.113, 0.07);
@@ -188,7 +189,7 @@ function float(k: Kit) {
     );
     k.bud(moon, (r + 0.355) * Math.sin(a), 0.937 + (r + 0.355) * Math.cos(a), -0.365, 0.067, true);
   }
-  k.orb(gold, 0, 1.353, 0.149, 1.361, 0.731, 0.41);
+  k.orb(finish(gold, 'brass'), 0, 1.353, 0.149, 1.361, 0.731, 0.41);
   k.gem(coral, 0, 1.142, 0.65, 0.27, 0.427, 0.351);
   for (const s of sides) {
     k.orb(leaf, 0.6 * s, 1.764, 0.502, 0.497, 0.247, 0.183);
@@ -249,7 +250,7 @@ function underground(k: Kit) {
     k.box(leaf, 1.448 * i, 0.66, 0, 0.306, 0.092, 2.146);
     for (let j = -2; j <= 2; j++) k.box(cream, 1.426 * i, 1.369, j * 0.414, 0.171, 0.065, 0.253);
   }
-  k.box(ink, 0, 1.063, -0.94, 3.031, 1.903, 0.151);
+  k.box(finish(ink, 'tile'), 0, 1.063, -0.94, 3.031, 1.903, 0.151);
   k.box(cream, 0, 1.893, -0.833, 3.053, 0.066, 0.077);
   for (let j = 0; j < 4; j++)
     k.drum(
@@ -269,7 +270,8 @@ function underground(k: Kit) {
 }
 function vent(k: Kit) {
   plinth(k, ink, steel, shade, 0.563);
-  for (let j = -4; j <= 4; j++) k.box(steel, j * 0.385, 0.6, 0, 0.202, 0.09, 2.062);
+  for (let j = -4; j <= 4; j++)
+    k.box(finish(steel, 'grille'), j * 0.385, 0.6, 0, 0.202, 0.09, 2.062);
   for (const i of sides) k.box(gold, 0, 0.67, 1.064 * i, 3.819, 0.102, 0.097);
 }
 
@@ -282,7 +284,7 @@ function sails(k: Kit) {
       const h = 1.69 - j * 0.29,
         x = -1.238 + 1.211 * j,
         z = s * 0.518;
-      k.box(slate, x, 0.668, z, 1.116, 0.567, 0.928);
+      k.box(finish(slate, 'glass'), x, 0.668, z, 1.116, 0.567, 0.928);
       k.box(sea, x, 0.517, z + s * 0.477, 1.008, 0.118, 0.034);
       for (let i = -2; i <= 2; i++) {
         k.beam(
@@ -333,7 +335,8 @@ function ferry(k: Kit) {
     const hw = 1.266 - j * 0.151,
       y = 1.094 + j * 0.416;
     k.box(cream, 0, y, 0, hw * 2, 0.39, 1.211);
-    for (let i = 0; i < 7; i++) k.box(ink, hw * (i - 3) * 0.272, y, 0.622, 0.214, 0.201, 0.059);
+    for (let i = 0; i < 7; i++)
+      k.box(finish(ink, 'glass'), hw * (i - 3) * 0.272, y, 0.622, 0.214, 0.201, 0.059);
     k.box(leaf, 0, y + 0.199, 0, hw * 2 + 0.194, 0.082, 1.294);
   }
   k.box(brass, 0.338, 1.88, 0, 0.384, 0.35, 0.476);
@@ -352,7 +355,7 @@ function altar(k: Kit) {
     for (let n = 0; n < 5; n++) k.bud(colors[n % 4], i * 1.508, 0.569 + 0.102 * n, -0.27, 0.319);
     for (let j = 0; j < 3; j++) candle(k, i * (0.865 + j * 0.284), 0.371, 0.73, 0.22 + j * 0.157);
   }
-  k.orb(cream, 0, 1.404, 0, 0.841, 0.78, 0.663);
+  k.orb(finish(cream, 'marble'), 0, 1.404, 0, 0.841, 0.78, 0.663);
   k.box(cream, 0, 0.892, 0.25, 0.991, 0.578, 0.677);
   for (const i of sides) {
     k.orb(0x7f1863, i * 0.352, 1.426, 0.52, 0.254, 0.227, 0.171);
