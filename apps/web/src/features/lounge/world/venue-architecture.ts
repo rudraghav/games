@@ -3,7 +3,7 @@ import { Enamel } from './landmarks';
 import { salon, type TableSpot } from './model/layout';
 import { seeded } from './model/random';
 import { backyard, houseWalls, loftEdge, loftRise } from './model/house';
-import { campTents, type Venue } from './model/venues';
+import { campTents, route, type Venue } from './model/venues';
 
 const ivory = '#ffdf98';
 const copper = '#c87548';
@@ -227,29 +227,6 @@ function rosette(c: Brush, x: number, z: number, r: number) {
   c.restore();
 }
 
-/** The procession: from the door to the stage, the Afterglow sail, the camp and the chai cart. */
-const route: [number, number][][] = [
-  [
-    [0, 0.5],
-    [-1.2, 3.2],
-    [-3.2, 5.4],
-    [-4.2, 7.4],
-  ],
-  [
-    [2, 1.6],
-    [6, 3.2],
-    [11.7, 3.6],
-    [12, 7],
-    [12, 9.8],
-    [14.4, 10.6],
-  ],
-  [
-    [-12, 0.6],
-    [-13.4, 0.9],
-    [-14.6, 0.5],
-    [-14.85, -1],
-  ],
-];
 export const routeLamps = [
   { x: -2.75, z: 3.3 },
   { x: -0.4, z: 4.9 },

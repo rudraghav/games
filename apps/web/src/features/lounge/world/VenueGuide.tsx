@@ -1,11 +1,21 @@
 'use client';
-import { lazy, Suspense, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Button } from '@games/ui';
 import { setSounds, useSoundsOn } from '@/shared/sound';
 import type { LoungeWorld } from './lounge-world';
 import {
   stops,
   nearStop,
+  placeAt,
   type HouseTable,
   type HouseStop,
   type Stop,
@@ -13,7 +23,6 @@ import {
 } from './model/venues';
 import type { Drink } from './model/drinks';
 import type { DanceStep } from './model/party-dance';
-import { houseRoom } from './model/house';
 import './venue.css';
 const HouseActivities = lazy(() => import('./HouseActivities'));
 const houseSections: [string, Stop['id'][]][] = [
@@ -38,10 +47,61 @@ export function guideTitle(zone: Venue) {
 }
 // A walk can still be in progress when the guide reopens. Subscribe only
 // while this label is visible, and re-render on room changes, not every step.
-function CurrentRoom({ world }: { world: LoungeWorld }) {
-  const read = () => houseRoom(world.position.x, world.position.z);
-  const name = useSyncExternalStore((notify) => world.onSpatialChange(notify), read, read);
-  return <strong>{name}</strong>;
+function useWhere<T extends string>(world: LoungeWorld, read: () => T) {
+  return useSyncExternalStore((notify) => world.onSpatialChange(notify), read, read);
+}
+function CurrentRoom({ zone, world }: { zone: Venue; world: LoungeWorld }) {
+  return <strong>{useWhere(world, () => placeAt(zone, world.position))}</strong>;
+}
+/** One place, and what its buttons do. Away from it, the second button says that it also walks. */
+function Place({
+  zone,
+  world,
+  stop,
+  number,
+  sound,
+  go,
+}: {
+  zone: Venue;
+  world: LoungeWorld;
+  stop: Stop;
+  number: number | null;
+  sound: boolean;
+  go: (stop: Stop, act: boolean) => void;
+}) {
+  const here = useWhere(world, () => (nearStop(world.position, stop) ? 'here' : '')) === 'here';
+  const { id, name } = stop;
+  const music = id === 'palace' || id === 'canopy';
+  const verb = verbs[id] ?? (zone === 'frat' ? 'Play' : id === 'chai' ? 'Get chai' : 'Listen');
+  const label = here ? verb : 'Go and ' + verb.toLowerCase();
+  const joint = verbs[id] ? ' · ' : id === 'chai' ? null : music ? ' at ' : ' ';
+  return (
+    <article data-here={here || undefined}>
+      <div>
+        {number && (
+          <strong>
+            {number} · {name}
+          </strong>
+        )}
+        <small>{stop.detail}</small>
+      </div>
+      {here ? (
+        <span className="venue-here">You’re here</span>
+      ) : (
+        <Button variant="secondary" aria-label={'Walk to ' + name} onClick={() => go(stop, false)}>
+          Walk
+        </Button>
+      )}
+      {here && music && sound ? null : (
+        <Button
+          aria-label={joint === null ? label : label + joint + name}
+          onClick={() => go(stop, true)}
+        >
+          {label}
+        </Button>
+      )}
+    </article>
+  );
 }
 export function VenueGuide({
   zone,
@@ -64,7 +124,8 @@ export function VenueGuide({
   const guideId = useId();
   const [visit, setVisit] = useState<Stop | null>(null);
   const [game, setGame] = useState<HouseTable | null>(null);
-  const directory = zone === 'frat' && activity === 'guide' && !visit && !game;
+  const browsing = !visit && !game;
+  const directory = zone === 'frat' && activity === 'guide' && browsing;
   const [failed, setFailed] = useState(false);
   const sound = useSoundsOn();
   const sections: typeof houseSections =
@@ -87,7 +148,9 @@ export function VenueGuide({
     else world.setDancers(step ? new Map([[world.selfId, step]]) : new Map(), (now) => now / 500);
     close();
   }
-  useEffect(() => {
+  // Close before React removes the dialog: only then does the browser put focus back on the
+  // button that opened it.
+  useLayoutEffect(() => {
     const node = dialog.current!;
     world.releaseKeys();
     node.showModal();
@@ -140,35 +203,42 @@ export function VenueGuide({
           <div className={directory ? 'venue-directory' : undefined}>
             <header>
               <h2>{title}</h2>
+              {visit && activity === 'guide' && (
+                <Button variant="secondary" onClick={() => setVisit(null)}>
+                  All places
+                </Button>
+              )}
               <Button variant="secondary" onClick={close}>
                 Close
               </Button>
             </header>
-            {directory && (
+            {browsing && (
               <div className="venue-locator">
                 <div>
                   <small>You’re in</small>
-                  <CurrentRoom world={world} />
+                  <CurrentRoom zone={zone} world={world} />
                 </div>
-                <select
-                  aria-label="Jump to a house section"
-                  value=""
-                  onChange={(e) => {
-                    const target = document.getElementById(e.currentTarget.value);
-                    if (!target) return;
-                    target.focus({ preventScroll: true });
-                    target.scrollIntoView({ block: 'start' });
-                  }}
-                >
-                  <option value="" disabled>
-                    Jump to…
-                  </option>
-                  {sections.map(([label], i) => (
-                    <option key={label} value={guideId + i}>
-                      {label}
+                {directory && (
+                  <select
+                    aria-label="Jump to a house section"
+                    value=""
+                    onChange={(e) => {
+                      const target = document.getElementById(e.currentTarget.value);
+                      if (!target) return;
+                      target.focus({ preventScroll: true });
+                      target.scrollIntoView({ block: 'start' });
+                    }}
+                  >
+                    <option value="" disabled>
+                      Jump to…
                     </option>
-                  ))}
-                </select>
+                    {sections.map(([label], i) => (
+                      <option key={label} value={guideId + i}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
             )}
           </div>
@@ -185,9 +255,12 @@ export function VenueGuide({
           ) : (
             <>
               <p>
-                {zone === 'frat'
-                  ? 'Play against the house or take turns on this device.'
-                  : 'Walk between stages to change the mix. Head south for the campfire and chai.'}
+                You stay where you are while you look.
+                {activity !== 'guide'
+                  ? ''
+                  : zone === 'frat'
+                    ? ' Play against the house or take turns on this device.'
+                    : ' The music changes as you walk between the two stages.'}
               </p>
               {failed && <p role="alert">Path blocked. Try again from the centre.</p>}
               {sections.map(([section, ids], i) => (
@@ -200,43 +273,15 @@ export function VenueGuide({
                   {stops[zone]
                     .filter((s) => ids.includes(s.id))
                     .map((s) => (
-                      <article key={s.id}>
-                        <div>
-                          <strong>
-                            {activity === 'guide' ? stops[zone].indexOf(s) + 1 + ' · ' : ''}
-                            {s.name}
-                          </strong>
-                          <small>{s.detail}</small>
-                        </div>
-                        <Button
-                          variant="secondary"
-                          aria-label={'Walk to ' + s.name}
-                          onClick={() => go(s, false)}
-                        >
-                          {s.id === 'camp' ? 'Visit camp' : 'Walk'}
-                        </Button>
-                        <Button
-                          aria-label={
-                            verbs[s.id]
-                              ? verbs[s.id] + ' · ' + s.name
-                              : zone === 'frat'
-                                ? 'Play ' + s.name
-                                : s.id === 'chai'
-                                  ? 'Get chai'
-                                  : 'Listen at ' + s.name
-                          }
-                          onClick={() => go(s, true)}
-                        >
-                          {verbs[s.id] ??
-                            (zone === 'frat'
-                              ? 'Play'
-                              : s.id === 'chai'
-                                ? 'Get chai'
-                                : sound
-                                  ? 'Listen'
-                                  : 'Sound on')}
-                        </Button>
-                      </article>
+                      <Place
+                        key={s.id}
+                        zone={zone}
+                        world={world}
+                        stop={s}
+                        number={activity === 'guide' ? stops[zone].indexOf(s) + 1 : null}
+                        sound={sound}
+                        go={go}
+                      />
                     ))}
                 </section>
               ))}

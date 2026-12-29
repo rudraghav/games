@@ -87,7 +87,7 @@ dialog.venue-guide {
 }
 .venue-guide h2 {
   font-size: 23px;
-  margin: 0;
+  margin: 0 auto 0 0;
   letter-spacing: -0.03em;
 }
 .venue-guide p {
@@ -102,7 +102,37 @@ dialog.venue-guide {
   line-height: 1.35;
   margin-top: 4px;
 }
+.venue-guide article[data-here] {
+  box-shadow: inset 3px 0 #52edc0;
+  padding-left: 12px;
+}
+.venue-here {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 15px;
+  font-weight: 650;
+  color: #8ff5d3;
+}
+.venue-here::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #52edc0;
+  box-shadow: 0 0 0 2px #fff;
+}
+.venue-plan > p {
+  margin: 0;
+  padding: 10px 2px 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
 @media (max-width: 440px) {
+  .venue-here {
+    flex: 1;
+  }
   .venue-guide article > div {
     flex-basis: 100%;
   }
@@ -122,6 +152,11 @@ dialog.venue-guide {
   border-radius: 14px;
   overflow: hidden;
   container-type: inline-size;
+}
+.venue-plan-map {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
 }
 .venue-plan svg {
   display: block;

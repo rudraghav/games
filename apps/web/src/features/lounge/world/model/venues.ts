@@ -1,4 +1,4 @@
-import { houseObstacles } from './house';
+import { houseObstacles, houseRoom } from './house';
 import { salon, type Point, type Zone } from './layout';
 
 export type Venue = 'dunes' | 'frat';
@@ -171,6 +171,29 @@ const seats: Record<Venue, [number, number][]> = {
     [-12.35, 6.45],
   ],
 };
+/** The procession: from the door to the stage, the Afterglow sail, the camp and the chai cart. */
+export const route: [number, number][][] = [
+  [
+    [0, 0.5],
+    [-1.2, 3.2],
+    [-3.2, 5.4],
+    [-4.2, 7.4],
+  ],
+  [
+    [2, 1.6],
+    [6, 3.2],
+    [11.7, 3.6],
+    [12, 7],
+    [12, 9.8],
+    [14.4, 10.6],
+  ],
+  [
+    [-12, 0.6],
+    [-13.4, 0.9],
+    [-14.6, 0.5],
+    [-14.85, -1],
+  ],
+];
 /** The camp's two tents. Each opens toward the fire and the camera. */
 export const campTents = [
   { x: -7.4, z: 8.95, yaw: 0.5 },
@@ -267,6 +290,14 @@ export function venueLayout(id: Venue, name: string): Zone {
 }
 export const nearStop = (point: Point, s: Stop) =>
   Math.hypot(point.x - s.approach.x, point.z - s.approach.z) < 2.1;
+/** The name of the place someone is standing in, in the words the guide and the signs use. */
+export function placeAt(zone: Venue, at: Point) {
+  if (zone === 'frat') return houseRoom(at.x, at.z);
+  const stop = atStop(zone, at) ?? stops.dunes.find((s) => nearStop(at, s));
+  if (stop) return stop.name;
+  if (Math.hypot(at.x, at.z - 0.5) < 3.4) return 'Fountain court';
+  return at.x > 14 && Math.abs(at.z - 0.5) < 2.5 ? 'Palace gate' : 'Open sand';
+}
 // Paint on the camera-facing apron to keep the sign visible below the roof
 // or table.
 export const signHalfWidth = (s: Stop) => (s.id === 'dj' || s.id === 'dancefloor' ? 1.76 : 2.35);

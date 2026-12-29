@@ -83,7 +83,7 @@ it.each(['dunes', 'frat'] as const)(
       }
     }
     for (const stop of stops[zone]) {
-      expect(plan).toContain('Visit ' + stop.name);
+      expect(plan).toContain('Look at ' + stop.name);
       const ray = new Raycaster(new Vector3(stop.x, 12, stop.z), new Vector3(0, -1, 0));
       expect(scene.hit(ray)?.id).toBe(stop.id);
       // The camp's fire and both of its tents are one place to visit.

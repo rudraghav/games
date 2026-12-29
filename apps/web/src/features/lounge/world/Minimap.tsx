@@ -84,7 +84,7 @@ export function Minimap({
       <svg
         viewBox={`${box.u} ${box.v} ${box.w} ${box.h}`}
         role="img"
-        aria-label={`Map of ${zone.id === 'salon' ? 'the salon' : zone.name}. Tap a place to walk there.`}
+        aria-label={`Map of ${zone.id === 'salon' ? 'the salon' : zone.name}. Tap the floor to walk there.`}
         onClick={(event) => {
           const rect = event.currentTarget.getBoundingClientRect();
           const u = box.u + ((event.clientX - rect.left) / rect.width) * box.w;
@@ -103,7 +103,7 @@ export function Minimap({
                 key={stop.id}
                 role="button"
                 tabIndex={0}
-                aria-label={'Visit ' + stop.name}
+                aria-label={'Look at ' + stop.name}
                 onClick={(event) => {
                   event.stopPropagation();
                   onStop?.(stop);
@@ -232,7 +232,19 @@ export function Minimap({
           );
         })}
         <circle cx={me.u} cy={me.v} r={0.9} className="lounge-minimap-self" />
+        <text
+          x={me.u + (me.u > box.u + box.w - 7 ? -1.5 : 1.5)}
+          y={me.v + 0.9}
+          textAnchor={me.u > box.u + box.w - 7 ? 'end' : 'start'}
+          className="lounge-minimap-you"
+          aria-hidden="true"
+        >
+          You
+        </text>
       </svg>
+      <p className="lounge-minimap-hint">
+        {isVenue(zone.id) && onStop ? 'Tap to walk, or a number to look.' : 'Tap to walk there.'}
+      </p>
     </div>
   );
 }

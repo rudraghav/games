@@ -2,7 +2,7 @@
 import { useId } from 'react';
 import { backyard, houseWalls, loftEdge, stairsFoot, stairsX, stairWidth } from './model/house';
 import type { Point, Zone } from './model/layout';
-import { stops, type Stop, type Venue } from './model/venues';
+import { campTents, route, stops, type Stop, type Venue } from './model/venues';
 
 // A second way to explore the same coordinates when a WebGL scene isn't available.
 function Icon({ id }: { id: Stop['id'] }) {
@@ -124,13 +124,34 @@ function Backdrop({ dunes, uid }: { dunes: boolean; uid: string }) {
         </pattern>
       </defs>
       <path d="M-361-246H361V247H-361Z" fill="none" stroke="#ffca8a" opacity=".4" strokeWidth="4" />
-      <path d="M-360 10H360" stroke={dunes ? '#502336' : '#223246'} strokeWidth={dunes ? 44 : 25} />
+      {!dunes && <path d="M-360 10H360" stroke="#223246" strokeWidth={25} />}
       {dunes ? (
         <>
-          <rect x="-359" y="-5" width="718" height="30" fill={'url(#' + uid + 'r)'} />
-          <path d="M-360 -10H360M-360 30H360" stroke="#e5a269" strokeWidth="2" />
+          {/* The same trodden paths and cloth as the sand itself. */}
+          <g transform="scale(20)" fill="none" strokeLinecap="round" strokeLinejoin="round">
+            {route.map((path) => (
+              <path
+                key={path.join()}
+                d={'M' + path.map((p) => p.join(' ')).join('L')}
+                stroke="#d9a06a"
+                strokeWidth="1.1"
+                opacity=".5"
+              />
+            ))}
+            {campTents.map((t) => (
+              <path
+                key={t.x}
+                d={`M${t.x - 1.4} ${t.z + 0.9}L${t.x} ${t.z - 1.3}L${t.x + 1.4} ${t.z + 0.9}Z`}
+                fill="#a53935"
+                stroke="#e6a65f"
+                strokeWidth=".14"
+              />
+            ))}
+          </g>
+          <rect x="-240" y="-5" width="600" height="30" fill={'url(#' + uid + 'r)'} />
+          <path d="M-240 -10H360M-240 30H360" stroke="#e5a269" strokeWidth="2" />
           <path
-            d="M-74-153H74V-72H-74Z"
+            d="M-44-153H44V-42H-44Z"
             fill={'url(#' + uid + 'r)'}
             stroke="#e2a979"
             opacity=".68"
@@ -293,142 +314,179 @@ export default function VenuePlan({
     dunes = zone === 'dunes';
   return (
     <div className="venue-plan" role="group" aria-label={layout.name + ' floor plan'}>
-      <svg viewBox="-390 -275 780 550" aria-hidden="true">
-        <defs>
-          <radialGradient id={uid}>
-            <stop stopColor={dunes ? '#85443e' : '#544038'} />
-            <stop offset="1" stopColor={dunes ? '#301f35' : '#231e28'} />
-          </radialGradient>
-          <pattern
-            id={uid + 'p'}
-            width={dunes ? 42 : 112}
-            height="40"
-            patternUnits="userSpaceOnUse"
-          >
-            <path
-              stroke="#f7c387"
-              strokeWidth="1.5"
-              fill="none"
-              d={dunes ? 'M21 16l4 4-4 4-4-4Z' : 'M0 0H112M0 20H112M56 0V20M0 20V40'}
-            />
-          </pattern>
-        </defs>
-        <rect x="-390" y="-275" width="780" height="550" fill={'url(#' + uid + ')'} />
-        <rect
-          x="-390"
-          y="-275"
-          width="780"
-          height="550"
-          opacity=".17"
-          fill={'url(#' + uid + 'p)'}
-        />
-        <rect
-          x="-377"
-          y="-261"
-          width="754"
-          height="522"
-          fill="none"
-          stroke="#efc48a"
-          opacity=".48"
-          strokeWidth="2"
-          rx="24"
-        />
-        {dunes ? <Backdrop dunes={dunes} uid={uid} /> : <HousePlan />}
-        {layout.spots.map((t) => (
-          <g key={t.id} opacity=".91" fill="#e9b97b">
-            <rect
-              x={t.x * 20 - 48}
-              y={t.z * 20 - 48}
-              width="96"
-              height="96"
-              rx={dunes ? 47 : 5}
-              fill={dunes ? '#2c5359' : t.x > 0 ? '#762839' : '#243a57'}
-              stroke="#c4906c"
-              strokeWidth="2"
-            />
-            <circle
-              cx={t.x * 20}
-              cy={t.z * 20}
-              r="42"
-              fill="none"
-              stroke="#db974e"
-              strokeWidth="2"
-              strokeDasharray="4 6"
-            />
-            <circle
-              cx={t.x * 20}
-              cy={t.z * 20}
-              r="19"
-              fill="#994e39"
-              stroke="#e9b97b"
-              strokeWidth="3"
-            />
-            {t.seats.map((p, i) => (
-              <circle
-                key={i}
-                cx={p.x * 20}
-                cy={p.z * 20}
-                r="8"
-                fill={dunes ? (i % 2 ? '#d47751' : '#eab57d') : '#301f25'}
-                stroke="#d59563"
+      <div className="venue-plan-map">
+        <svg viewBox="-390 -275 780 550" aria-hidden="true">
+          <defs>
+            <radialGradient id={uid}>
+              <stop stopColor={dunes ? '#85443e' : '#544038'} />
+              <stop offset="1" stopColor={dunes ? '#301f35' : '#231e28'} />
+            </radialGradient>
+            <pattern
+              id={uid + 'p'}
+              width={dunes ? 42 : 112}
+              height="40"
+              patternUnits="userSpaceOnUse"
+            >
+              <path
+                stroke="#f7c387"
+                strokeWidth="1.5"
+                fill="none"
+                d={dunes ? 'M21 16l4 4-4 4-4-4Z' : 'M0 0H112M0 20H112M56 0V20M0 20V40'}
+              />
+            </pattern>
+          </defs>
+          <rect x="-390" y="-275" width="780" height="550" fill={'url(#' + uid + ')'} />
+          <rect
+            x="-390"
+            y="-275"
+            width="780"
+            height="550"
+            opacity=".17"
+            fill={'url(#' + uid + 'p)'}
+          />
+          <rect
+            x="-377"
+            y="-261"
+            width="754"
+            height="522"
+            fill="none"
+            stroke="#efc48a"
+            opacity=".48"
+            strokeWidth="2"
+            rx="24"
+          />
+          {dunes ? <Backdrop dunes={dunes} uid={uid} /> : <HousePlan />}
+          {layout.spots.map((t) => (
+            <g key={t.id} opacity=".91" fill="#e9b97b">
+              <rect
+                x={t.x * 20 - 48}
+                y={t.z * 20 - 48}
+                width="96"
+                height="96"
+                rx={dunes ? 47 : 5}
+                fill={dunes ? '#2c5359' : t.x > 0 ? '#762839' : '#243a57'}
+                stroke="#c4906c"
                 strokeWidth="2"
               />
-            ))}
+              <circle
+                cx={t.x * 20}
+                cy={t.z * 20}
+                r="42"
+                fill="none"
+                stroke="#db974e"
+                strokeWidth="2"
+                strokeDasharray="4 6"
+              />
+              <circle
+                cx={t.x * 20}
+                cy={t.z * 20}
+                r="19"
+                fill="#994e39"
+                stroke="#e9b97b"
+                strokeWidth="3"
+              />
+              {t.seats.map((p, i) => (
+                <circle
+                  key={i}
+                  cx={p.x * 20}
+                  cy={p.z * 20}
+                  r="8"
+                  fill={dunes ? (i % 2 ? '#d47751' : '#eab57d') : '#301f25'}
+                  stroke="#d59563"
+                  strokeWidth="2"
+                />
+              ))}
+            </g>
+          ))}
+          <circle
+            cy="10"
+            r="41"
+            fill="none"
+            stroke="#e7b76e"
+            strokeWidth="2"
+            strokeDasharray="3 4"
+          />
+          <path
+            fill="#f4b965"
+            d={
+              dunes
+                ? 'M0-20L10 1L26 10L10 19L0 40L-10 19L-26 10L-10 1Z'
+                : 'M-21-13H21Q21 11 4 15V26H15V32H-15V26H-4V15Q-21 11-21-13Z'
+            }
+          />
+          {!dunes
+            ? stops.frat.map((s, i) => (
+                <g key={s.id} transform={'translate(' + s.x * 20 + ' ' + s.z * 20 + ')'}>
+                  <circle r="28" fill="#1a1826" stroke="#ffc279" strokeWidth="3" />
+                  <text y="11" fontSize="33" fontWeight="700" fill="#ffda96" textAnchor="middle">
+                    {i + 1}
+                  </text>
+                </g>
+              ))
+            : stops.dunes.map((s) => (
+                <g key={s.id} transform={'translate(' + s.x * 20 + ' ' + s.z * 20 + ')'}>
+                  <ellipse cy="-9" rx="102" ry="96" fill={'url(#' + uid + 'l)'} />
+                  <ellipse cy="12" rx="53" ry="10" fill="#1d1428" opacity=".66" />
+                  <Icon id={s.id} />
+                  {s.id === 'chai' && (
+                    <path
+                      className="venue-steam"
+                      d="M-4-33q-4-4 0-10t0-10M5-32q-4-4 0-10"
+                      fill="none"
+                      stroke="#ffe7ba"
+                      strokeWidth="3"
+                    />
+                  )}
+                  {s.id === 'camp' && (
+                    <path
+                      className="venue-lamp"
+                      d="M-5 10Q-10 3-2-1L1-9Q3 1 7 3L5 10Z"
+                      fill="#ffaf42"
+                    />
+                  )}
+                </g>
+              ))}
+          <g transform={'translate(' + self.x * 20 + ' ' + self.z * 20 + ')'}>
+            <circle r="23" fill="#77ffcd30" />
+            <circle r="10" fill="#52edc0" stroke="white" strokeWidth="3" />
+            <text
+              x={self.x > 14 ? -18 : 18}
+              y="9"
+              fontSize="26"
+              fontWeight="700"
+              textAnchor={self.x > 14 ? 'end' : 'start'}
+              fill="#d9fff0"
+              stroke="#14121c"
+              strokeWidth="6"
+              paintOrder="stroke"
+            >
+              You
+            </text>
           </g>
-        ))}
-        <circle cy="10" r="41" fill="none" stroke="#e7b76e" strokeWidth="2" strokeDasharray="3 4" />
-        <path
-          fill="#f4b965"
-          d={
-            dunes
-              ? 'M0-20L10 1L26 10L10 19L0 40L-10 19L-26 10L-10 1Z'
-              : 'M-21-13H21Q21 11 4 15V26H15V32H-15V26H-4V15Q-21 11-21-13Z'
-          }
-        />
-        {!dunes
-          ? stops.frat.map((s, i) => (
-              <g key={s.id} transform={'translate(' + s.x * 20 + ' ' + s.z * 20 + ')'}>
-                <circle r="28" fill="#1a1826" stroke="#ffc279" strokeWidth="3" />
-                <text y="11" fontSize="33" fontWeight="700" fill="#ffda96" textAnchor="middle">
-                  {i + 1}
-                </text>
-              </g>
-            ))
-          : stops.dunes.map((s) => (
-              <g key={s.id} transform={'translate(' + s.x * 20 + ' ' + s.z * 20 + ')'}>
-                <ellipse cy="-9" rx="102" ry="96" fill={'url(#' + uid + 'l)'} />
-                <ellipse cy="12" rx="53" ry="10" fill="#1d1428" opacity=".66" />
-                <Icon id={s.id} />
-                {s.id === 'chai' && (
-                  <path
-                    className="venue-steam"
-                    d="M-4-33q-4-4 0-10t0-10M5-32q-4-4 0-10"
-                    fill="none"
-                    stroke="#ffe7ba"
-                    strokeWidth="3"
-                  />
-                )}
-                {s.id === 'camp' && (
-                  <path
-                    className="venue-lamp"
-                    d="M-5 10Q-10 3-2-1L1-9Q3 1 7 3L5 10Z"
-                    fill="#ffaf42"
-                  />
-                )}
-              </g>
-            ))}
-        <g transform={'translate(' + self.x * 20 + ' ' + self.z * 20 + ')'}>
-          <circle r="23" fill="#77ffcd30" />
-          <circle r="10" fill="#52edc0" stroke="white" strokeWidth="3" />
-        </g>
-      </svg>
-      {!dunes ? (
+        </svg>
+        {dunes &&
+          stops.dunes.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              aria-label={'Look at ' + s.name}
+              onClick={() => onStop(s)}
+              style={{
+                left: Math.min(83, Math.max(17, 50 + (s.x * 100) / 39)) + '%',
+                top: Math.min(88, 50 + (s.z * 100) / 27.5) + '%',
+              }}
+            >
+              <span>{s.name}</span>
+            </button>
+          ))}
+      </div>
+      {!dunes && (
         <div className="venue-plan-key">
           {stops.frat.map((s, i) => (
             <button
               key={s.id}
               type="button"
-              aria-label={'Visit ' + s.name}
+              aria-label={'Look at ' + s.name}
               onClick={() => onStop(s)}
             >
               <b aria-hidden="true">{i + 1}</b>
@@ -436,22 +494,8 @@ export default function VenuePlan({
             </button>
           ))}
         </div>
-      ) : (
-        stops.dunes.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            aria-label={'Visit ' + s.name}
-            onClick={() => onStop(s)}
-            style={{
-              left: Math.min(83, Math.max(17, 50 + (s.x * 100) / 39)) + '%',
-              top: Math.min(88, 50 + (s.z * 100) / 27.5) + '%',
-            }}
-          >
-            <span>{s.name}</span>
-          </button>
-        ))
       )}
+      <p>Pick a place to look at it first. You stay where you are.</p>
     </div>
   );
 }
