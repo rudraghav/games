@@ -1,3 +1,9 @@
+## 29 December 2026 · Last Local, made harder where it looks harder (branch claude/last-local)
+
+Start from e9e4c48 with Codex's b087505 merged in (52cd466); both journals kept. The owner asked for the review's Last Local list in order: difficulty, enemies, weapons, upgrades, lighting, bosses, online co-op. No push, merge or release without asking.
+
+Difficulty and bosses, built locally. Swarm and Siege were the easiest modes: any hit gave 0.68 s of safety, however many enemies touched you, and Swarm halved every bite. difficulty.ts now holds each mode's numbers. A crowd bites harder than one enemy, safety after a hit is shorter in Swarm and Siege, and a Swarm boss lasts about 28 s instead of 15. balance.mjs plays three simulated players on 28 maps: the careful one passes round five in 88% of Classic, 77% of Swarm and 46% of Siege runs (before: 39%, 100%, 96%). Open Field, two-player runs and Lounge challenges keep their old numbers. No person has judged the feel yet.
+
 ## 29 December 2026 · Real people at the party, then the review list (branch claude/party-people)
 
 Start from ed87108 on claude/lounge-spaces. The owner asked for the review's whole list, in order: real faces, shared DJ, linked rooms, online house games, friend alerts, then Last Local. That lifts the earlier rule against server changes for this work. Nothing is pushed, migrated or released without asking.

@@ -53,7 +53,9 @@ describe('crowd collisions', () => {
     expect(p.x).toBeCloseTo(19.29);
   });
 
-  it('preserves the V19 benchmark outcomes for 720 ticks of round 15', () => {
+  // A change to crowd collisions must not move these. A change to difficulty.ts does: the numbers
+  // were last taken when Swarm and Siege became harder than Classic.
+  it('keeps the recorded outcomes for 720 ticks of round 15', () => {
     const results = [];
     for (const id of ['charminar', 'bangkok', 'vegas']) {
       const s = createArena(
@@ -88,9 +90,9 @@ describe('crowd collisions', () => {
       results.push([s.kills, s.run.volleys, s.run.hits, s.player.hp, s.seed, s.enemies.length]);
     }
     expect(results).toEqual([
-      [63, 92, 58, 9905, 866292107, 86],
-      [30, 92, 81, 9947, 2023090756, 125],
-      [29, 92, 79, 9926, 432242067, 124],
+      [60, 92, 51, 9683, 3238599714, 85],
+      [16, 92, 70, 9700, 2614488956, 125],
+      [18, 92, 67, 9626, 3565149370, 124],
     ]);
   });
 });

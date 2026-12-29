@@ -68,6 +68,8 @@ describe('Last Local Swarm', () => {
 
   it('separates reinforcements into bursts with quiet windows', () => {
     const s = arcade();
+    // Nobody survives this long standing still. Watch the arrivals, not the player.
+    s.player.hp = s.player.maxHp = 10_000;
     for (let i = 0; i < 150; i++) step(s, idle, dt);
     expect(s.toSpawn).toBe(30);
     for (let i = 0; i < 12; i++) step(s, idle, dt);
@@ -126,6 +128,8 @@ describe('Last Local Swarm', () => {
   it('clears a five-round arcade run with live movement, reloading, pickups and upgrades', () => {
     const s = arcade(),
       p = s.player;
+    // The route is a plain circle. Extra health keeps this about the run, not the difficulty.
+    p.hp = p.maxHp = 1000;
     for (let i = 0; i < 150 * 60 && !s.over; i++) {
       const d = decision(s);
       if (d?.kind === 'exit') {

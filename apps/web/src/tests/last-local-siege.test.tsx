@@ -102,6 +102,8 @@ describe('Last Local Siege', () => {
   it('can extract after 1,000 kills with the starter weapon and arena power', () => {
     const s = siege(),
       p = s.player;
+    // The route is a plain circle. Extra health keeps this about the run, not the difficulty.
+    p.hp = p.maxHp = 1000;
     for (let i = 0; i < 180 * 60 && !s.over; i++) {
       const d = decision(s);
       if (d?.kind === 'exit') {

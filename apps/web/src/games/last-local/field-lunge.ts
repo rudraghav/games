@@ -1,3 +1,4 @@
+import { bite } from './difficulty';
 import { hurt, type Mob, type SimState } from './sim-model';
 
 // Solo grassland only. A missed run always covers the painted lane, even
@@ -13,7 +14,7 @@ function recover(e: Mob, hit: boolean) {
   e.charge = e.windup = e.vx = e.vy = e.impulseX = e.impulseY = 0;
 }
 
-export function fieldLunge(s: SimState, e: Mob, d: number, dt: number, bite: number) {
+export function fieldLunge(s: SimState, e: Mob, d: number, dt: number, full: number) {
   const p = s.player;
   if (e.shoulder === 'recover') {
     if (e.special > 1e-6) return true;
@@ -41,7 +42,7 @@ export function fieldLunge(s: SimState, e: Mob, d: number, dt: number, bite: num
     e.charge -= dt;
     const reach = p.radius + e.radius + 0.06;
     if (p.invulnerable <= 0 && (p.x - e.x) ** 2 + (p.y - e.y) ** 2 < reach * reach) {
-      hurt(s, s.swarm ? Math.ceil(bite * 0.5) : bite, p, e);
+      hurt(s, bite(s, e, full, p), p, e);
       recover(e, true);
     } else if (e.charge < 1e-6) recover(e, false);
     return true;

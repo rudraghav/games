@@ -12,6 +12,7 @@ import { formation, siegeKind, siegeSize, siegeRanks } from './siege';
 import { roaming, clamp, clear, distance, inside, move, pointNav, steer } from './sim-geometry';
 import { cue, hurt, random, type Mob, type SimState } from './sim-model';
 import { elites, holdForElite, promote } from './elites';
+import { bite, pace as modePace, swarmSpecial } from './difficulty';
 import { assignWing, cutOff } from './pincer';
 import { assignRole, crowdLimit, flankAngle, MAX_CROWD } from './pressure';
 import { drop } from './sim-market';
@@ -64,10 +65,7 @@ function nextKind(s: SimState): EnemyKind {
   if (s.wave >= 3 && s.toSpawn === 2) return 'brute';
   const n = random(s);
   if (s.swarm) {
-    if (n < 0.022 && s.wave >= 4) return 'brute';
-    if (n < 0.055 && s.wave >= 3) return 'spitter';
-    if (n < 0.085 && s.wave >= 2) return 'charger';
-    return n < (s.wave === 1 ? 0.1 : 0.24) ? 'runner' : 'walker';
+    return swarmSpecial(s, n) ?? (n > (s.wave === 1 ? 0.9 : 0.78) ? 'runner' : 'walker');
   }
   if (n < 0.07 && s.wave >= 4) return 'brute';
   if (n < 0.16 && s.wave >= 3) return 'spitter';
@@ -80,9 +78,10 @@ export function spawn(s: SimState, kind: EnemyKind, spot: Point) {
   // No forge or damage perks on the field. Keep ordinary guns competitive
   // as the crowd grows by capping health growth and letting speed climb.
   const level = s.map.id === 'field' ? Math.min(7, s.wave) : s.wave;
-  const hp = s.swarm
-    ? Math.round(swarmHp[kind] * (1 + 0.055 * (level - 1)))
-    : Math.round(health * (1 + 0.085 * (level - 1)));
+  const { growth, boss } = modePace(s);
+  const hp = Math.round(
+    (s.swarm ? swarmHp[kind] : health) * (kind === 'boss' ? boss : 1) * (1 + growth * (level - 1)),
+  );
   const enemy = {
     x: spot.x,
     y: spot.y,
@@ -441,8 +440,7 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
   if (Math.abs(e.x - p.x) >= reach || Math.abs(e.y - p.y) >= reach) return;
   const d2 = distance(e, p);
   if (d2 < reach && clear(p, e, s.nav.walls)) {
-    const bite = traits[e.kind][3];
-    hurt(s, s.swarm && e.kind !== 'boss' ? Math.ceil(bite * 0.5) : bite, p, e);
+    hurt(s, bite(s, e, traits[e.kind][3], p), p, e);
     if (committed) return;
     const nudge = Math.min(0.1, reach - d2);
     const a = Math.atan2(e.y - p.y, e.x - p.x);

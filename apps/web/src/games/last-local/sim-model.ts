@@ -1,3 +1,4 @@
+import { pace as modePace } from './difficulty';
 import type { Cue, Effect, Enemy, Gun, Player, Point, Shot, Slot, State } from './types';
 import type { EliteKind } from './elites';
 import type { Navigation } from './sim-geometry';
@@ -137,7 +138,7 @@ export function hurt(s: SimState, damage: number, p = s.player, source?: Point) 
     source && (source.x !== p.x || source.y !== p.y)
       ? Math.atan2(p.y - source.y, p.x - source.x)
       : undefined;
-  p.invulnerable = 0.68;
+  p.invulnerable = modePace(s).grace;
   cue(s, 'hurt', p, '−' + damage, '#ff654a', source);
 }
 export function perk(s: SimState, kind: State['map']['perkKind']) {

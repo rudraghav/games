@@ -10,11 +10,18 @@ your scrap, upgrades and perks. Open Field also offers bot practice and [private
 
 ## Pick your edition
 
+**Classic is the easiest, Swarm is harder and Siege is the hardest.** Classic gives
+you a full second of safety after each hit. Swarm and Siege give you less than half
+a second, and a crowd touching you hurts more than one enemy does. Never let them
+close the ring: keep a gap to run through. Crowds bite gently at first and reach
+full strength in round five.
+
 The **Arcade 2D** build starts with **Swarm**. You face 42 enemies immediately and
 72 in round one. Sweep the front rank with the rifle, keep moving when you
 reload, and leave the scattered pickups until you have room to breathe.
 Lethal shots can carry into the next target. Ordinary enemies drop two
 scrap each. Save 200 for the forge or use the extra ammunition in the street.
+Chargers join from round two, spitters from round three and brutes from round four.
 
 The **Modern 3D** build starts with **Classic**. Four enemies are present at the start
 and nine arrive in the first round. You can study the map and try lining up
@@ -257,6 +264,9 @@ is coming, then trigger Dhol blast to clear a path.
    6. The next exit opens after round 10.
 
 ## Know the five bosses
+
+A boss has more than twice as much health in Swarm as in Classic, so expect a fight of
+about half a minute. Clear its escorts first, then use a power in the second phase.
 
 In single-map survival the menu names the boss. Pause during the fight for its tell.
 The attack lines show where the shots or charge will go, even when the

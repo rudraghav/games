@@ -29,6 +29,9 @@ for (const seed of (seeds.length ? seeds : [224]).map(Number)) {
   assert(Number.isSafeInteger(seed), 'Use integer seeds');
   const s = createState(start, guns[0], seed, true, true);
   s.tour = { origin, stage: 1, elapsed: 0 };
+  // This checks counts and a clean finish. balance.mjs measures how hard the modes are.
+  const sturdy = () => (s.player.hp = s.player.maxHp = 5000);
+  sturdy();
   let peak = 0;
   const cleared = [];
   for (let frame = 0; !s.over && frame < 60 * 900; frame++) {
@@ -41,6 +44,7 @@ for (const seed of (seeds.length ? seeds : [224]).map(Number)) {
       cleared.push(s.map.name);
       assert(resolveChoice(s, s.wave === 15 ? 'leave' : 'continue'));
       if (s.over) break;
+      sturdy();
     }
     const p = s.player;
     let range = Infinity,

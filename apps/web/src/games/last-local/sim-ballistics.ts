@@ -1,3 +1,4 @@
+import { pace } from './difficulty';
 import { blastRadius, collapseDamage, gravityWindow } from './blast';
 import { firePayload, payloadFor } from './forge-volley';
 import { shotPower, triggerRate, reloadSeconds } from './weapon-stats';
@@ -138,6 +139,8 @@ export function shoot(s: SimState, input: Input, dt: number, haste: boolean) {
 }
 
 export function spit(s: SimState, e: Mob, angles: number[] = [e.angle], speed = 6.6) {
+  const { spit: one, volley } = pace(s);
+  const damage = e.kind === 'boss' ? volley : one;
   for (const a of angles) {
     s.shots.push({
       x: e.x,
@@ -148,7 +151,7 @@ export function spit(s: SimState, e: Mob, angles: number[] = [e.angle], speed = 
       hostile: true,
       effect: 'plain',
       extra: 'plain',
-      damage: s.swarm && e.kind === 'spitter' ? 7 : 13,
+      damage,
       range: 14,
       hitId: -1,
       bounce: false,

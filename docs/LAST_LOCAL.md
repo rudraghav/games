@@ -147,7 +147,29 @@ Choose the pace before starting. Scrap, powers and bosses in the table apply onl
 | Ordinary kill payout | 10 scrap | 2 scrap | 1 scrap |
 | Local power charge | 8 kills | 22 kills | 22 kills |
 | Bosses every five rounds | 1 | 1 | 2 |
+| Boss health, against Classic | 1 | 2.3 | 2 |
+| Enemy health gained per round | 5% | 17% | 15% |
+| Bite, one attacker / five more touching | 60% / 60% | 90% / 215% | 100% / 225% |
+| Safe time after a hit | 1.0 s | 0.45 s | 0.42 s |
 | Enemies over 15 rounds, excluding forge guests | 555 | 2,872 | 4,316 |
+
+Classic is the easiest mode, Swarm is harder and Siege is the hardest. The numbers are in one file, [`difficulty.ts`](../apps/web/src/games/last-local/difficulty.ts). A bite is a share of the enemy's full damage. In Swarm and Siege a crowd bites at 24% of its strength in round one and reaches full strength in round five. Open Field keeps its original numbers, so two-player runs and Lounge challenges are unchanged.
+
+Measure the result after changing a number. Three simulated players run every map in every mode: one stands still, one circles, and one avoids danger the way a person does.
+
+```sh
+node scripts/last-local/balance.mjs --seeds 2 --check
+```
+
+Results on 29 December 2026, with the starter rifle on 28 maps and two seeds. The old rules had this order upside down: the careful player got past round five in 39% of Classic runs and 100% of Swarm runs.
+
+| Careful player | Classic | Swarm | Siege |
+| --- | --- | --- | --- |
+| Gets past round five | 88% | 77% | 46% |
+| Typical last round (16 is the limit) | 12 | 7 | 5 |
+| First boss lasts | 41 s | 28 s | 42 s |
+
+These players are simple programs. They show the order of the modes, not how hard a mode feels to a person.
 
 ## Open Field co-op
 

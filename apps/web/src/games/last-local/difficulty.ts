@@ -1,0 +1,104 @@
+import type { Mob, SimState } from './sim-model';
+import type { EnemyKind } from './types';
+
+/**
+ * What each mode asks of you, in one place. Classic is where you learn, Swarm is the busy
+ * middle and Siege is the hardest. `scripts/last-local/balance.mjs` measures the result: run it
+ * after changing a number here.
+ */
+interface Pace {
+  /** Health an enemy gains each round, as a share of its first-round health. */
+  growth: number;
+  /** Share of an enemy's full bite that one attacker deals. */
+  bite: number;
+  /** Extra share for each further attacker touching you, up to `PRESS` of them. */
+  crowd: number;
+  /** Seconds before you can be hurt again. */
+  grace: number;
+  /** Damage of one spitter's shot, and of one boss shot. */
+  spit: number;
+  volley: number;
+  /** Boss health, against the original. */
+  boss: number;
+  /** Chance that a Swarm enemy shoots or charges, and how much that grows each round. */
+  special: number;
+  rising: number;
+}
+
+const paces = {
+  classic: {
+    growth: 0.05,
+    bite: 0.6,
+    crowd: 0,
+    grace: 1,
+    spit: 7,
+    volley: 6,
+    boss: 1,
+    special: 0,
+    rising: 0,
+  },
+  swarm: {
+    growth: 0.17,
+    bite: 0.9,
+    crowd: 0.25,
+    grace: 0.45,
+    spit: 12,
+    volley: 14,
+    boss: 2.3,
+    special: 0.1,
+    rising: 0.022,
+  },
+  siege: {
+    growth: 0.15,
+    bite: 1,
+    crowd: 0.25,
+    grace: 0.42,
+    spit: 11,
+    volley: 14,
+    boss: 2,
+    special: 0,
+    rising: 0,
+  },
+} satisfies Record<string, Pace>;
+
+// Open Field has no bosses, upgrades or healing, and its three horde sizes were already in order.
+const field = {
+  few: { ...paces.classic, growth: 0.085, bite: 1, grace: 0.68, spit: 13 },
+  many: { ...paces.swarm, growth: 0.055, bite: 0.5, crowd: 0, grace: 0.68, spit: 7 },
+} satisfies Record<string, Pace>;
+
+const PRESS = 5;
+/** Rounds until a crowd bites at full strength. The first ones leave time to learn the controls. */
+const WARM_UP = 5;
+
+export function pace(s: Pick<SimState, 'swarm' | 'siege' | 'map'>): Pace {
+  if (s.map.id === 'field') return s.swarm ? field.many : field.few;
+  return s.siege ? paces.siege : s.swarm ? paces.swarm : paces.classic;
+}
+
+/** Contact damage. Alone, an enemy nips. Surrounded, you lose health fast, so keep a way out. */
+export function bite(s: SimState, e: Mob, full: number, p = s.player) {
+  const { bite: alone, crowd } = pace(s);
+  if (e.kind === 'boss') return s.swarm ? full : Math.ceil(full * alone);
+  let near = 0;
+  if (crowd)
+    for (const other of s.enemies) {
+      if (other === e || other.hp <= 0) continue;
+      const reach = p.radius + other.radius + 0.35;
+      if ((other.x - p.x) ** 2 + (other.y - p.y) ** 2 < reach * reach && ++near === PRESS) break;
+    }
+  const strength = crowd ? 0.05 + 0.95 * Math.min(1, s.wave / WARM_UP) : 1;
+  return Math.ceil(full * (alone + crowd * near) * strength);
+}
+
+/** The special enemy for this roll in Swarm, or undefined for a walker or runner. */
+export function swarmSpecial(s: SimState, n: number): EnemyKind | undefined {
+  if (s.wave < 2) return;
+  const { special, rising } = pace(s);
+  const share = Math.min(0.16, special + rising * (s.wave - 1));
+  if (n >= share) return;
+  const slot = n / share;
+  if (slot < 0.2) return s.wave >= 4 ? 'brute' : undefined;
+  if (slot < 0.6) return s.wave >= 3 ? 'spitter' : undefined;
+  return 'charger';
+}

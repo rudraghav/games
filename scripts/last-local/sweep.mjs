@@ -43,6 +43,8 @@ const arenas =
 
 for (const map of arenas) {
   const s = createState(map, guns[0], 224, true, true);
+  // This checks counts and a clean finish. balance.mjs measures how hard the modes are.
+  if (map.id !== 'field') s.player.hp = s.player.maxHp = 2000;
   let peak = 0;
   const leaders = new Set();
   for (let frame = 0; frame < 360 * 60 && !s.over; frame++) {
