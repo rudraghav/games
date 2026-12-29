@@ -76,6 +76,8 @@ Tap **Test fire** for a short burst at stationary targets. Switch to **Forged** 
 
 Try **Frost guns → Glacier → Try combo** in the Armory. In solo Open Field, collect the gun northeast of where you start. Fire Glacier at the front of the pack, then switch to the heavy gun with **Z** or **X** and shoot the same target while the ice is still visible. The ice breaks and damages nearby enemies. A guard can block the shot.
 
+Each family has a job, shown below the gun: what it does differently, which enemies it is strong against and which it is weak against. Carry two or three that cover each other, for example **Arc** for a crowd and **Rail** for a boss.
+
 **Standard** compares a gun with your starter. **Forged** compares it with its own base model. The numbers reflect the selected horde size. Volley assumes every pellet and round connects, before perks or secondary effects. A shorter reload is better. Equip always selects the standard gun. To get its upgrade, spend 200 scrap at the forge during play and return six seconds later.
 
 Watch for a weapon above a blue ring. Its name appears when there is space clear of enemies and incoming fire. In solo play, walking over a new gun packs it without changing what you are firing. Tap **Next** or press **X** to draw the next loaded gun. If you turn off automatic gun pickup, approach a weapon and tap **Take** or press **E** to equip it. Team games still use manual trades.
@@ -257,7 +259,8 @@ is coming, then trigger Dhol blast to clear a path.
 2. **Round 2 • Save 200 scrap.** The first two rounds have nine and thirteen
    enemies. At ten scrap each, that's 220 before bonus pickups. Skip the
    shop and gate for now. Finish the last pair near the gold **Forge**.
-   Pick **Plate carrier** for 35 extra health. Time stops while you choose.
+   Time stops while you pick one of three upgrades. If **Plate carrier** is
+   there, take it: 60 more health for 6% less speed.
 3. **Between rounds • Forge Sun Lance.** Use the four-second break to deposit
    First Light. Three extra runners join the fight immediately. Take the
    pistol east, fire back at them and loop around. After six seconds, pass
@@ -267,7 +270,8 @@ is coming, then trigger Dhol blast to clear a path.
    striped gate to the left of the forge. Now the horde can use it too.
    Line up enemies in that gap. At 100 more scrap, pass through to the teal
    **Shop** and buy **Baraat stride** for extra speed and a full refill.
-   Pick **Second wind** after round 4 for 6 health every fifth kill.
+   After round 4 you choose again. **Second wind** gives 6 health for every
+   five kills, but health packs then heal half as much.
 5. **Round 5 • Watch the stage.** Headliner sweeps one side, then the
    other. As the lines appear, dodge across to the clear side. At half
    health, Headliner adds a nine-shot fan. Put the canopy between you
@@ -275,6 +279,31 @@ is coming, then trigger Dhol blast to clear a path.
 6. **Take the win or risk the next five.** Choose **Extract** for a run
    report or **Keep fighting** to carry your gun and upgrades into round
    6. The next exit opens after round 10.
+
+## Weigh an upgrade
+
+You choose after rounds 2 and 4 of every five. The three cards are drawn at random from 16 and are always of different kinds. Each one gives you something and takes something away, for the rest of the run.
+
+| Kind | Upgrade | You gain | You give up |
+| --- | --- | --- | --- |
+| Attack | Hair trigger | Fire 35% faster | Wider spread |
+| Attack | Heavy rounds | 40% more damage | Fire 10% slower |
+| Attack | Glass cannon | 65% more damage | Hits on you hurt 30% more |
+| Attack | Last stand | 80% more damage at half health or less | 5% less above half |
+| Defence | Plate carrier | 60 more health | 6% less speed |
+| Defence | Second wind | 6 health for every 5 kills, or 20 in Swarm and Siege | Health packs heal half |
+| Defence | Safe landing | A five-second shield each round | 10 health |
+| Defence | Hot coat | What touches you catches fire | Local power needs a quarter more kills |
+| Movement | Quickstep | Dodge 1.2 seconds sooner | 10 health |
+| Movement | Cold snap | A dodge chills and pushes enemies | Dodge half a second later |
+| Movement | Light boots | 18% more speed | Ammo crates give a fifth less |
+| Movement | Reload roll | A dodge reloads your gun | Normal reloads take 15% longer |
+| Supply | Fast hands | Reload 40% faster | Ammo crates give a tenth less |
+| Supply | Scavenger | Every third shot is free | A third less scrap |
+| Supply | Salvage | Twice the scrap | New enemies have 5% more health |
+| Supply | Overcharge | Local power needs half the kills | 5% less damage |
+
+If none of them suits you, skip and take 60 scrap.
 
 ## Know the five bosses
 

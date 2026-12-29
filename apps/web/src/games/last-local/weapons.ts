@@ -226,7 +226,7 @@ export const guns: Gun[] = [
     '#eecc57',
     [23, 2, 36, 14, 5, 11, 1.42, 4, 0.18],
     'pierce',
-    'A narrow choke for long straight lanes.',
+    'A narrow choke keeps every pellet on one target.',
     'Photo Finish',
     'split',
     'The leading hit sheds fragments.',

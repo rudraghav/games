@@ -50,7 +50,7 @@ function shoot(s: SimState, e: Mob, count = 1, extra: Partial<Bullet> = {}) {
     range: 6,
     color: '#fff',
     hostile: false,
-    family: 'Shotgun',
+    family: 'Rifle',
     effect: 'plain',
     extra: 'plain',
     damage: 10,

@@ -24,7 +24,7 @@ const { maps, createState, step, guns, decision, resolveChoice, clear, distance,
 const [origin = 'charminar', ...seeds] = process.argv.slice(2);
 const start = maps.find((a) => a.id === origin);
 assert(start, 'Use a map ID from maps.ts');
-const priorities = ['armor', 'siphon', 'overdrive', 'cadence', 'reload', 'reserve'];
+const priorities = ['siphon', 'armor', 'heavy', 'bulwark', 'glass', 'cadence', 'thorns', 'reserve'];
 for (const seed of (seeds.length ? seeds : [224]).map(Number)) {
   assert(Number.isSafeInteger(seed), 'Use integer seeds');
   const s = createState(start, guns[0], seed, true, true);

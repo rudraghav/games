@@ -55,7 +55,7 @@ for (const map of arenas) {
     }
     if (d?.kind === 'mods') {
       const pick =
-        ['armor', 'siphon', 'overdrive', 'cadence', 'reload', 'reserve'].find((a) =>
+        ['siphon', 'armor', 'heavy', 'bulwark', 'glass', 'cadence', 'thorns', 'reserve'].find((a) =>
           d.options.includes(a),
         ) ?? d.options[0];
       assert(choose(s, pick));

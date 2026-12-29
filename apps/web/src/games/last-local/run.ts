@@ -11,12 +11,12 @@ import { pressBuffer, pressWindow } from './input-buffer';
 import { advanceBoard, startBoard, boardRows } from './board';
 import { makeArcade } from './arcade';
 import { splatter } from './splatter';
-import { charge, cost, powerFor, ready } from './special';
+import { charge, needed, powerFor, ready } from './special';
 import { formation } from './siege';
 import { resolveChoice, tourStops } from './tour';
-import { decision, MODS } from './survival';
+import { decision, skipScrap, type Choice } from './survival';
+import { MODS } from './upgrades';
 import { bossFor, bossPhase } from './bosses';
-import type { Mod } from './sim-model';
 import icons from './icons.json';
 import { makeWorld, View } from './world';
 import { makeFallback } from './fallback';
@@ -194,7 +194,7 @@ export function playfield(
     }
     if (!special.hidden) {
       const n = charge(s),
-        max = cost(s.swarm),
+        max = needed(s),
         armed = ready(s);
       if (n !== chargeLevel || armed !== powerActive) {
         chargeLevel = n;
@@ -764,12 +764,13 @@ export function playfield(
         for (const cue of s.cues)
           if (cue.type === 'wave') bank.play(cue, held(s).gun, held(s).upgraded, s.map);
     },
-    choose(choice: Mod | 'leave' | 'continue') {
+    choose(choice: Choice) {
       if (clock.running || !alive || !s) return false;
       const previousMap = s.map;
       if (!resolveChoice(s, choice)) return false;
       if (previousMap !== s.map) prepare(s.map);
-      if (choice !== 'leave' && choice !== 'continue') alert(MODS[choice].title + ' equipped');
+      if (choice === 'skip') alert('+' + skipScrap + ' scrap');
+      else if (choice !== 'leave' && choice !== 'continue') alert(MODS[choice].title + ' equipped');
       if (prefs.audio && choice !== 'continue') {
         const cue = s.cues.at(-1),
           slot = held(s);

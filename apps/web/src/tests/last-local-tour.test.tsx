@@ -3,6 +3,7 @@ import { maps } from '@/games/last-local/maps';
 import { guns } from '@/games/last-local/weapons';
 import { bossFor } from '@/games/last-local/bosses';
 import { decision } from '@/games/last-local/survival';
+import { offer } from '@/games/last-local/upgrades';
 import { createState, step, type SimState } from '@/games/last-local/simulation';
 import { itinerary, resolveChoice, tourStops } from '@/games/last-local/tour';
 import { runMenu } from '@/games/last-local/run-menu';
@@ -56,15 +57,21 @@ describe('Last Local World Tour', () => {
     expect(s.tour).toEqual({ origin: 'charminar', stage: 2, elapsed: 122 });
     expect(s.player).toMatchObject({
       ...s.map.spawn,
-      hp: 135,
-      maxHp: 135,
+      hp: 150,
+      maxHp: 150,
       scrap: 88,
       perk: false,
       sidearm: false,
       dashPeriod: 1.6,
       primary: { gun: guns[9], upgraded: true, ammo: guns[9].mag, reserve: guns[9].reserve },
     });
-    expect(s.run).toMatchObject({ bosses: 2, bestStreak: 69, streak: 0, forged: 1, lastDecision: 5 });
+    expect(s.run).toMatchObject({
+      bosses: 2,
+      bestStreak: 69,
+      streak: 0,
+      forged: 1,
+      lastDecision: 5,
+    });
     expect(charge(s)).toBe(0);
     expect(s.gateOpen).toBe(false);
     expect(s.enemies).toHaveLength(0);
@@ -96,7 +103,7 @@ describe('Last Local World Tour', () => {
     stop(s, 2);
     expect(resolveChoice(s, 'continue')).toBe(false);
     expect(resolveChoice(s, 'leave')).toBe(false);
-    expect(resolveChoice(s, 'armor')).toBe(true);
+    expect(resolveChoice(s, offer(s)[0])).toBe(true);
     stop(s, 5);
     s.remaining = 1;
     expect(resolveChoice(s, 'continue')).toBe(false);

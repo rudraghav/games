@@ -4,6 +4,8 @@ import { setupCache } from './cache';
 // Deterministic offline practice. No network, profile, persistent result or reward.
 import type { Arena, Gun, Input, Player } from './types';
 import { dodge, aim, record } from './survival';
+import { handling } from './weapon-jobs';
+import { tuned } from './upgrades';
 import { unleash } from './special';
 import { pistol } from './weapons';
 import { roaming, buildNav, move } from './sim-geometry';
@@ -100,6 +102,7 @@ export function createArena(
     gunBag: {},
     run: {
       mods: [],
+      luck: seed >>> 0,
       lastDecision: 0,
       extracted: false,
       lastKillAt: -10,
@@ -130,7 +133,12 @@ export function tickPlayer(s: SimState, input: Input, dt: number, pickupTime = d
   const { pace, haste } = environment(s, dt);
   if (p.hp > 0) {
     const scale =
-      (5.8 * (perk(s, 'speed') ? 1.2 : 1) * pace) / Math.max(1, Math.hypot(input.mx, input.my));
+      (5.8 *
+        handling(p, input.fire).walk *
+        tuned(s, 'speed') *
+        (perk(s, 'speed') ? 1.2 : 1) *
+        pace) /
+      Math.max(1, Math.hypot(input.mx, input.my));
     const ox = p.x,
       oy = p.y;
     if (sprint > 0)
@@ -163,7 +171,7 @@ function tick(s: SimState, input: Input, dt: number) {
     if (p.hp > 0) horde(s, dt);
     if (s.wave !== previousWave) setupCache(s);
     if (s.wave !== previousWave && s.run.mods.includes('bulwark'))
-      p.invulnerable = Math.max(4, p.invulnerable);
+      p.invulnerable = Math.max(5, p.invulnerable);
     const before = s.kills;
     harvest(s);
     record(s, s.kills - before);

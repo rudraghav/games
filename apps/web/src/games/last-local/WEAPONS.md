@@ -8,6 +8,33 @@ Chill a target with Frost, then hit it with a non-frost Shotgun, Revolver, Marks
 
 Use **Try combo** on a compatible gun in the Armory for a two-shot demonstration. The range keeps its own ammunition and targets. In solo Open Field, start with Glacier and walk northeast to find a complementary weapon. Starting with a qualifying heavy weapon gives you a Frost pickup there instead.
 
+## Every family has a job
+
+Each family is strong against some enemies, weak against others, and has one habit that no other family has. The Armory shows all three, in the colours of the enemy edges. The numbers live in [weapon-jobs.ts](./weapon-jobs.ts).
+
+| Family | Job | Habit | Strong against | Weak against |
+| --- | --- | --- | --- | --- |
+| Rifle | All-rounder | No weak spot | | |
+| SMG | Run and gun | You move 12% faster | Runners | Brutes, bosses |
+| Shotgun | Point blank | Half as strong again within three steps, weaker beyond seven | Chargers, brutes | Spitters |
+| Marksman | Long shot | Stronger the further away the enemy is | Spitters | Walkers, runners |
+| LMG | Hold the line | Fires up to 45% faster while you hold the trigger; you walk slower while firing | Walkers | Spitters |
+| Revolver | Rush stopper | A hit cancels a charge or its warning, except for bosses and elites | Chargers | Runners |
+| Launcher | Crowd breaker | The blast keeps its force to the edge | Walkers | Bosses, spitters |
+| Arc | Chain lightning | Each electric hit jumps to three more enemies | Walkers, runners | Brutes, bosses |
+| Frost | Crowd control | Enemies stay slow for 2.6 seconds instead of 1.3 | | Bosses |
+| Flame | Wildfire | An enemy that dies burning lights those next to it | Walkers | Spitters |
+| Rail | Armour breaker | Goes through plates and shields | Brutes, bosses | Walkers, runners |
+| Scatter | Wide sweep | Covers the whole width of a lane | Walkers, runners | Brutes |
+| Pistol | Light and quick | You can dodge again 30% sooner | Chargers | Brutes |
+| Laser | Boss melter | Each hit in a row on one enemy adds 5%, up to 50% | Bosses | Walkers |
+| Ray | Hard to miss | Big orbs that pass through the first enemy | Runners | Spitters |
+| Oddity | Wild card | Every fifth shot does three times the damage | | |
+
+A hit on an enemy the gun is strong against sparks in that enemy's edge colour.
+
+Run `node scripts/last-local/weapons.mjs --check` after changing a number. It fires all 80 guns at six fixed targets and fails unless each family is among the six quickest at every job it claims. Add `--mode swarm` for the larger hordes.
+
 ## Picking a gun
 
 | Family | Where it helps | Example at the forge |

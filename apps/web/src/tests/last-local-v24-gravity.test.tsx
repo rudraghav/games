@@ -29,7 +29,7 @@ function lab(team = false) {
         vx: 40,
         vy: 0,
         color: '#ffaaff',
-        family: 'Launcher',
+        family: 'Rifle',
         hostile: false,
         effect,
         extra,

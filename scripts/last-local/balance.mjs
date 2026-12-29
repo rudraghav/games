@@ -2,6 +2,7 @@
 // Add --check to fail unless Classic is easier than Swarm, and Swarm than Siege. From the root:
 // node scripts/last-local/balance.mjs [--seeds 2] [--maps wedding,ward] [--modes classic,swarm,siege] [--gun 0] [--detail] [--check]
 //   [--tour]        a World Tour of three maps instead of one
+//   [--with armor]  start with this upgrade, to compare it with none
 //   [--source DIR]  another copy of the rules, to compare before and after
 //   still   stands in one place with perfect aim
 //   circle  runs in a circle with perfect aim
@@ -13,7 +14,7 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 
 const LIMIT = 12 * 60;
 const LAST_ROUND = 15;
-const priorities = ['armor', 'siphon', 'overdrive', 'cadence', 'reload', 'reserve'];
+const priorities = ['siphon', 'armor', 'heavy', 'bulwark', 'glass', 'cadence', 'thorns', 'reserve'];
 
 const list = (name, fallback) => {
   const at = process.argv.indexOf('--' + name);
@@ -49,11 +50,12 @@ function noise(seed) {
   };
 }
 
-function play(game, { map, mode, bot, seed, gun, tour }) {
+function play(game, { map, mode, bot, seed, gun, tour, extra }) {
   const { maps, arcadeMaps, createState, guns, step, decision, resolveChoice, clear, ready } = game;
   const arena = arcadeMaps.find((m) => m.id === map) ?? maps.find((m) => m.id === map);
   const s = createState(arena, guns[gun], seed, mode !== 'classic', mode === 'siege');
   if (tour) s.tour = { origin: map, stage: 1, elapsed: 0 };
+  if (extra) game.grant(s, extra);
   const random = noise(seed * 7919 + 17);
   let aim = 0;
   let wobble = 0;
@@ -179,12 +181,13 @@ if (isMainThread) {
   const seeds = Number(list('seeds', ['2'])[0]);
   const gun = Number(list('gun', ['0'])[0]);
   const tour = process.argv.includes('--tour');
+  const extra = list('with', [''])[0];
   const jobs = [];
   for (const mode of list('modes', ['classic', 'swarm', 'siege']))
     for (const bot of list('bots', ['still', 'circle', 'player']))
       for (const map of maps)
         for (let i = 0; i < seeds; i++)
-          jobs.push({ map, mode, bot, gun, tour, seed: 224 + 97 * i });
+          jobs.push({ map, mode, bot, gun, tour, extra, seed: 224 + 97 * i });
   const results = [];
   let next = 0;
   await Promise.all(

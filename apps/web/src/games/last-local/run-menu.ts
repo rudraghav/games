@@ -5,13 +5,15 @@ import { formation } from './siege';
 import { itinerary, tourStops } from './tour';
 import { maps } from './maps';
 import atlas from './atlas.json';
-import { powerFor, cost } from './special';
+import { powerFor, needed } from './special';
 import { bossFor } from './bosses';
 import icons from './icons.json';
 import { eventClock, radar } from './radar';
-import { decision, MODS } from './survival';
+import { decision, skipScrap } from './survival';
+import { gainOf, MODS } from './upgrades';
 import type { SimState } from './sim-model';
 import { gunArt } from './weapon-art';
+import { jobOf } from './weapon-jobs';
 import { empty, gunName } from './inventory';
 
 const clock = (t: number) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
@@ -39,7 +41,7 @@ export function carriedGuns(s: SimState) {
     .map((slot) => {
       const holding = slot === p.primary && !p.sidearm;
       const description = empty(slot) ? 'Empty' : slot.ammo + ' / ' + slot.reserve;
-      const state = holding ? 'In hand' : slot.upgraded ? 'Forged' : slot.gun.family;
+      const state = holding ? 'In hand' : slot.upgraded ? 'Forged' : jobOf(slot.gun.family).title;
       return `<button data-packed="${slot.gun.id}" aria-pressed="${holding}" tabindex="${slot === first ? 0 : -1}" ${empty(slot) ? 'disabled' : ''}>
       ${gunArt(slot.gun, slot.upgraded)}
       <span><b>${gunName(slot)}</b><small>${state} · ${description}</small></span>
@@ -96,13 +98,14 @@ export function runMenu(
   if (d?.kind === 'mods') {
     return `<div class="ll-panel ll-choice">${location}
     <h2 id="ll-heading">Pick an upgrade</h2>
-    <p>Round ${s.wave} clear. Choose one for the rest of this run.</p>
+    <p>Round ${s.wave} clear. Each one lasts for the rest of this run and costs you something.</p>
     <div class="ll-options">${d.options
       .map((id, i) => {
         const option = MODS[id];
-        return `<button class="ll-mod" data-choice="${id}"><span>${icons[option.icon]}<small>${i + 1}</small></span><strong>${option.title}</strong><span>${option.body}</span></button>`;
+        return `<button class="ll-mod" data-choice="${id}"><span>${icons[option.icon]}<small>${i + 1}</small></span><strong>${option.title}</strong><span>${gainOf(id, s.swarm)}<em>${option.cost}</em></span></button>`;
       })
       .join('')}</div>
+    <button class="ll-skip" data-choice="skip">Skip and take ${skipScrap} scrap ${icons.MoveRight}</button>
     ${mods ? `<p class="ll-owned">Equipped · ${mods}</p>` : ''}</div>`;
   }
   if (d?.kind === 'exit' && s.tour) {
@@ -182,7 +185,7 @@ export function runMenu(
    ${report(s)}
    ${field && record ? '<p class="ll-personal-best">' + record + '</p>' : ''}
    <div class="ll-layout">${radar(a, s)}
-    ${s.partner ? '<div><p><b>Co-op · Both players paused</b></p><p>Look for the teal diamond. Stay close to a downed teammate for 1.5s to revive them. Leaving ends this team run.</p></div>' : field ? '<div><p><b>Open ground</b></p><p>Keep running in any direction. Cycle collected guns with Z / X, the wheel or Next. Your backup pistol always has reserve rounds.</p></div>' : `<div>${s.siege && !s.intermission ? '<p><b>' + formation(s).name + '</b> · ' + formation(s).hint + '</p>' : ''}<p><b>${a.eventName}${eventClock(s)}</b> · ${a.eventHint}</p><p>${advice}</p><p><b>${eliteFor(a).name}</b> · ${eliteFor(a).hint}</p><p><b>${powerFor(a).name}</b> · ${cost(s.swarm)} kills · F or tap. ${powerFor(a).hint}</p>${mods ? `<p class="ll-owned">${mods}</p>` : ''}</div>`}</div>
+    ${s.partner ? '<div><p><b>Co-op · Both players paused</b></p><p>Look for the teal diamond. Stay close to a downed teammate for 1.5s to revive them. Leaving ends this team run.</p></div>' : field ? '<div><p><b>Open ground</b></p><p>Keep running in any direction. Cycle collected guns with Z / X, the wheel or Next. Your backup pistol always has reserve rounds.</p></div>' : `<div>${s.siege && !s.intermission ? '<p><b>' + formation(s).name + '</b> · ' + formation(s).hint + '</p>' : ''}<p><b>${a.eventName}${eventClock(s)}</b> · ${a.eventHint}</p><p>${advice}</p><p><b>${eliteFor(a).name}</b> · ${eliteFor(a).hint}</p><p><b>${powerFor(a).name}</b> · ${needed(s)} kills · F or tap. ${powerFor(a).hint}</p>${mods ? `<p class="ll-owned">${mods}</p>` : ''}</div>`}</div>
     ${objectives}
     <div class="ll-resume-actions"><div class="ll-resume-primary"><button class="ll-start" data-action="resume">${icons.Play} Resume</button>
     ${pack ? `<button data-action="pack" title="Carried guns" aria-label="Carried guns">Guns · ${pack}</button>` : ''}</div>

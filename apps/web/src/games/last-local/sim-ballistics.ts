@@ -4,6 +4,10 @@ import { firePayload, payloadFor } from './forge-volley';
 import { shotPower, triggerRate, reloadSeconds } from './weapon-stats';
 import { hitCache } from './cache';
 import { canShatter, fracture } from './ice';
+import { topUp } from './inventory';
+import { added, tuned } from './upgrades';
+import { jobOf, suited } from './weapon-jobs';
+import { roles } from './threat-roles';
 import type { Body, Effect, Input, Point } from './types';
 import { elites } from './elites';
 import { roaming, clamp, clear, crossing, distance } from './sim-geometry';
@@ -17,7 +21,7 @@ export function reloadDuration(s: SimState) {
   return (
     reloadSeconds(slot.gun, s.swarm, slot.upgraded) *
     (perk(s, 'reload') ? 0.68 : 1) *
-    (s.run.mods.includes('reload') ? 0.76 : 1)
+    tuned(s, 'reload')
   );
 }
 // Read the bar at the last displayed step, before advancing the timer.
@@ -26,7 +30,7 @@ export function reloadMeter(s: SimState) {
   const p = s.player;
   const duration = p.reloadTotal ?? reloadDuration(s);
   const progress = clamp(1 - p.reload / duration, 0, 1);
-  const half = clamp(0.15 / duration, 0.095, 0.205);
+  const half = clamp(0.15 / duration, 0.095, 0.25);
   const start = 0.58 - half;
   const end = 0.58 + half;
   const available = p.reload > 0 && !p.reloadTried;
@@ -63,9 +67,7 @@ export function shoot(s: SimState, input: Input, dt: number, haste: boolean) {
     if (input.reload) p.reloadTried = true;
     p.reload = quick ? 0 : Math.max(0, p.reload - dt);
     if (!p.reload) {
-      const amount = Math.min(g.mag - slot.ammo, slot === p.backup ? g.mag : slot.reserve);
-      slot.ammo += amount;
-      if (slot !== p.backup) slot.reserve -= amount;
+      const amount = topUp(p, slot);
       if (quick && amount > 0) {
         if (slot.upgraded && slot === p.primary && s.map.id !== 'field') slot.primed = true;
         s.run.quickLoads = (s.run.quickLoads ?? 0) + 1;
@@ -81,29 +83,43 @@ export function shoot(s: SimState, input: Input, dt: number, haste: boolean) {
     }
   }
   if (input.reload || !slot.ammo) reload(s);
+  const job = jobOf(g.family);
+  if (job.spin) {
+    const spin = p.spin ?? 0;
+    p.spin = input.fire && !p.reload ? Math.min(1, spin + dt / 2.2) : Math.max(0, spin - dt * 1.5);
+  } else p.spin = undefined;
   if (!input.fire || p.cooldown > 0 || p.reload > 0 || !slot.ammo) return;
 
   const fx = slot.upgraded ? g.evoEffect : 'plain';
   const burst = g.effect === 'burst' || fx === 'burst';
   const cadence =
     1 /
-    (triggerRate(g, s.swarm) * (haste ? 1.25 : 1) * (s.run.mods.includes('cadence') ? 1.18 : 1));
+    (triggerRate(g, s.swarm) *
+      (1 + (job.spin ?? 0) * (p.spin ?? 0)) *
+      (haste ? 1.25 : 1) *
+      tuned(s, 'cadence'));
   p.cooldown += cadence;
   p.lastShotAt = s.time;
   p.lastShotGun = g.id;
   s.run.volleys++;
-  slot.ammo--;
-  if (slot !== p.backup && s.run.mods.includes('reserve') && s.run.volleys % 4 === 0)
-    slot.reserve = Math.min(g.reserve, slot.reserve + 1);
+  if (!s.run.mods.includes('reserve') || s.run.volleys % 3) slot.ammo--;
   const primed = slot.primed && slot.upgraded && slot === p.primary && s.map.id !== 'field';
-  const color = primed ? payloadFor(g).color : slot.upgraded ? '#98faff' : g.color;
+  const lucky = job.fifth && s.run.volleys % 5 === 0;
+  const color = primed
+    ? payloadFor(g).color
+    : lucky
+      ? '#fff3c4'
+      : slot.upgraded
+        ? '#98faff'
+        : g.color;
   const origin = { x: p.x + Math.cos(p.angle) * 0.82, y: p.y + Math.sin(p.angle) * 0.82 };
   cue(s, 'shot', clear(p, origin, s.nav.walls) ? origin : p, undefined, color).family = g.family;
+  const cone = g.spread + added(s, 'spread');
   for (let i = 0; i < (burst ? 3 : 1); i++) {
     for (let j = 0; j < g.pellets; j++) {
       const scatter =
         g.pellets > 1 ? (j + (random(s) - 0.5) * 0.45) / (g.pellets - 1) - 0.5 : random(s) - 0.5;
-      const angle = p.angle + scatter * g.spread;
+      const angle = p.angle + scatter * cone;
       s.shots.push({
         x: p.x,
         y: p.y,
@@ -117,8 +133,10 @@ export function shoot(s: SimState, input: Input, dt: number, haste: boolean) {
         extra: fx,
         damage:
           shotPower(g, s.swarm, slot.upgraded, burst) *
+          (lucky ? job.fifth! : 1) *
           (perk(s, 'damage') ? 1.25 : 1) *
-          (s.run.mods.includes('overdrive') && p.hp <= p.maxHp * 0.5 ? 1.4 : 1),
+          tuned(s, 'damage') *
+          (s.run.mods.includes('overdrive') ? (p.hp <= p.maxHp * 0.5 ? 1.8 : 0.95) : 1),
         hitId: -1,
         range: g.range,
         bounce: g.effect === 'bounce' || fx === 'bounce',
@@ -160,10 +178,10 @@ export function spit(s: SimState, e: Mob, angles: number[] = [e.angle], speed = 
   }
 }
 
-function neighbour(s: SimState, p: Point, range: number, skip: number) {
+function neighbour(s: SimState, p: Point, range: number, skip?: Set<number>, id?: number) {
   let best: Mob | undefined;
   for (const e of s.enemies) {
-    if (e.hp <= 0 || e.id === skip) continue;
+    if (e.hp <= 0 || e.id === id || skip?.has(e.id)) continue;
     const d = distance(e, p);
     if (d < range && clear(p, e, s.nav.walls)) {
       best = e;
@@ -209,7 +227,8 @@ function blast(s: SimState, b: Bullet, skip: number) {
     }
     if (splash && e.id !== skip && d <= blastRadius.splash) {
       e.impactAngle = Math.atan2(e.y - b.y, e.x - b.x);
-      damage(e, b.damage * (0.9 - 0.18 * d));
+      const job = jobOf(b.family);
+      damage(e, b.damage * (0.9 - (job.falloff ?? 0.18) * d) * suited(b.family, e.kind, 0));
     }
     if (e.hp <= 0) e.finish = { family: b.family, color: b.color, effect: 'splash' };
     if (vortex && d > 0.03) {
@@ -225,6 +244,15 @@ function blast(s: SimState, b: Bullet, skip: number) {
 
 function hit(s: SimState, b: Bullet, e: Mob) {
   e.impactAngle = Math.atan2(b.vy, b.vx);
+  const job = jobOf(b.family);
+  const fit = suited(b.family, e.kind, distance(shooter(s, b), e));
+  let power = b.damage * fit;
+  if (job.focus) {
+    // A run of hits ends when the enemy gets a moment's rest.
+    e.streak = (e.streakUntil ?? 0) > s.time ? Math.min(10, (e.streak ?? 0) + 1) : 0;
+    e.streakUntil = s.time + 0.9;
+    power *= 1 + job.focus * e.streak;
+  }
   const blocked =
     e.elite === 'guard' &&
     e.windup > 0 &&
@@ -239,7 +267,7 @@ function hit(s: SimState, b: Bullet, e: Mob) {
     !has(b, 'pierce') &&
     b.vx * Math.cos(e.angle) + b.vy * Math.sin(e.angle) < -0.5 * Math.hypot(b.vx, b.vy)
   ) {
-    absorbed = Math.min(e.plate, b.damage * 0.8);
+    absorbed = Math.min(e.plate, power * 0.8);
     e.plate -= absorbed;
   }
   const ice = !s.partner && !blocked && !absorbed && e.frozen > 0 && canShatter(b);
@@ -248,7 +276,13 @@ function hit(s: SimState, b: Bullet, e: Mob) {
   const opening = e.kind === 'boss' && !blocked && !absorbed && e.counter;
   const bonus = opening && opening !== 'pending' && s.time < opening.until ? opening.bonus : 0;
   if (bonus) e.counter = undefined;
-  damage(e, (blocked ? b.damage * 0.3 : b.damage - absorbed) + bonus);
+  damage(e, (blocked ? power * 0.3 : power - absorbed) + bonus);
+  if (job.stops && !blocked && e.kind !== 'boss' && !e.elite && (e.charge > 0 || e.windup > 0)) {
+    e.charge = e.windup = 0;
+    e.special = Math.max(e.special, 1.6);
+    e.impulseX += Math.cos(e.impactAngle) * 5;
+    e.impulseY += Math.sin(e.impactAngle) * 5;
+  }
   if (ice) {
     fracture(s, e, b.family);
   } else if (absorbed && !e.plate && !e.charge && !e.windup) {
@@ -268,17 +302,18 @@ function hit(s: SimState, b: Bullet, e: Mob) {
   const struck =
     blocked || absorbed
       ? cue(s, 'hit', b, undefined, blocked ? elites.guard.color : e.plate ? '#abd8ee' : '#ffc453')
-      : cue(s, 'hit', b, undefined, ice ? '#b8f2ff' : b.color, e);
+      : cue(s, 'hit', b, undefined, ice ? '#b8f2ff' : fit > 1.2 ? roles[e.kind].edge : b.color, e);
   if (bonus) struck.text = 'Counter +' + bonus + ' damage';
   struck.family = b.family;
   struck.angle = e.impactAngle;
   if (blocked) struck.contact = 'guard';
   else if (absorbed) struck.contact = e.plate ? 'plate' : 'breach';
   else if (ice) struck.contact = 'ice';
-  if (has(b, 'frost')) e.frozen = 1.3;
+  if (has(b, 'frost')) e.frozen = job.chill ?? 1.3;
   if (has(b, 'burn')) {
     e.burn = 2;
     e.burnDps = Math.min(65, e.burnDps + b.damage * 0.22);
+    e.wildfire = job.spreads;
   }
   if (has(b, 'drain')) {
     const p = shooter(s, b);
@@ -290,12 +325,17 @@ function hit(s: SimState, b: Bullet, e: Mob) {
     e.impulseY += b.vy * shove;
   }
   if (has(b, 'chain')) {
-    const victim = neighbour(s, e, 3.6, e.id);
-    if (victim) {
-      victim.impactAngle = Math.atan2(victim.y - e.y, victim.x - e.x);
-      damage(victim, b.damage * 0.74);
+    let from = e;
+    const struckBy = new Set([e.id]);
+    for (let i = job.leaps ?? 1; i > 0; i--) {
+      const victim = neighbour(s, from, 3.6, struckBy);
+      if (!victim) break;
+      struckBy.add(victim.id);
+      victim.impactAngle = Math.atan2(victim.y - from.y, victim.x - from.x);
+      damage(victim, b.damage * 0.74 * suited(b.family, victim.kind, 0));
       if (victim.hp <= 0) victim.finish = { family: b.family, color: b.color, effect: 'chain' };
-      cue(s, 'link', e, undefined, b.color, victim);
+      cue(s, 'link', from, undefined, b.color, victim);
+      from = victim;
     }
   }
   if (has(b, 'split') && b.hitId < 0) {
@@ -338,7 +378,7 @@ function hit(s: SimState, b: Bullet, e: Mob) {
 }
 
 function guide(s: SimState, b: Bullet, dt: number) {
-  const e = neighbour(s, b, 5, b.hitId);
+  const e = neighbour(s, b, 5, undefined, b.hitId);
   if (!e) return;
   const angle = Math.atan2(b.vy, b.vx);
   const diff = Math.atan2(e.y - b.y, e.x - b.x) - angle;
@@ -352,10 +392,10 @@ function guide(s: SimState, b: Bullet, dt: number) {
 
 // Earliest intersection with a swept bullet, so even rail shots cannot skip
 // a narrow target at low frame rates.
-function contact(p: Point, dx: number, dy: number, target: Body) {
+function contact(p: Point, dx: number, dy: number, target: Body, bulk = 0) {
   const x = target.x - p.x,
     y = target.y - p.y,
-    r = target.radius + 0.07;
+    r = target.radius + 0.07 + bulk;
   if (Math.abs(x) > Math.abs(dx) + r || Math.abs(y) > Math.abs(dy) + r) return Infinity;
   const c = x * x + y * y - r * r;
   if (c <= 0) return 0;
@@ -409,9 +449,10 @@ function travel(s: SimState, b: Bullet, dt: number) {
         return false;
       }
     } else {
+      const { bulk } = jobOf(b.family);
       for (const e of s.enemies) {
         if (e.hp <= 0 || b.hitId === e.id) continue;
-        const k = contact(b, dx, dy, e);
+        const k = contact(b, dx, dy, e, bulk);
         if (k < t && k <= 1) {
           t = k;
           victim = e;
@@ -434,7 +475,7 @@ function travel(s: SimState, b: Bullet, dt: number) {
         b.damage *= has(b, 'pierce') ? 0.84 : 0.64;
         continue;
       }
-      if (!has(b, 'pierce') || b.hitId >= 0) return false;
+      if ((!has(b, 'pierce') && !jobOf(b.family).bulk) || b.hitId >= 0) return false;
       b.hitId = victim.id;
       b.damage *= 0.8;
     } else if (t <= 1) {

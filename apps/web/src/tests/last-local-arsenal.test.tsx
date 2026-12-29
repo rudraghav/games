@@ -35,7 +35,7 @@ function lane(name: string, forged = false, boss = false) {
 it('keeps sixteen individually selectable families and unique unordered forge pairs', () => {
   const panel = armoryPanel(0, '');
   expect(Object.keys(classes)).toHaveLength(16);
-  for (const [family, [label]] of Object.entries(classes)) {
+  for (const [family, label] of Object.entries(classes)) {
     expect(rack(family)).toHaveLength(5);
     expect(panel).toContain('<option value="' + family + '">' + label + '</option>');
   }

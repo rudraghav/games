@@ -1,8 +1,9 @@
 import { maps, arcadeMaps } from './maps';
 import { bossFor } from './bosses';
 import { createArena } from './simulation';
-import { choose, decision } from './survival';
-import type { Mod, SimState } from './sim-model';
+import { choose, decision, type Choice } from './survival';
+import { added } from './upgrades';
+import type { SimState } from './sim-model';
 
 export const tourStops = 3;
 export const newMaps = maps.slice(maps.findIndex((a) => a.id === 'charminar'));
@@ -26,7 +27,7 @@ export function itinerary(origin: string) {
 
 // Keep the state reference held by the paused playfield. Only run-wide
 // progress crosses the border. Each arena has its own clock, shop and power.
-export function resolveChoice(s: SimState, choice: Mod | 'continue' | 'leave') {
+export function resolveChoice(s: SimState, choice: Choice) {
   const trip = s.tour;
   if (!trip || choice !== 'continue') return choose(s, choice);
   if (decision(s)?.kind !== 'exit' || trip.stage >= tourStops) return false;
@@ -40,7 +41,7 @@ export function resolveChoice(s: SimState, choice: Mod | 'continue' | 'leave') {
   arrived.special.spent = arrived.kills = s.kills;
   arrived.run = { ...s.run, streak: 0, lastKillAt: -10 };
   const p = arrived.player;
-  p.hp = p.maxHp = 100 + (s.run.mods.includes('armor') ? 35 : 0);
+  p.hp = p.maxHp = 100 + added(s, 'health');
   p.scrap = s.player.scrap;
   p.dashPeriod = s.player.dashPeriod;
   // Collected primaries stay with the operator, including any forged slots.

@@ -16,8 +16,8 @@ import { soundBank } from './audio';
 import { grade, treatments } from './direction';
 import { roleKey } from './threat-roles';
 import { playfield, type Preferences } from './run';
-import type { SimState, Mod } from './sim-model';
-import { decision } from './survival';
+import type { SimState } from './sim-model';
+import { decision, type Choice } from './survival';
 import { fieldRecords } from './field-record';
 import { lobby, inviteCode, networkEnabled } from './duo-lobby';
 import { carriedGuns, navigatePack, runMenu } from './run-menu';
@@ -436,7 +436,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     home.hidden = false;
     menu();
   }
-  function settle(value: Mod | 'continue' | 'leave') {
+  function settle(value: Choice) {
     if (!paused || !game.choose(value)) return;
     if (paused.over) {
       open('pause');
@@ -547,7 +547,8 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         return;
       }
       if (d.choice && paused) {
-        if (d.choice === 'continue' || d.choice === 'leave') settle(d.choice);
+        if (d.choice === 'continue' || d.choice === 'leave' || d.choice === 'skip')
+          settle(d.choice);
         else {
           const options = decision(paused);
           const mod = options?.kind === 'mods' && options.options.find((id) => id === d.choice);
@@ -670,10 +671,10 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         return;
       }
       if (e.repeat) return;
-      if (sheet === 'pause' && paused && /^Digit[1-3]$/.test(e.code)) {
+      if (sheet === 'pause' && paused && /^Digit[1-4]$/.test(e.code)) {
         const options = decision(paused);
         if (options?.kind === 'mods') {
-          const id = options.options[Number(e.code.at(-1)) - 1];
+          const id = e.code === 'Digit4' ? 'skip' : options.options[Number(e.code.at(-1)) - 1];
           if (id) {
             e.preventDefault();
             settle(id);

@@ -1398,6 +1398,33 @@
   font-size: 14px;
   line-height: 1.36;
 }
+.ll-mod > span:last-child em {
+  display: block;
+  margin-top: 6px;
+  color: #ffa58a;
+  font-style: normal;
+}
+.ll button.ll-skip {
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  background: transparent;
+  color: #c7cad1;
+  font-size: 14px;
+}
+.ll button.ll-skip:is(:hover, :focus-visible) {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.ll button.ll-skip svg {
+  width: 16px;
+  height: 16px;
+}
 .ll-mod strong,
 .ll-loadout strong {
   font-size: 18px;
@@ -2396,6 +2423,20 @@
 .ll .ll-file .ll-note {
   max-width: 43ch;
   margin-block: 14px 8px;
+}
+.ll-job {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-left: 2px solid var(--gold);
+  background: #0b0e14a8;
+}
+.ll .ll-job strong {
+  font-size: 15px;
+}
+.ll .ll-job p {
+  margin: 3px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
 }
 .ll-recipe {
   display: flex;
@@ -4147,17 +4188,17 @@
 }
 @media (max-width: 740px) and (orientation: portrait), (max-width: 519px) {
   .ll .ll-hud .ll-side:has([data-action='cycle']:not([hidden])) {
-    grid-template-columns: repeat(3, minmax(0,1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px 1px;
   }
   .ll .ll-hud .ll-side:has([data-action='cycle']:not([hidden])) [data-action='reload'] {
-    grid-column:1/4;
+    grid-column: 1/4;
   }
 }
 @media (max-width: 740px) and (min-width: 520px) and (orientation: landscape) {
   .ll .ll-hud .ll-side:has([data-action='cycle']:not([hidden])) [data-action='reload'] {
-    width:115px;
-    grid-template-columns: 26px minmax(0,1fr);
+    width: 115px;
+    grid-template-columns: 26px minmax(0, 1fr);
   }
 }
 
@@ -4215,7 +4256,6 @@
   font-size: 14px;
   color: var(--gold);
 }
-
 
 /* Keep another run one tap away when a long results card scrolls. */
 @media (max-height: 760px) {

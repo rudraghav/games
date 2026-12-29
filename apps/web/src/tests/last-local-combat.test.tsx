@@ -2,6 +2,8 @@ import { controls } from '@/games/last-local/input';
 import { expect, it, describe, vi } from 'vitest';
 import { createState, step } from '@/games/last-local/simulation';
 import { decision, choose, aim, record } from '@/games/last-local/survival';
+import { MODS, offer } from '@/games/last-local/upgrades';
+import type { Mod } from '@/games/last-local/sim-model';
 import { maps } from '@/games/last-local/maps';
 import { guns } from '@/games/last-local/weapons';
 import { spawn } from '@/games/last-local/sim-horde';
@@ -27,6 +29,11 @@ function checkpoint(wave: number) {
   s.wave = wave;
   s.remaining = 0;
   s.intermission = 4;
+  return s;
+}
+// Find a run whose random draw includes this upgrade.
+function offering(s: ReturnType<typeof arena>, mod: Mod) {
+  while (!offer(s).includes(mod)) s.run.luck++;
   return s;
 }
 describe('Last Local second build', () => {
@@ -67,27 +74,28 @@ describe('Last Local second build', () => {
     s.enemies[0].y = 19;
     expect(aim(s, finger)).toBe(0);
   });
-  it('allows only the offered upgrade, once, and recomputes the ready time', () => {
-    const s = checkpoint(2);
+  it('allows only the offered upgrades, once, and applies each at once', () => {
+    const s = offering(checkpoint(2), 'dash');
     expect(runMenu(s, '')).toContain('Quickstep');
-    expect(choose(s, 'overdrive')).toBe(false);
+    const other = (Object.keys(MODS) as Mod[]).find((id) => !offer(s).includes(id))!;
+    expect(choose(s, other)).toBe(false);
     expect(choose(s, 'leave')).toBe(false);
     expect(choose(s, 'dash')).toBe(true);
-    expect(choose(s, 'armor')).toBe(false);
+    expect(choose(s, 'dash')).toBe(false);
+    expect(s.player).toMatchObject({ hp: 90, maxHp: 90 });
     step(s, { ...idle, dash: true }, 1 / 60);
-    expect(s.player.dashCooldown).toBe(1.6);
+    expect(s.player.dashCooldown).toBeCloseTo(1.4);
     s.wave = 4;
-    expect(choose(s, 'reload')).toBe(true);
-    expect(reloadDuration(s)).toBeCloseTo(guns[0].reload * 0.76);
+    expect(choose(offering(s, 'reload'), 'reload')).toBe(true);
+    expect(reloadDuration(s)).toBeCloseTo(guns[0].reload * 0.6);
     s.wave = 7;
-    expect(choose(s, 'bulwark')).toBe(true);
+    expect(choose(offering(s, 'bulwark'), 'bulwark')).toBe(true);
     s.intermission = 0.01;
     step(s, idle, 0.02);
-    expect(s.player.invulnerable).toBeGreaterThan(3.9);
+    expect(s.player.invulnerable).toBeGreaterThan(4.9);
   });
   it('applies cold snap to nearby visible enemies only', () => {
-    const s = checkpoint(4);
-    s.run.mods.push('armor');
+    const s = offering(checkpoint(4), 'aftershock');
     expect(choose(s, 'aftershock')).toBe(true);
     spawn(s, 'runner', { x: 18, y: 15 });
     spawn(s, 'brute', { x: 22, y: 15 });
@@ -136,12 +144,12 @@ describe('Last Local second build', () => {
     s.run.mods = ['cadence', 'overdrive', 'reserve'];
     s.player.hp = 40;
     const primary = s.player.primary!;
-    primary.reserve -= 10;
-    s.run.volleys = 3;
+    s.run.volleys = 2;
     for (const z of [s, normal]) step(z, { ...idle, fire: true }, 1 / 60);
     expect(s.player.cooldown).toBeLessThan(normal.player.cooldown);
-    expect(s.shots[0].damage).toBeCloseTo(normal.shots[0].damage * 1.4);
-    expect(primary.reserve).toBe(guns[0].reserve - 9);
+    expect(s.shots[0].damage).toBeCloseTo(normal.shots[0].damage * 1.8);
+    // The third shot is free.
+    expect(primary.ammo).toBe(guns[0].mag);
   });
   it('completes five waves, collects a forged primary and extracts on the real wedding course', () => {
     const s = createState(maps[0], guns[0], 701),
@@ -154,7 +162,8 @@ describe('Last Local second build', () => {
           choose(s, 'leave');
           break;
         }
-        choose(s, s.wave === 2 ? 'armor' : 'siphon');
+        const want = s.wave === 2 ? 'armor' : 'siphon';
+        choose(offering(s, want), want);
       }
       // Strafe around the dance floor while tracking the nearest clear target.
       // Break the loop to deposit and collect, then dodge through closing gaps.

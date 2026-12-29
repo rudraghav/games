@@ -2,6 +2,7 @@ import { pace as modePace } from './difficulty';
 import type { Cue, Effect, Enemy, Gun, Player, Point, Shot, Slot, State } from './types';
 import type { EliteKind } from './elites';
 import type { Navigation } from './sim-geometry';
+import { tuned } from './upgrades';
 
 export type Mod =
   | 'dash'
@@ -12,7 +13,14 @@ export type Mod =
   | 'reserve'
   | 'aftershock'
   | 'bulwark'
-  | 'overdrive';
+  | 'overdrive'
+  | 'heavy'
+  | 'glass'
+  | 'thorns'
+  | 'boots'
+  | 'roll'
+  | 'greed'
+  | 'battery';
 export type Mob = Enemy & {
   speed: number;
   special: number;
@@ -33,6 +41,10 @@ export type Mob = Enemy & {
   mark?: Point;
   ralliedUntil?: number;
   gravityUntil?: number;
+  // Laser hits in a row, and a Flame gun's fire that will spread.
+  streak?: number;
+  streakUntil?: number;
+  wildfire?: boolean;
   gravityVolley?: number;
 };
 export type Bullet = Shot & {
@@ -63,6 +75,8 @@ export type SimState = Omit<State, 'shots' | 'enemies'> & {
   seed: number;
   run: {
     mods: Mod[];
+    /** Decides which upgrades this run offers. */
+    luck: number;
     lastDecision: number;
     extracted: boolean;
     lastKillAt: number;
@@ -132,6 +146,7 @@ export function held(s: SimState): Slot {
 }
 export function hurt(s: SimState, damage: number, p = s.player, source?: Point) {
   if (p.invulnerable > 0 || p.hp <= 0) return;
+  damage = Math.round(damage * tuned(s, 'taken'));
   p.hp = Math.max(0, p.hp - damage);
   p.hit = 0.21;
   p.impactAngle =

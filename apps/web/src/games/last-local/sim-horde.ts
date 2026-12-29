@@ -17,6 +17,7 @@ import { assignWing, cutOff } from './pincer';
 import { assignRole, crowdLimit, flankAngle, MAX_CROWD } from './pressure';
 import { drop } from './sim-market';
 import { spit } from './sim-ballistics';
+import { tuned } from './upgrades';
 import {
   BOSS_RUSH_SPEED,
   bossCrash,
@@ -80,7 +81,10 @@ export function spawn(s: SimState, kind: EnemyKind, spot: Point) {
   const level = s.map.id === 'field' ? Math.min(7, s.wave) : s.wave;
   const { growth, boss } = modePace(s);
   const hp = Math.round(
-    (s.swarm ? swarmHp[kind] : health) * (kind === 'boss' ? boss : 1) * (1 + growth * (level - 1)),
+    (s.swarm ? swarmHp[kind] : health) *
+      (kind === 'boss' ? boss : 1) *
+      (1 + growth * (level - 1)) *
+      tuned(s, 'foe'),
   );
   const enemy = {
     x: spot.x,
@@ -119,6 +123,9 @@ export function spawn(s: SimState, kind: EnemyKind, spot: Point) {
     mark: undefined,
     ralliedUntil: undefined,
     gravityUntil: undefined,
+    streak: undefined,
+    streakUntil: undefined,
+    wildfire: undefined,
     gravityVolley: undefined,
     enraged: undefined,
     pattern: undefined,
@@ -440,6 +447,10 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
   if (Math.abs(e.x - p.x) >= reach || Math.abs(e.y - p.y) >= reach) return;
   const d2 = distance(e, p);
   if (d2 < reach && clear(p, e, s.nav.walls)) {
+    if (s.run.mods.includes('thorns') && p.invulnerable <= 0) {
+      e.burn = 2;
+      e.burnDps = Math.max(e.burnDps, 45);
+    }
     hurt(s, bite(s, e, traits[e.kind][3], p), p, e);
     if (committed) return;
     const nudge = Math.min(0.1, reach - d2);
@@ -585,6 +596,18 @@ const siegeLoot = {
   shield: 0.042,
 };
 
+// The next body burns a little cooler, so a fire crosses a pack and then dies out.
+function wildfire(s: SimState, e: Mob) {
+  for (const next of s.enemies) {
+    if (next === e || next.hp <= 0 || distance(next, e) > 2.2 || !clear(e, next, s.nav.walls))
+      continue;
+    next.burn = 2;
+    next.burnDps = Math.max(next.burnDps, e.burnDps * 0.75);
+    next.wildfire = true;
+    cue(s, 'link', e, undefined, '#ff853a', next);
+  }
+}
+
 export function harvest(s: SimState) {
   const loot = s.siege ? siegeLoot : s.swarm ? swarmLoot : standardLoot;
   let alive = 0;
@@ -593,6 +616,7 @@ export function harvest(s: SimState) {
       s.enemies[alive++] = e;
       continue;
     }
+    if (e.wildfire && e.burn > 0) wildfire(s, e);
     s.kills++;
     if (e.kind === 'boss') s.run.bosses++;
     s.remaining--;
@@ -604,10 +628,14 @@ export function harvest(s: SimState) {
     if (e.elite) {
       s.run.elites = (s.run.elites ?? 0) + 1;
       reward += e.champion ? 20 : s.swarm ? 3 : 8;
+      reward = Math.round(reward * tuned(s, 'scrap'));
       const spec = elites[e.elite];
       const text = spec.name + ' +' + reward;
       cue(s, 'kill', e, text, spec.color);
-    } else cue(s, 'kill', e, '+' + reward, '#ffce65');
+    } else {
+      reward = Math.max(1, Math.round(reward * tuned(s, 'scrap')));
+      cue(s, 'kill', e, '+' + reward, '#ffce65');
+    }
     s.player.scrap += reward;
     const roll = random(s);
     if (e.kind === 'boss' || s.kills % loot.gunEvery === 0) drop(s, e, 'gun');

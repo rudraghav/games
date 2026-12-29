@@ -8,6 +8,8 @@ Enemies and lighting, built locally. Every enemy type has one edge colour in all
 
 My preview script left 25 temporary databases running, which used up this Mac's shared memory. I matched each one to my own commands and checkout, stopped them and removed their folders. Bay 06 was not touched.
 
+Weapons and upgrades, built locally. Nearly all 80 guns did the same damage a second, so families felt alike. Each family now has a job: enemies it is strong and weak against, and one habit (weapon-jobs.ts), shown in the Armory in the enemy colours. weapons.mjs measures every claim. Upgrades came in a fixed order and cost nothing; now three are drawn at random from 16, each with a gain and a cost, or skip for 60 scrap (upgrades.ts). Costs made runs harder, so difficulty.ts was retuned to the earlier targets: a careful scripted player passes round five in 93%, 79% and 50% of Classic, Swarm and Siege runs. Weapon jobs also apply in Open Field, so co-op and Lounge challenges use them; its difficulty numbers are unchanged. Not judged by a person yet.
+
 ## 29 December 2026 · Real people at the party, then the review list (branch claude/party-people)
 
 Start from ed87108 on claude/lounge-spaces. The owner asked for the review's whole list, in order: real faces, shared DJ, linked rooms, online house games, friend alerts, then Last Local. That lifts the earlier rule against server changes for this work. Nothing is pushed, migrated or released without asking.

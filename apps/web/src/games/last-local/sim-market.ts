@@ -2,6 +2,7 @@ import { cold, heavyRound } from './ice';
 import { payloadFor } from './forge-volley';
 import { ammoSlot, empty, equip, gunName, owned } from './inventory';
 import { guns } from './weapons';
+import { tuned } from './upgrades';
 import { buildNav, clear, distance, inside } from './sim-geometry';
 import { cue, loadGun, random, type SimState } from './sim-model';
 import type { Pickup, Point, Slot } from './types';
@@ -192,7 +193,9 @@ function takeSupply(s: SimState, item: Pickup, manual: boolean): boolean {
   if (slot) {
     const before = slot.reserve;
     if (before >= slot.gun.reserve) return false;
-    const rounds = gun ? gun.reserve : Math.ceil(slot.gun.reserve * (s.swarm ? 0.5 : 0.34));
+    const rounds = gun
+      ? gun.reserve
+      : Math.ceil(slot.gun.reserve * (s.swarm ? 0.5 : 0.34) * tuned(s, 'ammo'));
     slot.reserve = Math.min(slot.gun.reserve, before + rounds);
     const label = '+' + (slot.reserve - before) + ' ammo';
     cue(
@@ -239,7 +242,7 @@ function collect(s: SimState, item: Pickup): boolean {
   if (item.kind === 'gun' || item.kind === 'ammo') return takeSupply(s, item, false);
   let label = '';
   if (item.kind === 'health') {
-    p.hp = Math.min(p.maxHp, p.hp + 32);
+    p.hp = Math.min(p.maxHp, p.hp + Math.round(32 * tuned(s, 'heal')));
     label = 'Health restored';
   }
   if (item.kind === 'shield') {

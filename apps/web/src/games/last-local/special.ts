@@ -1,3 +1,4 @@
+import { tuned } from './upgrades';
 import { clear, distance } from './sim-geometry';
 import { cue, type Mob, type SimState } from './sim-model';
 import type { Arena, Effect, Point } from './types';
@@ -154,8 +155,10 @@ const powers: Record<string, Power> = {
 };
 export const powerFor = (a: Arena) => powers[a.id];
 export const cost = (swarm: boolean) => (swarm ? 22 : 8);
-export const charge = (s: SimState) => s.map.id === 'field' ? 0 : Math.min(cost(s.swarm), s.kills - s.special.spent);
-export const ready = (s: SimState) => charge(s) >= cost(s.swarm) && s.time - s.special.usedAt >= 3;
+/** Kills for the next power, after this run's upgrades. */
+export const needed = (s: SimState) => Math.round(cost(s.swarm) * tuned(s, 'charge'));
+export const charge = (s: SimState) => s.map.id === 'field' ? 0 : Math.min(needed(s), s.kills - s.special.spent);
+export const ready = (s: SimState) => charge(s) >= needed(s) && s.time - s.special.usedAt >= 3;
 
 export function unleash(s: SimState) {
   if (!ready(s) || s.over || s.player.hp <= 0) return false;

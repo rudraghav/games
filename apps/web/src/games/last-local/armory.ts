@@ -1,30 +1,32 @@
 import { payloadFor } from './forge-volley';
 import { drillHint, drillPair, testFire, type RangeOptions } from './armory-range';
 import { gunArt } from './weapon-art';
+import { jobs } from './weapon-jobs';
+import { roles } from './threat-roles';
 import { guns } from './weapons';
 import { shotPower, triggerRate, reloadSeconds } from './weapon-stats';
-import type { Gun } from './types';
+import type { EnemyKind, Gun } from './types';
 import icons from './icons.json';
 
 const number = (n: number) => String(n).padStart(2, '0');
 const format = (v: number) => String(Number(v.toFixed(2)));
-export const classes: Record<string, [string, string]> = {
-  Rifle: ['Rifles', 'Accurate automatic fire'],
-  SMG: ['Submachine guns', 'Fast close-range spray'],
-  Shotgun: ['Shotguns', 'Wide pellet spreads'],
-  Marksman: ['Marksman rifles', 'Long-range precision'],
-  LMG: ['Machine guns', 'Large magazines, long reloads'],
-  Revolver: ['Revolvers', 'Heavy single shots'],
-  Launcher: ['Launchers', 'Crowd control'],
-  Arc: ['Arc guns', 'Lightning jumps between targets'],
-  Frost: ['Frost guns', 'Slow the front rank'],
-  Flame: ['Flamethrowers', 'Burn damage over time'],
-  Rail: ['Railguns', 'Pierce the front rank'],
-  Scatter: ['Scatter guns', 'Wide volleys'],
-  Pistol: ['Pistols', 'Quick reloads, finite ammo'],
-  Laser: ['Laser guns', 'High-speed light pulses'],
-  Ray: ['Ray guns', 'Slow plasma orbs'],
-  Oddity: ['Oddities', 'Saw blades, vinyl and fire'],
+export const classes: Record<string, string> = {
+  Rifle: 'Rifles',
+  SMG: 'Submachine guns',
+  Shotgun: 'Shotguns',
+  Marksman: 'Marksman rifles',
+  LMG: 'Machine guns',
+  Revolver: 'Revolvers',
+  Launcher: 'Launchers',
+  Arc: 'Arc guns',
+  Frost: 'Frost guns',
+  Flame: 'Flamethrowers',
+  Rail: 'Railguns',
+  Scatter: 'Scatter guns',
+  Pistol: 'Pistols',
+  Laser: 'Laser guns',
+  Ray: 'Ray guns',
+  Oddity: 'Oddities',
 };
 const departments = {
   Handguns: ['Pistol', 'Revolver'],
@@ -37,10 +39,9 @@ function gallery(ids: number[], chosen: number, equipped: number) {
   return ids
     .map((i, j) => {
       const family = guns[i].family;
-      const [name, hint] = classes[family];
       const title =
         j === 0 || guns[ids[j - 1]].family !== family
-          ? `<div class="ll-family"><h3>${name}</h3><span>${hint}</span></div>`
+          ? `<div class="ll-family"><h3>${classes[family]}</h3><span>${jobs[family].title}</span></div>`
           : '';
       return title + gunTile(i, chosen, equipped);
     })
@@ -66,6 +67,26 @@ export function gunTile(i: number, selected: number, equipped: number) {
   return `<button class="ll-model" data-gun-index="${i}" aria-pressed="${i === selected}">
       <span><small>${g.family}</small>${i === equipped ? '<em>Equipped</em>' : '<small>' + number(i + 1) + '</small>'}</span>
       ${gunArt(g)}<b>${g.name}</b></button>`;
+}
+
+const plural: Record<EnemyKind, string> = {
+  walker: 'Walkers',
+  runner: 'Runners',
+  spitter: 'Spitters',
+  charger: 'Chargers',
+  brute: 'Brutes',
+  boss: 'Bosses',
+};
+/** What the family is for, in the colours the enemies wear in the arena. */
+function jobCard(family: string) {
+  const job = jobs[family];
+  const list = (kinds: EnemyKind[]) =>
+    kinds.map((k) => `<b style="color:${roles[k].edge}">${plural[k]}</b>`).join(', ');
+  const against = [
+    job.best.length && 'Strong against ' + list(job.best),
+    job.weak.length && 'Weak against ' + list(job.weak),
+  ].filter(Boolean);
+  return `<div class="ll-job"><strong>${job.title}</strong><p>${job.habit}</p>${against.map((line) => `<p>${line}</p>`).join('')}</div>`;
 }
 
 export function gunDetail(
@@ -97,6 +118,7 @@ export function gunDetail(
     <button data-preview="base" aria-pressed="${!forged}">Standard</button>
     <button ${field ? 'hidden ' : ''}data-preview="forge" aria-pressed="${forged}">${icons.Hammer} Forged</button><button data-action="test-fire" aria-pressed="false">${icons.Crosshair}<span>Test fire</span></button></div>
     <p>${forged ? g.upgrade : g.description}</p>
+    ${jobCard(g.family)}
     ${forged && !field ? `<p><strong>${payloadFor(g).name}</strong> · Quick reload in the marked zone. Your next volley adds ${payloadFor(g).hint}.</p>` : ''}
     ${
       pair
@@ -133,7 +155,7 @@ export function armoryPanel(equipped: number, close: string) {
       )
         .map(
           ([title, families]) =>
-            `<optgroup label="${title}">${families.map((f) => `<option value="${f}">${classes[f][0]}</option>`).join('')}</optgroup>`,
+            `<optgroup label="${title}">${families.map((f) => `<option value="${f}">${classes[f]}</option>`).join('')}</optgroup>`,
         )
         .join('')}</select>
       ${close}

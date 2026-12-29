@@ -9,6 +9,15 @@ export function configureGear(p: Player, options: { autoGuns?: boolean; autoAmmo
   p.autoAmmo = options.autoAmmo !== false;
 }
 
+/** Fills the magazine from the spare rounds and returns how many went in. */
+export function topUp(p: Player, slot: Slot) {
+  const room = slot.gun.mag - slot.ammo;
+  const amount = slot === p.backup ? room : Math.min(room, slot.reserve);
+  slot.ammo += amount;
+  if (slot !== p.backup) slot.reserve -= amount;
+  return amount;
+}
+
 export const empty = (slot: Slot) => !slot.ammo && !slot.reserve;
 export const gunName = (slot: Slot) => (slot.upgraded ? slot.gun.evo : slot.gun.name);
 

@@ -147,13 +147,13 @@ Choose the pace before starting. Scrap, powers and bosses in the table apply onl
 | Ordinary kill payout | 10 scrap | 2 scrap | 1 scrap |
 | Local power charge | 8 kills | 22 kills | 22 kills |
 | Bosses every five rounds | 1 | 1 | 2 |
-| Boss health, against Classic | 1 | 2.3 | 2 |
-| Enemy health gained per round | 5% | 17% | 15% |
-| Bite, one attacker / five more touching | 60% / 60% | 90% / 215% | 100% / 225% |
-| Safe time after a hit | 1.0 s | 0.45 s | 0.42 s |
+| Boss health, against Classic | 1 | 2.6 | 2 |
+| Enemy health gained per round | 2.5% | 13% | 12% |
+| Bite, one attacker / five more touching | 45% / 45% | 65% / 135% | 75% / 145% |
+| Safe time after a hit | 1.3 s | 0.62 s | 0.58 s |
 | Enemies over 15 rounds, excluding forge guests | 555 | 2,872 | 4,316 |
 
-Classic is the easiest mode, Swarm is harder and Siege is the hardest. The numbers are in one file, [`difficulty.ts`](../apps/web/src/games/last-local/difficulty.ts). A bite is a share of the enemy's full damage. In Swarm and Siege a crowd bites at 24% of its strength in round one and reaches full strength in round five. Open Field keeps its original numbers, so two-player runs and Lounge challenges are unchanged.
+Classic is the easiest mode, Swarm is harder and Siege is the hardest. The numbers are in one file, [`difficulty.ts`](../apps/web/src/games/last-local/difficulty.ts). A bite is a share of the enemy's full damage. In Swarm and Siege a crowd bites at 24% of its strength in round one and reaches full strength in round five. Open Field keeps its original numbers, so two-player runs and Lounge challenges are as hard as before. The weapon jobs apply there too.
 
 Measure the result after changing a number. Three simulated players run every map in every mode: one stands still, one circles, and one avoids danger the way a person does.
 
@@ -165,11 +165,28 @@ Results on 29 December 2026, with the starter rifle on 28 maps and two seeds. Th
 
 | Careful player | Classic | Swarm | Siege |
 | --- | --- | --- | --- |
-| Gets past round five | 88% | 77% | 46% |
-| Typical last round (16 is the limit) | 12 | 7 | 5 |
-| First boss lasts | 41 s | 28 s | 42 s |
+| Gets past round five | 93% | 79% | 50% |
+| Typical last round (16 is the limit) | 15 | 6 | 6 |
+| First boss lasts | 33 s | 25 s | 37 s |
 
 These players are simple programs. They show the order of the modes, not how hard a mode feels to a person.
+
+## Weapon jobs and upgrades
+
+Each of the 16 weapon families is strong against some enemies, weak against others and has one habit of its own. The table is in [`weapon-jobs.ts`](../apps/web/src/games/last-local/weapon-jobs.ts) and explained in [WEAPONS.md](../apps/web/src/games/last-local/WEAPONS.md). `weapons.mjs` fires every gun at six fixed targets:
+
+```sh
+node scripts/last-local/weapons.mjs --check
+node scripts/last-local/weapons.mjs --mode swarm --check
+```
+
+| Seconds in Classic, quickest to slowest family | Before | After |
+| --- | --- | --- |
+| 24 walkers | 8.1 to 15.5 | 4.5 to 13.6 |
+| 9 runners | 2.7 to 4.8 | 1.9 to 5.0 |
+| Boss | 4.4 to 10.4 | 3.3 to 10.4 |
+
+`balance.mjs --with heavy` starts a run with that upgrade. With one extra upgrade from the start, the careful player passes round five of Swarm in 70% to 93% of runs, against 79% with none. The movement upgrades score lowest because this player rarely dodges, so judge those by hand.
 
 ## Open Field co-op
 
@@ -217,7 +234,7 @@ Outside Open Field, watch for the local elite starting on round two. Flank a Gua
 - **Time a reload.** Press R or tap the ammo counter while the marker crosses the green strip. A successful attempt finishes the reload immediately. Missing the strip costs no extra time. The normal reload works without the second press. On a forged gun, the lightning mark signals one bonus volley. For instance, Sun Lance adds three piercing shots that push the front rank back. Try the first volley in **Armory → Forged → Test fire**.
 - **Recover a weapon.** A gold ring marks a dropped forged gun. Its prompt shows the evolved name and ammo left. Picking up an empty gun keeps the pistol active until you collect ammunition and switch back.
 - **Read the pause map.** Outside Open Field, a gold diamond identifies this round's unopened supply. The local event clock shows the next change. A dashed outline warns of an upcoming effect and a solid border marks one already in progress.
-- **Pick a build.** Outside Open Field, each set of five rounds offers upgrades after the second and fourth clear until all nine have been collected. Time stops for the choice. Try Quickstep and Cold snap to control the crowd or Plate carrier and Second wind for survival. The shop perk and weapon forge are separate.
+- **Pick a build.** Outside Open Field, each set of five rounds offers three upgrades after the second and fourth clear, drawn at random from 16. Each has a gain and a cost, and you can skip for 60 scrap. Time stops for the choice. The same run always draws the same cards. See [`upgrades.ts`](../apps/web/src/games/last-local/upgrades.ts). The shop perk and weapon forge are separate.
 - **Learn a boss.** Each destination except Open Field has one of five boss types. The five bosses share 13 base attacks and change their sequence at half health. Single-map survival adds five signature volleys. Markers show the locked direction. The pause screen gives a hint and shows the map.
 - **Choose an ending.** Extract after each boss round or keep your equipment and continue. The report shows time, kills, best streak, hits, bosses, forged weapons and upgrades. A retry resets the run.
 - **Read the arena.** Shots, reload timing, hit feedback and warning lines sit above the scenery. Pickup art fades around enemies. The new sound bank distinguishes guns, destination events and boss attacks. The portable game starts sound on the first play gesture unless muted.

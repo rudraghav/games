@@ -106,6 +106,7 @@ export type Player = Body & {
   backup: Slot;
   sidearm: boolean;
   cooldown: number;
+  spin?: number; // 0 to 1, how far a machine gun has wound up
   reload: number;
   reloadTotal?: number;
   reloadTried?: boolean;
