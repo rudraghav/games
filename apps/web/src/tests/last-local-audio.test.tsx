@@ -99,6 +99,22 @@ describe('Last Local one-shot audio', () => {
     expect(ctx.sources).toHaveLength(0);
   });
 
+  it('recovers an interrupted Safari audio context on explicit resume without replaying missed shots', () => {
+    const { ctx, bank } = setup();
+    bank.unlock();
+    bank.suspend();
+    ctx.state = 'interrupted';
+    bank.play(cue('shot'), pistol, false);
+    expect(ctx.sources).toHaveLength(0);
+    bank.unlock();
+    bank.unlock();
+    expect(ctx.resume).toHaveBeenCalledOnce();
+    expect(ctx.sources).toHaveLength(0);
+    bank.play(cue('shot'), pistol, false);
+    expect(ctx.sources).toHaveLength(1);
+    bank.close();
+  });
+
   it('renders every family, burst and upgraded variant as one distinct, bounded clip', () => {
     const { bank, ctx } = setup();
     bank.unlock();

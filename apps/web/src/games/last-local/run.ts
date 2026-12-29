@@ -1,3 +1,4 @@
+import { playClock, type Interruption } from './play-clock';
 import { labelSpace } from './label-space';
 import { graphicsLabel, watchSurface } from './graphics';
 import { configureGear, nextPrimary } from './inventory';
@@ -129,10 +130,8 @@ export function playfield(
   }
   let chargeLevel = -1,
     powerActive = false;
-  let active = false,
-    raf = 0,
-    prev = 0,
-    alertUntil = 0,
+  let interruption: Interruption | undefined;
+  let alertUntil = 0,
     tacticalUntil = 0,
     carry = 0,
     gunKey = '',
@@ -444,7 +443,7 @@ export function playfield(
     view.follow(anchor, width, height, !!s.map.overhead, s.map.id === 'field' && !s.partner);
   }
   function draw() {
-    const drawing = active && !peerPaused;
+    const drawing = clock.running && !peerPaused;
     const visible = pose(
       s,
       drawing ? carry : 0,
@@ -469,10 +468,7 @@ export function playfield(
     );
     hud();
   }
-  function tick(now: number) {
-    if (!active) return;
-    const ms = prev ? now - prev : 16.7;
-    prev = now;
+  function tick(now: number, ms: number) {
     const quality = budget.sample(ms);
     if (quality < 0) world?.lower();
     if (quality > 0) world?.raise();
@@ -489,7 +485,7 @@ export function playfield(
       if (session) session.sample(s, input, 1 / 60);
       else step(s, input, 1 / 60);
       // A failed send can synchronously end the session and dispose the world.
-      if (!active) return;
+      if (!clock.running) return;
       carry -= 1 / 60;
       for (const cue of s.cues) {
         if (cue.type === 'wave' && (s.siege || s.map.overhead)) tacticalUntil = s.time + 4;
@@ -536,12 +532,10 @@ export function playfield(
       suspend();
       return;
     }
-    raf = requestAnimationFrame(tick);
   }
-  function suspend() {
-    if (!active) return;
-    active = false;
-    cancelAnimationFrame(raf);
+  function pauseRun(why?: Interruption) {
+    clock.stop();
+    interruption = why;
     controller.reset();
     buffer.reset();
     bank.suspend();
@@ -549,18 +543,22 @@ export function playfield(
     else session?.pause(true);
     stop(s);
   }
+  function suspend() {
+    if (clock.running) pauseRun();
+  }
   function resume() {
-    if (!alive || s.over || active || decision(s)) return;
-    if (prefs.audio) bank.unlock();
+    if (!alive || s.over || clock.running || decision(s)) return;
+    interruption = undefined;
     controller.reset();
     buffer.reset();
-    session?.pause(false);
     budget.reset();
-    active = true;
-    prev = carry = 0;
+    carry = 0;
     width = height = 0;
     resize();
-    raf = requestAnimationFrame(tick);
+    clock.start();
+    if (!clock.running) return;
+    if (prefs.audio && !peerPaused) bank.unlock();
+    session?.pause(false);
   }
   function create(low: boolean, flat = false) {
     releaseSurface();
@@ -585,7 +583,7 @@ export function playfield(
           create(true);
           root.dataset.renderer = 'canvas';
           world?.setup(s.map, look);
-          if (active) suspend();
+          if (clock.running) suspend();
           else refreshPause?.();
           draw();
         });
@@ -599,26 +597,12 @@ export function playfield(
   }
   const abort = new AbortController(),
     opts = { signal: abort.signal };
-  document.addEventListener(
-    'visibilitychange',
-    () => {
-      if (document.hidden) suspend();
-    },
-    opts,
-  );
-  window.addEventListener(
-    'blur',
-    () => {
-      // Visible companion windows may legitimately trade keyboard focus.
-      // Hidden documents always suspend, even in a private room.
-      if (!session || document.hidden) suspend();
-      else {
-        controller.reset();
-        buffer.reset();
-      }
-    },
-    opts,
-  );
+  const clock = playClock(abort.signal, tick, pauseRun, () => {
+    // Only two human LAN windows need to exchange focus during a match.
+    if (!session?.humanPeer) return suspend();
+    controller.reset();
+    buffer.reset();
+  });
   window.addEventListener(
     'resize',
     () => {
@@ -626,7 +610,7 @@ export function playfield(
       // An actual change between portrait and landscape suspends before reflow.
       if (width && height && width > height !== root.clientWidth > root.clientHeight) suspend();
       width = height = 0;
-      if (s && !active && !root.hidden) draw();
+      if (s && !clock.running && !root.hidden) draw();
     },
     opts,
   );
@@ -634,7 +618,7 @@ export function playfield(
   // Secondary touches may never emit a click. React on contact and reserve
   // click with detail zero for assistive activation and keyboard navigation.
   function press(e: PointerEvent | MouseEvent) {
-    if (!active || e.button !== 0) return;
+    if (!clock.running || e.button !== 0) return;
     const name = (e.target as Element).closest('button')?.dataset.action;
     if (name === 'pause') {
       if (e.type === 'click') suspend();
@@ -674,7 +658,7 @@ export function playfield(
   function retry3D() {
     if (
       !alive ||
-      active ||
+      clock.running ||
       !s ||
       s.over ||
       decision(s) ||
@@ -735,14 +719,14 @@ export function playfield(
   }
   return {
     graphics,
+    interruption: () => interruption,
     retry3D,
     objectives() {
       if (s.map.id === 'field') return '';
       return boardRows(s.map, s.swarm, board.mask, { s, board });
     },
     startDuo(state: SimState, link: DuoSession) {
-      active = false;
-      cancelAnimationFrame(raf);
+      clock.stop();
       stopDuo();
       session = link;
       root.setAttribute('aria-label', 'Co-op survival');
@@ -753,7 +737,6 @@ export function playfield(
         2.2,
       );
       resume();
-      if (document.hidden) suspend();
     },
     peerPause(value: boolean) {
       if (!session) return;
@@ -761,13 +744,12 @@ export function playfield(
       controller.reset();
       buffer.reset();
       if (value) bank.suspend();
-      else if (active && prefs.audio) bank.unlock();
+      else if (clock.running && prefs.audio) bank.unlock();
       hud();
     },
     start(a: Arena, g: Gun, seed?: number) {
       stopDuo();
-      active = false;
-      cancelAnimationFrame(raf);
+      clock.stop();
       s = createState(
         a,
         g,
@@ -778,12 +760,12 @@ export function playfield(
       if (prefs.tour && a.id !== 'field') s.tour = { origin: a.id, stage: 1, elapsed: 0 };
       prepare(a);
       resume();
-      if (s.siege && prefs.audio)
+      if (clock.running && s.siege && prefs.audio)
         for (const cue of s.cues)
           if (cue.type === 'wave') bank.play(cue, held(s).gun, held(s).upgraded, s.map);
     },
     choose(choice: Mod | 'leave' | 'continue') {
-      if (active || !alive || !s) return false;
+      if (clock.running || !alive || !s) return false;
       const previousMap = s.map;
       if (!resolveChoice(s, choice)) return false;
       if (previousMap !== s.map) prepare(s.map);
@@ -800,8 +782,7 @@ export function playfield(
       stopDuo();
       bank.suspend();
       stains.clear();
-      active = false;
-      cancelAnimationFrame(raf);
+      clock.stop();
       controller.reset();
       world?.clear();
       fx.clear();
@@ -810,8 +791,7 @@ export function playfield(
       stopDuo();
       stains.clear();
       alive = false;
-      active = false;
-      cancelAnimationFrame(raf);
+      clock.stop();
       labels.dispose();
       controller.destroy();
       abort.abort();

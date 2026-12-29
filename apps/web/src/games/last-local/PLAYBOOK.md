@@ -29,7 +29,11 @@ pay one scrap each. Save your first 200 for a weapon you want to keep.
 
 The speaker button toggles sound. Use settings to turn blood splashes and
 stains off independently of aim assist and motion. Each map has its own
-background loop. Ambience and combat pause when the game loses focus.
+background loop. In solo and bot practice, switching windows pauses play.
+If a tab opens in the background or the animation cannot start, bring it to
+the front and choose **Resume**. The match stays paused until you do.
+Two human players on the local network can switch between visible windows.
+Hiding either player's tab pauses their shared run.
 
 ## Start from the Lounge
 
