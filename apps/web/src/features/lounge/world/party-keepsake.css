@@ -1,0 +1,45 @@
+@layer components {
+  .party-keepsake {
+    min-height: 100dvh;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: var(--space-4);
+    padding: max(var(--space-4), env(safe-area-inset-top)) var(--space-4)
+      max(var(--space-4), env(safe-area-inset-bottom));
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    text-align: center;
+  }
+  .party-keepsake h1 {
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+  .party-keepsake h1:focus {
+    outline: none;
+  }
+  .party-keepsake img,
+  .party-keepsake-blank {
+    /* The whole picture and both buttons fit on any screen. */
+    height: min(560px, 100dvh - 190px, (100vw - var(--space-4) * 2) * 1.25);
+    min-height: 240px;
+    width: auto;
+    aspect-ratio: 4 / 5;
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+  .party-keepsake-blank {
+    display: grid;
+    place-items: center;
+    padding: var(--space-4);
+    background: var(--color-surface-muted);
+    color: var(--color-ink-muted);
+  }
+  .party-keepsake-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2);
+    min-height: 44px;
+  }
+}

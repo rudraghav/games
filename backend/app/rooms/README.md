@@ -83,6 +83,25 @@ members still need a public lounge ticket to enter a public space.
   next update. A room departure or removal clears that guest's row. Moving
   spaces, ending a party or closing the room clears all its rows.
 
+### Walk your answer, aimed waves and the keepsake
+
+Apply migration `a4c81f0e6d27` after `7b3e9d15c0a4`. It adds four small
+columns, empty for every current room, to tables that already have row-level
+security. Ending or moving the party clears the round and everybody's answers.
+
+- A pulse may aim a `wave` at one visible guest. Only that guest reads `cue_for_you`.
+- `POST /v1/rooms/{room_id}/party/question` starts, skips, stops, or lets guests start.
+  `party_questions.py` works the phase out from the server's clock and the saved start,
+  so no client can jump ahead. `rooms.party_question` holds the round.
+- An answer rides on the pulse and counts only while that exact question is open.
+  `sides` is empty until the time is up. `match` names one person, never a list, and
+  never someone with a block in either direction.
+- `GET /v1/rooms/{room_id}/party/keepsake` returns the place, how many came, the caller's
+  own wins and closest match. It answers 410 to a member whose party has ended and 404 to
+  anyone who was removed or never joined.
+
+See `backend/tests/test_party_questions.py` and `backend/tests/test_party_circles.py`.
+
 ### Private movement hints
 
 Apply migration `a92f6d3b7ce1` after `7c93f0b21e46`. A private
@@ -762,6 +781,11 @@ a pending invitation, send a note or leave. Include the current circle ID
 for an active group. A stale group or offer returns 409. The response and
 the viewer's next pulse project the same `PartyCircleView`. Never attach
 that view to room or game broadcasts. Use the same circle ID for voice.
+
+A pulse that finds its circle broken by a missing member mends it afterwards, in a
+transaction of its own under the party's exclusive lock (`_mend_circle`). `seat` in
+`circles.py` is the only place that writes a new circle: the host's row holds the
+members, every other row its place, so `remaining` can carry on without the host.
 
 See [eligibility, encryption and rollout](../../../docs/PARTY_CIRCLES.md)
 and `backend/tests/test_party_circles.py`. Migration `7c93f0b21e46` follows

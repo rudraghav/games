@@ -6,6 +6,7 @@ import { levelOf, PORTRAIT_YAW, safeCentreTarget, tiltFor, toScreenOffset } from
 import { fitTableButton } from './declutter';
 import { centre, layoutFor } from './destinations';
 import { isFree } from './navigation';
+import { formation } from './party-groups';
 import {
   approachPartyTable,
   partyDirection,
@@ -15,6 +16,7 @@ import {
   partyPick,
   partyScene,
   partySigns,
+  ringMates,
 } from './party-stage';
 
 const me = { id: 'self', name: 'Asha', avatar: 0, frame: null };
@@ -70,6 +72,53 @@ describe('private party map', () => {
       expect(height / 2 + offset.y).toBeGreaterThan(insets.top + 22);
       expect(height / 2 + offset.y).toBeLessThan(height - insets.bottom - 22);
     }
+  });
+
+  it.each([
+    [390, 512],
+    [768, 420],
+    [1440, 750],
+  ])('shows everyone in your circle, whole, at %i by %i', (width, height) => {
+    const world = new LoungeWorld(layoutFor('frat'));
+    const size = { width, height };
+    const insets = { top: 64, bottom: 16, left: 16, right: 16 };
+    const places = formation(world.zone, world.position, 5);
+    const alone = partyFrame(world, size, insets);
+    const { ppu, pan, yaw } = partyFrame(world, size, insets, places);
+    expect(ppu).toBeLessThanOrEqual(alone.ppu);
+    const view = { yaw, tilt: tiltFor(ppu) };
+    const origin = safeCentreTarget(size, insets, world.position, ppu, view);
+    const target = { x: origin.x + pan.x, z: origin.z + pan.z };
+    const face = ppu * 0.57;
+    for (const place of places) {
+      const offset = toScreenOffset(place, target, ppu, view);
+      expect(width / 2 + offset.x - face).toBeGreaterThan(insets.left);
+      expect(width / 2 + offset.x + face).toBeLessThan(width - insets.right);
+    }
+  });
+
+  it('counts only the people standing in your own ring', () => {
+    const world = new LoungeWorld(layoutFor('garden'));
+    const { x, z } = world.position;
+    vi.spyOn(world, 'people').mockReturnValue(
+      [
+        { id: 'near', x: x + 2, z },
+        { id: 'far', x: x + 20, z },
+        { id: 'also far', x: x + 21, z },
+        { id: 'stranger', x: x - 1, z },
+      ].map((p) => ({ ...p, name: p.id })) as never,
+    );
+    const group = (hostId: string, memberIds: string[]) => ({ hostId, memberIds, open: true });
+    const ring = (groups: Parameters<typeof ringMates>[1]) =>
+      ringMates(world, groups, 0).map((p) => p.id);
+    expect(ring([group(world.selfId, [world.selfId, 'near', 'far'])])).toEqual([
+      world.selfId,
+      'near',
+    ]);
+    expect(ring([group('near', ['near', 'stranger'])])).toEqual([]);
+    // You have walked off for a drink, or nobody has come over yet.
+    expect(ring([group(world.selfId, [world.selfId, 'far'])])).toEqual([]);
+    expect(ring([group(world.selfId, [world.selfId, 'far', 'also far'])])).toEqual([]);
   });
 
   it.each([320, 390, 768, 1024, 1440])(
@@ -259,6 +308,33 @@ describe('private party map', () => {
     expect(callbacks.onPerson).toHaveBeenCalledTimes(1);
     expect(partyLabels(world, 20)).toEqual([{ id: me.id, name: me.name, self: true }]);
     expect(partyScene(world, 20, 60, false).people).toHaveLength(1);
+  });
+
+  it('draws a conversation by its host and takes a tap on it to that circle', () => {
+    const world = new LoungeWorld(layoutFor('garden'));
+    world.setProfile(me);
+    const other = { ...guest, id: 'other', name: 'Mira' };
+    world.setPeople([guest, other], false);
+    const pose = { x: 6, z: 0.5, held: null, seat: null };
+    world.receive(guest.id, pose, 0);
+    world.receive(other.id, { ...pose, x: 7.6 }, 0);
+    const circles = [{ hostId: guest.id, memberIds: [guest.id, other.id], open: true }];
+    const talk = { circles, round: null, side: null };
+    const scene = partyScene(world, 10, 60, false, new Set([other.id]), undefined, talk);
+    expect(scene.party?.gatherings).toHaveLength(1);
+    expect(scene.party?.gatherings[0]).toMatchObject({
+      id: guest.id,
+      count: 2,
+      open: true,
+      mine: false,
+    });
+    expect(scene.party?.gatherings[0].members.map((m) => m.speaking)).toEqual([false, true]);
+    expect(partyScene(world, 10, 60, false).party).toBeUndefined();
+    const onCircle = vi.fn();
+    const callbacks = { ...actions(), onCircle };
+    partyPick(world, { kind: 'circle', host: guest.id }, true, callbacks);
+    expect(onCircle).toHaveBeenCalledWith(guest.id);
+    expect(callbacks.onPerson).not.toHaveBeenCalled();
   });
 
   it('uses one action for Enter and tapping, and keeps an active landmark in reduced motion', () => {

@@ -1750,6 +1750,128 @@
         }
       }
     },
+    "/v1/rooms/{room_id}/party/question": {
+      "post": {
+        "summary": "Party Question",
+        "operationId": "party_question_v1_rooms__room_id__party_question_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyQuestionAction"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyQuestionView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rooms/{room_id}/party/keepsake": {
+      "get": {
+        "summary": "Party Keepsake",
+        "operationId": "party_keepsake_v1_rooms__room_id__party_keepsake_get",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyKeepsake"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/rooms/{room_id}/party/circle": {
       "post": {
         "summary": "Party Circle",
@@ -8679,6 +8801,64 @@
         "title": "OwnProfileView",
         "description": "A player's own profile. The username is never part of another player's view of them."
       },
+      "PartyAgreement": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "agreed": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Agreed"
+          },
+          "of": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Of"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "agreed",
+          "of"
+        ],
+        "title": "PartyAgreement",
+        "description": "One other guest who stood where you stood. Sent only to the two of you."
+      },
+      "PartyAnswer": {
+        "properties": {
+          "round_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Round Id"
+          },
+          "index": {
+            "type": "integer",
+            "exclusiveMaximum": 6.0,
+            "minimum": 0.0,
+            "title": "Index"
+          },
+          "side": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "title": "Side"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "round_id",
+          "index",
+          "side"
+        ],
+        "title": "PartyAnswer",
+        "description": "The half of the floor this guest stands on, or walks to, for one question of one round."
+      },
       "PartyArrival": {
         "properties": {
           "zone": {
@@ -8740,7 +8920,11 @@
               "decline",
               "cancel",
               "leave",
-              "send"
+              "send",
+              "join",
+              "split",
+              "open",
+              "close"
             ],
             "title": "Action"
           },
@@ -8802,6 +8986,35 @@
         ],
         "title": "PartyCircleAction"
       },
+      "PartyCircleGroup": {
+        "properties": {
+          "host_id": {
+            "type": "string",
+            "title": "Host Id"
+          },
+          "member_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "minItems": 2,
+            "title": "Member Ids"
+          },
+          "open": {
+            "type": "boolean",
+            "title": "Open"
+          }
+        },
+        "type": "object",
+        "required": [
+          "host_id",
+          "member_ids",
+          "open"
+        ],
+        "title": "PartyCircleGroup",
+        "description": "A conversation as anyone across the room sees it. Never its identity, notes or invitations."
+      },
       "PartyCircleNote": {
         "properties": {
           "id": {
@@ -8841,7 +9054,7 @@
               "type": "string"
             },
             "type": "array",
-            "maxItems": 3,
+            "maxItems": 7,
             "minItems": 1,
             "title": "Member Ids"
           }
@@ -8883,8 +9096,13 @@
               "type": "string"
             },
             "type": "array",
-            "maxItems": 4,
+            "maxItems": 8,
             "title": "Member Ids"
+          },
+          "open": {
+            "type": "boolean",
+            "title": "Open",
+            "default": false
           },
           "pending_id": {
             "anyOf": [
@@ -9211,6 +9429,11 @@
               }
             ],
             "title": "Cue Id"
+          },
+          "cue_for_you": {
+            "type": "boolean",
+            "title": "Cue For You",
+            "default": false
           }
         },
         "type": "object",
@@ -9225,6 +9448,57 @@
           "cue_id"
         ],
         "title": "PartyGuest"
+      },
+      "PartyKeepsake": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "enum": [
+              "salon",
+              "terrace",
+              "garden",
+              "reef",
+              "stars",
+              "dunes",
+              "frat"
+            ],
+            "title": "Zone"
+          },
+          "arrived_at": {
+            "type": "number",
+            "title": "Arrived At"
+          },
+          "came": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Came"
+          },
+          "won": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Won"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartyAgreement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "zone",
+          "arrived_at",
+          "came",
+          "won",
+          "match"
+        ],
+        "title": "PartyKeepsake",
+        "description": "What one guest takes home. Counts and one name, all of it something they already saw."
       },
       "PartyPulse": {
         "properties": {
@@ -9315,6 +9589,28 @@
             ],
             "title": "Cue"
           },
+          "cue_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cue To"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartyAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "voice_id": {
             "anyOf": [
               {
@@ -9353,6 +9649,184 @@
           "z"
         ],
         "title": "PartyPulse"
+      },
+      "PartyQuestionAction": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "enum": [
+              "salon",
+              "terrace",
+              "garden",
+              "reef",
+              "stars",
+              "dunes",
+              "frat"
+            ],
+            "title": "Zone"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "start",
+              "skip",
+              "stop",
+              "allow",
+              "disallow"
+            ],
+            "title": "Action"
+          },
+          "round_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round Id"
+          },
+          "index": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMaximum": 6.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "zone",
+          "action"
+        ],
+        "title": "PartyQuestionAction",
+        "description": "Run the icebreaker: start a round, move it on, end it, or say who may start one."
+      },
+      "PartyQuestionView": {
+        "properties": {
+          "guests_may_start": {
+            "type": "boolean",
+            "title": "Guests May Start",
+            "default": false
+          },
+          "round_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round Id"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ask",
+                  "result",
+                  "end"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          },
+          "index": {
+            "type": "integer",
+            "exclusiveMaximum": 6.0,
+            "minimum": 0.0,
+            "title": "Index",
+            "default": 0
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 6
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Options"
+          },
+          "ends_in_ms": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Ends In Ms",
+            "default": 0
+          },
+          "can_run": {
+            "type": "boolean",
+            "title": "Can Run",
+            "default": false
+          },
+          "side": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "enum": [
+                  0,
+                  1
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Side"
+          },
+          "sides": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Sides"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartyAgreement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "PartyQuestionView",
+        "description": "What the whole floor is answering. The server's clock decides when each part ends."
       },
       "PartyRecordChoice": {
         "properties": {
@@ -9776,6 +10250,24 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/PartyCircleView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "circles": {
+            "items": {
+              "$ref": "#/components/schemas/PartyCircleGroup"
+            },
+            "type": "array",
+            "maxItems": 15,
+            "title": "Circles"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartyQuestionView"
               },
               {
                 "type": "null"

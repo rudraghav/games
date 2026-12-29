@@ -21,8 +21,8 @@ EMPTY = {
     "totals": {"games": 0, "wins": 0, "different_games": 0, "with_friends": 0},
 }
 MEMBER_KEYS = {
-    "id", "name", "avatar", "frame", "ready", "seated", "connected", "last_seen",
-    "is_bot", "bot_level",
+    "id", "name", "avatar", "frame", "photo", "ready", "seated", "connected",
+    "last_seen", "is_bot", "bot_level",
 }
 PRIVATE_WORDS = ('"xp"', '"badges"', '"rewards"', '"streak"', "claimed", "back-midnight",
                  "cosmetics")

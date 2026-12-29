@@ -235,12 +235,9 @@
     min-height: 44px;
   }
   .house-announcement {
-    position: absolute;
-    left: var(--space-3);
-    right: var(--space-3);
-    bottom: var(--space-4);
     display: flex;
     justify-content: center;
+    max-width: 100%;
     pointer-events: none;
   }
   .house-announcement > div + div {
@@ -361,9 +358,6 @@
       padding: var(--space-1);
       min-height: 44px;
     }
-    .house-announcement {
-      bottom: var(--space-3);
-    }
     .house-announcement > div {
       font-size: 13px;
     }
@@ -416,9 +410,6 @@
       padding-top: 0;
       border: 0;
       display: grid;
-    }
-    .house-announcement {
-      bottom: var(--space-2);
     }
   }
   @media (prefers-reduced-motion: reduce) {

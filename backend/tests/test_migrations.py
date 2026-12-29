@@ -1,6 +1,7 @@
 import subprocess
 import sys
 from pathlib import Path
+from uuid import uuid4
 
 from room_helpers import require_isolated
 from sqlalchemy import text
@@ -170,6 +171,7 @@ def test_guestbook_migration_downgrades_and_upgrades():
 # The shared record and the doors came later (5b1d8e40c7f3, 8c42a7f1d06e).
 RECORD_COLUMNS = {
     "party_record", "party_record_at", "party_record_by", "party_doors", "house_tables", "arcade_runs",
+    "party_question",
 }
 SOCIAL_COLUMNS = {"party_hangout", "party_access", "party_limit", "party_requests"}
 
@@ -231,15 +233,17 @@ def test_circle_dance_and_voice_downgrades_remove_only_their_ephemeral_fields():
     before_dance = {k: v for k, v in before_circles.items() if k != "dance"}
     voice = {"voice_id": "YES", "voice_seen_at": "YES"}
     assert voice.items() <= initial.items()
+    # Going back past the doors also removes which linked space a guest is in, and past open
+    # circles, who a wave was for and where a voice was granted.
+    later = {"annex", "cue_to", "voice_circle"}
     alembic("downgrade", "68d72a83c610")
     try:
-        # Going back past the doors also removes which linked space a guest is in.
-        assert columns() == {k: v for k, v in before_circles.items() if k != "annex"}
+        assert columns() == {k: v for k, v in before_circles.items() if k not in later}
         alembic("downgrade", "d4bc157f409e")
-        assert columns() == {k: v for k, v in before_dance.items() if k != "annex"}
+        assert columns() == {k: v for k, v in before_dance.items() if k not in later}
         alembic("downgrade", "89b6d8abae21")
         assert columns() == {
-            k: v for k, v in before_dance.items() if k not in voice and k != "annex"
+            k: v for k, v in before_dance.items() if k not in voice and k not in later
         }
     finally:
         alembic("upgrade", "head")
@@ -400,3 +404,62 @@ def test_party_runs_start_empty_and_can_be_undone():
     finally:
         alembic("upgrade", "head")
     assert column() is not None
+
+
+def test_party_people_columns_start_empty_carry_a_live_voice_over_and_can_be_undone():
+    require_isolated()
+    backend = Path(__file__).resolve().parents[1]
+    added = {
+        ("rooms", "party_question"): "NO", ("room_members", "party_answers"): "NO",
+        ("party_presence", "cue_to"): "YES", ("party_presence", "voice_circle"): "YES",
+    }
+
+    def alembic(*args: str) -> None:
+        subprocess.run([sys.executable, "-m", "alembic", *args], cwd=backend, check=True)
+
+    def present():
+        with sessions()() as session:
+            return {(table, column): nullable for table, column, nullable in session.execute(text(
+                """SELECT table_name, column_name, is_nullable FROM information_schema.columns
+                WHERE table_schema='games'"""
+            )) if (table, column) in added}
+
+    person, room = str(uuid4()), str(uuid4())
+    circle, voice = str(uuid4()), str(uuid4())
+    assert present() == added
+    alembic("downgrade", "7b3e9d15c0a4")
+    try:
+        assert present() == {}
+        with sessions().begin() as session:
+            session.execute(text("""INSERT INTO games.profiles (id, name, avatar,
+                created_at) VALUES (:p, 'Guest', 0, 0)"""), {"p": person})
+            session.execute(text("""INSERT INTO games.rooms (id, code, name, owner_id, game_id,
+                settings, capacity, status, revision, round_number, invite_hash, invite_ciphertext,
+                created_at) VALUES (:r, :c, 'Party', :p, 'uno', '{}', 2, 'lobby', 1, 0, :r, 'x', 0)
+                """), {"r": room, "c": room[:8], "p": person})
+            session.execute(text("""INSERT INTO games.room_members (room_id, user_id, ready, seated,
+                active, joined_at, seen_at) VALUES (:r, :p, false, true, true, 0, 0)"""),
+                {"r": room, "p": person})
+            session.execute(text("""INSERT INTO games.party_presence (room_id, user_id, x, z, seen_at,
+                voice_id, voice_seen_at, circle_id) VALUES (:r, :p, 0, 0, 0, :v, 0, :c)"""),
+                {"r": room, "p": person, "v": voice, "c": circle})
+    finally:
+        alembic("upgrade", "head")
+    try:
+        assert present() == added
+        with sessions()() as session:
+            assert session.scalar(text("""SELECT voice_circle FROM games.party_presence
+                WHERE room_id=:r"""), {"r": room}) == circle
+            assert session.scalar(text("""SELECT party_question::text FROM games.rooms
+                WHERE id=:r"""), {"r": room}) == "{}"
+            for table in ("rooms", "room_members", "party_presence"):
+                assert session.scalar(text("""SELECT relrowsecurity FROM pg_class
+                    WHERE oid=CAST(:t AS regclass)"""), {"t": "games." + table}) is True
+            assert not session.execute(text("""SELECT 1 FROM information_schema.column_privileges
+                WHERE table_schema='games' AND column_name IN ('party_question', 'party_answers',
+                'cue_to', 'voice_circle')
+                AND grantee IN ('PUBLIC', 'anon', 'authenticated')""")).all()
+    finally:
+        with sessions().begin() as session:
+            session.execute(text("DELETE FROM games.rooms WHERE id=:r"), {"r": room})
+            session.execute(text("DELETE FROM games.profiles WHERE id=:p"), {"p": person})

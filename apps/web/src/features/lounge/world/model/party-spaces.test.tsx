@@ -119,6 +119,7 @@ describe('doors', () => {
             dance: null,
             cue: null,
             cueId: null,
+            cueForYou: false,
           },
         ]}
         elsewhere={[away(), away({ id: ids[2], name: 'Mira' })]}
@@ -153,6 +154,7 @@ describe('what the server says about rooms', () => {
     held: null,
     cue: null,
     cue_id: null,
+    cue_for_you: false,
   };
   const wire = {
     zone: 'garden' as const,

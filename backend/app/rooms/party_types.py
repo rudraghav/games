@@ -33,6 +33,27 @@ PARTY_SPACES = 3
 HouseTable = Literal["pong", "flip", "pool", "darts"]
 HOUSE: PartyZone = "frat"
 PartyCue = Literal["wave", "cheer", "landmark", "gather"]
+# Questions in one round of "Walk your answer".
+ROUND_QUESTIONS = 6
+
+
+class PartyRoundSaved(TypedDict):
+    id: str
+    # Who started it. They and the host can move it on.
+    by: str
+    # The questions in order. Only the one being asked ever leaves the server.
+    questions: list[str]
+    # The clock: this question was asked at this moment, and the rest follow from it.
+    index: int
+    since: float
+
+
+class PartyQuestionSaved(TypedDict, total=False):
+    # Whether the host lets every guest start a round.
+    guests: bool
+    round: PartyRoundSaved | None
+    # Questions this party has already had, so a second round is new.
+    asked: list[str]
 
 
 # Friends in one Last Local run. The first seat is the host, whose browser runs the game.

@@ -130,6 +130,8 @@ const guest = z.object({
   cue: z.enum(['wave', 'cheer', 'landmark', 'gather']).nullable(),
   dance: z.enum(['sway', 'bounce', 'spin']).nullable().default(null),
   cue_id: z.string().min(1).max(80).nullable(),
+  // An older server never says who a wave was for.
+  cue_for_you: z.boolean().default(false),
 });
 const partyTable = z
   .object({
@@ -167,18 +169,25 @@ export type CircleCommand =
   | { action: 'invite'; targetId: string }
   | { action: 'accept' | 'decline'; offerId: string }
   | { action: 'cancel'; targetId?: string }
-  | { action: 'leave' }
+  | { action: 'leave' | 'open' | 'close' }
+  /** Walk up to an open circle, named by who hosts it. */
+  | { action: 'join'; targetId: string }
+  /** Step out of a crowded circle and ask one person in it along. */
+  | { action: 'split'; targetId: string }
   | { action: 'send'; text: string };
 
+/** The most people in one circle, the same number the server holds. */
+export const CIRCLE_MEMBERS = 8;
 const identity = z.string().uuid();
 const membership = z
   .array(identity)
-  .max(4)
+  .max(CIRCLE_MEMBERS)
   .refine((ids) => ids.length === new Set(ids).size);
 const circleView = z.object({
   id: identity.nullable(),
   host_id: identity.nullable(),
   member_ids: membership,
+  open: z.boolean().default(false),
   pending_id: identity.nullable(),
   offer: z
     .object({
@@ -200,16 +209,21 @@ export function mapPartyCircle(wire: Wire['PartyCircleView']) {
     id,
     host_id: hostId,
     member_ids: memberIds,
+    open,
     pending_id: pendingId,
     offer,
     notes,
   } = value.data;
   if (
     (id
-      ? !hostId || memberIds[0] !== hostId || offer !== null
-      : hostId || memberIds.length || pendingId || notes.length) ||
-    (pendingId && (memberIds.includes(pendingId) || memberIds.length >= 4)) ||
-    (offer && (offer.member_ids[0] !== offer.host_id || offer.member_ids.length >= 4)) ||
+      ? !hostId || memberIds[0] !== hostId
+      : hostId || open || memberIds.length || pendingId || notes.length) ||
+    (pendingId && (memberIds.includes(pendingId) || memberIds.length >= CIRCLE_MEMBERS)) ||
+    (offer &&
+      (offer.member_ids[0] !== offer.host_id ||
+        offer.member_ids.length >= CIRCLE_MEMBERS ||
+        // Someone in your circle may ask you aside. They have already stepped out of it.
+        memberIds.includes(offer.host_id))) ||
     notes.some((n) => !memberIds.includes(n.user_id) || memberIds.length < 2) ||
     new Set(notes.map((n) => n.id)).size !== notes.length
   )
@@ -218,12 +232,93 @@ export function mapPartyCircle(wire: Wire['PartyCircleView']) {
     id,
     hostId,
     memberIds,
+    open,
     pendingId,
     offer: offer && { id: offer.id, hostId: offer.host_id, memberIds: offer.member_ids },
     notes: notes.map(({ id, user_id, text }) => ({ id, userId: user_id, text })),
   };
 }
 export type PartyCircle = ReturnType<typeof mapPartyCircle>;
+
+const circleGroup = z
+  .object({ host_id: identity, member_ids: membership.min(2), open: z.boolean() })
+  .refine((group) => group.member_ids[0] === group.host_id)
+  .transform(({ host_id, member_ids, open }) => ({ hostId: host_id, memberIds: member_ids, open }));
+/** A conversation as anyone across the room sees it. */
+export type PartyCircleGroup = z.output<typeof circleGroup>;
+
+/** Questions in one round of Walk your answer. */
+export const ROUND_QUESTIONS = 6;
+const side = z.union([z.literal(0), z.literal(1)]);
+const agreement = z
+  .object({ user_id: identity, agreed: z.number().int().min(1), of: z.number().int().min(1) })
+  .refine((match) => match.agreed <= match.of)
+  .transform(({ user_id, agreed, of }) => ({ userId: user_id, agreed, of }));
+/** One other guest who stood where you stood. Only the two of you are told. */
+export type PartyAgreement = z.output<typeof agreement>;
+const questionView = z
+  .object({
+    guests_may_start: z.boolean().default(false),
+    round_id: identity.nullable(),
+    phase: z.enum(['ask', 'result', 'end']).nullable(),
+    index: z.number().int().min(0).max(19),
+    total: z.number().int().min(1).max(20),
+    text: z.string().min(1).max(80).nullable(),
+    options: z.array(z.string().min(1).max(40)).max(2),
+    ends_in_ms: z.number().int().min(0).max(60_000),
+    can_run: z.boolean(),
+    side: side.nullable(),
+    sides: z.array(z.array(identity).max(30)).max(2),
+    match: agreement.nullable(),
+  })
+  .refine(
+    (q) =>
+      !q.phase ||
+      (q.round_id &&
+        (q.phase === 'end' || (q.text && q.options.length === 2)) &&
+        (q.phase !== 'result' || q.sides.length === 2)),
+  )
+  .transform((q) => ({
+    guestsMayStart: q.guests_may_start,
+    round:
+      q.phase && q.round_id
+        ? {
+            id: q.round_id,
+            phase: q.phase,
+            index: q.index,
+            total: q.total,
+            text: q.text ?? '',
+            options: [q.options[0] ?? '', q.options[1] ?? ''] as const,
+            endsInMs: q.ends_in_ms,
+            canRun: q.can_run,
+            side: q.side,
+            sides: [q.sides[0] ?? [], q.sides[1] ?? []] as const,
+            match: q.match,
+          }
+        : null,
+  }));
+/** The icebreaker: who may start it, and the round everyone is walking to. */
+export type PartyQuestion = z.output<typeof questionView>;
+export type QuestionRound = NonNullable<PartyQuestion['round']>;
+export type PartyAnswer = { roundId: string; index: number; side: 0 | 1 };
+export type QuestionCommand =
+  | { action: 'start' | 'allow' | 'disallow' }
+  | { action: 'skip'; roundId: string; index: number }
+  | { action: 'stop'; roundId: string };
+export const mapPartyQuestion = (wire: Wire['PartyQuestionView']) => questionView.parse(wire);
+
+const keepsake = z
+  .object({
+    zone: partyZone,
+    arrived_at: z.number().finite(),
+    came: z.number().int().min(1),
+    won: z.number().int().min(0),
+    match: agreement.nullable(),
+  })
+  .transform(({ arrived_at, ...rest }) => ({ ...rest, arrivedAt: arrived_at }));
+/** What one guest takes home from the party. */
+export type PartyKeepsake = z.output<typeof keepsake>;
+export const mapPartyKeepsake = (wire: Wire['PartyKeepsake']) => keepsake.parse(wire);
 
 const away = z
   .object({
@@ -255,6 +350,9 @@ const projection = z.object({
   // Frat House tables with someone at them. An older server has none.
   house: z.array(seating).max(4).default([]),
   house_table: houseView.nullable().default(null),
+  // Conversations on this floor, and the icebreaker. An older server has neither.
+  circles: z.array(circleGroup).max(15).default([]),
+  question: questionView.nullable().default(null),
   // Teams in the arcade. An older server cannot connect one.
   runs: z.array(run).max(6).default([]),
   runs_available: z.boolean().default(false),
@@ -329,18 +427,27 @@ export function mapParty(wire: Wire['PartyView']) {
   )
     throw new Error('Invalid party spaces.');
   const circle = wire.circle ? mapPartyCircle(wire.circle) : null;
-  const audience = circle?.offer?.memberIds ?? circle?.memberIds ?? [];
+  const audience = [...(circle?.memberIds ?? []), ...(circle?.offer?.memberIds ?? [])];
   if (
     audience.some((id) => !present.has(id)) ||
     (circle?.pendingId && !present.has(circle.pendingId))
   )
     throw new Error('The circle changed.');
+  // A circle with someone who has just stepped away is left out until the next snapshot.
+  const talking = new Set<string>();
+  const circles = data.circles.filter((group) => {
+    if (group.memberIds.some((id) => !present.has(id) || talking.has(id))) return false;
+    group.memberIds.forEach((id) => talking.add(id));
+    return true;
+  });
   const peers = data.voice_peers;
   if (
     peers &&
     (!data.voice_available ||
       peers.some(
-        (p) => !present.has(p.user_id) || (circle?.id && !circle.memberIds.includes(p.user_id)),
+        (p) =>
+          !present.has(p.user_id) ||
+          (circle?.id && !circle.open && !circle.memberIds.includes(p.user_id)),
       ) ||
       new Set(peers.map((p) => p.user_id)).size !== peers.length ||
       new Set(peers.map((p) => p.voice_id)).size !== peers.length)
@@ -360,6 +467,8 @@ export function mapParty(wire: Wire['PartyView']) {
     ...(data.tables_omitted ? { tablesOmitted: true as const } : {}),
     ...(data.party_hangout ? { partyHangout: true as const } : {}),
     circle,
+    circles,
+    question: data.question,
     tables,
     ownerId: data.owner_id,
     beatMs: data.beat_ms,
@@ -369,7 +478,7 @@ export function mapParty(wire: Wire['PartyView']) {
     voicePeers:
       peers?.map(({ user_id, voice_id }) => ({ userId: user_id, voiceId: voice_id })) ?? null,
     people: data.people.map(
-      ({ id, name, avatar, frame, photo, x, z, held, dance, cue, cue_id }) => ({
+      ({ id, name, avatar, frame, photo, x, z, held, dance, cue, cue_id, cue_for_you }) => ({
         id,
         name,
         avatar,
@@ -381,6 +490,8 @@ export function mapParty(wire: Wire['PartyView']) {
         dance: data.beat_ms === null ? null : dance,
         cue: cue_id && (cue !== 'gather' || id === data.owner_id) ? cue : null,
         cueId: cue_id,
+        /** This wave was for you. */
+        cueForYou: cue === 'wave' && cue_for_you,
       }),
     ),
   };

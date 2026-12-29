@@ -7,11 +7,15 @@ import type {
   PartyPulse,
   PartyRecord,
   PartyZone,
+  QuestionCommand,
   RunCommand,
 } from './house-party';
 export type {
   Party,
+  PartyAgreement,
+  PartyAnswer,
   PartyCircle,
+  PartyCircleGroup,
   PartyAccess,
   CircleCommand,
   HouseCommand,
@@ -19,12 +23,16 @@ export type {
   HouseTableId,
   HouseTableView,
   PartyDeck,
+  PartyKeepsake,
   PartyPulse,
+  PartyQuestion,
   PartyRecord,
   PartyRun,
   PartyRunGrant,
   PartyZone,
   PartyVoiceGrant,
+  QuestionCommand,
+  QuestionRound,
   RunCommand,
   PartyTable,
 } from './house-party';
@@ -517,6 +525,30 @@ export function createApi(accessToken?: () => Promise<string | null>) {
             signal,
           }),
         ),
+      );
+    },
+    /** Start, skip or stop Walk your answer, or say whether guests may start it. */
+    async partyQuestion(id: string, zone: NonNullable<PartyZone>, command: QuestionCommand) {
+      const { mapPartyQuestion } = await import('./house-party');
+      return mapPartyQuestion(
+        unwrap(
+          await client.POST('/v1/rooms/{room_id}/party/question', {
+            params: params(id),
+            body: {
+              zone,
+              action: command.action,
+              ...('roundId' in command ? { round_id: command.roundId } : {}),
+              ...('index' in command ? { index: command.index } : {}),
+            },
+          }),
+        ),
+      );
+    },
+    /** What this player takes home from the party: facts about their own evening. */
+    async partyKeepsake(id: string) {
+      const { mapPartyKeepsake } = await import('./house-party');
+      return mapPartyKeepsake(
+        unwrap(await client.GET('/v1/rooms/{room_id}/party/keepsake', { params: params(id) })),
       );
     },
     async openPartyTable(

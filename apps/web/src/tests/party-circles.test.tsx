@@ -10,7 +10,15 @@ const third = '926ebe68-c995-4b0b-a154-663551987070';
 const group = '26b186f1-f546-4976-93e0-98c433cc7425';
 const event = '7e9358f6-19f9-4424-b8a3-c4b1c7fbe759';
 const note = { id: event, user_id: peer, text: 'Meet in the garden?' };
-const empty = { id: null, host_id: null, member_ids: [], offer: null, notes: [], pending_id: null };
+const empty = {
+  id: null,
+  host_id: null,
+  member_ids: [],
+  offer: null,
+  notes: [],
+  pending_id: null,
+  open: false,
+};
 const active = { ...empty, id: group, host_id: self, member_ids: [self, peer], notes: [note] };
 const offer = { ...empty, offer: { id: event, host_id: peer, member_ids: [peer] } };
 const roster = mapPartyCircle(active);
@@ -31,6 +39,7 @@ const floor: components['schemas']['PartyView'] = {
     held: null,
     cue: null,
     cue_id: null,
+    cue_for_you: false,
   })),
 };
 
@@ -67,6 +76,17 @@ describe('Conversation boundaries', () => {
         voice_peers: [{ user_id: third, voice_id: event }],
       }),
     ).toThrow();
+  });
+  it('keeps your voice when an open circle gains a member, and stops it when the door shuts', () => {
+    const stop = vi.fn();
+    const store = new CircleSession(self, async () => roster, stop);
+    const open = { ...roster, open: true };
+    store.accept(open, store.ticket, 10, 20);
+    expect(stop).not.toHaveBeenCalled();
+    store.accept({ ...open, memberIds: [self, peer, third], id: third }, store.ticket, 30, 40);
+    expect(stop).not.toHaveBeenCalled();
+    store.accept({ ...open, open: false, id: event }, store.ticket, 50, 60);
+    expect(stop).toHaveBeenCalledOnce();
   });
   it('does not echo personal content when message validation fails', () => {
     const secret = 'not for logs';

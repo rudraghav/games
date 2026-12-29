@@ -5,7 +5,7 @@ import time
 from typing import Any, Literal, TypeVar
 from uuid import uuid4
 
-from sqlalchemy import Select, SQLColumnExpression, and_, delete, func, or_, select
+from sqlalchemy import Select, SQLColumnExpression, and_, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased, load_only
 
@@ -25,6 +25,7 @@ from app.models import (
     RoomInvite,
     TarotReading,
 )
+from app.rooms.circles import hosting, remaining, seat
 from app.rooms.party_runs import SEEN_SECONDS, PartyRuns
 from app.rooms.party_types import APPROVED, PartyZone, VoiceRemoval
 
@@ -343,7 +344,7 @@ class Repository:
                 Room.id, Room.party_zone, Room.owner_id, Room.status, Room.revision,
                 Room.game_id, Room.settings, Room.party_hangout, Room.party_record,
                 Room.party_record_at, Room.party_record_by, Room.party_doors, Room.created_at,
-                Room.house_tables, Room.arcade_runs,
+                Room.house_tables, Room.arcade_runs, Room.party_question,
                 raiseload=True,
             ))
             .where(Room.id == room_id).with_for_update(read=True)
@@ -401,8 +402,8 @@ class Repository:
         removals = []
         for entry, zone in rows:
             if zone and entry.voice_id:
-                removals.append(VoiceRemoval(entry.room_id, zone, entry.voice_id, entry.circle_id))
-            entry.voice_id = entry.voice_seen_at = None
+                removals.append(VoiceRemoval(entry.room_id, zone, entry.voice_id, entry.voice_circle))
+            entry.voice_id = entry.voice_seen_at = entry.voice_circle = None
         return removals
 
     def evict_party_voice(
@@ -439,43 +440,55 @@ class Repository:
         # A block involving the host excludes the other person from the whole
         # party. Two guests' block only breaks conversations they share.
         audiences: dict[tuple[str, str], set[str]] = {}
+        circles: dict[tuple[str, str], dict[str, PartyPresence]] = {}
         for entry, _, _ in rows:
             if entry.circle_id:
                 # Also cover stale rosters where the leader or a guest has
                 # already timed out and their row was swept by another tab.
-                group = audiences.setdefault((entry.room_id, entry.circle_id), set())
+                key = (entry.room_id, entry.circle_id)
+                circles.setdefault(key, {})[entry.user_id] = entry
+                group = audiences.setdefault(key, set())
                 group.add(entry.user_id)
-                if entry.circle_state:
-                    group.update(entry.circle_state["members"])
+                if state := hosting(entry):
+                    group.update(state["members"])
 
-        dissolved: set[tuple[str, str]] = set()
+        ended: dict[tuple[str, str], bool] = {}
         for entry, owner, _ in rows:
             if not entry.circle_id:
                 continue
             key = (entry.room_id, entry.circle_id)
             members = audiences[key]
             required = users - {owner} if blocker is not None else users
-            if (ban and target == owner) or required <= members:
-                dissolved.add(key)
-            elif entry.circle_state and (offer := entry.circle_state.get("offer")):
+            whole_party = ban and target == owner
+            if whole_party or required <= members:
+                # One person going home leaves the others talking. A block ends the talk.
+                ended[key] = blocker is None and not whole_party
+            elif (state := hosting(entry)) and (offer := state.get("offer")):
                 if required <= members | {offer["to"]}:
-                    entry.circle_state = {**entry.circle_state, "offer": None}
+                    entry.circle_state = {**state, "offer": None}
 
         removals = []
         for entry, owner, zone in rows:
-            if entry.circle_id:
-                if (entry.room_id, entry.circle_id) not in dissolved:
-                    continue
+            # On the open floor, where an open circle talks too, only disconnect the
+            # blocking guest, or the other guest if the party owner initiated the block.
+            withdraw = target if blocker is None or blocker == owner else blocker
+            if entry.voice_circle and entry.circle_id:
+                cut = (entry.room_id, entry.circle_id) in ended
             else:
-                # On the open floor, only disconnect the blocking guest, or
-                # the other guest if the party owner initiated the block.
-                withdraw = target if blocker is None or blocker == owner else blocker
-                if entry.user_id != withdraw and not (ban and target == owner):
-                    continue
+                cut = entry.user_id == withdraw or (ban and target == owner)
+            if not cut:
+                continue
             if zone and entry.voice_id:
-                removals.append(VoiceRemoval(entry.room_id, zone, entry.voice_id, entry.circle_id))
-            entry.voice_id = entry.voice_seen_at = None
-            entry.circle_id = entry.circle_state = None
+                removals.append(VoiceRemoval(entry.room_id, zone, entry.voice_id, entry.voice_circle))
+            entry.voice_id = entry.voice_seen_at = entry.voice_circle = None
+        for key, goes_on in ended.items():
+            group_rows = circles[key]
+            left, is_open = remaining(group_rows) if goes_on else ([], False)
+            for entry in group_rows.values():
+                entry.circle_id = entry.circle_state = None
+            left = [uid for uid in left if uid != target]
+            if len(left) > 1:
+                seat(group_rows, left, is_open=is_open)
         return removals
 
     def evict_zone_voice(
@@ -547,13 +560,38 @@ class Repository:
             self.session.flush()
             stmt = stmt.where(PartyPresence.user_id == user_id)
         rows = self.session.execute(stmt.returning(
-            PartyPresence.voice_id, PartyPresence.circle_id, PartyPresence.annex,
+            PartyPresence.voice_id, PartyPresence.voice_circle, PartyPresence.annex,
         ))
         removals.extend(
             VoiceRemoval(room.id, annex or room.party_zone, vid, scope)
             for vid, scope, annex in rows if vid and room.party_zone
         )
+        if user_id is None and spaces is None:
+            # The next party in this room starts with new questions and nobody's answers.
+            room.party_question = {}
+            self.forget_party_answers(room.id)
         return removals
+
+    def forget_party_answers(self, room_id: str) -> None:
+        self.session.execute(
+            update(Member).where(Member.room_id == room_id).values(party_answers={})
+            .execution_options(synchronize_session="fetch")
+        )
+
+    def party_guests_so_far(self, room_id: str) -> list[str]:
+        """Everyone who has been a guest here, including those who have gone home."""
+        return list(self.session.scalars(
+            select(Member.user_id).where(Member.room_id == room_id, Member.is_bot.is_(False))
+        ))
+
+    def party_results(self, room_id: str) -> list[dict[str, Any]]:
+        """Finished games at this party's tables, results only."""
+        tables = select(Room.id).where(or_(Room.id == room_id, Room.parent_party_id == room_id))
+        return [
+            result for result in self.session.scalars(
+                select(Match.result).where(Match.room_id.in_(tables), Match.result.is_not(None))
+            ) if isinstance(result, dict)
+        ]
 
     def record_party_position(
         self, entry: PartyPresence, cutoff: float, *, voice_id: str | None, voice_cutoff: float,
@@ -579,14 +617,14 @@ class Repository:
         stmt = insert(PartyPresence).values(
             room_id=entry.room_id, user_id=entry.user_id, annex=entry.annex, x=entry.x, z=entry.z,
             held=entry.held, dance=entry.dance, seen_at=entry.seen_at,
-            cue=entry.cue, cue_id=entry.cue_id, cue_at=entry.cue_at,
+            cue=entry.cue, cue_id=entry.cue_id, cue_at=entry.cue_at, cue_to=entry.cue_to,
         )
         changes = {"x": stmt.excluded.x, "z": stmt.excluded.z, "held": stmt.excluded.held,
                    "dance": stmt.excluded.dance, "seen_at": stmt.excluded.seen_at}
         # Ordinary position updates do not cancel a wave that another guest hasn't seen yet.
         if entry.cue is not None:
             changes.update(cue=stmt.excluded.cue, cue_id=stmt.excluded.cue_id,
-                           cue_at=stmt.excluded.cue_at)
+                           cue_at=stmt.excluded.cue_at, cue_to=stmt.excluded.cue_to)
         # Only the tab with the live grant can move this speaker. Check the
         # locked row at write time so late requests cannot shift the audience
         # after another tab takes over. No pulse can *set* an identity here.
@@ -628,7 +666,7 @@ class Repository:
             .options(
                 load_only(
                     Member.room_id, Member.user_id, Member.is_bot, Member.adult_confirmed_at,
-                    Member.seen_at, raiseload=True,
+                    Member.seen_at, Member.party_answers, raiseload=True,
                 ),
                 load_only(
                     Profile.id, Profile.name, Profile.avatar, Profile.cosmetics, Profile.photo,

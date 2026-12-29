@@ -76,7 +76,7 @@ function Preview() {
         <strong>Offline rehearsal · Simulated mic</strong>
         {!game && (
           <>
-            <span>Join voice with the headphones button. Walk from Mira to Dev.</span>
+            <span>Join voice with the headphones button. Walk to Mira, then Dev.</span>
             <button aria-haspopup="dialog" onClick={() => open(true)}>
               <Headphones size={16} aria-hidden /> Guide
             </button>
@@ -118,8 +118,8 @@ function Preview() {
         >
           <div className="demo-options">
             <p>
-              Open <strong>Party voice</strong> with the headphones button. Join to hear Mira. Close
-              the panel and tap Dev to hear his tune replace hers.
+              Walk over to Mira. Open <strong>Party voice</strong> with the headphones button and join
+              to hear her. Close the panel and tap Dev to hear his tune replace hers.
             </p>
             <p>
               Choose <strong>Gather everyone</strong> for a duet. Mute a guest, or test the

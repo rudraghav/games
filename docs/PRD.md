@@ -113,8 +113,15 @@ friend from the map or list. The server shares a beat. Percussion is
 optional for each listener. Dancing preserves table seats and requires
 no microphone. Reduced motion keeps the same controls.
 
-[Conversation circles](PARTY_CIRCLES.md) let two to four guests exchange
-short notes while moving around a private party. Joining takes consent.
+A private party is something you walk through. Guests arrive by the door and
+wave, conversations are rings on the floor that anyone can see and an open one
+can be walked into, and leaving takes one tap. **Walk your answer** gives
+strangers something to do together. It never ranks people.
+See [Private parties](PRIVATE_PARTIES.md#walking-in-and-staying-in-the-swing-of-it).
+
+[Conversation circles](PARTY_CIRCLES.md) let two to eight guests talk or exchange
+short notes while moving around a private party. Joining takes consent, or an
+opening the circle's host has left for the room.
 Membership changes clear previous notes and require a fresh voice choice.
 The party host sees only conversations they have joined.
 

@@ -99,8 +99,9 @@ def people(response):
     assert set(data) == {
         "zone", "owner_id", "revision", "people", "voice_available", "voice_peers", "tables",
         "beat_ms", "circle", "deck", "spaces", "elsewhere",
-        "house", "house_table", "runs", "runs_available",
+        "house", "house_table", "runs", "runs_available", "circles", "question",
     }
+    assert data["circles"] == [] and data["question"] is None
     # One space, no doors: nobody is anywhere else.
     assert data["spaces"] == [] and data["elsewhere"] == []
     assert data["house"] == [] and data["house_table"] is None
@@ -112,6 +113,7 @@ def people(response):
     for person in data["people"]:
         assert set(person) == {
             "id", "name", "avatar", "frame", "photo", "x", "z", "held", "cue", "cue_id", "dance",
+            "cue_for_you",
         }
     return {person["id"]: person for person in data["people"]}
 

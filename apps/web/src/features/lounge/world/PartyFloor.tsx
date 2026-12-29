@@ -17,6 +17,7 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  ArrowLeftRight,
   ArrowRight,
   Coffee,
   DoorOpen,
@@ -37,7 +38,17 @@ import {
   X,
 } from 'lucide-react';
 import { gameById } from '@games/api-client/catalog';
-import type { HouseTableId, Party, PartyPulse, PartyRecord, PartyTable } from '@games/api-client';
+import type {
+  CircleCommand,
+  HouseTableId,
+  Party,
+  PartyCircleGroup,
+  PartyPulse,
+  PartyQuestion,
+  PartyRecord,
+  PartyTable,
+  QuestionCommand,
+} from '@games/api-client';
 import { Arcade } from './Arcade';
 import { LiveFace } from './LiveFace';
 import { Avatar, Button } from '@games/ui';
@@ -49,6 +60,7 @@ import {
   Visit,
   actionText,
   byObject,
+  goForDrink,
   goToObject,
   meet,
   partyWorld,
@@ -64,6 +76,16 @@ import { approachPartyTable } from './model/party-stage';
 import { chooseTable, titleFor, type Selection, type TableActions } from './model/party-tables';
 import { DanceSession, moving } from './model/party-dance';
 import { CircleSession, type CircleDoor } from './model/party-circles';
+import { CIRCLE_MEMBERS, Goodbyes, formation, stepAside, voiceScope } from './model/party-groups';
+import {
+  CrowdWatch,
+  HostNudge,
+  Newcomers,
+  SideBySide,
+  type Bystander,
+  type Nudge,
+} from './model/party-offers';
+import { QuestionSession, answerSpot, sideAt, type Side } from './model/party-question';
 import {
   PartyMusic,
   musicMix,
@@ -71,10 +93,11 @@ import {
   type MusicDoor,
   type PartySpeaker,
 } from './model/party-music';
-import { DoorWatch, welcome, type Away } from './model/party-spaces';
-import { HouseSession, type HouseDoor } from './model/house-tables';
+import { DoorWatch, named, welcome, type Away } from './model/party-spaces';
+import { HouseSession, gameNames, gamePlaces, type HouseDoor } from './model/house-tables';
 import { TeamSession, type RunDoor } from './model/team-run';
 import { Disc } from './RecordCrate';
+import { PartyQuestion as QuestionCard } from './PartyQuestion';
 import './party-floor.css';
 import './party-spaces.css';
 import './party-circles.css';
@@ -121,6 +144,8 @@ interface Props {
   houseTable?: HouseDoor;
   /** Start, join or leave a Last Local team at this party. */
   teamRun?: RunDoor;
+  /** Start, skip or stop Walk your answer. */
+  question?: (command: QuestionCommand) => Promise<PartyQuestion>;
   /** Go through a door to another of this party's spaces. */
   onDoor?: (space: Destination) => void;
   /** How you got to this space: through a door, or sent back because yours closed. */
@@ -144,7 +169,31 @@ type Notice = {
   door?: Destination;
   play?: HouseTableId;
   team?: string;
+  /** You have just come in: the next person you tap gets a wave. */
+  greet?: true;
+  waveBack?: string;
+  /** People the host has not met yet. */
+  arrived?: readonly string[];
+  /** An invitation into a circle. */
+  accept?: string;
+  /** Someone standing beside you, who could start a circle with you. */
+  beside?: string;
+  /** Someone in your crowded circle, for a smaller one. */
+  split?: string;
+  /** Another circle, once you leave yours. */
+  swap?: string;
+  nudge?: Nudge;
 };
+/** How long something with a button stays up. */
+const waitFor = (notice: Notice) => {
+  const { message, ...offer } = notice;
+  if (notice.offerSound || notice.nudge) return 20_000;
+  if (notice.greet) return 16_000;
+  return message && Object.keys(offer).some((key) => key !== 'dancer') ? 12_000 : 4700;
+};
+const never = () => () => undefined;
+/** Read when something is tapped, never while drawing. */
+const clock = () => performance.now();
 
 /** The party scene only sees the current occupants. Invitations, table chat and game data stay outside. */
 export default function PartyFloor({
@@ -179,10 +228,12 @@ export default function PartyFloor({
   music,
   houseTable,
   teamRun,
+  question,
   onDoor,
   cameBy,
 }: Props) {
-  const [visit] = useState(() => new Visit(partyWorld(zone, self, index, cameBy === 'door'), zone));
+  // Everyone comes in by the door, where the others can see them arrive.
+  const [visit] = useState(() => new Visit(partyWorld(zone, self, index, true), zone));
   const { world } = visit;
   const playing = !!backToFloor;
   // A photo added at the party shows on your own circle at once.
@@ -200,6 +251,17 @@ export default function PartyFloor({
     circles.snapshot,
     circles.snapshot,
   );
+  const [groups, setGroups] = useState<readonly PartyCircleGroup[]>([]);
+  const [questions] = useState(() => new QuestionSession());
+  const asked = useSyncExternalStore(questions.subscribe, questions.snapshot, questions.snapshot);
+  const [mySide, setMySide] = useState<Side | null>(null);
+  const [watch] = useState(() => ({
+    goodbyes: new Goodbyes(),
+    beside: new SideBySide(),
+    crowd: new CrowdWatch(),
+    newcomers: new Newcomers(),
+    nudge: new HostNudge(),
+  }));
   const [arcade, setArcade] = useState(false);
   const [circleOpen, showCircle] = useState(false);
   const [dance] = useState(() => new DanceSession(world));
@@ -212,6 +274,7 @@ export default function PartyFloor({
   const [doors] = useState(() => new DoorWatch());
   const arrived = useRef(false);
   const corner = useRef<HTMLDivElement>(null);
+  const foot = useRef<HTMLDivElement>(null);
   const [spaces, setSpaces] = useState<readonly Destination[]>([]);
   const [elsewhere, setElsewhere] = useState<readonly Away[]>([]);
   const [roomsOpen, openRooms] = useState(false);
@@ -252,11 +315,21 @@ export default function PartyFloor({
   const [pending, setPending] = useState(false);
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
   const sound = useSoundsOn();
-  const cue = useRef<Cue | null>(null);
+  const cue = useRef<{ kind: Cue; to?: string } | null>(null);
+  /** A tip that let something more friendly go first. */
+  const waiting = useRef<Notice | null>(null);
+  /** Who you waved at, and when. */
+  const waved = useRef(new Map<string, number>());
+  const offered = useRef('');
   const [pacing] = useState(() => new PartyPacing());
   const schedulePulse = useRef<(() => void) | null>(null);
   const [house] = useState(() =>
     houseTable && zone === 'frat' ? new HouseSession(self.id, houseTable) : null,
+  );
+  const houseOpen = useSyncExternalStore(
+    house?.subscribe ?? never,
+    () => house?.snapshot().open ?? null,
+    () => null,
   );
   const [team] = useState(() => (teamRun ? new TeamSession(self.id, teamRun) : null));
   const previousTableView = useRef(playing);
@@ -328,8 +401,10 @@ export default function PartyFloor({
     schedulePulse.current?.();
   }
 
-  const circleNames = circle?.id
-    ? circle.memberIds
+  // An open circle talks on the floor, so its voice is the floor's voice.
+  const scope = voiceScope(circle);
+  const circleNames = scope
+    ? circle!.memberIds
         .filter((id) => id !== self.id)
         .map((id) => people.find((p) => p.id === id)?.name ?? 'Guest')
     : undefined;
@@ -360,6 +435,15 @@ export default function PartyFloor({
     if (signal.aborted) return;
     const received = performance.now();
     const events = visit.accept(next, received);
+    const talking = next.circles ?? [];
+    watch.goodbyes.accept(talking, received);
+    setGroups(talking);
+    if (host)
+      watch.newcomers.accept(
+        next.people.flatMap((p) => (p.id === self.id ? [] : p.id)),
+        next.elsewhere.map((p) => p.id),
+      );
+    questions.accept(next.question, sent, received);
     const lead = danceEnabled ? dance.accept(next, sent, received) : undefined;
     circles.accept(next.circle, ticket, sent, received);
     const arriving = !arrived.current;
@@ -378,15 +462,21 @@ export default function PartyFloor({
     if (lead && !body.cue && !notice && !danceOpen && tablePicker === undefined)
       setNotice({ message: lead.name + ' started dancing.', dancer: lead.id });
     const playing = next.deck?.record && records[next.deck.record].name;
+    const others = next.people.length > 1;
     if (arriving && cameBy) {
       const here = welcome(
         zone,
         next.people.filter((p) => p.id !== self.id).map((p) => p.name),
       );
       setNotice({ message: cameBy === 'closed' ? 'That door closed. ' + here : here });
-    } else if (music && playing && firstRecord && soundChoice() === null)
-      setNotice({ message: playing + ' is playing.', offerSound: true });
-    else if (newRecord && next.deck?.by && next.deck.by !== self.id) {
+    } else if (arriving && others)
+      setNotice({ message: list ? 'Wave to say hello.' : 'Tap someone to wave.', greet: true });
+    if (music && playing && firstRecord && soundChoice() === null) {
+      const tip = { message: playing + ' is playing.', offerSound: true } as const;
+      // Saying hello comes first. The tip waits its turn.
+      if (arriving && (others || cameBy)) waiting.current = tip;
+      else setNotice(tip);
+    } else if (newRecord && next.deck?.by && next.deck.by !== self.id) {
       const who =
         [...next.people, ...next.elsewhere].find((p) => p.id === next.deck?.by)?.name ?? 'Someone';
       setNotice({ message: who + (playing ? ' put on ' + playing + '.' : ' stopped the music.') });
@@ -403,24 +493,71 @@ export default function PartyFloor({
     const gathering = team?.accept(next, sent);
     if (gathering && !(arriving && cameBy)) setNotice(gathering);
     if (door) setNotice(door);
-    const event = events.find((p) => p.cue === 'gather') ?? events[0];
+    // A wave from someone leaving a conversation is a goodbye, and only to the people in it.
+    const goodbye = events.find((p) => watch.goodbyes.from(p.id)?.includes(self.id));
+    const news = events.filter((p) => p.cue !== 'wave' || !watch.goodbyes.from(p.id));
+    const event = news.find((p) => p.cue === 'gather') ?? news.find((p) => p.cueForYou) ?? news[0];
     // Where you came out, and why, matters more than a call from before.
-    if (event && !(arriving && cameBy))
+    const far = (p: Guest) => Math.hypot(p.x - world.position.x, p.z - world.position.z) > 2.2;
+    if (event && !(arriving && cameBy)) {
+      // Their answer to your own wave needs no answer.
+      if (event.cueForYou) watch.beside.greet(event.id);
+      if (event.cueForYou && received - (waved.current.get(event.id) ?? -Infinity) > 60_000)
+        setNotice({ message: actionText(event, zone) + '.', waveBack: event.id });
+      else
+        setNotice({
+          message: event.cueForYou ? event.name + ' waves back.' : actionText(event, zone),
+          who:
+            event.cue === 'gather' || (event.cue === 'wave' && far(event)) ? event.id : undefined,
+        });
+    } else if (goodbye) setNotice({ message: goodbye.name + ' waves goodbye.' });
+    const offer = circles.snapshot().circle?.offer;
+    if (offer && offer.id !== offered.current) {
+      offered.current = offer.id;
+      const name = next.people.find((p) => p.id === offer.hostId)?.name ?? 'Someone';
       setNotice({
-        message: actionText(event, zone),
-        who: event.cue === 'gather' || event.cue === 'wave' ? event.id : undefined,
+        message: next.circle?.id
+          ? name + ' is starting a new circle.'
+          : name + (offer.memberIds.length > 1 ? ' asks you into a circle.' : ' wants to talk.'),
+        accept: offer.id,
       });
+    }
+    const end = questions.takeEnd();
+    if (end) {
+      const match = end.match && next.people.find((p) => p.id === end.match!.userId);
+      setNotice(
+        match
+          ? {
+              message: `You and ${match.name} agreed ${end.match!.agreed} of ${end.match!.of} times.`,
+              who: match.id,
+            }
+          : { message: 'That was the last question.' },
+      );
+    }
   });
   const refused = useEffectEvent((error: unknown) => onFailure(error));
+  /** Your answer for the server, while you are here and free to walk it. */
+  const answering = useEffectEvent(() =>
+    playing || houseOpen
+      ? undefined
+      : questions.answer(performance.now(), world.position, world.pathGoal !== null),
+  );
+  const grouped = useEffectEvent(() =>
+    Boolean(
+      session.voiceId || circles.snapshot().circle?.id || houseOpen || questions.snapshot().round,
+    ),
+  );
   useEffect(() => {
     let timer = 0;
     let current: AbortController | null = null;
     let stopped = false;
     let failures = 0;
-    const active = () =>
-      Boolean(session.voiceId || circles.snapshot().circle?.id || house?.snapshot().open);
     function snapshot() {
-      const body = position(world, zone, cue.current);
+      const body = position(world, zone, cue.current?.kind ?? null);
+      if (cue.current?.to) body.cue_to = cue.current.to;
+      const answer = answering();
+      if (answer)
+        body.answer = { round_id: answer.roundId, index: answer.index, side: answer.side };
       const table = house?.snapshot().open;
       if (table) body.table = table;
       const step = dance.snapshot().step;
@@ -431,21 +568,21 @@ export default function PartyFloor({
       // In-flight changes coalesce into the next fresh snapshot in finally.
       if (stopped || document.hidden || current) return;
       window.clearTimeout(timer);
-      timer = window.setTimeout(tick, pacing.delay(performance.now(), snapshot(), active()));
+      timer = window.setTimeout(tick, pacing.delay(performance.now(), snapshot(), grouped()));
     }
     async function tick() {
       if (stopped || document.hidden || current) return;
       const body = snapshot();
-      const grouped = active();
+      const together = grouped();
       const now = performance.now();
-      const wait = pacing.delay(now, body, grouped);
+      const wait = pacing.delay(now, body, together);
       if (wait > 0) {
         timer = window.setTimeout(tick, wait);
         return;
       }
       const controller = new AbortController();
       current = controller;
-      pacing.sent(now, body, grouped);
+      pacing.sent(now, body, together);
       cue.current = null;
       try {
         await update(body, controller.signal);
@@ -462,6 +599,8 @@ export default function PartyFloor({
         setPending(false);
         dance.clear();
         circles.clear();
+        questions.clear();
+        setGroups([]);
         showCircle(false);
         openDance(false);
         setVoiceAvailable(false);
@@ -501,6 +640,8 @@ export default function PartyFloor({
         dance.clear();
         tunes.clear();
         circles.clear();
+        questions.clear();
+        setGroups([]);
         showCircle(false);
         openDance(false);
         openMusic(false);
@@ -568,29 +709,51 @@ export default function PartyFloor({
       if (team) window.removeEventListener('pagehide', team.leave);
       team?.leave();
     };
-  }, [world, zone, session, dance, circles, tunes, pacing, house, team, listenForChange]);
+  }, [
+    world,
+    zone,
+    session,
+    dance,
+    circles,
+    questions,
+    tunes,
+    pacing,
+    house,
+    team,
+    listenForChange,
+  ]);
 
   // Local changes bypass the heartbeat. Wait for a visible displacement
   // before sending a walk start, rather than spending a burst on one pixel.
+  const sentSide = useRef('');
+  const followSide = useEffectEvent(() => {
+    const answer = answering();
+    const { round } = questions.snapshot();
+    setMySide(round ? questions.side(world.position, world.pathGoal !== null) : null);
+    const key = answer ? [answer.roundId, answer.index, answer.side].join('/') : '';
+    if (!key || key === sentSide.current) return;
+    // Changing sides is worth a message at once: the question may be about to close.
+    sentSide.current = key;
+    if (pacing.wake()) schedulePulse.current?.();
+  });
   useEffect(() => {
-    const active = () =>
-      Boolean(session.voiceId || circles.snapshot().circle?.id || house?.snapshot().open);
     let movedAt = -Infinity;
     const stopListening = world.onSpatialChange(() => {
       session.mix();
       setNear(byObject(zone, world));
       if (document.hidden) return;
       movedAt = performance.now();
-      if (pacing.walkingSample(world.position, active())) schedulePulse.current?.();
+      if (pacing.walkingSample(world.position, grouped())) schedulePulse.current?.();
     });
     const timer = window.setInterval(() => {
       const now = performance.now();
       dance.expire(now);
       circles.expire(now);
+      followSide();
       if (list && !playing) world.tick(now, 0.1, true);
       // The stationary path also covers the last fraction of a step, instant
       // jumps, a changed audience and the expiry of a voice lease.
-      if (!document.hidden && now - movedAt >= 85 && pacing.observe(world.position, active())) {
+      if (!document.hidden && now - movedAt >= 85 && pacing.observe(world.position, grouped())) {
         schedulePulse.current?.();
       }
       session.mix();
@@ -600,39 +763,265 @@ export default function PartyFloor({
       stopListening();
       window.clearInterval(timer);
     };
-  }, [world, zone, list, playing, session, dance, circles, pacing, house]);
+  }, [world, zone, list, playing, session, dance, circles, pacing]);
   useEffect(() => {
     if (!notice) return;
-    const wait = notice.offerSound
-      ? 20000
-      : notice.who || notice.door || notice.play || notice.team
-        ? 12000
-        : 4700;
-    const timer = window.setTimeout(() => setNotice(null), wait);
+    const timer = window.setTimeout(() => setNotice(null), waitFor(notice));
     return () => window.clearTimeout(timer);
   }, [notice]);
+  // The server moves the round along. Look again as each part of it ends.
+  const partEnds = asked.round?.endsAt;
+  useEffect(() => {
+    if (partEnds === undefined) return;
+    const timer = window.setTimeout(
+      () => {
+        if (pacing.wake()) schedulePulse.current?.();
+      },
+      Math.max(0, partEnds - performance.now()) + 60,
+    );
+    return () => window.clearTimeout(timer);
+  }, [partEnds, pacing]);
   const fallback = useCallback(() => {
     setList(true);
     setMapReady(false);
     setNotice({ message: 'Map unavailable. You can still join in here.' });
   }, [setList, setMapReady, setNotice]);
-  function send(action: Cue) {
+  function send(action: Cue, to?: string, said?: Notice) {
     if (!live || pending || cue.current) return;
-    cue.current = action;
+    cue.current = { kind: action, to };
     schedulePulse.current?.();
     setPending(true);
-    world.said(words(action, zone), performance.now());
-    setNotice({
-      message:
-        action === 'gather'
-          ? 'Calling everyone…'
-          : action === 'wave'
-            ? 'You wave.'
-            : action === 'cheer'
-              ? 'You cheer.'
-              : 'You ' + place.act.toLowerCase() + '.',
+    world.said(words(action, zone), clock());
+    setNotice(
+      said ?? {
+        message:
+          action === 'gather'
+            ? 'Calling everyone…'
+            : action === 'wave'
+              ? 'You wave.'
+              : action === 'cheer'
+                ? 'You cheer.'
+                : 'You ' + place.act.toLowerCase() + '.',
+      },
+    );
+  }
+  const instant = reduced || list;
+  function waveAt(id: string, back = false) {
+    const friend = people.find((p) => p.id === id);
+    if (!friend || friend.id === self.id) return;
+    waved.current.set(id, clock());
+    watch.beside.greet(id);
+    send('wave', id, {
+      message: 'You wave ' + (back ? 'back ' : '') + 'at ' + friend.name + '.',
+      // Beside them already? Then there is nowhere to walk.
+      who:
+        Math.hypot(friend.x - world.position.x, friend.z - world.position.z) > 2.2 ? id : undefined,
     });
   }
+  function welcomeIn(ids: readonly string[]) {
+    const [first] = people.filter((p) => ids.includes(p.id));
+    if (!first) return setNotice(null);
+    meet(world, first, instant);
+    waved.current.set(first.id, clock());
+    watch.beside.greet(first.id);
+    send('wave', ids.length > 1 ? undefined : first.id, {
+      message: 'You go over to say hello.',
+    });
+  }
+  /** Circle changes that need no panel. The server decides, and says no in plain words. */
+  async function change(command: CircleCommand) {
+    const seen = circles.snapshot().circle;
+    if (!seen) return false;
+    try {
+      await circles.act(command, seen);
+      schedulePulse.current?.();
+      return true;
+    } catch (problem) {
+      setNotice({
+        message:
+          problem instanceof Error && problem.name === 'ApiError'
+            ? problem.message
+            : 'The circle changed. Try again.',
+      });
+      return false;
+    }
+  }
+  async function joinCircle(hostId: string, leaveFirst = false) {
+    const group = groups.find((g) => g.hostId === hostId);
+    if (!group || !live) return;
+    const names = group.memberIds.map((id) => people.find((p) => p.id === id)?.name ?? 'a guest');
+    if (group.memberIds.includes(self.id)) return showCircle(true);
+    if (!group.open)
+      return setNotice({ message: 'That’s a private circle. Wave, and they can ask you in.' });
+    if (group.memberIds.length >= CIRCLE_MEMBERS)
+      return setNotice({ message: 'That circle is full.' });
+    if (circle?.id && !leaveFirst)
+      return setNotice({ message: 'You’re in another circle.', swap: hostId });
+    if (leaveFirst && circle?.id && !(await change({ action: 'leave' }))) return;
+    if (await change({ action: 'join', targetId: hostId }))
+      setNotice({ message: 'You join ' + named(names) + '.' });
+  }
+  async function splitWith(id: string) {
+    const at = { ...world.position };
+    if (!(await change({ action: 'split', targetId: id }))) return;
+    const spot = stepAside(
+      world.zone,
+      at,
+      people.filter((p) => p.id !== self.id),
+    );
+    if (spot) world.walkTo(spot, instant);
+    const name = people.find((p) => p.id === id)?.name ?? 'your friend';
+    setNotice({ message: 'New circle started. ' + name + ' can follow you.' });
+  }
+  /** Leave without a scene: the goodbye, the way out and the walk are one tap. */
+  async function grabDrink() {
+    if (!(await change({ action: 'leave' }))) return;
+    showCircle(false);
+    if (!world.held) {
+      world.hold('chai');
+      setHeld('chai');
+    }
+    goForDrink(
+      zone,
+      world,
+      instant,
+      people.filter((p) => circle?.memberIds.includes(p.id)),
+    );
+    send('wave', undefined, { message: 'You wave goodbye and go for a drink.' });
+  }
+  async function runQuestion(command: QuestionCommand) {
+    if (!question || !live) return;
+    const sent = clock();
+    watch.nudge.rest(sent);
+    try {
+      const next = await question(command);
+      questions.touch(clock());
+      questions.settle(next, sent, clock());
+      if (command.action === 'start') setNotice(null);
+      schedulePulse.current?.();
+    } catch (problem) {
+      setNotice({
+        message:
+          problem instanceof Error && problem.name === 'ApiError'
+            ? problem.message
+            : 'Couldn’t reach the party. Try again.',
+      });
+    }
+  }
+  function walkTo(side: Side) {
+    questions.press(side);
+    if (sideAt(world.position) !== side)
+      world.walkTo(
+        answerSpot(
+          world.zone,
+          side,
+          world.position,
+          people.filter((p) => p.id !== self.id),
+          self.id,
+        ),
+        instant,
+      );
+    setMySide(side);
+  }
+  // Take your place on the ring when the circle's membership changes. The host stands still, so
+  // every device agrees on the places. Anyone who wandered off is left where they are.
+  const members = circle?.id && circle.memberIds.length > 1 ? circle.memberIds.join(' ') : '';
+  const before = useRef('');
+  const takePlace = useEffectEvent((now: string) => {
+    const joined = !before.current.split(' ').includes(self.id);
+    before.current = now;
+    const ids = now ? now.split(' ') : [];
+    const leader = people.find((p) => p.id === ids[0]);
+    if (!leader || leader.id === self.id || playing || houseOpen || world.keys.size) return;
+    const away = Math.hypot(world.position.x - leader.x, world.position.z - leader.z);
+    if (!joined && away > 6) return;
+    const place = formation(world.zone, leader, ids.length)[ids.indexOf(self.id)];
+    if (place) world.walkTo(place, instant);
+  });
+  useEffect(() => takePlace(members), [members]);
+  // One quiet suggestion at a time, and only while nothing else is being said.
+  const suggest = useEffectEvent((now: number) => {
+    if (!live || playing || document.hidden) return;
+    const occupied = Boolean(
+      asked.round ||
+      circleOpen ||
+      danceOpen ||
+      musicOpen ||
+      roomsOpen ||
+      activity ||
+      arcade ||
+      tablePicker !== undefined,
+    );
+    let quiet = occupied || Boolean(notice);
+    const say = (next: Notice) => {
+      quiet = true;
+      setNotice(next);
+    };
+    const name = (id: string) => people.find((p) => p.id === id)?.name ?? 'your friend';
+    // The sound tip can wait. Somebody at the door cannot.
+    if (host && !occupied && (!notice || notice.offerSound)) {
+      const came = watch.newcomers.take();
+      if (came.length) {
+        waiting.current ??= notice;
+        say({ message: named(came.map(name)) + ' just arrived.', arrived: came });
+      }
+    }
+    if (!quiet && waiting.current) {
+      say(waiting.current);
+      waiting.current = null;
+    }
+    const seated = new Set(house?.snapshot().tables.flatMap((t) => t.seats) ?? []);
+    const busy = new Set(groups.flatMap((g) => g.memberIds));
+    const bystander = (p: Guest): Bystander => ({
+      id: p.id,
+      x: p.x,
+      z: p.z,
+      free: !busy.has(p.id) && !p.dance && !seated.has(p.id),
+    });
+    const others = people.filter((p) => p.id !== self.id).map(bystander);
+    const me = {
+      id: self.id,
+      ...world.position,
+      free: Boolean(
+        circle && !circle.id && !circle.offer && !dancing.step && !houseOpen && !world.pathGoal,
+      ),
+    };
+    const partner = watch.crowd.look(now, circle, self.id, quiet);
+    if (partner) say({ message: 'It’s getting full here.', split: partner });
+    const next = watch.beside.look(now, me, others, quiet);
+    if (next) say({ message: 'You’re beside ' + name(next) + '.', beside: next });
+    if (!host) return;
+    const nudge = watch.nudge.look(now, me, others, {
+      canAsk: Boolean(question),
+      freeTables: house
+        ? (Object.keys(gameNames) as HouseTableId[]).filter(
+            (t) => !house.at(t)?.seats.some(Boolean),
+          )
+        : [],
+      quiet,
+    });
+    if (!nudge) return;
+    watch.nudge.rest(now);
+    say({
+      message:
+        nudge.kind === 'table'
+          ? nudge.near + ' friends are by the ' + gamePlaces[nudge.table] + '.'
+          : nudge.free + ' friends are free.',
+      nudge,
+    });
+  });
+  useEffect(() => {
+    const timer = window.setInterval(() => suggest(performance.now()), 1000);
+    const touched = () => questions.touch(performance.now());
+    touched();
+    window.addEventListener('pointerdown', touched);
+    window.addEventListener('keydown', touched);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('pointerdown', touched);
+      window.removeEventListener('keydown', touched);
+    };
+  }, [questions]);
   function playAt(table: HouseTableId) {
     const stop = stops.frat.find((s) => s.id === table)!;
     world.walkTo(stop.approach, reduced || list);
@@ -678,13 +1067,23 @@ export default function PartyFloor({
     notice?.dancer && dancing.available && !dancing.step
       ? people.find((p) => p.id === notice.dancer && p.dance)
       : undefined;
+  const round = !playing && !houseOpen && live && asked.round?.phase !== 'end' ? asked.round : null;
   const invited = notice?.who ? people.find((p) => p.id === notice.who) : undefined;
   const announcement =
     status === 'retrying'
       ? 'Connection lost. Rejoining…'
       : status === 'connecting'
         ? 'Joining the party…'
-        : notice?.dancer && !lead
+        : (notice?.dancer && !lead) ||
+            (notice?.accept && notice.accept !== circle?.offer?.id) ||
+            // One of you is in a circle by now, or the crowd has already thinned out.
+            (notice?.beside &&
+              groups.some((g) =>
+                g.memberIds.some((id) => id === self.id || id === notice.beside),
+              )) ||
+            (notice?.split && !circle?.memberIds.includes(notice.split)) ||
+            // The question has the floor. Only a person asking for you may speak over it.
+            (round && !(notice?.accept || notice?.waveBack || notice?.arrived))
           ? undefined
           : notice?.message;
   const nowPlaying =
@@ -718,7 +1117,52 @@ export default function PartyFloor({
     </button>
   ) : null;
   const other = spaces.filter((id) => id !== zone);
+  const mayAsk = Boolean(question) && (host || asked.guestsMayStart);
+  const pressSide = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== '1' && event.key !== '2') return;
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.repeat)
+      return;
+    if (event.target instanceof Element && event.target.closest('input, textarea, select')) return;
+    if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
+    event.preventDefault();
+    walkTo(event.key === '1' ? 0 : 1);
+  });
+  const walking = round?.phase === 'ask';
+  useEffect(() => {
+    if (!walking) return;
+    window.addEventListener('keydown', pressSide);
+    return () => window.removeEventListener('keydown', pressSide);
+  }, [walking]);
   const meetText = invited?.id === ownerId ? 'Walk to host' : 'Walk over';
+  const nameOf = (id: string) => people.find((p) => p.id === id)?.name;
+  /** The one thing a notice offers to do. Each needs your tap; nothing here acts by itself. */
+  function offerLabel(said: Notice) {
+    if (said.waveBack) return 'Wave back';
+    if (said.arrived) return 'Welcome them';
+    if (said.accept) return 'Join';
+    if (said.beside && nameOf(said.beside)) return 'Start a circle';
+    if (said.split && nameOf(said.split)) return 'Start a new circle with ' + nameOf(said.split);
+    if (said.swap) return 'Leave and join';
+    if (said.nudge?.kind === 'answer') return 'Start Walk your answer';
+    if (said.nudge) return said.nudge.table === 'pool' ? 'Rack a game' : 'Start a game';
+  }
+  async function takeOffer(said: Notice) {
+    setNotice(null);
+    if (said.waveBack) waveAt(said.waveBack, true);
+    else if (said.arrived) welcomeIn(said.arrived);
+    else if (said.accept) {
+      if (await change({ action: 'accept', offerId: said.accept }))
+        setNotice({ message: 'You join the circle.' });
+    } else if (said.beside) {
+      const name = nameOf(said.beside) ?? 'them';
+      if (await change({ action: 'invite', targetId: said.beside }))
+        setNotice({ message: 'You asked ' + name + ' to join you.' });
+    } else if (said.split) await splitWith(said.split);
+    else if (said.swap) await joinCircle(said.swap, true);
+    else if (said.nudge?.kind === 'answer') await runQuestion({ action: 'start' });
+    else if (said.nudge) playAt(said.nudge.table);
+  }
+  const offer = notice ? offerLabel(notice) : undefined;
   return (
     <div
       role={playing ? 'region' : 'main'}
@@ -755,7 +1199,7 @@ export default function PartyFloor({
               Back to floor
             </Button>
             {voiceAvailable && voiceState.status === 'live' && (
-              <strong>{circle?.id ? 'Circle voice' : 'Nearby voice'}</strong>
+              <strong>{scope ? 'Circle voice' : 'Nearby voice'}</strong>
             )}
           </div>
         ) : (
@@ -796,14 +1240,14 @@ export default function PartyFloor({
           {voiceAvailable && (
             <Suspense fallback={null}>
               <VoiceControls
-                key={circle?.id ?? 'floor'}
+                key={scope ?? 'floor'}
                 circleNames={circleNames}
                 status={voiceState.status}
                 error={voiceState.error}
                 peers={voiceState.peers}
                 playbackBlocked={voiceState.playbackBlocked}
                 join={async (headphones) => {
-                  await session.join(circle?.id ?? null, headphones);
+                  await session.join(scope, headphones);
                   if (session.voiceId) schedulePulse.current?.();
                 }}
                 leave={session.leave}
@@ -864,7 +1308,7 @@ export default function PartyFloor({
       </header>
       {!playing && (
         <>
-          <div className="house-body">
+          <div className="house-body" data-asking={round ? true : undefined}>
             <section className="house-scene" aria-label={place.name}>
               {list ? (
                 <div className="house-list">
@@ -898,6 +1342,50 @@ export default function PartyFloor({
                       onStop={setActivity}
                     />
                   )}
+                  {groups.length ? (
+                    <section aria-label="Circles">
+                      <h3>Circles</h3>
+                      <ul>
+                        {groups.map((group) => {
+                          const mine = group.memberIds.includes(self.id);
+                          return (
+                            <li key={group.hostId}>
+                              {group.open ? (
+                                <Users size={18} aria-hidden />
+                              ) : (
+                                <Lock size={18} aria-hidden />
+                              )}
+                              <div>
+                                <strong>
+                                  {named(
+                                    group.memberIds.map((id) =>
+                                      id === self.id
+                                        ? 'You'
+                                        : (people.find((p) => p.id === id)?.name ?? 'A guest'),
+                                    ),
+                                  )}
+                                </strong>
+                                <small>
+                                  {group.memberIds.length}
+                                  {group.open ? ' talking · Open to join' : ' talking · Private'}
+                                </small>
+                              </div>
+                              {mine || (group.open && group.memberIds.length < CIRCLE_MEMBERS) ? (
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  disabled={!live}
+                                  onClick={() => void joinCircle(group.hostId)}
+                                >
+                                  {mine ? 'Open' : 'Join'}
+                                </Button>
+                              ) : null}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </section>
+                  ) : null}
                   <ul>
                     {people.map((person) => (
                       <li key={person.id}>
@@ -940,6 +1428,16 @@ export default function PartyFloor({
                         {person.id !== self.id ? (
                           <div className="house-guest-actions">
                             {friend?.(person.id, person.name)}
+                            <button
+                              type="button"
+                              className="icon-button"
+                              aria-label={'Wave at ' + person.name}
+                              title={'Wave at ' + person.name}
+                              disabled={!live || pending}
+                              onClick={() => waveAt(person.id)}
+                            >
+                              <Hand size={18} />
+                            </button>
                             <Button variant="secondary" size="sm" onClick={() => walk(person.id)}>
                               Walk over
                             </Button>
@@ -969,8 +1467,13 @@ export default function PartyFloor({
                       else if (live && (tables.length || hangout))
                         setPicker(chooseTable(tables, slot));
                     }}
-                    onPerson={walk}
+                    onPerson={(id) => (notice?.greet ? waveAt(id) : walk(id))}
+                    circles={groups}
+                    talk={() => ({ circles: groups, round, side: mySide })}
+                    onCircle={(id) => void joinCircle(id)}
                     corner={corner}
+                    foot={foot}
+                    wide={Boolean(round)}
                     door={
                       linked
                         ? {
@@ -1003,70 +1506,116 @@ export default function PartyFloor({
                   {nowPlaying}
                 </div>
               ) : null}
-              <div className="house-announcement" role="status">
-                {/* A person's question comes before the tip about sound, which waits behind it. */}
-                {live && (!announcement || notice?.offerSound)
-                  ? asking?.(people.map((person) => person.id))
-                  : null}
-                {announcement ? (
-                  <div>
-                    <span>{announcement}</span>
-                    {lead && live ? (
-                      <Button size="sm" variant="secondary" onClick={() => joinDance(lead.id)}>
-                        Join dance
-                      </Button>
-                    ) : null}
-                    {notice?.offerSound && live ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => {
-                          setSounds(true);
-                          setNotice(null);
-                        }}
-                      >
-                        Turn on sound
-                      </Button>
-                    ) : null}
-                    {notice?.door && linked && spaces.includes(notice.door) && live ? (
-                      <Button size="sm" variant="secondary" onClick={() => onDoor!(notice.door!)}>
-                        Go in
-                      </Button>
-                    ) : null}
-                    {notice?.play && live ? (
-                      <Button size="sm" variant="secondary" onClick={() => playAt(notice.play!)}>
-                        Play
-                      </Button>
-                    ) : null}
-                    {notice?.team && team && live ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => {
-                          setNotice(null);
-                          // The cabinet shows the connection being made, or why it was not.
-                          setArcade(true);
-                          void team.enter(notice.team);
-                        }}
-                      >
-                        Join
-                      </Button>
-                    ) : null}
-                    {invited && live ? (
-                      <Button size="sm" variant="secondary" onClick={() => walk(invited.id)}>
-                        {meetText}
-                      </Button>
-                    ) : null}
-                    {notice && live ? (
-                      <button
-                        className="icon-button"
-                        aria-label="Dismiss"
-                        onClick={() => setNotice(null)}
-                      >
-                        <X size={16} />
-                      </button>
-                    ) : null}
-                  </div>
+              <div ref={foot} className="house-foot">
+                <div className="house-announcement" role="status">
+                  {/* A person's question comes before the tip about sound, which waits behind it. */}
+                  {live && (!announcement || notice?.offerSound)
+                    ? asking?.(people.map((person) => person.id))
+                    : null}
+                  {announcement ? (
+                    <div>
+                      <span>{announcement}</span>
+                      {lead && live ? (
+                        <Button size="sm" variant="secondary" onClick={() => joinDance(lead.id)}>
+                          Join dance
+                        </Button>
+                      ) : null}
+                      {notice?.offerSound && live ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setSounds(true);
+                            setNotice(null);
+                          }}
+                        >
+                          Turn on sound
+                        </Button>
+                      ) : null}
+                      {notice?.door && linked && spaces.includes(notice.door) && live ? (
+                        <Button size="sm" variant="secondary" onClick={() => onDoor!(notice.door!)}>
+                          Go in
+                        </Button>
+                      ) : null}
+                      {notice?.play && live ? (
+                        <Button size="sm" variant="secondary" onClick={() => playAt(notice.play!)}>
+                          Play
+                        </Button>
+                      ) : null}
+                      {notice?.team && team && live ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setNotice(null);
+                            // The cabinet shows the connection being made, or why it was not.
+                            setArcade(true);
+                            void team.enter(notice.team);
+                          }}
+                        >
+                          Join
+                        </Button>
+                      ) : null}
+                      {invited && live ? (
+                        <Button size="sm" variant="secondary" onClick={() => walk(invited.id)}>
+                          {meetText}
+                        </Button>
+                      ) : null}
+                      {notice && offer && live ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={pending}
+                          onClick={() => void takeOffer(notice)}
+                        >
+                          {offer}
+                        </Button>
+                      ) : null}
+                      {notice?.nudge && live ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="friend-later"
+                          onClick={() => {
+                            watch.nudge.rest(performance.now());
+                            setNotice(null);
+                          }}
+                        >
+                          Not now
+                        </Button>
+                      ) : notice && live ? (
+                        <button
+                          className="icon-button"
+                          aria-label="Dismiss"
+                          onClick={() => setNotice(null)}
+                        >
+                          <X size={16} />
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+                {round ? (
+                  <QuestionCard
+                    round={round}
+                    side={mySide}
+                    walk={walkTo}
+                    skip={
+                      round.canRun
+                        ? () =>
+                            void runQuestion({
+                              action: 'skip',
+                              roundId: round.id,
+                              index: round.index,
+                            })
+                        : undefined
+                    }
+                    stop={
+                      round.canRun
+                        ? () => void runQuestion({ action: 'stop', roundId: round.id })
+                        : undefined
+                    }
+                  />
                 ) : null}
               </div>
             </section>
@@ -1076,9 +1625,7 @@ export default function PartyFloor({
                 <p>
                   {place.sound} · {sound ? 'Sound on' : 'Sound off'}
                   {voiceState.status === 'live'
-                    ? ' · ' +
-                      voiceState.peers.length +
-                      (circle?.id ? ' in circle voice' : ' in earshot')
+                    ? ' · ' + voiceState.peers.length + (scope ? ' in circle voice' : ' in earshot')
                     : ''}
                 </p>
               </div>
@@ -1086,6 +1633,7 @@ export default function PartyFloor({
                 className="house-actions"
                 data-dance={dancing.available || undefined}
                 data-circle={circle ? true : undefined}
+                data-ask={mayAsk || undefined}
               >
                 {isVenue(zone) && (
                   <Button disabled={!live} onClick={() => setActivity('guide')}>
@@ -1131,7 +1679,13 @@ export default function PartyFloor({
                       disabled={!live}
                       onClick={() => showCircle(true)}
                     >
-                      {circle.id ? <Lock size={16} /> : <MessageCircle size={16} />}
+                      {scope ? (
+                        <Lock size={16} />
+                      ) : circle.id ? (
+                        <Users size={16} />
+                      ) : (
+                        <MessageCircle size={16} />
+                      )}
                       {invitation
                         ? 'Circle invite'
                         : unread
@@ -1170,19 +1724,41 @@ export default function PartyFloor({
                     {dancers ? ' · ' + dancers : ''}
                   </Button>
                 )}
-                <Button
-                  variant="secondary"
-                  disabled={!live}
-                  aria-pressed={!!held}
-                  onClick={() => {
-                    world.hold(held ? null : 'chai');
-                    schedulePulse.current?.();
-                    setHeld(held ? null : 'chai');
-                  }}
-                >
-                  <Coffee size={16} />
-                  {held ? 'Put down ' + held : 'Hold chai'}
-                </Button>
+                {mayAsk && (
+                  <Button
+                    variant="secondary"
+                    disabled={!live || Boolean(round)}
+                    onClick={() => void runQuestion({ action: 'start' })}
+                  >
+                    <ArrowLeftRight size={16} />
+                    Walk your answer
+                  </Button>
+                )}
+                {circle?.id ? (
+                  <Button
+                    variant="secondary"
+                    aria-description="Says goodbye, leaves your circle and walks you to a drink"
+                    disabled={!live || pending}
+                    onClick={() => void grabDrink()}
+                  >
+                    <Coffee size={16} />
+                    Grab a drink
+                  </Button>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    disabled={!live}
+                    aria-pressed={!!held}
+                    onClick={() => {
+                      world.hold(held ? null : 'chai');
+                      schedulePulse.current?.();
+                      setHeld(held ? null : 'chai');
+                    }}
+                  >
+                    <Coffee size={16} />
+                    {held ? 'Put down ' + held : 'Hold chai'}
+                  </Button>
+                )}
               </div>
               <div className="house-table">
                 <div>

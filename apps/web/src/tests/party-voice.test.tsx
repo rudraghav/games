@@ -26,6 +26,7 @@ const self = {
   held: null,
   cue: null,
   cue_id: null,
+  cue_for_you: false,
   name: 'Dev',
 };
 const guest = { ...self, id: other, x: 2, name: 'Mira' };
@@ -89,6 +90,15 @@ describe('party voice API boundary', () => {
         expect(isBackendRoute(path, verb)).toBe(verb === 'POST');
       expect(isBackendRoute(path + '/else', 'POST')).toBe(false);
     }
+  });
+  it('lets the browser ask for a question round and a keepsake, and nothing beside them', () => {
+    const path = 'v1/rooms/' + selfId + '/party/';
+    for (const verb of ['POST', 'GET', 'PUT', 'PATCH', 'DELETE']) {
+      expect(isBackendRoute(path + 'question', verb)).toBe(verb === 'POST');
+      expect(isBackendRoute(path + 'keepsake', verb)).toBe(verb === 'GET');
+    }
+    expect(isBackendRoute(path + 'question/answers', 'POST')).toBe(false);
+    expect(isBackendRoute(path + 'keepsake/' + other, 'GET')).toBe(false);
   });
   it('rejects a non-cloud grant without returning the credential in the error', () => {
     for (const url of [
@@ -303,6 +313,7 @@ describe('consent follows a single private circle roster', () => {
     hostId: selfId,
     memberIds: [selfId, other],
     pendingId: null,
+    open: false,
     offer: null,
     notes: [],
   };
@@ -330,6 +341,19 @@ describe('consent follows a single private circle roster', () => {
     expect(transport.setPeers).toHaveBeenLastCalledWith([]);
     expect(session.snapshot().status).toBe('live');
     session.leave();
+  });
+
+  it('keeps talking on the floor when you join an open circle, and stops when it closes', async () => {
+    const { session, pulse, transport, door } = await connected();
+    const open = { ...inCircle, circle: { ...circle, open: true } };
+    pulse(open);
+    expect(session.snapshot().status).toBe('live');
+    expect(transport.close).not.toHaveBeenCalled();
+    // Closing the door changes who can hear you, so your voice waits for you to ask again.
+    pulse(inCircle);
+    expect(transport.close).toHaveBeenCalledOnce();
+    expect(door.join).toHaveBeenCalledOnce();
+    expect(session.voiceId).toBeUndefined();
   });
 
   it('stops a floor mic when a circle opens and never rejoins without consent', async () => {

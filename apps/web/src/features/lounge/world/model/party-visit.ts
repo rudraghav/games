@@ -5,7 +5,8 @@ import { besideLandmark, layoutFor, nearLandmark, places } from './destinations'
 import { firePoint } from './fireside';
 import type { Point } from './layout';
 import { doorPoints } from './party-spaces';
-import { buildGrid, findPath, isFree } from './navigation';
+import { isVenue, stops } from './venues';
+import { buildGrid, canWalkTo, findPath, isFree } from './navigation';
 import { roundPosition } from './presence';
 
 export type Guest = Party['people'][number];
@@ -83,8 +84,35 @@ export function arrivalPoints(zone: Destination) {
   return points;
 }
 
-/** Start friends on different sides of the same object, or just inside the door they came
- * through. No other room data enters the world. */
+/**
+ * Where to go for a drink: the bar or the chai stall. A room without one has other places to
+ * stand about: its landmark, the music, the tables. Never back beside the people you just left.
+ */
+export function goForDrink(
+  zone: Destination,
+  world: LoungeWorld,
+  instant: boolean,
+  leaving: readonly Point[] = [],
+) {
+  const { jukebox, spots, bounds } = world.zone;
+  const bar = isVenue(zone) && stops[zone].find((s) => s.id === 'bar' || s.id === 'chai');
+  const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
+  const places = bar
+    ? [bar.approach]
+    : [
+        besideLandmark(world.position),
+        { x: bounds.maxX - 2.2, z: jukebox.z },
+        ...spots.map((s) => ({ x: s.x, z: s.z + (s.z < 0 ? 3 : -3) })),
+      ]
+        .filter((p) => canWalkTo(world.zone, p) && leaving.every((mate) => apart(mate, p) > 5))
+        .sort((a, b) => apart(a, world.position) - apart(b, world.position));
+  const [spot] = places;
+  if (spot) world.walkTo(spot, instant);
+  else goToObject(zone, world, instant);
+}
+
+/** Guests come in by the door (`byDoor`). A rehearsal's cast may already stand round the shared
+ * object. No other room data enters the world. */
 export function partyWorld(zone: Destination, self: Self, index: number, byDoor = false) {
   const world = new LoungeWorld(layoutFor(zone));
   world.setProfile(self);
@@ -116,6 +144,7 @@ export function words(cue: Cue, zone: Destination) {
 
 export function actionText(guest: Guest, zone: Destination) {
   if (!guest.cue) return '';
+  if (guest.cueForYou) return guest.name + ' waved at you';
   const action =
     guest.cue === 'landmark'
       ? places[zone].result

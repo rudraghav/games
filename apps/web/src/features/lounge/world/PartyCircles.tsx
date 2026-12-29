@@ -1,10 +1,11 @@
 'use client';
 
 import { useLayoutEffect, useRef, useState } from 'react';
-import { LockKeyhole, LogOut, MessageCircle, Send, UserPlus } from 'lucide-react';
+import { LockKeyhole, LogOut, MessageCircle, Send, UserPlus, Users } from 'lucide-react';
 import type { PartyCircle } from '@games/api-client';
 import { Avatar, Button, Modal } from '@games/ui';
 import type { CircleCommand } from './model/party-circles';
+import { CIRCLE_MEMBERS, voiceScope } from './model/party-groups';
 import type { Guest } from './model/party-visit';
 
 type Props = {
@@ -30,7 +31,12 @@ function Gathering({
     <ul className="circle-gathering" aria-label={host ? 'Circle members' : 'Starting a circle'}>
       {members.map((person) => (
         <li key={person.id}>
-          <Avatar name={person.name} seed={person.avatar} frame={person.frame} photo={person.photo} />
+          <Avatar
+            name={person.name}
+            seed={person.avatar}
+            frame={person.frame}
+            photo={person.photo}
+          />
           <strong dir="auto">{person.id === selfId ? 'You' : person.name}</strong>
           {person.id === host && <small>Host</small>}
         </li>
@@ -87,7 +93,8 @@ function Conversation({ circle, selfId, people, act, dismiss, voiceEnabled, voic
   const { id, hostId, memberIds, offer, pendingId } = circle;
   const byId = new Map(people.map((p) => [p.id, p]));
   const host = hostId === selfId;
-  const ids = offer?.memberIds ?? (id ? memberIds : [selfId]);
+  // An invitation can also reach you in a circle, from someone starting a smaller one.
+  const ids = id ? memberIds : (offer?.memberIds ?? [selfId]);
   const members = ids.flatMap((key) => byId.get(key) ?? []);
   const visible = members.length === ids.length;
   const guests = people.filter((p) => p.id !== selfId && !memberIds.includes(p.id));
@@ -130,13 +137,14 @@ function Conversation({ circle, selfId, people, act, dismiss, voiceEnabled, voic
     <div className="circle-content">
       <div className="circle-intro">
         <h3>
-          {offer ? (
+          {id ? (
+            <>
+              {circle.open ? <Users size={16} /> : <LockKeyhole size={16} />}{' '}
+              {memberIds.length === 1 ? 'Just you so far' : memberIds.length + ' talking'}
+            </>
+          ) : offer ? (
             <>
               <bdi>{byId.get(offer.hostId)?.name ?? 'Someone'}</bdi> invited you
-            </>
-          ) : id ? (
-            <>
-              <LockKeyhole size={16} /> {memberIds.length} of 4 here
             </>
           ) : (
             <>
@@ -153,18 +161,27 @@ function Conversation({ circle, selfId, people, act, dismiss, voiceEnabled, voic
             onClick={() => void run({ action: 'leave' })}
           >
             {!leaving && <LogOut size={16} />}
-            {leaving ? (host ? 'Ending…' : 'Leaving…') : host ? 'End circle' : 'Leave circle'}
+            {leaving ? 'Leaving…' : 'Leave circle'}
           </Button>
         )}
       </div>
       {visible ? (
-        <Gathering members={members} host={offer?.hostId ?? hostId} selfId={selfId} />
+        <Gathering members={members} host={hostId ?? offer?.hostId} selfId={selfId} />
       ) : (
         <p role="status">Checking who’s in the circle…</p>
       )}
       {offer ? (
         <>
-          <p>Join these guests for a private chat. Invitations last 30 seconds.</p>
+          <p>
+            {id ? (
+              <>
+                <bdi>{byId.get(offer.hostId)?.name ?? 'Someone'}</bdi> is starting a new circle and
+                asks you along. Accepting leaves this one.
+              </>
+            ) : (
+              'Join these guests for a chat. Invitations last 30 seconds.'
+            )}
+          </p>
           <div className="circle-decide">
             <Button
               pending={pending?.action === 'accept'}
@@ -184,8 +201,24 @@ function Conversation({ circle, selfId, people, act, dismiss, voiceEnabled, voic
           </div>
         </>
       ) : (
-        !id && <p>Invite up to three friends, one at a time. You’ll all stay on the party floor.</p>
+        !id && <p>Invite friends one at a time. You’ll all stay on the party floor.</p>
       )}
+      {chatting && host ? (
+        <label className="circle-open">
+          <input
+            type="checkbox"
+            checked={circle.open}
+            disabled={Boolean(pending)}
+            onChange={() => void run({ action: circle.open ? 'close' : 'open' })}
+          />
+          <span>
+            Open to the room
+            <small>Anyone can walk up and join, and people nearby can hear you.</small>
+          </span>
+        </label>
+      ) : chatting && circle.open ? (
+        <p className="muted">Open to the room. Anyone can walk up, and people nearby can hear.</p>
+      ) : null}
       {chatting && (
         <>
           <Notes notes={circle.notes} byId={byId} selfId={selfId} />
@@ -227,8 +260,11 @@ function Conversation({ circle, selfId, people, act, dismiss, voiceEnabled, voic
       )}
       {voiceEnabled && chatting && (
         <p className="muted">
-          {voiceLive ? 'Circle voice is on.' : 'Use Party voice on the floor to listen.'} Voice
-          stops when the group changes.
+          {!voiceLive
+            ? 'Use Party voice on the floor to listen.'
+            : voiceScope(circle)
+              ? 'Circle voice is on. It stops when the group changes.'
+              : 'Your voice carries to everyone nearby.'}
         </p>
       )}
       {pendingId ? (
@@ -251,7 +287,7 @@ function Conversation({ circle, selfId, people, act, dismiss, voiceEnabled, voic
         </div>
       ) : (
         !offer &&
-        (!id || (host && memberIds.length < 4 && visible)) && (
+        (!id || (host && memberIds.length < CIRCLE_MEMBERS && visible)) && (
           <div className="circle-picker">
             {chatting && (
               <Button

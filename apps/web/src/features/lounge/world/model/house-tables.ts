@@ -16,6 +16,13 @@ export const gameNames: Record<HouseTableId, string> = {
   pool: 'pool',
   darts: 'darts',
 };
+/** Where people are standing, rather than what they would play. */
+export const gamePlaces: Record<HouseTableId, string> = {
+  pong: 'beer pong table',
+  flip: 'flip cup table',
+  pool: 'pool table',
+  darts: 'dartboard',
+};
 type Person = { id: string; name: string };
 export interface HouseState {
   tables: HouseSeating[];

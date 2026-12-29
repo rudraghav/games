@@ -31,6 +31,14 @@ test('voice rehearsal gates playback, follows the guest, and releases on blur', 
   await page.goto('/voice-rehearsal.html?view=list');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const menu = button('Party voice');
+  // You come in by the door, out of earshot of everyone.
+  const over = (name: string) =>
+    page
+      .getByRole('listitem')
+      .filter({ hasText: name })
+      .getByRole('button', { name: 'Walk over' })
+      .click();
+  await over('Mira');
   await menu.click();
   await expect(button('Join voice')).toBeDisabled();
   const stereo = page.getByRole('checkbox', { name: 'Use stereo with headphones' });
@@ -44,11 +52,7 @@ test('voice rehearsal gates playback, follows the guest, and releases on blur', 
   await button('Mute Mira').click();
   await expect(button('Unmute Mira')).toBeVisible();
   await page.keyboard.press('Escape');
-  await page
-    .getByRole('listitem')
-    .filter({ hasText: 'Dev' })
-    .getByRole('button', { name: 'Walk over' })
-    .click();
+  await over('Dev');
   await menu.click();
   await expect(button('Mute Dev')).toBeVisible();
   await expect(button('Unmute Mira')).toHaveCount(0);
@@ -97,6 +101,11 @@ test('a camera is seen by you first, then by people in earshot, and always has a
   await page.goto('/voice-rehearsal.html?view=list');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const list = page.getByRole('main').getByRole('list');
+  await list
+    .getByRole('listitem')
+    .filter({ hasText: 'Mira' })
+    .getByRole('button', { name: 'Walk over' })
+    .click();
   await button('Party voice').click();
   await page.getByRole('checkbox', { name: 'I’m 18 or older' }).check();
   await button('Join voice').click();

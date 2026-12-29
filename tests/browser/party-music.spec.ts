@@ -40,13 +40,19 @@ test('one guest puts a record on and everyone at the party gets it', async ({
     const { id, code }: RoomView = await created.json();
     await requestAs(host, `rooms/${id}/party`, 'PUT', { zone: 'garden', locked: false });
     await requestAs(guest, 'rooms/join', 'POST', { invite: code, name: 'Ravi', avatar: 1 });
-    await Promise.all([host, guest].map((page) => page.goto(`/party/${id}?view=list`)));
+    const party = `/party/${id}?view=list`;
 
     // The party opens with music chosen, and asks before making a sound.
+    await host.goto(party);
     await expect(host.getByText('Night Bus Home is playing.')).toBeVisible();
     await expect(button(host, 'Music, Night Bus Home playing, muted')).toBeVisible();
     await host.getByRole('status').getByRole('button', { name: 'Turn on sound' }).click();
     await expect(button(host, 'Music, Night Bus Home playing')).toBeVisible();
+    // With someone here already, saying hello comes first and the music waits its turn.
+    await guest.goto(party);
+    await expect(guest.getByText('Wave to say hello.')).toBeVisible();
+    await guest.getByRole('status').getByRole('button', { name: 'Dismiss' }).click();
+    await expect(guest.getByText('Night Bus Home is playing.')).toBeVisible();
     await expect(button(guest, 'Music, Night Bus Home playing, muted')).toBeVisible();
 
     await button(guest, /^Music,/).click();

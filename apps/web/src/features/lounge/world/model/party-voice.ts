@@ -2,6 +2,7 @@ import type { Party, PartyVoiceGrant } from '@games/api-client';
 import type { LoungeWorld } from '../lounge-world';
 import { nearbyMix } from './destination-audio';
 import { wallBetween } from './hearing';
+import { voiceScope } from './party-groups';
 import type { Faces, VoiceTransport } from './party-voice-transport';
 
 export type VoiceDoor = {
@@ -173,7 +174,7 @@ export class PartyVoiceSession {
   accept(party: Party, requestedId: string | null | undefined, started: number) {
     const session = this.active;
     if (!session) return;
-    if ((party.circle?.id ?? null) !== session.circleId) {
+    if (voiceScope(party.circle) !== session.circleId) {
       this.end('Your conversation changed. Join voice again to choose who can hear you.');
       return;
     }

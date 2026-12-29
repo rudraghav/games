@@ -837,6 +837,8 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
         setSelection({ kind: 'guestbook' });
         return;
       }
+      // Conversation circles belong to private parties.
+      if (pick.kind === 'circle') return;
       setSelection(pick.kind === 'portal' ? { kind: 'portal' } : { kind: 'person', id: pick.id });
     },
     [world, reducedMotion, openLandmark],

@@ -269,3 +269,34 @@ export function randomFreePoint(grid: NavGrid, random: () => number): Point {
   }
   return grid.zone.spawn;
 }
+
+const floors = new WeakMap<Zone, (point: Point) => boolean>();
+
+/**
+ * Whether someone can walk to this point from the door. A small gap closed in by furniture is
+ * free, but nobody can reach it. The floor is flooded once per zone.
+ */
+export function canWalkTo(zone: Zone, point: Point) {
+  let known = floors.get(zone);
+  if (!known) {
+    const grid = buildGrid(zone);
+    const reached = new Uint8Array(grid.free.length);
+    const queue = [nearestFree(grid, cellOf(grid, zone.spawn))];
+    while (queue.length) {
+      const index = queue.pop()!;
+      if (index < 0 || reached[index]) continue;
+      reached[index] = 1;
+      const column = index % grid.columns;
+      const row = Math.floor(index / grid.columns);
+      for (const [dc, dr] of neighbours) {
+        const c = column + dc;
+        const r = row + dr;
+        if (c < 0 || r < 0 || c >= grid.columns || r >= grid.rows || (dc && dr)) continue;
+        if (grid.free[r * grid.columns + c]) queue.push(r * grid.columns + c);
+      }
+    }
+    known = (at) => Boolean(reached[nearestFree(grid, cellOf(grid, at))]);
+    floors.set(zone, known);
+  }
+  return isFree(zone, point) && known(point);
+}

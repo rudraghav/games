@@ -119,6 +119,8 @@ test('friends can gather, visit the game and return through a locked door', asyn
     await walk.click();
     await expect(status).toContainText('Beside Mira');
     await expect(walk).toHaveCount(0);
+    // Everyone comes in by the door, so the pond is a walk away.
+    await host.getByRole('button', { name: 'Go to the pond', exact: true }).click();
     const feed = host.getByRole('button', { name: 'Feed the koi', exact: true });
     const fed = host.waitForResponse(
       (response) =>
@@ -194,12 +196,14 @@ test('the same guests can return mid-match after an invite is replaced, until re
     expect(Object.keys(inParty).sort()).toEqual([
       'beat_ms',
       'circle',
+      'circles',
       'deck',
       'elsewhere',
       'house',
       'house_table',
       'owner_id',
       'people',
+      'question',
       'revision',
       'runs',
       'runs_available',
@@ -221,6 +225,7 @@ test('the same guests can return mid-match after an invite is replaced, until re
       'held',
       'cue',
       'cue_id',
+      'cue_for_you',
       'dance',
     ]);
     expect(
@@ -296,7 +301,50 @@ test('only the accepted guest sees the conversation, even with others nearby', a
     const other = await requestAs(visitor, path + '/pulse', 'POST', pulse);
     expect(other.status()).toBe(200);
     expect((await other.json()).circle.notes).toEqual([]);
-    await host.getByRole('button', { name: 'End circle' }).click();
+    await host.getByRole('button', { name: 'Leave circle' }).click();
     await expect(notes).toHaveCount(0);
+  });
+});
+
+test('friends meet at the door, walk their answers and take a picture home', async ({
+  browser,
+}) => {
+  await friends(browser, async (host, guest, _visitor, room) => {
+    const path = 'rooms/' + room.id + '/party';
+    expect((await requestAs(host, path, 'PUT', { zone: 'garden', locked: false })).status()).toBe(
+      200,
+    );
+    const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+    await host.goto('/party/' + room.id + '?view=list');
+    await expect(button(host, 'Walk your answer')).toBeEnabled();
+    expect(await join(guest, room, 'Ravi')).toBe(200);
+    await guest.goto('/party/' + room.id + '?view=list');
+    await button(host, 'Welcome them').click();
+    await button(guest, 'Wave back').click();
+    await expect(host.locator('.house-announcement')).toContainText('Ravi waves back');
+    // The host asks. A guest may not, until the host says so.
+    await expect(button(guest, 'Walk your answer')).toHaveCount(0);
+    await button(host, 'Walk your answer').click();
+    const card = (page: Page) => page.getByRole('region', { name: 'Walk your answer' });
+    await expect(card(guest)).toContainText('Question 1 of 6');
+    const question = await card(guest).locator('h2').textContent();
+    await expect(card(host).locator('h2')).toHaveText(question!);
+    for (const page of [host, guest]) await page.keyboard.press('2');
+    for (const page of [host, guest])
+      await expect(card(page).locator('.party-question-sides strong')).toHaveText(['0', '2'], {
+        timeout: 20000,
+      });
+    await button(host, 'Stop the questions').click();
+    await expect(card(guest)).toHaveCount(0);
+
+    await button(host, 'Party controls').click();
+    await button(host, 'End party').click();
+    await host.getByRole('button', { name: 'End party', exact: true }).last().click();
+    for (const page of [host, guest]) {
+      const save = page.getByRole('link', { name: 'Save picture' });
+      await expect(save).toBeVisible({ timeout: 20000 });
+      await expect(save).toHaveAttribute('download', /^garden-party-\d{4}-\d\d-\d\d\.png$/);
+      await expect(page.getByRole('img', { name: /^Moonlit garden/ })).toBeVisible();
+    }
   });
 });

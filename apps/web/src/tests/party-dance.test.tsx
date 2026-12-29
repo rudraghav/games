@@ -19,6 +19,7 @@ const me = {
   held: null,
   cue: null,
   cue_id: null,
+  cue_for_you: false,
 };
 const other = { ...me, id: 'e791f921-b979-4abc-ad30-16c4528d6347', name: 'Dev', x: 1.5 };
 const room: View = {

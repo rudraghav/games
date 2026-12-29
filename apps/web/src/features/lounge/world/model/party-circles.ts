@@ -1,4 +1,5 @@
 import type { CircleCommand, PartyCircle } from '@games/api-client';
+import { voiceScope } from './party-groups';
 
 export type { CircleCommand };
 export type CircleDoor = (
@@ -17,6 +18,23 @@ function includesViewer(circle: PartyCircle, self: string) {
     !circle.offer?.memberIds.includes(self) &&
     (!circle.pendingId || self === circle.hostId)
   );
+}
+
+/** Whether this is about to change who can hear you. Then voice stops before anyone new listens. */
+function changesAudience(command: CircleCommand, present: PartyCircle) {
+  switch (command.action) {
+    case 'leave':
+      return Boolean(voiceScope(present));
+    case 'invite':
+      return !present.id;
+    case 'accept':
+    case 'split':
+    case 'open':
+    case 'close':
+      return true;
+    default:
+      return false;
+  }
 }
 
 /** The panel has no durable query cache. Only a snapshot from this visit
@@ -52,7 +70,8 @@ export class CircleSession {
   private display(circle: PartyCircle, sent: number) {
     const old = this.current.circle;
     const same = old?.id === circle.id;
-    if (old && !same) this.stopVoice();
+    // Voice belongs to an audience. Between open circles and the floor it stays the same one.
+    if (old && voiceScope(old) !== voiceScope(circle)) this.stopVoice();
     const note = circle.notes.at(-1);
     const unread = Boolean(
       note &&
@@ -83,12 +102,7 @@ export class CircleSession {
       performance.now() >= this.deadline
     )
       throw stale();
-    if (
-      command.action === 'accept' ||
-      command.action === 'leave' ||
-      (command.action === 'invite' && !present.id)
-    )
-      this.stopVoice();
+    if (changesAudience(command, present)) this.stopVoice();
     // A late response from a different request must never put the old
     // thread back on screen, even if it began during the mutation.
     const controller = new AbortController();
@@ -123,7 +137,7 @@ export class CircleSession {
     this.active = undefined;
     this.revision++;
     if (this.current !== empty) {
-      if (this.current.circle?.id) this.stopVoice();
+      if (voiceScope(this.current.circle)) this.stopVoice();
       this.publish(empty);
     }
   };

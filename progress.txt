@@ -1,3 +1,29 @@
+## 29 December 2026 · A party that works like a room full of people (branch claude/last-train)
+
+Start from 0fd292a. The owner asked for lounges that feel like a real house party: people chill, talk, play in groups, and the space is how they find each other. Outcome: seven additions, built by a helper on this task and reviewed line by line here. Nothing is pushed, merged, migrated or released.
+
+- Circles are rings on the floor for two to eight people, open or private, with a count and a pulse for whoever is talking. Tap an open ring to join. Two people who stop side by side are offered one.
+- Grab a drink waves, leaves and walks you off; the longest-standing member hosts next. After 40 seconds at five or more, the newest member is offered a circle of their own, once.
+- Guests come in by the door. The host can welcome them; a wave aimed at you can be waved back.
+- Walk your answer: 48 questions, six a round, 12 seconds to walk to a side and 6 to look round. The server keeps the time. At the end each person privately hears who agreed with them most.
+- One quiet suggestion for the host when three or more people stand idle, at most every ten minutes. A picture of the evening to keep, made on the device and never uploaded.
+- Migration a4c81f0e6d27 (after 7b3e9d15c0a4) adds rooms.party_question, room_members.party_answers, party_presence.cue_to and party_presence.voice_circle.
+
+The review found six faults. All are fixed, each with a test that fails without the fix:
+1. One phone locking for ten seconds, or one guest going home, ended the circle for everybody. The others now go on in a circle of the same kind; a private one gets a new line, so the one who went cannot listen.
+2. Blocking someone outside your open circle left your floor voice connected. It is cut at once again.
+3. Someone just banned could still be named as another guest's best match for a few seconds.
+4. In a circle of five beside a wall faces covered each other (122 of 1,603 spots tried, now under 5 in 100 even for eight people), and names were hidden (about 1.6 per circle, now under 0.4).
+5. With eight people somebody was left out of the drawn ring in 1,591 of 1,603 spots. Now none.
+6. On a phone the far side of a circle was off the screen. The camera now takes in the whole circle.
+
+Two tests corrected: test_progress_rooms listed the member fields without photo, which was added on purpose in an earlier step and failed before this work too; party-music opened two guests at once and depended on who arrived first.
+
+- Checks on this tree: 2,433 frontend tests; types, lint, boundaries, contracts, page-size limits; server groups backend 9,632, multiplayer 578, migrations 17 passed and 1 skipped; party-rls; tooling; a production build; 50 of 50 party browser tests at desktop and phone sizes. Six guests in separate browsers formed a circle of five in the Frat House, one page was closed, and the other four stayed together with no page errors.
+- Decision kept: when a private circle changes, even by one person leaving, everyone still chooses voice again. An open circle interrupts nobody.
+- Not checked: real voice or camera between people, a physical phone, Safari, Firefox and Edge, more than six people at once, and whether it is fun; no group has used it.
+- Cleanup: stopped the preview and the throwaway database, removed their data, the browser output and the backend/.venv link. Kept the review pictures in the session scratch folder until the owner has answered.
+
 ## 29 December 2026 · Last Local: two sample maps in the original look (branch claude/last-train)
 
 Start from cc09b18. The owner rejected a cartoon version of Last Local built earlier the same day and asked for improvements to the look Codex handed over, in both 2D and 3D. Outcome: one 2D and one 3D map improved in that look, shown to the owner before any other map changes. Acceptance: same enemy, player, gun and landmark art as 9dc43de; Open Field solo becomes an endless score run (keep moving, auto fire, collect guns, top score); Night Bazaar plays differently in 3D from 2D; the other maps, challenges, co-op, bot practice and replays keep their rules; all checks pass.

@@ -452,6 +452,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rooms/{room_id}/party/question": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Party Question */
+        post: operations["party_question_v1_rooms__room_id__party_question_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rooms/{room_id}/party/keepsake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Party Keepsake */
+        get: operations["party_keepsake_v1_rooms__room_id__party_keepsake_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rooms/{room_id}/party/circle": {
         parameters: {
             query?: never;
@@ -2657,6 +2691,36 @@ export interface components {
             card_back?: string | null;
         };
         /**
+         * PartyAgreement
+         * @description One other guest who stood where you stood. Sent only to the two of you.
+         */
+        PartyAgreement: {
+            /** User Id */
+            user_id: string;
+            /** Agreed */
+            agreed: number;
+            /** Of */
+            of: number;
+        };
+        /**
+         * PartyAnswer
+         * @description The half of the floor this guest stands on, or walks to, for one question of one round.
+         */
+        PartyAnswer: {
+            /**
+             * Round Id
+             * Format: uuid
+             */
+            round_id: string;
+            /** Index */
+            index: number;
+            /**
+             * Side
+             * @enum {integer}
+             */
+            side: 0 | 1;
+        };
+        /**
          * PartyArrival
          * @description Where a guest comes out after walking through a door.
          */
@@ -2682,7 +2746,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "invite" | "accept" | "decline" | "cancel" | "leave" | "send";
+            action: "invite" | "accept" | "decline" | "cancel" | "leave" | "send" | "join" | "split" | "open" | "close";
             /** Circle Id */
             circle_id?: string | null;
             /** Target Id */
@@ -2691,6 +2755,18 @@ export interface components {
             offer_id?: string | null;
             /** Text */
             text?: string | null;
+        };
+        /**
+         * PartyCircleGroup
+         * @description A conversation as anyone across the room sees it. Never its identity, notes or invitations.
+         */
+        PartyCircleGroup: {
+            /** Host Id */
+            host_id: string;
+            /** Member Ids */
+            member_ids: string[];
+            /** Open */
+            open: boolean;
         };
         /** PartyCircleNote */
         PartyCircleNote: {
@@ -2718,6 +2794,11 @@ export interface components {
             host_id?: string | null;
             /** Member Ids */
             member_ids?: string[];
+            /**
+             * Open
+             * @default false
+             */
+            open: boolean;
             /** Pending Id */
             pending_id?: string | null;
             offer?: components["schemas"]["PartyCircleOffer"] | null;
@@ -2816,6 +2897,29 @@ export interface components {
             cue: ("wave" | "cheer" | "landmark" | "gather") | null;
             /** Cue Id */
             cue_id: string | null;
+            /**
+             * Cue For You
+             * @default false
+             */
+            cue_for_you: boolean;
+        };
+        /**
+         * PartyKeepsake
+         * @description What one guest takes home. Counts and one name, all of it something they already saw.
+         */
+        PartyKeepsake: {
+            /**
+             * Zone
+             * @enum {string}
+             */
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
+            /** Arrived At */
+            arrived_at: number;
+            /** Came */
+            came: number;
+            /** Won */
+            won: number;
+            match: components["schemas"]["PartyAgreement"] | null;
         };
         /** PartyPulse */
         PartyPulse: {
@@ -2836,10 +2940,77 @@ export interface components {
             dance?: ("sway" | "bounce" | "spin") | null;
             /** Cue */
             cue?: ("wave" | "cheer" | "landmark" | "gather") | null;
+            /** Cue To */
+            cue_to?: string | null;
+            answer?: components["schemas"]["PartyAnswer"] | null;
             /** Voice Id */
             voice_id?: string | null;
             /** Table */
             table?: ("pong" | "flip" | "pool" | "darts") | null;
+        };
+        /**
+         * PartyQuestionAction
+         * @description Run the icebreaker: start a round, move it on, end it, or say who may start one.
+         */
+        PartyQuestionAction: {
+            /**
+             * Zone
+             * @enum {string}
+             */
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "start" | "skip" | "stop" | "allow" | "disallow";
+            /** Round Id */
+            round_id?: string | null;
+            /** Index */
+            index?: number | null;
+        };
+        /**
+         * PartyQuestionView
+         * @description What the whole floor is answering. The server's clock decides when each part ends.
+         */
+        PartyQuestionView: {
+            /**
+             * Guests May Start
+             * @default false
+             */
+            guests_may_start: boolean;
+            /** Round Id */
+            round_id?: string | null;
+            /** Phase */
+            phase?: ("ask" | "result" | "end") | null;
+            /**
+             * Index
+             * @default 0
+             */
+            index: number;
+            /**
+             * Total
+             * @default 6
+             */
+            total: number;
+            /** Text */
+            text?: string | null;
+            /** Options */
+            options?: string[];
+            /**
+             * Ends In Ms
+             * @default 0
+             */
+            ends_in_ms: number;
+            /**
+             * Can Run
+             * @default false
+             */
+            can_run: boolean;
+            /** Side */
+            side?: (0 | 1) | null;
+            /** Sides */
+            sides?: string[][];
+            match?: components["schemas"]["PartyAgreement"] | null;
         };
         /**
          * PartyRecordChoice
@@ -2977,6 +3148,9 @@ export interface components {
             /** Tables Omitted */
             tables_omitted?: boolean;
             circle?: components["schemas"]["PartyCircleView"] | null;
+            /** Circles */
+            circles?: components["schemas"]["PartyCircleGroup"][];
+            question?: components["schemas"]["PartyQuestionView"] | null;
             /** Beat Ms */
             beat_ms?: number | null;
             deck?: components["schemas"]["PartyDeck"] | null;
@@ -5040,6 +5214,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartyDeck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    party_question_v1_rooms__room_id__party_question_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartyQuestionAction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyQuestionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    party_keepsake_v1_rooms__room_id__party_keepsake_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyKeepsake"];
                 };
             };
             /** @description Validation Error */

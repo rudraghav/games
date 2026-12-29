@@ -1,12 +1,12 @@
 'use client';
 
 import type { PartyProps } from './PartyEntry';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, ImagePlus, Lock, Unlock, Share2, QrCode } from 'lucide-react';
-import { ApiError, type Room } from '@games/api-client';
+import { ApiError, type PartyKeepsake, type Room } from '@games/api-client';
 import { gameById } from '@games/api-client/catalog';
 import { Button, Modal } from '@games/ui';
 import { api, supabase } from '@/lib/session';
@@ -14,6 +14,16 @@ import { floorRoomSource, listenForPartyChanges } from './party-updates';
 import { voiceSdkConfigured } from './model/livekit-loader';
 import { tableSignal } from './model/party-visit';
 import { DOORS, theSpace } from './model/party-spaces';
+import {
+  LOOK_EVERY_MS,
+  STAYED_S,
+  lookDue,
+  theNight,
+  worthKeeping,
+  type Look,
+  type Seen,
+} from './model/party-keepsake';
+import type { Kept } from './PartyKeepsake';
 import { roomPath } from '@/shared/game-paths';
 import { useLoungeZones } from '@/shared/lounge-access';
 import { destinations, partyPlaces, type Destination } from '@/shared/lounge-path';
@@ -35,6 +45,15 @@ const Floor = dynamic(() => import('./PartyFloor'), {
     <p className="center-state" role="status">
       Setting out the cushions…
     </p>
+  ),
+});
+
+const Keepsake = dynamic(() => import('./PartyKeepsake').then((m) => m.PartyKeepsake), {
+  ssr: false,
+  loading: () => (
+    <main className="center-state" role="status">
+      Making your picture…
+    </main>
   ),
 });
 
@@ -84,8 +103,19 @@ function Controls({
   setStay,
   playHere,
   invitationChanged,
+  guestsMayStart,
+  letGuestsStart,
+  lastLook,
+  takeHome,
 }: {
   invitationChanged: boolean;
+  /** Whether anyone may start Walk your answer, or only the host. */
+  guestsMayStart: boolean;
+  letGuestsStart: (allowed: boolean) => Promise<void>;
+  /** Read the keepsake while the party still answers. */
+  lastLook: () => Promise<boolean>;
+  /** Show the keepsake. False when there is nothing worth keeping. */
+  takeHome: (ended: boolean) => boolean;
   stay: boolean;
   setStay?: (value: boolean) => void;
   playHere: (id: string) => void;
@@ -143,6 +173,7 @@ function Controls({
     setLink('');
     showQr(false);
     try {
+      if (action === 'end') await lastLook();
       const next =
         action === 'rotate'
           ? await api.rotateInvite(room.id)
@@ -160,8 +191,10 @@ function Controls({
                     }
                   : undefined,
             );
+      const kept = action === 'end' && takeHome(true);
       setConfirm(null);
       apply(next);
+      if (kept) return;
       if (action === 'end' && room.partyHangout) {
         window.location.replace('/');
         return;
@@ -546,6 +579,29 @@ function Controls({
                 </details>
                 <details className="party-guestbook">
                   <summary>Guest settings</summary>
+                  <div className="party-stay">
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={guestsMayStart}
+                        disabled={pending}
+                        onChange={async (event) => {
+                          setPending(true);
+                          setMessage('');
+                          try {
+                            await letGuestsStart(event.target.checked);
+                          } catch (e) {
+                            setMessage(
+                              e instanceof Error ? e.message : 'Could not change that. Try again.',
+                            );
+                          } finally {
+                            setPending(false);
+                          }
+                        }}
+                      />
+                      Guests can start Walk your answer
+                    </label>
+                  </div>
                   <PartyAdmission value={policy} onChange={setPolicy} disabled={pending} />
                   {policy.partyAccess !== access && (
                     <p className="small muted">
@@ -585,8 +641,9 @@ function Controls({
                     onClick={async () => {
                       setPending(true);
                       try {
+                        await lastLook();
                         await api.leave(room.id);
-                        window.location.replace('/');
+                        if (!takeHome(false)) window.location.replace('/');
                       } catch (e) {
                         setMessage(e instanceof Error ? e.message : 'Could not leave this party.');
                         setPending(false);
@@ -653,6 +710,11 @@ export function PrivateParty({ id, renderGame }: PartyProps) {
   const [invitationChanged, setInvitationChanged] = useState(false);
   const [failure, setFailure] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const [guestsMayStart, setGuestsMayStart] = useState(false);
+  /** The evening, ready before it ends: once the host ends a party it answers nobody. */
+  const seen = useRef<Seen | null>(null);
+  const keepsake = useRef<PartyKeepsake | null>(null);
+  const [kept, setKept] = useState<Kept | null>(null);
   const key = keys.room(id);
   const me = useQuery({
     queryKey: keys.me,
@@ -680,7 +742,7 @@ export function PrivateParty({ id, renderGame }: PartyProps) {
   const destination = data?.partyZone;
   const onRevision = useRoomChanges(
     id,
-    fresh && !me.isError && !room.isError && !failure && data?.id === id
+    fresh && !me.isError && !room.isError && !failure && !kept && data?.id === id
       ? floorRoomSource(data, viewer, playing)
       : null,
   );
@@ -691,6 +753,59 @@ export function PrivateParty({ id, renderGame }: PartyProps) {
         : () => {},
     [id, destination, viewer],
   );
+  const lastLook = useCallback(async () => {
+    try {
+      keepsake.current = await api.partyKeepsake(id);
+      return true;
+    } catch {
+      // The look before this one still stands.
+      return false;
+    }
+  }, [id]);
+  useEffect(() => {
+    if (!viewer || !destination) return;
+    let last: Look | null = null;
+    const timer = window.setInterval(async () => {
+      if (document.hidden) return;
+      const due = lookDue(last, seen.current, performance.now());
+      if (due && (await lastLook())) last = due;
+    }, LOOK_EVERY_MS);
+    return () => window.clearInterval(timer);
+  }, [viewer, destination, lastLook]);
+  function takeHome(ended: boolean) {
+    const night = keepsake.current;
+    if (!profile || !night || !worthKeeping(night)) return false;
+    const clock = Date.now();
+    if (!ended && clock / 1000 - night.arrivedAt < STAYED_S) return false;
+    setControls(false);
+    setKept({
+      night: theNight(night, profile, seen.current, performance.now(), clock),
+      at: clock,
+      ended,
+      next:
+        ended && data && !data.partyHangout
+          ? { href: roomPath(data), label: 'Go to game' }
+          : undefined,
+    });
+    return true;
+  }
+  // The room stopped answering. Only the end of the party leaves you something to keep.
+  const lost =
+    !kept &&
+    (room.isError ||
+      Boolean(failure) ||
+      Boolean(fresh && data && (data.status === 'closed' || !data.partyZone)));
+  const findOut = useEffectEvent(async () => {
+    if (!seen.current || !keepsake.current) return;
+    try {
+      await api.partyKeepsake(id);
+    } catch (problem) {
+      if (problem instanceof ApiError && problem.status === 410) takeHome(true);
+    }
+  });
+  useEffect(() => {
+    if (lost) void findOut();
+  }, [lost]);
   const retry = () => {
     setPlaying(undefined);
     setFailure('');
@@ -698,6 +813,7 @@ export function PrivateParty({ id, renderGame }: PartyProps) {
     void me.refetch();
     void room.refetch();
   };
+  if (kept) return <Keepsake kept={kept} />;
   if (me.isError || room.isError)
     return <State message="This party isn’t available to you." again={retry} />;
   if (!fresh)
@@ -851,6 +967,7 @@ export function PrivateParty({ id, renderGame }: PartyProps) {
               }
             : undefined
         }
+        question={(command) => api.partyQuestion(id, zone, command)}
         listenForChange={listen}
         pulse={async (body, signal) => {
           // Say which room you are in once per visit. The newest tab wins.
@@ -858,7 +975,10 @@ export function PrivateParty({ id, renderGame }: PartyProps) {
             await api.enterPartySpace(id, zone, body, signal);
             entered.current = visitKey;
           }
-          return api.pulseParty(id, body, signal);
+          const party = await api.pulseParty(id, body, signal);
+          seen.current = { party, at: performance.now() };
+          setGuestsMayStart(party.question?.guestsMayStart ?? false);
+          return party;
         }}
         onFailure={handleFailure}
         onControls={() => {
@@ -883,6 +1003,15 @@ export function PrivateParty({ id, renderGame }: PartyProps) {
           setStay={renderGame && !playing ? setStay : undefined}
           playHere={playHere}
           invitationChanged={invitationChanged}
+          guestsMayStart={guestsMayStart}
+          letGuestsStart={async (allowed) => {
+            const next = await api.partyQuestion(id, main, {
+              action: allowed ? 'allow' : 'disallow',
+            });
+            setGuestsMayStart(next.guestsMayStart);
+          }}
+          lastLook={lastLook}
+          takeHome={takeHome}
         />
       ) : null}
     </>

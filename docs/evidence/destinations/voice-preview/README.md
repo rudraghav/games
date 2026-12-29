@@ -5,8 +5,8 @@ The file contains the map, fonts, audio and both simulated guests. No account,
 network, recording or device microphone is involved. Use the list if a 3D map
 is unavailable. The **Guide** button resets the room or switches spaces.
 
-1. Open **Party voice** with the headphones button. Join to hear Mira’s
-   rising chimes. The separate speaker button controls room ambience.
+1. You come in by the door. Walk over to Mira, open **Party voice** with the
+   headphones button and join to hear her rising chimes. The separate speaker button controls room ambience.
 2. Close the panel. Tap Dev on the map or choose **Walk over** beside his
    name in the list. Listen as the high chimes give way to lower notes.
 3. Choose **Gather everyone**. Open **Party voice** again and mute one

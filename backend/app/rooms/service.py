@@ -4,6 +4,7 @@ import base64
 import hashlib
 import json
 import logging
+import random
 import re
 import secrets
 import time
@@ -67,6 +68,7 @@ from app.rooms.adult_content import REFUSED, adult_room, held_back
 from app.rooms.bots import BOT_DELAY_SECONDS, BOT_NAMES, bot_delay, joins_batch, next_bot_view
 from app.rooms.circles import CircleFloor
 from app.rooms.house_tables import HouseTables
+from app.rooms.party_questions import QUESTIONS, AnswerFloor, agreement
 from app.rooms.party_runs import SEEN_SECONDS, pass_of, seats_for
 from app.rooms.party_types import (
     APPROVED,
@@ -115,6 +117,7 @@ from app.rooms.schemas import (
     MeView,
     Move,
     OwnProfileView,
+    PartyAnswer,
     PartyArrival,
     PartyCircleAction,
     PartyCircleView,
@@ -124,7 +127,10 @@ from app.rooms.schemas import (
     PartyFriends,
     PartyFriendsView,
     PartyGuest,
+    PartyKeepsake,
     PartyPulse,
+    PartyQuestionAction,
+    PartyQuestionView,
     PartyRecordChoice,
     PartyRun,
     PartyRunAction,
@@ -976,7 +982,7 @@ class RoomService:
 
     def _locked_circles(
         self, actor: Identity, room_id: str, zone: PartyZone,
-    ) -> tuple[Room, CircleFloor, dict[str, str | None]]:
+    ) -> tuple[Room, CircleFloor]:
         # Lock membership before the same sorted user locks taken by moderation.
         # Keep the full party here. Filtering other circles by the actor's blocks
         # would let a bystander dismantle an unrelated group during repair.
@@ -986,8 +992,7 @@ class RoomService:
         self._party_access(actor, room, zone, now)
         rows = self.repo.party_people(room.id, now - PARTY_VISIBLE)
         excluded = self.repo.party_exclusions(room, zone, room.owner_id, now)
-        floor = self._circle_floor(room, rows, excluded, now)
-        return room, floor, {uid: entry.circle_id for uid, entry in floor.entries.items()}
+        return room, self._circle_floor(room, rows, excluded, now)
 
     @staticmethod
     def _standing_in(room: Room, entry: PartyPresence) -> PartyZone:
@@ -996,22 +1001,25 @@ class RoomService:
 
     @classmethod
     def _reset_circle_voice(
-        cls, room: Room, floor: CircleFloor, old: dict[str, str | None], changed: set[str],
-        revoked: list[VoiceRemoval],
+        cls, room: Room, floor: CircleFloor, changed: set[str], revoked: list[VoiceRemoval],
     ) -> None:
+        """End each voice whose audience is no longer the one its guest agreed to.
+
+        Walking in and out of an open circle keeps a floor voice: the same people nearby can hear it.
+        """
         for uid in changed:
             entry = floor.entries[uid]
-            if entry.voice_id:
+            if entry.voice_id and entry.voice_circle != floor.scope(uid):
                 revoked.append(VoiceRemoval(
-                    entry.room_id, cls._standing_in(room, entry), entry.voice_id, old[uid],
+                    entry.room_id, cls._standing_in(room, entry), entry.voice_id, entry.voice_circle,
                 ))
-                entry.voice_id = entry.voice_seen_at = None
+                entry.voice_id = entry.voice_seen_at = entry.voice_circle = None
 
     def enter_party_space(self, actor: Identity, room_id: str, data: PartyArrival) -> None:
         """Walk through a door. Nobody in the space you left can hear you or read your circle."""
         self._rate(actor, "party-enter", 30)
         with revocations() as revoked, self.session.begin():
-            room, floor, old = self._locked_circles(actor, room_id, data.zone)
+            room, floor = self._locked_circles(actor, room_id, data.zone)
             assert room.party_zone
             now = time.time()
             annex = None if data.zone == room.party_zone else data.zone
@@ -1020,13 +1028,14 @@ class RoomService:
                 return
             if entry:
                 if actor.id in floor.entries:
-                    self._reset_circle_voice(room, floor, old, floor.depart(actor.id), revoked)
+                    self._reset_circle_voice(room, floor, floor.depart(actor.id), revoked)
                 if entry.voice_id:
                     revoked.append(VoiceRemoval(
-                        room_id, self._standing_in(room, entry), entry.voice_id, entry.circle_id,
+                        room_id, self._standing_in(room, entry), entry.voice_id, entry.voice_circle,
                     ))
-                entry.voice_id = entry.voice_seen_at = entry.circle_id = entry.circle_state = None
-                entry.dance = entry.cue = entry.cue_id = entry.cue_at = None
+                entry.voice_id = entry.voice_seen_at = entry.voice_circle = None
+                entry.circle_id = entry.circle_state = None
+                entry.dance = entry.cue = entry.cue_id = entry.cue_at = entry.cue_to = None
                 entry.annex, entry.x, entry.z, entry.seen_at = annex, data.x, data.z, now
                 if room.house_tables and data.zone != HOUSE:
                     self.repo.flush()
@@ -1144,12 +1153,12 @@ class RoomService:
         else:
             self._rate(actor, "circle-choice", 60)
         with revocations() as revoked, self.session.begin():
-            room, floor, old = self._locked_circles(actor, room_id, data.zone)
+            room, floor = self._locked_circles(actor, room_id, data.zone)
             entry = floor.entries.get(actor.id)
             if entry and self._standing_in(room, entry) != data.zone:
                 raise HTTPException(409, ELSEWHERE)
             changed = floor.change(actor.id, data)
-            self._reset_circle_voice(room, floor, old, changed, revoked)
+            self._reset_circle_voice(room, floor, changed, revoked)
             return floor.view(actor.id)
 
     def join_party_voice(
@@ -1159,19 +1168,20 @@ class RoomService:
         if not data.confirmed_adult or not voice_available(actor):
             raise HTTPException(403, "Voice is unavailable for this session.")
         with revocations() as revoked, self.session.begin():
-            room, floor, old = self._locked_circles(actor, room_id, data.zone)
-            self._reset_circle_voice(room, floor, old, floor.repair(), revoked)
+            room, floor = self._locked_circles(actor, room_id, data.zone)
+            self._reset_circle_voice(room, floor, floor.repair(), revoked)
             entry = floor.entries.get(actor.id)
             if not entry:
                 raise HTTPException(409, "Return to the party before joining voice.")
             if self._standing_in(room, entry) != data.zone:
                 raise HTTPException(409, ELSEWHERE)
             scope = str(data.circle_id) if data.circle_id else None
-            if entry.circle_id != scope:
+            if floor.scope(actor.id) != scope:
                 raise HTTPException(409, "Your audience changed. Check who’s here and rejoin.")
             if entry.voice_id:
-                revoked.append(VoiceRemoval(room_id, data.zone, entry.voice_id, scope))
+                revoked.append(VoiceRemoval(room_id, data.zone, entry.voice_id, entry.voice_circle))
             entry.voice_id, entry.voice_seen_at = str(uuid4()), time.time()
+            entry.voice_circle = scope
             return voice_grant(room_id, data.zone, entry.voice_id, scope)
 
     def leave_party_voice(
@@ -1188,12 +1198,29 @@ class RoomService:
                     entry and entry.voice_id == str(data.voice_id)
                     and self._standing_in(room, entry) == data.zone
                 ):
-                    revoked.append(VoiceRemoval(room_id, data.zone, entry.voice_id, entry.circle_id))
-                    entry.voice_id = entry.voice_seen_at = None
+                    revoked.append(
+                        VoiceRemoval(room_id, data.zone, entry.voice_id, entry.voice_circle),
+                    )
+                    entry.voice_id = entry.voice_seen_at = entry.voice_circle = None
 
     def party_pulse(self, actor: Identity, room_id: str, data: PartyPulse) -> PartyView:
         """Move within one private room. No match, ticket or public topic is read or written."""
         self._rate(actor, "party-pulse", 66)
+        view, broken = self._party_pulse(actor, room_id, data)
+        if broken:
+            view.circle = self._mend_circle(actor, room_id, data.zone)
+        return view
+
+    def _mend_circle(self, actor: Identity, room_id: str, zone: PartyZone) -> PartyCircleView:
+        """Someone's phone locked or they sat down to play. Whoever is left goes on talking."""
+        with revocations() as revoked, self.session.begin():
+            room, floor = self._locked_circles(actor, room_id, zone)
+            self._reset_circle_voice(room, floor, floor.repair(), revoked)
+            return floor.view(actor.id)
+
+    def _party_pulse(
+        self, actor: Identity, room_id: str, data: PartyPulse,
+    ) -> tuple[PartyView, bool]:
         with revocations() as revoked, self.session.begin():
             room, member = self._party_guest(actor, room_id, data.zone)
             if data.cue == "gather" and room.owner_id != actor.id:
@@ -1216,6 +1243,7 @@ class RoomService:
                 held=data.held, dance=data.dance, cue=data.cue,
                 cue_id=str(uuid4()) if data.cue else None,
                 cue_at=now if data.cue else None,
+                cue_to=str(data.cue_to) if data.cue == "wave" and data.cue_to else None,
             ), cutoff, voice_id=voice_id, voice_cutoff=voice_cutoff)
             people: list[PartyGuest] = []
             elsewhere: list[PartyElsewhere] = []
@@ -1231,8 +1259,15 @@ class RoomService:
                 if voice_id else None
             )
             circle = PartyCircleView()
+            floor = None
             if any(entry.circle_id for _, _, entry in rows):
-                circle = self._circle_floor(room, rows, excluded, now).view(actor.id)
+                floor = self._circle_floor(room, rows, excluded, now)
+                circle = floor.view(actor.id)
+            # An open circle talks on the floor, so only a closed one narrows who can hear.
+            private = None if circle.open else circle.id
+            question = AnswerFloor(room.party_question, now) if room.party_question else None
+            if question and data.answer:
+                self._keep_answer(question, member, data.answer)
             for guest, profile, entry in rows:
                 if guest.user_id in excluded or held_back(
                     room.game_id, room.settings, guest.adult_confirmed_at, guest.is_bot
@@ -1255,17 +1290,19 @@ class RoomService:
                     and entry.voice_seen_at > voice_cutoff
                 ):
                     if guest.user_id == actor.id and entry.voice_id == voice_id:
-                        if available and entry.circle_id == circle.id:
+                        if available and entry.voice_circle == private:
                             entry.voice_seen_at = max(entry.voice_seen_at, now)
                             consent = True
                         else:
-                            revoked.append(VoiceRemoval(room_id, data.zone, entry.voice_id, entry.circle_id))
-                            entry.voice_id = entry.voice_seen_at = None
+                            revoked.append(
+                                VoiceRemoval(room_id, data.zone, entry.voice_id, entry.voice_circle),
+                            )
+                            entry.voice_id = entry.voice_seen_at = entry.voice_circle = None
                     elif (
                         guest.user_id != actor.id
-                        and entry.circle_id == circle.id
+                        and entry.voice_circle == private
                         and (
-                            guest.user_id in circle.member_ids if circle.id
+                            guest.user_id in circle.member_ids if private
                             else within_hearing(data.zone, entry.x, entry.z, origin.x, origin.z)
                         )
                         and lounge_open_to(Identity(guest.user_id, False))
@@ -1277,6 +1314,7 @@ class RoomService:
                     x=entry.x, z=entry.z, held=entry.held,
                     dance=entry.dance, cue=entry.cue if active else None,
                     cue_id=entry.cue_id if active else None,
+                    cue_for_you=active and entry.cue_to == actor.id,
                 ))
             # A hint asks for another authorized snapshot. An ordinary refresh
             # must never bounce back into another guest's refresh.
@@ -1311,6 +1349,8 @@ class RoomService:
                 voice_available=available, voice_peers=nearby if consent else None,
                 tables=[] if omit_tables else self._party_table_views(room, actor.id),
                 tables_omitted=omit_tables, circle=circle,
+                circles=floor.groups(visible) if floor else [],
+                question=self._question_view(question, room, rows, actor.id, people, excluded, now),
                 party_hangout=room.party_hangout,
                 # One shared 16-beat cycle at 120 BPM. Send only the phase, after all queries.
                 beat_ms=int(time.time() * 1000) % 8000,
@@ -1321,6 +1361,97 @@ class RoomService:
                 house=house.seating(visible) if house else [],
                 house_table=house.view(data.table, visible) if house and data.table else None,
                 runs=self._run_views(room, actor.id, excluded, now), runs_available=runs_available(),
+            ), floor is not None and floor.broken(actor.id)
+
+    def _keep_answer(self, question: AnswerFloor, member: Member, answer: PartyAnswer) -> None:
+        """Only the question being asked right now takes an answer. A late or early one is dropped."""
+        key = question.question_for(str(answer.round_id), answer.index)
+        if key and member.party_answers.get(key) != answer.side:
+            member.party_answers = {**member.party_answers, key: answer.side}
+            self.repo.flush()
+
+    def _question_view(
+        self, question: AnswerFloor | None, room: Room,
+        rows: list[tuple[Member, Profile, PartyPresence]], viewer: str, people: list[PartyGuest],
+        excluded: set[str], now: float,
+    ) -> PartyQuestionView | None:
+        if question is None:
+            return None
+        answers = {member.user_id: member.party_answers for member, _, _ in rows}
+        moment = question.moment()
+        blocked: set[tuple[str, str]] = set()
+        if moment and moment.phase == "end":
+            answers, blocked = self._may_match(room, answers, now)
+        view = question.view(viewer, room.owner_id, answers, [p.id for p in people], blocked)
+        if view.match and view.match.user_id in excluded:
+            view.match = None
+        return view
+
+    def _may_match(
+        self, room: Room, answers: dict[str, dict[str, int]], now: float,
+    ) -> tuple[dict[str, dict[str, int]], set[tuple[str, str]]]:
+        """Who can be told about each other. One list for everyone, so both of a pair hear the same."""
+        assert room.party_zone
+        out = self.repo.party_exclusions(room, room.party_zone, room.owner_id, now)
+        left = {user_id: given for user_id, given in answers.items() if user_id not in out}
+        return left, self.repo.circle_blocks(list(left))
+
+    def party_question(
+        self, actor: Identity, room_id: str, data: PartyQuestionAction,
+    ) -> PartyQuestionView:
+        """Start, move on or end the icebreaker everybody is walking to."""
+        self._rate(actor, "party-question", 30)
+        with self.session.begin():
+            room, _ = self._party_guest(actor, room_id, data.zone, lock=True)
+            now = time.time()
+            self._party_access(actor, room, data.zone, now)
+            question = AnswerFloor(room.party_question, now)
+            round_id = str(data.round_id)
+            if data.action == "start":
+                if question.start(actor.id, room.owner_id, random.SystemRandom()):
+                    self.repo.forget_party_answers(room.id)
+            elif data.action == "skip":
+                question.skip(actor.id, room.owner_id, round_id, data.index or 0)
+            elif data.action == "stop":
+                question.stop(actor.id, room.owner_id, round_id)
+            else:
+                question.allow(actor.id, room.owner_id, data.action == "allow")
+            room.party_question = question.saved
+            self.repo.flush()
+            others = sorted(
+                guest.user_id for guest, _, _ in self.repo.party_people(room.id, now - PARTY_VISIBLE)
+                if guest.user_id != actor.id and lounge_open_to(Identity(guest.user_id, False))
+            )
+            if others:
+                assert room.party_zone
+                self.repo.notify_party_change(room.id, room.party_zone, actor.id, others)
+            return question.view(actor.id, room.owner_id, {}, [], set())
+
+    def party_keepsake(self, actor: Identity, room_id: str) -> PartyKeepsake:
+        """The night so far, for one guest to take home. Reading it changes nothing."""
+        self._rate(actor, "party-keepsake", 20)
+        with self.session.begin():
+            ended = self.repo.party_room(room_id)
+            if ended and not ended.party_zone and self.repo.member(room_id, actor.id):
+                # Ending a party also empties it. This tells its guests apart from someone removed.
+                raise HTTPException(410, "This party has ended.")
+            room, member = self._party_guest(actor, room_id, None)
+            assert room.party_zone
+            now = time.time()
+            excluded = self._party_access(actor, room, room.party_zone, now)
+            came = set(self.repo.party_guests_so_far(room.id)) - excluded
+            answers, blocked = self._may_match(room, {
+                guest.user_id: guest.party_answers
+                for guest, _, _ in self.repo.party_people(room.id, now - PARTY_VISIBLE)
+            }, now)
+            match = agreement(actor.id, answers, blocked, QUESTIONS, room.id)
+            return PartyKeepsake(
+                zone=room.party_zone, arrived_at=member.joined_at, came=len(came | {actor.id}),
+                won=sum(
+                    not result.get("abandoned") and actor.id in (result.get("winners") or [])
+                    for result in self.repo.party_results(room.id)
+                ),
+                match=None if match and match.user_id in excluded else match,
             )
 
     @staticmethod

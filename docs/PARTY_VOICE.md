@@ -10,7 +10,7 @@ node docs/evidence/destinations/voice-preview/render.cjs
 ```
 
 Open the generated [voice-rehearsal.html](evidence/destinations/voice-preview/voice-rehearsal.html)
-in a browser. Mira’s high chimes fade when you walk away. Dev’s descending
+in a browser and walk over to Mira. Her high chimes fade when you walk away. Dev’s descending
 notes take their place. Gather everyone to hear them together. The rehearsal
 uses simulated people and tones in all five spaces. No network or microphone
 permission is required. Its listening quiz is specific to the rehearsal.
@@ -111,7 +111,8 @@ own channel, and its pass carries data only: no sound, no picture, no voice rost
   Other people in the provider room may still observe participant or speaker
   metadata. Run the removal tests below before expanding access.
 
-[Conversation circles](PARTY_CIRCLES.md) use separate provider rooms.
+An open [conversation circle](PARTY_CIRCLES.md) uses the floor's own voice, heard by distance.
+Closed circles use separate provider rooms.
 When a guest chooses circle voice, the grant must match the current
 circle ID and the server checks the full group. Distance applies only to
 ordinary floor voice. Changing the group clears the grants and requests

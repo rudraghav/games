@@ -10,9 +10,9 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { PartyTable } from '@games/api-client';
+import type { PartyCircleGroup, PartyTable } from '@games/api-client';
 import { Button } from '@games/ui';
-import { ArrowRight, Maximize, Minus, Plus } from 'lucide-react';
+import { ArrowRight, Lock, Maximize, Minus, Plus, Users } from 'lucide-react';
 import type { Destination } from '@/shared/lounge-path';
 import { playSound, setFireLevel } from '@/shared/sound';
 import SalonScene, { type SceneControls, type SceneHandle, type ScenePick } from './SalonScene';
@@ -30,7 +30,11 @@ import {
   partyPick,
   partyScene,
   partySigns,
+  questionFrame,
+  ringMates,
+  type FloorTalk,
 } from './model/party-stage';
+import { CIRCLE_MEMBERS } from './model/party-groups';
 import './lounge-world.css';
 import './party-stage.css';
 
@@ -49,10 +53,18 @@ interface PartyStageProps {
   tables?: readonly PartyTable[];
   onTable: (slot: number) => void;
   onPerson: (id: string) => void;
+  /** Everyone talking together on this floor, and the question being walked, read each frame. */
+  circles: readonly PartyCircleGroup[];
+  talk: () => FloorTalk;
+  onCircle: (host: string) => void;
   /** Set when a door leads to the party's other spaces: its sign, and what a tap does. */
   door?: { sign: string; open: () => void };
   /** The buttons that float over this map. */
   corner?: { current: HTMLElement | null };
+  /** What stands at the foot of the map, so nothing hides under it. */
+  foot?: { current: HTMLElement | null };
+  /** Everyone is walking their answer: the whole floor in view until it is over. */
+  wide?: boolean;
   onSlow: () => void;
 }
 
@@ -115,7 +127,8 @@ export default function PartyStage(props: PartyStageProps) {
   const pan = useRef({ x: 0, z: 0 });
   const yaw = useRef(0);
   const insets = useRef({ top: EDGE_GAP, bottom: EDGE_GAP, left: EDGE_GAP, right: EDGE_GAP });
-  const { corner } = props;
+  const circles = useRef(props.circles);
+  const { corner, foot, wide } = props;
   const controls = useMemo<SceneControls>(
     () => ({ zoom, floor, pan, yaw, insets, corner }),
     [corner],
@@ -123,6 +136,24 @@ export default function PartyStage(props: PartyStageProps) {
   const [limit, setLimit] = useState<'in' | 'out' | null>(null);
   usePartySound(world, zone, sound, Boolean(props.hosted));
 
+  // Both answers stay in view, and so do you: the camera closes in as you walk up to them.
+  const aim = useCallback(() => {
+    const box = host.current;
+    if (!box) return;
+    const size = { width: box.clientWidth, height: box.clientHeight };
+    const frame = questionFrame(world, size, insets.current);
+    floor.current = frame.floor;
+    zoom.current = frame.ppu;
+    pan.current = {
+      x: frame.centre.x - world.position.x,
+      z: frame.centre.z - world.position.z,
+    };
+    if (yaw.current === frame.yaw) return;
+    yaw.current = frame.yaw;
+    world.setYaw(frame.yaw);
+    world.resetLook();
+    scene.current?.frameCamera();
+  }, [world]);
   const measure = useCallback(
     (reset: boolean) => {
       const box = host.current?.getBoundingClientRect();
@@ -132,10 +163,15 @@ export default function PartyStage(props: PartyStageProps) {
       insets.current = {
         top: horizontal ? toolBox.bottom - box.top + GROUP_GAP : EDGE_GAP,
         right: horizontal ? EDGE_GAP : box.right - toolBox.left + GROUP_GAP,
-        bottom: EDGE_GAP,
+        bottom:
+          wide && foot?.current
+            ? Math.max(EDGE_GAP, box.bottom - foot.current.getBoundingClientRect().top + GROUP_GAP)
+            : EDGE_GAP,
         left: EDGE_GAP,
       };
-      const frame = partyFrame(world, box, insets.current);
+      if (wide) return aim();
+      const mates = ringMates(world, circles.current, performance.now());
+      const frame = partyFrame(world, box, insets.current, mates);
       floor.current = frame.floor;
       if (reset || yaw.current !== frame.yaw) {
         yaw.current = frame.yaw;
@@ -146,8 +182,54 @@ export default function PartyStage(props: PartyStageProps) {
         scene.current?.frameCamera();
       } else zoom.current = Math.max(frame.floor, zoom.current);
     },
-    [world],
+    [world, wide, foot, aim],
   );
+  // In a circle the camera takes in everyone you are talking with, once you all stand still. It
+  // only ever steps back, and it leaves a zoom you chose yourself alone.
+  const ring = props.circles.find((group) => group.memberIds.includes(world.selfId));
+  const talking = ring ? [...ring.memberIds].sort().join() : '';
+  useEffect(() => {
+    circles.current = props.circles;
+  }, [props.circles]);
+  useEffect(() => {
+    if (!talking || wide) return;
+    const before = zoom.current;
+    let set = before;
+    let stood = '';
+    const look = () => {
+      const box = host.current;
+      if (!box || document.hidden || zoom.current !== set) return;
+      const mates = ringMates(world, circles.current, performance.now());
+      const standing = mates.map((m) => m.x.toFixed(1) + ',' + m.z.toFixed(1)).join();
+      if (!mates.length) {
+        pan.current = { x: 0, z: 0 };
+        zoom.current = set = before;
+      } else if (standing === stood) {
+        const size = { width: box.clientWidth, height: box.clientHeight };
+        const frame = partyFrame(world, size, insets.current, mates);
+        pan.current = frame.pan;
+        zoom.current = set = Math.min(before, frame.ppu);
+      }
+      stood = standing;
+    };
+    const timer = window.setInterval(look, 400);
+    return () => {
+      window.clearInterval(timer);
+      pan.current = { x: 0, z: 0 };
+      if (zoom.current === set) zoom.current = before;
+    };
+  }, [world, talking, wide]);
+  // The camera steps back for a question and comes back to you after it.
+  useEffect(() => {
+    if (!wide) return;
+    const before = zoom.current;
+    const stop = world.onSpatialChange(aim);
+    return () => {
+      stop();
+      zoom.current = before;
+      pan.current = { x: 0, z: 0 };
+    };
+  }, [world, wide, aim]);
 
   useEffect(() => {
     const element = host.current;
@@ -155,8 +237,9 @@ export default function PartyStage(props: PartyStageProps) {
     const observer = new ResizeObserver(() => measure(false));
     observer.observe(element);
     if (tools.current) observer.observe(tools.current);
+    if (wide && foot?.current) observer.observe(foot.current);
     return () => observer.disconnect();
-  }, [measure]);
+  }, [measure, wide, foot]);
 
   useEffect(
     () =>
@@ -255,7 +338,15 @@ export default function PartyStage(props: PartyStageProps) {
           controls={controls}
           overlay={overlay}
           spec={() =>
-            partyScene(world, performance.now(), zoom.current, reducedMotion, props.speaking, signs)
+            partyScene(
+              world,
+              performance.now(),
+              zoom.current,
+              reducedMotion,
+              props.speaking,
+              signs,
+              props.talk(),
+            )
           }
           faces={props.faces}
           reducedMotion={reducedMotion}
@@ -292,6 +383,43 @@ export default function PartyStage(props: PartyStageProps) {
             onClick={() => props.onTable(slot)}
           />
         ))}
+        {props.circles.map((group) => {
+          const count = group.memberIds.length;
+          const key = 'circle:' + group.hostId;
+          const place = (element: HTMLElement | null) => {
+            if (element) overlay.tables.set(key, element);
+            else overlay.tables.delete(key);
+          };
+          return !group.open ||
+            count >= CIRCLE_MEMBERS ||
+            group.memberIds.includes(world.selfId) ? (
+            // The list view says the same in words.
+            <span
+              key={key}
+              ref={place}
+              className="lounge-table-label party-circle-count"
+              data-shown="false"
+              aria-hidden="true"
+            >
+              {group.open ? <Users size={14} /> : <Lock size={13} />}
+              {count}
+            </span>
+          ) : (
+            <button
+              type="button"
+              key={key}
+              ref={place}
+              className="lounge-table-label party-table-pin party-circle-pin"
+              data-shown="false"
+              aria-label={'Join this circle, ' + count + ' talking'}
+              onClick={() => props.onCircle(group.hostId)}
+            >
+              <Users size={14} aria-hidden />
+              {count}
+              <span>Join</span>
+            </button>
+          );
+        })}
       </div>
       {props.door ? (
         <button

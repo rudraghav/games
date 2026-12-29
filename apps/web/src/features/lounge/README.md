@@ -610,6 +610,22 @@ voice. Text works without a microphone or voice SDK. Keep note bodies out
 of persistent caches and error reporting. See [the walkthrough and rollout
 checks](../../../../../docs/PARTY_CIRCLES.md).
 
+`model/party-groups.ts` turns the server's groups and people's places into rings,
+the places round a new circle and goodbyes. `party-lights.ts` draws them, and the
+two halves of the floor, under everyone's feet. `ringMates` in `model/party-stage.ts`
+gives `PartyStage` your own ring, so the camera takes in everyone you talk with.
+
+## Walking a party
+
+- `model/party-question.ts` holds Walk your answer on the device: the server's round and
+  clock, your side, where to stand and where the words lie. `PartyQuestion.tsx` is the card.
+  `questionFrame` in `model/party-stage.ts` frames both answers and you.
+- `model/party-offers.ts` watches for two people side by side, a crowded circle, new
+  arrivals and idle guests. Each speaks once and nothing it knows leaves the device.
+- `model/party-keepsake.ts` decides who and what is on the card, `keepsake-picture.ts`
+  paints it on a canvas and `PartyKeepsake.tsx` offers it. It is never uploaded.
+- `PrivateParty.tsx` does all the asking and sending. `PartyFloor` and the scene take props.
+
 ## Integrated preview
 
 [Play the four-guest preview](../../../../../docs/PARTY_INTEGRATION.md).

@@ -61,7 +61,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     await expect(notes).not.toContainText('Just between us');
     await send('Ready, everyone?');
     await expect.poll(() => panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    await button('End circle').click();
+    await button('Leave circle').click();
     await expect(panel).toHaveCount(0);
     await expect(button('Dance')).toBeVisible();
     await expect(button('Game tables')).toBeVisible();

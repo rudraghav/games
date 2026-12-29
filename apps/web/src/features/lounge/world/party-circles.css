@@ -106,6 +106,13 @@
     text-align: center;
     font-size: 13px;
   }
+  /* Up to eight people: two short rows once a phone runs out of width. */
+  .circle-gathering:has(li:nth-child(5)) {
+    flex-wrap: wrap;
+  }
+  .circle-gathering:has(li:nth-child(5)) li {
+    flex-basis: 68px;
+  }
   .circle-gathering strong {
     max-width: 100%;
     margin-top: var(--space-2);
@@ -116,6 +123,26 @@
   }
   .circle-decide .button {
     flex: 1 1 auto;
+  }
+  .circle-open {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 44px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .circle-open input {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    accent-color: var(--color-pine);
+  }
+  .circle-open small {
+    display: block;
+    color: var(--color-ink-muted);
+    font-weight: 400;
+    font-size: 13px;
   }
   .circle-pending,
   .circle-picker {
@@ -226,12 +253,50 @@
     background: var(--color-surface-muted);
   }
   @media (max-width: 760px) and (min-height: 501px), (max-width: 529px) {
+    .house-actions[data-circle][data-dance] {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
     .house-actions[data-circle][data-dance] > .button:nth-child(n) {
-      grid-column: span 2;
+      grid-column: span 4;
       overflow-wrap: anywhere;
+    }
+    /* Seven or eight buttons still make two full rows. */
+    .house-actions[data-circle][data-dance]
+      > .button:first-of-type:nth-last-of-type(7)
+      ~ .button:nth-of-type(n + 4),
+    .house-actions[data-circle][data-dance] > .button:first-of-type:nth-last-of-type(8),
+    .house-actions[data-circle][data-dance]
+      > .button:first-of-type:nth-last-of-type(8)
+      ~ .button:nth-of-type(n) {
+      grid-column: span 3;
     }
     .house-actions[data-circle][data-dance] > .button svg {
       display: none;
     }
+  }
+}
+
+/* A conversation's place on the map: how many are talking, and the way in when it is open. */
+@layer components {
+  .party-stage .party-circle-count,
+  .party-stage .party-circle-pin {
+    padding: 4px 10px;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .party-stage .party-circle-pin {
+    background: var(--color-surface);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-soft);
+  }
+  .party-stage .party-circle-pin span {
+    color: var(--color-pine);
+  }
+  .party-stage .party-circle-pin:hover,
+  .party-stage .party-circle-pin:focus-visible {
+    background: var(--color-sage-light);
+  }
+  .party-stage .party-circle-pin:focus-visible {
+    outline-color: var(--color-focus);
   }
 }

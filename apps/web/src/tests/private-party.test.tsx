@@ -29,6 +29,7 @@ const guest = {
   held: null,
   cue: null,
   cue_id: null,
+  cue_for_you: false,
 };
 const host = { ...guest, id: other, name: 'Ravi', x: 1.9, z: 1.6 };
 const snapshot: View = {

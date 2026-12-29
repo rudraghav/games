@@ -74,6 +74,7 @@ import { attachInput } from './map-input';
 import { mapContext, ownMapSurface } from './map-surface';
 import type { SceneSpec } from './model/scene-spec';
 import type { LoungeWorld } from './lounge-world';
+import { PartyLights } from './party-lights';
 import { TableDressing } from './table-dressing';
 import { SalonWalls } from './salon-walls';
 import { paintedColour } from './salon-colour';
@@ -114,6 +115,8 @@ export type ScenePick =
   | { kind: 'portal' }
   | { kind: 'guestbook' }
   | { kind: 'landmark' }
+  /** Someone else's conversation at a private party, by its host. */
+  | { kind: 'circle'; host: string }
   | { kind: 'floor'; point: Point };
 
 export interface SceneControls {
@@ -543,6 +546,8 @@ class SalonRenderer {
   private atlasReady = false;
   private disposed = false;
   private arcade: ReturnType<typeof arcadeCabinet> | null = null;
+  /** A private party's rings and halves; the lounge itself never makes one. */
+  private lights: PartyLights | null = null;
   private room: Awaited<ReturnType<typeof buildRoom>> | null = null;
   private readonly governor: FrameGovernor;
   private last = 0;
@@ -634,6 +639,9 @@ class SalonRenderer {
     }
     if (this.lips && this.cat) this.scene.add(this.lips, this.cat);
     this.scene.add(this.drinks);
+    // Answers written on a party's floor lie over the scenery (1); people stand on top of both.
+    this.bases.renderOrder = 2;
+    this.people.renderOrder = 2;
     this.shadows.renderOrder = 4;
     this.rings.renderOrder = 5;
     this.pathDots.renderOrder = 5;
@@ -643,6 +651,7 @@ class SalonRenderer {
     this.scene.add(this.shadows, this.rings, this.pathDots, this.selfRing, this.bases, this.people, this.dotRims, this.dots);
 
     const live = new Group();
+    live.renderOrder = 2;
     this.scene.add(live);
     this.faces = new LiveFaces(live, (map) => new InstancedMesh(atlasGeometry(1), atlasMaterial(map, 1, 1), 1));
 
@@ -843,6 +852,14 @@ class SalonRenderer {
     if (this.landmark) this.landmark.update(now / 1000, reducedMotion, spec.landmarkActive);
     else this.drawCat(spec);
     this.drawAnchors(spec, now);
+    if (spec.party) {
+      if (!this.lights) {
+        this.lights = new PartyLights(world.zone);
+        this.scene.add(this.lights.group);
+      }
+      const { gatherings, halves } = spec.party;
+      this.lights.update(gatherings, halves, { now, dt, yaw: controls.yaw.current, reduced: reducedMotion }, (x, z) => this.elevation(x, z));
+    }
     this.room?.dressing.update(spec.tables, now, reducedMotion);
     if (this.room) {
       // Someone came in (or you just did): the doorway's curtains stir.
@@ -1285,6 +1302,21 @@ class SalonRenderer {
       });
       if (first) boxes.push({ id: 'table:door', ...first, width, height: TABLE_TARGET, priority: 1, alternatives });
     }
+    // The way into an open conversation is its opening. Otherwise its count sits in the middle,
+    // where nobody stands, or in front when two people leave no middle.
+    for (const group of spec.party?.gatherings ?? []) {
+      const element = overlay.tables.get(`circle:${group.id}`);
+      if (!element) continue;
+      const width = element.offsetWidth || 60;
+      const rim = group.radius + 0.5;
+      const middle: [number, number][] = group.members.length > 2 && (group.mine || !group.open) ? [[0, 0]] : [];
+      const [first, ...alternatives] = [...middle, [0, rim], [Math.PI, rim], [Math.PI / 2, rim], [-Math.PI / 2, rim]].flatMap(([turn, out]) => {
+        const at = this.project(group.x + Math.cos(group.gap + turn) * out, 0, group.z + Math.sin(group.gap + turn) * out);
+        const safe = at.visible ? fitTableButton(at, width, this.size, this.props.controls.insets.current) : null;
+        return safe ? [safe] : [];
+      });
+      if (first) boxes.push({ id: `table:circle:${group.id}`, ...first, width, height: TABLE_TARGET, priority: 3, alternatives });
+    }
     const clusterAt = new Map<string, { x: number; y: number }>();
     spec.clusters.slice(0, CLUSTER_POOL).forEach((entry) => {
       const at = this.project(entry.x, 0, entry.z);
@@ -1418,6 +1450,8 @@ class SalonRenderer {
     const point = this.floorPoint(x, y);
     if (!point) return null;
     const { zone } = this.props.world;
+    const group = this.lastSpec?.party?.gatherings.find((g) => !g.mine && Math.hypot(point.x - g.x, point.z - g.z) < g.radius + 0.5);
+    if (group) return { kind: 'circle', host: group.id };
     const station = isVenue(zone.id) && atStop(zone.id, point);
     if (station && this.props.onStop) {
       this.props.onStop(station);
@@ -1466,6 +1500,7 @@ class SalonRenderer {
     cancelAnimationFrame(this.frameId);
     this.resizeObserver.disconnect();
     this.arcade?.dispose();
+    this.lights?.dispose();
     this.landmark?.dispose();
     this.room?.dispose();
     if (this.scene.background instanceof CanvasTexture) this.scene.background.dispose();

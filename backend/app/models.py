@@ -26,6 +26,7 @@ from app.rooms.party_types import (
     PartyCue,
     PartyDance,
     PartyHeld,
+    PartyQuestionSaved,
     PartyRunSaved,
     PartyZone,
 )
@@ -129,6 +130,10 @@ class Room(Base):
     house_tables: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
     # Friends in each Last Local run at this party. Empty when nobody plays together.
     arcade_runs: Mapped[list[PartyRunSaved]] = mapped_column(JSON, default=list, server_default="[]")
+    # "Walk your answer": who may start it, the round being asked and what has been asked.
+    party_question: Mapped[PartyQuestionSaved] = mapped_column(
+        JSON, default=dict, server_default="{}",
+    )
     party_record: Mapped[str | None] = mapped_column(String(24), nullable=True)
     party_record_at: Mapped[float | None] = mapped_column(Float, nullable=True)
     party_record_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
@@ -156,6 +161,9 @@ class Member(Base):
     bot_level: Mapped[str | None] = mapped_column(String(8), nullable=True)
     joined_at: Mapped[float] = mapped_column(Float, default=time.time)
     seen_at: Mapped[float] = mapped_column(Float, default=time.time)
+    # Which side of the floor they walked to, by question. Cleared when the party ends. Other
+    # guests see a side only while everyone is standing on it.
+    party_answers: Mapped[dict[str, int]] = mapped_column(JSON, default=dict, server_default="{}")
     # When this person said they are 18 or older for this room's adult edition.
     # NULL until then; the room view holds adult text back from them while NULL.
     adult_confirmed_at: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -196,10 +204,16 @@ class PartyPresence(Base):
     cue: Mapped[PartyCue | None] = mapped_column(String(12), nullable=True)
     cue_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     cue_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Who the latest wave was for. Only that guest is told.
+    cue_to: Mapped[str | None] = mapped_column(String(36), nullable=True)
     voice_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     voice_seen_at: Mapped[float | None] = mapped_column(Float, nullable=True)
-    # All members carry the current relay scope. Only the leader holds the
-    # ephemeral roster and notes. Replace the JSON value on each change.
+    # The private circle this voice lease was granted in. Empty on the open floor, where an
+    # open circle talks too.
+    voice_circle: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    # All members carry the circle's identity. Only the leader holds the
+    # ephemeral roster and notes. The others hold their place, so the circle can go
+    # on without its leader. Replace the JSON value on each change.
     circle_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     circle_state: Mapped[dict[str, Any] | None] = mapped_column(
         JSON(none_as_null=True), nullable=True,

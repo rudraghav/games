@@ -47,6 +47,37 @@ check the existing first-load and lounge asset budgets.
    members. Guests need access to each destination to follow the group.
    A lock prevents new arrivals while allowing members back in.
 
+## Walking in, and staying in the swing of it
+
+**29 December 2026.** People find each other by walking. None of this ranks anyone.
+
+- **Arrivals.** Everyone comes in by the door. A newcomer sees one line, **Tap someone to
+  wave**. The host sees **Asha just arrived · Welcome them**, which walks them over and
+  waves. A wave aimed at you offers **Wave back**, then **Walk over**.
+- **Walk your answer.** The host starts it, or anyone once **Guest settings → Guests can
+  start Walk your answer** is ticked. The floor splits in two, with an answer on each half.
+  Walk to your side, tap it, or press 1 or 2. Twelve seconds, then six to see who stood
+  where, six times. The host, or whoever started it, can skip or stop. Afterwards
+  people are paired by how often they agreed, and only the two of you hear about it. With
+  an odd number, the one left over hears about their own closest match. There are 48
+  questions, and none repeats until all have been asked.
+- **The host's nudge.** When three or more people have stood apart for 45 seconds, the host
+  alone gets one idea: **Start Walk your answer**, or a game at the table two friends are
+  beside. It comes at most every ten minutes, whether you take it or choose **Not now**.
+- **The night, remembered.** When the party ends, everyone still there gets one card: the
+  place, the date, how many came, the people in the room, the games you won and who you
+  agreed with most. A guest who leaves after 15 minutes gets one too. **Save picture** makes
+  the PNG on the device. Nothing is uploaded. Someone who left, was removed or is blocked
+  is not on it. There is no card if you were the only one who came. The photo booth is in the public lounge, so its pictures are not either.
+
+The server holds which question is on and when it ends. An answer counts only while that
+question is open, and the count stays hidden until the time is up. People with a block
+between them are never paired, and each simply doesn't see the other. Answers are kept with
+the membership and go when the party closes. Offers and the nudge live on one device only.
+
+Before release: apply `a4c81f0e6d27` after `7b3e9d15c0a4`, then try a round with a real group
+of eight or more on phones. That has not been done.
+
 ## What private means
 
 | Control | Result |

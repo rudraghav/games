@@ -36,7 +36,10 @@ from app.rooms.schemas import (
     PartyEntryReview,
     PartyFriends,
     PartyFriendsView,
+    PartyKeepsake,
     PartyPulse,
+    PartyQuestionAction,
+    PartyQuestionView,
     PartyRecordChoice,
     PartyRunAction,
     PartyRunGrant,
@@ -255,6 +258,18 @@ def choose_party_record(
     room_id: UUID, data: PartyRecordChoice, actor: Actor, svc: Service,
 ) -> PartyDeck:
     return svc.choose_party_record(actor, str(room_id), data)
+
+
+@router.post("/rooms/{room_id}/party/question", response_model=PartyQuestionView)
+def party_question(
+    room_id: UUID, data: PartyQuestionAction, actor: Actor, svc: Service,
+) -> PartyQuestionView:
+    return svc.party_question(actor, str(room_id), data)
+
+
+@router.get("/rooms/{room_id}/party/keepsake", response_model=PartyKeepsake)
+def party_keepsake(room_id: UUID, actor: Actor, svc: Service) -> PartyKeepsake:
+    return svc.party_keepsake(actor, str(room_id))
 
 
 @router.post("/rooms/{room_id}/party/circle", response_model=PartyCircleView)

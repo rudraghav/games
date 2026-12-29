@@ -9,6 +9,7 @@ from app.games.tarot.style import ReadingStyle
 from app.rooms.party_types import (
     PARTY_SPACES,
     RECORD_CYCLE,
+    ROUND_QUESTIONS,
     RUN_SEATS,
     HouseTable,
     PartyAccess,
@@ -175,6 +176,32 @@ class PartyTableOpen(PartyTableVisit):
     capacity: int = Field(ge=2, le=ROOM_SEATS, strict=True)
 
 
+class PartyAnswer(Request):
+    """The half of the floor this guest stands on, or walks to, for one question of one round."""
+
+    round_id: UUID
+    index: int = Field(ge=0, lt=ROUND_QUESTIONS, strict=True)
+    side: Literal[0, 1]
+
+
+class PartyQuestionAction(Request):
+    """Run the icebreaker: start a round, move it on, end it, or say who may start one."""
+
+    zone: PartyZone
+    action: Literal["start", "skip", "stop", "allow", "disallow"]
+    round_id: UUID | None = None
+    # The question being skipped, so two quick taps skip one.
+    index: int | None = Field(default=None, ge=0, lt=ROUND_QUESTIONS, strict=True)
+
+    @model_validator(mode="after")
+    def fields_for_action(self) -> "PartyQuestionAction":
+        if (self.action in ("skip", "stop")) != (self.round_id is not None) or (
+            (self.action == "skip") != (self.index is not None)
+        ):
+            raise ValueError("Check the question and try again.")
+        return self
+
+
 class PartyPulse(Request):
     # The last complete, member-specific directory this tab received.
     tables_revision: int | None = Field(default=None, ge=0, strict=True)
@@ -184,6 +211,9 @@ class PartyPulse(Request):
     held: PartyHeld | None = None
     dance: PartyDance | None = None
     cue: PartyCue | None = None
+    # Who a wave is for. Without one it is for everybody.
+    cue_to: UUID | None = None
+    answer: PartyAnswer | None = None
     voice_id: UUID | None = None
     # The house table this guest has open, playing or watching.
     table: HouseTable | None = None
@@ -256,9 +286,16 @@ class PartyRecordChoice(Request):
     record: PartyRecord | None
 
 
+# The most people in one conversation. From five up, the web app offers to split it.
+CIRCLE_MEMBERS = 8
+
+
 class PartyCircleAction(Request):
     zone: PartyZone
-    action: Literal["invite", "accept", "decline", "cancel", "leave", "send"]
+    action: Literal[
+        "invite", "accept", "decline", "cancel", "leave", "send", "join", "split", "open", "close",
+    ]
+    # The circle you are in now. An offer or an open circle is named by who hosts it instead.
     circle_id: UUID | None = None
     target_id: UUID | None = None
     offer_id: UUID | None = None
@@ -279,10 +316,16 @@ class PartyCircleAction(Request):
         if (
             (self.action == "send") != (self.text is not None)
             or (self.action in ("accept", "decline")) != (self.offer_id is not None)
-            or (self.action == "invite" and self.target_id is None)
-            or (self.action not in ("invite", "cancel") and self.target_id is not None)
-            or (self.action in ("accept", "decline") and self.circle_id is not None)
-            or (self.action in ("send", "leave", "cancel") and self.circle_id is None)
+            or (self.action in ("invite", "join", "split") and self.target_id is None)
+            or (
+                self.action not in ("invite", "cancel", "join", "split")
+                and self.target_id is not None
+            )
+            or (self.action == "join" and self.circle_id is not None)
+            or (
+                self.action in ("send", "leave", "cancel", "split", "open", "close")
+                and self.circle_id is None
+            )
         ):
             raise ValueError("Check your circle and try again.")
         return self
@@ -297,13 +340,23 @@ class PartyCircleNote(BaseModel):
 class PartyCircleOffer(BaseModel):
     id: str
     host_id: str
-    member_ids: list[str] = Field(min_length=1, max_length=3)
+    member_ids: list[str] = Field(min_length=1, max_length=CIRCLE_MEMBERS - 1)
+
+
+class PartyCircleGroup(BaseModel):
+    """A conversation as anyone across the room sees it. Never its identity, notes or invitations."""
+
+    host_id: str
+    member_ids: list[str] = Field(min_length=2, max_length=CIRCLE_MEMBERS)
+    open: bool
 
 
 class PartyCircleView(BaseModel):
     id: str | None = None
     host_id: str | None = None
-    member_ids: list[str] = Field(default_factory=list, max_length=4)
+    member_ids: list[str] = Field(default_factory=list, max_length=CIRCLE_MEMBERS)
+    # Anyone at the party may walk up and join, and people nearby can hear it.
+    open: bool = False
     pending_id: str | None = None
     offer: PartyCircleOffer | None = None
     notes: list[PartyCircleNote] = Field(default_factory=list, max_length=8, repr=False)
@@ -445,6 +498,8 @@ class PartyGuest(ProfileView):
     dance: PartyDance | None = None
     cue: PartyCue | None
     cue_id: str | None
+    # This wave is for the guest reading it. Nobody else is told who a wave was for.
+    cue_for_you: bool = False
 
 
 class PartyElsewhere(ProfileView):
@@ -569,11 +624,56 @@ class PartyDeck(BaseModel):
     elapsed_ms: int = Field(ge=0, lt=RECORD_CYCLE)
 
 
+class PartyAgreement(BaseModel):
+    """One other guest who stood where you stood. Sent only to the two of you."""
+
+    user_id: str
+    agreed: int = Field(ge=1)
+    of: int = Field(ge=1)
+
+
+class PartyQuestionView(BaseModel):
+    """What the whole floor is answering. The server's clock decides when each part ends."""
+
+    # The host can always start a round. This says whether every guest may.
+    guests_may_start: bool = False
+    round_id: str | None = None
+    # "ask" while people walk, "result" once the answers are in, "end" after the last question.
+    phase: Literal["ask", "result", "end"] | None = None
+    index: int = Field(default=0, ge=0, lt=ROUND_QUESTIONS)
+    total: int = ROUND_QUESTIONS
+    text: str | None = None
+    options: list[str] = Field(default_factory=list, max_length=2)
+    ends_in_ms: int = Field(default=0, ge=0)
+    # Whether this guest may skip or stop it.
+    can_run: bool = False
+    # Your own answer so far. The others stay out until the time is up.
+    side: Literal[0, 1] | None = None
+    # Who stood where, among the people you can see. Empty until the result.
+    sides: list[list[str]] = Field(default_factory=list, max_length=2)
+    match: PartyAgreement | None = None
+
+
+class PartyKeepsake(BaseModel):
+    """What one guest takes home. Counts and one name, all of it something they already saw."""
+
+    zone: PartyZone
+    arrived_at: float
+    # Everyone who came, except anyone hidden from this guest.
+    came: int = Field(ge=1)
+    won: int = Field(ge=0)
+    match: PartyAgreement | None
+
+
 class PartyView(PartyOrigin):
     tables_omitted: bool = Field(
         default=False, exclude_if=lambda value: not value, json_schema_extra=_no_default,
     )
     circle: PartyCircleView | None = None
+    # Every conversation in this space with two or more people in it.
+    circles: list[PartyCircleGroup] = Field(default_factory=list, max_length=ROOM_MEMBERS // 2)
+    # The icebreaker, while one runs. Never the questions still to come.
+    question: PartyQuestionView | None = None
     beat_ms: int | None = Field(default=None, ge=0, lt=8000)
     deck: PartyDeck | None = None
     tables: list[PartyTableView] = Field(default_factory=list, max_length=4)

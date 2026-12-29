@@ -243,7 +243,7 @@ test('shared preview keeps distinct players and a common puzzle on one device', 
   await ravi.getByRole('textbox', { name: 'Message your circle' }).fill('Share a puzzle?');
   await seatButton(ravi, 'Send').click();
   await expect(mira.getByRole('log', { name: 'Circle notes' })).toContainText('Share a puzzle?');
-  await seatButton(mira, 'End circle').click();
+  await seatButton(mira, 'Leave circle').click();
   await expect(ravi.getByRole('log', { name: 'Circle notes' })).toHaveCount(0);
   if (await ravi.getByRole('dialog').isVisible()) {
     await ravi.getByRole('dialog').press('Escape');

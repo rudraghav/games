@@ -2,6 +2,8 @@ import type { Drink } from './drinks';
 import type { Anchor, Point, TableSpot, Zone } from './layout';
 import { levelBlend, levelOf, type ZoomLevel } from './camera';
 import type { Claim } from './magnet';
+import type { Gathering } from './party-groups';
+import type { AnswerHalves } from './party-question';
 
 /**
  * The scene descriptor. A pure function turns what the lounge knows (the zone, the people
@@ -112,6 +114,14 @@ export interface SceneSpec {
   /** The guestbook's stand shows its lit page: someone signed today (B8). */
   guestbookLit: boolean;
   landmarkActive: boolean;
+  /** A private party's light on the floor. */
+  party?: PartyFloorLight;
+}
+
+/** Conversations as rings, and the room split in two while everyone walks their answer. */
+export interface PartyFloorLight {
+  gatherings: readonly Gathering[];
+  halves: AnswerHalves | null;
 }
 
 export interface SpecInput {
@@ -128,6 +138,7 @@ export interface SpecInput {
   /** Someone the viewer can see signed the guestbook today. */
   guestbookLit?: boolean;
   landmarkActive?: boolean;
+  party?: PartyFloorLight;
 }
 
 /** People nearer than this to you get a name tag at the room level. */
@@ -195,7 +206,10 @@ export function assignRooms<T extends { spot?: string | null }>(spots: readonly 
 }
 
 export function buildSceneSpec(input: SpecInput): SceneSpec {
-  const level = levelOf(input.ppu);
+  // While everyone walks their answer the camera stands back, but who stands where is the whole
+  // point: people keep their faces and are never counted into a crowd.
+  const faces = Boolean(input.party?.halves) && levelOf(input.ppu) === 'far';
+  const level = faces ? 'room' : levelOf(input.ppu);
   const self = input.people.find((person) => person.id === input.selfId);
   const anchorOf = new Map(input.zone.anchors.map((anchor) => [anchor.id, anchor]));
   const seatedAt = new Map<string, string[]>();
@@ -233,7 +247,9 @@ export function buildSceneSpec(input: SpecInput): SceneSpec {
     };
   });
   const radius = CLUSTER_PIXELS / Math.max(1, input.ppu);
-  const clusters = level === 'far' ? cluster(input.people.filter((person) => !person.self), radius) : [];
+  // A conversation has a ring and a count of its own, so it is never folded into a crowd.
+  const talking = new Set(input.party?.gatherings.flatMap((group) => group.members.map((member) => member.id)));
+  const clusters = level === 'far' ? cluster(input.people.filter((person) => !person.self && !talking.has(person.id)), radius) : [];
   const clustered = new Set(clusters.flatMap((entry) => entry.members));
   const people = depthOrder(input.people.map((person) => ({ ...person, clustered: clustered.has(person.id) })));
   // Busy tables carry one group label; their sitters' own tags give way to it.
@@ -268,7 +284,7 @@ export function buildSceneSpec(input: SpecInput): SceneSpec {
   for (const entry of clusters) tags.push({ id: entry.id, kind: 'cluster', priority: 20, always: true });
   return {
     level,
-    blend: levelBlend(input.ppu),
+    blend: faces ? { room: 1, close: 0 } : levelBlend(input.ppu),
     people,
     tables,
     anchors,
@@ -277,5 +293,6 @@ export function buildSceneSpec(input: SpecInput): SceneSpec {
     path: [...input.path],
     guestbookLit: input.guestbookLit ?? false,
     landmarkActive: input.landmarkActive ?? false,
+    party: input.party,
   };
 }
