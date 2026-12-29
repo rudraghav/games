@@ -1,0 +1,22 @@
+/* The small map of rooms with a floor plan of their own. Colours are map art, like the salon's. */
+.lounge-minimap[data-space='garden'] .lounge-minimap-floor {
+  fill: #3f6b4f;
+}
+.lounge-minimap[data-space='garden'] .lounge-minimap-table circle {
+  fill: #dfe3cd;
+  stroke: #1f3a30;
+}
+.lounge-minimap[data-space='garden'] .lounge-minimap-table[data-busy='true'] circle {
+  fill: #ffd58a;
+}
+.lounge-minimap-water {
+  fill: #185b6b;
+}
+.lounge-minimap-path {
+  stroke: #a9b5a3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lounge-minimap-bridge {
+  stroke: #b98757;
+}

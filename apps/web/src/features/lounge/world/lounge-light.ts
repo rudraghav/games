@@ -17,6 +17,9 @@ import { isVenue, stops } from './model/venues';
 import { paintedColour } from './salon-colour';
 import { skies } from './scenery';
 
+/** Candle light in the garden. Its own pale green sky would turn the lanterns lime. */
+const lampInk: Partial<Record<Destination, string>> = { garden: '#ff9d4a' };
+
 // One additive batch for lanterns and their spill. The glow follows the camera
 // while reflected light stays fixed to wood, stone or turf.
 export function roomLights(id: Destination, lamps: Point[], glow: Texture) {
@@ -24,7 +27,7 @@ export function roomLights(id: Destination, lamps: Point[], glow: Texture) {
     ...p,
     y: (id === 'frat' ? houseHeight(p.x, p.z) : 0) + 0.9,
     size: 2.6,
-    ink: paintedColour(skies[id][2]),
+    ink: paintedColour(lampInk[id] ?? skies[id][2]),
     kind: 'lamp',
   }));
   if (isVenue(id)) {

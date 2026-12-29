@@ -15,6 +15,7 @@ import {
   type Raycaster,
   type Scene,
 } from 'three';
+import type { GardenWater } from './garden-water';
 import { paintedColour } from './salon-colour';
 
 const turn = Math.PI * 2;
@@ -164,59 +165,44 @@ function lanterns(base: Enamel, mount: Mount): Pose {
   };
 }
 
-/** White, gold and vermilion koi. Feed brings them nose-first to the middle of the pool. */
-function pond(base: Enamel, mount: Mount): Pose {
-  base.disc('#186474', 1.23, 0.21, 0.11);
-  base.disc('#13455c', 0.813, 0.26, 0.015);
-  base.rim('#649d9f', 1.18, 0.091, 0.26);
-  base.rim('#81e0da', 1.08, 0.021, 0.269);
-  base.rim('#217b88', 0.83, 0.014, 0.269);
-  for (const a of [0.1, 2.6, 4.5]) {
-    const x = cos(a) * 0.94;
-    const z = sin(a) * 0.94;
-    base.oval('#5db457', [x, 0.32, z], [0.26, 0.032, 0.21], a);
-    base.oval('#92d459', [cos(a + 0.36) * 0.96, 0.32, sin(a + 0.36) * 0.96], [0.16, 0.035, 0.14]);
-    for (let i = 0; i < 7; i++) {
-      const u = (turn * i) / 7;
-      base.oval(
-        '#ff99bb',
-        [x + 0.08 * sin(u), 0.39, z + 0.08 * cos(u)],
-        [0.053, 0.038, 0.104],
-        u,
-        -0.46,
-      );
-    }
-    base.oval('#ffda70', [x, 0.425, z], [0.06, 0.04, 0.06]);
+/** A paper moon over the koi pool. Feeding the koi (see `garden-water.ts`) makes it swell and glow. */
+function paperMoon(base: Enamel, mount: Mount): Pose {
+  // Stepped stones that stand in the water, and a bent copper arm on the side away from both views.
+  base.disc('#526a68', 0.5, -0.06, 0.2, 9);
+  base.disc('#8a9a90', 0.36, 0.09, 0.14, 8);
+  const arm: XYZ[] = [
+    [0.2, 0.1, -0.2],
+    [0.52, 0.95, -0.52],
+    [0.48, 1.9, -0.48],
+    [0.2, 2.42, -0.2],
+    [0, 2.34, 0],
+  ];
+  for (let i = 1; i < arm.length; i++)
+    base.branch('#a5673b', arm[i - 1], arm[i], 0.062 - i * 0.007, 0.055 - i * 0.007);
+  base.branch('#e2c48f', [0, 2.34, 0], [0, 2.04, 0], 0.012, 0.012);
+  for (let i = 0; i < 9; i++) {
+    const a = (turn * i) / 9;
+    base.oval(
+      i % 2 ? '#f7a9bb' : '#fde3e0',
+      [0.27 * sin(a), 0.2, 0.27 * cos(a)],
+      [0.085, 0.04, 0.17],
+      a,
+      -0.5,
+    );
   }
-
-  const fish = ['#ff6433', '#ffbb44', ivory].map((paint, i) => {
-    const art = new Enamel();
-    const spots = i === 2 ? '#fa4e2c' : ivory;
-    art.oval(paint, [0, 0, 0], [0.106, 0.064, 0.23]);
-    art.oval(spots, [0, 0.048, 0.09], [0.07, 0.022, 0.07]);
-    art.oval(spots, [0.032, 0.04, -0.08], [0.061, 0.024, 0.041]);
-    for (const sign of [-1, 1]) {
-      art.oval(paint, [sign * 0.058, 0, -0.27], [0.045, 0.025, 0.13], -sign * 0.55);
-      art.oval(spots, [sign * 0.109, 0, 0], [0.045, 0.022, 0.081], -sign * 0.73);
-      art.oval('#202636', [sign * 0.052, 0.041, 0.145], [0.016, 0.014, 0.016]);
-    }
-    return mount(art);
-  });
-  const feed = new Enamel();
-  for (let i = 0; i < 7; i++)
-    feed.oval('#fac575', [0.15 * sin(i * 5), 0, 0.12 * cos(i * 3)], [0.031, 0.025, 0.031]);
-  const crumbs = mount(feed);
-  crumbs.position.y = 0.29;
+  const paper = new Enamel();
+  paper.oval('#fff3cd', [0, 0, 0], [0.56, 0.56, 0.56], 0, 0, 24);
+  // Fine bamboo ribs, as on a real paper lantern.
+  for (let i = -4; i <= 4; i++) {
+    const y = i * 0.112;
+    paper.rim('#e3c98f', Math.sqrt(0.562 ** 2 - y * y), 0.0075, y);
+  }
+  paper.disc('#a5673b', 0.13, 0.55, 0.05, 12);
+  const lamp = mount(paper);
   return (t, amount) => {
-    crumbs.visible = amount > 0;
-    crumbs.scale.setScalar(amount);
-    crumbs.rotation.y = t * 0.35;
-    for (let i = 0; i < fish.length; i++) {
-      const a = t * 0.58 + (i * turn) / 3 + 0.3 * sin(t + i);
-      const r = 0.56 + 0.066 * sin(1.2 * t + i) - amount * 0.21;
-      fish[i].position.set(r * cos(a), 0.301, r * sin(a));
-      fish[i].rotation.y = -a - amount * Math.PI * 0.5 + 0.12 * sin(6 * t + i);
-    }
+    lamp.position.y = 1.5 + 0.02 * sin(t * 0.8);
+    lamp.rotation.y = 0.22 * sin(t * 0.23);
+    lamp.scale.setScalar(1 + 0.1 * amount);
   };
 }
 
@@ -328,6 +314,8 @@ export class Landmark {
   private readonly group = new Group();
   private readonly paint = new MeshBasicMaterial({ vertexColors: true });
   private readonly pose?: Pose;
+  private water?: GardenWater;
+  private disposed = false;
   private previous = 0;
   private amount = 0;
 
@@ -335,6 +323,26 @@ export class Landmark {
     if (!['dunes', 'frat', 'terrace', 'garden', 'reef', 'stars'].includes(id)) return;
     this.group.position.z = 0.5;
     scene.add(this.group);
+
+    const mount: Mount = (part) => {
+      const mesh = new Mesh(part.bake(), this.paint);
+      this.group.add(mesh);
+      return mesh;
+    };
+    const base = new Enamel();
+    if (id === 'garden') {
+      this.pose = paperMoon(base, mount);
+      mount(base);
+      // The pond is most of the room's floor, so its code loads only here.
+      void import('./garden-water')
+        .then(({ GardenWater }) => {
+          if (this.disposed) return;
+          this.water = new GardenWater(this.group);
+          this.update(this.previous, true, false);
+        })
+        .catch(() => {});
+      return;
+    }
 
     // Soft contact at the foot of the plinth, fading to clear beyond its edge.
     const ring = new RingGeometry(1.1, 1.52, 48).rotateX(-Math.PI / 2);
@@ -349,12 +357,6 @@ export class Landmark {
     shadow.position.y = 0.032;
     this.group.add(shadow);
 
-    const mount: Mount = (part) => {
-      const mesh = new Mesh(part.bake(), this.paint);
-      this.group.add(mesh);
-      return mesh;
-    };
-    const base = new Enamel();
     base.disc('#402839', 1.19, 0.115, 0.16);
     base.rim(bronze, 1.18, 0.044, 0.081);
     base.rim(gold, 1.19, 0.031, 0.179);
@@ -386,7 +388,6 @@ export class Landmark {
       };
     }
     if (id === 'terrace') this.pose = lanterns(base, mount);
-    if (id === 'garden') this.pose = pond(base, mount);
     if (id === 'stars') this.pose = orrery(base, mount);
     if (id === 'reef') {
       const bubble = new Enamel();
@@ -409,20 +410,22 @@ export class Landmark {
       : active
         ? Math.min(1, this.amount + step)
         : Math.max(0, this.amount - step);
-    this.pose?.(
-      reducedMotion ? 0 : seconds,
-      this.amount ** 2 * (3 - 2 * this.amount),
-      reducedMotion,
-    );
+    const eased = this.amount ** 2 * (3 - 2 * this.amount);
+    this.pose?.(reducedMotion ? 0 : seconds, eased, reducedMotion);
+    this.water?.update(reducedMotion ? 0 : seconds, eased);
   }
 
   hit(raycaster: Raycaster) {
-    return this.group.children.some(
-      (part) => part.visible && raycaster.intersectObject(part, false).length > 0,
+    return this.group.children.some((part) =>
+      this.water?.owns(part)
+        ? this.water.hit(raycaster)
+        : part.visible && raycaster.intersectObject(part, false).length > 0,
     );
   }
 
   dispose() {
+    this.disposed = true;
+    this.water?.dispose();
     this.group.removeFromParent();
     const materials = new Set([this.paint]);
     const geometries = new Set<BufferGeometry>();

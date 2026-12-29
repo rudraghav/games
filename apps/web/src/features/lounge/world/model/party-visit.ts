@@ -4,7 +4,7 @@ import { LoungeWorld } from '../lounge-world';
 import { besideLandmark, layoutFor, nearLandmark, places } from './destinations';
 import { firePoint } from './fireside';
 import type { Point } from './layout';
-import { isFree } from './navigation';
+import { buildGrid, findPath, isFree } from './navigation';
 import { roundPosition } from './presence';
 
 export type Guest = Party['people'][number];
@@ -39,19 +39,55 @@ export function meet(world: LoungeWorld, person: Point, instant: boolean) {
   world.walkTo(person, instant);
 }
 
-/** Start friends on different sides of the same object. No other room data enters the world. */
-export function partyWorld(zone: Destination, self: Self, index: number) {
+/** A party holds up to this many people. */
+const PARTY = 50;
+const arrivals = new Map<Destination, Point[]>();
+
+/** One place each round the shared object. Where water, a wall or furniture is in the way, that
+ * guest takes the nearest open floor instead, so nobody arrives standing inside a friend. */
+export function arrivalPoints(zone: Destination) {
+  const known = arrivals.get(zone);
+  if (known) return known;
   const layout = layoutFor(zone);
-  const world = new LoungeWorld(layout);
-  world.setProfile(self);
-  const n = Math.max(0, index);
-  const angle = (2 * Math.PI * (n % 10)) / 10 + (n >= 10 ? 0.25 : 0);
-  const r = 2.32 + Math.floor(n / 10) * 0.5;
-  const candidate =
-    zone === 'salon'
+  const wanted = Array.from({ length: PARTY }, (_, n) => {
+    const angle = (2 * Math.PI * (n % 10)) / 10 + (n >= 10 ? 0.25 : 0);
+    const r = 2.32 + Math.floor(n / 10) * 0.5;
+    return zone === 'salon'
       ? { x: ((n % 5) - 2) * 1.08, z: -9.4 + Math.floor(n / 5) * 1.08 }
       : { x: r * Math.cos(angle), z: 0.5 + r * Math.sin(angle) };
-  if (isFree(layout, candidate)) world.walkTo(candidate, true);
+  });
+  const taken = wanted.filter((point) => isFree(layout, point));
+  const grid = buildGrid(layout);
+  const spare = () => {
+    for (let r = 2.32; r < 18; r += 0.9)
+      for (let i = 0, count = Math.floor((2 * Math.PI * r) / 0.95); i < count; i++) {
+        const angle = (2 * Math.PI * i) / count;
+        const point = { x: r * Math.cos(angle), z: 0.5 + r * Math.sin(angle) };
+        if (
+          isFree(layout, point) &&
+          taken.every((other) => Math.hypot(other.x - point.x, other.z - point.z) > 0.85) &&
+          findPath(grid, layout.spawn, point).length
+        )
+          return point;
+      }
+    return layout.spawn;
+  };
+  const points = wanted.map((point) => {
+    if (isFree(layout, point)) return point;
+    const other = spare();
+    taken.push(other);
+    return other;
+  });
+  arrivals.set(zone, points);
+  return points;
+}
+
+/** Start friends on different sides of the same object. No other room data enters the world. */
+export function partyWorld(zone: Destination, self: Self, index: number) {
+  const world = new LoungeWorld(layoutFor(zone));
+  world.setProfile(self);
+  const point = arrivalPoints(zone)[Math.max(0, index)];
+  if (point) world.walkTo(point, true);
   return world;
 }
 

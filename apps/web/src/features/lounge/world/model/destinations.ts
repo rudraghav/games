@@ -1,3 +1,4 @@
+import { garden } from './garden';
 import { isVenue, venueLayout } from './venues';
 import type { Destination } from '@/shared/lounge-path';
 import { salon, type Point, type Zone } from './layout';
@@ -92,10 +93,12 @@ export function nearLandmark(at: Point) {
   return Math.hypot(at.x - centre.x, at.z - centre.z) <= 3.4;
 }
 
-/** The same six table IDs and seat counts everywhere. Leave a clear route all around the landmark. */
+/** The same six table IDs and seat counts everywhere. Leave a clear route all around the landmark.
+ * A room with a floor plan of its own (see `floor-plan.ts`) keeps both promises itself. */
 export function layoutFor(id: Destination): Zone {
   if (id === 'salon') return salon;
   if (isVenue(id)) return venueLayout(id, places[id].name);
+  if (id === 'garden') return garden;
   return {
     ...salon,
     id,

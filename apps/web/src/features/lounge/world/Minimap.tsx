@@ -1,7 +1,9 @@
 'use client';
 import { useId } from 'react';
 import { Map as MapIcon, Minimize2 } from 'lucide-react';
+import { gardenMap } from './model/garden';
 import { isVenue, stops, type Stop } from './model/venues';
+import './spaces.css';
 import type { Point, Zone } from './model/layout';
 import type { ListedRoom } from './model/scene-spec';
 
@@ -59,7 +61,12 @@ export function Minimap({
     );
   const me = toMap(self.x, self.z);
   return (
-    <div className="lounge-minimap" id={id} data-rotated={rotated || undefined}>
+    <div
+      className="lounge-minimap"
+      id={id}
+      data-rotated={rotated || undefined}
+      data-space={zone.id}
+    >
       <div className="lounge-minimap-heading">
         <span>{zone.id === 'salon' ? 'Salon map' : 'Space map'}</span>
         <button
@@ -132,6 +139,28 @@ export function Minimap({
               </g>
             );
           })
+        ) : zone.id === 'garden' ? (
+          // Drawn in world units, then given the same quarter turn as everything else.
+          <g transform={rotated ? 'matrix(0 -1 1 0 0 0)' : undefined} fill="none">
+            <path d={gardenMap.water} className="lounge-minimap-water" />
+            {gardenMap.paths.map((path) => (
+              <path
+                key={path.d}
+                d={path.d}
+                strokeWidth={path.width * 0.7}
+                className="lounge-minimap-path"
+              />
+            ))}
+            {gardenMap.crossings.map((path) => (
+              <path
+                key={path.d}
+                d={path.d}
+                strokeWidth={path.width * 0.6}
+                className="lounge-minimap-bridge"
+              />
+            ))}
+            <circle cx={0} cy={0.5} r={2.35} strokeWidth={1.7} className="lounge-minimap-bridge" />
+          </g>
         ) : (
           <rect
             x={runner.u}
@@ -141,7 +170,7 @@ export function Minimap({
             className="lounge-minimap-runner"
           />
         )}
-        {zone.id !== 'salon' ? (
+        {zone.id !== 'salon' && zone.id !== 'garden' ? (
           <circle
             cx={toMap(0, 0.5).u}
             cy={toMap(0, 0.5).v}
@@ -182,7 +211,11 @@ export function Minimap({
                 }
               }}
             >
-              <circle cx={at.u} cy={at.v} r={isVenue(zone.id) ? 1.22 : 2.2} />
+              <circle
+                cx={at.u}
+                cy={at.v}
+                r={isVenue(zone.id) ? 1.22 : zone.id === 'garden' ? 1.75 : 2.2}
+              />
               {table.room ? (
                 <text x={at.u} y={at.v + 0.9} textAnchor="middle">
                   {table.room.seatsTaken}/{table.room.seatsTotal}

@@ -1,3 +1,9 @@
+## 29 December 2026 · Seven lounges as seven places (branch claude/lounge-spaces)
+
+Start from 9dc43de. Outcome: each lounge should feel like its own place. Order: Moonlit Garden, Frat House, Dune Palace, then the other four, then shared navigation, phone and speed checks. Constraints: edit only the lounge world, its styles, tests, art folder and notes. Leave SalonScene, layout.ts, PartyFloor, PartyStage, LoungeApp, presence, the frame governor, the arcade, Last Local, the server and the database alone. No merge, push or deployment from this branch.
+
+Acceptance: six tables keep ids, order and 6, 4, 6, 5, 6, 4 seats; every seat, bench, door, cabinet, station and landmark side is free and reachable; no private guest arrives inside another; lazy lounge JavaScript under 260 KiB and textures under 768 KiB; steady 60 frames a second in the measured views; matched before and after pictures; frontend and tooling checks pass.
+
 ## 29 December 2026 · V29.1 production refresh and Games handover
 
 Goal from ef4b2aa. Publish all current Games application work, check the public domain, then make the product, lounge, shooter, UI, UX, technical decisions, tools, sources and unfinished tests easy to hand to a new collaborator. Preserve concurrent checkouts. Acceptance requires a matching deployment, separate live and local results, a navigable documentation index and no application changes in the documentation follow-up.

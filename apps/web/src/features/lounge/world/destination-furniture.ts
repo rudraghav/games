@@ -7,6 +7,7 @@ import {
   Mesh,
   MeshBasicMaterial,
 } from 'three';
+import { gardenScenery } from './moonlit-garden';
 import { Masonry } from './venue-architecture';
 import { cushionColour, type Point, type Prop, type Zone } from './model/layout';
 import type { Venue } from './model/venues';
@@ -27,7 +28,7 @@ const pair = [-1, 1];
 const finishes = {
   salon: { base: '#482223', edge: gold, top: '#9c5336', seat: '#883539', lamp: '#ffc675' },
   terrace: { base: '#442031', edge: '#d7a05f', top: '#854235', seat: '#1f5356', lamp: '#ff884a' },
-  garden: { base: '#1b3938', edge: '#8ac5a7', top: '#446162', seat: '#63937c', lamp: '#abffd7' },
+  garden: { base: '#1b3938', edge: '#8ac5a7', top: '#446162', seat: '#63937c', lamp: '#ffd58a' },
   reef: { base: '#16304f', edge: '#66d9d1', top: '#206176', seat: '#dc715e', lamp: cyan },
   stars: { base: midnight, edge: '#eaa05d', top: '#342a68', seat: '#7057ae', lamp: '#b9aaff' },
 };
@@ -454,15 +455,6 @@ function perimeter(m: Masonry, id: Room, zone: Zone) {
         m.oval(j % 2 ? f.lamp : f.edge, [x + 0.14, y, wall + 0.46], [0.138, 0.23, 0.126], 0, 0, 8);
       }
   }
-  // Return the jukebox and book stand to the depth of their actual cabinets.
-  const east = zone.bounds.maxX;
-  const music = zone.jukebox.z,
-    book = zone.guestbook.z;
-  m.box(f.base, east - 0.292, 0.876, music, 0.536, 1.75, 1.327);
-  m.box(f.edge, east - 0.274, 1.758, music, 0.536, 0.069, 1.337);
-  m.box(f.base, east - 0.28, 0.163, book, 0.525, 0.326, 1.031);
-  m.box(bronze, east - 0.26, 0.586, book, 0.273, 0.726, 0.365);
-  m.box(f.edge, east - 0.289, 1.013, book, 0.559, 0.121, 1.026);
   for (const { x, z } of zone.lamps) {
     m.pot(f.base, x, 0.102, z, 0.235, 0.33, 0.202, 8);
     m.pot(f.edge, x, 0.483, z, 0.052, 0.095, 0.563, 8);
@@ -490,11 +482,26 @@ function perimeter(m: Masonry, id: Room, zone: Zone) {
   }
 }
 
+/** Return the jukebox and book stand to the depth of their actual cabinets. */
+function cabinets(m: Masonry, id: Room, zone: Zone) {
+  const f = id === 'garden' ? { base: '#4a3529', edge: '#7a583e' } : finishes[id];
+  const east = zone.bounds.maxX;
+  const music = zone.jukebox.z,
+    book = zone.guestbook.z;
+  m.box(f.base, east - 0.292, 0.876, music, 0.536, 1.75, 1.327);
+  m.box(f.edge, east - 0.274, 1.758, music, 0.536, 0.069, 1.337);
+  m.box(f.base, east - 0.28, 0.163, book, 0.525, 0.326, 1.031);
+  m.box(bronze, east - 0.26, 0.586, book, 0.273, 0.726, 0.365);
+  m.box(f.edge, east - 0.289, 1.013, book, 0.559, 0.121, 1.026);
+}
+
 export function furnish(id: Room, zone: Zone, height: number) {
   const m = new Masonry();
   zone.spots.forEach((p, i) => table(m, id, p, height, i));
   zone.props.filter((p) => p.kind.startsWith('cushion')).forEach((p, i) => chair(m, id, p, i));
-  perimeter(m, id, zone);
+  if (id === 'garden') gardenScenery(m, finishes.garden.lamp);
+  else perimeter(m, id, zone);
+  cabinets(m, id, zone);
   const material = new MeshBasicMaterial({ vertexColors: true });
   const fixtures = new Mesh(m.bake(), material);
   const centres = new InstancedMesh(centrepiece(id), material, zone.spots.length);

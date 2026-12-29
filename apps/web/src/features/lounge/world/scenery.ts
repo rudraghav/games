@@ -1,4 +1,5 @@
 import type { Destination } from '@/shared/lounge-path';
+import { gardenPlan } from './model/garden';
 import { seeded } from './model/random';
 
 // The same horizon appears on the door chooser and behind the tables. No separate
@@ -273,9 +274,114 @@ export function paintHorizon(canvas: HTMLCanvasElement, id: Destination) {
   c.restore();
 }
 
+/**
+ * The garden's walls: a misty grove that joins at both ends, because the long wall shows it
+ * twice. It has no moon in it. The one moon hangs over the pool.
+ */
+function paintGrove(canvas: HTMLCanvasElement) {
+  const c = canvas.getContext('2d')!;
+  const r = seeded(211);
+  const w = canvas.width - 8;
+  const h = canvas.height - 8;
+  c.translate(4, 4);
+  // Draw anything near an end at both ends.
+  const twice = (x: number, reach: number, draw: (x: number) => void) => {
+    draw(x);
+    if (x < reach) draw(x + w);
+    if (x > w - reach) draw(x - w);
+  };
+  const sky = c.createLinearGradient(0, 0, 0, h);
+  for (const [at, ink] of [
+    [0, '#10314c'],
+    [0.45, '#2c6673'],
+    [0.8, '#5b9a90'],
+    [1, '#2a5c57'],
+  ] as const)
+    sky.addColorStop(at, ink);
+  c.fillStyle = sky;
+  c.fillRect(-4, -4, w + 8, h + 8);
+  for (let i = 0; i < w / 9; i++) disc(c, r() * w, r() * h * 0.4, 0.5 + r() * 0.9, '#e8fff099');
+  for (let j = 0; j < 3; j++) {
+    // Hills, each nearer line darker, with mist between them.
+    c.fillStyle = ['#3c7a7d', '#28616a', '#1a4b54'][j];
+    c.beginPath();
+    c.moveTo(-4, h + 4);
+    for (let x = -4; x <= w + 4; x += 4) {
+      const a = (x / w) * tau;
+      c.lineTo(
+        x,
+        h * (0.45 + 0.13 * j) -
+          13 * Math.sin(a * (2 + j) + j) -
+          7 * Math.sin(a * (5 + j * 2) + 2 * j),
+      );
+    }
+    c.lineTo(w + 4, h + 4);
+    c.fill();
+    for (let i = 0; i < 9; i++) {
+      const y = h * (0.56 + 0.13 * j) + r() * 10;
+      const far = 30 + r() * 50;
+      twice(r() * w, far * 2, (x) => disc(c, x, y, far, '#a9dccb12', 0.16));
+    }
+  }
+  for (let i = 0; i < w / 15; i++) {
+    const near = i / (w / 15);
+    const thick = 2 + near * 4.5;
+    const lean = (r() - 0.5) * 22;
+    const ink = near < 0.35 ? '#3b7d73' : near < 0.7 ? '#245f58' : '#153f40';
+    const lit = near < 0.35 ? '#6cb09c80' : near < 0.7 ? '#5c9f8480' : '#6fb58a80';
+    const leaves = Array.from({ length: 9 }, () => [r(), r(), r(), r()]);
+    twice(r() * w, 60, (x) => {
+      line(c, ink, thick, x, h + 4, x + lean, -6);
+      line(c, lit, thick * 0.26, x - thick * 0.3, h, x + lean - thick * 0.3, 0);
+      for (let y = 22 + 30 * near; y < h; y += 34 + 13 * near) {
+        const at = x + lean * (1 - y / h);
+        line(c, '#0c2f33aa', 1.6, at - thick * 0.62, y, at + thick * 0.62, y);
+      }
+      for (const [a, b, d, e] of leaves) {
+        const y = a * h * 0.62;
+        const at = x + lean * (1 - y / h) + (b - 0.5) * 34;
+        disc(c, at, y, 5 + 9 * d, d > 0.72 ? '#7fbf8a' : ink, 0.2, 0.5 + e * 2);
+      }
+    });
+  }
+  // Fireflies low in the grove, and a fence rail that ties the wall to the ground.
+  for (let i = 0; i < w / 34; i++) {
+    const y = h * (0.5 + r() * 0.36);
+    twice(r() * w, 20, (x) => {
+      halo(c, x, y, 13, '#e9ff9a66');
+      disc(c, x, y, 1.6, '#fdffc4');
+    });
+  }
+  c.fillStyle = '#143534';
+  c.fillRect(-4, h - 17, w + 8, 25);
+  c.fillStyle = '#4e8272';
+  c.fillRect(-4, h - 19, w + 8, 3);
+}
+
+/** Lantern light and night shade over the garden floor, in the salon light map's own format. */
+function gardenLight() {
+  const map = document.createElement('canvas');
+  map.width = 256;
+  map.height = 176;
+  const c = map.getContext('2d')!;
+  c.fillStyle = '#8fa9b4';
+  c.fillRect(0, 0, 256, 176);
+  c.setTransform(248 / 36, 0, 0, 168 / 24, 4 + 124, 4 + 84);
+  const pool = (x: number, z: number, far: number, ink: string) => halo(c, x, z, far, ink);
+  pool(0, 0.5, 6.2, '#f3fbf4ff');
+  pool(-4.5, -9.5, 4.6, '#d8ecf0cc');
+  for (const { x, z } of gardenPlan.lamps) pool(x, z, 3.7, '#fff1d6ff');
+  for (const { x, z } of Object.values(gardenPlan.tables)) pool(x, z, 4.2, '#e9f0e6dd');
+  pool(17.6, 0.5, 5, '#ffe9c4ff');
+  return map;
+}
+
 /** Small, seamless material tiles. A single texture is instanced at all six tables. */
 export function surfaceFor(name: string, id: Destination) {
   if (id === 'salon') return null;
+  if (id === 'garden' && name === 'lightmap.webp') return gardenLight();
+  if (name === 'doorway-arch.webp') return doorFor(id);
+  if (name === 'teak-side.webp') return wallCap(id);
   const sky = name === 'wall-north.webp' || name === 'wall-side.webp';
   const rug = name === 'rug.webp';
   const runner = name === 'runner.webp';
@@ -284,7 +390,8 @@ export function surfaceFor(name: string, id: Destination) {
   tile.width = name === 'wall-north.webp' ? 1024 : 512;
   tile.height = sky ? 256 : 512;
   if (sky) {
-    paintHorizon(tile, id);
+    if (id === 'garden') paintGrove(tile);
+    else paintHorizon(tile, id);
     return tile;
   }
   const [base, shade, trim] = floors[id];
@@ -293,7 +400,25 @@ export function surfaceFor(name: string, id: Destination) {
   const r = seeded(16);
   c.fillStyle = base;
   c.fillRect(0, 0, 512, 512);
-  if (rug) {
+  if (rug && id === 'garden') {
+    // A ring of set stones under each table. The raked gravel round it is part of the ground.
+    c.fillStyle = '#5d6f68';
+    c.fillRect(0, 0, 512, 512);
+    for (const [from, to, count] of [
+      [0, 76, 6],
+      [80, 164, 11],
+      [168, 250, 17],
+    ])
+      for (let i = 0; i < count; i++) {
+        const a = (i * tau) / count + from;
+        const half = (tau / count) * 0.47;
+        c.fillStyle = ['#94a398', '#83938c', '#a2ac9b'][Math.floor(r() * 3)];
+        c.beginPath();
+        c.arc(256, 256, to, a - half, a + half);
+        c.arc(256, 256, from, a + half, a - half, true);
+        c.fill();
+      }
+  } else if (rug) {
     c.translate(256, 256);
     for (const [radius, colour] of [
       [256, '#190f2566'],
@@ -308,8 +433,7 @@ export function surfaceFor(name: string, id: Destination) {
     for (let i = 0; i < 32; i++) {
       c.rotate(tau / 32);
       const colour = i % 2 ? trim : gold;
-      if (id === 'garden') disc(c, 0, 216, 14, colour, 0.5, 0.45);
-      else if (id === 'reef') disc(c, 0, 218, i % 2 ? 4 : 10, colour);
+      if (id === 'reef') disc(c, 0, 218, i % 2 ? 4 : 10, colour);
       else if (id === 'stars') line(c, colour, 3, 0, 205, 0, i % 2 ? 218 : 232);
       else line(c, colour, 4, -21, 205, 0, 229, 21, 205);
       line(c, base, 2, 0, 185, 0, 116);
@@ -369,6 +493,10 @@ export function surfaceFor(name: string, id: Destination) {
         disc(c, a + 11, y + 8, 2, '#2c1e24');
         disc(c, a + 11, y + 55, 2, '#2c1e24');
       }
+  } else if (id === 'garden') {
+    // Moss, seen only until the garden's own ground is ready.
+    c.fillStyle = '#4b7a58';
+    c.fillRect(0, 0, 512, 512);
   } else if (id === 'dunes') {
     for (let i = 0; i < 86; i++)
       disc(c, r() * 512, r() * 512, r() * 11 + 3, '#ffce9519', 0.18, r() * 0.28);
@@ -388,9 +516,6 @@ export function surfaceFor(name: string, id: Destination) {
         c.stroke();
       }
     }
-    if (id === 'garden')
-      for (let i = 0; i < 26; i++)
-        disc(c, 12 + r() * 488, 12 + r() * 488, 5 + r() * 6, '#abe19836', 0.47, r() * tau);
     if (id === 'stars')
       for (let i = 0; i < 36; i++) disc(c, r() * 512, r() * 512, 1 + r() * 1.8, '#ffeec280');
   }
@@ -399,4 +524,98 @@ export function surfaceFor(name: string, id: Destination) {
     c.fillRect(r() * 512, r() * 512, 1 + r() * 3, 1 + r());
   }
   return tile;
+}
+
+type DoorCell = (c: Brush, sway: number) => void;
+/** Each room's own way out, 248 by 504 pixels, painted twice: still, and moved by an arrival. */
+const doors: Partial<Record<Destination, DoorCell>> = {
+  // A roofed timber gate with a short cloth and two lanterns.
+  garden(c, sway) {
+    for (const x of [14, 212]) {
+      c.fillStyle = '#6b4a35';
+      c.fillRect(x, 92, 22, 412);
+      c.fillStyle = '#93694a';
+      c.fillRect(x + 3, 92, 5, 412);
+      c.fillStyle = '#5b6d66';
+      c.fillRect(x - 6, 478, 34, 26);
+    }
+    c.fillStyle = '#553a2b';
+    c.fillRect(4, 116, 240, 17);
+    c.fillStyle = '#7d5a41';
+    c.fillRect(4, 116, 240, 5);
+    // Roof: two curved eaves under a ridge.
+    for (const [y, ink] of [
+      [4, '#1d3833'],
+      [0, '#3d6258'],
+    ] as const) {
+      c.fillStyle = ink;
+      c.beginPath();
+      c.moveTo(0, 92 + y);
+      c.quadraticCurveTo(62, 74 + y, 82, 26 + y);
+      c.lineTo(166, 26 + y);
+      c.quadraticCurveTo(186, 74 + y, 248, 92 + y);
+      c.closePath();
+      c.fill();
+    }
+    for (let i = 0; i < 19; i++) line(c, '#25433d', 2.4, 88 + i * 4, 28, 8 + i * 12.9, 90);
+    c.fillStyle = '#6d9284';
+    c.fillRect(74, 17, 100, 11);
+    // Cloth panels that lift when somebody comes in.
+    for (let i = 0; i < 4; i++) {
+      const x = 38 + i * 43.4;
+      const lift = sway * (9 + 5 * Math.sin(i * 1.7));
+      c.fillStyle = i % 2 ? '#29506a' : '#234459';
+      c.beginPath();
+      c.moveTo(x, 133);
+      c.lineTo(x + 41, 133);
+      c.lineTo(x + 41 + lift, 232 - lift * 1.6);
+      c.quadraticCurveTo(x + 20 + lift, 240 - lift, x + lift, 230 - lift * 1.5);
+      c.closePath();
+      c.fill();
+    }
+    disc(c, 124 + sway * 5, 182, 27, '#f3e8c6');
+    disc(c, 133 + sway * 5, 175, 23, '#29506a');
+    for (const x of [25, 223]) {
+      halo(c, x, 176, 25, '#ffb45c99');
+      disc(c, x + sway * 3, 176, 12, '#ffcf80', 1.35);
+      for (const y of [168, 176, 184])
+        line(c, '#b56a35', 1.4, x - 11 + sway * 3, y, x + 11 + sway * 3, y);
+    }
+  },
+};
+
+/** Paint a room's own door, in the two-pose sheet that the salon's curtained arch uses. */
+function doorFor(id: Destination) {
+  const paint = doors[id];
+  if (!paint) return null;
+  const sheet = document.createElement('canvas');
+  sheet.width = sheet.height = 512;
+  const c = sheet.getContext('2d')!;
+  for (const [i, x] of [4, 260].entries()) {
+    c.save();
+    c.beginPath();
+    c.rect(x, 4, 248, 504);
+    c.clip();
+    c.translate(x, 4);
+    paint(c, i);
+    c.restore();
+  }
+  return sheet;
+}
+
+/** The outer faces and tops of the walls. They are drawn over a brown, so paint lighter. */
+const caps: Partial<Record<Destination, readonly [string, string]>> = {
+  garden: ['#4fa8c8', '#66c0d8'],
+};
+function wallCap(id: Destination) {
+  const ink = caps[id];
+  if (!ink) return null;
+  const cap = document.createElement('canvas');
+  cap.width = cap.height = 64;
+  const c = cap.getContext('2d')!;
+  c.fillStyle = ink[0];
+  c.fillRect(0, 0, 64, 64);
+  c.fillStyle = ink[1];
+  for (let i = 0; i < 4; i++) c.fillRect(i * 16, 0, 14, 64);
+  return cap;
 }
