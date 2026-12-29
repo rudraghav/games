@@ -70,6 +70,10 @@ describe('private party microphone', () => {
           join={vi.fn()}
           leave={leave}
           toggleMute={vi.fn()}
+          toggleCamera={vi.fn()}
+          cameraAvailable
+          showCamera={vi.fn()}
+          hideCamera={vi.fn()}
           resumeAudio={vi.fn()}
           publish={vi.fn()}
           onTalking={vi.fn()}

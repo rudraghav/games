@@ -235,6 +235,8 @@ class PartyVoiceGrant(BaseModel):
     url: str
     token: str = Field(repr=False)
     voice_id: str
+    # Whether this pass also lets the guest show their camera to the same people.
+    camera: bool = False
 
 
 class PartyVoicePeer(BaseModel):

@@ -44,6 +44,8 @@ interface PartyStageProps {
   zone: Destination;
   sound: boolean;
   speaking?: ReadonlySet<string>;
+  /** Live cameras, by guest. */
+  faces?: ReadonlyMap<string, MediaStream>;
   reducedMotion: boolean;
   onLandmark: () => void;
   tables?: readonly PartyTable[];
@@ -248,6 +250,7 @@ export default function PartyStage(props: PartyStageProps) {
           spec={() =>
             partyScene(world, performance.now(), zoom.current, reducedMotion, props.speaking, signs)
           }
+          faces={props.faces}
           reducedMotion={reducedMotion}
           maxDpr={2}
           adaptive

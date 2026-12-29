@@ -47,6 +47,14 @@ export default function Page() {
           </p>
         </section>
         <section>
+          <h2>Voice and camera at a private party</h2>
+          <p>
+            Your microphone and camera stay off until you turn each one on. Your voice and picture
+            pass live through LiveKit, a call service, to guests near you in the party or in your
+            circle. Games does not record or store them. Leaving voice or the page turns both off.
+          </p>
+        </section>
+        <section>
           <h2>Tarot questions and readings</h2>
           <p>
             The reading form names the AI services that may receive your question and selected

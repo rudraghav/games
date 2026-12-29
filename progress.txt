@@ -4,6 +4,8 @@ Start from ed87108 on claude/lounge-spaces. The owner asked for the review's who
 
 Photos, built locally. Acceptance: a guest can add, change and remove a photo; friends in the same room or party see it in the moving circle; strangers never do unless a Google-linked adult turns it on; blocks hide it both ways; location data never reaches storage. Server tests cover each rule plus a migration down and up. A two-person browser test passes on desktop and phone sizes.
 
+Live camera, built locally behind PARTY_CAMERA_ENABLED (off by default, needs voice). You see yourself first; then only people who can hear you see you. Hide removes one person's camera. Every exit from voice stops the device. Checked with two separate Chrome processes in the real app, passing real WebRTC video through a local stand-in for LiveKit: seen moving, hidden, cut off by distance, off on leaving, phone header fits with all seven controls. Not checked: the real LiveKit service, a physical phone, or real people's cameras.
+
 Repaired on the way: the offline party rehearsals (circles, dance, tables, shared, voice) had not built since the arcade cabinet and venue music arrived. They stand in for both and keep every network check. The five specs that use them pass again.
 
 ## 29 December 2026 · Seven lounges as seven places (branch claude/lounge-spaces)

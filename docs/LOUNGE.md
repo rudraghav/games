@@ -12,6 +12,11 @@ their circle keeps their colour, initials and earned frame.
 **Who sees a photo.** People in the player's own rooms and parties. Strangers in a public lounge, or
 in a room its host listed there, see it only when the player is linked to Google, confirms they are
 18 or older and turns it on. A block hides photos both ways, and a moderator can take one down.
+**Live camera.** In a private party, someone in voice can also turn on their camera. Their face
+then replaces the picture in their circle, on the floor and in the list, for the people who can hear
+them and nobody else. See [private voice and camera](PARTY_VOICE.md#camera). Public lounges have no
+camera.
+
 The browser cuts the photo to a 256 px square. The server keeps only the parts of the JPEG that
 draw the picture, so location and camera notes are gone. Add one from the profile page, the party
 header, Party controls or Lounge settings.

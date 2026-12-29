@@ -46,12 +46,22 @@ function fixture(s) {
       "import {sampleStream} from 'local:relay';\n" +
       raw(path).replace('navigator.mediaDevices.getUserMedia', 'sampleStream'),
   }));
+  s.onLoad({ filter: /\/party-camera\.ts$/ }, ({ path }) => ({
+    loader: 'ts',
+    contents:
+      "import {sampleFace} from 'local:relay';\n" +
+      raw(path).replace(
+        /navigator\.mediaDevices\.getUserMedia\([\s\S]*?\n  \}\);/,
+        'sampleFace();',
+      ),
+  }));
   // Keep the real state machine. Label each local substitute in its own dialog.
   s.onLoad({ filter: /\/PartyVoice\.tsx$/ }, ({ path }) => ({
     loader: 'tsx',
     contents: raw(path)
       .replace('Test microphone', 'Test simulated mic')
       .replace('Waiting for permission…', 'Preparing tone…')
+      .replace('Check my camera', 'Check simulated camera')
       .replace(
         'Hold the mic in the party header to speak. Your mic goes quiet on release or after 20 seconds.',
         'Hold the mic in the header to add a note. Release to go quiet.',
@@ -130,6 +140,7 @@ async function render() {
   const entry = (suffix) => result.outputFiles.find((f) => f.path.endsWith(suffix)).text;
   const script = entry('.js');
   assert(script.includes('assets["/lounge/portraits.webp"]') && script.includes('localAudio('));
+  assert(script.includes('Check simulated camera'));
   assert(script.includes('Test simulated mic') && script.includes('Hold to talk'));
   assert(
     script.includes('A test tone moves the meter') &&

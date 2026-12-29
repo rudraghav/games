@@ -1,20 +1,44 @@
 'use client';
 
 import { useId, useLayoutEffect, useState } from 'react';
-import { AudioLines, Headphones, LockKeyhole, Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
+import {
+  AudioLines,
+  Eye,
+  EyeOff,
+  Headphones,
+  LockKeyhole,
+  Mic,
+  MicOff,
+  Video,
+  VideoOff,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { Button, Modal } from '@games/ui';
 import { PartyMic, type MicView } from './model/party-mic';
+import { PartyCamera, type CameraView } from './model/party-camera';
+import { LiveFace } from './LiveFace';
 import './party-voice.css';
 
 interface Props {
   circleNames?: readonly string[];
   status: 'idle' | 'joining' | 'live' | 'error';
   error: string | null;
-  peers: readonly { id: string; name: string; muted: boolean; speaking: boolean }[];
+  peers: readonly {
+    id: string;
+    name: string;
+    muted: boolean;
+    speaking: boolean;
+    camera: 'off' | 'on' | 'hidden';
+  }[];
   playbackBlocked: boolean;
   join: (headphones: boolean) => void;
   leave: () => void;
   toggleMute: (id: string) => void;
+  toggleCamera: (id: string) => void;
+  cameraAvailable: boolean;
+  showCamera: (stream: MediaStream) => Promise<void>;
+  hideCamera: () => void;
   resumeAudio: () => Promise<void>;
   publish: (track: MediaStreamTrack) => Promise<void>;
   onTalking: (talking: boolean) => void;
@@ -64,8 +88,9 @@ function VoiceEntry({
 function Nearby({
   peers,
   toggleMute,
+  toggleCamera,
   circleNames,
-}: Pick<Props, 'peers' | 'toggleMute' | 'circleNames'>) {
+}: Pick<Props, 'peers' | 'toggleMute' | 'toggleCamera' | 'circleNames'>) {
   if (!peers.length)
     return (
       <p className="muted">
@@ -78,13 +103,24 @@ function Nearby({
     <section className="party-voice-near">
       <h3>{circleNames ? 'Listening in your circle' : 'In earshot'}</h3>
       <ul>
-        {peers.map(({ id, name, speaking, muted }) => (
+        {peers.map(({ id, name, speaking, muted, camera }) => (
           <li key={id}>
             <span>
               {speaking && !muted ? <AudioLines size={16} aria-hidden /> : null}
               {name}
               {speaking && !muted && <small>Speaking</small>}
             </span>
+            {camera !== 'off' && (
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-label={(camera === 'on' ? 'Hide ' : 'Show ') + name + '’s camera'}
+                onClick={() => toggleCamera(id)}
+              >
+                {camera === 'on' ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}
+                {camera === 'on' ? 'Hide' : 'Show'}
+              </Button>
+            )}
             <Button
               variant="secondary"
               size="sm"
@@ -101,6 +137,60 @@ function Nearby({
   );
 }
 
+/** You always see yourself before anyone else does. */
+function Camera({
+  view,
+  audience,
+  preview,
+  turnOn,
+  stop,
+}: {
+  view: CameraView;
+  audience: string;
+  preview: () => void;
+  turnOn: () => void;
+  stop: () => void;
+}) {
+  const { stage, stream, message } = view;
+  const busy = stage === 'asking' || stage === 'starting';
+  return (
+    <section className="party-camera">
+      <h3>Camera</h3>
+      {stream && (
+        <div className="party-camera-face">
+          <LiveFace stream={stream} mirrored label="Your camera" />
+        </div>
+      )}
+      <p role="status">
+        {message ??
+          (stage === 'on'
+            ? audience + ' can see you.'
+            : stream
+              ? 'Only you can see this.'
+              : 'Your face replaces your picture. ' + audience + ' will see it.')}
+      </p>
+      {stage === 'on' ? (
+        <Button variant="secondary" onClick={stop}>
+          <VideoOff size={16} aria-hidden /> Turn off camera
+        </Button>
+      ) : stream ? (
+        <div className="party-camera-choice">
+          <Button pending={busy} onClick={turnOn}>
+            {busy ? 'Turning on…' : 'Turn on camera'}
+          </Button>
+          <Button variant="ghost" onClick={stop}>
+            Not now
+          </Button>
+        </div>
+      ) : (
+        <Button variant="secondary" pending={busy} onClick={preview}>
+          <Video size={16} aria-hidden /> {busy ? 'Allow camera access…' : 'Check my camera'}
+        </Button>
+      )}
+    </section>
+  );
+}
+
 export function PartyVoice({
   circleNames,
   status,
@@ -110,6 +200,10 @@ export function PartyVoice({
   join,
   leave,
   toggleMute,
+  toggleCamera,
+  cameraAvailable,
+  showCamera,
+  hideCamera,
   resumeAudio,
   publish,
   onTalking,
@@ -118,6 +212,8 @@ export function PartyVoice({
   const [open, setOpen] = useState(false);
   const [view, change] = useState<MicView>({ stage: 'off' });
   const [mic] = useState(() => new PartyMic(change));
+  const [face, changeFace] = useState<CameraView>({ stage: 'off' });
+  const [camera] = useState(() => new PartyCamera(changeFace));
   const live = status === 'live';
   const alone = !peers.length;
   const talking = view.stage === 'talking';
@@ -128,22 +224,34 @@ export function PartyVoice({
     if (live) return mic.listen();
   }, [live, mic]);
   useLayoutEffect(() => {
+    if (live) return camera.listen();
+  }, [live, camera]);
+  // However the camera stopped, nobody keeps a frozen last frame of it.
+  useLayoutEffect(() => {
+    if (face.stage === 'off') hideCamera();
+  }, [face.stage, hideCamera]);
+  useLayoutEffect(() => {
     if (alone || open) mic.release();
   }, [alone, open, mic]);
 
   function exit() {
     mic.stop();
+    camera.stop();
     setOpen(false);
     leave();
   }
 
   function toggle(next: boolean) {
     if (!next && status === 'joining') return exit();
-    if (!next) mic.dismiss();
+    if (!next) {
+      mic.dismiss();
+      camera.dismiss();
+    }
     setOpen(next);
   }
 
   const circle = circleNames !== undefined;
+  const audience = circle ? 'Your circle' : 'People who can hear you';
   const aloneHint = circle
     ? 'Waiting for a circle member to join voice.'
     : 'Walk closer to someone in voice to talk.';
@@ -228,7 +336,32 @@ export function PartyVoice({
           }}
         >
           {talking ? <Mic size={16} aria-hidden /> : <MicOff size={16} aria-hidden />}
-          {alone ? (circle ? 'Waiting' : 'Walk closer') : talking ? 'Talking' : 'Hold to talk'}
+          {alone ? (
+            circle ? (
+              'Waiting'
+            ) : (
+              'Walk closer'
+            )
+          ) : talking ? (
+            'Talking'
+          ) : (
+            <span>
+              Hold<span className="party-voice-long"> to talk</span>
+            </span>
+          )}
+        </Button>
+      )}
+      {live && face.stage === 'on' && (
+        <Button
+          className="party-camera-on"
+          variant="secondary"
+          size="sm"
+          aria-label="Turn off camera"
+          title="Your camera is on. Turn it off."
+          onClick={() => camera.stop()}
+        >
+          <Video size={18} aria-hidden />
+          <span>Camera on</span>
         </Button>
       )}
       <Modal
@@ -297,7 +430,21 @@ export function PartyVoice({
                   Keep listening only
                 </Button>
               )}
-              <Nearby peers={peers} toggleMute={toggleMute} circleNames={circleNames} />
+              {cameraAvailable && (
+                <Camera
+                  view={face}
+                  audience={audience}
+                  preview={() => void camera.preview()}
+                  turnOn={() => void camera.turnOn(showCamera)}
+                  stop={() => camera.stop()}
+                />
+              )}
+              <Nearby
+                peers={peers}
+                toggleMute={toggleMute}
+                toggleCamera={toggleCamera}
+                circleNames={circleNames}
+              />
               <Button variant="secondary" onClick={exit}>
                 Leave voice
               </Button>

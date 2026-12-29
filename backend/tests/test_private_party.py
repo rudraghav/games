@@ -103,7 +103,7 @@ def people(response):
     assert data["voice_peers"] is None
     for person in data["people"]:
         assert set(person) == {
-            "id", "name", "avatar", "frame", "x", "z", "held", "cue", "cue_id", "dance",
+            "id", "name", "avatar", "frame", "photo", "x", "z", "held", "cue", "cue_id", "dance",
         }
     return {person["id"]: person for person in data["people"]}
 

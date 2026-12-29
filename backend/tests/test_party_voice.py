@@ -75,7 +75,7 @@ def connect(client, path, who, zone="garden"):
     assert response.status_code == 200
     assert response.headers["cache-control"] == "private, no-store"
     data = response.json()
-    assert set(data) == {"url", "token", "voice_id"}
+    assert set(data) == {"url", "token", "voice_id", "camera"}
     assert data["url"] == URL and UUID(data["voice_id"]).version == 4
     claims = verify(data["token"])
     assert claims["sub"] == data["voice_id"]
@@ -84,7 +84,9 @@ def connect(client, path, who, zone="garden"):
     grant = claims["video"]
     assert grant["roomJoin"] and grant["canPublish"] and grant["canSubscribe"]
     assert grant["canUpdateOwnMetadata"] is False
-    assert grant["canPublishSources"] == ["microphone"] and grant["canPublishData"] is False
+    assert data["camera"] is settings().party_camera_enabled
+    allowed = ["microphone", "camera"] if data["camera"] else ["microphone"]
+    assert grant["canPublishSources"] == allowed and grant["canPublishData"] is False
     assert not any(grant.get(k) for k in ("roomAdmin", "roomCreate", "roomList", "roomRecord"))
     return grant["room"], data["voice_id"]
 
@@ -108,6 +110,17 @@ def test_voice_is_off_even_if_local_provider_credentials_are_present(monkeypatch
         _env_file=None, livekit_url=URL, livekit_api_key="testkey",
         livekit_api_secret=secrets.token_hex(32),
     ).party_voice_enabled is False
+
+
+def test_a_pass_allows_the_camera_only_when_it_is_switched_on(client, party, monkeypatch):
+    host, guest, path = party
+    assert Settings(_env_file=None).party_camera_enabled is False
+    connect(client, path, host)
+    monkeypatch.setattr(settings(), "party_camera_enabled", True)
+    connect(client, path, guest)
+    # Camera follows voice. It never opens a silent party by itself.
+    monkeypatch.setattr(settings(), "party_voice_enabled", False)
+    assert request(client, path, guest).status_code == 403
 
 
 @pytest.mark.parametrize(("field", "invalid"), [

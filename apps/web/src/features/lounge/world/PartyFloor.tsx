@@ -38,6 +38,7 @@ import {
 import { gameById } from '@games/api-client/catalog';
 import type { Party, PartyPulse, PartyTable } from '@games/api-client';
 import { Arcade } from './Arcade';
+import { LiveFace } from './LiveFace';
 import { Avatar, Button } from '@games/ui';
 import { setSounds, useSoundsOn } from '@/shared/sound';
 import { useMediaQuery } from '@/shared/use-media-query';
@@ -141,7 +142,8 @@ export default function PartyFloor({
   const playing = !!backToFloor;
   // A photo added at the party shows on your own circle at once.
   useEffect(() => {
-    if (world.profile.photo !== self.photo) world.setProfile({ ...world.profile, photo: self.photo });
+    if (world.profile.photo !== self.photo)
+      world.setProfile({ ...world.profile, photo: self.photo });
   }, [world, self.photo]);
   useEffect(() => {
     if (playing) world.park();
@@ -603,6 +605,10 @@ export default function PartyFloor({
                 }}
                 leave={session.leave}
                 toggleMute={session.toggleMute}
+                toggleCamera={session.toggleCamera}
+                cameraAvailable={voiceState.cameraAvailable}
+                showCamera={session.showCamera}
+                hideCamera={session.hideCamera}
                 resumeAudio={session.resumeAudio}
                 publish={session.publish}
                 onTalking={session.onTalking}
@@ -621,7 +627,7 @@ export default function PartyFloor({
               {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
             </button>
           )}
-          {!playing && !self.photo ? addPhoto : null}
+          {!playing && !self.photo && !voiceState.faces.has(self.id) ? addPhoto : null}
           {mapReady && !playing ? (
             <button
               type="button"
@@ -675,13 +681,23 @@ export default function PartyFloor({
                   <ul>
                     {people.map((person) => (
                       <li key={person.id}>
-                        <Avatar
-                          name={person.name}
-                          seed={person.avatar}
-                          frame={person.frame}
-                          photo={person.photo}
-                          size="sm"
-                        />
+                        {voiceState.faces.has(person.id) ? (
+                          <LiveFace
+                            stream={voiceState.faces.get(person.id)!}
+                            mirrored={person.id === self.id}
+                            label={
+                              person.id === self.id ? 'Your camera' : person.name + ' on camera'
+                            }
+                          />
+                        ) : (
+                          <Avatar
+                            name={person.name}
+                            seed={person.avatar}
+                            frame={person.frame}
+                            photo={person.photo}
+                            size="sm"
+                          />
+                        )}
                         <div>
                           <strong>{person.id === self.id ? 'You' : person.name}</strong>
                           <small>
@@ -718,6 +734,7 @@ export default function PartyFloor({
                     zone={zone}
                     sound={sound}
                     speaking={speaking}
+                    faces={voiceState.faces}
                     reducedMotion={reduced}
                     onStop={setActivity}
                     onSlow={fallback}

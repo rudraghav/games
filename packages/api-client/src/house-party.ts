@@ -138,14 +138,16 @@ const grant = z.object({
   voice_id: z.string().uuid(),
   url: z.string().regex(/^wss:\/\/[a-z0-9-]+\.livekit\.cloud\/?$/),
   token: z.string().min(1).max(8192),
+  // An older server only allows the microphone.
+  camera: z.boolean().default(false),
 });
 
 export function mapPartyVoice(wire: Wire['PartyVoiceGrant']) {
   const result = grant.safeParse(wire);
   // Do not include the credential or the validation input in an error.
   if (!result.success) throw new Error('Voice is unavailable.');
-  const { voice_id: voiceId, url, token } = result.data;
-  return { voiceId, url, token };
+  const { voice_id: voiceId, url, token, camera } = result.data;
+  return { voiceId, url, token, camera };
 }
 export type PartyVoiceGrant = ReturnType<typeof mapPartyVoice>;
 

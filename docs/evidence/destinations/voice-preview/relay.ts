@@ -30,7 +30,7 @@ export const voice = {
     signal.addEventListener('abort', () => void voice.leave(id), { once: true });
     // Begin in the join gesture. A blocked context is retried by the real Allow audio button.
     void context.resume().catch(() => {});
-    return { voiceId: id, token: id, url: 'offline' };
+    return { voiceId: id, token: id, url: 'offline', camera: true };
   },
   async leave(id: string) {
     if (active?.id !== id) return;
@@ -67,15 +67,54 @@ export async function sampleStream() {
   return destination.stream;
 }
 
-type Peer = { userId: string; voiceId?: string; muted: boolean; level: number };
+// Simulate a camera with a painted portrait that drifts a little, so a moving
+// picture is easy to tell from a still one. No device is ever opened.
+const portraits: Record<string, number> = { mira: 1, dev: 2, ravi: 3, nila: 4 };
+export async function sampleFace(which = 0) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 240;
+  const context = canvas.getContext('2d')!;
+  const sheet = new Image();
+  sheet.src = assets['/lounge/portraits.webp'];
+  await sheet.decode();
+  const stream = canvas.captureStream(15);
+  const track = stream.getVideoTracks()[0];
+  const paint = () => {
+    const t = performance.now() / 700;
+    const zoom = 260 + Math.sin(t) * 8;
+    const x = (240 - zoom) / 2 + Math.sin(t / 2) * 9;
+    context.drawImage(sheet, which * 128, 0, 128, 128, x, (240 - zoom) / 2, zoom, zoom);
+  };
+  paint();
+  const timer = setInterval(() => {
+    if (track.readyState === 'live') return paint();
+    clearInterval(timer);
+  }, 66);
+  return stream;
+}
+
+type Peer = {
+  userId: string;
+  voiceId?: string;
+  muted: boolean;
+  hidden?: boolean;
+  level: number;
+};
 type Options = {
   token: string;
   signal: AbortSignal;
   onSpeakers: (ids: string[]) => void;
   onPlaybackBlocked: (blocked: boolean) => void;
+  onFaces: (faces: ReadonlyMap<string, MediaStream>) => void;
 };
 
-export async function connectPartyVoice({ token, signal, onSpeakers, onPlaybackBlocked }: Options) {
+export async function connectPartyVoice({
+  token,
+  signal,
+  onSpeakers,
+  onPlaybackBlocked,
+  onFaces,
+}: Options) {
   signal.throwIfAborted();
   if (active?.id !== token) throw new Error('Rehearsal ended.');
   const { context } = active;
@@ -89,6 +128,22 @@ export async function connectPartyVoice({ token, signal, onSpeakers, onPlaybackB
   let rest = 0;
   let bus: GainNode | undefined;
   let loopback: MediaStreamAudioSourceNode | undefined;
+  let camera: MediaStreamTrack | undefined;
+  // Mira has her camera on from the start. The others keep their pictures.
+  let mira: MediaStream | undefined;
+  let shown = false;
+  function look() {
+    const visible = Boolean(mira) && near.some((p) => p.userId === 'mira' && !p.hidden);
+    if (visible === shown) return;
+    shown = visible;
+    onFaces(new Map(visible ? [['mira', mira!]] : []));
+  }
+  if (typeof document.createElement === 'function')
+    void sampleFace(portraits.mira).then((stream) => {
+      if (closed) return stream.getTracks().forEach((track) => track.stop());
+      mira = stream;
+      look();
+    });
 
   function quiet() {
     bus?.disconnect();
@@ -140,13 +195,17 @@ export async function connectPartyVoice({ token, signal, onSpeakers, onPlaybackB
     context.removeEventListener('statechange', blocked);
     loopback?.disconnect();
     bus?.disconnect();
+    mira?.getTracks().forEach((track) => track.stop());
+    camera?.stop();
     void voice.leave(token);
   }
   signal.addEventListener('abort', close, { once: true });
   return {
     setPeers(peers: Peer[]) {
       if (closed) return;
-      near = peers.filter((p) => tunes[p.userId] && p.level > 0 && !p.muted);
+      near = peers.filter((p) => tunes[p.userId] && p.level > 0);
+      look();
+      near = near.filter((p) => !p.muted);
       const playing = near.find((p) => p.userId === current);
       if (playing && bus) bus.gain.setTargetAtTime(playing.level, context.currentTime, 0.04);
       else if (current) quiet();
@@ -158,6 +217,14 @@ export async function connectPartyVoice({ token, signal, onSpeakers, onPlaybackB
       const trim = context.createGain();
       trim.gain.value = 0.4;
       loopback.connect(trim).connect(context.destination);
+    },
+    async showCamera(track: MediaStreamTrack) {
+      if (closed || track.readyState !== 'live') throw new Error('Rehearsal ended.');
+      camera = track;
+    },
+    hideCamera() {
+      camera?.stop();
+      camera = undefined;
     },
     async resumeAudio() {
       if (!closed) await context.resume();

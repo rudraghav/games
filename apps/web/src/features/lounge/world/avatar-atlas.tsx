@@ -26,6 +26,8 @@ export interface AtlasPerson {
   frame: string | null;
   /** Their real photo, already loaded (`shared/person-photos.ts`). */
   photo?: CanvasImageSource | null;
+  /** Your own camera, shown the way a mirror would. */
+  mirrored?: boolean;
 }
 
 function initials(name: string) {
@@ -128,7 +130,16 @@ export function paintCircle(
   context.fillRect(cx - radius, cy - radius, diameter, diameter);
   if (person.photo) {
     context.imageSmoothingQuality = 'high';
-    context.drawImage(person.photo, cx - radius, cy - radius, diameter, diameter);
+    // Photos are already square. A camera is cut to its middle square.
+    const video = 'videoWidth' in person.photo ? person.photo : null;
+    if (video) {
+      const side = Math.min(video.videoWidth, video.videoHeight);
+      if (person.mirrored) {
+        context.translate(cx * 2, 0);
+        context.scale(-1, 1);
+      }
+      context.drawImage(video, (video.videoWidth - side) / 2, (video.videoHeight - side) / 2, side, side, cx - radius, cy - radius, diameter, diameter);
+    } else context.drawImage(person.photo, cx - radius, cy - radius, diameter, diameter);
   } else if (person.picture !== null && art.portraits) {
     context.drawImage(art.portraits, person.picture * 128, 0, 128, 128, cx - radius - 2 * k, cy - radius, diameter + 4 * k, diameter + 4 * k);
   } else {
@@ -171,16 +182,16 @@ export class AvatarAtlas {
     this.font = cssFont('--font-body', 'sans-serif');
   }
 
+  get art(): CircleArt {
+    return { frames: this.frames, portraits: this.portraits, font: this.font };
+  }
+
   /** Paint one person into a cell. Cheap enough to call when someone new arrives. */
   draw(cell: number, person: AtlasPerson) {
     const context = this.context;
     const left = (cell % ATLAS_COLUMNS) * ATLAS_CELL;
     const top = Math.floor(cell / ATLAS_COLUMNS) * ATLAS_CELL;
     context.clearRect(left, top, ATLAS_CELL, ATLAS_CELL);
-    paintCircle(context, left + ATLAS_CELL / 2, top + CENTRE_Y, DIAMETER, person, {
-      frames: this.frames,
-      portraits: this.portraits,
-      font: this.font,
-    });
+    paintCircle(context, left + ATLAS_CELL / 2, top + CENTRE_Y, DIAMETER, person, this.art);
   }
 }

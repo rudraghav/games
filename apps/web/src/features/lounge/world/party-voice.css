@@ -53,8 +53,10 @@
     margin: var(--space-2) 0;
   }
   .party-voice-near li {
-    justify-content: space-between;
     overflow-wrap: anywhere;
+  }
+  .party-voice-near li > span {
+    margin-right: auto;
   }
   .party-voice-near .button {
     flex-shrink: 0;
@@ -96,6 +98,52 @@
     background: var(--color-pine);
     color: var(--color-surface);
   }
+  .live-face {
+    display: block;
+    width: 64px;
+    aspect-ratio: 1;
+    flex-shrink: 0;
+    border-radius: 50%;
+    object-fit: cover;
+    background: var(--color-sage-light);
+    box-shadow: 0 0 0 3px var(--color-surface);
+  }
+  /* Names stay in one column when only some guests are on camera. */
+  .house-list ul:has(.live-face) li > .avatar {
+    margin-inline: 16px;
+  }
+  .live-face[data-mirrored] {
+    transform: scaleX(-1);
+  }
+  .party-camera {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .party-camera h3 {
+    font-size: 14px;
+  }
+  .party-camera p {
+    margin: 0;
+  }
+  .party-camera-face {
+    display: grid;
+    place-items: center;
+  }
+  .party-camera-face .live-face {
+    width: 160px;
+  }
+  .party-camera-choice {
+    display: flex;
+    gap: var(--space-2);
+  }
+  .party-camera-choice > :first-child {
+    flex: 1;
+  }
+  .house-switches .party-camera-on {
+    background: var(--color-danger);
+    color: var(--color-surface);
+    border-color: transparent;
+  }
   @media (max-width: 760px) {
     .house-switches button.party-voice-hold {
       width: 122px;
@@ -103,6 +151,19 @@
     }
   }
   @media (max-width: 520px) {
+    /* With the camera on, this row holds seven controls. */
+    .house-switches:has(.party-camera-on) button.party-voice-hold {
+      width: 96px;
+      padding-inline: var(--space-2);
+      white-space: nowrap;
+    }
+    .house-switches .party-voice-hold > span,
+    .house-switches .party-voice-long {
+      display: inline;
+    }
+    .house-switches:has(.party-camera-on) .party-voice-long {
+      display: none;
+    }
     .house-top:has(.party-voice-switch) {
       flex-direction: column;
       padding-block: max(var(--space-2), env(safe-area-inset-top)) var(--space-2);
@@ -141,5 +202,14 @@
     .house-switches .party-voice-hold svg {
       display: none;
     }
+  }
+}
+
+/* Outside the layer to follow arcade.css. Its header leaves out the privacy line on phones and
+   sizes the title for a row; with voice the header is a column, so the title is one line, left. */
+@media (max-width: 510px) {
+  .house-top:has(.party-voice-switch):has(.cab-open) .house-heading {
+    flex: none;
+    flex-direction: row;
   }
 }

@@ -68,12 +68,13 @@ def _sign(video: dict[str, object], subject: str | None = None) -> str:
 def voice_grant(
     room_id: str, zone: str, voice_id: str, circle_id: str | None = None,
 ) -> PartyVoiceGrant:
+    camera = settings().party_camera_enabled
     token = _sign({
         "room": _room(room_id, zone, circle_id), "roomJoin": True, "canSubscribe": True,
-        "canPublish": True, "canPublishSources": ["microphone"], "canPublishData": False,
-        "canUpdateOwnMetadata": False,
+        "canPublish": True, "canPublishData": False, "canUpdateOwnMetadata": False,
+        "canPublishSources": ["microphone", "camera"] if camera else ["microphone"],
     }, voice_id)
-    return PartyVoiceGrant(url=settings().livekit_url, token=token, voice_id=voice_id)
+    return PartyVoiceGrant(url=settings().livekit_url, token=token, voice_id=voice_id, camera=camera)
 
 
 def _remove(item: VoiceRemoval) -> bool:

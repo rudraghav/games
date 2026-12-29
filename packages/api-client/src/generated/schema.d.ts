@@ -2506,6 +2506,11 @@ export interface components {
             token: string;
             /** Voice Id */
             voice_id: string;
+            /**
+             * Camera
+             * @default false
+             */
+            camera: boolean;
         };
         /** PartyVoiceJoin */
         PartyVoiceJoin: {

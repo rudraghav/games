@@ -8125,6 +8125,11 @@
           "voice_id": {
             "type": "string",
             "title": "Voice Id"
+          },
+          "camera": {
+            "type": "boolean",
+            "title": "Camera",
+            "default": false
           }
         },
         "type": "object",

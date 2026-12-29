@@ -41,6 +41,7 @@ const grant = mapPartyVoice({
   url: 'wss://test.livekit.cloud',
   token: 'test-only',
   voice_id: ownVoice,
+  camera: true,
 });
 const party = mapParty(wire);
 
@@ -58,6 +59,8 @@ function fixture() {
     close: vi.fn(),
     publish: vi.fn(async () => {}),
     resumeAudio: vi.fn(async () => {}),
+    showCamera: vi.fn(async () => {}),
+    hideCamera: vi.fn(),
   } satisfies VoiceTransport;
   vi.mocked(connectPartyVoice).mockResolvedValue(transport);
   const session = new PartyVoiceSession(world, door);
@@ -292,13 +295,13 @@ describe('consent follows a single private circle roster', () => {
     await vi.dynamicImportSettled();
     expect(session.snapshot().status).toBe('live');
     expect(transport.setPeers).toHaveBeenLastCalledWith([
-      { userId: other, voiceId: nearbyVoice, level: 1, muted: false },
+      { userId: other, voiceId: nearbyVoice, level: 1, muted: false, hidden: false },
     ]);
     session.toggleMute(other);
     world.position.x = 17;
     session.mix();
     expect(transport.setPeers).toHaveBeenLastCalledWith([
-      { userId: other, voiceId: nearbyVoice, level: 1, muted: true },
+      { userId: other, voiceId: nearbyVoice, level: 1, muted: true, hidden: false },
     ]);
     pulse({ ...inCircle, voicePeers: [] });
     expect(transport.setPeers).toHaveBeenLastCalledWith([]);
@@ -378,5 +381,61 @@ describe('consent follows a single private circle roster', () => {
     expect(door.leave).toHaveBeenCalledWith(ownVoice);
     expect(connectPartyVoice).not.toHaveBeenCalled();
     expect(session.voiceId).toBeUndefined();
+  });
+});
+
+describe('a camera belongs to one voice visit', () => {
+  const picture = () => {
+    const track = { stop: vi.fn() };
+    const stream = { getVideoTracks: () => [track], getTracks: () => [track] };
+    return { track, stream: stream as unknown as MediaStream };
+  };
+
+  it('shows your own face, then stops the device when voice ends for any reason', async () => {
+    for (const finish of ['leave', 'interrupt', 'circle'] as const) {
+      const { session, transport, pulse } = await connected();
+      const { track, stream } = picture();
+      await session.showCamera(stream);
+      expect(transport.showCamera).toHaveBeenCalledWith(track);
+      expect(session.snapshot().faces.get(selfId)).toBe(stream);
+      if (finish === 'circle')
+        pulse({
+          ...party,
+          circle: { id: 'c', memberIds: [selfId, other] },
+        } as unknown as Party);
+      else session[finish]();
+      expect(track.stop).toHaveBeenCalled();
+      expect(session.snapshot().faces.size).toBe(0);
+      expect(session.snapshot().cameraAvailable).toBe(false);
+      vi.useRealTimers();
+      vi.mocked(connectPartyVoice).mockClear();
+    }
+  });
+
+  it('refuses a camera when the server only allows a microphone, or nobody joined voice', async () => {
+    const { track, stream } = picture();
+    const { session, door, pulse, transport } = fixture();
+    await expect(session.showCamera(stream)).rejects.toThrow();
+    door.join.mockResolvedValueOnce({ ...grant, camera: false });
+    await session.join();
+    pulse();
+    await vi.dynamicImportSettled();
+    expect(session.snapshot()).toMatchObject({ status: 'live', cameraAvailable: false });
+    await expect(session.showCamera(stream)).rejects.toThrow();
+    expect(track.stop).toHaveBeenCalledTimes(2);
+    expect(transport.showCamera).not.toHaveBeenCalled();
+    session.leave();
+  });
+
+  it('hides one friend’s camera without muting them', async () => {
+    const { session, transport, options } = await connected();
+    options.onFaces(new Map([[other, picture().stream]]));
+    expect(session.snapshot().peers[0]).toMatchObject({ camera: 'on', muted: false });
+    session.toggleCamera(other);
+    expect(transport.setPeers.mock.lastCall?.[0][0]).toMatchObject({ hidden: true, muted: false });
+    expect(session.snapshot().peers[0].camera).toBe('hidden');
+    session.toggleCamera(other);
+    expect(transport.setPeers.mock.lastCall?.[0][0]).toMatchObject({ hidden: false });
+    session.leave();
   });
 });

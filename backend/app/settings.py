@@ -44,6 +44,8 @@ class Settings(BaseSettings):
 
     # Optional. A disabled or incomplete provider keeps the party silent.
     party_voice_enabled: bool = False
+    # Camera travels on the voice connection. It stays off unless voice is on too.
+    party_camera_enabled: bool = False
     livekit_url: str = ""
     livekit_api_key: str = Field(default="", repr=False)
     livekit_api_secret: str = Field(default="", repr=False)

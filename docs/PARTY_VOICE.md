@@ -36,7 +36,27 @@ permission is required. Its listening quiz is specific to the rehearsal.
 4. **Turn off mic** stops capture while you keep listening. **Leave voice**
    stops both. A hidden tab, changing spaces, going back to a game and
    losing the session also require a new opt-in. Losing window focus releases
-   a held microphone. No recording, video, transcription or automatic rejoin.
+   a held microphone. No recording, transcription or automatic rejoin.
+
+## Camera
+
+Camera is part of voice, never a separate audience. It needs `PARTY_CAMERA_ENABLED=true` as well
+as working voice, and stays off by default.
+
+- **Check my camera** opens the device and shows you only to yourself. **Turn on camera** then
+  shows you to the people who can hear you: nearby on the floor, or everyone in your circle.
+- Your face replaces your picture in your round place on the floor and in the guest list. Your own
+  view is mirrored. A red **Camera on** button stays in the header; one press turns it off.
+- Leaving voice, hiding the tab, changing your circle, losing the connection or unplugging the
+  camera turns it off and stops the device. It never comes back by itself.
+- **Hide** beside a name removes one person's camera for you. They stay in earshot and are not told.
+  Mute and Hide are separate. A block removes both.
+- You receive at most the eight nearest cameras. Each is about 320 px, 15 frames a second and
+  capped at 150 kbit/s, so one viewer of eight faces uses about 0.5 GB an hour. Check the
+  provider's transfer allowance before enabling it for many people.
+- Nothing is recorded or stored. The provider room carries the video; Games servers never see it.
+- `adaptiveStream` is off on purpose. The SDK pauses video that is not in a visible video element,
+  and the floor draws faces in WebGL. We subscribe to the faces we want instead.
 
 ## Permission boundary
 
@@ -49,7 +69,7 @@ permission is required. Its listening quiz is specific to the rehearsal.
   to a provider identity may take until the signed session refreshes.
 - Joining issues a new random participant ID and a 60-second admission JWT.
   A keyed digest of the room and space identifies the provider room. Publishing
-  is limited to microphone tracks. The app stores no token in a URL, query
+  is limited to microphone tracks, plus camera tracks when camera is enabled. The app stores no token in a URL, query
   cache or database. LiveKit receives the media and connection metadata.
   The Games server keeps the latest pose, session ID and last renewal only.
   The in-memory grant is passed to the SDK after an authorized pulse.
@@ -117,6 +137,7 @@ other circles never hear a new group. Joining a circle never opens a mic.
    `LIVEKIT_API_KEY` and the `LIVEKIT_API_SECRET` (32 or more characters).
    Use HTTPS for the web app. Keep the lounge restricted to the pilot
    accounts. Set `PARTY_VOICE_ENABLED=true` only in that environment.
+   Add `PARTY_CAMERA_ENABLED=true` when camera has passed the same device checks.
 4. Verify microphone permission, denial and re-entry on two physical phones
    and a laptop. Run two simultaneous conversations with four people. Have
    a listener walk in and out, mute, block and get removed while speaking.

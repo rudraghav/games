@@ -36,6 +36,7 @@ import {
   type Material,
 } from 'three';
 import { personPhoto } from '@/shared/person-photos';
+import { LiveFaces } from './live-faces';
 import { ATLAS_CELL, ATLAS_CELLS, ATLAS_COLUMNS, AvatarAtlas, CENTRE_Y, DIAMETER, palette } from './avatar-atlas';
 import { fitTableButton, place, TABLE_TARGET, type Placement } from './model/declutter';
 import { FrameGovernor, venueRatio } from './model/frame-governor';
@@ -134,6 +135,8 @@ export interface SalonSceneProps {
   controls: SceneControls;
   spec: () => SceneSpec;
   reducedMotion: boolean;
+  /** Cameras to show in place of pictures, by person. */
+  faces?: ReadonlyMap<string, MediaStream>;
   onStop?: (station: Stop) => void;
   onPick: (pick: ScenePick) => void;
   onArcade?: () => void;
@@ -532,6 +535,7 @@ class SalonRenderer {
   private readonly selfRing: Mesh;
   private readonly atlas = new AvatarAtlas();
   private readonly atlasTexture: CanvasTexture;
+  private readonly faces: LiveFaces;
   private readonly cells = new Map<string, number>();
   private readonly drawn = new Map<string, string>();
   private atlasReady = false;
@@ -635,6 +639,10 @@ class SalonRenderer {
     this.dotRims.renderOrder = 6;
     this.dots.renderOrder = 7;
     this.scene.add(this.shadows, this.rings, this.pathDots, this.selfRing, this.bases, this.people, this.dotRims, this.dots);
+
+    const live = new Group();
+    this.scene.add(live);
+    this.faces = new LiveFaces(live, (map) => new InstancedMesh(atlasGeometry(1), atlasMaterial(map, 1, 1), 1));
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(host);
@@ -946,6 +954,7 @@ class SalonRenderer {
     const yaw = this.props.controls.yaw.current;
     const { right, down } = screenAxes(yaw);
     this.bodies.clear();
+    this.faces.begin(this.props.faces);
     const tilt = this.view().tilt;
     let pictures = 0;
     let stands = 0;
@@ -991,9 +1000,12 @@ class SalonRenderer {
         helper.rotation.set(-disc.lean, yaw + (dance?.turn ?? 0), person.lean + life.sway + pose.roll + (dance?.lean ?? 0), 'YXZ');
         helper.scale.setScalar(DISC_PLANE * scale);
         helper.updateMatrix();
-        this.people.setMatrixAt(pictures, helper.matrix);
-        cellArray[pictures] = cell;
-        fadeArray[pictures++] = far;
+        const circle = { name: person.name, avatar: person.avatar, picture: null, frame: person.frame };
+        if (!this.faces.place(person.id, circle, helper.matrix, far, now, person.self, this.atlas.art)) {
+          this.people.setMatrixAt(pictures, helper.matrix);
+          cellArray[pictures] = cell;
+          fadeArray[pictures++] = far;
+        }
         head = this.projectAtHeight(disc.x, disc.y, disc.z);
         const reach = (DISC / 2) * scale;
         top = this.projectAtHeight(disc.x + disc.up.x * reach, disc.y + disc.up.y * reach, disc.z + disc.up.z * reach).y;
@@ -1449,6 +1461,7 @@ class SalonRenderer {
     this.glints?.material.dispose();
     this.glints?.dispose();
     this.atlasTexture.dispose();
+    this.faces.dispose();
     this.lipTexture?.dispose();
     this.catTexture?.dispose();
     this.drinksTexture.dispose();

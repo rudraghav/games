@@ -33,11 +33,21 @@ function register(s, world) {
       "import {sampleStream} from 'local:relay';\n" +
       read(path).replace('navigator.mediaDevices.getUserMedia', 'sampleStream'),
   }));
+  s.onLoad({ filter: /\/party-camera\.ts$/ }, ({ path }) => ({
+    loader: 'ts',
+    contents:
+      "import {sampleFace} from 'local:relay';\n" +
+      read(path).replace(
+        /navigator\.mediaDevices\.getUserMedia\([\s\S]*?\n  \}\);/,
+        'sampleFace();',
+      ),
+  }));
   s.onLoad({ filter: /\/PartyVoice\.tsx$/ }, ({ path }) => ({
     loader: 'tsx',
     contents: read(path)
       .replace('Test microphone', 'Test simulated mic')
       .replace('Waiting for permission…', 'Starting tone…')
+      .replace('Check my camera', 'Check simulated camera')
       .replace('I’m 18 or older', 'Play sample tones on this device')
       .replace(
         'Say a few words. This test stays on your device.',

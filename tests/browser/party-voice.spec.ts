@@ -76,3 +76,62 @@ test('voice rehearsal gates playback, follows the guest, and releases on blur', 
   await menu.click();
   await expect(button('Join voice')).toBeDisabled();
 });
+
+test('a camera is seen by you first, then by people in earshot, and always has a way off', async ({
+  page,
+}) => {
+  const source = execFileSync(
+    process.execPath,
+    ['docs/evidence/destinations/voice-preview/render.cjs', '--stdout'],
+    { maxBuffer: 4_000_000 },
+  );
+  await page.route('**/*', (route) =>
+    route.request().resourceType() === 'document'
+      ? route.fulfill({
+          body: source,
+          contentType: 'text/html',
+          headers: { 'Permissions-Policy': 'microphone=(), camera=()' },
+        })
+      : route.abort(),
+  );
+  await page.goto('/voice-rehearsal.html?view=list');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const list = page.getByRole('main').getByRole('list');
+  await button('Party voice').click();
+  await page.getByRole('checkbox', { name: 'I’m 18 or older' }).check();
+  await button('Join voice').click();
+
+  // Mira is on camera. One person can look away without telling her.
+  await button('Hide Mira’s camera').click();
+  await expect(button('Show Mira’s camera')).toBeVisible();
+  await expect(list.getByLabel('Mira on camera')).toHaveCount(0);
+  await button('Show Mira’s camera').click();
+
+  // Closing the panel drops a preview nobody has seen.
+  await button('Check simulated camera').click();
+  await expect(page.getByText('Only you can see this.')).toBeVisible();
+  await expect(list.getByLabel('Your camera')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(button('Turn off camera')).toHaveCount(0);
+  await expect(list.getByLabel('Mira on camera')).toBeVisible();
+
+  await button('Party voice').click();
+  await button('Check simulated camera').click();
+  await button('Turn on camera').click();
+  await expect(page.getByText('People who can hear you can see you.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(list.getByLabel('Your camera')).toBeVisible();
+
+  // Out of earshot, out of sight.
+  await list
+    .getByRole('listitem')
+    .filter({ hasText: 'Dev' })
+    .getByRole('button', { name: 'Walk over' })
+    .click();
+  await expect(list.getByLabel('Mira on camera')).toHaveCount(0);
+
+  // One press in the header, from anywhere, turns it off.
+  await button('Turn off camera').click();
+  await expect(list.getByLabel('Your camera')).toHaveCount(0);
+  await expect(button('Turn off camera')).toHaveCount(0);
+});

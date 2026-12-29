@@ -1,18 +1,37 @@
 import { loadLiveKit } from './livekit-loader';
+import { FACE_RATE } from './party-camera';
 
-type Peer = { userId: string; voiceId: string; level: number; pan?: number; muted: boolean };
+type Peer = {
+  userId: string;
+  voiceId: string;
+  level: number;
+  pan?: number;
+  muted: boolean;
+  /** This guest chose not to see their camera. */
+  hidden?: boolean;
+};
+export type Faces = ReadonlyMap<string, MediaStream>;
 type Options = {
   url: string;
   token: string;
   signal: AbortSignal;
   onSpeakers(userIds: string[]): void;
   onPlaybackBlocked(blocked: boolean): void;
+  /** Cameras you can see now, by guest. */
+  onFaces(faces: Faces): void;
   onDisconnect(): void;
 };
+
+/** The nearest faces first. More than this costs a phone more than it adds to a conversation. */
+export const FACES = 8;
+const FACE_BITRATE = 150_000;
 
 export interface VoiceTransport {
   setPeers(peers: readonly Peer[]): void;
   publish(track: MediaStreamTrack): Promise<void>;
+  /** Show your camera to the same people who can hear you. */
+  showCamera(track: MediaStreamTrack): Promise<void>;
+  hideCamera(): void;
   resumeAudio(): Promise<void>;
   close(): void;
 }
@@ -64,6 +83,15 @@ interface Room {
       grants: { participantIdentity: string; allowAll: true }[],
     ): void;
     publishTrack(track: LocalMic, options: { source: 'microphone' }): Promise<unknown>;
+    publishTrack(
+      track: MediaStreamTrack,
+      options: {
+        source: 'camera';
+        simulcast: false;
+        videoCodec: 'vp8';
+        videoEncoding: { maxBitrate: number; maxFramerate: number };
+      },
+    ): Promise<unknown>;
     unpublishTrack(track: MediaStreamTrack): Promise<unknown>;
   };
   on<K extends keyof Events>(event: K, handler: (...args: Events[K]) => void): void;
@@ -77,7 +105,7 @@ export interface LiveKitSdk {
     userProvided: true,
   ) => LocalMic;
   Room: new (options: {
-    adaptiveStream: true;
+    adaptiveStream: false;
     dynacast: true;
     webAudioMix: false;
     reconnectPolicy: { nextRetryDelayInMs(): null };
@@ -144,13 +172,15 @@ function spatialOutput(
 }
 
 export async function connectPartyVoice(options: Options): Promise<VoiceTransport> {
-  const { signal, onSpeakers, onPlaybackBlocked, onDisconnect } = options;
+  const { signal, onSpeakers, onPlaybackBlocked, onFaces, onDisconnect } = options;
   signal.throwIfAborted();
   const sdk = await loadLiveKit();
   signal.throwIfAborted();
   sdk.setLogLevel('silent');
   const room = new sdk.Room({
-    adaptiveStream: true,
+    // Faces are drawn on the 3D floor, not in a video element the SDK can see. Adaptive
+    // streams would treat every one as off screen and pause it. We choose who to watch.
+    adaptiveStream: false,
     dynacast: true,
     webAudioMix: false,
     reconnectPolicy: { nextRetryDelayInMs: () => null },
@@ -159,7 +189,10 @@ export async function connectPartyVoice(options: Options): Promise<VoiceTranspor
   const listeners: (() => void)[] = [];
   let closed = false;
   let mic: MediaStreamTrack | undefined;
+  let camera: MediaStreamTrack | undefined;
   let publishing = false;
+  let watching = new Set<string>();
+  const faces = new Map<Publication, { id: string; track: AudioTrack; stream: MediaStream }>();
   let nearby = new Map<string, Peer>();
   let granted = new Set<string>();
   let speakers: string[] = [];
@@ -198,7 +231,8 @@ export async function connectPartyVoice(options: Options): Promise<VoiceTranspor
   // Permissions are sent over the signalling connection, separate from playback volume.
   // Keep the relay closed through publication, including a replacement device.
   function authorize() {
-    const ids = !publishing && mic?.readyState === 'live' ? [...nearby.keys()] : [];
+    const sending = mic?.readyState === 'live' || camera?.readyState === 'live';
+    const ids = !publishing && sending ? [...nearby.keys()] : [];
     if (ids.length === granted.size && ids.every((id) => granted.has(id))) return;
     local.setTrackSubscriptionPermissions(
       false,
@@ -218,7 +252,38 @@ export async function connectPartyVoice(options: Options): Promise<VoiceTranspor
     onSpeakers(next);
   }
 
+  function shareFaces() {
+    const seen = new Map<string, MediaStream>();
+    for (const { id, stream } of faces.values()) {
+      const peer = nearby.get(id);
+      if (peer) seen.set(peer.userId, stream);
+    }
+    onFaces(seen);
+  }
+
+  function look(pub: Publication, participant: Participant, incoming?: AudioTrack) {
+    const id = participant.identity;
+    if (
+      pub.source !== 'camera' ||
+      !watching.has(id) ||
+      room.remoteParticipants.get(id) !== participant
+    ) {
+      detach(pub);
+      if (wanted.delete(pub) || incoming) pub.setSubscribed(false);
+      return;
+    }
+    if (!wanted.has(pub)) {
+      wanted.add(pub);
+      pub.setSubscribed(true);
+    }
+    const track = incoming ?? pub.track;
+    if (!track?.mediaStreamTrack || faces.get(pub)?.track === track) return;
+    faces.set(pub, { id, track, stream: new MediaStream([track.mediaStreamTrack]) });
+    shareFaces();
+  }
+
   function detach(pub: Publication) {
+    if (faces.delete(pub) && !closed) shareFaces();
     const output = playing.get(pub);
     if (!output) return;
     playing.delete(pub);
@@ -238,6 +303,7 @@ export async function connectPartyVoice(options: Options): Promise<VoiceTranspor
   }
 
   function sync(pub: Publication, participant: Participant, incoming?: AudioTrack) {
+    if (pub.kind === 'video') return look(pub, participant, incoming);
     const id = participant.identity;
     const peer = nearby.get(id);
     if (
@@ -296,6 +362,7 @@ export async function connectPartyVoice(options: Options): Promise<VoiceTranspor
       mic.enabled = false;
       mic.stop();
     }
+    camera?.stop();
     signal.removeEventListener('abort', close);
     for (const remove of listeners) remove();
     nearby.clear();
@@ -305,6 +372,7 @@ export async function connectPartyVoice(options: Options): Promise<VoiceTranspor
       // The signal may already be down. Local capture is stopped either way.
     }
     for (const pub of playing.keys()) detach(pub);
+    faces.clear();
     if (context) {
       context.onstatechange = null;
       void context.close().catch(() => {});
@@ -340,11 +408,12 @@ export async function connectPartyVoice(options: Options): Promise<VoiceTranspor
   listen('trackPublished', (pub, participant) => sync(pub, participant));
   listen('trackSubscribed', (track, pub, participant) => sync(pub, participant, track));
   listen('trackUnsubscribed', (track, pub) => {
-    if (playing.get(pub)?.track === track) detach(pub);
+    if (playing.get(pub)?.track === track || faces.get(pub)?.track === track) detach(pub);
   });
   listen('trackUnpublished', detach);
   listen('participantDisconnected', ({ identity }) => {
-    for (const [pub, output] of playing) if (output.id === identity) detach(pub);
+    for (const shown of [playing, faces])
+      for (const [pub, output] of shown) if (output.id === identity) detach(pub);
   });
   listen('activeSpeakersChanged', (active) => {
     speakers = active.map(({ identity }) => identity);
@@ -373,6 +442,13 @@ export async function connectPartyVoice(options: Options): Promise<VoiceTranspor
           .filter((peer) => Number.isFinite(peer.level) && peer.level > 0)
           .map((peer) => [peer.voiceId, peer]),
       );
+      watching = new Set(
+        [...nearby.values()]
+          .filter((peer) => !peer.hidden)
+          .sort((a, b) => b.level - a.level)
+          .slice(0, FACES)
+          .map((peer) => peer.voiceId),
+      );
       try {
         authorize();
         // Already-published tracks do not produce a trackPublished event on join.
@@ -382,6 +458,7 @@ export async function connectPartyVoice(options: Options): Promise<VoiceTranspor
         for (const [pub, { id }] of playing) {
           if (!nearby.has(id) || nearby.get(id)?.muted) detach(pub);
         }
+        for (const [pub, { id }] of faces) if (!watching.has(id)) detach(pub);
       } catch {
         // A failed permission update must not leave the previous grants live.
         lost();
@@ -422,6 +499,49 @@ export async function connectPartyVoice(options: Options): Promise<VoiceTranspor
         lost();
       }
       throw new Error('Microphone unavailable.');
+    },
+    async showCamera(track) {
+      if (
+        closed ||
+        camera?.readyState === 'live' ||
+        track.kind !== 'video' ||
+        track.readyState !== 'live'
+      )
+        throw new Error('Camera unavailable.');
+      camera = track;
+      try {
+        await local.publishTrack(track, {
+          source: 'camera',
+          simulcast: false,
+          videoCodec: 'vp8',
+          videoEncoding: { maxBitrate: FACE_BITRATE, maxFramerate: FACE_RATE },
+        });
+        if (closed) throw new Error();
+        // Turned off, or the device was unplugged, while the relay was still answering.
+        if (camera !== track || track.readyState !== 'live') {
+          await local.unpublishTrack(track);
+          throw new Error();
+        }
+        authorize();
+      } catch {
+        track.stop();
+        if (camera === track) camera = undefined;
+        // A camera that fails leaves the conversation open.
+        throw new Error('Camera unavailable.');
+      }
+    },
+    hideCamera() {
+      const track = camera;
+      camera = undefined;
+      if (!track) return;
+      track.stop();
+      if (closed) return;
+      try {
+        authorize();
+        void local.unpublishTrack(track).catch(() => {});
+      } catch {
+        lost();
+      }
     },
     async resumeAudio() {
       if (closed) return;

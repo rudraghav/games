@@ -1,7 +1,7 @@
 import type { Party, PartyVoiceGrant } from '@games/api-client';
 import type { LoungeWorld } from '../lounge-world';
 import { nearbyMix } from './destination-audio';
-import type { VoiceTransport } from './party-voice-transport';
+import type { Faces, VoiceTransport } from './party-voice-transport';
 
 export type VoiceDoor = {
   join(signal: AbortSignal, circleId?: string | null): Promise<PartyVoiceGrant>;
@@ -16,22 +16,37 @@ type Connection = {
   grant?: PartyVoiceGrant;
   transport?: VoiceTransport;
   mic?: MediaStreamTrack;
+  camera?: MediaStream;
   deadline: number;
 };
-type Nearby = { id: string; name: string; muted: boolean; speaking: boolean };
+type Nearby = {
+  id: string;
+  name: string;
+  muted: boolean;
+  speaking: boolean;
+  /** Their camera: nothing to see, on your screen, or hidden by you. */
+  camera: 'off' | 'on' | 'hidden';
+};
 type VoiceState = {
   status: 'idle' | 'joining' | 'live' | 'error';
   error: string | null;
   playbackBlocked: boolean;
   talking: boolean;
   peers: Nearby[];
+  /** Whether this visit may show a camera at all. */
+  cameraAvailable: boolean;
+  /** Live faces by guest, including your own once it is on. */
+  faces: Faces;
 };
+const nobody: Faces = new Map();
 const initial: VoiceState = {
   status: 'idle',
   error: null,
   playbackBlocked: false,
   talking: false,
   peers: [],
+  cameraAvailable: false,
+  faces: nobody,
 };
 
 // Shorter than the relay roster's six-second server lease. Age from the
@@ -47,6 +62,8 @@ export class PartyVoiceSession {
   private state = initial;
   private allowed: (Party['people'][number] & { voiceId: string })[] = [];
   private muted = new Set<string>();
+  private hidden = new Set<string>();
+  private seen: Faces = nobody;
   private listener?: { x: number; z: number; yaw: number };
   private speaking = new Set<string>();
   private timer?: ReturnType<typeof setTimeout>;
@@ -125,6 +142,11 @@ export class PartyVoiceSession {
           this.speaking = new Set(ids);
           this.displayPeers();
         },
+        onFaces: (faces) => {
+          if (!current()) return;
+          this.seen = faces;
+          this.showFaces();
+        },
         onPlaybackBlocked: (playbackBlocked) => {
           if (current() && playbackBlocked !== this.state.playbackBlocked)
             this.update({ playbackBlocked });
@@ -138,7 +160,7 @@ export class PartyVoiceSession {
         return;
       }
       session.transport = transport;
-      this.update({ status: 'live' });
+      this.update({ status: 'live', cameraAvailable: grant.camera });
       this.listener = undefined;
       this.mix();
     } catch {
@@ -205,12 +227,25 @@ export class PartyVoiceSession {
     this.mix();
   }
 
+  private showFaces() {
+    const own = this.active?.camera;
+    const faces = new Map(this.seen);
+    if (own) faces.set(this.world.selfId, own);
+    this.update({ faces });
+    this.displayPeers();
+  }
+
   private displayPeers() {
     const peers = this.allowed.map(({ id, name }) => ({
       id,
       name,
       muted: this.muted.has(id),
       speaking: this.speaking.has(id) && !this.muted.has(id),
+      camera: this.hidden.has(id)
+        ? ('hidden' as const)
+        : this.seen.has(id)
+          ? ('on' as const)
+          : ('off' as const),
     }));
     const old = this.state.peers;
     if (
@@ -220,7 +255,8 @@ export class PartyVoiceSession {
           p.id !== old[i].id ||
           p.name !== old[i].name ||
           p.muted !== old[i].muted ||
-          p.speaking !== old[i].speaking,
+          p.speaking !== old[i].speaking ||
+          p.camera !== old[i].camera,
       )
     )
       this.update({ peers });
@@ -256,7 +292,15 @@ export class PartyVoiceSession {
       // A stereo path is a per-join choice. Speakers and circles stay on the
       // normal media element, preserving the browser's echo cancellation path.
       const output = session.headphones ? mix : { level: mix.level };
-      return [{ userId: p.id, voiceId: p.voiceId, ...output, muted: this.muted.has(p.id) }];
+      return [
+        {
+          userId: p.id,
+          voiceId: p.voiceId,
+          ...output,
+          muted: this.muted.has(p.id),
+          hidden: this.hidden.has(p.id),
+        },
+      ];
     });
     if (nearby.length !== this.allowed.length) {
       this.allowed = this.allowed.filter((p) => nearby.some((n) => p.id === n.userId));
@@ -271,6 +315,40 @@ export class PartyVoiceSession {
     else if (this.allowed.some((p) => p.id === id)) this.muted.add(id);
     this.listener = undefined;
     this.mix();
+  };
+  /** Stop watching one person. They stay in earshot, and they are not told. */
+  toggleCamera = (id: string) => {
+    if (this.hidden.has(id)) this.hidden.delete(id);
+    else if (this.allowed.some((p) => p.id === id)) this.hidden.add(id);
+    this.listener = undefined;
+    this.mix();
+  };
+  showCamera = async (stream: MediaStream) => {
+    const session = this.active;
+    const track = stream.getVideoTracks()[0];
+    if (!session?.transport || !track || !this.state.cameraAvailable) {
+      track?.stop();
+      throw new Error('Voice is no longer connected.');
+    }
+    session.camera = stream;
+    try {
+      await session.transport.showCamera(track);
+    } catch (error) {
+      if (session.camera === stream) session.camera = undefined;
+      throw error;
+    }
+    if (this.active !== session || session.camera !== stream) {
+      track.stop();
+      throw new Error('Voice disconnected.');
+    }
+    this.showFaces();
+  };
+  hideCamera = () => {
+    const session = this.active;
+    if (!session?.camera) return;
+    session.camera = undefined;
+    session.transport?.hideCamera();
+    this.showFaces();
   };
   resumeAudio = async () => {
     await this.active?.transport?.resumeAudio();
@@ -301,12 +379,14 @@ export class PartyVoiceSession {
       session.mic.enabled = false;
       session.mic.stop();
     }
+    session?.camera?.getTracks().forEach((track) => track.stop());
     session?.controller.abort();
     session?.transport?.close();
     if (session?.id) void this.door?.leave(session.id).catch(() => {});
     this.allowed = [];
     this.listener = undefined;
     this.speaking.clear();
+    this.seen = nobody;
     if (session || this.state.error)
       this.update({ ...initial, error, status: error ? 'error' : 'idle' });
   }

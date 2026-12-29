@@ -88,6 +88,7 @@ function setup() {
     signal: controller.signal,
     onSpeakers: vi.fn(),
     onPlaybackBlocked: vi.fn(),
+    onFaces: vi.fn(),
     onDisconnect: vi.fn(),
   };
   return { controller, options, room, local, audio, sdk, join: () => connectPartyVoice(options) };
@@ -415,5 +416,129 @@ describe('private party voice transport', () => {
     await expect(join()).rejects.toThrow('Voice could not connect.');
     expect(room.disconnect).toHaveBeenCalled();
     expect(room.eventNames()).toEqual([]);
+  });
+});
+
+describe('faces on the same private connection', () => {
+  const cameraPub = () => {
+    const pub = publication('camera', 'video');
+    Object.assign(pub.track, { mediaStreamTrack: { kind: 'video' } });
+    return pub;
+  };
+  const camera = () => {
+    const track = microphone() as MediaStreamTrack;
+    Object.assign(track, { kind: 'video' });
+    return track;
+  };
+  const latest = (f: ReturnType<typeof setup>) => [...(f.options.onFaces.mock.lastCall?.[0] ?? [])];
+  const people = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      userId: 'guest-' + i,
+      voiceId: 'opaque-' + i,
+      level: 1 - i / 100,
+      muted: false,
+    }));
+
+  it('shows a nearby camera, follows distance and lets you hide one person', async () => {
+    vi.stubGlobal('MediaStream', class {});
+    const f = setup();
+    const pub = cameraPub();
+    f.room.remoteParticipants.set(alice.voiceId, participant(alice.voiceId, pub));
+    const voice = await f.join();
+    expect(pub.setSubscribed).not.toHaveBeenCalled();
+    voice.setPeers([alice]);
+    expect(pub.setSubscribed).toHaveBeenLastCalledWith(true);
+    expect(latest(f).map(([id]) => id)).toEqual(['alice']);
+    voice.setPeers([{ ...alice, hidden: true } as typeof alice]);
+    expect(pub.setSubscribed).toHaveBeenLastCalledWith(false);
+    expect(latest(f)).toEqual([]);
+    voice.setPeers([alice]);
+    expect(latest(f)).toHaveLength(1);
+    // Muting a voice is not the same as looking away.
+    voice.setPeers([{ ...alice, muted: true }]);
+    expect(latest(f)).toHaveLength(1);
+    voice.setPeers([]);
+    expect(latest(f)).toEqual([]);
+    expect(pub.setSubscribed).toHaveBeenLastCalledWith(false);
+    voice.close();
+  });
+
+  it('watches the eight nearest cameras and never another kind of picture', async () => {
+    vi.stubGlobal('MediaStream', class {});
+    const f = setup();
+    const screen = publication('screen_share', 'video');
+    const all = people(10).map((peer) => {
+      const pub = cameraPub();
+      f.room.remoteParticipants.set(
+        peer.voiceId,
+        participant(peer.voiceId, pub, ...(peer.userId === 'guest-0' ? [screen] : [])),
+      );
+      return pub;
+    });
+    const voice = await f.join();
+    voice.setPeers(people(10).reverse());
+    expect(all.map((pub) => pub.setSubscribed.mock.lastCall?.[0] ?? false)).toEqual([
+      ...Array(8).fill(true),
+      false,
+      false,
+    ]);
+    expect(screen.setSubscribed).not.toHaveBeenCalledWith(true);
+    voice.close();
+  });
+
+  it('lets only people in earshot watch, and stops the device when turned off', async () => {
+    const f = setup();
+    const voice = await f.join();
+    voice.setPeers([alice]);
+    expect(f.local.setTrackSubscriptionPermissions).toHaveBeenLastCalledWith(false, []);
+    const track = camera();
+    await voice.showCamera(track);
+    expect(f.local.publishTrack).toHaveBeenLastCalledWith(
+      track,
+      expect.objectContaining({ source: 'camera', simulcast: false }),
+    );
+    expect(f.local.setTrackSubscriptionPermissions).toHaveBeenLastCalledWith(false, [
+      permission(alice),
+    ]);
+    voice.setPeers([bob]);
+    expect(f.local.setTrackSubscriptionPermissions).toHaveBeenLastCalledWith(false, [
+      permission(bob),
+    ]);
+    voice.hideCamera();
+    expect(track.stop).toHaveBeenCalled();
+    expect(f.local.unpublishTrack).toHaveBeenCalledWith(track);
+    expect(f.local.setTrackSubscriptionPermissions).toHaveBeenLastCalledWith(false, []);
+    voice.close();
+  });
+
+  it('keeps the conversation when a camera fails, and closes the camera with voice', async () => {
+    const f = setup();
+    const voice = await f.join();
+    voice.setPeers([alice]);
+    f.local.publishTrack.mockRejectedValueOnce(new Error('provider detail'));
+    const failed = camera();
+    await expect(voice.showCamera(failed)).rejects.toThrow('Camera unavailable.');
+    expect(failed.stop).toHaveBeenCalled();
+    expect(f.options.onDisconnect).not.toHaveBeenCalled();
+    const track = camera();
+    await voice.showCamera(track);
+    voice.close();
+    expect(track.stop).toHaveBeenCalled();
+  });
+
+  it('takes back a camera that was turned off while it was still being sent', async () => {
+    const f = setup();
+    const voice = await f.join();
+    voice.setPeers([alice]);
+    const sent = Promise.withResolvers<void>();
+    f.local.publishTrack.mockReturnValueOnce(sent.promise);
+    const track = camera();
+    const showing = voice.showCamera(track);
+    voice.hideCamera();
+    sent.resolve();
+    await expect(showing).rejects.toThrow();
+    expect(f.local.unpublishTrack).toHaveBeenCalledWith(track);
+    expect(f.local.setTrackSubscriptionPermissions).toHaveBeenLastCalledWith(false, []);
+    voice.close();
   });
 });
