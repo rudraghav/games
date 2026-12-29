@@ -79,6 +79,7 @@ from app.models import (
     Room,
 )
 from app.rooms.adult_content import adult_room
+from app.rooms.photos import photo_for
 from app.rooms.progress import worn_frame
 from app.rooms.schemas import CreateRoom, ProfileView, ScreenView
 from app.rooms.service import RoomService, spend_rate
@@ -188,7 +189,7 @@ class LoungeService:
             expires_at=ticket.expires_at, renew_after=RENEW_AFTER_SECONDS,
             profile=ProfileView(
                 id=profile.id, name=profile.name, avatar=profile.avatar,
-                frame=worn_frame(profile.cosmetics),
+                frame=worn_frame(profile.cosmetics), photo=profile.photo,
             ),
         )
 
@@ -321,7 +322,7 @@ class LoungeService:
             people = [
                 ProfileView(
                     id=profile.id, name=profile.name, avatar=profile.avatar,
-                    frame=worn_frame(profile.cosmetics),
+                    frame=worn_frame(profile.cosmetics), photo=photo_for(profile, strangers=True),
                 )
                 for profile in self.repo.instance_people(ticket.topic, now)
                 if profile.id not in hidden
@@ -838,6 +839,15 @@ class LoungeService:
             revoked.extend(self.repo.evict_zone_voice(zone.id, data.user_id, ban=True))
         log.info("games.lounge.ban zone=%s timed=%s", zone.id, expires_at is not None)
         return ZoneBanView(zone=zone.id, user_id=data.user_id, expires_at=expires_at, removed=removed)
+
+    def remove_photo_of(self, actor: Identity, user_id: str) -> None:
+        self._moderator(actor)
+        with self.session.begin():
+            profile = self.repo.profile(user_id)
+            if profile is None:
+                raise HTTPException(404, "No player found.")
+            removed = self.repo.delete_photo(profile)
+        log.info("games.lounge.photo_removed had_one=%s", removed)
 
     def zone_bans(self, actor: Identity, zone_id: str) -> ZoneBanList:
         self._moderator(actor)

@@ -259,6 +259,7 @@ export function SkyjoTable(props: TableProps) {
                   you
                   avatar={room.members.find((m) => m.id === own.id)?.avatar}
                   frame={room.members.find((m) => m.id === own.id)?.frame}
+                  photo={room.members.find((m) => m.id === own.id)?.photo}
                   active={current === own.id}
                   caption={`${own.score} total points`}
                   connected={room.members.find((m) => m.id === own.id)?.connected ?? false}

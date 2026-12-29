@@ -61,6 +61,7 @@ export interface Person {
   avatar: number;
   picture: number | null;
   frame: string | null;
+  photo?: string | null;
   x: number;
   z: number;
   velocity: Point;
@@ -674,6 +675,7 @@ export class LoungeWorld {
         avatar: this.profile.avatar,
         picture: null,
         frame: this.profile.frame,
+        photo: this.profile.photo,
         x: this.position.x,
         z: this.position.z,
         velocity: this.motion.velocity,

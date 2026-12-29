@@ -8,7 +8,7 @@ export default function Page() {
     <>
       <SiteHeader />
       <main className="page-width privacy-page">
-        <p className="eyebrow">Updated 18 November 2026</p>
+        <p className="eyebrow">Updated 29 December 2026</p>
         <h1 className="hero-title">Privacy, plainly.</h1>
         <p className="muted">Games is a private game-night app. Here is what gets saved and why.</p>
         <section>
@@ -31,6 +31,19 @@ export default function Page() {
             chat, reactions and presence timestamps. These make private rooms, reconnects and saved
             history work. Room members receive the public table and the private information they are
             allowed to see; hidden hands and deck order remain on the server.
+          </p>
+        </section>
+        <section>
+          <h2>Your photo</h2>
+          <p>
+            Adding a photo is optional. It is cut to a small square on your device, and hidden
+            details such as where it was taken are removed. Games stores that small picture until
+            you change or remove it. People in your own rooms and parties can see it.
+          </p>
+          <p>
+            People in public lounges see your photo only if you connect Google, confirm you are 18
+            or older, and turn that on. You can turn it off at any time. Someone you block cannot
+            see your photo, and a moderator can take a photo down.
           </p>
         </section>
         <section>

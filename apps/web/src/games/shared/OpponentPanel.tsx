@@ -51,6 +51,7 @@ export function OpponentPanel({
         nameLayout="wrap"
         avatar={member?.avatar}
         frame={member?.frame}
+        photo={member?.photo}
         bot={member?.isBot}
         connected={member?.connected ?? false}
         active={active}

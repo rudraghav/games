@@ -3,7 +3,12 @@ import { useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
 import { ApiError } from '@games/api-client';
+import { AvatarPhotos } from '@games/ui';
+import { api } from '@/lib/session';
+import { readPhotosWith, usePersonPhoto } from '@/shared/person-photos';
 import { TooltipLayer } from '@/shared/TooltipLayer';
+
+readPhotosWith((ids) => api.photos(ids));
 
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(
@@ -22,7 +27,9 @@ export function Providers({ children }: { children: ReactNode }) {
   );
   return (
     <QueryClientProvider client={client}>
-      <MotionConfig reducedMotion="user">{children}</MotionConfig>
+      <AvatarPhotos use={usePersonPhoto}>
+        <MotionConfig reducedMotion="user">{children}</MotionConfig>
+      </AvatarPhotos>
       <TooltipLayer />
     </QueryClientProvider>
   );

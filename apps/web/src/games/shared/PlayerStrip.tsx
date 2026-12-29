@@ -134,6 +134,7 @@ export function PlayerStrip({
                 displayName={self ? 'You' : names[index]}
                 avatar={seat?.avatar}
                 frame={seat?.frame}
+                photo={seat?.photo}
                 bot={seat?.isBot}
                 compact
                 nameLayout="wrap"

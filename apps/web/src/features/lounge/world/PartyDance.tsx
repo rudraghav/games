@@ -86,7 +86,7 @@ function Dancer({
     <div className="dance-guest" data-active={Boolean(step)}>
       <div className="dance-face" ref={portrait}>
         <span aria-hidden ref={orbit} />
-        <Avatar name={guest.name} seed={guest.avatar} frame={guest.frame} />
+        <Avatar name={guest.name} seed={guest.avatar} frame={guest.frame} photo={guest.photo} />
       </div>
       <strong>{you ? 'You' : guest.name}</strong>
       <small>{step ? moves[step] : 'Watching'}</small>
@@ -204,6 +204,7 @@ export default function PartyDance({
                       name={friend.name}
                       seed={friend.avatar}
                       frame={friend.frame}
+                      photo={friend.photo}
                       size="sm"
                     />
                     <span>

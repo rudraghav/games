@@ -6,9 +6,16 @@
 
 Everyone in a lounge is one round picture: standing, walking, sitting, dancing or holding a drink.
 There are no cartoon bodies. V29 drew them for a day; the owner asked for real pictures, or live
-video when someone turns their camera on. Two parts of that need the server and are not built:
-a stored profile photo, and camera access in party calls (the voice pass allows a microphone only).
-Until then a picture is the person's colour, initials and earned frame.
+video when someone turns their camera on. A person who has added a photo shows it; without one
+their circle keeps their colour, initials and earned frame.
+
+**Who sees a photo.** People in the player's own rooms and parties. Strangers in a public lounge, or
+in a room its host listed there, see it only when the player is linked to Google, confirms they are
+18 or older and turns it on. A block hides photos both ways, and a moderator can take one down.
+The browser cuts the photo to a 256 px square. The server keeps only the parts of the JPEG that
+draw the picture, so location and camera notes are gone. Add one from the profile page, the party
+header, Party controls or Lounge settings.
+
 A ring marks your own feet. The floor overview uses dots and group counts.
 Tap a group count to see individual people. A walk already underway can finish.
 Start a new walk, steer, reset the view or return to the overview to follow yourself again.

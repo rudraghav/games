@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
 } from 'react';
 import {
   ArrowRight,
@@ -77,6 +78,8 @@ const Stage = lazy(() => import('./PartyStage'));
 interface Props {
   zone: Destination;
   self: Self;
+  /** A way to add your photo, shown until you have one. */
+  addPhoto?: ReactNode;
   index: number;
   ownerId: string;
   locked: boolean;
@@ -131,10 +134,15 @@ export default function PartyFloor({
   onFailure,
   onControls,
   onRevision,
+  addPhoto,
 }: Props) {
   const [visit] = useState(() => new Visit(partyWorld(zone, self, index), zone));
   const { world } = visit;
   const playing = !!backToFloor;
+  // A photo added at the party shows on your own circle at once.
+  useEffect(() => {
+    if (world.profile.photo !== self.photo) world.setProfile({ ...world.profile, photo: self.photo });
+  }, [world, self.photo]);
   useEffect(() => {
     if (playing) world.park();
   }, [world, playing]);
@@ -613,6 +621,7 @@ export default function PartyFloor({
               {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
             </button>
           )}
+          {!playing && !self.photo ? addPhoto : null}
           {mapReady && !playing ? (
             <button
               type="button"
@@ -670,6 +679,7 @@ export default function PartyFloor({
                           name={person.name}
                           seed={person.avatar}
                           frame={person.frame}
+                          photo={person.photo}
                           size="sm"
                         />
                         <div>

@@ -53,6 +53,7 @@ export function Chat({ room, selfId, send, pending, showHeading = true }: ChatPr
                   name={member?.name || 'Player'}
                   seed={member?.avatar}
                   frame={member?.frame}
+                  photo={member?.photo}
                 />
                 <div>
                   <strong>{member?.name || 'Player'}</strong>

@@ -16,6 +16,7 @@ import {
   type PhotoOffer,
   type YourPhoto,
 } from './model/photo';
+import { loadPersonPhotos, personPhoto } from '@/shared/person-photos';
 import { takePicture, type Picture } from './photo-picture';
 
 /**
@@ -52,11 +53,15 @@ export interface PhotoBooth {
   closePicture(): void;
 }
 
-function personFor(world: LoungeWorld, id: string): AtlasPerson {
-  if (id === world.selfId)
-    return { name: world.profile.name, avatar: world.profile.avatar, picture: null, frame: world.profile.frame };
-  const known = world.server.get(id);
-  return { name: known?.name ?? 'Guest', avatar: known?.avatar ?? 0, picture: null, frame: known?.frame ?? null };
+function personFor(world: LoungeWorld, id: string): AtlasPerson & { photoId?: string | null } {
+  const known = id === world.selfId ? world.profile : world.server.get(id);
+  return {
+    name: known?.name ?? 'Guest',
+    avatar: known?.avatar ?? 0,
+    picture: null,
+    frame: known?.frame ?? null,
+    photoId: known?.photo,
+  };
 }
 
 /**
@@ -109,11 +114,15 @@ export function usePhotoBooth(
       setTicked(performance.now());
       if (!call || !people?.includes(world.selfId)) return;
       setDeveloping(true);
-      takePicture(
-        people.map((id) => personFor(world, id)),
-        call.sentAt,
-        world.zone,
-      )
+      const inIt = people.map((id) => personFor(world, id));
+      loadPersonPhotos(inIt.map((person) => person.photoId))
+        .then(() =>
+          takePicture(
+            inIt.map((person) => ({ ...person, photo: personPhoto(person.photoId) })),
+            call.sentAt,
+            world.zone,
+          ),
+        )
         .then((taken) =>
           setPicture((previous) => {
             if (previous) URL.revokeObjectURL(previous.url);

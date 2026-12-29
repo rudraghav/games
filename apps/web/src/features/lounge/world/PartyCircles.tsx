@@ -30,7 +30,7 @@ function Gathering({
     <ul className="circle-gathering" aria-label={host ? 'Circle members' : 'Starting a circle'}>
       {members.map((person) => (
         <li key={person.id}>
-          <Avatar name={person.name} seed={person.avatar} frame={person.frame} />
+          <Avatar name={person.name} seed={person.avatar} frame={person.frame} photo={person.photo} />
           <strong dir="auto">{person.id === selfId ? 'You' : person.name}</strong>
           {person.id === host && <small>Host</small>}
         </li>
@@ -276,6 +276,7 @@ function Conversation({ circle, selfId, people, act, dismiss, voiceEnabled, voic
                           seed={person.avatar}
                           size="sm"
                           frame={person.frame}
+                          photo={person.photo}
                         />
                         <strong dir="auto">{person.name}</strong>
                         <Button

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { components } from './generated/schema';
 import games from './generated/catalog.json' with { type: 'json' };
 import { partyZone } from './party-zone';
+import { photoId } from './photos';
 import { cosmeticId } from './progress';
 
 type Wire = components['schemas'];
@@ -13,6 +14,7 @@ const guest = z.object({
   name: z.string().min(1).max(80),
   avatar: z.number().int().nonnegative(),
   frame: cosmeticId,
+  photo: photoId,
   x: z.number().finite().min(-18).max(18),
   z: z.number().finite().min(-12).max(12),
   held: z.enum(['chai', 'coffee', 'soda', 'sweet']).nullable(),
@@ -192,18 +194,21 @@ export function mapParty(wire: Wire['PartyView']) {
     voiceAvailable: data.voice_available,
     voicePeers:
       peers?.map(({ user_id, voice_id }) => ({ userId: user_id, voiceId: voice_id })) ?? null,
-    people: data.people.map(({ id, name, avatar, frame, x, z, held, dance, cue, cue_id }) => ({
-      id,
-      name,
-      avatar,
-      frame: frame ?? null,
-      x,
-      z,
-      held,
-      dance: data.beat_ms === null ? null : dance,
-      cue: cue_id && (cue !== 'gather' || id === data.owner_id) ? cue : null,
-      cueId: cue_id,
-    })),
+    people: data.people.map(
+      ({ id, name, avatar, frame, photo, x, z, held, dance, cue, cue_id }) => ({
+        id,
+        name,
+        avatar,
+        frame: frame ?? null,
+        photo: photo ?? null,
+        x,
+        z,
+        held,
+        dance: data.beat_ms === null ? null : dance,
+        cue: cue_id && (cue !== 'gather' || id === data.owner_id) ? cue : null,
+        cueId: cue_id,
+      }),
+    ),
   };
 }
 export type Party = ReturnType<typeof mapParty>;

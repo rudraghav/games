@@ -62,7 +62,7 @@ function gateway(handle, seat) {
       if (key.startsWith('x-forwarded-') || key === 'forwarded') delete h[key];
     }
     res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader('Permissions-Policy', 'microphone=(), camera=()');
+    res.setHeader('Permissions-Policy', 'microphone=(), camera=(self)');
     res.setHeader(
       'Content-Security-Policy',
       "connect-src 'self'; frame-ancestors 'none'; form-action 'self'",

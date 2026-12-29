@@ -13,6 +13,8 @@ const joined: Me = {
     avatar: 0,
     username: null,
     frame: null,
+    photo: null,
+    photoPublic: false,
     cardBack: null,
   },
 };

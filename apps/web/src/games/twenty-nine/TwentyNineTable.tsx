@@ -271,6 +271,7 @@ function SeatPlate({
           seed={member?.avatar}
           size="sm"
           frame={member?.frame}
+          photo={member?.photo}
         />
         <div className="trick-seat__copy">
           {/* Wide tables show four lines; phones two: name and side, then cards and badges. */}

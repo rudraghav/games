@@ -321,6 +321,7 @@ export function DealPlayer(props: Props) {
           name={member?.name || 'Player'}
           avatar={member?.avatar}
           frame={member?.frame}
+          photo={member?.photo}
           bot={member?.isBot}
           you
           active={match.currentPlayer === player.id}

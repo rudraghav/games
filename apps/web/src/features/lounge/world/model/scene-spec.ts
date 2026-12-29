@@ -14,6 +14,8 @@ export interface SpecPerson {
   name: string;
   avatar: number;
   frame: string | null;
+  /** The id of their photo, if this viewer may see one. */
+  photo?: string | null;
   x: number;
   z: number;
   /** Seated or standing on an anchor. */

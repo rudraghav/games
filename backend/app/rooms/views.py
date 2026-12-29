@@ -9,6 +9,7 @@ from app.lounge.zones import is_listed
 from app.models import Match, Room
 from app.rooms.adult_content import held_back, redact
 from app.rooms.bots import next_bot_view
+from app.rooms.photos import photo_for
 from app.rooms.progress import worn_frame
 from app.rooms.public_actions import PUBLIC_ACTIONS
 from app.rooms.repository import Repository
@@ -53,7 +54,7 @@ def bot_level(stored: str | None) -> BotLevel:
     return "easy" if stored == "easy" else "medium" if stored == "medium" else "hard"
 
 
-def _members(members: list, now: float) -> list[MemberView]:
+def _members(members: list, now: float, strangers: bool) -> list[MemberView]:
     return [
         MemberView(
             id=p.id,
@@ -61,6 +62,7 @@ def _members(members: list, now: float) -> list[MemberView]:
             avatar=p.avatar,
             # The one thing about a player's rewards that others see.
             frame=None if m.is_bot else worn_frame(p.cosmetics),
+            photo=None if m.is_bot else photo_for(p, strangers),
             ready=m.ready,
             seated=m.seated,
             connected=m.is_bot or now - m.seen_at < 45,
@@ -149,7 +151,7 @@ def room_view(repo: Repository, room: Room, user_id: str, cipher: Fernet) -> Roo
         revision=room.revision,
         match_id=room.match_id,
         match_version=match.version if match else None,
-        members=_members(members, now),
+        members=_members(members, now, strangers=room.listed_at is not None),
         messages=[
             MessageView(
                 id=m.id, user_id=m.user_id, body=m.body, kind=m.kind, created_at=m.created_at
@@ -245,7 +247,7 @@ def screen_view(repo: Repository, room: Room, user_id: str) -> ScreenView:
         revision=room.revision,
         match_id=room.match_id,
         match_version=match.version if match else None,
-        members=_members(members, now),
+        members=_members(members, now, strangers=room.listed_at is not None),
         game=game,
         paused=bool(missing),
         missing_players=missing,

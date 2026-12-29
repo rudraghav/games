@@ -104,6 +104,7 @@ export interface PanelPerson {
   name: string;
   avatar: number;
   frame: string | null;
+  photo?: string | null;
   place: string;
 }
 
@@ -119,6 +120,7 @@ export function PersonPanel({
   onReport,
   onRemove,
   onBan,
+  onRemovePhoto,
   onSayHi,
 }: {
   person: PanelPerson;
@@ -132,6 +134,7 @@ export function PersonPanel({
   onReport: () => void;
   onRemove: () => void;
   onBan: () => void;
+  onRemovePhoto?: () => void;
   onSayHi?: () => void;
 }) {
   const id = useId();
@@ -140,7 +143,7 @@ export function PersonPanel({
       title={person.name}
       titleId={id}
       onClose={onClose}
-      lead={<Avatar name={person.name} seed={person.avatar} frame={person.frame} />}
+      lead={<Avatar name={person.name} seed={person.avatar} frame={person.frame} photo={person.photo} />}
     >
       <p className="lounge-panel-meta">{person.place}</p>
       <div className="lounge-panel-actions">
@@ -169,6 +172,11 @@ export function PersonPanel({
           <Button variant="secondary" pending={pending} onClick={onRemove}>
             Remove from this space
           </Button>
+          {person.photo && onRemovePhoto ? (
+            <Button variant="secondary" pending={pending} onClick={onRemovePhoto}>
+              Take down photo
+            </Button>
+          ) : null}
           <Button variant="danger" aria-haspopup="dialog" onClick={onBan}>
             Ban…
           </Button>
@@ -183,6 +191,7 @@ export interface HerePerson {
   name: string;
   avatar: number;
   frame: string | null;
+  photo?: string | null;
   place: string;
   group: HereGroup;
   inEarshot: boolean;
@@ -232,7 +241,7 @@ export function WhosHerePanel({
                       aria-label={`${person.name}, ${person.place}. Options`}
                       onClick={() => onOptions(person.id)}
                     >
-                      <Avatar name={person.name} seed={person.avatar} frame={person.frame} size="sm" />
+                      <Avatar name={person.name} seed={person.avatar} frame={person.frame} photo={person.photo} size="sm" />
                       <span className="lounge-here-text">
                         <strong>{person.name}</strong>
                         <span>{person.place}</span>
@@ -963,7 +972,7 @@ export function GuestbookSection({
           <ul className="lounge-guestbook-lines">
             {others.map((line) => (
               <li key={line.id} className="lounge-guestbook-line">
-                <Avatar name={line.person.name} seed={line.person.avatar} frame={line.person.frame} size="sm" />
+                <Avatar name={line.person.name} seed={line.person.avatar} frame={line.person.frame} photo={line.person.photo} size="sm" />
                 <div className="lounge-guestbook-text">
                   <strong>
                     {line.person.name}

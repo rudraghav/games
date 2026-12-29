@@ -27,6 +27,8 @@ interface SeatProps {
   nameEditor?: ReactNode;
   /** The avatar frame this player wears, if any. Decoration only. */
   frame?: string | null;
+  /** The id of this player's photo, if you may see one. */
+  photo?: string | null;
   /** Just sat down: the seat pops in (no motion with reduced motion). */
   arrived?: boolean;
 }
@@ -47,6 +49,7 @@ export function Seat({
   badge,
   nameEditor,
   frame,
+  photo,
   arrived,
 }: SeatProps) {
   const plainName = bot ? name?.replace(/^Bot\s+/i, '') : name;
@@ -73,7 +76,13 @@ export function Seat({
       )}
     >
       {name ? (
-        <Avatar name={plainName || name} seed={avatar} size={compact ? 'sm' : 'lg'} frame={frame} />
+        <Avatar
+          name={plainName || name}
+          seed={avatar}
+          size={compact ? 'sm' : 'lg'}
+          frame={frame}
+          photo={photo}
+        />
       ) : (
         <span className="empty-avatar">+</span>
       )}

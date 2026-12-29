@@ -13,6 +13,8 @@ const player: Me = {
     avatar: 3,
     username: null,
     frame: null,
+    photo: null,
+    photoPublic: false,
     cardBack: null,
   },
   anonymous: true,

@@ -3,6 +3,7 @@ import type { components } from './generated/schema';
 import createClient from 'openapi-fetch';
 import type { paths } from './generated/schema';
 import { unwrap } from './index';
+import { photoId } from './photos';
 import { cosmeticId } from './progress';
 
 type Wire = components['schemas'];
@@ -21,12 +22,25 @@ export const person = z.object({
   name: z.string().min(1).max(40),
   avatar: z.number().int().min(0),
   frame: cosmeticId,
+  photo: photoId,
 });
 
-export type LoungePerson = { id: string; name: string; avatar: number; frame: string | null };
+export type LoungePerson = {
+  id: string;
+  name: string;
+  avatar: number;
+  frame: string | null;
+  photo?: string | null;
+};
 
 export function mapPerson(wire: z.infer<typeof person>): LoungePerson {
-  return { id: wire.id, name: wire.name, avatar: wire.avatar, frame: wire.frame ?? null };
+  return {
+    id: wire.id,
+    name: wire.name,
+    avatar: wire.avatar,
+    frame: wire.frame ?? null,
+    photo: wire.photo ?? null,
+  };
 }
 
 const zone = z.object({
@@ -38,7 +52,9 @@ const zone = z.object({
   banned: z.boolean().optional(),
   banned_until: z.number().nullable().optional(),
   tables: z
-    .array(z.object({ id: z.string().regex(/^t\d{1,2}$/), cushions: z.number().int().min(1).max(12) }))
+    .array(
+      z.object({ id: z.string().regex(/^t\d{1,2}$/), cushions: z.number().int().min(1).max(12) }),
+    )
     .optional(),
   games: z.array(z.string().min(1)).optional(),
 });
@@ -135,13 +151,17 @@ export function createLoungeAccessApi(accessToken?: () => Promise<string | null>
     },
     /** List or unlist a room in the lounge's table directory (host, Google-linked). */
     async setListing(id: string, listed: boolean) {
-      return mapListing(unwrap(await client.POST('/v1/rooms/{room_id}/listing', { ...room(id), body: { listed } })));
+      return mapListing(
+        unwrap(await client.POST('/v1/rooms/{room_id}/listing', { ...room(id), body: { listed } })),
+      );
     },
     /** The host's list of people banned from this room. */
     /** The host's "Allow watching": may people in the lounge watch this table? */
     async setWatching(id: string, allowed: boolean) {
       return mapListing(
-        unwrap(await client.POST('/v1/rooms/{room_id}/watching', { ...room(id), body: { allowed } })),
+        unwrap(
+          await client.POST('/v1/rooms/{room_id}/watching', { ...room(id), body: { allowed } }),
+        ),
       );
     },
     async roomBans(id: string) {

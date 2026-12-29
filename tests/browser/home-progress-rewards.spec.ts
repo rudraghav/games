@@ -96,6 +96,7 @@ function member(change: Partial<Me> = {}): Me {
     profile: {
       id: '00000000-0000-4000-8000-000000000001',
       ...PLAYER,
+      photo_public: false,
       username: null,
       frame: null,
       card_back: 'back-midnight',

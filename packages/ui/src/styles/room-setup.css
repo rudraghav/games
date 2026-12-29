@@ -612,6 +612,77 @@
     border-top: 1px solid var(--color-border);
   }
 
+  /* A player's own photo: what it looks like now, then crop or take a new one. */
+  .photo-field,
+  .photo-audience {
+    display: grid;
+    gap: var(--space-3);
+    justify-items: start;
+  }
+  .photo-now {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .photo-now > .avatar {
+    width: 88px;
+    height: 88px;
+    font-size: 28px;
+  }
+  .photo-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .photo-actions > .button,
+  .photo-audience > .button {
+    min-height: 44px;
+  }
+  .photo-cropper {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: center;
+    width: min(100%, 280px);
+  }
+  .photo-cropper > canvas,
+  .photo-cropper > video {
+    width: 240px;
+    max-width: 100%;
+    aspect-ratio: 1;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background: var(--color-sage-light);
+    object-fit: cover;
+  }
+  .photo-cropper > canvas {
+    cursor: grab;
+    touch-action: none;
+  }
+  .photo-cropper > canvas:active {
+    cursor: grabbing;
+  }
+  /* You see yourself as in a mirror. */
+  .photo-cropper > video {
+    transform: scaleX(-1);
+  }
+  .photo-cropper > input {
+    width: 100%;
+    min-height: 44px;
+    accent-color: var(--color-sage);
+  }
+  .photo-adult {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .photo-adult > input {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--color-sage);
+  }
+
   /* Home: invitations waiting for an answer. */
   .invitations {
     display: grid;

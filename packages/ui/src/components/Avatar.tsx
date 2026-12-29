@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { cn } from '../lib/cn';
+import { AvatarPhoto } from './AvatarPhoto';
 
 interface AvatarProps {
   name: string;
@@ -12,6 +13,8 @@ interface AvatarProps {
    * accessible name stays the player's name, and an unknown id draws nothing.
    */
   frame?: string | null;
+  /** The id of this person's photo. Their initials show until it loads, or without one. */
+  photo?: string | null;
 }
 
 /** A point on a circle around the middle of the 100-unit frame drawing. */
@@ -151,7 +154,7 @@ export function isAvatarFrame(frame: string | null | undefined): frame is string
   return typeof frame === 'string' && Object.hasOwn(frames, frame);
 }
 
-export function Avatar({ name, seed = 0, size = 'md', className, frame }: AvatarProps) {
+export function Avatar({ name, seed = 0, size = 'md', className, frame, photo }: AvatarProps) {
   const initials = name
     .trim()
     .split(/\s+/)
@@ -165,9 +168,11 @@ export function Avatar({ name, seed = 0, size = 'md', className, frame }: Avatar
       className={cn('avatar', `avatar--${size}`, className)}
       data-avatar={seed % 8}
       data-frame={known ? frame : undefined}
+      data-photo={photo ? '' : undefined}
       aria-label={name}
     >
       {initials || 'G'}
+      {photo ? <AvatarPhoto id={photo} /> : null}
       {known ? (
         <span className="avatar-frame" aria-hidden="true">
           <svg viewBox="0 0 100 100" focusable="false">

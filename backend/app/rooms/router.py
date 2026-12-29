@@ -38,6 +38,9 @@ from app.rooms.schemas import (
     PartyVoiceGrant,
     PartyVoiceJoin,
     PartyVoiceLeave,
+    PhotoInput,
+    PhotoList,
+    PhotoRequest,
     PlayerSearch,
     ProfileInput,
     ProgressView,
@@ -77,6 +80,22 @@ def me(actor: Actor, svc: Service) -> MeView:
 @router.put("/profile", response_model=OwnProfileView)
 def profile(data: ProfileInput, actor: Actor, svc: Service) -> OwnProfileView:
     return svc.profile(actor, data)
+
+
+@router.put("/profile/photo", response_model=OwnProfileView)
+def set_photo(data: PhotoInput, actor: Actor, svc: Service) -> OwnProfileView:
+    return svc.set_photo(actor, data)
+
+
+@router.delete("/profile/photo", response_model=OwnProfileView)
+def remove_photo(actor: Actor, svc: Service) -> OwnProfileView:
+    return svc.remove_photo(actor)
+
+
+@router.post("/photos", response_model=PhotoList)
+def photos(data: PhotoRequest, actor: Actor, svc: Service) -> PhotoList:
+    """The photos of people the reader can see, a few at a time."""
+    return svc.photos(actor, data)
 
 
 @router.put("/profile/username", response_model=OwnProfileView)

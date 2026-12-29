@@ -3,13 +3,13 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { Avatar } from '@games/ui';
 
-/** One canvas holds every circle in the room: 8 × 8 cells of 128px. */
+/** One canvas holds every circle in the room: 8 × 8 cells, sharp enough for a face up close. */
 export const ATLAS_COLUMNS = 8;
-export const ATLAS_CELL = 128;
+export const ATLAS_CELL = 256;
 export const ATLAS_CELLS = ATLAS_COLUMNS * ATLAS_COLUMNS;
 /** The avatar's diameter inside its cell; the frame drawing is 36% wider, as in `rewards.css`. */
-export const DIAMETER = 76;
-export const CENTRE_Y = 70;
+export const DIAMETER = 152;
+export const CENTRE_Y = 140;
 
 // The avatar colours from theme.css (`.avatar[data-avatar]`): ground, then ink.
 export const palette: Record<number, [string, string]> = {
@@ -24,6 +24,8 @@ export interface AtlasPerson {
   avatar: number;
   picture: number | null;
   frame: string | null;
+  /** Their real photo, already loaded (`shared/person-photos.ts`). */
+  photo?: CanvasImageSource | null;
 }
 
 function initials(name: string) {
@@ -97,8 +99,8 @@ export async function loadCircleArt(): Promise<CircleArt> {
 }
 
 /**
- * Paint one person's circle centred on (cx, cy): an ivory edge, their colour and initials (or
- * portrait), and the frame they earned. Everything scales with `diameter`; the room's circles
+ * Paint one person's circle centred on (cx, cy): an ivory edge, their photo (or their
+ * colour and initials), and the frame they earned. Everything scales with `diameter`; the room's circles
  * are `DIAMETER` across, and the photo booth paints the same circle larger.
  */
 export function paintCircle(
@@ -109,7 +111,8 @@ export function paintCircle(
   person: AtlasPerson,
   art: CircleArt,
 ) {
-  const k = diameter / DIAMETER;
+  // The edge and letters were drawn for a 76 px circle; everything grows from that.
+  const k = diameter / 76;
   const radius = diameter / 2;
   const [ground, ink] = palette[person.avatar % 4] ?? palette[0];
   // The ivory edge keeps a circle readable on red carpet and dark teak alike.
@@ -123,7 +126,10 @@ export function paintCircle(
   context.clip();
   context.fillStyle = person.picture === null ? ground : '#f6f3ed';
   context.fillRect(cx - radius, cy - radius, diameter, diameter);
-  if (person.picture !== null && art.portraits) {
+  if (person.photo) {
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(person.photo, cx - radius, cy - radius, diameter, diameter);
+  } else if (person.picture !== null && art.portraits) {
     context.drawImage(art.portraits, person.picture * 128, 0, 128, 128, cx - radius - 2 * k, cy - radius, diameter + 4 * k, diameter + 4 * k);
   } else {
     context.fillStyle = ink;

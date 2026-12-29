@@ -309,6 +309,18 @@
     background: var(--color-plum-light);
     color: var(--color-plum);
   }
+  .avatar[data-photo] {
+    position: relative;
+  }
+  /* Covers the initials, which stay underneath until the photo has loaded. */
+  .avatar-photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+  }
   .avatar--sm {
     width: 32px;
     height: 32px;

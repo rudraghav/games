@@ -20,7 +20,10 @@ function media(folder, suffix, prefix) {
       .map((name) => ['/' + folder + '/' + name, prefix + data(path.join(base, name))]),
   );
 }
-const assets = media('lounge', '.webp', 'data:image/webp;base64,');
+const assets = {
+  ...media('lounge', '.webp', 'data:image/webp;base64,'),
+  ...media('game-art', 'last-local.webp', 'data:image/webp;base64,'),
+};
 const sounds = media('sounds', '.mp3', '');
 
 function fixture(s) {
@@ -66,7 +69,17 @@ function fixture(s) {
         'Offline rehearsal. Walk closer to hear each guest’s tune. Your real mic stays off.',
       ),
   }));
-  s.onResolve({ filter: /^\/lounge\// }, ({ path }) => {
+  // The arcade cabinet and the venues' own music are not part of this offline rehearsal.
+  s.onResolve({ filter: /^\.\/Arcade$/ }, () => ({ namespace: 'silent-arcade', path: 'Arcade' }));
+  s.onLoad({ filter: /.*/, namespace: 'silent-arcade' }, () => ({
+    contents: 'export const Arcade=()=>null',
+  }));
+  s.onLoad({ filter: /world\/venue-audio\.ts$/ }, ({ path }) => ({
+    loader: 'ts',
+    contents: raw(path).replace('await fetch(stage.url, options)', 'await localAudio(stage.url)'),
+    resolveDir: world,
+  }));
+  s.onResolve({ filter: /^\/(lounge|game-art)\// }, ({ path }) => {
     assert(assets[path], 'Missing CSS asset ' + path);
     return { external: true, path: assets[path] };
   });
@@ -133,7 +146,7 @@ async function render() {
   }
   const body =
     'const values=new Map(),demoStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};' +
-    'function localAudio(path){return Promise.resolve(new Response(Uint8Array.from(atob(sounds[path]),c=>c.charCodeAt(0))))}' +
+    'function localAudio(path){return Promise.resolve(!sounds[path]?new Response(null,{status:404}):new Response(Uint8Array.from(atob(sounds[path]),c=>c.charCodeAt(0))))}' +
     script;
   new Function(body);
   const packed = gzipSync(body, { level: 9 }).toString('base64');

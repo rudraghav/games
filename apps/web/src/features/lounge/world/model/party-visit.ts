@@ -9,7 +9,7 @@ import { roundPosition } from './presence';
 
 export type Guest = Party['people'][number];
 export type Cue = NonNullable<PartyPulse['cue']>;
-export type Self = Pick<Guest, 'id' | 'name' | 'avatar' | 'frame'>;
+export type Self = Pick<Guest, 'id' | 'name' | 'avatar' | 'frame'> & Partial<Pick<Guest, 'photo'>>;
 
 export function byObject(zone: Destination, world: LoungeWorld) {
   if (zone !== 'salon') return nearLandmark(world.position);
@@ -139,7 +139,7 @@ export class Visit {
     for (const id of w.server.keys()) if (!ids.includes(id)) w.forget(id);
     w.setPresenceKeys(ids);
     w.setPeople(
-      data.people.map(({ id, name, avatar, frame }) => ({ id, name, avatar, frame })),
+      data.people.map(({ id, name, avatar, frame, photo }) => ({ id, name, avatar, frame, photo })),
       false,
     );
     for (const id of this.seen.keys()) if (!ids.includes(id)) this.seen.delete(id);

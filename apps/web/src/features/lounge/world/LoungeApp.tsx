@@ -33,6 +33,7 @@ import { roomInvite } from '@/shared/room-invite';
 import { gamePath, roomPath } from '@/shared/game-paths';
 import { loungeAccess } from '@/shared/lounge-access';
 import { keys } from '@/shared/query-keys';
+import { PhotoField } from '@/shared/PhotoField';
 import { RoomDialog } from '@/shared/RoomDialog';
 import { useMediaQuery } from '@/shared/use-media-query';
 import { GameLibrary } from '../GameLibrary';
@@ -764,6 +765,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
           name: person.name,
           avatar: person.avatar,
           frame: person.frame,
+          photo: person.photo,
           x: person.x,
           z: person.z,
           seated: person.seated,
@@ -953,6 +955,18 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
     }
   }
 
+  async function removePhotoOf(id: string) {
+    setPending(true);
+    try {
+      await loungeApi.removePhotoOf(id);
+      const known = world.server.get(id);
+      if (known) world.server.set(id, { ...known, photo: null });
+      world.version += 1;
+    } finally {
+      setPending(false);
+    }
+  }
+
   async function ban(id: string, choice: Parameters<typeof banMinutes>[0], reason: string) {
     setBanState({ pending: true, error: null });
     try {
@@ -1064,7 +1078,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
   const panelPerson = (id: string): PanelPerson | null => {
     const person = world.server.get(id) ?? (world.demo ? state.people.find((entry) => entry.id === id) : null);
     if (!person) return null;
-    return { id, name: person.name, avatar: person.avatar, frame: person.frame, place: placeOf(id) };
+    return { id, name: person.name, avatar: person.avatar, frame: person.frame, photo: person.photo, place: placeOf(id) };
   };
   const selectedPerson = selection?.kind === 'person' ? panelPerson(selection.id) : null;
   const herePeople = (): HerePerson[] => {
@@ -1076,7 +1090,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
     const byId = new Map(visible.map((person) => [person.id, person]));
     return whosHere(entries, { at: world.position, spot: state.seatedSpot ?? null }).map((row) => {
       const person = byId.get(row.id)!;
-      return { id: row.id, name: row.name, avatar: person.avatar, frame: person.frame, place: placeOf(row.id), group: row.group, inEarshot: row.inEarshot };
+      return { id: row.id, name: row.name, avatar: person.avatar, frame: person.frame, photo: person.photo, place: placeOf(row.id), group: row.group, inEarshot: row.inEarshot };
     });
   };
   const goTo = (id: string) => {
@@ -1560,22 +1574,25 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
             <h2 id="lounge-people">People here ({here})</h2>
             <ul className="lounge-rows">
               <li className="lounge-row">
-                <Avatar name={world.profile.name} seed={world.profile.avatar} frame={world.profile.frame} size="sm" />
+                <Avatar name={world.profile.name} seed={world.profile.avatar} frame={world.profile.frame} photo={world.profile.photo} size="sm" />
                 <div className="lounge-row-text">
                   <strong>{world.profile.name} (you)</strong>
                   <span>{state.seatedSpot && seatedRoom ? `Sitting at ${seatedRoom.gameName}` : state.seated ? 'Sitting' : atVenue ? atVenue.name : 'Walking around'}{held ? ' · ' + holdingLine(held) : ''}</span>
                 </div>
-                {state.seated ? (
-                  <div className="lounge-row-actions">
+                <div className="lounge-row-actions">
+                  {state.seated ? (
                     <Button variant="ghost" onClick={() => world.standUp()}>
                       Stand up
                     </Button>
-                  </div>
-                ) : null}
+                  ) : null}
+                  <Button variant="ghost" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}>
+                    {world.profile.photo ? 'Your photo' : 'Add photo'}
+                  </Button>
+                </div>
               </li>
               {visible.map((person) => (
                 <li key={person.id} className="lounge-row">
-                  <Avatar name={person.name} seed={person.avatar} frame={person.frame} size="sm" />
+                  <Avatar name={person.name} seed={person.avatar} frame={person.frame} photo={person.photo} size="sm" />
                   <div className="lounge-row-text">
                     <strong>{person.name}</strong>
                     <span>{placeOf(person.id)}</span>
@@ -1625,6 +1642,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
                 setReportFor(selectedPerson.id);
               }}
               onRemove={() => void removeFromZone(selectedPerson.id)}
+              onRemovePhoto={() => void removePhotoOf(selectedPerson.id)}
               onBan={() => {
                 setBanState({ pending: false, error: null });
                 setBanFor(selectedPerson.id);
@@ -1852,6 +1870,12 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
         onClose={() => setSettingsOpen(false)}
         onChange={(next) => changeSettings(next)}
       >
+        <section className="lounge-settings-section" aria-labelledby="lounge-photo-title">
+          <h3 id="lounge-photo-title" className="lounge-settings-heading">
+            Your photo
+          </h3>
+          <PhotoField onSaved={({ photo }) => world.setProfile({ ...world.profile, photo })} />
+        </section>
         <BlockedPeople people={lists.blocked} error={lists.blockedError} pending={lists.pending} onUnblock={(id) => void unblock(id)} />
         {world.moderator ? (
           <ModerationSection

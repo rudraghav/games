@@ -14,6 +14,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Integer,
+    LargeBinary,
     String,
     UniqueConstraint,
     text,
@@ -40,6 +41,24 @@ class Profile(Base):
     # Rewards this player redeemed and what they wear: {"claimed": [ids], "frame": id
     # or None, "card_back": id or None}. Written only by the rewards service.
     cosmetics: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
+    # The current photo's id (its picture is in `profile_photos`), and whether strangers in
+    # public lounges may see it. People in the player's own rooms always may.
+    photo: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    photo_public: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+
+
+class ProfilePhoto(Base):
+    """One small square picture per player, apart from the profile so lists stay light."""
+
+    __tablename__ = "profile_photos"
+    __table_args__ = (
+        CheckConstraint("octet_length(image) <= 49152", name="profile_photo_size"),
+        {"schema": "games"},
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("games.profiles.id"), unique=True)
+    image: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[float] = mapped_column(Float, default=time.time)
 
 
 class Room(Base):

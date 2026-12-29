@@ -436,6 +436,10 @@ export function createLoungeApi(accessToken?: () => Promise<string | null>) {
       return mapReports(unwrap(await client.GET('/v1/lounge/reports')));
     },
     /** Moderators only: ban someone from the zone, for `minutes` or until lifted. */
+    /** A moderator takes down someone's photo everywhere. */
+    async removePhotoOf(user: string) {
+      await client.DELETE('/v1/lounge/photos/{user_id}', { params: { path: { user_id: user } } });
+    },
     async banFromZone(name: string, user: string, minutes: number | null, reason?: string) {
       return unwrap(
         await client.POST('/v1/lounge/zones/{zone}/bans', {

@@ -208,6 +208,7 @@ test('the same guests can return mid-match after an invite is replaced, until re
       'name',
       'avatar',
       'frame',
+      'photo',
       'x',
       'z',
       'held',

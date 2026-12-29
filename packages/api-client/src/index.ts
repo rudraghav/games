@@ -26,6 +26,7 @@ import {
 import type { ReadingStyle } from './readings';
 import type { AstrologyInput } from './astrology';
 import { mapSantaLinks, mapSantaReveal } from './secret-santa-details';
+import { mapPhotos } from './photos';
 import { mapProgress } from './progress';
 export type {
   Room,
@@ -193,6 +194,27 @@ export function createApi(accessToken?: () => Promise<string | null>) {
     },
     async profile(name: string, avatar: number) {
       return mapProfile(unwrap(await client.PUT('/v1/profile', { body: { name, avatar } })));
+    },
+    /** Save a square JPEG (base64), or with no `image` change who sees the current photo. */
+    async setPhoto(input: { image?: string; public: boolean; confirmedAdult: boolean }) {
+      return mapProfile(
+        unwrap(
+          await client.PUT('/v1/profile/photo', {
+            body: {
+              image: input.image ?? null,
+              public: input.public,
+              confirmed_adult: input.confirmedAdult,
+            },
+          }),
+        ),
+      );
+    },
+    async removePhoto() {
+      return mapProfile(unwrap(await client.DELETE('/v1/profile/photo')));
+    },
+    /** The pictures behind up to 12 photo ids. Ones this player may not see are left out. */
+    async photos(ids: string[]) {
+      return mapPhotos(unwrap(await client.POST('/v1/photos', { body: { ids } })));
     },
     /** The handle friends can find this player by. Stored lowercase, without the @. */
     async setUsername(username: string) {

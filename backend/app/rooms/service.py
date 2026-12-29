@@ -65,6 +65,7 @@ from app.rooms.adult_content import REFUSED, adult_room, held_back
 from app.rooms.bots import BOT_DELAY_SECONDS, BOT_NAMES, bot_delay, joins_batch, next_bot_view
 from app.rooms.circles import CircleFloor
 from app.rooms.party_types import APPROVED, VoiceRemoval
+from app.rooms.photos import BAD_PHOTO, BadPhoto, photo_for, read_photo, write_photo
 from app.rooms.progress import (
     REWARD_BY_ID,
     Cosmetics,
@@ -110,6 +111,10 @@ from app.rooms.schemas import (
     PartyVoiceJoin,
     PartyVoiceLeave,
     PartyVoicePeer,
+    PhotoInput,
+    PhotoList,
+    PhotoRequest,
+    PhotoView,
     PlayerHit,
     PlayerSearch,
     ProfileInput,
@@ -1054,7 +1059,8 @@ class RoomService:
                 )
                 people.append(PartyGuest(
                     id=profile.id, name=profile.name, avatar=profile.avatar,
-                    frame=worn_frame(profile.cosmetics), x=entry.x, z=entry.z, held=entry.held,
+                    frame=worn_frame(profile.cosmetics), photo=photo_for(profile, strangers=False),
+                    x=entry.x, z=entry.z, held=entry.held,
                     dance=entry.dance, cue=entry.cue if active else None,
                     cue_id=entry.cue_id if active else None,
                 ))
@@ -2156,12 +2162,53 @@ class RoomService:
         return OwnProfileView(
             id=profile.id, name=profile.name, avatar=profile.avatar, username=profile.username,
             frame=worn_frame(profile.cosmetics), card_back=worn_card_back(profile.cosmetics),
+            photo=profile.photo, photo_public=profile.photo_public,
         )
 
     def profile(self, actor: Identity, data: ProfileInput) -> OwnProfileView:
         self._rate(actor, "profile", 20)
         with self.session.begin():
             return self._own_profile(self.repo.save_profile(actor.id, data.name, data.avatar))
+
+    def set_photo(self, actor: Identity, data: PhotoInput) -> OwnProfileView:
+        """Save a photo, or change who sees the current one."""
+        self._rate(actor, "photo", 20, 3600)
+        if data.public and not actor.google_linked:
+            raise HTTPException(403, "Connect Google to show your photo in public lounges.")
+        try:
+            image = read_photo(data.image) if data.image else None
+        except BadPhoto:
+            raise HTTPException(422, BAD_PHOTO) from None
+        with self.session.begin():
+            profile = self.repo.profile(actor.id)
+            if profile is None:
+                raise HTTPException(409, "Save your name before adding a photo.")
+            if image is not None:
+                self.repo.save_photo(profile, image)
+            elif profile.photo is None:
+                raise HTTPException(409, "Choose a photo first.")
+            profile.photo_public = data.public
+            view = self._own_profile(profile)
+        event_logger().info("games.photo.saved new=%s public=%s", image is not None, data.public)
+        return view
+
+    def remove_photo(self, actor: Identity) -> OwnProfileView:
+        """Delete the picture itself. It is gone from every room on its next refresh."""
+        self._rate(actor, "photo", 20, 3600)
+        with self.session.begin():
+            profile = self.repo.profile(actor.id)
+            if profile is None:
+                raise HTTPException(404, "No player found.")
+            self.repo.delete_photo(profile)
+            return self._own_profile(profile)
+
+    def photos(self, actor: Identity, data: PhotoRequest) -> PhotoList:
+        self._rate(actor, "photos", 60)
+        with self.session.begin():
+            return PhotoList(photos=[
+                PhotoView(id=photo.id, image=write_photo(photo.image))
+                for photo in self.repo.photos([str(photo_id) for photo_id in data.ids], actor.id)
+            ])
 
     def set_username(self, actor: Identity, username: str | None) -> OwnProfileView:
         self._rate(actor, "username", 20)

@@ -47,7 +47,13 @@ export function ScreenSeat({
     );
   return (
     <li className="screen-seat" data-current={current || undefined} data-mark={mark || undefined}>
-      <Avatar name={seatName(member)} seed={member.avatar} frame={member.frame} size="md" />
+      <Avatar
+        name={seatName(member)}
+        seed={member.avatar}
+        frame={member.frame}
+        photo={member.photo}
+        size="md"
+      />
       <span className="screen-seat__copy">
         <strong>
           <span className="screen-seat__name">{seatName(member)}</span>

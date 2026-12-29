@@ -1,3 +1,11 @@
+## 29 December 2026 · Real people at the party, then the review list (branch claude/party-people)
+
+Start from ed87108 on claude/lounge-spaces. The owner asked for the review's whole list, in order: real faces, shared DJ, linked rooms, online house games, friend alerts, then Last Local. That lifts the earlier rule against server changes for this work. Nothing is pushed, migrated or released without asking.
+
+Photos, built locally. Acceptance: a guest can add, change and remove a photo; friends in the same room or party see it in the moving circle; strangers never do unless a Google-linked adult turns it on; blocks hide it both ways; location data never reaches storage. Server tests cover each rule plus a migration down and up. A two-person browser test passes on desktop and phone sizes.
+
+Repaired on the way: the offline party rehearsals (circles, dance, tables, shared, voice) had not built since the arcade cabinet and venue music arrived. They stand in for both and keep every network check. The five specs that use them pass again.
+
 ## 29 December 2026 · Seven lounges as seven places (branch claude/lounge-spaces)
 
 Start from 9dc43de. Outcome: each lounge should feel like its own place. Order: Moonlit Garden, Frat House, Dune Palace, then the other four, then shared navigation, phone and speed checks. Constraints: edit only the lounge world, its styles, tests, art folder and notes. Leave SalonScene, layout.ts, PartyFloor, PartyStage, LoungeApp, presence, the frame governor, the arcade, Last Local, the server and the database alone. No merge, push or deployment from this branch.

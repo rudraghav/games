@@ -19,6 +19,9 @@ const routes: [RegExp, readonly string[]][] = [
   [/^v1\/me$/, ['GET']],
   [/^v1\/profile$/, ['PUT']],
   [/^v1\/profile\/username$/, ['PUT', 'DELETE']],
+  // A player's own photo, and the photos of people they can see (ids in the body).
+  [/^v1\/profile\/photo$/, ['PUT', 'DELETE']],
+  [/^v1\/photos$/, ['POST']],
   [/^v1\/progress$/, ['GET']],
   [/^v1\/rewards\/[a-z0-9-]{1,32}\/redeem$/, ['POST']],
   [/^v1\/profile\/cosmetics$/, ['PUT']],
@@ -72,6 +75,8 @@ const routes: [RegExp, readonly string[]][] = [
   // The salon's guestbook (house-party B8): read and sign it; remove a line by its id.
   [/^v1\/lounge\/zones\/[a-z]{1,32}\/guestbook$/, ['GET', 'PUT']],
   [/^v1\/lounge\/zones\/[a-z]{1,32}\/guestbook\/[\da-f-]{36}$/, ['DELETE']],
+  // A moderator takes down someone's photo.
+  [/^v1\/lounge\/photos\/[\da-f-]{36}$/, ['DELETE']],
   [/^v1\/lounge\/blocks$/, ['GET', 'POST']],
   [/^v1\/lounge\/blocks\/[\da-f-]{36}$/, ['DELETE']],
   [/^v1\/lounge\/reports$/, ['GET', 'POST']],

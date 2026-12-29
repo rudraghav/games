@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import time
 from typing import Any, Literal, TypeVar
+from uuid import uuid4
 
 from sqlalchemy import Select, SQLColumnExpression, and_, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
@@ -16,6 +17,7 @@ from app.models import (
     Message,
     PartyPresence,
     Profile,
+    ProfilePhoto,
     RateBucket,
     Receipt,
     Room,
@@ -80,6 +82,48 @@ class Repository:
             profile.name, profile.avatar = name, avatar
         self.session.flush()
         return profile
+
+    def save_photo(self, profile: Profile, image: bytes) -> None:
+        """Replace this player's picture. A new id each time, so nobody keeps an old one."""
+        self.session.execute(delete(ProfilePhoto).where(ProfilePhoto.user_id == profile.id))
+        photo = ProfilePhoto(id=str(uuid4()), user_id=profile.id, image=image)
+        self.session.add(photo)
+        profile.photo = photo.id
+        self.session.flush()
+
+    def delete_photo(self, profile: Profile) -> bool:
+        gone = self.session.execute(
+            delete(ProfilePhoto).where(ProfilePhoto.user_id == profile.id)
+            .returning(ProfilePhoto.id)
+        ).scalars().all()
+        profile.photo, profile.photo_public = None, False
+        self.session.flush()
+        return bool(gone)
+
+    def photos(self, ids: list[str], viewer: str) -> list[ProfilePhoto]:
+        """Your own, ones made public, and those of people in a room you are both in now.
+        Never between two people when either has blocked the other."""
+        mine, theirs = aliased(Member), aliased(Member)
+        together = (
+            select(mine.room_id).join(theirs, theirs.room_id == mine.room_id)
+            .where(
+                mine.user_id == viewer, mine.active.is_(True),
+                theirs.user_id == Profile.id, theirs.active.is_(True),
+            ).correlate(Profile).exists()
+        )
+        blocked = (
+            select(LoungeBlock.blocker_id).where(or_(
+                and_(LoungeBlock.blocker_id == viewer, LoungeBlock.blocked_id == Profile.id),
+                and_(LoungeBlock.blocker_id == Profile.id, LoungeBlock.blocked_id == viewer),
+            )).correlate(Profile).exists()
+        )
+        return list(self.session.scalars(
+            select(ProfilePhoto).join(Profile, Profile.photo == ProfilePhoto.id)
+            .where(
+                ProfilePhoto.id.in_(ids), ~blocked,
+                or_(Profile.id == viewer, Profile.photo_public.is_(True), together),
+            )
+        ))
 
     def room(self, room_id: str, lock: bool = False) -> Room | None:
         stmt = select(Room).where(Room.id == room_id)
@@ -523,7 +567,10 @@ class Repository:
                     Member.room_id, Member.user_id, Member.is_bot, Member.adult_confirmed_at,
                     Member.seen_at, raiseload=True,
                 ),
-                load_only(Profile.id, Profile.name, Profile.avatar, Profile.cosmetics, raiseload=True),
+                load_only(
+                    Profile.id, Profile.name, Profile.avatar, Profile.cosmetics, Profile.photo,
+                    Profile.photo_public, raiseload=True,
+                ),
             )
             .join_from(Member, Profile, Profile.id == Member.user_id)
             .join_from(Member, PartyPresence)

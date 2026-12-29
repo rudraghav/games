@@ -38,6 +38,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profile/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Photo */
+        put: operations["set_photo_v1_profile_photo_put"];
+        post?: never;
+        /** Remove Photo */
+        delete: operations["remove_photo_v1_profile_photo_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Photos
+         * @description The photos of people the reader can see, a few at a time.
+         */
+        post: operations["photos_v1_photos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profile/username": {
         parameters: {
             query?: never;
@@ -1115,6 +1153,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/lounge/photos/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Photo
+         * @description A moderator takes down someone's photo.
+         */
+        delete: operations["remove_photo_v1_lounge_photos__user_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/lounge/zones/{zone}/bans/{user_id}": {
         parameters: {
             query?: never;
@@ -2171,6 +2229,8 @@ export interface components {
             avatar: number;
             /** Frame */
             frame?: string | null;
+            /** Photo */
+            photo?: string | null;
             /** Ready */
             ready: boolean;
             /** Seated */
@@ -2229,8 +2289,15 @@ export interface components {
             avatar: number;
             /** Frame */
             frame?: string | null;
+            /** Photo */
+            photo?: string | null;
             /** Username */
             username?: string | null;
+            /**
+             * Photo Public
+             * @default false
+             */
+            photo_public: boolean;
             /** Card Back */
             card_back?: string | null;
         };
@@ -2307,6 +2374,8 @@ export interface components {
             avatar: number;
             /** Frame */
             frame?: string | null;
+            /** Photo */
+            photo?: string | null;
             /** X */
             x: number;
             /** Z */
@@ -2501,6 +2570,44 @@ export interface components {
             people: components["schemas"]["ProfileView"][];
         };
         /**
+         * PhotoInput
+         * @description A square JPEG as base64. Without one, only who may see the current photo changes.
+         */
+        PhotoInput: {
+            /** Image */
+            image?: string | null;
+            /**
+             * Public
+             * @default false
+             */
+            public: boolean;
+            /**
+             * Confirmed Adult
+             * @default false
+             */
+            confirmed_adult: boolean;
+        };
+        /**
+         * PhotoList
+         * @description The photos the reader may see. One they may not see is left out, without a reason.
+         */
+        PhotoList: {
+            /** Photos */
+            photos: components["schemas"]["PhotoView"][];
+        };
+        /** PhotoRequest */
+        PhotoRequest: {
+            /** Ids */
+            ids: string[];
+        };
+        /** PhotoView */
+        PhotoView: {
+            /** Id */
+            id: string;
+            /** Image */
+            image: string;
+        };
+        /**
          * PlayerHit
          * @description A player found by username. Carries no account or room identifier.
          */
@@ -2579,6 +2686,8 @@ export interface components {
             avatar: number;
             /** Frame */
             frame?: string | null;
+            /** Photo */
+            photo?: string | null;
         };
         /** ProgressTotals */
         ProgressTotals: {
@@ -3464,6 +3573,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OwnProfileView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_photo_v1_profile_photo_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhotoInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnProfileView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_photo_v1_profile_photo_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnProfileView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    photos_v1_photos_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhotoRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoList"];
                 };
             };
             /** @description Validation Error */
@@ -5762,6 +5972,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ZoneBanView"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_photo_v1_lounge_photos__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

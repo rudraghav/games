@@ -121,7 +121,8 @@ def test_enter_fills_the_fullest_copy_below_the_soft_cap(client, flag, unlimited
     assert first["topic"] == "lounge:salon:1" and first["instance"] == 1
     assert first["inbox"] == f"lounge:salon:1:to:{user_of(people[0])}"
     assert 290 < first["expires_at"] - time.time() <= 300 and first["renew_after"] == 120
-    assert first["profile"] == {"id": user_of(people[0]), "name": "P0", "avatar": 3, "frame": None}
+    assert first["profile"] == {"id": user_of(people[0]), "name": "P0", "avatar": 3, "frame": None,
+                                "photo": None}
     instances = [first["instance"]] + [
         client.post(SALON + "/enter", headers=h).json()["instance"] for h in people[1:4]
     ]
@@ -514,7 +515,8 @@ def test_people_lists_the_instance_without_blocked_people(client, flag, unlimite
     listed = client.get(SALON + "/people", headers=ada).json()
     assert (listed["zone"], listed["instance"], listed["moderator"]) == ("salon", 1, False)
     assert [p["name"] for p in listed["people"]] == ["Ada", "Ben", "Cy"]
-    assert listed["people"][1] == {"id": user_of(ben), "name": "Ben", "avatar": 1, "frame": None}
+    assert listed["people"][1] == {"id": user_of(ben), "name": "Ben", "avatar": 1, "frame": None,
+                                   "photo": None}
     # A block hides both people from each other, whoever blocked.
     assert client.post("/v1/lounge/blocks", headers=ada, json={"user_id": user_of(ben)}).status_code == 200
     assert names(client, ada) == ["Ada", "Cy"]

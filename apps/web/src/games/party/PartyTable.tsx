@@ -145,7 +145,12 @@ function PromptPartyTable(props: TableProps) {
           </span>
         </div>
         <div className="party-spotlight">
-          <Avatar name={spotlightName} seed={spotlight?.avatar} frame={spotlight?.frame} />
+          <Avatar
+            name={spotlightName}
+            seed={spotlight?.avatar}
+            frame={spotlight?.frame}
+            photo={spotlight?.photo}
+          />
           <span>
             {/* In Most Likely the spotlight seat only paces the round; the question is about everyone. */}
             <small>
@@ -220,6 +225,7 @@ function PromptPartyTable(props: TableProps) {
                           seed={seat?.avatar}
                           size="sm"
                           frame={seat?.frame}
+                          photo={seat?.photo}
                         />
                         <span className="party-reveal__identity">
                           <strong>{display(player.id)}</strong>
@@ -296,6 +302,7 @@ function PromptPartyTable(props: TableProps) {
                             seed={member(option.value.target)?.avatar}
                             size="sm"
                             frame={member(option.value.target)?.frame}
+                            photo={member(option.value.target)?.photo}
                           />
                         ) : null}
                         <span className="party-choice__label">{label(option)}</span>

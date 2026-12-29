@@ -133,6 +133,7 @@ export function partyScene(
         name: p.name,
         avatar: p.avatar,
         frame: p.frame,
+        photo: p.photo,
         x: p.x,
         z: p.z,
         seated: p.seated,

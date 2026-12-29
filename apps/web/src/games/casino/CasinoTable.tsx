@@ -409,6 +409,7 @@ export function CasinoTable(props: TableProps) {
                         you={player.id === selfId}
                         avatar={member?.avatar}
                         frame={member?.frame}
+                        photo={member?.photo}
                         bot={member?.isBot}
                         compact
                         nameLayout="wrap"

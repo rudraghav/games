@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from datetime import date
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
 
@@ -112,6 +113,13 @@ def kick(zone: str, data: ZoneMemberInput, actor: Actor, svc: Service) -> ZoneKi
 @router.post("/lounge/zones/{zone}/bans", response_model=ZoneBanView)
 def ban(zone: str, data: ZoneBanInput, actor: Actor, svc: Service) -> ZoneBanView:
     return svc.ban(actor, zone, data)
+
+
+@router.delete("/lounge/photos/{user_id}", status_code=204)
+def remove_photo(user_id: UUID, actor: Actor, svc: Service) -> Response:
+    """A moderator takes down someone's photo."""
+    svc.remove_photo_of(actor, str(user_id))
+    return Response(status_code=204)
 
 
 @router.get("/lounge/zones/{zone}/bans", response_model=ZoneBanList)

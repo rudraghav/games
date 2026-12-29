@@ -27,7 +27,10 @@ export function RoomPeople({
   const [target, setTarget] = useState<string | null>(null);
   const [ban, setBan] = useState(false);
   const banId = useId();
-  const bans = useQuery({ queryKey: keys.roomBans(room.id), queryFn: async () => (await loungeAccess()).roomBans(room.id) });
+  const bans = useQuery({
+    queryKey: keys.roomBans(room.id),
+    queryFn: async () => (await loungeAccess()).roomBans(room.id),
+  });
   const people = room.members.filter((member) => !member.isBot && member.id !== selfId);
   const chosen = people.find((member) => member.id === target) ?? null;
   const game = gameById(room.gameId);
@@ -42,7 +45,13 @@ export function RoomPeople({
         <ul className="room-people-list">
           {people.map((member) => (
             <li key={member.id}>
-              <Avatar name={member.name} seed={member.avatar} frame={member.frame} size="sm" />
+              <Avatar
+                name={member.name}
+                seed={member.avatar}
+                frame={member.frame}
+                photo={member.photo}
+                size="sm"
+              />
               <span className="room-people-name">{member.name}</span>
               <Button
                 variant="secondary"
@@ -79,7 +88,10 @@ export function RoomPeople({
                   onClick={async () => {
                     setUnbanning(entry.userId);
                     try {
-                      cache.setQueryData(keys.roomBans(room.id), await (await loungeAccess()).unbanFromRoom(room.id, entry.userId));
+                      cache.setQueryData(
+                        keys.roomBans(room.id),
+                        await (await loungeAccess()).unbanFromRoom(room.id, entry.userId),
+                      );
                     } finally {
                       setUnbanning(null);
                     }
@@ -122,7 +134,12 @@ export function RoomPeople({
             }}
           >
             <label className="room-people-ban" htmlFor={banId}>
-              <input id={banId} type="checkbox" checked={ban} onChange={(event) => setBan(event.target.checked)} />
+              <input
+                id={banId}
+                type="checkbox"
+                checked={ban}
+                onChange={(event) => setBan(event.target.checked)}
+              />
               <span>
                 <strong>{room.parentPartyId ? 'Ban from this table' : 'Ban from this room'}</strong>
                 <small>

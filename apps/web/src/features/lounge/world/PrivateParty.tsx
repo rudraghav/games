@@ -5,7 +5,7 @@ import { useCallback, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, Lock, Unlock, Share2, QrCode } from 'lucide-react';
+import { Copy, ImagePlus, Lock, Unlock, Share2, QrCode } from 'lucide-react';
 import { ApiError, type Room } from '@games/api-client';
 import { gameById } from '@games/api-client/catalog';
 import { Button, Modal } from '@games/ui';
@@ -19,6 +19,8 @@ import { partyPlaces, type Destination } from '@/shared/lounge-path';
 import { keys } from '@/shared/query-keys';
 import { useRoomChanges } from '@/shared/useRoomChanges';
 import { PartyAdmission, type GuestPolicy } from '@/shared/PartyAdmission';
+import { PhotoDialog } from '@/shared/PhotoDialog';
+import { PhotoField } from '@/shared/PhotoField';
 import { typedUsername, usernameProblem } from '@/shared/username';
 import { groupRoomCode, roomJoinPath, roomShortPath } from '@/shared/room-invite';
 
@@ -31,6 +33,23 @@ const Floor = dynamic(() => import('./PartyFloor'), {
     </p>
   ),
 });
+
+const addPhoto = (
+  <PhotoDialog
+    trigger={(open) => (
+      <button
+        type="button"
+        className="icon-button"
+        aria-label="Add your photo"
+        title="Add your photo"
+        aria-haspopup="dialog"
+        onClick={open}
+      >
+        <ImagePlus size={18} />
+      </button>
+    )}
+  />
+);
 
 function State({ message, room, again }: { message: string; room?: Room; again?: () => void }) {
   return (
@@ -211,6 +230,10 @@ function Controls({
             </p>
           </div>
         )}
+        <details className="party-guestbook">
+          <summary>Your photo</summary>
+          <PhotoField />
+        </details>
         {host ? (
           <>
             {confirm ? (
@@ -663,7 +686,14 @@ export function PrivateParty({ id, renderGame }: PartyProps) {
       <Floor
         key={[id, zone, attempt, profile.id].join('/')}
         zone={zone}
-        self={{ id: profile.id, name: profile.name, avatar: profile.avatar, frame: profile.frame }}
+        self={{
+          id: profile.id,
+          name: profile.name,
+          avatar: profile.avatar,
+          frame: profile.frame,
+          photo: profile.photo,
+        }}
+        addPhoto={addPhoto}
         index={index}
         ownerId={data.ownerId}
         locked={Boolean(data.partyLocked)}

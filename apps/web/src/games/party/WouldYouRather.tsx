@@ -127,7 +127,12 @@ export function WouldYouRatherTable(props: TableProps) {
           </span>
         </div>
         <div className="party-spotlight">
-          <Avatar name={seatName(spotlight)} seed={spotlight?.avatar} frame={spotlight?.frame} />
+          <Avatar
+            name={seatName(spotlight)}
+            seed={spotlight?.avatar}
+            frame={spotlight?.frame}
+            photo={spotlight?.photo}
+          />
           <span>
             <small>Round host · brings up the next prompt</small>
             <strong>{spotlightName}</strong>

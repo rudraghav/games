@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { components } from './generated/schema';
 import { partyZone } from './party-zone';
 import { cardSchema } from './card-schema';
+import { photoId } from './photos';
 import { cosmeticId } from './progress';
 
 type Wire = components['schemas'];
@@ -24,6 +25,7 @@ const memberGate = z
     bot_level: botLevel.nullish(),
     // The avatar frame this member wears, for everyone at the table to see.
     frame: cosmeticId,
+    photo: photoId,
   })
   .refine(
     (member) => member.id.startsWith('bot:') === member.is_bot,
@@ -68,6 +70,8 @@ const profileGate = z.object({
   avatar,
   username: username.nullish(),
   frame: cosmeticId,
+  photo: photoId,
+  photo_public: z.boolean().default(false),
   card_back: cosmeticId,
 });
 
@@ -209,6 +213,7 @@ export function mapRoom(wire: Wire['RoomView']) {
       id: member.id,
       // Absent until the server sends cosmetics; an unknown id draws no frame.
       frame: gate.members[index].frame ?? null,
+      photo: gate.members[index].photo ?? null,
       isBot: member.is_bot ?? false,
       // Bots without a stated level play each game's full policy, as they always have.
       botLevel: member.is_bot ? (member.bot_level ?? 'hard') : null,
@@ -251,8 +256,11 @@ export function mapScreen(wire: Wire['ScreenView']) {
   });
 }
 
+// `photo_public` is absent from a server that has no photos yet.
+type OwnProfile = Omit<Wire['OwnProfileView'], 'photo_public'> & { photo_public?: boolean };
+
 /** A player's own profile. Only they ever receive their username this way. */
-export function mapProfile(wire: Wire['OwnProfileView']) {
+export function mapProfile(wire: OwnProfile) {
   const profile = profileGate.parse(wire);
   return {
     id: profile.id,
@@ -261,6 +269,9 @@ export function mapProfile(wire: Wire['OwnProfileView']) {
     username: profile.username ?? null,
     // The frame everyone sees on this player, and the card back only they see.
     frame: profile.frame ?? null,
+    // Their photo, and whether strangers in public lounges see it too.
+    photo: profile.photo ?? null,
+    photoPublic: profile.photo_public,
     cardBack: profile.card_back ?? null,
   };
 }
@@ -282,7 +293,7 @@ export function mapRoomLookup(wire: Wire['RoomLookup']) {
   };
 }
 
-export function mapMe(wire: Wire['MeView']) {
+export function mapMe(wire: Omit<Wire['MeView'], 'profile'> & { profile: OwnProfile | null }) {
   return {
     profile: wire.profile ? mapProfile(wire.profile) : null,
     anonymous: wire.anonymous,

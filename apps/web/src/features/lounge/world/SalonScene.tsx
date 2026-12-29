@@ -35,6 +35,7 @@ import {
   WebGLRenderer,
   type Material,
 } from 'three';
+import { personPhoto } from '@/shared/person-photos';
 import { ATLAS_CELL, ATLAS_CELLS, ATLAS_COLUMNS, AvatarAtlas, CENTRE_Y, DIAMETER, palette } from './avatar-atlas';
 import { fitTableButton, place, TABLE_TARGET, type Placement } from './model/declutter';
 import { FrameGovernor, venueRatio } from './model/frame-governor';
@@ -880,9 +881,10 @@ class SalonRenderer {
       if (cell < 0) return -1;
       this.cells.set(person.id, cell);
     }
-    const key = `${person.name}|${person.avatar}|${person.frame}`;
+    const photo = personPhoto(person.photo);
+    const key = `${person.name}|${person.avatar}|${person.frame}|${photo ? person.photo : ''}`;
     if (this.atlasReady && this.drawn.get(person.id) !== key) {
-      this.atlas.draw(cell, { name: person.name, avatar: person.avatar, picture: null, frame: person.frame });
+      this.atlas.draw(cell, { name: person.name, avatar: person.avatar, picture: null, frame: person.frame, photo });
       this.atlasTexture.needsUpdate = true;
       this.drawn.set(person.id, key);
     }

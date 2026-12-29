@@ -142,6 +142,11 @@ table has RLS enabled and no grant to PUBLIC, `anon` or `authenticated`, like
 every Games table except the existing membership read. Existing rows are
 unchanged and no policy is added. It is forward-only.
 
+Migration `3f7c2b9e60da` adds `profiles.photo`, `profiles.photo_public` and the private table
+`games.profile_photos` (one small JPEG per player, RLS on, no browser grants). `app/rooms/photos.py`
+rebuilds each upload from its drawing segments only. A person view carries the photo's id; the bytes
+are read through `POST /v1/photos`, which checks the reader every time. Not applied to production.
+
 Migration `3002383be1bd` adds `profiles.cosmetics` (JSON, not null, server
 default `{}`): the rewards a player redeemed and the frame and card back they
 wear. It joins the existing private, RLS-protected `profiles` table and adds no
@@ -152,6 +157,9 @@ streaks and badges are not stored: they are recomputed from saved match results.
 | --- | --- |
 | `POST /v1/rooms`, optional `bots` | Existing creation; atomically fills requested open seats with 0–19 bots (`ROOM_BOTS`) |
 | `POST /v1/rooms/{id}/bots`, `{count}` | Human host; adds 1–19 bots to available lobby seats |
+| `PUT`/`DELETE /v1/profile/photo`, `{image, public, confirmed_adult}` | Own photo. `image` is a square 256 px JPEG up to 48 KB in base64; without it only the audience changes. `public` needs a Google-linked account and `confirmed_adult` |
+| `POST /v1/photos`, `{ids}` | Up to 12 photos the caller may see: their own, public ones, and those of people active in the same room. Blocked and unknown ids are left out |
+| `DELETE /v1/lounge/photos/{user_id}` | A lounge moderator takes a photo down everywhere |
 | `DELETE /v1/rooms/{id}/members/{bot_id}` | Existing human-host removal between matches; preserves the retired profile/history |
 | `POST /v1/rooms/{id}/bots/drive`, `{match_id, expected_version}` | Human member; one due bot move, or several simultaneous bot choices due together (Most Likely votes, Hot Seat picks, Would you rather picks, Quiz night answers, Two truths and a lie writing and votes); stale/concurrent calls are safe no-ops |
 | `POST /v1/rooms` with `bot_seats`; `POST .../bots` with `level`, `name`; `PATCH /v1/rooms/{id}/bots/{bot_id}` | Human host, between matches; each bot's name and easy/medium/hard level |

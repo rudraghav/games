@@ -23,7 +23,11 @@ function media(folder, suffix, prefix) {
       .map((name) => ['/' + folder + '/' + name, prefix + data(path.join(base, name))]),
   );
 }
-const assets = media('lounge', '.webp', 'data:image/webp;base64,');
+const assets = {
+  ...media('lounge', '.webp', 'data:image/webp;base64,'),
+  // The arcade cabinet's cover, used by arcade.css.
+  ...media('game-art', 'last-local.webp', 'data:image/webp;base64,'),
+};
 const sounds = media('sounds', '.mp3', '');
 
 // Rehearsals layer scripted people and guides onto the same offline party.
@@ -66,7 +70,18 @@ function fixture(s, rehearsal, circles, shared) {
     contents:
       'export const PartyVoice=()=>null;export function connectPartyVoice(){throw new Error("Silent preview")}',
   }));
-  s.onResolve({ filter: /^\/lounge\// }, ({ path }) => {
+  // The arcade cabinet plays a whole game and the venues stream their own music: neither is
+  // part of these offline rehearsals, which must stay off the network.
+  s.onResolve({ filter: /^\.\/Arcade$/ }, () => ({ namespace: 'silent-arcade', path: 'Arcade' }));
+  s.onLoad({ filter: /.*/, namespace: 'silent-arcade' }, () => ({
+    contents: 'export const Arcade=()=>null',
+  }));
+  s.onLoad({ filter: /world\/venue-audio\.ts$/ }, ({ path }) => ({
+    loader: 'ts',
+    contents: raw(path).replace('await fetch(stage.url, options)', 'await localAudio(stage.url)'),
+    resolveDir: world,
+  }));
+  s.onResolve({ filter: /^\/(lounge|game-art)\// }, ({ path }) => {
     assert(assets[path], 'Missing CSS asset ' + path);
     return { external: true, path: assets[path] };
   });
@@ -181,7 +196,7 @@ async function render(rehearsal, circles, shared) {
   }
   const body =
     storage +
-    'function localAudio(path){return Promise.resolve(new Response(Uint8Array.from(atob(sounds[path]),c=>c.charCodeAt(0))))}' +
+    'function localAudio(path){return Promise.resolve(!sounds[path]?new Response(null,{status:404}):new Response(Uint8Array.from(atob(sounds[path]),c=>c.charCodeAt(0))))}' +
     script;
   new Function(body);
   const packed = gzipSync(body, { level: 9 }).toString('base64');

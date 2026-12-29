@@ -621,6 +621,7 @@ export function CardTable(props: TableProps) {
                     seed={member?.avatar}
                     size="sm"
                     frame={member?.frame}
+                    photo={member?.photo}
                   />
                   <span className="uno-swap-name">{playerName(room, target)}</span>
                   <span className="uno-swap-count">{cardCount(count)}</span>

@@ -7,6 +7,7 @@ from app.core.contracts import Action, CardView, GameView
 from app.games.tarot.reading import Reading
 from app.games.tarot.style import ReadingStyle
 from app.rooms.party_types import PartyAccess, PartyCue, PartyDance, PartyHeld, PartyZone
+from app.rooms.photos import PHOTO_LETTERS
 
 
 class Request(BaseModel):
@@ -19,6 +20,8 @@ ROOM_SEATS = 20
 ROOM_BOTS = ROOM_SEATS - 1
 # Everyone a room holds: its seats plus room for watchers.
 ROOM_MEMBERS = ROOM_SEATS + 10
+# Enough for a table at once; a full lounge asks a few times, a few pictures each.
+PHOTOS_AT_ONCE = 12
 
 # "hard" is each game's full policy; "medium" and "easy" make deliberate slips.
 BotLevel = Literal["easy", "medium", "hard"]
@@ -302,6 +305,39 @@ class ProfileView(BaseModel):
     avatar: int
     # An avatar frame the player earned and chose to wear. Everyone at the table sees it.
     frame: str | None = None
+    # The id of a photo the reader may see (`POST /v1/photos`), or None for initials.
+    photo: str | None = None
+
+
+class PhotoInput(Request):
+    """A square JPEG as base64. Without one, only who may see the current photo changes."""
+
+    image: str | None = Field(default=None, min_length=1, max_length=PHOTO_LETTERS)
+    # Shown to strangers in public lounges too. Needs a Google account and an adult's word.
+    public: bool = False
+    confirmed_adult: bool = False
+
+    @model_validator(mode="after")
+    def adults_only_in_public(self) -> "PhotoInput":
+        if self.public and not self.confirmed_adult:
+            raise ValueError("Showing your photo to strangers is for adults who confirm they are 18 or older.")
+        return self
+
+
+class PhotoRequest(Request):
+    ids: list[UUID] = Field(min_length=1, max_length=PHOTOS_AT_ONCE)
+
+
+class PhotoView(BaseModel):
+    id: str
+    # A 256 x 256 JPEG, as base64.
+    image: str
+
+
+class PhotoList(BaseModel):
+    """The photos the reader may see. One they may not see is left out, without a reason."""
+
+    photos: list[PhotoView]
 
 
 class PartyGuest(ProfileView):
@@ -355,6 +391,7 @@ class OwnProfileView(ProfileView):
     """A player's own profile. The username is never part of another player's view of them."""
 
     username: str | None = None
+    photo_public: bool = False
     # The card back this player chose for their own screen.
     card_back: str | None = None
 

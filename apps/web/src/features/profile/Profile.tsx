@@ -10,6 +10,7 @@ import type { AccountNotice } from '@/lib/account-auth';
 import { SiteHeader } from '@/shared/SiteHeader';
 import { keys } from '@/shared/query-keys';
 import { rememberPlayer } from '@/shared/player-preferences';
+import { PhotoField } from '@/shared/PhotoField';
 import { UsernameField } from '@/shared/UsernameField';
 import { AccountSection } from './AccountSection';
 import { historyResult } from './history-result';
@@ -95,6 +96,10 @@ export function ProfileScreen({ confirmation }: { confirmation?: AccountNotice }
                   Save profile
                 </Button>
               </form>
+              <div className="profile-username">
+                <h3 className="heading-sm">Your photo</h3>
+                <PhotoField />
+              </div>
               <div className="profile-username">
                 <h3 className="heading-sm">Let friends find you</h3>
                 <UsernameField

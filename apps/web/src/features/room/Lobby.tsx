@@ -91,7 +91,7 @@ export function Lobby({
         <ul aria-label="Who wants to play again">
           {voters.map((member) => (
             <li key={member.id} data-voted={member.ready || undefined}>
-              <Avatar name={member.name} seed={member.avatar} frame={member.frame} size="sm" />
+              <Avatar name={member.name} seed={member.avatar} frame={member.frame} photo={member.photo} size="sm" />
               {member.ready ? <Check size={12} aria-hidden="true" /> : null}
             </li>
           ))}
@@ -267,6 +267,7 @@ export function Lobby({
                 you={member?.id === selfId}
                 avatar={member?.avatar}
                 frame={member?.frame}
+                photo={member?.photo}
                 ready={member?.ready}
                 connected={member?.connected}
                 arrived={Boolean(member && arrived.has(member.id))}

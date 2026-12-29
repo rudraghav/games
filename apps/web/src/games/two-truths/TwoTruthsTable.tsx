@@ -135,7 +135,7 @@ function Round({
   return (
     <>
       <header className="tt-round">
-        <Avatar name={seatName(seat)} seed={seat?.avatar} frame={seat?.frame} />
+        <Avatar name={seatName(seat)} seed={seat?.avatar} frame={seat?.frame} photo={seat?.photo} />
         <span className="tt-round__copy">
           <span className="small muted tabular-nums">
             Round {shown.number} of {total}
