@@ -15,7 +15,7 @@ import {
   steamFrame,
   steamSpot,
 } from './room-life';
-import { LIP_CELL, STAND, SUNK, lipPlacement, seatPose } from './sitting';
+import { LIP_CELL, STAND, SUNK, discPlacement, lipPlacement, seatPose } from './sitting';
 import { DOOR_WIDTH, NORTH_COPIES, WALL_ART, backWallMargin, doorHeight, wallHeight, wallPanels } from './walls';
 
 describe('the painted walls', () => {
@@ -175,6 +175,28 @@ describe('sitting reads as sitting', () => {
     expect(pose.surface).toBe(0.6);
     expect(Math.abs(pose.shift.z)).toBeCloseTo(0.79);
     expect(point).toEqual({ x: bench.x, z: bench.z, seated: true });
+  });
+
+  it('stands each picture on its feet and faces it to the camera in both views', () => {
+    const radius = 0.57;
+    for (const yaw of [0, PORTRAIT_YAW]) {
+      const at = { x: 4, y: 1.8, z: -7 };
+      const pose = seatPose(salon, { ...at, seated: false }, yaw);
+      const disc = discPlacement(at, pose, radius, CAMERA_TILT, yaw);
+      // The lower edge rests on the stand, whatever floor the person is on.
+      expect(disc.y - disc.up.y * radius - at.y).toBeCloseTo(STAND);
+      // A face stays round: at least 95% as tall as it is wide on screen.
+      expect(Math.cos(CAMERA_TILT - disc.lean)).toBeGreaterThan(0.95);
+      // It stays over the space the person takes, turned with the view.
+      expect(Math.hypot(disc.x - at.x, disc.z - at.z)).toBeLessThan(radius / 2);
+      expect(Math.hypot(disc.up.x, disc.up.y, disc.up.z)).toBeCloseTo(1);
+    }
+    const seat = salon.anchors.find((anchor) => anchor.id === 'seat:t2:0')!;
+    const pose = seatPose(salon, { x: seat.x, z: seat.z, seated: true }, 0);
+    const disc = discPlacement({ x: seat.x, y: pose.surface, z: seat.z }, pose, radius, CAMERA_TILT, 0);
+    // Someone sitting sinks a little into the seat instead of hovering over it.
+    expect(disc.y - disc.up.y * radius).toBeLessThan(pose.surface);
+    expect(disc.y - disc.up.y * radius).toBeGreaterThan(0);
   });
 
   const seat = salon.anchors.find((anchor) => anchor.id === 'seat:t2:0')!;

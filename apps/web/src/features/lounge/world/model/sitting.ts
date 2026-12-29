@@ -1,7 +1,7 @@
 import { anchorAt, type Zone } from './layout';
 import { screenAxes } from './camera';
 
-/** The body and the painted cushion lip use different origins. The walking
+/** The picture and the painted cushion lip use different origins. The walking
  * anchor never moves when a seated guest is aligned with the furniture. */
 export type Sitting = 'standing' | 'cushion' | 'diwan';
 
@@ -98,5 +98,31 @@ export function lipPlacement(cushion: { x: number; z: number; size: number }, ya
     y: LIP_BASE,
     width,
     height: width * (56 / 120),
+  };
+}
+
+/**
+ * Where a person's round picture goes: its lower edge on the stand, or just inside the seat, and
+ * tilted back most of the way toward the camera so a face stays round. `radius` is the picture's.
+ */
+export function discPlacement(
+  at: { x: number; y: number; z: number },
+  pose: Pick<SeatPose, 'stand' | 'lip'>,
+  radius: number,
+  tilt: number,
+  yaw: number,
+) {
+  const lean = tilt * 0.75;
+  const up = { x: -Math.sin(yaw) * Math.sin(lean), y: Math.cos(lean), z: -Math.cos(yaw) * Math.sin(lean) };
+  // The salon's painted cushion front covers a little more of the picture than a plain seat does.
+  const lower = pose.stand ? STAND : pose.lip === null ? -0.03 : -0.12;
+  // Centre the leaning picture over the feet, half way between standing behind them and in front.
+  const back = (radius * Math.sin(lean)) / 2;
+  return {
+    x: at.x + up.x * radius + Math.sin(yaw) * back,
+    y: at.y + lower + up.y * radius,
+    z: at.z + up.z * radius + Math.cos(yaw) * back,
+    lean,
+    up,
   };
 }

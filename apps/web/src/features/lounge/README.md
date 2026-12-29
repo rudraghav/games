@@ -13,12 +13,14 @@ from the workspace root. Serve the generated file locally with the public
 The harness uses local simulated occupants and the real renderer. Compare
 a moving stage with `&reduced`. No party account or networking is involved.
 
-V29. `world/guest-figures.ts` renders all visible bodies in one instanced
-draw. Keep presence, name, blocking, seating and hover decisions in the
-existing models. Standing spots and sitting anchors have different poses.
-Check the seat surface in `world/model/sitting.ts` against the room mesh
-when changing furniture. Keep the walking anchor separate from the seated
-body offset. A visible group count takes priority over picking the floor.
+**People are round pictures.** The owner asked for real pictures and live camera video, never
+cartoon figures (29 December 2026). `SalonScene.drawPeople` draws one disc per person from the
+avatar atlas, on a small brass stand, or resting on the seat (`discPlacement` in
+`world/model/sitting.ts`). Today a picture is the profile colour with initials: accounts hold no
+photo, and party calls accept a microphone only. Keep presence, name, blocking and seating
+decisions in the existing models. Check the seat surface in `world/model/sitting.ts` against the
+room mesh when changing furniture, and keep the walking anchor separate from the seated offset.
+A visible group count takes priority over picking the floor.
 For repeatable checks use `?zone=frat&view=dj&zoom=84&pose=sway&cast&guests=5`,
 `?zone=salon&pose=seat&held=chai&zoom=108` or `?zone=garden&pose=wave`.
 For foreground frame intervals append `&timed`. The test clock discards the

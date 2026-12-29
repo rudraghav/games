@@ -2,21 +2,19 @@
 
 [Current seven-space guide](handoff/LOUNGES.md) · [Design and interaction](handoff/DESIGN.md) · [Release history](handoff/DECISIONS.md)
 
-## V29 · People in the room
+## People in the room
 
-At room and close zoom, guests walk, sit, hold drinks and gesture in 3D.
-The same avatar colours and earned frames appear in initials beside guests.
+Everyone in a lounge is one round picture: standing, walking, sitting, dancing or holding a drink.
+There are no cartoon bodies. V29 drew them for a day; the owner asked for real pictures, or live
+video when someone turns their camera on. Two parts of that need the server and are not built:
+a stored profile photo, and camera access in party calls (the voice pass allows a microphone only).
+Until then a picture is the person's colour, initials and earned frame.
 A ring marks your own feet. The floor overview uses dots and group counts.
 Tap a group count to see individual people. A walk already underway can finish.
 Start a new walk, steer, reset the view or return to the overview to follow yourself again.
-Tapping your own seated figure leaves you in place. Changing display name or avatar
-refreshes the appearance. Existing profile IDs are still available to clients.
-Seated guests rest on the local chair or cushion, including the upstairs tables.
-Walking follows distance travelled. A jump in location resets the stride.
-Reduced motion keeps poses still. The camera and body projection determine
-where labels and taps land, including on the upper floor and in portrait.
-The appearance is illustrative and local. No new profile or presence fields
-are transmitted. The list, photo booth and voice controls keep their existing roles.
+Tapping your own seated picture leaves you in place. Seated guests rest on the chair or cushion,
+including the upstairs tables. Reduced motion keeps pictures still. Labels and taps follow the
+picture as drawn, including on the upper floor and in portrait.
 
 ## V28 · Stage and room detail
 

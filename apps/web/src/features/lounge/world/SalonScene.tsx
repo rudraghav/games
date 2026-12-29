@@ -7,6 +7,7 @@ import {
   CanvasTexture,
   CircleGeometry,
   type Color,
+  CylinderGeometry,
   DirectionalLight,
   DoubleSide,
   Float32BufferAttribute,
@@ -34,7 +35,7 @@ import {
   WebGLRenderer,
   type Material,
 } from 'three';
-import { ATLAS_CELL, ATLAS_CELLS, ATLAS_COLUMNS, AvatarAtlas, DIAMETER, palette } from './avatar-atlas';
+import { ATLAS_CELL, ATLAS_CELLS, ATLAS_COLUMNS, AvatarAtlas, CENTRE_Y, DIAMETER, palette } from './avatar-atlas';
 import { fitTableButton, place, TABLE_TARGET, type Placement } from './model/declutter';
 import { FrameGovernor, venueRatio } from './model/frame-governor';
 import {
@@ -86,20 +87,23 @@ import { DRINK_CELL } from './model/drinks';
 import { backWallMargin, type WallSide } from './model/walls';
 import { roomLights } from './lounge-light';
 import { localHour, moodAt, type Mood } from './model/room-life';
-import { GuestFigures } from './guest-figures';
-import { lipPlacement, seatPose } from './model/sitting';
+import { STAND, discPlacement, lipPlacement, seatPose } from './model/sitting';
 import { CLUSTER_POOL, type OverlayRegistry } from './overlay';
 
 const ART = '/lounge';
-/** The medallion leans back this far from upright, so it reads as a circle from above. */
+/** The house cat, cushion fronts and held drinks lean back this far from upright. */
 const MEDALLION_LEAN = CAMERA_TILT * 0.6;
-/** The plane carrying a medallion: the atlas cell is wider than the circle inside it. */
-const MEDALLION_PLANE = (PERSON_DIAMETER * ATLAS_CELL) / (DIAMETER + 8);
+/** Everyone is their picture: one round disc a little wider than the space they take on the floor. */
+const DISC = PERSON_DIAMETER * 1.14;
+/** The plane carrying a picture: the atlas cell is wider than the circle inside it. */
+const DISC_PLANE = (DISC * ATLAS_CELL) / (DIAMETER + 8);
+/** The circle sits a little below the middle of its cell. */
+const DISC_RISE = (CENTRE_Y - ATLAS_CELL / 2) / ATLAS_CELL;
 const TABLE_HEIGHT = 0.36;
 /** The house cat's 128 px cell in world units: curled up, a little wider than a cushion. */
 const CAT_SIZE = 1.5;
 /** A held drink's 96 px cell in world units. */
-const DRINK_SIZE = 0.32;
+const DRINK_SIZE = 0.46;
 
 export type ScenePick =
   | { kind: 'person'; id: string }
@@ -494,8 +498,9 @@ interface TagState {
 
 /**
  * The salon drawn with three.js from the scene descriptor: a perspective camera tilted 55°
- * with projected guest labels and warm lamps. Bodies, badges and shadows each share
- * one instanced draw. The overview uses dots. The frame loop runs outside React.
+ * with projected guest labels and warm lamps. People are round pictures on small brass stands:
+ * pictures, stands and shadows each share one instanced draw. The overview uses dots. The
+ * frame loop runs outside React.
  */
 class SalonRenderer {
   readonly renderer: WebGLRenderer;
@@ -504,7 +509,7 @@ class SalonRenderer {
   readonly camera: PerspectiveCamera;
   private readonly people: InstancedMesh;
   private glints?: ReturnType<typeof danceGlints>;
-  private readonly guests = new GuestFigures(ATLAS_CELLS);
+  private readonly bases: InstancedMesh;
   private readonly shadows: InstancedMesh;
   private readonly dots: InstancedMesh;
   /** A dark rim under each far-zoom dot, so people never read as cushions. */
@@ -542,7 +547,8 @@ class SalonRenderer {
   private inspecting: { centre: Point; walkRevision: number } | null = null;
   private readonly bodies = new Map<string, {
     x: number; top: number; foot: number; width: number; self: boolean; seated: boolean;
-    head?: { x: number; y: number }; badge?: { x: number; y: number };
+    /** The picture's centre, once it is drawn (the overview shows dots). */
+    head?: { x: number; y: number };
   }>();
   private lastSpec: SceneSpec | null = null;
   private resizeObserver: ResizeObserver;
@@ -598,6 +604,7 @@ class SalonRenderer {
     this.atlasTexture = new CanvasTexture(this.atlas.canvas);
     this.atlasTexture.anisotropy = 4;
     this.people = new InstancedMesh(atlasGeometry(ATLAS_CELLS), atlasMaterial(this.atlasTexture, ATLAS_COLUMNS, ATLAS_COLUMNS), ATLAS_CELLS);
+    this.bases = new InstancedMesh(new CylinderGeometry(0.27, 0.32, STAND, 20), new MeshLambertMaterial({ color: paintedColour('#8a6a3c') }), ATLAS_CELLS);
     const shadowTexture = gradient(64, [[0, 'rgba(20,10,4,0.6)'], [1, 'rgba(20,10,4,0)']]);
     this.shadows = new InstancedMesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false }), ATLAS_CELLS);
     this.dots = new InstancedMesh(new CircleGeometry(0.42, 20), new MeshBasicMaterial({ transparent: true }), ATLAS_CELLS);
@@ -613,7 +620,7 @@ class SalonRenderer {
     this.cat = this.catTexture && new InstancedMesh(atlasGeometry(1), atlasMaterial(this.catTexture, 3, 2, true), 1);
     this.drinksTexture = new TextureLoader().load(`${ART}/drinks.webp`);
     this.drinks = new InstancedMesh(atlasGeometry(ATLAS_CELLS), atlasMaterial(this.drinksTexture, 4, 1, true), ATLAS_CELLS);
-    for (const mesh of [this.people, this.shadows, this.dots, this.dotRims, this.rings, this.pathDots, this.lips, this.cat, this.drinks]) {
+    for (const mesh of [this.people, this.bases, this.shadows, this.dots, this.dotRims, this.rings, this.pathDots, this.lips, this.cat, this.drinks]) {
       if (!mesh) continue;
       mesh.frustumCulled = false;
       mesh.count = 0;
@@ -626,7 +633,7 @@ class SalonRenderer {
     this.selfRing.renderOrder = 5;
     this.dotRims.renderOrder = 6;
     this.dots.renderOrder = 7;
-    this.scene.add(this.shadows, this.rings, this.pathDots, this.selfRing, this.guests.mesh, this.people, this.dotRims, this.dots);
+    this.scene.add(this.shadows, this.rings, this.pathDots, this.selfRing, this.bases, this.people, this.dotRims, this.dots);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(host);
@@ -937,9 +944,9 @@ class SalonRenderer {
     const yaw = this.props.controls.yaw.current;
     const { right, down } = screenAxes(yaw);
     this.bodies.clear();
-    this.guests.begin();
     const tilt = this.view().tilt;
-    let badges = 0;
+    let pictures = 0;
+    let stands = 0;
     this.selfRing.visible = false;
     for (const person of spec.people) {
       seen.add(person.id);
@@ -970,35 +977,36 @@ class SalonRenderer {
       // Skip off-screen detail, keeping a margin for guests partly in frame.
       const visible = !person.clustered && foot.x > -2 * radius && foot.x < this.size.width + 2 * radius &&
         foot.y > -2 * radius && foot.y < this.size.height + 5 * radius;
-      const figure = visible && !dot;
+      const pictured = visible && !dot;
+      const disc = discPlacement({ x, y: lift, z }, pose, (DISC / 2) * scale, tilt, yaw);
       let top = foot.y - radius;
-      let head, badge;
-      if (figure) {
-        this.guests.add(person, {
-          x, y: lift, z, scale, now, seated, detail: this.ppu >= 43, still: reducedMotion,
-          yaw: yaw + (dance?.turn ?? 0) - pose.roll * 3, tilt: tilt - 0.6,
-          lean: person.lean + life.sway + pose.roll + (dance?.lean ?? 0),
-          step: step || undefined, beat, gesture: emote?.emote, elapsed: emote ? now - emote.at : 0,
-        });
-        const face = this.guests.face;
-        head = this.projectAtHeight(face.x, face.y, face.z);
-        top = head.y - radius * scale;
-        // Keep the atlas identity and reward frame beside the face, clear of the eyes.
-        if (person.frame || person.speaking || !person.self) {
-          const offset = 0.47 * scale;
-          helper.position.set(face.x + right.x * offset + down.x * 0.2, face.y + 0.32, face.z + right.z * offset + down.z * 0.2);
-          badge = this.projectAtHeight(helper.position.x, helper.position.y, helper.position.z);
-          helper.rotation.set(-tilt, yaw, 0, 'YXZ');
-          helper.scale.setScalar(MEDALLION_PLANE * (person.frame ? 0.43 : 0.34) * scale);
+      let bottom = foot.y + radius;
+      let head;
+      if (pictured) {
+        const rise = DISC_RISE * DISC_PLANE * scale;
+        helper.position.set(disc.x + disc.up.x * rise, disc.y + disc.up.y * rise, disc.z + disc.up.z * rise);
+        // Face the camera, turned with the view, then lean into turns and steps.
+        helper.rotation.set(-disc.lean, yaw + (dance?.turn ?? 0), person.lean + life.sway + pose.roll + (dance?.lean ?? 0), 'YXZ');
+        helper.scale.setScalar(DISC_PLANE * scale);
+        helper.updateMatrix();
+        this.people.setMatrixAt(pictures, helper.matrix);
+        cellArray[pictures] = cell;
+        fadeArray[pictures++] = far;
+        head = this.projectAtHeight(disc.x, disc.y, disc.z);
+        const reach = (DISC / 2) * scale;
+        top = this.projectAtHeight(disc.x + disc.up.x * reach, disc.y + disc.up.y * reach, disc.z + disc.up.z * reach).y;
+        bottom = Math.max(foot.y, this.projectAtHeight(disc.x - disc.up.x * reach, disc.y - disc.up.y * reach, disc.z - disc.up.z * reach).y);
+        if (pose.stand) {
+          helper.position.set(x, floor + STAND / 2, z);
+          helper.rotation.set(0, 0, 0);
+          helper.scale.set(scale, 1, scale);
           helper.updateMatrix();
-          this.people.setMatrixAt(badges, helper.matrix);
-          cellArray[badges] = cell;
-          fadeArray[badges++] = far;
+          this.bases.setMatrixAt(stands++, helper.matrix);
         }
       }
       if (visible) this.bodies.set(person.id, {
-        x: foot.x, top, head, badge, foot: foot.y + radius * (dot || seated ? 1 : 0.4),
-        width: this.ppu * (dot ? 0.84 : 1.02 * scale), self: person.self, seated,
+        x: head?.x ?? foot.x, top, head, foot: bottom,
+        width: this.ppu * (dot ? 0.84 : DISC * scale), self: person.self, seated,
       });
       if (dance && visible) {
         if (!this.glints) {
@@ -1006,9 +1014,9 @@ class SalonRenderer {
           this.scene.add(this.glints);
         }
         if (dot) helper.position.set(x, floor + seat + 0.065, z);
-        else helper.position.copy(this.guests.face);
-        helper.rotation.set(dot ? -Math.PI / 2 : -MEDALLION_LEAN, yaw, dance.ornament, 'YXZ');
-        helper.scale.setScalar((dot ? 1 : scale * (person.frame ? 0.92 : 0.84)) * dance.size);
+        else helper.position.set(disc.x, disc.y, disc.z);
+        helper.rotation.set(dot ? -Math.PI / 2 : -disc.lean, yaw, dance.ornament, 'YXZ');
+        helper.scale.setScalar((dot ? 1 : DISC * scale * (person.frame ? 1.12 : 1)) * dance.size);
         helper.updateMatrix();
         this.glints.setMatrixAt(glints++, helper.matrix);
       }
@@ -1027,9 +1035,14 @@ class SalonRenderer {
         lipFades[lips] = far;
         lips += 1;
       }
-      if (person.held && figure) {
+      // Something from the tray in hand: low at the picture's right, just in front of it.
+      if (person.held && pictured) {
         const size = DRINK_SIZE * scale;
-        helper.position.copy(this.guests.hand);
+        helper.position.set(
+          disc.x + right.x * 0.6 * scale + down.x * 0.12,
+          disc.y - 0.12,
+          disc.z + right.z * 0.6 * scale + down.z * 0.12,
+        );
         helper.rotation.set(-MEDALLION_LEAN, yaw, 0, 'YXZ');
         helper.scale.set(size, size, 1);
         helper.updateMatrix();
@@ -1059,8 +1072,8 @@ class SalonRenderer {
       this.glints.count = glints;
       if (glints) this.glints.instanceMatrix.needsUpdate = true;
     }
-    this.guests.finish(seen);
-    this.people.count = badges;
+    this.people.count = pictures;
+    this.bases.count = stands;
     if (this.lips) this.lips.count = far > 0.02 ? lips : 0;
     this.drinks.count = far > 0.02 ? drinks : 0;
     for (const mesh of [this.lips, this.drinks, this.people]) {
@@ -1074,10 +1087,9 @@ class SalonRenderer {
     this.dotRims.count = dots;
     (this.dots.material as MeshBasicMaterial).opacity = Math.min(1, 2 - 2 * far);
     (this.dotRims.material as MeshBasicMaterial).opacity = Math.min(1, 2 - 2 * far);
-    for (const mesh of [this.shadows, this.dots, this.dotRims]) if (mesh.count) mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of [this.bases, this.shadows, this.dots, this.dotRims]) if (mesh.count) mesh.instanceMatrix.needsUpdate = true;
     if (dots && this.dots.instanceColor) this.dots.instanceColor.needsUpdate = true;
     if (dots && this.dotRims.instanceColor) this.dotRims.instanceColor.needsUpdate = true;
-
   }
 
   /** Rings on anchors: yours glows when you settle; open seats at listed tables show faintly. */
@@ -1349,13 +1361,11 @@ class SalonRenderer {
       const height = body.foot - body.top;
       const rx = Math.max(reach, body.width / 2);
       // Limit the minimum touch radius to each axis independently. Stretching
-      // it by the figure's aspect ratio would steal taps from nearby chairs.
-      let distance = Math.hypot((body.x - x) / rx, (centre - y) / Math.max(reach, height / 2));
-      if (body.head) distance = Math.min(distance, Math.hypot(body.head.x - x, body.head.y - y) / Math.max(18, body.width * 0.36));
-      if (body.badge) distance = Math.min(distance, Math.hypot(body.badge.x - x, body.badge.y - y) / Math.max(10, body.width * 0.21));
+      // it by the picture's height would steal taps from nearby chairs.
+      const distance = Math.hypot((body.x - x) / rx, (centre - y) / Math.max(reach, height / 2));
       if (distance < 1 && (!best || distance < best.distance)) best = { id, distance };
     }
-    // A tap on your seated figure must not reach the table or floor behind it.
+    // A tap on your own seated picture must not reach the table or floor behind it.
     if (best) return this.bodies.get(best.id)?.self ? null : { kind: 'person', id: best.id };
     if (this.landmark || this.arcade) {
       const ray = new Raycaster();
@@ -1425,7 +1435,7 @@ class SalonRenderer {
     this.landmark?.dispose();
     this.room?.dispose();
     if (this.scene.background instanceof CanvasTexture) this.scene.background.dispose();
-    for (const mesh of [this.people, this.shadows, this.dots, this.dotRims, this.rings, this.pathDots, this.selfRing, this.lips, this.cat, this.drinks]) {
+    for (const mesh of [this.people, this.bases, this.shadows, this.dots, this.dotRims, this.rings, this.pathDots, this.selfRing, this.lips, this.cat, this.drinks]) {
       if (!mesh) continue;
       if (mesh instanceof InstancedMesh) mesh.dispose();
       mesh.geometry.dispose();
@@ -1436,7 +1446,6 @@ class SalonRenderer {
     this.glints?.geometry.dispose();
     this.glints?.material.dispose();
     this.glints?.dispose();
-    this.guests.dispose();
     this.atlasTexture.dispose();
     this.lipTexture?.dispose();
     this.catTexture?.dispose();
