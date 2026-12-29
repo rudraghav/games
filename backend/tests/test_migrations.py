@@ -168,7 +168,7 @@ def test_guestbook_migration_downgrades_and_upgrades():
 
 
 # The shared record and the doors came later (5b1d8e40c7f3, 8c42a7f1d06e).
-RECORD_COLUMNS = {"party_record", "party_record_at", "party_record_by", "party_doors"}
+RECORD_COLUMNS = {"party_record", "party_record_at", "party_record_by", "party_doors", "house_tables"}
 SOCIAL_COLUMNS = {"party_hangout", "party_access", "party_limit", "party_requests"}
 
 

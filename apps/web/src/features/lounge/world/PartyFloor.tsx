@@ -4,7 +4,7 @@ import VenuePlan from './VenuePlan';
 import { canOfferMap } from './map-surface';
 import { VenueGuide, guideTitle, type Activity } from './VenueGuide';
 import { createDestinationAudio } from './destination-audio';
-import { isVenue } from './model/venues';
+import { isVenue, stops } from './model/venues';
 import {
   lazy,
   Suspense,
@@ -37,7 +37,7 @@ import {
   X,
 } from 'lucide-react';
 import { gameById } from '@games/api-client/catalog';
-import type { Party, PartyPulse, PartyRecord, PartyTable } from '@games/api-client';
+import type { HouseTableId, Party, PartyPulse, PartyRecord, PartyTable } from '@games/api-client';
 import { Arcade } from './Arcade';
 import { LiveFace } from './LiveFace';
 import { Avatar, Button } from '@games/ui';
@@ -72,6 +72,7 @@ import {
   type PartySpeaker,
 } from './model/party-music';
 import { DoorWatch, welcome, type Away } from './model/party-spaces';
+import { HouseSession, type HouseDoor } from './model/house-tables';
 import { Disc } from './RecordCrate';
 import './party-floor.css';
 import './party-spaces.css';
@@ -115,6 +116,8 @@ interface Props {
   voice?: VoiceDoor;
   tableActions?: TableActions;
   music?: MusicDoor;
+  /** Sit, throw or stand up at a Frat House table. */
+  houseTable?: HouseDoor;
   /** Go through a door to another of this party's spaces. */
   onDoor?: (space: Destination) => void;
   /** How you got to this space: through a door, or sent back because yours closed. */
@@ -132,6 +135,7 @@ type Notice = {
   dancer?: string;
   offerSound?: true;
   door?: Destination;
+  play?: HouseTableId;
 };
 
 /** The party scene only sees the current occupants. Invitations, table chat and game data stay outside. */
@@ -163,6 +167,7 @@ export default function PartyFloor({
   onRevision,
   addPhoto,
   music,
+  houseTable,
   onDoor,
   cameBy,
 }: Props) {
@@ -239,6 +244,9 @@ export default function PartyFloor({
   const cue = useRef<Cue | null>(null);
   const [pacing] = useState(() => new PartyPacing());
   const schedulePulse = useRef<(() => void) | null>(null);
+  const [house] = useState(() =>
+    houseTable && zone === 'frat' ? new HouseSession(self.id, houseTable) : null,
+  );
   const previousTableView = useRef(playing);
   useEffect(() => {
     if (previousTableView.current === playing) return;
@@ -378,6 +386,8 @@ export default function PartyFloor({
             ? 'Your guests can now walk to you.'
             : 'Invite a friend from Party controls to gather here.',
       });
+    const game = house?.accept(next, sent, next.people);
+    if (game && !(arriving && cameBy)) setNotice(game);
     if (door) setNotice(door);
     const event = events.find((p) => p.cue === 'gather') ?? events[0];
     // Where you came out, and why, matters more than a call from before.
@@ -393,9 +403,12 @@ export default function PartyFloor({
     let current: AbortController | null = null;
     let stopped = false;
     let failures = 0;
-    const active = () => Boolean(session.voiceId || circles.snapshot().circle?.id);
+    const active = () =>
+      Boolean(session.voiceId || circles.snapshot().circle?.id || house?.snapshot().open);
     function snapshot() {
       const body = position(world, zone, cue.current);
+      const table = house?.snapshot().open;
+      if (table) body.table = table;
       const step = dance.snapshot().step;
       if (step) body.dance = step;
       return body;
@@ -504,6 +517,10 @@ export default function PartyFloor({
     window.addEventListener('offline', circles.clear);
     schedulePulse.current = schedule;
     const unsubscribe = dance.subscribe(schedule);
+    const settle = house?.onChange(() => {
+      pacing.wake();
+      schedule();
+    });
     void tick();
     const unlisten = listenForChange?.(() => {
       // A hint can only request the next authorized snapshot. During a request,
@@ -513,6 +530,7 @@ export default function PartyFloor({
     return () => {
       stopped = true;
       unlisten?.();
+      settle?.();
       unsubscribe();
       schedulePulse.current = null;
       // An effect restart needs a fresh snapshot even if its first request was aborted.
@@ -530,12 +548,13 @@ export default function PartyFloor({
       dance.clear();
       session.leave();
     };
-  }, [world, zone, session, dance, circles, tunes, pacing, listenForChange]);
+  }, [world, zone, session, dance, circles, tunes, pacing, house, listenForChange]);
 
   // Local changes bypass the heartbeat. Wait for a visible displacement
   // before sending a walk start, rather than spending a burst on one pixel.
   useEffect(() => {
-    const active = () => Boolean(session.voiceId || circles.snapshot().circle?.id);
+    const active = () =>
+      Boolean(session.voiceId || circles.snapshot().circle?.id || house?.snapshot().open);
     let movedAt = -Infinity;
     const stopListening = world.onSpatialChange(() => {
       session.mix();
@@ -561,10 +580,14 @@ export default function PartyFloor({
       stopListening();
       window.clearInterval(timer);
     };
-  }, [world, zone, list, playing, session, dance, circles, pacing]);
+  }, [world, zone, list, playing, session, dance, circles, pacing, house]);
   useEffect(() => {
     if (!notice) return;
-    const wait = notice.offerSound ? 20000 : notice.who || notice.door ? 12000 : 4700;
+    const wait = notice.offerSound
+      ? 20000
+      : notice.who || notice.door || notice.play
+        ? 12000
+        : 4700;
     const timer = window.setTimeout(() => setNotice(null), wait);
     return () => window.clearTimeout(timer);
   }, [notice]);
@@ -589,6 +612,13 @@ export default function PartyFloor({
               ? 'You cheer.'
               : 'You ' + place.act.toLowerCase() + '.',
     });
+  }
+  function playAt(table: HouseTableId) {
+    const stop = stops.frat.find((s) => s.id === table)!;
+    world.walkTo(stop.approach, reduced || list);
+    setNotice(null);
+    house!.join(table);
+    setActivity(stop);
   }
   function walk(id: string) {
     const friend = people.find((p) => p.id === id);
@@ -683,6 +713,7 @@ export default function PartyFloor({
           instant={reduced || list}
           activity={activity}
           close={() => setActivity(null)}
+          house={house ? { session: house, people } : undefined}
           onDance={danceEnabled && dancing.available ? dance.choose : undefined}
           music={
             music && deck ? (
@@ -972,6 +1003,11 @@ export default function PartyFloor({
                     {notice?.door && linked && spaces.includes(notice.door) && live ? (
                       <Button size="sm" variant="secondary" onClick={() => onDoor!(notice.door!)}>
                         Go in
+                      </Button>
+                    ) : null}
+                    {notice?.play && live ? (
+                      <Button size="sm" variant="secondary" onClick={() => playAt(notice.play!)}>
+                        Play
                       </Button>
                     ) : null}
                     {invited && live ? (

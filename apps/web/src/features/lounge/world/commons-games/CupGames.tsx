@@ -84,8 +84,16 @@ const PongSurface = memo(function PongSurface({ id }: { id: string }) {
   );
 });
 
-type Props = { id: string; state: Match; aim: Point; shot?: Shot; t: number };
-export function Pong({ id, state, aim, shot, t }: Props) {
+type Props = {
+  id: string;
+  state: Match;
+  aim: Point;
+  shot?: Shot;
+  t: number;
+  /** Someone else is aiming, and nobody can see where yet. */
+  still?: boolean;
+};
+export function Pong({ id, state, aim, shot, t, still }: Props) {
   const fly = shot ? Math.min(1, t / 0.76) : 0;
   const bounce = Math.max(0, (t - 0.76) / 0.24);
   const hit = !!shot?.points;
@@ -114,7 +122,7 @@ export function Pong({ id, state, aim, shot, t }: Props) {
           </g>
         );
       })}
-      {!shot && state.result === null && <Aim {...aim} size={17} />}
+      {!shot && !still && state.result === null && <Aim {...aim} size={17} />}
       {state.result === null && (
         <>
           <ellipse

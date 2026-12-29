@@ -104,6 +104,7 @@ export function PoolTable({
   shot,
   t,
   power,
+  still,
 }: {
   id: string;
   state: Match;
@@ -111,6 +112,7 @@ export function PoolTable({
   shot?: Shot;
   t: number;
   power: number;
+  still?: boolean;
 }) {
   const seconds = t * (shot?.duration ?? 0);
   const pull = Math.max(0, 1 - seconds / 0.12);
@@ -128,7 +130,7 @@ export function PoolTable({
   return (
     <>
       <Felt id={id} />
-      {!shot && state.result === null && (
+      {!shot && !still && state.result === null && (
         <g fill="none" stroke="#ffedc0" strokeWidth="2">
           <path
             d={'M' + cue.x + ' ' + cue.y + 'L' + line.end.x + ' ' + line.end.y}
@@ -154,7 +156,7 @@ export function PoolTable({
       {balls.map((b) => (
         <PoolBall key={b.id} b={b} id={id} />
       ))}
-      {state.result === null && pull > 0 && (
+      {state.result === null && !still && pull > 0 && (
         <g
           transform={
             translate(cue.x, cue.y) +

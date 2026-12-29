@@ -1,6 +1,15 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
 import { ArrowLeft, CircleHelp, RotateCcw, X } from 'lucide-react';
 import { Button } from '@games/ui';
 import { playSound } from '@/shared/sound';
@@ -21,13 +30,41 @@ import {
   tablePoint,
   takeShot,
   timing,
+  type Attempt,
   type Game,
   type Match,
+  type Seat,
   type Shot,
 } from './rules';
 import './tables.css';
 
-type Props = { game: Game; onExit: () => void };
+type Props = {
+  game: Game;
+  onExit: () => void;
+  /** A line under the title, such as a friend asking for a game. */
+  offer?: ReactNode;
+};
+/** A match between two guests. The server decides every throw; this table shows it. */
+export interface Live {
+  names: [string, string];
+  /** Your side of the table, or null when you are watching. */
+  seat: Seat | null;
+  /** The other player's throw, waiting to be shown. */
+  replay?: Attempt;
+  /** Your last throw has no answer yet. */
+  busy: boolean;
+  /** The server is somewhere else. Catch up between throws. */
+  stale: boolean;
+  sync: () => void;
+  fire: (attempt: Attempt) => void;
+  note: string;
+  leaving: boolean;
+  stay: () => void;
+  leave: () => void;
+  /** Skip a player who has gone quiet. */
+  skip?: () => void;
+  again?: { label: string; start: () => void };
+}
 const directions: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
@@ -58,25 +95,31 @@ function SeatScore({ active, score, name }: { active: boolean; score: number; na
 
 // Re-keying a turn cancels the previous release timer, animation and bot.
 // Match state only crosses the boundary after a complete, deterministic shot.
-function Turn({
+export function Turn({
   state,
-  paired,
+  paired = false,
   advance,
   onExit,
-  restart,
+  restart = () => undefined,
+  offer,
+  live,
 }: {
   state: Match;
-  paired: boolean;
+  paired?: boolean;
   advance: (value: Match) => void;
   onExit: () => void;
-  restart: (two: boolean) => void;
+  restart?: (two: boolean) => void;
+  offer?: ReactNode;
+  live?: Live;
 }) {
   const { game, turn, result } = state;
   const id = 'table-' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const spec = games[game];
-  const player = paired ? ['Player 1', 'Player 2'] : ['You', 'House'];
+  const player = live?.names ?? (paired ? ['Player 1', 'Player 2'] : ['You', 'House']);
   const over = result !== null;
-  const bot = !paired && turn === 1 && !over;
+  const bot = !live && !paired && turn === 1 && !over;
+  const waiting = !!live && live.seat !== turn && !over;
+  const again = live ? live.again?.start : () => restart(paired);
   const [house] = useState(() => (bot ? houseShot(state) : undefined));
   const [aim, setAim] = useState(() => house?.aim ?? initialAim(state));
   const [power, setPower] = useState(house?.force ?? 0.72);
@@ -88,7 +131,9 @@ function Turn({
   const stage = useRef<SVGSVGElement>(null);
   const dismiss = useRef<HTMLButtonElement>(null);
 
-  const blocked = !!shot || over || bot || !!menu;
+  const target = live?.replay?.aim ?? aim;
+  const sheet = live?.leaving ? 'leave' : menu;
+  const blocked = !!shot || over || bot || waiting || !!live?.busy || !!sheet;
   const pool = game === 'pool';
   const side = game === 'flip';
   const winner =
@@ -96,19 +141,19 @@ function Turn({
       ? 'Draw'
       : result === null
         ? ''
-        : player[result] + (result === 0 && !paired ? ' win' : ' wins');
+        : player[result] + (player[result] === 'You' ? ' win' : ' wins');
   const status = over
     ? winner
-    : paired
+    : paired || waiting
       ? player[turn] + ' to play'
       : bot
         ? 'House turn'
         : 'Your turn';
 
   useEffect(() => {
-    if (menu) dismiss.current?.focus({ preventScroll: true });
-    else if (!bot) stage.current?.focus({ preventScroll: true });
-  }, [menu, bot]);
+    if (sheet) dismiss.current?.focus({ preventScroll: true });
+    else if (!bot && !waiting) stage.current?.focus({ preventScroll: true });
+  }, [sheet, bot, waiting]);
 
   useEffect(() => {
     if (blocked || pool) return;
@@ -130,6 +175,24 @@ function Turn({
     }, 930);
     return () => window.clearTimeout(timer);
   }, [house, state, shot, menu]);
+
+  // Show where the other player aimed for a moment, then their throw.
+  // Party updates keep arriving meanwhile, and must not start either of these again.
+  const replaying = !shot && !!live?.replay;
+  const replay = useEffectEvent(() => {
+    if (live?.replay) setShot(takeShot(state, live.replay));
+  });
+  useEffect(() => {
+    if (!replaying) return;
+    const timer = window.setTimeout(() => replay(), 480);
+    return () => window.clearTimeout(timer);
+  }, [replaying]);
+  const finish = useEffectEvent((next: Match) => advance(next));
+  const stale = !shot && !!live?.stale;
+  const sync = useEffectEvent(() => live?.sync());
+  useEffect(() => {
+    if (stale) sync();
+  }, [stale]);
 
   useEffect(() => {
     if (!shot) return;
@@ -157,16 +220,18 @@ function Turn({
         reported = true;
         playSound(shot.next.result !== null ? 'win' : shot.points ? 'cheer' : 'sit');
       }
-      if (now - start >= length + 355) advance(shot.next);
+      if (now - start >= length + 355) finish(shot.next);
       else frameId = requestAnimationFrame(animate);
     }
     frameId = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(frameId);
-  }, [shot, advance, pool, side]);
+  }, [shot, pool, side]);
 
   function fire() {
     if (blocked) return;
-    setShot(takeShot(state, { aim, force: pool ? power : force.current }));
+    const attempt = { aim, force: pool ? power : force.current };
+    setShot(takeShot(state, attempt));
+    live?.fire(attempt);
   }
 
   function point(e: PointerEvent<SVGSVGElement>) {
@@ -186,13 +251,14 @@ function Turn({
     if (e.key === 'Escape') {
       e.preventDefault();
       if (menu) setMenu(null);
+      else if (live?.leaving) live.stay();
       else onExit();
       return;
     }
     if ((e.key === ' ' || e.key === 'Enter') && e.target === stage.current) {
       e.preventDefault();
-      if (!e.repeat && !menu) {
-        if (over) restart(paired);
+      if (!e.repeat && !sheet) {
+        if (over) again?.();
         else fire();
       }
       return;
@@ -205,7 +271,7 @@ function Turn({
       else setAim((p) => nudge(state, p, dx, dy, e.shiftKey));
     }
   }
-  const hit = pool ? guide(state.balls, angleOf(state, aim)).contact : undefined;
+  const hit = pool ? guide(state.balls, angleOf(state, target)).contact : undefined;
   const readout = pool
     ? hit
       ? 'Aiming at ball ' + hit.id
@@ -213,19 +279,27 @@ function Turn({
     : side
       ? ''
       : game === 'darts'
-        ? dartsScore(aim).label
-        : state.cups[state.turn].some((i) => distance(cups[i], aim) <= 22)
+        ? dartsScore(target).label
+        : state.cups[state.turn].some((i) => distance(cups[i], target) <= 22)
           ? 'Aiming at a cup'
           : 'Between cups';
   const showResult = shot && frame >= 0.91;
   const title = showResult ? shot.next.last : status;
   const feedback =
     !shot && state.last ? (over || pool ? '' : player[1 - turn] + ' · ') + state.last : '';
-  const advice = over ? spec.target : bot ? 'The house is lining up a shot.' : instruction[game];
-  const visual = { id, state, aim, shot, t: frame };
+  const advice = over
+    ? spec.target
+    : bot
+      ? 'The house is lining up a shot.'
+      : waiting
+        ? player[turn] + ' is lining up a shot.'
+        : instruction[game];
+  // Nobody else sees an aim until it is thrown, so do not draw a made-up one.
+  const still = waiting && !live?.replay;
+  const visual = { id, state, aim: target, shot, t: frame, still };
   return (
     <div className="hg" data-table={game} onKeyDown={key}>
-      <div className="hg-layout" inert={menu !== null}>
+      <div className="hg-layout" data-offer={offer ? true : undefined} inert={!!sheet}>
         <header className="hg-head">
           <Button
             size="icon"
@@ -237,18 +311,20 @@ function Turn({
             <ArrowLeft size={20} />
           </Button>
           <h2>{spec.title}</h2>
-          <button
-            type="button"
-            className="hg-mode"
-            disabled={!!shot}
-            onClick={() => {
-              if (state.turns && !over) setMenu('reset');
-              else restart(!paired);
-            }}
-            aria-label={paired ? 'Switch to house opponent' : 'Switch to two players'}
-          >
-            {paired ? '2 players' : 'Vs house'}
-          </button>
+          {!live && (
+            <button
+              type="button"
+              className="hg-mode"
+              disabled={!!shot}
+              onClick={() => {
+                if (state.turns && !over) setMenu('reset');
+                else restart(!paired);
+              }}
+              aria-label={paired ? 'Switch to house opponent' : 'Switch to two players'}
+            >
+              {paired ? '2 players' : 'Vs house'}
+            </button>
+          )}
           <button
             type="button"
             className="hg-icon"
@@ -259,6 +335,7 @@ function Turn({
             <CircleHelp size={20} />
           </button>
         </header>
+        {offer}
         <div className="hg-score" aria-live="polite" aria-atomic="true">
           <SeatScore
             active={over ? result === 0 : turn === 0}
@@ -288,7 +365,11 @@ function Turn({
             aria-label={
               spec.title +
               ' table. ' +
-              (over ? winner + '. Press Space to play again.' : advice + ' ' + readout)
+              (over
+                ? winner + (again ? '. Press Space to play again.' : '.')
+                : still
+                  ? advice
+                  : advice + ' ' + readout)
             }
             aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Space Enter"
             tabIndex={blocked ? -1 : 0}
@@ -304,14 +385,22 @@ function Turn({
             ) : side ? (
               <Flip {...visual} />
             ) : (
-              <PoolTable {...visual} power={power} />
+              <PoolTable {...visual} power={live?.replay?.force ?? power} />
             )}
           </svg>
         </div>
         <div className="hg-controls">
           <p>
             {feedback && !showResult ? <b>{feedback}. </b> : null}
-            {over ? 'Play another round?' : showResult ? '' : advice}
+            {live?.note
+              ? live.note
+              : over
+                ? again
+                  ? 'Play another round?'
+                  : ''
+                : showResult
+                  ? ''
+                  : advice}
           </p>
           <div className="hg-actions">
             {!over &&
@@ -335,21 +424,29 @@ function Turn({
                     <span className="hg-target" />
                     <span
                       className="hg-needle"
+                      hidden={waiting && !shot}
                       style={shot || bot ? { left: (shot?.force ?? power) * 100 + '%' } : undefined}
                       ref={marker}
                     />
                   </div>
                 </div>
               ))}
-            <Button
-              type="button"
-              className="hg-action"
-              disabled={!over && blocked}
-              onClick={over ? () => restart(paired) : fire}
-            >
-              {over ? 'Play again' : bot ? 'House' : spec.action}
-            </Button>
-            {!over && (
+            {live?.skip && !shot ? (
+              <Button type="button" className="hg-action" onClick={live.skip}>
+                Skip {player[turn]}
+              </Button>
+            ) : over ? (
+              again && (
+                <Button type="button" className="hg-action" disabled={live?.busy} onClick={again}>
+                  {live?.again?.label ?? 'Play again'}
+                </Button>
+              )
+            ) : live?.seat === null ? null : (
+              <Button type="button" className="hg-action" disabled={blocked} onClick={fire}>
+                {bot ? 'House' : spec.action}
+              </Button>
+            )}
+            {!live && !over && (
               <Button
                 variant="ghost"
                 size="icon"
@@ -363,12 +460,18 @@ function Turn({
           </div>
         </div>
       </div>
-      {menu && (
+      {sheet && (
         <div
           className="hg-sheet"
           role="dialog"
           aria-modal="true"
-          aria-label={menu === 'rules' ? 'Game rules' : 'Change opponent'}
+          aria-label={
+            sheet === 'rules'
+              ? 'Game rules'
+              : sheet === 'leave'
+                ? 'Leave this game'
+                : 'Change opponent'
+          }
         >
           <div>
             <button
@@ -376,12 +479,25 @@ function Turn({
               ref={dismiss}
               type="button"
               aria-label="Close"
-              onClick={() => setMenu(null)}
+              onClick={() => (sheet === 'leave' ? live?.stay() : setMenu(null))}
             >
               <X size={20} />
             </button>
-            <h3>{menu === 'rules' ? spec.title : 'Change opponent?'}</h3>
-            {menu === 'rules' ? (
+            <h3>
+              {sheet === 'rules'
+                ? spec.title
+                : sheet === 'leave'
+                  ? 'Leave this game?'
+                  : 'Change opponent?'}
+            </h3>
+            {sheet === 'leave' ? (
+              <>
+                <p>Your seat goes to the next person, and the score is cleared.</p>
+                <Button type="button" onClick={live?.leave}>
+                  Leave game
+                </Button>
+              </>
+            ) : sheet === 'rules' ? (
               <>
                 <p>{rules[game]}</p>
                 <p>
@@ -392,7 +508,7 @@ function Turn({
                       : 'Tap or drag to aim, or use the arrow keys.'}{' '}
                   {!side ? 'Hold Shift for fine aim. Press Space on the table to shoot.' : ''}
                 </p>
-                <p>Play against the house or take turns on one device.</p>
+                {!live && <p>Play against the house or take turns on one device.</p>}
                 <Button type="button" onClick={() => setMenu(null)}>
                   Back to game
                 </Button>
@@ -412,11 +528,11 @@ function Turn({
   );
 }
 
-export default function HouseGame({ game, onExit }: Props) {
-  return <MatchView game={game} key={game} onExit={onExit} />;
+export default function HouseGame({ game, onExit, offer }: Props) {
+  return <MatchView game={game} key={game} onExit={onExit} offer={offer} />;
 }
 
-function MatchView({ game, onExit }: Props) {
+function MatchView({ game, onExit, offer }: Props) {
   const [paired, setPaired] = useState(false);
   const [round, setRound] = useState(0);
   const [state, setState] = useState(() => start(game));
@@ -433,6 +549,7 @@ function MatchView({ game, onExit }: Props) {
       advance={setState}
       onExit={onExit}
       restart={restart}
+      offer={offer}
     />
   );
 }

@@ -35,6 +35,64 @@ const deck = z
   }));
 export type PartyDeck = z.output<typeof deck>;
 export const mapPartyDeck = (wire: Wire['PartyDeck']) => deck.parse(wire);
+const houseTable = z.enum(['pong', 'flip', 'pool', 'darts'] satisfies HouseTableId[]);
+export type HouseTableId = Wire['HouseSeating']['table'];
+const seat = z.union([z.literal(0), z.literal(1)]);
+const spot = z.object({ x: z.number().finite(), y: z.number().finite() });
+const score = z.tuple([z.number().int().min(0), z.number().int().min(0)]);
+const rack = z.array(z.number().int().min(0).max(5)).max(6);
+const player = z.string().uuid();
+const seating = z.object({
+  table: houseTable,
+  seats: z.tuple([player.nullable(), player.nullable()]),
+  queue: z.array(player).max(6),
+  round: z.number().int().min(0),
+  scores: score,
+  turn: seat.nullable(),
+  over: z.boolean(),
+});
+const houseView = seating
+  .extend({
+    match: z
+      .object({
+        game: houseTable,
+        turn: seat,
+        scores: score,
+        turns: z.number().int().min(0),
+        result: z.union([seat, z.literal('draw')]).nullable(),
+        cups: z.tuple([rack, rack]),
+        darts: z.array(z.object({ seat, at: spot })).max(6),
+        balls: z.array(spot.extend({ id: z.number().int().min(0).max(7) })).max(8),
+        last: z.string().max(40),
+      })
+      .nullable(),
+    shot: z
+      .object({
+        seat,
+        turns: z.number().int().min(0),
+        aim: spot,
+        force: z.number().min(0).max(1),
+      })
+      .nullable(),
+    idle: z.boolean(),
+  })
+  // The table can only draw a match that belongs to it.
+  .refine((v) => !v.match || (v.match.game === v.table && v.seats.every(Boolean)));
+export type HouseSeating = z.output<typeof seating>;
+export type HouseTableView = z.output<typeof houseView>;
+export type HouseCommand =
+  | { action: 'sit' | 'leave' }
+  | { action: 'again'; round: number }
+  | { action: 'pass'; round: number; turns: number }
+  | {
+      action: 'shoot';
+      round: number;
+      turns: number;
+      aim: { x: number; y: number };
+      force: number;
+    };
+export const mapHouseTable = (wire: Wire['HouseTableView'] | null) =>
+  houseView.nullable().parse(wire);
 const guest = z.object({
   id: z.string().uuid(),
   name: z.string().min(1).max(80),
@@ -169,6 +227,9 @@ const projection = z.object({
   // The party's linked spaces, and who is in the others. An older server has one space.
   spaces: z.array(partyZone).max(3).default([]),
   elsewhere: z.array(away).max(30).default([]),
+  // Frat House tables with someone at them. An older server has none.
+  house: z.array(seating).max(4).default([]),
+  house_table: houseView.nullable().default(null),
   owner_id: z.string().uuid(),
   revision: z.number().int().nonnegative(),
   people: z.array(guest).max(30),
@@ -248,6 +309,8 @@ export function mapParty(wire: Wire['PartyView']) {
       ...person,
       calling: person.id === data.owner_id ? person.calling : null,
     })),
+    house: data.house,
+    houseTable: data.house_table,
     ...(data.tables_omitted ? { tablesOmitted: true as const } : {}),
     ...(data.party_hangout ? { partyHangout: true as const } : {}),
     circle,

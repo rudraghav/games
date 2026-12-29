@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import HouseGame from './HouseGame';
-import { cloth, distance, guide, lineUp, radius, rack, spotCue, strike, type Ball } from './pool';
+import {
+  cloth,
+  distance,
+  guide,
+  lineUp,
+  radius,
+  rack,
+  spotCue,
+  strike,
+  unit,
+  type Ball,
+} from './pool';
 import {
   angleOf,
   bull,
@@ -174,12 +185,12 @@ describe('seven ball physics', () => {
   });
   it('uses a viable path to the middle pocket for an unobstructed ball', () => {
     const suggestion = lineUp(clearPot, 5);
-    expect(strike(clearPot, suggestion.angle, suggestion.power).potted).toEqual([1]);
+    expect(strike(clearPot, unit(suggestion.angle), suggestion.power).potted).toEqual([1]);
   });
   it('limits replay size, keeps balls inside the cushions and tracks all potted IDs across varied breaks', () => {
     const initial = rack();
     for (let n = 0; n < 45; n++) {
-      const shot = strike(initial, (n * 2.38) % 6.28, 0.33 + ((n * 11) % 68) / 100);
+      const shot = strike(initial, unit((n * 2.38) % 6.28), 0.33 + ((n * 11) % 68) / 100);
       expect(shot.frames.length).toBeLessThanOrEqual(301);
       expect(shot.end[0].id).toBe(0);
       expect([...shot.potted.filter(Boolean), ...shot.end.map((b) => b.id)].sort()).toEqual([

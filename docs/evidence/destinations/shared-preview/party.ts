@@ -121,8 +121,12 @@ export class PartyHouse {
     const now = this.clock();
     const pose = this.poses.get(id)!;
     const old = pose.guest;
-    const changed = old.x !== body.x || old.z !== body.z ||
-      old.held !== (body.held ?? null) || old.dance !== (body.dance ?? null) || Boolean(body.cue);
+    const changed =
+      old.x !== body.x ||
+      old.z !== body.z ||
+      old.held !== (body.held ?? null) ||
+      old.dance !== (body.dance ?? null) ||
+      Boolean(body.cue);
     if (body.cue && (body.cue !== 'gather' || id === ids[0])) {
       pose.guest.cue = body.cue;
       pose.guest.cueId = 'cue-' + ++this.serial;
@@ -136,9 +140,10 @@ export class PartyHouse {
       dance: body.dance ?? null,
     };
     // Simulate only the empty signal. Every recipient still has to read its own view.
-    if (changed) for (const [peer, wake] of this.floorListeners) {
-      if (peer !== id && !this.playing.has(peer)) queueMicrotask(wake);
-    }
+    if (changed)
+      for (const [peer, wake] of this.floorListeners) {
+        if (peer !== id && !this.playing.has(peer)) queueMicrotask(wake);
+      }
     const people = [...this.poses.values()]
       .filter(({ guest }) => !this.playing.has(guest.id))
       .map(({ guest, until }) => ({
@@ -158,6 +163,8 @@ export class PartyHouse {
       // One room. The doors between rooms need the server.
       spaces: [],
       elsewhere: [],
+      house: [],
+      houseTable: null,
       beatMs: Math.floor(now % 8000),
       people,
       voiceAvailable: true,

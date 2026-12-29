@@ -22,6 +22,8 @@ from app.rooms.schemas import (
     Countdown,
     CreateRoom,
     DriveBots,
+    HouseAction,
+    HouseTableView,
     InviteCard,
     JoinRoom,
     MeView,
@@ -216,6 +218,13 @@ def enter_party_space(
     room_id: UUID, data: PartyArrival, actor: Actor, svc: Service,
 ) -> None:
     svc.enter_party_space(actor, str(room_id), data)
+
+
+@router.post("/rooms/{room_id}/party/house", response_model=HouseTableView | None)
+def play_house_table(
+    room_id: UUID, data: HouseAction, actor: Actor, svc: Service,
+) -> HouseTableView | None:
+    return svc.play_house_table(actor, str(room_id), data)
 
 
 @router.put("/rooms/{room_id}/party/record", response_model=PartyDeck)

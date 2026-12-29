@@ -25,6 +25,28 @@
 .hg *::after {
   box-sizing: border-box;
 }
+.hg-needle[hidden] {
+  display: none;
+}
+/* Who is here, and one thing to do about it. */
+.hg-offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3, 12px);
+  min-height: 44px;
+  border-top: 1px solid var(--hg-edge);
+  padding-top: var(--space-2, 8px);
+  text-align: left;
+}
+.hg-offer > span {
+  min-width: 0;
+  text-wrap: balance;
+}
+.hg-offer .button {
+  flex: none;
+  max-width: 55%;
+}
 .hg-layout {
   height: 100%;
   display: grid;
@@ -34,6 +56,9 @@
   padding: var(--space-3, 12px) var(--space-4, 16px) var(--space-4, 16px);
   overflow: auto;
   overscroll-behavior: contain;
+}
+.hg-layout[data-offer] {
+  grid-template-rows: auto auto auto minmax(125px, 1fr) auto;
 }
 .hg-head,
 .hg-actions,
@@ -117,8 +142,18 @@
   color: var(--hg-muted);
   text-align: left;
 }
+.hg-seat > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .hg-seat:last-child {
   flex-direction: row-reverse;
+  text-align: right;
 }
 .hg-seat b {
   background: var(--color-surface-muted, #ede9e1);
@@ -352,6 +387,21 @@
   }
   .hg-head {
     grid-column: 1/-1;
+  }
+  .hg-layout[data-offer] {
+    grid-template-rows: auto auto auto minmax(80px, 1fr);
+  }
+  .hg-layout[data-offer] .hg-stage {
+    grid-row: 2/5;
+  }
+  .hg-offer {
+    grid-column: 2;
+    flex-wrap: wrap;
+    gap: var(--space-1, 4px);
+    font-size: 13px;
+  }
+  .hg-offer .button {
+    max-width: 100%;
   }
   .hg-stage {
     grid-row: 2/4;

@@ -383,6 +383,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rooms/{room_id}/party/house": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Play House Table */
+        post: operations["play_house_table_v1_rooms__room_id__party_house_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rooms/{room_id}/party/record": {
         parameters: {
             query?: never;
@@ -2115,6 +2132,148 @@ export interface components {
             status: string;
         };
         /**
+         * HouseAction
+         * @description Sit down, throw, or stand up at one of the house tables.
+         */
+        HouseAction: {
+            /**
+             * Table
+             * @enum {string}
+             */
+            table: "pong" | "flip" | "pool" | "darts";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "sit" | "leave" | "shoot" | "pass" | "again";
+            /** Round */
+            round?: number | null;
+            /** Turns */
+            turns?: number | null;
+            aim?: components["schemas"]["HousePoint"] | null;
+            /** Force */
+            force?: number | null;
+        };
+        /** HouseBall */
+        HouseBall: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Id */
+            id: number;
+        };
+        /** HouseDart */
+        HouseDart: {
+            /** Seat */
+            seat: number;
+            at: components["schemas"]["HouseSpot"];
+        };
+        /**
+         * HouseMatch
+         * @description Everything on the table. Nothing in these four games is hidden from anyone.
+         */
+        HouseMatch: {
+            /**
+             * Game
+             * @enum {string}
+             */
+            game: "pong" | "flip" | "pool" | "darts";
+            /** Turn */
+            turn: number;
+            /** Scores */
+            scores: number[];
+            /** Turns */
+            turns: number;
+            /** Result */
+            result: (0 | 1 | "draw") | null;
+            /** Cups */
+            cups: number[][];
+            /** Darts */
+            darts: components["schemas"]["HouseDart"][];
+            /** Balls */
+            balls: components["schemas"]["HouseBall"][];
+            /** Last */
+            last: string;
+        };
+        /**
+         * HousePoint
+         * @description A place on the table's own drawing. Pool aims may point past the rail.
+         */
+        HousePoint: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /**
+         * HouseSeating
+         * @description Who is at one table, for the map and the guide.
+         */
+        HouseSeating: {
+            /**
+             * Table
+             * @enum {string}
+             */
+            table: "pong" | "flip" | "pool" | "darts";
+            /** Seats */
+            seats: (string | null)[];
+            /** Queue */
+            queue: string[];
+            /** Round */
+            round: number;
+            /** Scores */
+            scores: number[];
+            /** Turn */
+            turn: number | null;
+            /** Over */
+            over: boolean;
+        };
+        /**
+         * HouseShot
+         * @description The latest throw, so every screen can replay it from the table before it.
+         */
+        HouseShot: {
+            /** Seat */
+            seat: number;
+            /** Turns */
+            turns: number;
+            aim: components["schemas"]["HouseSpot"];
+            /** Force */
+            force: number;
+        };
+        /** HouseSpot */
+        HouseSpot: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /** HouseTableView */
+        HouseTableView: {
+            /**
+             * Table
+             * @enum {string}
+             */
+            table: "pong" | "flip" | "pool" | "darts";
+            /** Seats */
+            seats: (string | null)[];
+            /** Queue */
+            queue: string[];
+            /** Round */
+            round: number;
+            /** Scores */
+            scores: number[];
+            /** Turn */
+            turn: number | null;
+            /** Over */
+            over: boolean;
+            match: components["schemas"]["HouseMatch"] | null;
+            shot: components["schemas"]["HouseShot"] | null;
+            /** Idle */
+            idle: boolean;
+        };
+        /**
          * InvitationView
          * @description An invitation waiting for the signed-in player.
          */
@@ -2496,6 +2655,8 @@ export interface components {
             cue?: ("wave" | "cheer" | "landmark" | "gather") | null;
             /** Voice Id */
             voice_id?: string | null;
+            /** Table */
+            table?: ("pong" | "flip" | "pool" | "darts") | null;
         };
         /**
          * PartyRecordChoice
@@ -2588,6 +2749,9 @@ export interface components {
             spaces?: ("salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat")[];
             /** Elsewhere */
             elsewhere?: components["schemas"]["PartyElsewhere"][];
+            /** House */
+            house?: components["schemas"]["HouseSeating"][];
+            house_table?: components["schemas"]["HouseTableView"] | null;
             /**
              * Zone
              * @enum {string}
@@ -4455,6 +4619,43 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    play_house_table_v1_rooms__room_id__party_house_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HouseAction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseTableView"] | null;
+                };
             };
             /** @description Validation Error */
             422: {

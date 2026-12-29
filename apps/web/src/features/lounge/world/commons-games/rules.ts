@@ -1,5 +1,7 @@
-// Local house rules. No accounts, purchases, drinks or server state.
-import { clamp, distance, lineUp, rack, strike, type Ball, type Point } from './pool';
+// House rules, with no accounts, purchases or drinks. A game between friends is decided by the
+// server with the same rules in `backend/app/rooms/house_rules.py`; this file draws it.
+// `house-shots.test.tsx` holds both to one answer sheet.
+import { clamp, distance, lineUp, rack, strike, toward, type Ball, type Point } from './pool';
 
 import type { HouseTable } from '../model/venues';
 export type Game = HouseTable;
@@ -61,10 +63,10 @@ export function dartsScore(p: Point) {
   return { points: n, label: 'Single ' + n };
 }
 
-export function start(game: Game): Match {
+export function start(game: Game, first: Seat = 0): Match {
   return {
     game,
-    turn: 0,
+    turn: first,
     scores: [0, 0],
     turns: 0,
     result: null,
@@ -181,7 +183,7 @@ export function takeShot(s: Match, attempt: Attempt): Shot {
       break;
     }
     case 'pool': {
-      const run = (shot.pool = strike(s.balls, angleOf(s, attempt.aim), force));
+      const run = (shot.pool = strike(s.balls, toward(s.balls[0], attempt.aim), force));
       next.balls = run.end;
       shot.duration = 0.12 + (run.frames.length - 1) / 60;
       shot.points = run.potted.length - Number(run.scratch);

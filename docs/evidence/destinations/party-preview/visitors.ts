@@ -107,6 +107,8 @@ export class Visitors {
       // One room. The doors between rooms need the server.
       spaces: [],
       elsewhere: [],
+      house: [],
+      houseTable: null,
       beatMs: null,
       circle: null,
       voiceAvailable: false,

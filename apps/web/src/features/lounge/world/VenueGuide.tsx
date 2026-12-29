@@ -24,6 +24,7 @@ import {
 } from './model/venues';
 import type { Drink } from './model/drinks';
 import type { DanceStep } from './model/party-dance';
+import { tableLine, type HouseSession } from './model/house-tables';
 import './venue.css';
 const HouseActivities = lazy(() => import('./HouseActivities'));
 const houseSections: [string, Stop['id'][]][] = [
@@ -42,6 +43,15 @@ const verbs: Partial<Record<Stop['id'], string>> = {
 };
 
 const HouseGame = lazy(() => import('./commons-games/HouseGame'));
+const PartyGame = lazy(() => import('./commons-games/PartyGame'));
+/** Friends at the house tables. Only a party has them; a visit on your own plays the house. */
+export interface HouseGuests {
+  session: HouseSession;
+  people: { id: string; name: string }[];
+}
+const noTables = () => () => undefined;
+const nobody = () => null;
+const tableIds: Stop['id'][] = ['pong', 'flip', 'pool', 'darts'];
 export type Activity = Stop | 'guide' | null;
 export function guideTitle(zone: Venue) {
   return zone === 'frat' ? 'House games' : 'Festival map';
@@ -62,6 +72,7 @@ function Place({
   number,
   sound,
   go,
+  line,
 }: {
   zone: Venue;
   world: LoungeWorld;
@@ -69,6 +80,8 @@ function Place({
   number: number | null;
   sound: boolean;
   go: (stop: Stop, act: boolean) => void;
+  /** Who is at this table, in place of what it is. */
+  line?: string;
 }) {
   const here = useWhere(world, () => (nearStop(world.position, stop) ? 'here' : '')) === 'here';
   const { id, name } = stop;
@@ -84,7 +97,7 @@ function Place({
             {number} · {name}
           </strong>
         )}
-        <small>{stop.detail}</small>
+        <small>{line ?? stop.detail}</small>
       </div>
       {here ? (
         <span className="venue-here">You’re here</span>
@@ -113,6 +126,7 @@ export function VenueGuide({
   onServe,
   onDance,
   music,
+  house,
 }: {
   zone: Venue;
   world: LoungeWorld;
@@ -123,11 +137,18 @@ export function VenueGuide({
   onDance?: (step: DanceStep | null) => void;
   /** The party's own decks, in place of a turntable only you can hear. */
   music?: ReactNode;
+  house?: HouseGuests;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const guideId = useId();
   const [visit, setVisit] = useState<Stop | null>(null);
-  const [game, setGame] = useState<HouseTable | null>(null);
+  const tables = useSyncExternalStore(
+    house?.session.subscribe ?? noTables,
+    house?.session.snapshot ?? nobody,
+    nobody,
+  );
+  const [solo, setSolo] = useState<HouseTable | null>(null);
+  const game = house ? (tables?.open ?? null) : solo;
   const browsing = !visit && !game;
   const directory = zone === 'frat' && activity === 'guide' && browsing;
   const [failed, setFailed] = useState(false);
@@ -171,7 +192,8 @@ export function VenueGuide({
         case 'flip':
         case 'pool':
         case 'darts':
-          setGame(stop.id);
+          if (house) house.session.look(stop.id);
+          else setSolo(stop.id);
           return;
         case 'palace':
         case 'canopy':
@@ -187,6 +209,10 @@ export function VenueGuide({
     }
     close();
   }
+  // A friend may be waiting for your throw. Standing up from that game asks first.
+  function leave() {
+    if (!house || house.session.exit()) close();
+  }
   return (
     <dialog
       className={game ? 'venue-game' : 'venue-guide'}
@@ -195,12 +221,16 @@ export function VenueGuide({
       aria-label={game ? 'House game' : title}
       onCancel={(e) => {
         e.preventDefault();
-        close();
+        leave();
       }}
     >
       {game ? (
         <Suspense fallback={<Button onClick={close}>Back to Frat House</Button>}>
-          <HouseGame game={game} onExit={close} />
+          {house ? (
+            <PartyGame game={game} {...house} onExit={leave} />
+          ) : (
+            <HouseGame game={game} onExit={close} />
+          )}
         </Suspense>
       ) : (
         <>
@@ -264,7 +294,9 @@ export function VenueGuide({
                 {activity !== 'guide'
                   ? ''
                   : zone === 'frat'
-                    ? ' Play against the house or take turns on this device.'
+                    ? house
+                      ? ' Play a friend, the house, or take turns on this device.'
+                      : ' Play against the house or take turns on this device.'
                     : music
                       ? ' Both stages play the party’s record.'
                       : ' The music changes as you walk between the two stages.'}
@@ -288,6 +320,15 @@ export function VenueGuide({
                         number={activity === 'guide' ? stops[zone].indexOf(s) + 1 : null}
                         sound={sound}
                         go={go}
+                        line={
+                          house && tableIds.includes(s.id)
+                            ? tableLine(
+                                tables?.tables.find((t) => t.table === s.id),
+                                house.session.self,
+                                house.people,
+                              )
+                            : undefined
+                        }
                       />
                     ))}
                 </section>

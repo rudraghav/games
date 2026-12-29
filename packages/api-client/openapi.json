@@ -1416,6 +1416,80 @@
         }
       }
     },
+    "/v1/rooms/{room_id}/party/house": {
+      "post": {
+        "summary": "Play House Table",
+        "operationId": "play_house_table_v1_rooms__room_id__party_house_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseAction"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HouseTableView"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Play House Table V1 Rooms  Room Id  Party House Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/rooms/{room_id}/party/record": {
       "put": {
         "summary": "Choose Party Record",
@@ -6907,6 +6981,480 @@
         ],
         "title": "Health"
       },
+      "HouseAction": {
+        "properties": {
+          "table": {
+            "type": "string",
+            "enum": [
+              "pong",
+              "flip",
+              "pool",
+              "darts"
+            ],
+            "title": "Table"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "sit",
+              "leave",
+              "shoot",
+              "pass",
+              "again"
+            ],
+            "title": "Action"
+          },
+          "round": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round"
+          },
+          "turns": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turns"
+          },
+          "aim": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HousePoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "force": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Force"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "table",
+          "action"
+        ],
+        "title": "HouseAction",
+        "description": "Sit down, throw, or stand up at one of the house tables."
+      },
+      "HouseBall": {
+        "properties": {
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "x",
+          "y",
+          "id"
+        ],
+        "title": "HouseBall"
+      },
+      "HouseDart": {
+        "properties": {
+          "seat": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Seat"
+          },
+          "at": {
+            "$ref": "#/components/schemas/HouseSpot"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seat",
+          "at"
+        ],
+        "title": "HouseDart"
+      },
+      "HouseMatch": {
+        "properties": {
+          "game": {
+            "type": "string",
+            "enum": [
+              "pong",
+              "flip",
+              "pool",
+              "darts"
+            ],
+            "title": "Game"
+          },
+          "turn": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Turn"
+          },
+          "scores": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Scores"
+          },
+          "turns": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Turns"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "enum": [
+                  0,
+                  1,
+                  "draw"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "cups": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Cups"
+          },
+          "darts": {
+            "items": {
+              "$ref": "#/components/schemas/HouseDart"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Darts"
+          },
+          "balls": {
+            "items": {
+              "$ref": "#/components/schemas/HouseBall"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Balls"
+          },
+          "last": {
+            "type": "string",
+            "title": "Last"
+          }
+        },
+        "type": "object",
+        "required": [
+          "game",
+          "turn",
+          "scores",
+          "turns",
+          "result",
+          "cups",
+          "darts",
+          "balls",
+          "last"
+        ],
+        "title": "HouseMatch",
+        "description": "Everything on the table. Nothing in these four games is hidden from anyone."
+      },
+      "HousePoint": {
+        "properties": {
+          "x": {
+            "type": "number",
+            "maximum": 840.0,
+            "minimum": -100.0,
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "maximum": 532.0,
+            "minimum": -100.0,
+            "title": "Y"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "HousePoint",
+        "description": "A place on the table's own drawing. Pool aims may point past the rail."
+      },
+      "HouseSeating": {
+        "properties": {
+          "table": {
+            "type": "string",
+            "enum": [
+              "pong",
+              "flip",
+              "pool",
+              "darts"
+            ],
+            "title": "Table"
+          },
+          "seats": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Seats"
+          },
+          "queue": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Queue"
+          },
+          "round": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Round"
+          },
+          "scores": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Scores"
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn"
+          },
+          "over": {
+            "type": "boolean",
+            "title": "Over"
+          }
+        },
+        "type": "object",
+        "required": [
+          "table",
+          "seats",
+          "queue",
+          "round",
+          "scores",
+          "turn",
+          "over"
+        ],
+        "title": "HouseSeating",
+        "description": "Who is at one table, for the map and the guide."
+      },
+      "HouseShot": {
+        "properties": {
+          "seat": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Seat"
+          },
+          "turns": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Turns"
+          },
+          "aim": {
+            "$ref": "#/components/schemas/HouseSpot"
+          },
+          "force": {
+            "type": "number",
+            "title": "Force"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seat",
+          "turns",
+          "aim",
+          "force"
+        ],
+        "title": "HouseShot",
+        "description": "The latest throw, so every screen can replay it from the table before it."
+      },
+      "HouseSpot": {
+        "properties": {
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          }
+        },
+        "type": "object",
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "HouseSpot"
+      },
+      "HouseTableView": {
+        "properties": {
+          "table": {
+            "type": "string",
+            "enum": [
+              "pong",
+              "flip",
+              "pool",
+              "darts"
+            ],
+            "title": "Table"
+          },
+          "seats": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Seats"
+          },
+          "queue": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Queue"
+          },
+          "round": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Round"
+          },
+          "scores": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Scores"
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn"
+          },
+          "over": {
+            "type": "boolean",
+            "title": "Over"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HouseMatch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HouseShot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "idle": {
+            "type": "boolean",
+            "title": "Idle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "table",
+          "seats",
+          "queue",
+          "round",
+          "scores",
+          "turn",
+          "over",
+          "match",
+          "shot",
+          "idle"
+        ],
+        "title": "HouseTableView"
+      },
       "InvitationView": {
         "properties": {
           "party_hangout": {
@@ -8097,6 +8645,23 @@
               }
             ],
             "title": "Voice Id"
+          },
+          "table": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pong",
+                  "flip",
+                  "pool",
+                  "darts"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Table"
           }
         },
         "additionalProperties": false,
@@ -8444,6 +9009,24 @@
             "type": "array",
             "maxItems": 30,
             "title": "Elsewhere"
+          },
+          "house": {
+            "items": {
+              "$ref": "#/components/schemas/HouseSeating"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "House"
+          },
+          "house_table": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HouseTableView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "zone": {
             "type": "string",

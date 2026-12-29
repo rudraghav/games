@@ -9,6 +9,7 @@ from app.games.tarot.style import ReadingStyle
 from app.rooms.party_types import (
     PARTY_SPACES,
     RECORD_CYCLE,
+    HouseTable,
     PartyAccess,
     PartyCue,
     PartyDance,
@@ -183,6 +184,37 @@ class PartyPulse(Request):
     dance: PartyDance | None = None
     cue: PartyCue | None = None
     voice_id: UUID | None = None
+    # The house table this guest has open, playing or watching.
+    table: HouseTable | None = None
+
+
+class HousePoint(Request):
+    """A place on the table's own drawing. Pool aims may point past the rail."""
+
+    x: float = Field(ge=-100, le=840, allow_inf_nan=False)
+    y: float = Field(ge=-100, le=532, allow_inf_nan=False)
+
+
+class HouseAction(Request):
+    """Sit down, throw, or stand up at one of the house tables."""
+
+    table: HouseTable
+    action: Literal["sit", "leave", "shoot", "pass", "again"]
+    # Which game and which throw this answers, so a late or repeated request cannot play twice.
+    round: int | None = Field(default=None, ge=0, strict=True)
+    turns: int | None = Field(default=None, ge=0, strict=True)
+    aim: HousePoint | None = None
+    force: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def fields_for_action(self) -> "HouseAction":
+        if (
+            (self.action == "shoot") != (self.aim is not None and self.force is not None)
+            or (self.action in ("shoot", "pass")) != (self.turns is not None)
+            or (self.action in ("shoot", "pass", "again")) != (self.round is not None)
+        ):
+            raise ValueError("Check the table and try again.")
+        return self
 
 
 class PartyRecordChoice(Request):
@@ -413,6 +445,63 @@ class PartyOrigin(BaseModel):
     )
 
 
+class HouseSpot(BaseModel):
+    x: float
+    y: float
+
+
+class HouseBall(HouseSpot):
+    id: int
+
+
+class HouseDart(BaseModel):
+    seat: int = Field(ge=0, le=1)
+    at: HouseSpot
+
+
+class HouseMatch(BaseModel):
+    """Everything on the table. Nothing in these four games is hidden from anyone."""
+
+    game: HouseTable
+    turn: int = Field(ge=0, le=1)
+    scores: list[int] = Field(min_length=2, max_length=2)
+    turns: int = Field(ge=0)
+    result: Literal[0, 1, "draw"] | None
+    cups: list[list[int]] = Field(min_length=2, max_length=2)
+    darts: list[HouseDart] = Field(max_length=6)
+    balls: list[HouseBall] = Field(max_length=8)
+    last: str
+
+
+class HouseShot(BaseModel):
+    """The latest throw, so every screen can replay it from the table before it."""
+
+    seat: int = Field(ge=0, le=1)
+    turns: int = Field(ge=0)
+    aim: HouseSpot
+    force: float
+
+
+class HouseSeating(BaseModel):
+    """Who is at one table, for the map and the guide."""
+
+    table: HouseTable
+    seats: list[str | None] = Field(min_length=2, max_length=2)
+    queue: list[str] = Field(max_length=6)
+    # Changes with every new game at this table.
+    round: int = Field(ge=0)
+    scores: list[int] = Field(min_length=2, max_length=2)
+    turn: int | None
+    over: bool
+
+
+class HouseTableView(HouseSeating):
+    match: HouseMatch | None
+    shot: HouseShot | None
+    # The player whose turn it is has been quiet long enough to pass.
+    idle: bool
+
+
 class PartyDeck(BaseModel):
     """What the DJ is playing. Every guest starts at the same moment of the same record."""
 
@@ -435,6 +524,9 @@ class PartyView(PartyOrigin):
     # Every linked space, the main one first. Empty when the party has a single space.
     spaces: list[PartyZone] = Field(default_factory=list, max_length=PARTY_SPACES)
     elsewhere: list[PartyElsewhere] = Field(default_factory=list, max_length=ROOM_MEMBERS)
+    # Frat House tables with someone at them, and the one this guest has open.
+    house: list[HouseSeating] = Field(default_factory=list, max_length=4)
+    house_table: HouseTableView | None = None
     zone: PartyZone
     owner_id: str
     revision: int

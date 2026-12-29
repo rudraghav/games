@@ -29,6 +29,9 @@ RECORD_BAR = 2
 RECORD_HOLD = 20
 # A party is at most this many spaces with doors between them, the main one included.
 PARTY_SPACES = 3
+# The tables in the Frat House, the one space that has them.
+HouseTable = Literal["pong", "flip", "pool", "darts"]
+HOUSE: PartyZone = "frat"
 PartyCue = Literal["wave", "cheer", "landmark", "gather"]
 
 

@@ -1,4 +1,7 @@
 // Distances use table coordinates. The cue ball is always number zero.
+// The server plays the same shots in `backend/app/rooms/house_rules.py`. Moving balls only add,
+// multiply, divide and take square roots, which give the same bits in Python and every browser.
+// `Math.hypot`, `sin` and `cos` do not, and eight colliding balls would soon disagree.
 export interface Point {
   x: number;
   y: number;
@@ -15,7 +18,16 @@ export const cloth = { left: 40, top: 37, right: 700, bottom: 367 };
 const dt = 1 / 120;
 const drag = 235;
 export const pockets = [37, 367].flatMap((y) => [40, 370, 700].map((x) => ({ x, y })));
-export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+export const distance = (a: Point, b: Point) => {
+  const x = a.x - b.x,
+    y = a.y - b.y;
+  return Math.sqrt(x * x + y * y);
+};
+/** One step from a towards b. */
+export const toward = (a: Point, b: Point): Point => {
+  const reach = distance(b, a);
+  return reach ? { x: (b.x - a.x) / reach, y: (b.y - a.y) / reach } : { x: 1, y: 0 };
+};
 export const clamp = (value: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, value));
 export const unit = (angle: number) => ({ x: Math.cos(angle), y: Math.sin(angle) });
 export function shift(p: Point, direction: Point, length: number): Point {
@@ -85,8 +97,7 @@ function collide(a: Rolling, b: Rolling) {
 const snapshot = (balls: Ball[]) => balls.map(({ x, y, id }) => ({ x, y, id }));
 
 // Precompute a bounded replay. Slow displays can skip samples without changing a pot.
-export function strike(balls: Ball[], angle: number, power: number) {
-  const dir = unit(angle);
+export function strike(balls: Ball[], dir: Point, power: number) {
   const velocity = clamp(power, 0, 1) * 885 + 95;
   const moving = balls.map((ball) => ({
     ...ball,
@@ -116,7 +127,7 @@ export function strike(balls: Ball[], angle: number, power: number) {
     let busy = false;
     for (const ball of moving) {
       cushion(ball);
-      const speed = Math.hypot(ball.vx, ball.vy);
+      const speed = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
       const gain = speed > dt * drag ? (speed - dt * drag) / speed : 0;
       ball.vx *= gain;
       ball.vy *= gain;

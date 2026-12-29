@@ -22,7 +22,8 @@ it a reader, so the party floor and its offline rehearsals stay offline. The sha
 `model/party-music.ts` keeps time, `party-speaker.ts` makes the sound and only `PrivateParty` loads
 it ([PARTY_MUSIC.md](../../../../../docs/PARTY_MUSIC.md)). `model/hearing.ts` decides who can hear whom,
 walls included, and `model/party-spaces.ts` holds the doors between a party's rooms
-([PARTY_ROOMS.md](../../../../../docs/PARTY_ROOMS.md)). `live-faces.ts` draws a live
+([PARTY_ROOMS.md](../../../../../docs/PARTY_ROOMS.md)). `model/house-tables.ts` holds the games between
+friends at the house tables ([HOUSE_TABLES.md](../../../../../docs/HOUSE_TABLES.md)). `live-faces.ts` draws a live
 camera in place of the photo, each on its own small canvas at 15 frames a second. Keep presence, name, blocking and seating
 decisions in the existing models. Check the seat surface in `world/model/sitting.ts` against the
 room mesh when changing furniture, and keep the walking anchor separate from the seated offset.

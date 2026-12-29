@@ -335,6 +335,7 @@ class Repository:
                 Room.id, Room.party_zone, Room.owner_id, Room.status, Room.revision,
                 Room.game_id, Room.settings, Room.party_hangout, Room.party_record,
                 Room.party_record_at, Room.party_record_by, Room.party_doors, Room.created_at,
+                Room.house_tables,
                 raiseload=True,
             ))
             .where(Room.id == room_id).with_for_update(read=True)

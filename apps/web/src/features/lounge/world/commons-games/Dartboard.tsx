@@ -110,12 +110,14 @@ export function Dartboard({
   aim,
   shot,
   t,
+  still,
 }: {
   id: string;
   state: Match;
   aim: Point;
   shot?: Shot;
   t: number;
+  still?: boolean;
 }) {
   const fly = Math.min(1, t / 0.75);
   return (
@@ -135,7 +137,7 @@ export function Dartboard({
           />
           <Impact {...shot.end} t={(t - 0.75) * 4} color={team[state.turn]} />
         </>
-      ) : state.result === null ? (
+      ) : state.result === null && !still ? (
         <Aim {...aim} size={14} />
       ) : null}
     </>

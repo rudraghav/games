@@ -1,9 +1,21 @@
-import type { PartyAccess, CircleCommand, PartyPulse, PartyRecord, PartyZone } from './house-party';
+import type {
+  PartyAccess,
+  CircleCommand,
+  HouseCommand,
+  HouseTableId,
+  PartyPulse,
+  PartyRecord,
+  PartyZone,
+} from './house-party';
 export type {
   Party,
   PartyCircle,
   PartyAccess,
   CircleCommand,
+  HouseCommand,
+  HouseSeating,
+  HouseTableId,
+  HouseTableView,
   PartyDeck,
   PartyPulse,
   PartyRecord,
@@ -404,6 +416,17 @@ export function createApi(accessToken?: () => Promise<string | null>) {
           await client.PUT('/v1/rooms/{room_id}/party/record', {
             params: params(id),
             body: { zone, record },
+          }),
+        ),
+      );
+    },
+    async playHouseTable(id: string, table: HouseTableId, command: HouseCommand) {
+      const { mapHouseTable } = await import('./house-party');
+      return mapHouseTable(
+        unwrap(
+          await client.POST('/v1/rooms/{room_id}/party/house', {
+            params: params(id),
+            body: { table, ...command },
           }),
         ),
       );

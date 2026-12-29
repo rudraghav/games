@@ -827,6 +827,7 @@ export function PrivateParty({ id, renderGame }: PartyProps) {
           choose: (record) => api.choosePartyRecord(id, zone, record),
           speaker: async (position) => (await import('./party-speaker')).createSpeaker(position),
         }}
+        houseTable={(table, command) => api.playHouseTable(id, table, command)}
         listenForChange={listen}
         pulse={async (body, signal) => {
           // Say which room you are in once per visit. The newest tab wins.

@@ -118,6 +118,8 @@ class Room(Base):
     # The one record everyone hears: NULL is the space's opening record, "off" is silence.
     # Spaces joined to the main one by a door, for this party only.
     party_doors: Mapped[list[PartyZone]] = mapped_column(JSON, default=list, server_default="[]")
+    # Who is at each Frat House table, and the game between them. Empty when nobody plays.
+    house_tables: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
     party_record: Mapped[str | None] = mapped_column(String(24), nullable=True)
     party_record_at: Mapped[float | None] = mapped_column(Float, nullable=True)
     party_record_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
