@@ -71,8 +71,9 @@ const PRESS = 5;
 /** Rounds until a crowd bites at full strength. The first ones leave time to learn the controls. */
 const WARM_UP = 5;
 
-export function pace(s: Pick<SimState, 'swarm' | 'siege' | 'map'>): Pace {
-  if (s.map.id === 'field') return s.swarm ? field.many : field.few;
+export function pace(s: Pick<SimState, 'swarm' | 'siege' | 'map' | 'score'>): Pace {
+  // A score run already sends Classic players a thinner crowd, so its bites stay small too.
+  if (s.map.id === 'field') return s.swarm || s.score ? field.many : field.few;
   return s.siege ? paces.siege : s.swarm ? paces.swarm : paces.classic;
 }
 

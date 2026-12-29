@@ -14,6 +14,8 @@ export type Hazard = Rect & {
 };
 export type Arena = {
   overhead?: boolean;
+  /** In 3D, the low street camera and hordes that come through the gates. */
+  street?: boolean;
   id: string;
   name: string;
   location: string;

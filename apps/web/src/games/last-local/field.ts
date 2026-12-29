@@ -1,6 +1,7 @@
 import { fieldViewRadius, roaming } from './sim-geometry';
 import { cue, random, type Mob, type SimState } from './sim-model';
 import { drop } from './sim-market';
+import { scoreKill } from './score-run';
 import type { EnemyKind, Point } from './types';
 
 // The field has no ranged enemies or upgrades. Vary the pressure by mixing
@@ -33,6 +34,32 @@ function enter(s: SimState, count: number, place: (s: SimState, q: Point) => voi
       break;
     }
   }
+}
+
+/** Place newcomers over the horizon. `spread` is the arc they use, centred on your heading. */
+export function bringIn(s: SimState, count: number, spread: number, place: (at: Point) => void) {
+  const p = s.player;
+  const moving = p.vx || p.vy;
+  const heading = moving ? Math.atan2(p.vy, p.vx) : random(s) * tau;
+  for (let i = 0; i < count; i++)
+    for (let tries = 0; tries < 10; tries++) {
+      const a = heading + (random(s) - 0.5) * spread;
+      const q = arrivalPoint(s, a, arrival + random(s) * 3 + tries * 0.7);
+      if (s.enemies.some((e) => (q.x - e.x) ** 2 + (q.y - e.y) ** 2 < 1)) continue;
+      place(q);
+      break;
+    }
+}
+
+/** A spot over the horizon ahead, `side` units off the line and `deep` units past it. */
+export function scatterAhead(s: SimState, side: number, deep: number, place: (at: Point) => void) {
+  const p = s.player;
+  const a = p.vx || p.vy ? Math.atan2(p.vy, p.vx) : p.angle;
+  const far = Math.sqrt(Math.max(0, arrival ** 2 - side ** 2)) + deep;
+  place({
+    x: p.x + Math.cos(a) * far - Math.sin(a) * side,
+    y: p.y + Math.sin(a) * far + Math.cos(a) * side,
+  });
 }
 
 // A long sprint must not strand the wave behind the player. Bring a
@@ -138,7 +165,8 @@ export function fieldReinforcements(
 }
 
 export function fieldLoot(s: SimState, at: Mob) {
-  cue(s, 'kill', at);
+  if (s.score) scoreKill(s, at);
+  else cue(s, 'kill', at);
   const gun = s.kills % (s.swarm ? 19 : 7) === 0;
   if (!gun && s.kills % (s.swarm ? 8 : 4)) return;
   // Suppress stacked icons and keep space for replacements at the next pack.

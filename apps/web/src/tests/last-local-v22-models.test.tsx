@@ -133,7 +133,7 @@ it('keeps articulated arms a constant length through a sprint and a side hit', (
     for (const offset of [0, 3]) {
       const upper = along(sleeves[offset]).length() / 1.159;
       const lower = along(sleeves[offset + 1]).length() / 1.126;
-      expect(upper).toBeCloseTo(0.368 * 0.86, 5);
+      expect(upper).toBeCloseTo(0.368 * 0.83, 5);
       expect(lower).toBeCloseTo(upper, 5);
     }
   }
@@ -176,7 +176,7 @@ it('fits five elite rigs alongside a full wave without growing or truncating any
     for (const map of maps) {
       state.map = map;
       draw();
-      expect(parts).toHaveLength(11);
+      expect(parts).toHaveLength(7);
       for (const [i, m] of parts.entries()) {
         expect(m.instanceMatrix).toBe(buffers[i]);
         if (!m.name.endsWith('player marker')) expect(m.count).toBeLessThan(m.instanceMatrix.count);

@@ -19,6 +19,7 @@ import { atmosphere } from './atmosphere';
 import { combatFeedback } from './combat-feedback';
 import { combatVfx } from './combat-vfx';
 import { reloadMeter } from './sim-ballistics';
+import { gateLights } from './gate-lights';
 
 const ink = '#101218',
   white = '#f6f2e6',
@@ -206,14 +207,16 @@ export function effects(canvas: HTMLCanvasElement) {
         if (y > h - 82 && (x < half + 124 || x > w - half - 86)) return false;
         if (
           s.enemies.some((e) => {
-            if (Math.abs(e.x - v.x - (x - w / 2) / u) * u > half + u) return false;
+            if (!v.lens && Math.abs(e.x - v.x - (x - w / 2) / u) * u > half + u) return false;
             const pos = v.project(e, 1.04);
+            if (v.lens && Math.abs(pos.x - x) > half + u) return false;
             return Math.abs(y - pos.y) < u * (e.radius + 0.47) + 10;
           })
         )
           return false;
         return true;
       };
+      gateLights(c, v, s, still, pill);
       for (const z of m.hazards) {
         const condition = phase(z, s.time);
         if (condition === 'off') continue;
@@ -243,14 +246,21 @@ export function effects(canvas: HTMLCanvasElement) {
           c.beginPath();
           const edge=Math.min(14,a*.14,b*.14);
           for(const dx of [-1,1])for(const dy of [-1,1]){
-            const px=x+dx*a/2,py=y+dy*b/2;
-            c.moveTo(px-dx*edge,py);
-            c.quadraticCurveTo(px,py,px,py-dy*edge);
+            // Lengths in pixels from this corner, along the two sides of the zone.
+            const spot=(along:number,down:number)=>v.lens
+              ?v.project({x:z.x+dx*(z.w/2-along/u),y:z.y+dy*(z.h/2-down/(u*v.squash))})
+              :{x:x+dx*(a/2-along),y:y+dy*(b/2-down)};
+            const line=(...to:[number,number][])=>to.forEach(([along,down],i)=>{
+              const q=spot(along,down);
+              if(i)c.lineTo(q.x,q.y);else c.moveTo(q.x,q.y);
+            });
+            const from=spot(edge,0),bend=spot(0,0),to=spot(0,edge);
+            c.moveTo(from.x,from.y);
+            c.quadraticCurveTo(bend.x,bend.y,to.x,to.y);
             if(!safe){
               for(let d=1;d<=3;d++){
-                const tx=px-dx*a*d/8,ty=py-dy*b*d/8;
-                c.moveTo(tx,py);c.lineTo(tx-dx*edge*.28,py);
-                c.moveTo(px,ty);c.lineTo(px,ty-dy*edge*.28);
+                line([a*d/8,0],[a*d/8+edge*.28,0]);
+                line([0,b*d/8],[0,b*d/8+edge*.28]);
               }
             }
           }
@@ -374,8 +384,10 @@ export function effects(canvas: HTMLCanvasElement) {
             (en.x - p.x) ** 2 + (en.y - p.y) ** 2 > 4.2 ** 2
           )
             continue;
+          const near = v.near(en);
+          if (near < 0.72 && !heavy) continue;
           const bw = heavy ? 32 : crowded ? 16 : 24;
-          const y0 = y - u * en.radius * (s.map.overhead ? 1.6 : 0.78);
+          const y0 = y - u * near * en.radius * (s.map.overhead ? 1.6 : 0.78);
           if (Math.abs(x - hero.x) < bw / 2 + u * 0.75 && Math.abs(y0 - hero.y) < u * 0.78)
             continue;
           c.fillStyle = ink;

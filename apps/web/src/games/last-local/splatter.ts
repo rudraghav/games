@@ -395,9 +395,9 @@ export function splatter() {
       const fade = Math.min(1, (m.life - age) * 0.54);
       const alpha = fade * (arcade ? 0.95 : occupied[index(m.x, m.y)] ? 0.17 : 0.68);
       const d = span * (0.58 + 0.42 * fall);
+      if (v.covered(m, s.map.blocks)) continue;
       c.save();
-      c.translate(p.x, p.y);
-      c.scale(1, v.squash);
+      v.flat(c, m);
       c.rotate(m.angle);
       if (m.ink) {
         const soak = field ? 0.42 + 0.58 * Math.max(0, 1 - age / 4) : 1;
@@ -444,7 +444,7 @@ export function splatter() {
     if (still && !floor) return;
     c.save();
     if (floor) {
-      if (!roaming(s)) {
+      if (!roaming(s) && !v.lens) {
         const start = v.project({ x: 0, y: 0 }),
           end = v.project({ x: 40, y: 30 });
         c.beginPath();
@@ -471,13 +471,12 @@ export function splatter() {
       const z = landed ? 0 : (1 - t) * (0.87 + 11 * chip.airtime * chip.airtime * t);
       const spot = v.project(chip, z);
       const dist = t * (1.22 - 0.22 * t);
+      const step = v.bend(chip, chip.dx * dist, chip.dy * dist);
       const x =
-        spot.x +
-        chip.dx * dist * v.scale +
-        (flutter && !landed ? Math.sin(t * 8) * v.scale * 0.095 : 0);
-      const y = spot.y + chip.dy * dist * v.scale * v.squash;
+        spot.x + step.x * v.scale + (flutter && !landed ? Math.sin(t * 8) * v.scale * 0.095 : 0);
+      const y = spot.y + step.y * v.scale;
       if (x < -12 || y < -12 || x > v.width + 12 || y > v.height + 12) continue;
-      const d = Math.max(1.4, chip.size * v.scale);
+      const d = Math.max(1.4, chip.size * v.scale * v.near(chip));
       c.globalAlpha = landed ? (arcade ? 0.69 : 0.42) * Math.min(1, (chip.life - age) * 1.4) : 0.9;
       c.fillStyle = landed && drop ? '#7b122a' : chip.color;
       if (drop) {

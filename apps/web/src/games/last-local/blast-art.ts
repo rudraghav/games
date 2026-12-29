@@ -1,4 +1,5 @@
 import { blastRadius, type Blast } from './blast';
+import type { Point } from './types';
 import type { View } from './world';
 
 const tau = Math.PI * 2;
@@ -76,10 +77,14 @@ export function drawBlast(
   kind: Blast,
   age: number,
   still: boolean,
+  at?: Point,
 ) {
   c.save();
-  c.translate(x, y);
-  c.scale(1, v.squash);
+  if (v.lens && at) v.flat(c, at);
+  else {
+    c.translate(x, y);
+    c.scale(1, v.squash);
+  }
   const t = still ? 0 : age;
   if (kind !== 'vortex') detonation(c, v.scale * blastRadius.splash, t, still);
   if (kind !== 'splash') gravity(c, v.scale * blastRadius.vortex, t, still);

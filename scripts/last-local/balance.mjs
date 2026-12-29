@@ -3,6 +3,8 @@
 // node scripts/last-local/balance.mjs [--seeds 2] [--maps wedding,ward] [--modes classic,swarm,siege] [--gun 0] [--detail] [--check]
 //   [--tour]        a World Tour of three maps instead of one
 //   [--with armor]  start with this upgrade, to compare it with none
+//   [--style street]  the 3D rounds of a street map, `score` for the endless Open Field run, or
+//                     `rounds` for the ordinary rules. Also prints how busy the first minute was
 //   [--source DIR]  another copy of the rules, to compare before and after
 //   still   stands in one place with perfect aim
 //   circle  runs in a circle with perfect aim
@@ -14,6 +16,7 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 
 const LIMIT = 12 * 60;
 const LAST_ROUND = 15;
+const LOOK = 60;
 const priorities = ['siphon', 'armor', 'heavy', 'bulwark', 'glass', 'cadence', 'thorns', 'reserve'];
 
 const list = (name, fallback) => {
@@ -50,10 +53,10 @@ function noise(seed) {
   };
 }
 
-function play(game, { map, mode, bot, seed, gun, tour, extra }) {
+function play(game, { map, mode, bot, seed, gun, tour, extra, style }) {
   const { maps, arcadeMaps, createState, guns, step, decision, resolveChoice, clear, ready } = game;
   const arena = arcadeMaps.find((m) => m.id === map) ?? maps.find((m) => m.id === map);
-  const s = createState(arena, guns[gun], seed, mode !== 'classic', mode === 'siege');
+  const s = createState(arena, guns[gun], seed, mode !== 'classic', mode === 'siege', style);
   if (tour) s.tour = { origin: map, stage: 1, elapsed: 0 };
   if (extra) game.grant(s, extra);
   const random = noise(seed * 7919 + 17);
@@ -64,6 +67,10 @@ function play(game, { map, mode, bot, seed, gun, tour, extra }) {
   const bossTimes = [];
   const wounds = {};
   let seconds = 0;
+  // Over the first minute: enemies within a screen of the player, and time with almost none.
+  let ticks = 0;
+  let crowd = 0;
+  let quiet = 0;
   while (!s.over && seconds < LIMIT && s.wave <= LAST_ROUND) {
     seconds += 1 / 60;
     const d = decision(s);
@@ -135,6 +142,12 @@ function play(game, { map, mode, bot, seed, gun, tour, extra }) {
       },
       1 / 60,
     );
+    if (seconds < LOOK) {
+      const around = s.enemies.filter((e) => Math.hypot(e.x - p.x, e.y - p.y) < 12).length;
+      ticks++;
+      crowd += around;
+      if (around < 4) quiet++;
+    }
     // Health lost in the first five rounds, by what did it.
     if (s.wave <= 5)
       for (const c of s.cues)
@@ -158,6 +171,9 @@ function play(game, { map, mode, bot, seed, gun, tour, extra }) {
     cleared5: s.wave > 5,
     seconds,
     kills: s.kills,
+    points: s.score?.points,
+    crowd: crowd / ticks,
+    quiet: (100 * quiet) / ticks,
     bossSeconds: bossTimes[0],
     wounds,
   };
@@ -182,12 +198,13 @@ if (isMainThread) {
   const gun = Number(list('gun', ['0'])[0]);
   const tour = process.argv.includes('--tour');
   const extra = list('with', [''])[0];
+  const style = list('style', [undefined])[0];
   const jobs = [];
   for (const mode of list('modes', ['classic', 'swarm', 'siege']))
     for (const bot of list('bots', ['still', 'circle', 'player']))
       for (const map of maps)
         for (let i = 0; i < seeds; i++)
-          jobs.push({ map, mode, bot, gun, tour, extra, seed: 224 + 97 * i });
+          jobs.push({ map, mode, bot, gun, tour, extra, style, seed: 224 + 97 * i });
   const results = [];
   let next = 0;
   await Promise.all(
@@ -220,6 +237,18 @@ if (isMainThread) {
         share('died'),
         String(median(rows.map((r) => r.round))).padStart(13),
         (Number.isNaN(seconds) ? '-' : seconds.toFixed(1) + ' s').padStart(11),
+        style
+          ? '  lasted ' +
+              Math.round(median(rows.map((r) => r.seconds))) +
+              ' s, ' +
+              median(rows.map((r) => r.kills)) +
+              ' kills, ' +
+              Math.round(median(rows.map((r) => r.crowd))) +
+              ' near, quiet ' +
+              Math.round(median(rows.map((r) => r.quiet))) +
+              '%' +
+              (style === 'score' ? ', ' + median(rows.map((r) => r.points)) + ' points' : '')
+          : '',
         detail
           ? '  rounds 1-6 lost ' +
               [1, 2, 3, 4, 5, 6]

@@ -54,13 +54,29 @@ To let nearby friends watch your challenge, check **Share my live radar with thi
 
 Choose **Arcade 2D → All maps → Top-down**. The gold arcs mark your shoulders. The gap at the barrel points where you shoot, independent of your movement. From round one, green crawlers drag themselves forward in bursts. From round two, small groups flank you and sprinters pause for half a second before rushing along the dashed line. Step sideways once their direction locks. From round three, the blue arc on an armoured enemy shows the protected front. Shoot from the side or use a piercing weapon.
 
-## Open Field · Arcade 2D only
+## Open Field · a score run
 
-Choose **Arcade 2D → All maps → Open Field**. Pick the horde size and any standard gun. Two more weapons and a pack of ammunition start near you. Shoot a gap in the ring, run through it and turn to fire behind you. Solo runs have no outer wall. Run over a gun or ammo to collect it by default. Your radar follows you. You can walk straight past the starting area and keep fighting. Your backup pistol always has reserve ammo.
+Choose **Arcade 2D → All maps → Open Field**. Solo, it is one endless run for a top score. Auto fire is on, so you only have to move. Press G to aim and fire yourself; the game remembers your choice.
 
-Look at the plan on pause to find drops. Every clear gives you 1.5 seconds to reposition. There are no purchases, obstacles, hazards, bosses, contracts, upgrades or extraction stops. The sections about them below apply to the other 33 maps.
+- **Keep moving.** The crowd never clears and grows every minute. Half of it comes from ahead of you, so a straight line is never free. Turn, and use the gap.
+- **Guard the multiplier.** Kills in a row raise it from ×1 to ×8. The gold bar under your score is the time left to find the next kill. A bite costs one step.
+- **Run for the drops.** Every 32 seconds a surprise arrives: runners, a wall with a gap, heavies, or a ring you must break out of. A gun and ammunition wait on the far side of it.
 
-When your reserve runs out, the last third of your magazine triggers a marker for the nearest ammo pack. The gold arrow points to an off-screen pack. Swap back to the primary after refilling. Your best completed kill count is saved separately for Classic, Swarm and Siege on this device.
+Two more weapons and a pack of ammunition start near you. Your backup pistol always has reserve ammo. The road, graves, ponds and fires are painted on the ground: steer by them, nothing blocks you. Your best score is saved separately for Classic, Swarm and Siege on this device.
+
+Co-op, bot practice and lounge challenges on Open Field still play in rounds and count kills. There are no purchases, obstacles, hazards, bosses, contracts, upgrades or extraction stops, so the sections about them below apply to the other 33 maps.
+
+When your reserve runs out, the last third of your magazine triggers a marker for the nearest ammo pack. The gold arrow points to an off-screen pack. Swap back to the primary after refilling.
+
+## Night Bazaar in Modern 3D
+
+This map plays differently in 3D. The camera sits low behind you and leans the way you aim. Enemies never appear beside you: they come in through the gates of the bazaar.
+
+- **Watch the gates.** Red light on the paving and a red arrow show which gates are about to open. You have 1.7 seconds.
+- **Do not settle.** After nine seconds in one spot, the next push comes from two opposite sides.
+- **Cross the square.** Each broken push leaves health, ammunition, a gun or a shield at its gate.
+
+Rounds one and two are a single push from several gates. Later rounds have two or three, each larger than the last. The next one is called as soon as the last starts to thin out.
 
 ## Signal Yard · Arcade 2D only
 
@@ -94,18 +110,16 @@ If a teammate leaves a forged gun behind, look for the gold ring and twin marks.
 
 Pause to locate the gold diamond and see when the next map effect starts or ends. Shoot the marked supply once per wave and move onto the drop. A dashed zone is about to activate. A solid outline means it is active.
 
-## Know an enemy by its edge
+## Know your enemies
 
-Every enemy has an edge in the colour of its type, the same in Arcade 2D and Modern 3D. The shapes differ too.
-
-| Edge | Enemy | What it does |
+| Enemy | How to spot it | What it does |
 | --- | --- | --- |
-| Thin grey | Walker | Slow. Dangerous only in a crowd |
-| Red, with a spiky crest | Runner | Fast. Cuts you off |
-| Green, with sacs on its back | Spitter | Shoots from a distance |
-| Orange, with a helmet or rams | Charger | Stops, then rushes in a straight line |
-| Violet, with horns | Brute | Slow and tough. Hits hard |
-| Cream | Boss | See the five bosses below |
+| Walker | Plain, ragged | Slow. Dangerous only in a crowd |
+| Runner | Spiky crest, leaning forward | Fast. Cuts you off |
+| Spitter | Sacs on its back | Shoots from a distance |
+| Charger | Helmet or rams | Stops, then rushes in a straight line |
+| Brute | Horns, twice the size | Slow and tough. Hits hard |
+| Boss | Its name is on screen | See the five bosses below |
 
 ## Read the elite markers
 

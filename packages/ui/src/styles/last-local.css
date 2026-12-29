@@ -4390,3 +4390,37 @@
     height: 48px;
   }
 }
+
+/* Open Field's score run: the score, its multiplier, and the time left to keep it. */
+.ll .ll-field[data-score] .ll-hud .ll-round {
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  justify-content: center;
+  column-gap: 9px;
+  overflow: hidden;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.ll .ll-field[data-score] .ll-round small,
+.ll .ll-field[data-score] .ll-round::after {
+  grid-column: 1 / -1;
+}
+.ll .ll-field[data-score] .ll-round::after {
+  content: '';
+  height: 3px;
+  background: var(--gold);
+  transform: scaleX(var(--chain, 0));
+  transform-origin: left;
+}
+.ll [data-times] {
+  color: var(--mute);
+}
+.ll [data-times][data-live] {
+  color: var(--gold);
+}
+@media (max-width: 780px), (max-height: 540px) {
+  .ll .ll-field[data-score] .ll-hud .ll-round {
+    column-gap: 6px;
+    font-size: 18px;
+  }
+}

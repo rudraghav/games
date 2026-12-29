@@ -10,11 +10,10 @@ export function powerTrace(c: CanvasRenderingContext2D, v: View, s: SimState, st
   if (still || age < 0 || age > 0.67) return;
   const { color, reach, shape } = powerFor(s.map);
   const k = age / 0.67,
-    radius = (1 - (1 - k) ** 3) * reach,
-    { x, y } = v.project(cast);
+    radius = (1 - (1 - k) ** 3) * reach;
   c.save();
-  c.translate(x, y);
-  c.scale(v.scale, v.scale * v.squash);
+  v.flat(c, cast);
+  c.scale(v.scale, v.scale);
   c.rotate(shape === 'cross' ? 0 : cast.aim);
   c.globalAlpha = 0.75 * (1 - k);
   c.strokeStyle = color;

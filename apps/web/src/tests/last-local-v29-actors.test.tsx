@@ -4,7 +4,6 @@ import { createActors } from '@/games/last-local/actors';
 import { maps } from '@/games/last-local/maps';
 import { spawn } from '@/games/last-local/sim-horde';
 import { createArena } from '@/games/last-local/simulation';
-import { quiet } from '@/games/last-local/threat-roles';
 import { guns } from '@/games/last-local/weapons';
 import { tilt } from '@/games/last-local/world';
 
@@ -87,8 +86,7 @@ it('opens the jaw at contact, stops on freeze and drops secondary details at ran
   const p = state.player;
   spawn(state, 'walker', { x: p.x, y: p.y - 3 });
   const enemy = state.enemies[0];
-  const worn = new Color(0x301429).lerp(new Color(quiet.color), quiet.share).getHex();
-  const mouth = () => parts('panels', worn);
+  const mouth = () => parts('panels', 0x301429);
   const opening = () => new Vector3().setFromMatrixColumn(mouth()[0], 1).length();
   pose(state);
   const idle = opening();

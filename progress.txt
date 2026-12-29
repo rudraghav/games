@@ -1,3 +1,15 @@
+## 29 December 2026 · Last Local: two sample maps in the original look (branch claude/last-train)
+
+Start from cc09b18. The owner rejected a cartoon version of Last Local built earlier the same day and asked for improvements to the look Codex handed over, in both 2D and 3D. Outcome: one 2D and one 3D map improved in that look, shown to the owner before any other map changes. Acceptance: same enemy, player, gun and landmark art as 9dc43de; Open Field solo becomes an endless score run (keep moving, auto fire, collect guns, top score); Night Bazaar plays differently in 3D from 2D; the other maps, challenges, co-op, bot practice and replays keep their rules; all checks pass.
+
+- 2D, Open Field: score-run.ts (points, multiplier that a bite lowers, a crowd that grows each minute, a surprise every 32 seconds), field-marks.ts (road, graves, ponds, fires and more, painted like the grass), a saved best score per pace. Auto fire is on unless the player turned it off.
+- 3D, Night Bazaar: street-lens.ts (low camera), scenery-street.ts (houses, arches, haze, red light at a gate), street-push.ts (hordes through marked gates, bigger each time, supplies left at a broken gate), gate-lights.ts.
+- Removed: the coloured edge on every enemy type and the brighter grading from 2b9a1d2, because both moved away from the look the owner likes. The names and jobs of the enemies stay in How to play.
+- The first version of the 3D pushes was too empty (7 enemies nearby against 26 before). Retuned by measurement; figures are in docs/LAST_LOCAL.md.
+- Checks on this tree: 2,414 frontend tests; lint; types; import boundaries; 17 new rules each removed in turn, and a test failed every time; all-map sweep, replay, weapon, difficulty, speed and two-player scripts passed. Both maps were played by script in Chrome at desktop, phone portrait and phone landscape sizes, with Light graphics and the pause map, without page errors.
+- Not checked: a person playing it, a physical phone, Safari, Firefox and Edge. The 32 other maps have not been changed.
+- The cartoon version is kept on the local branch claude/last-local-cartoon-draft (d2a36a1). Nothing is pushed, merged or released.
+
 ## 29 December 2026 · Last Local, made harder where it looks harder (branch claude/last-local)
 
 Start from e9e4c48 with Codex's b087505 merged in (52cd466); both journals kept. The owner asked for the review's Last Local list in order: difficulty, enemies, weapons, upgrades, lighting, bosses, online co-op. No push, merge or release without asking.

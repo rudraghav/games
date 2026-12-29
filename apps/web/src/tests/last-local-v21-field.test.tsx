@@ -310,8 +310,9 @@ it('covers every camera corner across pasture seams with a bounded, deterministi
         }
     }
   }
-  expect(layers.length).toBe(4);
-  expect(layers.filter((a) => a.width)).toHaveLength(2);
+  // The grass, its details, eight painted landmarks, the road and two pools of light.
+  expect(layers.length).toBe(15);
+  expect(layers.filter((a) => a.width)).toHaveLength(13);
   expect(scene.seed).toBe(seed);
   terrain.dispose();
   expect(layers.every((a) => !a.width && !a.height)).toBe(true);

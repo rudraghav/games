@@ -24,7 +24,7 @@ function stage() {
   return { state, view, batches, draw, count, x, y };
 }
 
-it('renders the whole armory and the actual forged attachments in the shared actor batches', () => {
+it('renders the whole armory and the actual forged attachments in seven actor batches', () => {
   const { state, view, batches, draw, count } = stage();
   const item = state.pickups[0];
   for (const gun of guns) {
@@ -36,7 +36,7 @@ it('renders the whole armory and the actual forged attachments in the shared act
     state.gunBag[item.id] = { ...loadGun(gun), upgraded: true };
     draw();
     expect(count(), gun.id).toBeGreaterThan(standard);
-    expect(batches).toHaveLength(11);
+    expect(batches).toHaveLength(7);
     for (const m of batches)
       expect(m.instanceMatrix.array.subarray(0, m.count * 16).every(Number.isFinite)).toBe(true);
   }

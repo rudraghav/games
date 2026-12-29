@@ -68,7 +68,8 @@ export function battlefield() {
       c.save();
       c.translate(x, y);
       c.rotate(mark.angle);
-      c.scale(u / 22, u / 22);
+      const near = v.near(mark);
+      c.scale((u / 22) * near, (u / 22) * near * (v.lens ? v.squash : 1));
       if (mark.kind === 'magazine') {
         c.fillStyle = '#11151987';
         c.fillRect(-3, -1, 8, 4);

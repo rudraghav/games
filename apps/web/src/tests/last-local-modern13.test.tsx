@@ -147,7 +147,7 @@ it('preserves the hero and nearby details, trims distant figures and culls offsc
   expect(count()).toBe(solo);
 });
 
-it('fits crowded shots in eleven fixed batches, retaining local costumes and valid transforms for every gun', () => {
+it('fits crowded shots in seven fixed batches, retaining local costumes and valid transforms for every gun', () => {
   const { s, pose, batches, scene } = stage();
   for (let i = 0; i < 125; i++)
     spawn(s, i % 7 ? 'walker' : 'brute', { x: 5 + (i % 12), y: 6 + Math.floor(i / 12) });
@@ -164,7 +164,7 @@ it('fits crowded shots in eleven fixed batches, retaining local costumes and val
     s.player.lastShotAt = s.time;
     s.player.lastShotGun = gun.id;
     pose(s);
-    expect(scene.children).toHaveLength(11);
+    expect(scene.children).toHaveLength(7);
     for (const [j, m] of batches.entries()) {
       expect(m.instanceMatrix).toBe(buffers[j]);
       expect(m.count).toBeLessThanOrEqual(m.instanceMatrix.count);

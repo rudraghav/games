@@ -15,15 +15,23 @@ import type { SimState } from './sim-model';
 import { gunArt } from './weapon-art';
 import { jobOf } from './weapon-jobs';
 import { empty, gunName } from './inventory';
+import { clock, points } from './score-run';
 
-const clock = (t: number) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 function report(s: SimState) {
-  const rows: [string, number | string][] = [
-    ['Round', s.wave],
-    [s.team ? 'Team kills' : 'Kills', s.kills],
-    ['Best streak', s.run.bestStreak],
-    ['Time', clock(s.time + (s.tour?.elapsed ?? 0))],
-  ];
+  const r = s.score;
+  const rows: [string, number | string][] = r
+    ? [
+        ['Score', points(r.points)],
+        ['Time', clock(s.time)],
+        ['Kills', s.kills],
+        ['Top multiplier', '×' + r.best],
+      ]
+    : [
+        ['Round', s.wave],
+        [s.team ? 'Team kills' : 'Kills', s.kills],
+        ['Best streak', s.run.bestStreak],
+        ['Time', clock(s.time + (s.tour?.elapsed ?? 0))],
+      ];
   return `<div class="ll-stats">${rows.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`;
 }
 function packSize(s: SimState) {
@@ -197,7 +205,7 @@ export function runMenu(
    ${report(s)}
    ${field && record ? '<p class="ll-personal-best">' + record + '</p>' : ''}
    <div class="ll-layout">${radar(a, s)}
-    ${s.team ? teamHelp(s) : field ? '<div><p><b>Open ground</b></p><p>Keep running in any direction. Cycle collected guns with Z / X, the wheel or Next. Your backup pistol always has reserve rounds.</p></div>' : `<div>${s.siege && !s.intermission ? '<p><b>' + formation(s).name + '</b> · ' + formation(s).hint + '</p>' : ''}<p><b>${a.eventName}${eventClock(s)}</b> · ${a.eventHint}</p><p>${advice}</p><p><b>${eliteFor(a).name}</b> · ${eliteFor(a).hint}</p><p><b>${powerFor(a).name}</b> · ${needed(s)} kills · F or tap. ${powerFor(a).hint}</p>${mods ? `<p class="ll-owned">${mods}</p>` : ''}</div>`}</div>
+    ${s.team ? teamHelp(s) : field ? '<div>' + (s.score ? '<p><b>Score run</b></p><p>Kills in a row raise your multiplier. A bite lowers it. Keep moving, and change guns with Z / X or the wheel.</p></div>' : '<p><b>Open ground</b></p><p>Keep running in any direction. Cycle collected guns with Z / X, the wheel or Next. Your backup pistol always has reserve rounds.</p></div>') : `<div>${s.siege && !s.intermission ? '<p><b>' + formation(s).name + '</b> · ' + formation(s).hint + '</p>' : ''}<p><b>${a.eventName}${eventClock(s)}</b> · ${a.eventHint}</p><p>${advice}</p><p><b>${eliteFor(a).name}</b> · ${eliteFor(a).hint}</p><p><b>${powerFor(a).name}</b> · ${needed(s)} kills · F or tap. ${powerFor(a).hint}</p>${mods ? `<p class="ll-owned">${mods}</p>` : ''}</div>`}</div>
     ${objectives}
     <div class="ll-resume-actions"><div class="ll-resume-primary"><button class="ll-start" data-action="resume">${icons.Play} Resume</button>
     ${pack ? `<button data-action="pack" title="Carried guns" aria-label="Carried guns">Guns · ${pack}</button>` : ''}</div>

@@ -24,6 +24,7 @@ import {
   teak,
 } from './scenery-kit';
 import { nightScenes } from './scenery-night';
+import { streetSet } from './scenery-street';
 import { worldScenes } from './scenery-world';
 import type { Arena } from './types';
 
@@ -273,7 +274,8 @@ function skyline(k: Kit, map: Arena) {
   }
 }
 
-export function buildSet(scene: Scene, map: Arena) {
+/** `street` adds the houses and arches that only the low 3D camera can see. */
+export function buildSet(scene: Scene, map: Arena, street = false) {
   const props = districts[map.id];
   if (!props) throw new Error('Missing scenery for ' + map.id);
 
@@ -298,7 +300,8 @@ export function buildSet(scene: Scene, map: Arena) {
     props[prop](k, variants[prop]++);
   }
   perimeter(k, map);
-  skyline(k, map);
+  if (street) streetSet(k, map);
+  else skyline(k, map);
   return k.flush(scene);
 }
 
@@ -306,9 +309,10 @@ export function buildScenery(
   scene: Scene,
   map: Arena,
   look: Treatment = grade(map.id, 'auto'),
+  street = false,
 ): (timeSeconds: number) => void {
   buildFloor(scene, map);
-  const fixtures = buildSet(scene, map);
+  const fixtures = buildSet(scene, map, street);
   castLight(scene, map, look, fixtures);
   const lights = scene.getObjectByName('Scenery lights');
   const m =

@@ -16,6 +16,9 @@ import { bite, pace as modePace, swarmSpecial, teamToughness } from './difficult
 import { assignWing, cutOff } from './pincer';
 import { assignRole, crowdLimit, flankAngle, MAX_CROWD } from './pressure';
 import { drop } from './sim-market';
+import { closeIn } from './crowd-sense';
+import { crowd, scoreWaves } from './score-run';
+import { beginRound, inPassage, marchIn, streetPushes } from './street-push';
 import { spit } from './sim-ballistics';
 import { tuned } from './upgrades';
 import {
@@ -164,14 +167,29 @@ function entry(s: SimState): Point {
   return doors.reduce((a, b) => (distance(s.player, a) > distance(s.player, b) ? a : b));
 }
 
-function addOne(s: SimState, spot?: Point) {
-  spawn(s, nextKind(s), spot ?? entry(s));
+/** Decide what the next `count` arrivals are before placing any of them. */
+function drawKinds(s: SimState, count: number) {
+  const { toSpawn, forgeGuests } = s;
+  const kinds: EnemyKind[] = [];
+  for (let i = 0; i < count; i++) {
+    kinds.push(nextKind(s));
+    if (s.forgeGuests > 0) s.forgeGuests--;
+    else s.toSpawn--;
+  }
+  s.toSpawn = toSpawn;
+  s.forgeGuests = forgeGuests;
+  return kinds;
+}
+
+function addOne(s: SimState, spot?: Point, kind = nextKind(s)) {
+  spawn(s, kind, spot ?? entry(s));
   if (s.forgeGuests > 0) s.forgeGuests--;
   else {
     const e = s.enemies[s.enemies.length - 1];
     if (s.map.id !== 'field' && s.wave >= 2 && e.kind === 'walker') promote(s, e, waveSize(s));
-    if (s.map.overhead) assignRole(s, e, waveSize(s) - s.toSpawn);
-    assignWing(s, e, waveSize(s) - s.toSpawn);
+    const ordinal = s.score ? s.score.arrived++ : waveSize(s) - s.toSpawn;
+    if (s.map.overhead) assignRole(s, e, ordinal);
+    assignWing(s, e, ordinal);
     s.toSpawn--;
   }
 }
@@ -229,6 +247,11 @@ export function startWave(s: SimState) {
   const title =
     s.siege && !field ? 'Siege ' + s.wave + ' · ' + formation(s).name : 'Round ' + s.wave;
   cue(s, 'wave', s.player, title);
+  if (s.streets) return beginRound(s);
+  if (s.score) {
+    fieldOpening(s, Math.round(crowd(s) * 0.85), addOne);
+    return;
+  }
   if (field) {
     fieldOpening(s, opening, addOne);
     return;
@@ -289,6 +312,7 @@ const committedRush = (e: Mob) =>
   (e.kind === 'boss' || e.strain === 'sprinter' || !!e.shoulder) && (e.charge > 0 || e.windup > 0);
 
 function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
+  if (s.streets && inPassage(e)) return marchIn(s, e, dt);
   const committed = committedRush(e);
   e.hit = Math.max(0, e.hit - dt);
   e.frozen = Math.max(0, e.frozen - dt);
@@ -395,9 +419,12 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
       const t = Math.min(1, (d - 8) / 12);
       speed += t * t * (3 - 2 * t) * (7.5 + (e.id % 7) * 0.95);
     }
+    // Nobody dawdles across the square.
+    if (s.streets && d > 7) speed += Math.min(6, (d - 7) * 0.8);
     if (e.strain === 'crawler') speed *= 1.03 + 0.8 * Math.sin(7.4 * s.time + e.id);
     if (target === p && !blinded) {
-      if (e.wing) e.angle = cutOff(s, e, d);
+      if (s.streets || s.score) e.angle = closeIn(s, e, d);
+      else if (e.wing) e.angle = cutOff(s, e, d);
       else if (e.flank) e.angle = flankAngle(s, e, d);
     }
     if (
@@ -468,7 +495,9 @@ export function horde(s: SimState, dt: number) {
   s.untilSpawn -= dt;
   const limit = crowdLimit(s);
   if (roaming(s)) fieldSupplies(s, dt);
-  if (s.map.id === 'field') {
+  if (s.streets) streetPushes(s, dt, limit, drawKinds, addOne);
+  else if (s.score) scoreWaves(s, dt, limit, addOne);
+  else if (s.map.id === 'field') {
     if (s.toSpawn && s.untilSpawn <= 0) fieldReinforcements(s, limit, addOne);
   } else if (
     s.swarm &&
@@ -529,7 +558,7 @@ function separate(s: SimState, e: Mob, b: Mob, dt: number, open: boolean) {
   // normalizing, preserving the exact contact calculation for overlaps.
   if (dx * dx + dy * dy > r * r + 1e-12) return;
   const d = Math.hypot(dx, dy);
-  if (d >= r) return;
+  if (d >= r || (s.streets && (inPassage(e) || inPassage(b)))) return;
   const force = clamp((r - d) * dt * 13, 0, 0.11);
   const x = d > 1e-6 ? dx / d : 1,
     y = d > 1e-6 ? dy / d : 0;
@@ -554,8 +583,13 @@ function separateCrowd(s: SimState, dt: number) {
   for (let i = 0; i < s.enemies.length; i++) {
     const e = s.enemies[i];
     if (e.hp <= 0) continue;
-    const col = open ? clamp(16 + Math.floor((e.x - s.player.x) / 2), 0, 31) : Math.floor(e.x / 2);
-    const row = open ? clamp(16 + Math.floor((e.y - s.player.y) / 2), 0, 31) : Math.floor(e.y / 2);
+    // Clamp the cell of anyone still in a passage behind a gate.
+    const col = open
+      ? clamp(16 + Math.floor((e.x - s.player.x) / 2), 0, 31)
+      : clamp(Math.floor(e.x / 2), 0, 19);
+    const row = open
+      ? clamp(16 + Math.floor((e.y - s.player.y) / 2), 0, 31)
+      : clamp(Math.floor(e.y / 2), 0, 14);
     const index = 1 + col + columns * (1 + row);
     for (let y = index - columns; y <= index + columns; y += columns)
       for (let x = y - 1; x <= y + 1; x++)
@@ -619,7 +653,7 @@ export function harvest(s: SimState) {
     if (e.wildfire && e.burn > 0) wildfire(s, e);
     s.kills++;
     if (e.kind === 'boss') s.run.bosses++;
-    s.remaining--;
+    if (!s.score) s.remaining--;
     if (s.map.id === 'field') {
       fieldLoot(s, e);
       continue;

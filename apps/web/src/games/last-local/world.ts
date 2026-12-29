@@ -1,6 +1,9 @@
 import {
   Scene,
+  MeshBasicMaterial,
+  GreaterDepth,
   OrthographicCamera,
+  PerspectiveCamera,
   WebGLRenderer,
   DirectionalLight,
   HemisphereLight,
@@ -8,7 +11,6 @@ import {
   Color,
   Mesh,
   InstancedMesh,
-  MeshBasicMaterial,
   Texture,
 } from 'three';
 import type { splatter } from './splatter';
@@ -18,9 +20,12 @@ import { districtLight, tintLamp, muzzleLight, muzzleTint } from './district-lig
 import { movingLights } from './scenery-motion';
 import { buildScenery } from './scenery';
 import { barrier } from './scenery-stations';
+import type { SimState } from './sim-model';
+import { streetAir } from './scenery-street';
 import { treatments, type Treatment } from './direction';
-import type { Arena, State, Point } from './types';
-import { clamp, fieldViewRadius } from './sim-geometry';
+import type { Arena, Block, State, Point } from './types';
+import { clamp, crossing, fieldViewRadius } from './sim-geometry';
+import { StreetLens, type Glance } from './street-lens';
 
 export const tilt = 0.823;
 const lift = Math.sqrt(1 - tilt * tilt);
@@ -42,9 +47,23 @@ export class View {
   x = 20;
   y = 15;
   squash = tilt;
+  /** The low street camera, while one is in use. Everything else is a parallel projection. */
+  lens: StreetLens | undefined;
+  private readonly street = new StreetLens();
   readonly modeledPickups = new Set<number>();
-  follow(p: Point, w: number, h: number, overhead = false, open = false) {
+  follow(p: Point, w: number, h: number, overhead = false, open = false, glance?: Glance) {
     this.modeledPickups.clear();
+    this.lens = glance && this.street;
+    if (glance) {
+      this.width = w;
+      this.height = h;
+      this.street.follow(p, w, h, glance);
+      this.x = this.street.x;
+      this.y = this.street.y;
+      this.squash = Math.sin(this.street.pitch);
+      this.scale = this.street.size(p);
+      return;
+    }
     this.squash = overhead ? 1 : tilt;
     const aspect = this.squash;
     this.width = w;
@@ -73,12 +92,52 @@ export class View {
     this.y = frame(p.y, halfHeight - top, 30 - halfHeight + bottom);
   }
   project(p: Point, height = 0) {
+    if (this.lens) return this.lens.project(p, height);
     return {
       x: this.width / 2 + (p.x - this.x) * this.scale,
       y:
         this.height / 2 +
         ((p.y - this.y) * this.squash - (this.squash === 1 ? 0 : lift * height)) * this.scale,
     };
+  }
+  /** How a short step on the ground looks on screen, for a ground unit drawn `scale` pixels wide. */
+  bend(p: Point, dx: number, dy: number, height = 0): Point {
+    if (!this.lens) return { x: dx, y: dy * this.squash };
+    const e = 0.05,
+      at = this.lens.project(p, height),
+      a = this.lens.project({ x: p.x + e, y: p.y }, height),
+      b = this.lens.project({ x: p.x, y: p.y + e }, height),
+      k = 1 / (e * this.scale);
+    return {
+      x: ((a.x - at.x) * dx + (b.x - at.x) * dy) * k,
+      y: ((a.y - at.y) * dx + (b.y - at.y) * dy) * k,
+    };
+  }
+  /** Move the pen to a ground point and lay its paper flat there. Lengths stay `scale` per unit. */
+  flat(c: CanvasRenderingContext2D, p: Point, height = 0) {
+    const at = this.project(p, height),
+      across = this.bend(p, 1, 0, height),
+      down = this.bend(p, 0, 1, height);
+    c.transform(across.x, across.y, down.x, down.y, at.x, at.y);
+  }
+  /** Whether a market stall or a tower stands between the camera and this ground point. */
+  covered(p: Point, blocks: readonly Block[]) {
+    if (!this.lens) return false;
+    const eye = this.lens.eye();
+    const run = Math.hypot(eye.x - p.x, eye.y - p.y);
+    const dx = (eye.x - p.x) / run,
+      dy = (eye.y - p.y) / run,
+      climb = eye.height / run;
+    for (const b of blocks) {
+      const tall = b.prop === 0 ? 3.4 : b.prop === 1 ? 1.5 : 1.1;
+      const reach = tall / climb;
+      if (crossing(p, dx * reach, dy * reach, b) <= 1) return true;
+    }
+    return false;
+  }
+  /** How large something here looks beside the same thing at the player. */
+  near(p: Point, height = 0) {
+    return this.lens ? this.lens.size(p, height) / this.scale : 1;
   }
 }
 
@@ -145,14 +204,25 @@ export function makeWorld(canvas: HTMLCanvasElement, stains?: ReturnType<typeof 
     dress: ReturnType<typeof buildScenery>,
     lamp: PointLight,
     animate: ReturnType<typeof movingLights> | undefined,
-    gate: ReturnType<typeof machinery>;
-  const camera = new OrthographicCamera(-12, 12, 8, -8, 0.1, 140);
+    gate: ReturnType<typeof machinery>,
+    air: ReturnType<typeof streetAir> | undefined;
+  const flat = new OrthographicCamera(-12, 12, 8, -8, 0.1, 140);
+  const deep = new PerspectiveCamera(40, 1, 1.5, 150);
+  // Bodies behind a stall or a tower still show as a faint shape.
+  const ghost = new MeshBasicMaterial({
+    transparent: true,
+    opacity: 0.2,
+    depthFunc: GreaterDepth,
+    depthWrite: false,
+  });
   const resolution = worldResolution();
   const flashColor = new Color();
   let ratio = 0,
     width = 0,
     height = 0;
   function clear() {
+    air?.dispose();
+    air = undefined;
     for (const layer of [scene, figures])
       layer?.traverse((o) => {
         if (o instanceof Mesh) {
@@ -192,16 +262,17 @@ export function makeWorld(canvas: HTMLCanvasElement, stains?: ReturnType<typeof 
       rim.position.set(4, 2.4, -7);
       lamp = new PointLight(0xffebcf, 3.1, 5.7, 1.35);
       figures.add(sky.clone(), sun.clone(), rim, lamp);
-      dress = buildScenery(scene, a, look);
+      dress = buildScenery(scene, a, look, a.street);
       gate = machinery(scene, a);
       animate = movingLights(scene);
       stepActors = createActors(figures, stains, light.direction);
+      if (a.street) air = streetAir(scene, figures, a, look);
       resolution.reset();
       width = 0;
     },
     lower: resolution.lower,
     raise: resolution.raise,
-    draw(v: View, s: State, still: boolean) {
+    draw(v: View, s: State & Pick<SimState, 'streets'>, still: boolean) {
       if (!scene || !figures || v.width <= 0 || v.height <= 0) return;
       const next = resolution.ratio(v.width, v.height, devicePixelRatio);
       if (width !== v.width || height !== v.height || next !== ratio) {
@@ -209,14 +280,25 @@ export function makeWorld(canvas: HTMLCanvasElement, stains?: ReturnType<typeof 
         height = v.height;
         ratio = next;
         renderer.setDrawingBufferSize(width, height, ratio);
-        camera.right = width / v.scale / 2;
-        camera.top = height / v.scale / 2;
-        camera.bottom = -camera.top;
-        camera.left = -camera.right;
-        camera.updateProjectionMatrix();
+        flat.right = width / v.scale / 2;
+        flat.top = height / v.scale / 2;
+        flat.bottom = -flat.top;
+        flat.left = -flat.right;
+        flat.updateProjectionMatrix();
       }
-      camera.position.set(v.x, 54 * tilt, v.y + 54 * lift);
-      camera.lookAt(v.x, 0, v.y);
+      const lens = v.lens;
+      const camera = lens ? deep : flat;
+      if (lens) {
+        const eye = lens.eye();
+        deep.fov = eye.field;
+        deep.aspect = width / height;
+        deep.updateProjectionMatrix();
+        deep.position.set(eye.x, eye.height, eye.y);
+        deep.lookAt(lens.x, eye.focus, lens.y);
+      } else {
+        flat.position.set(v.x, 54 * tilt, v.y + 54 * lift);
+        flat.lookAt(v.x, 0, v.y);
+      }
       for (const o of gate) o.visible = !s.gateOpen;
       const flash = muzzleLight(s, still);
       const p = s.player;
@@ -232,6 +314,7 @@ export function makeWorld(canvas: HTMLCanvasElement, stains?: ReturnType<typeof 
         p.y + 0.5 * (1 - flash) + Math.sin(p.angle) * flash * 1.25,
       );
       dress(still ? 0 : s.time);
+      air?.update(s, still);
       animate?.(s, still, flash);
       stepActors(s, still, v, resolution.compact());
       // Keep depth testing within each layer. A high roof, arch or lift gate
@@ -240,12 +323,22 @@ export function makeWorld(canvas: HTMLCanvasElement, stains?: ReturnType<typeof 
       renderer.info.reset();
       renderer.clear();
       renderer.render(scene, camera);
-      renderer.clearDepth();
+      if (lens) {
+        // From down here a tower really hides what is behind it. Show those bodies faintly
+        // instead of painting them on top of the roof.
+        const flats = figures.children.filter((o) => /shadow|contacts|marker/.test(o.name));
+        for (const o of flats) o.visible = false;
+        figures.overrideMaterial = ghost;
+        renderer.render(figures, camera);
+        figures.overrideMaterial = null;
+        for (const o of flats) o.visible = true;
+      } else renderer.clearDepth();
       renderer.render(figures, camera);
     },
     clear,
     dispose() {
       clear();
+      ghost.dispose();
       renderer.dispose();
       // Only the terminal dispose path gives up this dedicated canvas.
       // Restart and map changes reuse the surface via clear().

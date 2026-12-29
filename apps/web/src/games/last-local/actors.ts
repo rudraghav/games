@@ -6,7 +6,6 @@ import { actionTravel, recoil, shoulderTravel } from './combat-motion';
 import { eliteGear } from './actors-elite';
 import { elites } from './elites';
 import type { Mob } from './sim-model';
-import { quiet, roles } from './threat-roles';
 import { Matrix4, Vector3, type Scene } from 'three';
 import { carriedGun, brassCast } from './actors-gun';
 import { headwear, appearanceCode, jacket as coat, locks, pallor } from './actors-wardrobe';
@@ -33,10 +32,10 @@ const glass = 0x51e7ff,
 
 const monsters: Record<EnemyKind, { size: number; hide: number; accent: number; eyes: number }> = {
   walker: { size: 0.93, hide: 0x464373, accent: 0x99304a, eyes: coral },
-  runner: { size: 0.86, hide: 0xa3302f, accent: 0xff5b4a, eyes: 0xffc35e },
-  spitter: { size: 1, hide: 0x2c7a55, accent: 0x7be05a, eyes: 0xd1ff47 },
-  charger: { size: 1.13, hide: 0xa04e22, accent: 0xffa63a, eyes: 0xff5925 },
-  brute: { size: 1.38, hide: 0x65448c, accent: 0xb58bf0, eyes: coral },
+  runner: { size: 0.83, hide: 0x742646, accent: 0xe7484c, eyes: 0xff9726 },
+  spitter: { size: 0.97, hide: 0x235568, accent: 0x45c887, eyes: 0xd1ff47 },
+  charger: { size: 1.09, hide: 0x5c3964, accent: 0xe26b2d, eyes: 0xff5925 },
+  brute: { size: 1.32, hide: 0x533d64, accent: 0xc48a44, eyes: coral },
   boss: { size: 1.64, hide: 0x623376, accent: 0xeb396c, eyes: 0xffde5d },
 };
 
@@ -913,15 +912,7 @@ class Cast extends Rig {
     if (hurt > 0) this.wash(pearl, hurt * 0.54);
     else if (e.frozen > 0) this.wash(0x80eaff, 0.45);
     else if (e.burn > 0) this.wash(0xff4614, 0.27 + s * 0.09);
-    else if (walker && !e.elite) this.wash(quiet.color, quiet.share);
     else this.wash(0, 0);
-    // Walkers keep a thin edge on the body alone, so a crowd never turns into a net of lines.
-    const role = roles[kind];
-    this.outline(
-      walker ? 0x8f9a8c : role.edge,
-      (role.width * (walker ? 0.06 : 0.042)) / size,
-      walker ? 0.4 : 0.19,
-    );
     const g = this.frame(this.ground, null, e.x, 0, e.y, halfPi - e.angle, 0, 0, size);
     const hip = this.walk(e, size, time, heavy, false, 0, gait.cadence);
     const step = this.strides.get(e.id)!;
@@ -1232,7 +1223,7 @@ class Cast extends Rig {
         } else if (!boss) {
           this.part(
             'plate',
-            accent,
+            0xce771b,
             torso,
             side * 0.442,
             0.658,
@@ -1451,23 +1442,7 @@ class Cast extends Rig {
       this.part('shaft', ink, head, 0, 0.123, -0.045, 0.552, 0.224, 0.526, -0.171);
       this.part('plate', accent, head, 0, 0.23, -0.036, 0.139, 0.064, 0.465, -0.171);
       this.part('plate', e.champion ? 0xffcd4c : steel, head, 0, 0.119, 0.188, 0.517, 0.065, 0.144);
-    } else if (walker) headwear(this, head, map.id, code, s);
-    else if (kind === 'brute')
-      // Bull horns, as in both 2D views. Hats belong to walkers alone.
-      for (const side of sides)
-        this.part(
-          'fang',
-          0xf0e2c8,
-          head,
-          side * 0.36,
-          0.2,
-          0.02,
-          0.17,
-          0.5,
-          0.17,
-          0.35,
-          -side * 1.05,
-        );
+    } else if (walker || kind === 'brute' || runner) headwear(this, head, map.id, code, s);
     this.part(
       'light',
       attack ? 0xffdb5f : ember,
@@ -1480,7 +1455,6 @@ class Cast extends Rig {
       0.253,
       0.25,
     );
-    this.outline(0, 0);
   }
 }
 
@@ -1508,7 +1482,12 @@ export function createActors(
     for (const enemy of enemies) {
       if (view) {
         const margin = enemy.kind === 'boss' ? 4.5 : 2.35;
-        if (
+        if (view.lens) {
+          const at = view.project(enemy, 0.8),
+            room = margin * view.scale * view.near(enemy);
+          if (at.x < -room || at.y < -room || at.x > view.width + room || at.y > view.height + room)
+            continue;
+        } else if (
           Math.abs(enemy.x - view.x) > halfWidth + margin ||
           Math.abs(enemy.y - view.y) * view.squash > halfHeight + margin
         )

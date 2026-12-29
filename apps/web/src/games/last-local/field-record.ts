@@ -1,15 +1,16 @@
+import { clock, points } from './score-run';
 import type { SimState } from './sim-model';
 
 type Pace = Pick<SimState, 'swarm' | 'siege'>;
 const tier = (p: Pace) => (p.siege ? 'Siege' : p.swarm ? 'Swarm' : 'Classic');
 
-// One number per pace. Only a completed Open Field run can write a record.
-// No account, identifiers, score submission, or change to future runs.
+// Two numbers per pace: kills in a run played by rounds, and points in a score run. Only a
+// completed solo Open Field run can write one. No account, identifiers or score submission.
 export function fieldRecords() {
   const scores = new Map<string, number>();
-  const key = (p: Pace) => 'games.last-local.field.kills.v1.' + tier(p);
-  function best(p: Pace) {
-    const id = key(p);
+  const key = (p: Pace, scored: boolean) =>
+    'games.last-local.field.' + (scored ? 'score' : 'kills') + '.v1.' + tier(p);
+  function read(id: string) {
     let value = scores.get(id) ?? 0;
     try {
       const n = Number(localStorage.getItem(id));
@@ -20,26 +21,36 @@ export function fieldRecords() {
     scores.set(id, value);
     return value;
   }
+  const best = (p: Pace) => read(key(p, false));
+  const top = (p: Pace) => read(key(p, true));
   function finish(s: SimState) {
-    if (s.team || !s.over || s.map.id !== 'field' || s.kills <= best(s)) return false;
-    scores.set(key(s), s.kills);
+    const id = key(s, !!s.score),
+      value = s.score?.points ?? s.kills;
+    if (s.team || !s.over || s.map.id !== 'field' || value <= read(id)) return false;
+    scores.set(id, value);
     try {
-      localStorage.setItem(key(s), String(s.kills));
+      localStorage.setItem(id, String(value));
     } catch {
       /* Keep it for this session. */
     }
     return true;
   }
-  function label(p: Pace, improved = false) {
-    const n = best(p);
-    return n
-      ? (improved ? 'New best' : 'Best') +
-          ' · ' +
-          tier(p) +
-          ' · ' +
-          n +
-          (n === 1 ? ' kill' : ' kills')
-      : '';
+  function label(p: Pace & Pick<SimState, 'score'>, improved = false) {
+    const n = p.score ? top(p) : best(p);
+    if (!n) return '';
+    const unit = p.score ? 'points' : n === 1 ? 'kill' : 'kills';
+    return (improved ? 'New best' : 'Best') + ' · ' + tier(p) + ' · ' + points(n) + ' ' + unit;
   }
-  return { best, finish, label };
+  return { best, top, finish, label };
+}
+
+/** What to say after a score run: how far off the record it was, or that it is the record. */
+export function verdict(s: SimState, best: number, improved: boolean) {
+  const r = s.score!;
+  if (improved) return 'New best · ' + points(r.points) + ' points';
+  if (!best) return '';
+  const short = best - r.points;
+  return short > 0
+    ? points(short) + ' points short of your best, ' + points(best)
+    : 'You matched your best after ' + clock(s.time);
 }

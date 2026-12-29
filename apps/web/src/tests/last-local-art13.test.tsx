@@ -137,9 +137,6 @@ it('gives elite roles separate silhouettes, with frozen gait and suppressed flas
   }
   s.player.lastShotAt = s.time;
   s.player.lastShotGun = guns[0].id;
-  // The first frame also paints each pose and its edge into the sheet.
-  a.draw(pen, v, s, true);
-  sprites.length = 0;
   a.draw(pen, v, s, true);
   const resting = sprites.slice();
   expect(new Set(sprites.slice(4, 7).map((r) => r.slice(0, 2).join(','))).size).toBe(3);
@@ -191,11 +188,9 @@ it('keeps local costumes on the doubled angled atlas and reuses its illustrated 
     expect(pen.imageSmoothingEnabled).toBe(true);
     profiles.add(marks.join('|'));
     const baked = marks.length;
-    // Copies made while painting the sheet are not enemies on screen.
-    sprites.length = 0;
     a.draw(pen, v, s, false);
     expect(marks.length).toBe(baked);
-    const atlas = layers.find((l) => l.width > 1000)!;
+    const atlas = layers.at(-1)!;
     expect(atlas.width).toBeLessThanOrEqual(2048);
     expect(sprites.length).toBeGreaterThan(6);
     for (const [x, y, w, h] of sprites) {

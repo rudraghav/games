@@ -23,11 +23,12 @@ import { makeFallback } from './fallback';
 import { effects } from './hud';
 import { action } from './sim-market';
 import { createState, step, type SimState } from './simulation';
-import { controls } from './input';
+import { controls, type Lens } from './input';
 import { grade, type Treatment } from './direction';
 import type { Arena, Gun } from './types';
+import { chainTime, clock as runTime, multiplier, points, type ScoreRun } from './score-run';
 import { held } from './sim-model';
-import { distance, reviveRadius } from './sim-geometry';
+import { clamp, distance, reviveRadius } from './sim-geometry';
 import type { soundBank } from './audio';
 import { gunArt } from './weapon-art';
 
@@ -68,11 +69,12 @@ export function playfield(
   observe?: (s: SimState, now: number) => void,
   saveControls?: () => void,
   refreshPause?: () => void,
+  bestScore: () => number = () => 0,
 ) {
   root.innerHTML = `<canvas class="ll-ground"></canvas><canvas class="ll-fx"></canvas>
   <div class="ll-hud">
    <div class="ll-health"><b>${icons.Heart}<span data-hp>100</span></b><div class="ll-meter"><i></i></div><span class="ll-wallet">${icons.Coins}<span data-scrap>0</span></span><span data-perk></span></div>
-   <div class="ll-round"><span data-wave></span><small data-left></small><span data-formation></span></div>
+   <div class="ll-round"><span data-wave></span><b data-times hidden></b><small data-left></small><span data-formation></span></div>
    <div class="ll-side"><button data-action="reload" aria-label="Reload"><span data-gun></span><strong data-ammo></strong><small data-title></small></button><button data-action="cycle" hidden aria-label="Cycle guns"><span data-next-gun></span><b data-pack></b></button><button data-action="swap" aria-label="Swap guns"><span data-alternate></span><span class="ll-swap-caption">${icons.Repeat2}<b data-swap-key></b></span></button><button data-action="pause" aria-label="Pause">${icons.Pause}</button></div>
   </div>
   <div class="ll-boss" hidden><b></b><div><i></i></div></div>
@@ -111,7 +113,9 @@ export function playfield(
     specialCount = el('.ll-special small'),
     dash = el('.ll-dash'),
     dashLabel = el('.ll-dash span'),
-    streak = el('.ll-streak');
+    streak = el('.ll-streak'),
+    round = el('.ll-round'),
+    times = el('[data-times]');
   const notice = el('.ll-pair-notice');
   const labels = labelSpace(root, [
     el('.ll-hud'),
@@ -128,6 +132,7 @@ export function playfield(
   const view = new View(),
     fx = effects(root.querySelector<HTMLCanvasElement>('.ll-fx')!);
   const controller = controls(root, suspend, prefs.touch, (enabled) => {
+    prefs.touch.firePicked = true;
     saveControls?.();
     alert(enabled ? 'Auto fire on' : 'Manual fire · Hold click or Space', 1.35);
   });
@@ -199,17 +204,8 @@ export function playfield(
       }
       if (bossTint !== data.color) bossMeter.style.backgroundColor = bossTint = data.color;
     }
-    const remaining = 2 - (s.time - s.run.lastKillAt);
-    visible(
-      streak,
-      !(s.map.id === 'field' && s.run.streak === s.kills) && s.run.streak >= 3 && remaining >= 0,
-    );
-    if (!streak.hidden) {
-      show(streak, s.run.streak + ' streak');
-      const fraction = String(Math.ceil(remaining * 25) / 50);
-      if (streak.style.getPropertyValue('--chain') !== fraction)
-        streak.style.setProperty('--chain', fraction);
-    }
+    if (s.score) scoreboard(s.score);
+    else rounds();
     if (!special.hidden) {
       const n = charge(s),
         max = needed(s),
@@ -257,21 +253,22 @@ export function playfield(
       if (perk.getAttribute('aria-label') !== label) perk.setAttribute('aria-label', label);
     } else if (perk.hasAttribute('aria-label')) perk.removeAttribute('aria-label');
     const arriving = s.tour && s.wave === (s.tour.stage - 1) * 5 && s.intermission > 0;
-    show(wave, 'Round ' + (arriving ? s.wave + 1 : s.wave));
     show(
       pattern,
       s.map.overhead
         ? ''
         : [
             s.tour ? 'Stop ' + s.tour.stage + '/' + tourStops : '',
-            s.siege && !arriving ? formation(s).name : '',
+            s.streets
+              ? s.streets.push && s.streets.sizes.length > 1 && !s.intermission
+                ? 'Push ' + s.streets.push + '/' + s.streets.sizes.length
+                : ''
+              : s.siege && !arriving
+                ? formation(s).name
+                : '',
           ]
             .filter(Boolean)
             .join(' · '),
-    );
-    show(
-      left,
-      s.intermission ? 'Next in ' + Math.ceil(s.intermission) + 's' : s.remaining + ' left',
     );
     const key = g.gun.id + g.upgraded;
     if (key !== gunKey) {
@@ -398,6 +395,7 @@ export function playfield(
             : 'Flank blue plates or use piercing rounds'
           : s.map.id !== 'field' &&
               s.siege &&
+              !s.streets &&
               (s.wave > 1 || s.time >= 7) &&
               !s.intermission &&
               s.remaining > 0 &&
@@ -419,6 +417,42 @@ export function playfield(
     );
     if (s.time >= alertUntil || noticeText) show(msg, '');
     if (noticeText) show(foot, '');
+  }
+  function chainBar(node: HTMLElement, fraction: number) {
+    const value = String(Math.ceil(clamp(fraction, 0, 1) * 50) / 50);
+    if (node.style.getPropertyValue('--chain') !== value) node.style.setProperty('--chain', value);
+  }
+  function rounds() {
+    const arriving = s.tour && s.wave === (s.tour.stage - 1) * 5 && s.intermission > 0;
+    show(wave, 'Round ' + (arriving ? s.wave + 1 : s.wave));
+    show(
+      left,
+      s.intermission ? 'Next in ' + Math.ceil(s.intermission) + 's' : s.remaining + ' left',
+    );
+    const remaining = 2 - (s.time - s.run.lastKillAt);
+    visible(
+      streak,
+      !(s.map.id === 'field' && s.run.streak === s.kills) && s.run.streak >= 3 && remaining >= 0,
+    );
+    if (streak.hidden) return;
+    show(streak, s.run.streak + ' streak');
+    chainBar(streak, remaining / 2);
+  }
+  /** Score where the round used to be, the multiplier beside it, then the clock and its fuse. */
+  function scoreboard(r: ScoreRun) {
+    show(wave, points(r.points));
+    const record = bestScore();
+    show(
+      left,
+      runTime(s.time) +
+        (r.points > record ? (record ? ' · New best' : '') : ' · Best ' + points(record)),
+    );
+    const n = multiplier(r);
+    visible(streak, false);
+    visible(times, true);
+    show(times, '×' + n);
+    times.toggleAttribute('data-live', n > 1);
+    chainBar(round, r.chain ? (r.until - s.time) / chainTime(r) : 0);
   }
   function alert(t: string, life = 1.5) {
     show(msg, t);
@@ -453,8 +487,25 @@ export function playfield(
       );
     }
     if (!s.team) configureGear(s.player, prefs.touch);
-    view.follow(anchor, width, height, !!s.map.overhead, s.map.id === 'field' && !s.team);
+    view.follow(
+      anchor,
+      width,
+      height,
+      !!s.map.overhead,
+      s.map.id === 'field' && !s.team,
+      // The simple and 2D renderers draw a flat floor, so only full 3D uses the street camera.
+      s.map.street && !arcade && !simple
+        ? { angle: s.player.angle, time: s.time, still: prefs.still }
+        : undefined,
+    );
   }
+  const ground: Lens = {
+    toward(at) {
+      const spot = view.lens!.unproject(at, 1.04);
+      return { x: spot.x - s.player.x, y: spot.y - s.player.y };
+    },
+    turn: (x, y) => view.lens!.turn(x, y),
+  };
   function draw() {
     const drawing = clock.running && !peerPaused;
     const visible = pose(
@@ -488,7 +539,7 @@ export function playfield(
     carry += Math.min(ms / 1000, 0.105);
     while (carry >= 1 / 60) {
       const input = buffer.sample(
-        controller.sample(view.project(s.player, 1.04), view.squash),
+        controller.sample(view.project(s.player, 1.04), view.squash, view.lens && ground),
         s.player,
         1 / 60,
       );
@@ -691,12 +742,17 @@ export function playfield(
   function prepare(a: Arena) {
     width = height = 0;
     controller.faceForward();
+    if (!prefs.touch.firePicked) {
+      prefs.touch.autoFire = !!s.score;
+      prefs.touch.firePicked = false;
+    }
     board = startBoard(s);
     special.hidden = a.id === 'field';
     el('.ll-wallet').hidden = special.hidden;
     use.hidden = true;
     offerKey = '';
     root.dataset.map = a.id;
+    root.toggleAttribute('data-score', !!s.score);
     root.dataset.stage = String(s.tour?.stage ?? 0);
     tacticalUntil = s.wave === 1 ? 11 : 0;
     stains.clear();
@@ -773,8 +829,11 @@ export function playfield(
         seed ?? Math.floor(Math.random() * 4294967295),
         prefs.swarm,
         prefs.siege,
+        // A seeded challenge keeps the rounds everyone else played.
+        prefs.arcade ? (seed === undefined ? 'score' : undefined) : 'street',
       );
-      if (prefs.tour && a.id !== 'field') s.tour = { origin: a.id, stage: 1, elapsed: 0 };
+      if (prefs.tour && a.id !== 'field')
+        s.tour = { origin: a.id, stage: 1, elapsed: 0, modern: !prefs.arcade };
       prepare(a);
       resume();
       if (clock.running && s.siege && prefs.audio)

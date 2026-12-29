@@ -1,3 +1,4 @@
+import { inPassage } from './street-push';
 import { roaming, crossing, move } from './sim-geometry';
 import type { SimState, Mob, Bullet } from './sim-model';
 import type { Body, Player } from './types';
@@ -127,7 +128,7 @@ export function motionView() {
       copyMob(src, dst);
       if (dst.hp > 0 && (dst.vx || dst.vy)) {
         const q = Math.min(dt, 0.106 / Math.max(1, Math.abs(dst.vx), Math.abs(dst.vy)));
-        move(dst, dst.vx * q, dst.vy * q, s.nav.walls, roaming(s));
+        move(dst, dst.vx * q, dst.vy * q, s.nav.walls, roaming(s) || inPassage(dst));
       }
     }
     mobs.length = s.enemies.length;

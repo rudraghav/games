@@ -6,7 +6,7 @@ The 28 shared maps and five overhead destinations use the same movement, gun and
 
 ## Open Field · Deccan Plateau
 
-Open Field is a separate overhead Arcade map. Solo players can travel in any direction. Fresh packs approach from outside the camera. Grass tufts and patches of dry soil in `field-terrain.ts` are purely visual. Team runs stay on the shared 40 × 30 pitch. Only guns and ammunition appear. The pause map shows the remaining enemies and pickups. The arena has no stations, collision walls, ambient damage or upgrade choices. The authoring rules for landmarks, stations and hazards below apply only to the other maps.
+Open Field is a separate overhead Arcade map. Solo players can travel in any direction. A solo run is an endless score run (`score-run.ts`). Fresh packs approach from outside the camera. The grass in `field-terrain.ts` and the road, graves, ponds, fires and other marks in `field-marks.ts` are purely visual and are placed from the coordinates, so nothing accumulates however far you run. Team runs stay on the shared 40 × 30 pitch. Only guns and ammunition appear. The pause map shows the remaining enemies and pickups. The arena has no stations, collision walls, ambient damage or upgrade choices. The authoring rules for landmarks, stations and hazards below apply only to the other maps.
 
 ## Signal Yard · Mumbai
 
@@ -40,6 +40,14 @@ Each scene has a landmark (0), a long piece of cover (1) and smaller props (2).
 The same prop can serve a different purpose in another district. For example,
 a bus can hide an entire approach, while a row of phone boxes breaks sight
 lines without forcing a long detour.
+
+## Streets in 3D
+
+A map with `street: true` in `maps.ts` plays as a street in Modern 3D. So far that is only Night Bazaar.
+Its Arcade 2D view, challenges and co-op are unchanged. To convert another map: give it buildings and
+arches in `scenery-street.ts`, keep three or four portals on the edges with room for a passage behind
+each, and compare it with the ordinary rules using
+`node scripts/last-local/balance.mjs --style street --maps ID --seeds 8` and `--style rounds`.
 
 ## Routes and events
 

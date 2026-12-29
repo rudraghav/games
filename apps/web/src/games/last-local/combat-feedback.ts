@@ -41,7 +41,8 @@ export function combatFeedback(c: CanvasRenderingContext2D) {
         const r = Math.max(v.scale * 0.58, 13);
         c.save();
         c.translate(hero.x, hero.y);
-        c.rotate(Math.atan2(Math.sin(p.angle) * v.squash, Math.cos(p.angle)));
+        const aim = v.bend(p, Math.cos(p.angle), Math.sin(p.angle), 1.04);
+        c.rotate(Math.atan2(aim.y, aim.x));
         c.beginPath();
         for (const sign of [-1, 1]) {
           c.moveTo(Math.cos(0.88) * r, sign * Math.sin(0.88) * r);
@@ -57,7 +58,9 @@ export function combatFeedback(c: CanvasRenderingContext2D) {
       }
       const age = s.time - time;
       if (hit && age >= 0 && age < 0.56) {
-        const bearing = impactBearing(hit, v.squash);
+        const raw = impactBearing(hit, v.lens ? 1 : v.squash);
+        const way = raw !== undefined && v.lens && v.bend(p, Math.cos(raw), Math.sin(raw), 1.04);
+        const bearing = way ? Math.atan2(way.y, way.x) : raw;
         if (bearing !== undefined) {
           // Draw the side of the actual hit, never the subsequent position
           // of a moving attacker. A blocked strike produces no damage cue.

@@ -1,5 +1,6 @@
 import { roaming } from './sim-geometry';
 import { Pixels } from './arcade-tiles';
+import { fieldMarks } from './field-marks';
 import { treatments, type Treatment } from './direction';
 import type { Arena } from './types';
 import type { SimState } from './sim-model';
@@ -269,6 +270,7 @@ function meadow(
   v: View,
   base: Pixels,
   sheet: Pixels,
+  marks: ReturnType<typeof fieldMarks>,
   seconds: number,
 ) {
   const w = base.w - pad,
@@ -294,6 +296,7 @@ function meadow(
       );
     }
   }
+  marks.draw(c, left / unit, top / unit, right / unit, bottom / unit, seconds);
   // Wind drifts over the meadow independently of the player. Keep
   // source UVs inside the existing foliage sheet, even when zoomed.
   const drift = seconds * 5.4;
@@ -322,7 +325,9 @@ function meadow(
 
 export function fieldTerrain(map: Arena, look: Treatment) {
   const base = new Pixels(width + pad * 2, height + pad * 2, 2);
-  let open: boolean | undefined, details: Pixels | undefined;
+  let open: boolean | undefined,
+    details: Pixels | undefined,
+    marks: ReturnType<typeof fieldMarks> | undefined;
   // Short-lived flattened blades trace the actual path of the boots.
   // The fixed buffer is visual only. Nothing affects terrain or navigation.
   // The field allows a single committed brute. Sample no more than 16
@@ -377,6 +382,7 @@ export function fieldTerrain(map: Arena, look: Treatment) {
           wheelTracks(base.c);
           wrapPasture(base);
           details ??= meadowDetails();
+          marks ??= fieldMarks();
         } else perimeter(base);
       }
       const origin = view.project({ x: 0, y: 0 });
@@ -395,7 +401,7 @@ export function fieldTerrain(map: Arena, look: Treatment) {
       c.imageSmoothingEnabled = true;
       c.translate(origin.x, origin.y);
       c.scale(view.scale / unit, view.scale / unit);
-      if (open && details) meadow(c, view, base, details, still ? 0 : s.time);
+      if (open && details && marks) meadow(c, view, base, details, marks, still ? 0 : s.time);
       else c.drawImage(base.canvas, -pad, -pad, base.w, base.h);
       if (open && !still) rushTrail(c, s);
       const a = s.player;
@@ -432,6 +438,7 @@ export function fieldTerrain(map: Arena, look: Treatment) {
     dispose() {
       base.dispose();
       details?.dispose();
+      marks?.dispose();
     },
   };
 }

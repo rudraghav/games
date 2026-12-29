@@ -81,7 +81,7 @@ const plural: Record<EnemyKind, string> = {
 function jobCard(family: string) {
   const job = jobs[family];
   const list = (kinds: EnemyKind[]) =>
-    kinds.map((k) => `<b style="color:${roles[k].edge}">${plural[k]}</b>`).join(', ');
+    kinds.map((k) => `<b style="color:${roles[k].color}">${plural[k]}</b>`).join(', ');
   const against = [
     job.best.length && 'Strong against ' + list(job.best),
     job.weak.length && 'Weak against ' + list(job.weak),

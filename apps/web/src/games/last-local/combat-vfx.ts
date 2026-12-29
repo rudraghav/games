@@ -160,9 +160,10 @@ function round(c: Canvas, v: View, b: Bullet, still: boolean, s: SimState) {
   if (x < -margin || x > v.width + margin || y < -margin || y > v.height + margin) return;
   if (b.hostile) {
     // A short tail distinguishes incoming fire from stationary drops and shows travel direction.
-    const tail = (still ? 7 : 13) / Math.max(1, Math.hypot(b.vx, b.vy * v.squash));
+    const way = v.bend(b, b.vx, b.vy, height);
+    const tail = (still ? 7 : 13) / Math.max(1, Math.hypot(way.x, way.y));
     c.beginPath();
-    c.moveTo(x - b.vx * tail, y - b.vy * v.squash * tail);
+    c.moveTo(x - way.x * tail, y - way.y * tail);
     c.lineTo(x, y);
     stroke(c, ink, 6);
     stroke(c, '#ff8765', 3);
@@ -197,8 +198,9 @@ function round(c: Canvas, v: View, b: Bullet, still: boolean, s: SimState) {
   const short = family === 'SMG';
   const scale =
     Math.min(v.scale, 60) * (still || fan ? 0.011 : rail ? 0.032 : short ? 0.014 : 0.022);
-  const dx = -b.vx * scale,
-    dy = -b.vy * scale * v.squash;
+  const way = v.bend(b, b.vx, b.vy, height);
+  const dx = -way.x * scale,
+    dy = -way.y * scale;
   if (family === 'Arc') return bolt(c, x, y, dx, dy, color);
   c.beginPath();
   c.moveTo(x, y);
@@ -344,7 +346,7 @@ function impact(c: Canvas, v: View, f: Timed, age: number, still: boolean) {
   }
   if (f.type === 'blast') {
     if (f.blast) {
-      drawBlast(c, v, x, y, f.blast, age, still);
+      drawBlast(c, v, x, y, f.blast, age, still, f);
       if (f.collapsed) {
         // One number per blast, even if it catches a dozen enemies.
         const label = 'Collapse +' + f.collapsed * collapseDamage;
@@ -379,8 +381,7 @@ function impact(c: Canvas, v: View, f: Timed, age: number, still: boolean) {
     const reach = u * (heavy ? 0.85 : 0.56);
     const length = reach * (1 - (1 - age) ** 2);
     c.save();
-    c.translate(x, y);
-    c.scale(1, v.squash);
+    v.flat(c, f, height);
     c.rotate(heading);
     if (energyHit(c, f.family, color, age, u)) {
       if (age < 0.5) disc(c, 0, 0, 3 * (1 - age), ivory);

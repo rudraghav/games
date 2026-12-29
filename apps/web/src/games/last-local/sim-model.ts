@@ -2,6 +2,8 @@ import { pace as modePace } from './difficulty';
 import type { Cue, Effect, Enemy, Gun, Player, Point, Shot, Slot, State } from './types';
 import type { EliteKind } from './elites';
 import type { Navigation } from './sim-geometry';
+import { scoreHurt, type ScoreRun } from './score-run';
+import type { Streets } from './street-push';
 import { tuned } from './upgrades';
 
 export type Mod =
@@ -64,7 +66,11 @@ export type SimState = Omit<State, 'shots' | 'enemies'> & {
   doors?: (Point & { hp: number; repair: number })[];
   swarm: boolean;
   siege: boolean;
-  tour?: { origin: string; stage: number; elapsed: number };
+  /** Full 3D run on a street map: rounds come through the gates in pushes. */
+  streets?: Streets;
+  /** Solo Open Field played for a top score. Challenges and co-op keep their rounds. */
+  score?: ScoreRun;
+  tour?: { origin: string; stage: number; elapsed: number; modern?: boolean };
   stragglerTime: number;
   fieldTrail?: { distance: number; drops: number };
   fieldBrutes?: number;
@@ -158,6 +164,7 @@ export function hurt(s: SimState, damage: number, p = s.player, source?: Point) 
       ? Math.atan2(p.y - source.y, p.x - source.x)
       : undefined;
   p.invulnerable = modePace(s).grace;
+  if (s.score) scoreHurt(s.score);
   cue(s, 'hurt', p, '−' + damage, '#ff654a', source);
 }
 export function perk(s: SimState, kind: State['map']['perkKind']) {

@@ -1,5 +1,4 @@
-// Grade the environment separately from HUD and emergency signals. Brighten before adding
-// contrast: contrast alone pushes a dark floor to pure black and hides what stands on it.
+// Grade the environment separately from HUD and emergency signals.
 export const treatments = {
   ember: {
     name: 'Ember',
@@ -7,7 +6,7 @@ export const treatments = {
     key: 0xffd19e,
     ground: 0x4d577b,
     ink: '#1a1117',
-    filter: 'brightness(1.36) contrast(1.05) saturate(.82)',
+    filter: 'saturate(.69) contrast(1.11) brightness(.91)',
     dust: '#efa760',
   },
   ink: {
@@ -16,7 +15,7 @@ export const treatments = {
     key: 0xe3f1ff,
     ground: 0x60566b,
     ink: '#101419',
-    filter: 'brightness(1.5) contrast(1.1) saturate(.52)',
+    filter: 'saturate(.28) contrast(1.24) brightness(.92)',
     dust: '#bbcdd6',
   },
   rain: {
@@ -25,7 +24,7 @@ export const treatments = {
     key: 0xffe2c6,
     ground: 0x4d5c83,
     ink: '#0d1722',
-    filter: 'brightness(1.36) contrast(1.06) saturate(.82)',
+    filter: 'saturate(.68) contrast(1.13) brightness(.94)',
     dust: '#96bccc',
   },
   vhs: {
@@ -34,7 +33,7 @@ export const treatments = {
     key: 0xffc4ce,
     ground: 0x704c7b,
     ink: '#140f23',
-    filter: 'brightness(1.44) contrast(1.06) saturate(.92)',
+    filter: 'saturate(.82) contrast(1.16) brightness(.93)',
     dust: '#c9addb',
   },
   jade: {
@@ -43,7 +42,7 @@ export const treatments = {
     key: 0xffe8c5,
     ground: 0x4d636d,
     ink: '#0b1918',
-    filter: 'brightness(1.3) contrast(1.03) saturate(.74)',
+    filter: 'saturate(.57) contrast(1.07) brightness(.9)',
     dust: '#c4f5e2',
   },
 };
@@ -80,7 +79,7 @@ const assigned: Record<string, Treatment> = {
   antarctica: 'rain',
   filmcity: 'ember',
   singapore: 'jade',
-  berlin: 'vhs',
+  berlin: 'ink',
   kyoto: 'rain',
 };
 export const grade = (id: string, choice: Treatment | 'auto') =>

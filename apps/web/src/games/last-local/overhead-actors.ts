@@ -1,8 +1,7 @@
 import { gaits } from './actor-gait';
 import { recoil, footwork, actionTravel } from './combat-motion';
 import { falls, type splatter } from './splatter';
-import { outliner } from './threat-roles';
-import type { Cue, EnemyKind, Player, Point } from './types';
+import type { Cue, Player, Point } from './types';
 import { carried, fittings, flare } from './carried-art';
 import { infected } from './threat-art';
 import { suit, helmet, forearm, trail, glove, contact, boot, aqua, crew } from './operator-art';
@@ -127,16 +126,9 @@ function atlas(edge: number, limit: number) {
   const pages: ReturnType<typeof page>[] = [];
   const cached = new Map<string | number, Cell>();
   const owners: (string | number)[] = [];
-  const edges = outliner(edge);
   let next = 0,
     reserved = 0;
-  function get(
-    id: string | number,
-    paint: (b: Brush) => void,
-    tint?: string,
-    source?: Cell,
-    role?: EnemyKind,
-  ) {
+  function get(id: string | number, paint: (b: Brush) => void, tint?: string, source?: Cell) {
     const saved = cached.get(id);
     if (saved) return saved;
     // If a tinted version is requested just as its source comes up for
@@ -179,7 +171,6 @@ function atlas(edge: number, limit: number) {
       c.fillRect(0, 0, edge, edge);
     }
     c.restore();
-    if (role) edges.paint(c, cell.x, cell.y, role, edge / 48);
     return cell;
   }
   return {
@@ -193,7 +184,6 @@ function atlas(edge: number, limit: number) {
     },
     dispose() {
       cached.clear();
-      edges.dispose();
       for (const p of pages) p.image.width = p.image.height = 0;
       pages.length = owners.length = 0;
     },
@@ -214,15 +204,6 @@ function skinIndex(m: NonNullable<Cue['fallen']> & Pick<Mob, 'elite' | 'shoulder
   if (m.strain === 'sprinter') return 11;
   if (m.strain === 'armored') return m.plate ? 12 : 13;
   return m.kind === 'walker' ? m.id % 4 : m.kind === 'boss' ? 7 + phase : variants[m.kind];
-}
-
-// Crawlers and shielded walkers are walkers; sprinters rush like runners.
-function skinRole(skin: number): EnemyKind {
-  if (skin === 4 || skin === 11) return 'runner';
-  if (skin === 5) return 'spitter';
-  if (skin === 6) return 'brute';
-  if (skin === 7 || skin === 17) return 'charger';
-  return skin === 8 || skin === 9 ? 'boss' : 'walker';
 }
 
 export function overheadActors(stains?: ReturnType<typeof splatter>) {
@@ -442,7 +423,7 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
         const cached = crowd.peek(key + effect);
         if (cached) return cached;
         const paint = (b: Brush) => infected(b, palette[skin], skin, pose, s.map.id, boss.id);
-        const base = crowd.get(key, paint, undefined, undefined, skinRole(skin));
+        const base = crowd.get(key, paint);
         return effect ? crowd.get(key + effect, paint, tints[effect], base) : base;
       };
       const u = v.scale / 25;

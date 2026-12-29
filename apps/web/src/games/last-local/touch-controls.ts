@@ -6,6 +6,8 @@ export type TouchOptions = {
   size: 'small' | 'medium' | 'large';
   position: 'floating' | 'low' | 'high';
   autoFire: boolean;
+  /** The player chose. Until then a score run starts with auto fire and other runs do not. */
+  firePicked?: boolean;
   autoGuns?: boolean;
   autoAmmo?: boolean;
   haptics: boolean;
@@ -17,6 +19,8 @@ export function touchOptions(saved?: Partial<TouchOptions> | null): TouchOptions
     size: saved?.size === 'small' || saved?.size === 'large' ? saved.size : 'medium',
     position: saved?.position === 'low' || saved?.position === 'high' ? saved.position : 'floating',
     autoFire: saved?.autoFire === true,
+    // Before this flag existed, only a choice could have turned it on.
+    ...(saved?.firePicked === true || saved?.autoFire === true ? { firePicked: true } : {}),
     ...(typeof saved?.autoGuns === 'boolean' ? { autoGuns: saved.autoGuns } : {}),
     ...(typeof saved?.autoAmmo === 'boolean' ? { autoAmmo: saved.autoAmmo } : {}),
     haptics: saved?.haptics === true,

@@ -14,11 +14,12 @@ import { inspectRack } from './armory';
 import { gunArt } from './weapon-art';
 import { soundBank } from './audio';
 import { grade, treatments } from './direction';
+import { scoreRun } from './score-run';
 import { roleKey } from './threat-roles';
 import { playfield, type Preferences } from './run';
 import type { SimState } from './sim-model';
 import { decision, type Choice } from './survival';
-import { fieldRecords } from './field-record';
+import { fieldRecords, verdict } from './field-record';
 import type { Crew } from './duo-crew';
 import type { DuoSession } from './duo-client';
 import { lobby, inviteCode, networkEnabled } from './duo-lobby';
@@ -71,7 +72,8 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
   const clears = new Set<string>();
   const ledger = records();
   const recordsOnGrass = fieldRecords();
-  let personalBest = false;
+  let personalBest = false,
+    previousBest = 0;
   const completionKey = 'games.last-local.practice.clears';
   const prefs: Preferences = {
     arcade,
@@ -182,6 +184,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
           /* Session only. */
         }
       }
+      previousBest = recordsOnGrass.top(s);
       personalBest = !s.team && recordsOnGrass.finish(s);
       paused = s;
       open('pause');
@@ -192,6 +195,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     () => {
       if (sheet === 'pause' && paused) open('pause');
     },
+    () => recordsOnGrass.top(prefs),
   );
   let invite =
     networkEnabled() && location.hash.startsWith('#duo=') ? inviteCode(location.hash) : '';
@@ -262,7 +266,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       <p>${a.description}</p>
       ${
         !power
-          ? `<div class="ll-intel">${icons.Crosshair}<div><strong>Endless · Guns and ammo only</strong> <span>${recordsOnGrass.label(prefs) || 'Keep moving. You get 1.5 seconds between waves.'}</span></div></div>`
+          ? `<div class="ll-intel">${icons.Crosshair}<div><strong>Score run · Auto fire</strong> <span>${recordsOnGrass.label({ ...prefs, score: scoreRun() }) || 'Keep moving. Grab guns. Every kill in a row raises your multiplier.'}</span></div></div>`
           : `<div class="ll-route">
         <button data-action="tour" aria-pressed="${prefs.tour}" title="Switch between single map survival and a 15-round World Tour">${icons.MapPin} World Tour ${icons.Repeat2}</button>
         <div class="ll-target">${
@@ -386,7 +390,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     <p><b>Gravity collapse</b> · Pull enemies together with Little Planet. Switch to Firecracker and blast them within 1.8 seconds for 24 extra damage per marked enemy.${a === grass ? '' : ' A forged Supernova can do both in two shots.'} Try it in the Armory.</p>
     <p><b>Ice shatter</b> · In solo play, chill a target, then hit it with a non-freezing shotgun, revolver, railgun or marksman rifle. A blue diamond marks the opening. Shards hit nearby enemies in the open. Try the combo in the Armory.</p>
     <p>Brackets mark the first enemy in your sights. A red arc shows where a hit came from. Amber marks below you mean your magazine is almost empty.</p>
-    <h3>Know an enemy by its edge</h3>
+    <h3>Know your enemies</h3>
     <p>${roleKey(a === grass)}</p>
     <h3>${prefs.arcade ? 'Arcade 2D' : 'Modern 3D'} · ${pace()}</h3>
     ${a.overhead ? '<p><b>Round 1</b> · Green crawlers lunge in short bursts. <b>Round 2</b> · Sidestep a sprinter’s dashed line and watch your flanks. <b>Round 3</b> · Circle behind blue plates or use piercing rounds.</p>' : ''}
@@ -394,9 +398,10 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       a === grass
         ? `<h3>Open Field</h3>
     <p>Run in any direction in solo play. Hordes approach from beyond the screen. From round 3, sidestep the amber lane when a striped brute commits to a rush. Freezing it stops the charge. Pause for a map of nearby supplies. In co-op, stay in the shared arena and use Take or E to trade guns.</p>
-    <p>Choose Classic for a slower start, Swarm for big groups or Siege for the largest hordes. You have 1.5 seconds between waves.</p>`
+    <p>Playing alone is one long score run. The crowd never stops and grows every minute. Kills in a row raise your multiplier up to ×8. A bite lowers it by one, and it runs out if you stop killing. Every half minute brings a surprise with new guns on the far side of it. Auto fire is on until you change it.</p>
+    <p>Choose Classic for a slower start, Swarm for big groups or Siege for the largest hordes. Co-op is played in rounds, with 1.5 seconds between them.</p>`
         : `
-    <p>${prefs.siege ? 'Siege is the hardest. It opens with 144 enemies, 15 attack formations and a second boss every fifth round. A crowd touching you hurts more than one enemy, so keep a way out.' : prefs.swarm ? 'Swarm is harder than Classic. Large packs come from the opening seconds, and a crowd touching you hurts more than one enemy. Lethal hits punch through and reloads are faster.' : 'Classic is the easiest. It builds from smaller groups, leaving you time to learn the map.'} Change the horde size beside the edition buttons.</p><p>Keep moving and shoot behind you. Choose upgrades after rounds 2 and 4. Every fifth round you can extract. Stay on a single map to fight endlessly.</p><h3>World Tour</h3><p>Turn on World Tour to visit three destinations in 15 rounds. After each boss wave, travel with your gun, scrap and upgrades. Health and ammo refill. Shop perks and local powers change with each map.</p>
+    <p>${prefs.siege ? 'Siege is the hardest. It opens with 144 enemies, 15 attack formations and a second boss every fifth round. A crowd touching you hurts more than one enemy, so keep a way out.' : prefs.swarm ? 'Swarm is harder than Classic. Large packs come from the opening seconds, and a crowd touching you hurts more than one enemy. Lethal hits punch through and reloads are faster.' : 'Classic is the easiest. It builds from smaller groups, leaving you time to learn the map.'} Change the horde size beside the edition buttons.</p>${!prefs.arcade && a.street ? '<p><b>Modern 3D on this map</b> · Each round comes through the gates in pushes. A gate glows red before a push uses it. Every push is bigger than the last. Stay in one place for long and the next one comes from both sides.</p>' : ''}<p>Keep moving and shoot behind you. Choose upgrades after rounds 2 and 4. Every fifth round you can extract. Stay on a single map to fight endlessly.</p><h3>World Tour</h3><p>Turn on World Tour to visit three destinations in 15 rounds. After each boss wave, travel with your gun, scrap and upgrades. Health and ammo refill. Shop perks and local powers change with each map.</p>
 
     ${a === yard ? '<h3>Signal Yard</h3><p>Fire through the side barricades. When the opening is clear, stand next to it for 1.2 seconds to repair it. You can shoot while repairing. Keep an eye on the south entrance.</p>' : ''}
     <h3>${icons.Zap} ${powerFor(a).name}</h3><p>Charge with ${cost(prefs.swarm)} kills. ${powerFor(a).hint} Hold one charge at a time.</p>
@@ -418,7 +423,11 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         paused,
         audio(),
         game.objectives(),
-        paused.map === grass && !paused.team ? recordsOnGrass.label(paused, personalBest) : '',
+        paused.map !== grass || paused.team
+          ? ''
+          : paused.score && paused.over
+            ? verdict(paused, previousBest, personalBest)
+            : recordsOnGrass.label(paused, personalBest),
         game.graphics(),
         game.interruption(),
       );
@@ -504,7 +513,10 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       const n = e.target;
       if (n instanceof HTMLSelectElement) inspector?.filter();
       if (n instanceof HTMLInputElement) {
-        if (n.dataset.opt === 'autoFire') prefs.touch.autoFire = n.checked;
+        if (n.dataset.opt === 'autoFire') {
+          prefs.touch.autoFire = n.checked;
+          prefs.touch.firePicked = true;
+        }
         if (n.dataset.opt === 'autoGuns') prefs.touch.autoGuns = n.checked;
         if (n.dataset.opt === 'autoAmmo') prefs.touch.autoAmmo = n.checked;
         if (n.dataset.opt === 'haptics') prefs.touch.haptics = n.checked;

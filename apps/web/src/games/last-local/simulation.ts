@@ -12,11 +12,16 @@ import { roaming, buildNav, move } from './sim-geometry';
 import { cue, loadGun, perk, type SimState } from './sim-model';
 import { interact, supplies, updateMarket } from './sim-market';
 import { environment, harvest, horde, startWave } from './sim-horde';
+import { scoreRun } from './score-run';
+import { streets } from './street-push';
 import { advanceShots, shoot } from './sim-ballistics';
 
 export type { SimState } from './sim-model';
 export { prompt } from './sim-market';
 export { phase } from './sim-horde';
+
+/** `street` sends rounds through the gates of a street map. `score` is an endless field run. */
+export type RunStyle = 'street' | 'score';
 
 export function createState(
   map: Arena,
@@ -24,8 +29,11 @@ export function createState(
   seed: number,
   swarm = false,
   siege = false,
+  style?: RunStyle,
 ): SimState {
   const s = createArena(map, gun, seed, swarm, siege);
+  if (style === 'street' && map.street) s.streets = streets();
+  if (style === 'score' && map.id === 'field') s.score = scoreRun();
   startWave(s);
   setupCache(s);
   return s;

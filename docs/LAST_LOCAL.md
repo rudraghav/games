@@ -1,5 +1,24 @@
 # Last Local
 
+## Two sample maps in the original look · 29 December 2026
+
+Local only, on branch `claude/last-train`. The owner rejected a cartoon version and asked for improvements to the look Codex handed over, in both 2D and 3D. Two maps were changed first, as samples. The other 32 play as before.
+
+- **2D · Open Field, solo.** An endless score run: auto fire on, a multiplier that a bite lowers, a crowd that grows every minute, a surprise every 32 seconds, and a saved best score. The ground gained a road, graves, ponds, fires and more, painted like the grass.
+- **3D · Night Bazaar.** A low camera behind the player, a real street with lit houses, and hordes that come in through marked gates instead of appearing beside you.
+- **Unchanged on purpose.** Enemy, player, gun and landmark art. Lounge challenges, co-op, bot practice and the 2D Night Bazaar keep their rules.
+
+Measured with the scripted average player in Swarm, eight or six runs each. "Nearby" counts enemies within 12 units during the first minute.
+
+| Map | Rules | Lasted | Reached | Kills | Nearby |
+| --- | --- | --- | --- | --- | --- |
+| Open Field | before | 179 s | round 7 | 765 | 34 |
+| Open Field | score run | 140 s | 2:20, 29,910 points | 719 | 62 |
+| Night Bazaar 3D | before | 166 s | round 7 | 818 | 25 |
+| Night Bazaar 3D | pushes | 134–157 s | round 6–7 | 647–765 | 20–23 |
+
+Scripts are not people. Nobody has played either sample yet.
+
 ## Browser interruption follow-up · 29 December 2026
 
 [Checks and remaining hardware work](evidence/lastlocal-safari-2026-12-29/README.md).
@@ -126,7 +145,7 @@ Both editions use the same weapon art on the ground and in the armory. The close
 
 Both editions share 28 maps, upgrades, extraction and controls. Arcade also has **Signal Yard**, an original workshop in Mumbai. Its separate top-down camera projects both axes equally. The player can strafe while shooting through either side barricade. Stand beside a clear opening for 1.2 seconds to repair it, or use Trip coil to restore intact boards and repel the pack. The north gate is a shortcut for both sides. The horde enters through the sides and the open south entrance even before the gate opens.
 
-**Open Field** is the second overhead Arcade-only map. It is an endless grassland survival run, with a choice of all three horde sizes. Solo movement continues in any direction. Team practice keeps the original perimeter. Only standard guns and ammo drop. The pause plan shows their positions. Each round starts 1.5 seconds after a clear. There are no hazards, bosses, stations, upgrades, contracts, powers or tour stops. The economy, boss and tour rules below apply only to the other 33 destinations. Only completed solo runs update the local kill record for each pace. A low-ammo indicator points to a refill once the primary is down to its final rounds.
+**Open Field** is the second overhead Arcade-only map. Solo, it is an endless score run, with a choice of all three horde sizes. Co-op, bot practice and challenges play in rounds. Solo movement continues in any direction. Team practice keeps the original perimeter. Only standard guns and ammo drop. The pause plan shows their positions. In team play each round starts 1.5 seconds after a clear. There are no hazards, bosses, stations, upgrades, contracts, powers or tour stops. The economy, boss and tour rules below apply only to the other 33 destinations. Only completed solo runs update the local kill record for each pace. A low-ammo indicator points to a refill once the primary is down to its final rounds.
 
 **Top-down** in the Arcade map picker lists six arenas. Ward Nine has alternating medical pads, Fort Kestrel has staggered shell impacts, Red Harvest has burning crop strips, and Black Hollow has a monochrome graveyard and moving mist. The four additions have individual layouts, caches, powers, three contracts each and separate soundscapes. Full routes are in the [atlas](../apps/web/src/games/last-local/MAPS.md).
 
@@ -262,14 +281,10 @@ The destination paintings and in-play 3D scenes are separate. Play uses original
 | Treatment | What changes in play | Start here |
 | --- | --- | --- |
 | Ember | Warm directional light, wine shadows and drifting cinders | Indian Wedding, Colosseum |
-| Ink wash | Low colour, firm contrast and hatched shadows | Eiffel Tower, Big Ben |
+| Ink wash | Low colour, hard contrast and hatched shadows | Eiffel Tower, Big Ben |
 | Rain noir | Cool wet light, angled rain and quieter signs | Dubai Mall, Monsoon Market |
 | After hours | Violet fill and subdued scan lines | Anime Street, Full Moon Party |
 | Night mist | Green-grey light and fog crossing the edges | Bali Island, Northern Lights |
-
-Each enemy type has one edge colour in every view, set in [`threat-roles.ts`](../apps/web/src/games/last-local/threat-roles.ts). Walkers stay grey and thin, and the 3D ones wear muted clothes, so runners, spitters, chargers and brutes stand out in a crowd. In 2D the edge is painted once into each cached pose. In 3D it is a slightly larger copy of the body parts behind each figure, at a cost of four more draw calls.
-
-Each look brightens the 3D scene before it adds contrast. Contrast alone had pushed dark floors to pure black: six arenas were more than 70% near black, and Techno Bunker was 83%. No arena is now above 22%.
 
 **By map** is the default. The settings switch applies any one treatment across the entire collection for comparison. The text and pickup layer stays separate. Reduced motion removes weather particles, floor animation and the hit tint. The high-contrast player pip, attack warnings and ammunition remain visible.
 

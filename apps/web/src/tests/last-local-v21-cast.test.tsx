@@ -5,7 +5,6 @@ import { appearanceCode, jacket, pallor } from '@/games/last-local/actors-wardro
 import { maps } from '@/games/last-local/maps';
 import { spawn } from '@/games/last-local/sim-horde';
 import { createArena } from '@/games/last-local/simulation';
-import { quiet } from '@/games/last-local/threat-roles';
 import { guns } from '@/games/last-local/weapons';
 
 function stage() {
@@ -64,10 +63,8 @@ it('varies the rendered silhouette while keeping identity stable through culling
       forms.getColorAt(i, face);
       colors.add(face.getHex());
     }
-    const worn = (paint: string | number) =>
-      new Color(paint).lerp(new Color(quiet.color), quiet.share).getHex();
-    expect(colors.has(worn(pallor(appearanceCode(actor.id))))).toBe(true);
-    expect(colors.has(worn(jacket(s.map.id, appearanceCode(actor.id))))).toBe(true);
+    expect(colors.has(pallor(appearanceCode(actor.id)))).toBe(true);
+    expect(colors.has(new Color(jacket(s.map.id, appearanceCode(actor.id))).getHex())).toBe(true);
   }
   expect(shapes.size).toBeGreaterThanOrEqual(5);
   s.enemies = [];
@@ -94,6 +91,6 @@ it('fits even 125 close-up figures per role in the existing batches with no trun
     }
   }
   expect(full).toEqual(new Set());
-  expect(batches).toHaveLength(11);
+  expect(batches).toHaveLength(7);
   for (const [i, m] of batches.entries()) expect(m.instanceMatrix).toBe(buffers[i]);
 });

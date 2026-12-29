@@ -89,14 +89,23 @@ export function threatOverlay(c: CanvasRenderingContext2D) {
       const focus = i >= first - 2 && eta < Infinity;
       const height = rush ? 0 : 1.04;
       const a = v.project(source, height);
-      const length = lanes[i].length * v.scale;
-      const distance = Math.hypot(hero.x - a.x, (hero.y - a.y) / v.squash);
+      // A straight lane stays straight with depth, so measure it on screen there.
+      const end = v.lens && {
+        x: source.x + Math.cos(angle) * lanes[i].length,
+        y: source.y + Math.sin(angle) * lanes[i].length,
+      };
+      const b = end && v.project(end, height);
+      const length = b ? Math.hypot(b.x - a.x, b.y - a.y) : lanes[i].length * v.scale;
+      const distance = Math.hypot(hero.x - a.x, (hero.y - a.y) / (b ? 1 : v.squash));
       const tail = !boss && !rush && eta < Infinity && distance < length;
       const color = source.shoulder ? '#ffdc92' : rush ? '#ffad75' : '#ff7358';
       c.save();
       c.translate(a.x, a.y);
-      c.scale(1, v.squash);
-      c.rotate(angle);
+      if (b) c.rotate(Math.atan2(b.y - a.y, b.x - a.x));
+      else {
+        c.scale(1, v.squash);
+        c.rotate(angle);
+      }
       // The bright part of a bolt ends at the operator. Leave the
       // continuation faint in case a dodge lets the bolt travel further.
       if (tail) {
@@ -113,8 +122,34 @@ export function threatOverlay(c: CanvasRenderingContext2D) {
       if (rush) {
         // Ground-space capsule preserves the exact dodge width in perspective.
         c.strokeStyle = source.shoulder ? '#ffa32b35' : focus ? '#ff55272b' : '#ff552715';
-        c.lineWidth = 2 * radius * v.scale;
-        c.stroke();
+        if (end) {
+          // The same lane on the ground: wider near the camera, narrower far away.
+          c.restore();
+          c.save();
+          const px = -Math.sin(angle) * radius,
+            py = Math.cos(angle) * radius;
+          c.beginPath();
+          for (const [q, side] of [
+            [source, 1],
+            [end, 1],
+            [end, -1],
+            [source, -1],
+          ] as const) {
+            const edge = v.project({ x: q.x + px * side, y: q.y + py * side });
+            c.lineTo(edge.x, edge.y);
+          }
+          c.closePath();
+          c.fillStyle = source.shoulder ? '#ffa32b35' : focus ? '#ff55272b' : '#ff552715';
+          c.fill();
+          c.translate(a.x, a.y);
+          c.rotate(Math.atan2(b!.y - a.y, b!.x - a.x));
+          c.beginPath();
+          c.moveTo(0, 0);
+          c.lineTo(tail ? distance : length, 0);
+        } else {
+          c.lineWidth = 2 * radius * v.scale;
+          c.stroke();
+        }
       }
       c.globalAlpha = focus ? 0.86 : eta < Infinity ? 0.5 : 0.32;
       c.strokeStyle = '#300b15';

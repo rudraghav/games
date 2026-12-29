@@ -304,7 +304,7 @@ function hit(s: SimState, b: Bullet, e: Mob) {
   const struck =
     blocked || absorbed
       ? cue(s, 'hit', b, undefined, blocked ? elites.guard.color : e.plate ? '#abd8ee' : '#ffc453')
-      : cue(s, 'hit', b, undefined, ice ? '#b8f2ff' : fit > 1.2 ? roles[e.kind].edge : b.color, e);
+      : cue(s, 'hit', b, undefined, ice ? '#b8f2ff' : fit > 1.2 ? roles[e.kind].color : b.color, e);
   if (bonus) struck.text = 'Counter +' + bonus + ' damage';
   struck.family = b.family;
   struck.angle = e.impactAngle;

@@ -1,6 +1,6 @@
 // Imported relative to the requested source tree by render-check.mjs.
 // Timings cover JavaScript and draw submission only. No audio or DOM HUD.
-import { createArena, step } from '../../apps/web/src/games/last-local/simulation';
+import * as rules from '../../apps/web/src/games/last-local/simulation';
 import { startWave } from '../../apps/web/src/games/last-local/sim-horde';
 import { arcadeMaps } from '../../apps/web/src/games/last-local/maps';
 import { guns } from '../../apps/web/src/games/last-local/weapons';
@@ -54,10 +54,26 @@ if (q.has('count') || verify) {
     measure(CanvasRenderingContext2D.prototype, name, () => paints++);
   measure(CanvasRenderingContext2D.prototype, 'createRadialGradient', () => gradients++);
 }
-const s = createArena(map, gun, 224, true, true);
-s.wave = 14;
+// `style=street` or `style=score` plays those runs, `pace=swarm` a Swarm. An older copy ignores both.
+const s = rules.createState(
+  map,
+  gun,
+  224,
+  true,
+  q.get('pace') !== 'swarm',
+  (q.get('style') ?? undefined) as rules.RunStyle | undefined,
+);
+const styled = !!(s.streets || s.score);
+if (!styled) {
+  s.enemies.length = 0;
+  s.time = s.kills = 0;
+  s.wave = Number(q.get('wave') ?? 15) - 1;
+} else if (s.score) s.time = Number(q.get('from') ?? 0);
+else s.wave = Number(q.get('wave') ?? 1) - 1;
+// Hold one heading, in degrees, to photograph the street camera looking a set way.
+const held = q.has('aim') ? (Number(q.get('aim')) * Math.PI) / 180 : undefined;
 s.player.hp = s.player.maxHp = 10000;
-startWave(s);
+if (!s.score) startWave(s);
 const setup = performance.now();
 world.setup(map, look);
 const cost = performance.now() - setup;
@@ -74,15 +90,35 @@ const start = Number(q.get('tick') ?? 150),
   elapsed: number[] = [],
   stats: number[][] = [];
 let t0 = 0;
+// `play`: face the nearest enemy and give ground, like a person would.
+function played() {
+  const p = s.player;
+  let near = Infinity,
+    x = Math.cos(i / 200),
+    y = Math.sin(i / 200),
+    away = { x: 0, y: 0 };
+  for (const e of s.enemies) {
+    const d = Math.hypot(e.x - p.x, e.y - p.y);
+    if (d < 7) {
+      away.x += (p.x - e.x) / (d * d);
+      away.y += (p.y - e.y) / (d * d);
+    }
+    if (d < near) [near, x, y] = [d, (e.x - p.x) / d, (e.y - p.y) / d];
+  }
+  const size = Math.hypot(away.x, away.y);
+  if (size > 1) away = { x: away.x / size, y: away.y / size };
+  return { ax: x, ay: y, mx: away.x - away.y * 0.6, my: away.y + away.x * 0.6 };
+}
 function run() {
   const a = i / 60;
-  step(
+  rules.step(
     s,
     {
       mx: Math.cos(a * 0.8),
       my: Math.sin(a * 0.8),
-      ax: Math.cos(a * 2),
-      ay: Math.sin(a * 2),
+      ax: Math.cos(held ?? a * 2),
+      ay: Math.sin(held ?? a * 2),
+      ...(q.has('play') ? played() : {}),
       fire: true,
       assist: true,
       dash: i % 180 === 90,
@@ -100,7 +136,15 @@ function run() {
 }
 function position() {
   const vis = pose(s, 0.008, false);
-  v.follow(vis.player, innerWidth, innerHeight, !!map.overhead, map.id === 'field');
+  const glance = { angle: s.player.angle, time: s.time, still: false };
+  v.follow(
+    vis.player,
+    innerWidth,
+    innerHeight,
+    !!map.overhead,
+    map.id === 'field',
+    map.street && !flat ? glance : undefined,
+  );
   return vis;
 }
 function frame(t: number) {

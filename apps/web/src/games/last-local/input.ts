@@ -5,6 +5,14 @@ export type Thumb = Point & { id: number; dx: number; dy: number };
 export type Action = 'interact' | 'swap' | 'reload' | 'dash' | 'special' | 'cycle';
 const length = (x: number, y: number) => Math.hypot(x, y) || 1;
 
+/** What the controls need from a camera with depth. */
+export interface Lens {
+  /** From the player to the ground under a screen point. */
+  toward(at: Point): Point;
+  /** A direction on the screen as one on the ground. */
+  turn(x: number, y: number): Point;
+}
+
 export function controls(
   surface: HTMLElement,
   pause: () => void,
@@ -249,7 +257,8 @@ export function controls(
     faceForward: () => {
       dir = { x: 1, y: 0 };
     },
-    sample(origin: Point, squash: number): Input {
+    /** `lens` is the street camera, which can lean. Without it, up on screen is always north. */
+    sample(origin: Point, squash: number, lens?: Lens): Input {
       let mx = Number(keys.has('KeyD')) - Number(keys.has('KeyA')),
         my = Number(keys.has('KeyS')) - Number(keys.has('KeyW'));
       if (left) {
@@ -258,8 +267,9 @@ export function controls(
         mx = left.dx * m;
         my = left.dy * m;
       }
-      const dashAngle =
-        dashDirection && !mx && !my ? Math.atan2(dashDirection.y, dashDirection.x) : undefined;
+      const north = !lens || dashDirection === undefined;
+      const flicked = north ? dashDirection : lens.turn(dashDirection!.x, dashDirection!.y);
+      const dashAngle = flicked && !mx && !my ? Math.atan2(flicked.y, flicked.x) : undefined;
       dashDirection = undefined;
       const d = Math.max(1, length(mx, my));
       // A quick click can finish and move away between frames. Held fire tracks live motion.
@@ -268,7 +278,14 @@ export function controls(
       const x = flick?.x ?? right?.dx ?? arrow?.x ?? (target ? target.x - origin.x : 0);
       const y = (flick?.y ?? right?.dy ?? arrow?.y ?? (target ? target.y - origin.y : 0)) / squash;
       const r = length(x, y);
-      if (r > 3) dir = { x: x / r, y: y / r };
+      if (r > 3) {
+        const mouse = !flick && !right && !arrow && target;
+        // The mouse points at a spot on the ground. A stick or a key points along the screen.
+        const way = !lens ? { x, y } : mouse ? lens.toward(mouse) : lens.turn(x, y);
+        const far = length(way.x, way.y);
+        if (far > 0) dir = { x: way.x / far, y: way.y / far };
+      }
+      if (lens) ({ x: mx, y: my } = lens.turn(mx, my));
       const pressed = pendingSpace || !!clickTarget || !!flick;
       const input = {
         mx: mx / d,

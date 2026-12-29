@@ -244,6 +244,11 @@ export class Kit {
       .setPosition(x, y, z);
   }
 
+  /** Stretch the placed model along its own width, to fill a gap exactly. */
+  widen(ratio: number) {
+    this.local.multiply(this.transform.makeScale(ratio, 1, 1));
+  }
+
   private paintMesh(g: BufferGeometry, paint: Paint, lit: boolean) {
     const { xyz, normal, tint, index } = lit ? this.glow : this.solid;
     const offset = xyz.length / 3;

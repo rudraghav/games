@@ -6,8 +6,7 @@ import { falls, type splatter } from './splatter';
 import { recoil, footwork } from './combat-motion';
 import { bossFor, bossPhase } from './bosses';
 import { held, type SimState, type Mob } from './sim-model';
-import { outliner } from './threat-roles';
-import type { Point, Enemy, EnemyKind } from './types';
+import type { Point, Enemy } from './types';
 import { tilt, type View } from './world';
 
 type Canvas = CanvasRenderingContext2D;
@@ -102,10 +101,9 @@ function sheet(columns: number) {
   const b = brushes(c);
   c.lineCap = c.lineJoin = 'round';
   const slots = new Map<string | number, number>();
-  const edges = outliner(cell);
   const owners: (string | number)[] = [];
   let next = 0;
-  function get(key: string | number, paint: () => void, role?: EnemyKind) {
+  function get(key: string | number, paint: () => void) {
     const found = slots.get(key);
     if (found !== undefined) return found;
     const slot = next;
@@ -123,8 +121,6 @@ function sheet(columns: number) {
     c.translate(24, 37);
     paint();
     c.restore();
-    if (role)
-      edges.paint(c, (slot % columns) * cell, Math.floor(slot / columns) * cell, role, density);
     return slot;
   }
   function stamps(palette: Palette): Stamp {
@@ -158,7 +154,6 @@ function sheet(columns: number) {
     draw,
     dispose() {
       page.width = page.height = 0;
-      edges.dispose();
       slots.clear();
       owners.length = next = 0;
     },
@@ -254,7 +249,7 @@ function infected(
   }
 }
 
-const scale = { walker: 0.98, runner: 0.96, spitter: 1.08, charger: 1.18, brute: 1.42, boss: 1.72 };
+const scale = { walker: 1, runner: 0.94, spitter: 1.04, charger: 1.13, brute: 1.36, boss: 1.67 };
 type Visible = { e: Mob; p: Point };
 const costumesByRole = { runner: 5, spitter: 6, brute: 7, charger: 8, boss: 9 };
 const eliteCostumes = { mortar: 11, guard: 12, caller: 13 };
@@ -304,59 +299,53 @@ export function arcadeActors(stains?: ReturnType<typeof splatter>, compact = fal
     const key = (((outfit * 8 + bearing) * 5 + 2 + frame * 2) * 3 + attack) * 4 + wash;
     const idx =
       bank.peek(key) ??
-      bank.get(
-        key,
-        () => {
-          const [shirt, trim, hat] = wardrobe[s.map.id] ?? wardrobe.wedding;
-          const palette = { ...sick, ...costumes[e.kind] };
-          let accessory: Piece | undefined;
-          if (e.kind === 'walker' && !e.elite) {
-            if (skin === 0) accessory = hat;
-            palette.a = skin === 1 ? '#545577' : shirt;
-            palette.b = skin === 1 ? '#8e9ca9' : trim;
-            if (skin === 2) {
-              palette.s = '#9cada4';
-              palette.p = '#d4d6bc';
-            } else if (skin === 3) {
-              accessory = 'shag';
-              palette.a = '#307574';
-              palette.m = '#526773';
-              palette.s = '#9bbabb';
-              palette.p = '#d2dcdc';
-            } else if (skin === 4) {
-              accessory = 'wraps';
-              palette.a = '#774756';
-              palette.m = '#746558';
-              palette.s = '#a9977c';
-              palette.p = '#cbb896';
-              palette.W = '#ebd6aa';
-            }
+      bank.get(key, () => {
+        const [shirt, trim, hat] = wardrobe[s.map.id] ?? wardrobe.wedding;
+        const palette = { ...sick, ...costumes[e.kind] };
+        let accessory: Piece | undefined;
+        if (e.kind === 'walker' && !e.elite) {
+          if (skin === 0) accessory = hat;
+          palette.a = skin === 1 ? '#545577' : shirt;
+          palette.b = skin === 1 ? '#8e9ca9' : trim;
+          if (skin === 2) {
+            palette.s = '#9cada4';
+            palette.p = '#d4d6bc';
+          } else if (skin === 3) {
+            accessory = 'shag';
+            palette.a = '#307574';
+            palette.m = '#526773';
+            palette.s = '#9bbabb';
+            palette.p = '#d2dcdc';
+          } else if (skin === 4) {
+            accessory = 'wraps';
+            palette.a = '#774756';
+            palette.m = '#746558';
+            palette.s = '#a9977c';
+            palette.p = '#cbb896';
+            palette.W = '#ebd6aa';
           }
-          if (e.elite) {
-            const [cloth, trim] =
-              e.elite === 'guard'
-                ? ['#416c9d', '#88cbea']
-                : e.elite === 'caller'
-                  ? ['#cc7b29', '#ffe09b']
-                  : ['#b64334', '#ff9973'];
-            palette.a = cloth;
-            palette.b = trim;
-            accessory = 'helmet';
-          }
-          if (e.kind === 'boss') {
-            palette.a = phase ? '#df3749' : boss.color;
-            palette.b = phase ? '#ffbe69' : '#faedc7';
-            palette.i = phase ? '#fff3a4' : boss.color;
-          }
-          if (flip) bank.c.scale(-1, 1);
-          infected(bank.stamps(palette), e, boss, accessory, turn, frame);
-          if (effect)
-            bank.wash(
-              effect === 'hit' ? '#ffe6d6a8' : effect === 'ice' ? '#6feaff99' : '#fa69275e',
-            );
-        },
-        e.kind,
-      );
+        }
+        if (e.elite) {
+          const [cloth, trim] =
+            e.elite === 'guard'
+              ? ['#416c9d', '#88cbea']
+              : e.elite === 'caller'
+                ? ['#cc7b29', '#ffe09b']
+                : ['#b64334', '#ff9973'];
+          palette.a = cloth;
+          palette.b = trim;
+          accessory = 'helmet';
+        }
+        if (e.kind === 'boss') {
+          palette.a = phase ? '#df3749' : boss.color;
+          palette.b = phase ? '#ffbe69' : '#faedc7';
+          palette.i = phase ? '#fff3a4' : boss.color;
+        }
+        if (flip) bank.c.scale(-1, 1);
+        infected(bank.stamps(palette), e, boss, accessory, turn, frame);
+        if (effect)
+          bank.wash(effect === 'hit' ? '#ffe6d6a8' : effect === 'ice' ? '#6feaff99' : '#fa69275e');
+      });
     const unit = u * scale[e.kind];
     const stagger = e.hp > 0 && e.hp < e.maxHp * 0.4 ? Math.max(0, gait) : 0;
     const shift = Math.cos(walk.phase) * walk.effort * gaits[e.kind].roll * 6;

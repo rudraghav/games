@@ -61,22 +61,26 @@ export function drawElite(c: Canvas, v: View, e: Mob) {
   if (e.elite && e.windup > 0) {
     const { color, windup } = elites[e.elite];
     const progress = 1 - e.windup / windup;
-    const { x, y } = e.mark ? v.project(e.mark) : p;
+    // Lay the ring on the ground, then stroke it at an even width.
+    const lie = (r: number, from = 0, to = tau) => {
+      c.save();
+      v.flat(c, e.mark ?? e);
+      c.beginPath();
+      c.arc(0, 0, r, from, to);
+      c.restore();
+    };
     if (e.elite === 'guard') {
       const start = e.angle - Math.PI / 2;
       const r = 0.86 * v.scale;
-      c.beginPath();
-      c.ellipse(x, y, r, r * v.squash, 0, start, start + Math.PI);
+      lie(r, start, start + Math.PI);
       outline(c, color, 4);
     } else {
       const r = v.scale * (e.mark ? mortarRadius : rallyRadius);
-      c.beginPath();
-      c.ellipse(x, y, r, r * v.squash, 0, 0, tau);
+      lie(r);
       if (!e.mark) c.setLineDash([5, 12]);
       outline(c, color, e.mark ? 2.5 : 1);
       c.setLineDash([]);
-      c.beginPath();
-      c.ellipse(x, y, r * progress, r * v.squash * progress, 0, 0, tau);
+      lie(r * progress);
       c.fillStyle = color + (e.mark ? '42' : '13');
       c.fill();
       c.strokeStyle = color;
@@ -84,7 +88,7 @@ export function drawElite(c: Canvas, v: View, e: Mob) {
       c.stroke();
     }
   }
-  c.translate(p.x, p.y - 1.09 * v.scale - 13);
+  c.translate(p.x, p.y - 1.09 * v.scale * v.near(e) - 13);
   if (e.champion) {
     // No extra label over the aiming lane. The gold rim doubles as
     // the champion's health gauge even in a crowd of matching elites.

@@ -1,6 +1,7 @@
 import { maps, arcadeMaps } from './maps';
 import { bossFor } from './bosses';
 import { createArena } from './simulation';
+import { streets } from './street-push';
 import { choose, decision, type Choice } from './survival';
 import { added } from './upgrades';
 import type { SimState } from './sim-model';
@@ -35,7 +36,9 @@ export function resolveChoice(s: SimState, choice: Choice) {
   const slot = s.forging ?? s.player.primary;
   if (!slot || !next || !choose(s, choice)) return false;
   const arrived = createArena(next, slot.gun, s.seed, s.swarm, s.siege);
-  arrived.tour = { origin: trip.origin, stage: trip.stage + 1, elapsed: trip.elapsed + s.time };
+  arrived.tour = { ...trip, stage: trip.stage + 1, elapsed: trip.elapsed + s.time };
+  // Set either way. The state below is merged, so an old set of gates would survive the trip.
+  arrived.streets = trip.modern && next.street ? streets() : undefined;
   arrived.wave = s.wave;
   arrived.intermission = 3.5;
   arrived.special.spent = arrived.kills = s.kills;
