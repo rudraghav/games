@@ -534,7 +534,7 @@ export function soundBank(initialArcade = false) {
         return;
       }
     }
-    if (ctx.state === 'suspended' && !resuming) {
+    if ((ctx.state === 'suspended' || ctx.state === 'interrupted') && !resuming) {
       const target = ctx;
       resuming = target
         .resume()

@@ -247,3 +247,141 @@ test('Arcade uses its own renderer, supports three horde sizes and returns to Mo
   await expect(field).toHaveAttribute('data-renderer', /^(?:webgl|canvas)$/);
   expect(errors).toEqual([]);
 });
+
+// A responsive menu or '9 left' cannot establish that a single frame ran.
+// Wait on a simulation-owned cooldown, then check the actual match clock.
+async function completeDodge(page: Page, touch: boolean) {
+  const dodge = page.locator('.ll-field [data-action="dash"]');
+  await choose(dodge, touch);
+  await expect(dodge).toHaveAttribute('aria-disabled', 'true');
+  await expect(dodge).toHaveAttribute('aria-disabled', 'false');
+}
+
+async function elapsedSeconds(page: Page) {
+  const value = await page
+    .locator('.ll-stats div')
+    .filter({ hasText: 'Time' })
+    .locator('b')
+    .innerText();
+  const [minutes, seconds] = value.split(':').map(Number);
+  return minutes * 60 + seconds;
+}
+
+for (const edition of ['modern', 'arcade']) {
+  test(
+    'match time advances before and after page restoration in ' + edition,
+    async ({ page }, info) => {
+      const touch = Boolean(info.project.use.hasTouch);
+      await page.goto('/games/last-local');
+      if (edition === 'arcade') {
+        await choose(page.locator('[data-mode="arcade"]'), touch);
+        await choose(page.getByRole('button', { name: 'All maps', exact: true }), touch);
+        await choose(page.locator('.ll-grid [data-map]').filter({ hasText: 'Open Field' }), touch);
+        // Use Classic here to isolate clock behaviour from swarm difficulty.
+        const pace = page.locator('[data-action="pace"]');
+        await choose(pace, touch);
+        await choose(pace, touch);
+      }
+      await choose(page.getByRole('button', { name: 'Play solo' }), touch);
+      const field = page.locator('.ll-field');
+      await expect(field).toHaveAttribute('data-pace', 'classic');
+      await expect(field).toHaveAttribute('data-map', edition === 'arcade' ? 'field' : 'wedding');
+      await completeDodge(page, touch);
+      await page.evaluate(() =>
+        window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })),
+      );
+      const resume = page.getByRole('button', { name: 'Resume', exact: true });
+      await expect(resume).toBeVisible();
+      const before = await elapsedSeconds(page);
+      expect(before).toBeGreaterThan(0);
+      await page.evaluate(() =>
+        window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })),
+      );
+      await expect(resume).toBeVisible();
+      expect(await elapsedSeconds(page)).toBe(before);
+      await choose(resume, touch);
+      await completeDodge(page, touch);
+      await choose(page.getByRole('button', { name: 'Pause', exact: true }), touch);
+      expect(await elapsedSeconds(page)).toBeGreaterThan(before);
+    },
+  );
+}
+
+test('hidden first launch pauses and requires an explicit visible resume', async ({
+  page,
+}, info) => {
+  const touch = Boolean(info.project.use.hasTouch);
+  await page.goto('/games/last-local');
+  const start = page.getByRole('button', { name: 'Play solo' });
+  await expect(start).toBeVisible();
+  // Only the visibility flag is simulated. Do not replace the frame clock.
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+  });
+  await choose(start, touch);
+  const resume = page.getByRole('button', { name: 'Resume', exact: true });
+  await expect(page.getByText(/paused in the background/)).toBeVisible();
+  await choose(resume, touch);
+  await expect(resume).toBeVisible();
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, 'hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  expect(await elapsedSeconds(page)).toBe(0);
+  await choose(resume, touch);
+  await completeDodge(page, touch);
+});
+
+test('bot practice pauses on visible window blur', async ({ page }, info) => {
+  const touch = Boolean(info.project.use.hasTouch);
+  await page.goto('/games/last-local');
+  await choose(page.locator('[data-mode="arcade"]'), touch);
+  await choose(page.getByRole('button', { name: 'All maps', exact: true }), touch);
+  await choose(page.locator('.ll-grid [data-map]').filter({ hasText: 'Open Field' }), touch);
+  await choose(page.locator('[data-action="duo"]:visible'), touch);
+  await choose(page.getByRole('button', { name: 'Play with bot' }), touch);
+  await expect(page.locator('.ll-field')).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
+  await expect(page.getByText(/Both players paused/)).toBeVisible();
+});
+
+test('WebGL loss while playing and paused preserves the match through Retry 3D', async ({
+  page,
+}, info) => {
+  const touch = Boolean(info.project.use.hasTouch);
+  await page.goto('/games/last-local');
+  await choose(page.getByRole('button', { name: 'Play solo' }), touch);
+  const field = page.locator('.ll-field');
+  await expect(field).toBeVisible();
+  const surface = field.locator('.ll-ground');
+  const supported = await surface.evaluate(
+    (canvas) =>
+      !!(canvas as HTMLCanvasElement).getContext('webgl2')?.getExtension('WEBGL_lose_context'),
+  );
+  test.skip(!supported, 'Requires a real WebGL 2 context and WEBGL_lose_context');
+  await expect(field).toHaveAttribute('data-renderer', 'webgl');
+  await page.keyboard.press('Space');
+  await expect(field.locator('[data-ammo]')).not.toHaveText('30 / 150');
+  const snapshot = () =>
+    field.locator('[data-ammo], [data-title], [data-hp], [data-wave]').allTextContents();
+  for (const paused of [false, true]) {
+    const prior = await snapshot();
+    const before = paused ? await elapsedSeconds(page) : undefined;
+    await surface.evaluate((canvas) =>
+      (canvas as HTMLCanvasElement)
+        .getContext('webgl2')!
+        .getExtension('WEBGL_lose_context')!
+        .loseContext(),
+    );
+    await expect(field).toHaveAttribute('data-renderer', 'canvas');
+    const frozen = await elapsedSeconds(page);
+    if (paused) expect(frozen).toBe(before);
+    await choose(page.getByRole('button', { name: 'Retry 3D' }), touch);
+    await expect(field).toHaveAttribute('data-renderer', 'webgl');
+    expect(await snapshot()).toEqual(prior);
+    expect(await elapsedSeconds(page)).toBe(frozen);
+  }
+  await choose(page.getByRole('button', { name: 'Resume', exact: true }), touch);
+  await completeDodge(page, touch);
+});

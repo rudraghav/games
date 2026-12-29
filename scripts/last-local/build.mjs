@@ -30,6 +30,11 @@ const modules = existsSync('apps/web/node_modules/three/LICENSE')
 const licenses = ['three', 'lucide-react'].map((pkg) => read(modules + pkg + '/LICENSE')).join('\n');
 const edition = process.argv[3] ?? 'modern';
 if (!['modern', 'arcade', 'siege'].includes(edition)) throw new Error('Choose modern, arcade or siege');
+// Optional diagnostics stay out of production, ordinary exports and LAN builds.
+const diagnostic =
+  process.argv[4] === '--check-clock'
+    ? readFileSync(new URL('./clock-check.js', import.meta.url), 'utf8')
+    : '';
 const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -40,7 +45,7 @@ const html = `<!doctype html>
 </head><body><main id="stage" data-edition="${edition}">Loading Last Local…</main>
 <script>/* ${licenses.replaceAll('*/', '* /')} */
 ${output.text.replace(/<\/script/gi, '<\\/script')}</script>
-</body></html>`;
+${diagnostic ? '<script>' + diagnostic + '</script>' : ''}</body></html>`;
 const path = resolve(
   process.argv[2] ??
     (edition === 'siege'

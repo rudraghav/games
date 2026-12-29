@@ -1,5 +1,28 @@
 # Last Local practice module
 
+## Start, interrupt and recover
+
+The shooter owns one frame request per playfield. [play-clock.ts](play-clock.ts)
+checks visibility at start and before stepping, stops on page hide, and keeps
+restored pages paused. A resume has a fresh timestamp. Never advance combat
+with a background interval. Only an actual LAN human pair can trade keyboard
+focus while both windows are visible. Local bot practice pauses like solo.
+
+For Safari diagnostics, run from the repository root on a local test origin.
+
+```sh
+mkdir -p .vercel/last-local-clock
+node scripts/last-local/build.mjs .vercel/last-local-clock/modern.html modern --check-clock
+node scripts/last-local/build.mjs .vercel/last-local-clock/arcade.html arcade --check-clock
+python3 -m http.server 8927 --bind 127.0.0.1 --directory .vercel/last-local-clock
+```
+
+Open the desired file via localhost on that port. The strip counts independent
+browser frames and timer callbacks, plus the renderer, last pause time and ammo.
+It runs only in diagnostic exports. Close the server and remove those two
+generated pages after testing. Use the [test record](../../../../../docs/evidence/lastlocal-safari-2026-12-29/README.md)
+to distinguish rendering availability from game logic.
+
 V29. The fixed 256 × 256 surface atlas in `scenery-surfaces.ts` supplies the
 lit geometry and fallback bake. Keep its face routes and gutters in sync.
 The actor rig still shares seven batches. `fx-threat.ts` prioritizes paths

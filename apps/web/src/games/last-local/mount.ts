@@ -389,6 +389,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         game.objectives(),
         paused.map === grass && !paused.partner ? recordsOnGrass.label(paused, personalBest) : '',
         game.graphics(),
+        game.interruption(),
       );
     if (which === 'pause' && challenge) {
       const exit = overlay.querySelector('button[data-action=leave]');

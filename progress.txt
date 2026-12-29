@@ -1,3 +1,13 @@
+## 29 December 2026 · Last Local browser lifecycle and gameplay checks
+
+Start at 9dc43de in last-local-safari30. Distinguish an obscured Safari page from a game-loop defect. A visible match should advance, a hidden start should pause safely, and resuming should not replay inputs or duplicate frames. Exercise both renderers and preserve shared controls. No edits to lounge, database, deployment or shared UI. Use .vercel/llship/qa/safari30 for disposable test files and docs/evidence/lastlocal-safari-2026-12-29 for retained results.
+
+Local branch only. Fixed hidden entry and visible launch without animation frames. Added explicit recovery, cached-page suspension, bot practice focus handling and audio interruption recovery. Added an opt-in local clock strip and browser regression coverage. The isolated Chrome checks recovered in both injected startup failures. Indian Wedding Light and Arcade Open Field both advanced after resume. The prior Safari build showed 0:00. Its automation connection stopped responding before a post-fix run. Preserved the other Safari window. Chrome and the in-app browser had no WebGL 2. Native GPU recovery, physical phones and the complete browser suite remain open.
+
+Final frontend and tooling verification passed in verify-c7689ccaaf484a268aa1beed9b10317f. 2,182 frontend tests, 58 tooling tests, 54 pages and transfer budgets passed. Browser TypeScript and 16-case discovery passed. Ran 34 map simulations, three World Tours, loopback clients and the busy-tick benchmark. See docs/evidence/lastlocal-safari-2026-12-29/README.md. Wrote docs/handoff/CLAUDE_LOUNGE_BRIEF.md for the owner to hand to Claude. No contact, merge, push, deployment or migration.
+
+Stopped the three temporary loopback listeners. After checks on ownership, file identity, active handles, links and retained evidence, removed the temporary exports, probe scripts, test outputs, disposable production build and backend environment symlink. Removed 278,638,592 allocated bytes. Preserved the Python environment, existing user work, dependency caches and verification reports.
+
 ## 29 December 2026 · V29.1 production refresh and Games handover
 
 Goal from ef4b2aa. Publish all current Games application work, check the public domain, then make the product, lounge, shooter, UI, UX, technical decisions, tools, sources and unfinished tests easy to hand to a new collaborator. Preserve concurrent checkouts. Acceptance requires a matching deployment, separate live and local results, a navigable documentation index and no application changes in the documentation follow-up.

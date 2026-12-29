@@ -11,6 +11,7 @@ import {
 } from './duo-wire';
 
 export type DuoSession = {
+  readonly humanPeer?: boolean;
   sample(s: SimState, input: Input, dt: number): void;
   pause(value: boolean): void;
   visualLead?(): number;
@@ -176,6 +177,7 @@ export function connectDuo(opts: Options): DuoSession {
   };
   return {
     close,
+    humanPeer: mode !== 'bot',
     visualLead: () => (paused || peerPaused ? 0 : (view?.visualLead() ?? 0)),
     pause(value) {
       if (closed || value === paused) return;

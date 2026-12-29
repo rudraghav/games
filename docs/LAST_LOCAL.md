@@ -1,5 +1,14 @@
 # Last Local
 
+## Browser interruption follow-up · 29 December 2026
+
+[Checks and remaining hardware work](evidence/lastlocal-safari-2026-12-29/README.md).
+Solo, lounge challenges and bot practice should pause on a hidden start.
+If a visible run gets no first frame within two seconds, the pause panel
+explains how to retry. Returning to a page keeps the player in control of
+when to resume. Do not advance combat while hidden. The local build checks
+below are separate from the V29.1 production record.
+
 [Shooter handover](handoff/LAST_LOCAL.md) · [Controls, tests and open issues](handoff/VERIFICATION.md) · [Research and art sources](handoff/REFERENCES.md)
 
 ## V29 · Combat readability and materials

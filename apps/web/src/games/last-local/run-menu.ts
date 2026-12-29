@@ -1,4 +1,5 @@
 import { unavailable, type Graphics } from './graphics';
+import type { Interruption } from './play-clock';
 import { eliteFor } from './elites';
 import { formation } from './siege';
 import { itinerary, tourStops } from './tour';
@@ -82,6 +83,7 @@ export function runMenu(
   objectives = '',
   record = '',
   graphics: '' | Graphics = '',
+  interruption?: Interruption,
 ) {
   const a = s.map,
     d = decision(s);
@@ -161,6 +163,12 @@ export function runMenu(
         : 'Forge ' +
           (slot?.gun.evo ?? 'your gun') +
           ' for 200 scrap. Survive six seconds and collect it.';
+  const reason =
+    interruption === 'background'
+      ? 'Game paused in the background. Return to this tab to resume.'
+      : interruption === 'no-frames'
+        ? 'Animation did not start. Bring this window forward and try Resume.'
+        : '';
   const retry =
     graphics === unavailable
       ? '<button type="button" data-action="retry-3d">Retry 3D</button>'
@@ -168,6 +176,7 @@ export function runMenu(
   return `<div class="ll-panel ll-paused">
    <div class="ll-pause-meta">${location}
      ${graphics ? '<span class="ll-graphics" role="status">' + graphics + '</span>' : ''}${retry}
+     ${reason ? '<span class="ll-graphics" role="status">' + reason + '</span>' : ''}
    </div>
    <h2 id="ll-heading">Paused</h2>
    ${report(s)}
