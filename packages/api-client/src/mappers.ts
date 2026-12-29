@@ -41,6 +41,8 @@ const roomGate = z.object({
   owner_id: z.string().uuid(),
   members: z.array(memberGate),
   party_zone: partyZone.nullish(),
+  // Spaces joined to the main one by a door. An older server has none.
+  party_doors: z.array(partyZone).max(2).nullish(),
   party_access: z.enum(['link', 'named', 'approval']).nullish(),
   party_limit: z.number().int().min(2).max(30).nullish(),
   party_hangout: z.boolean().optional(),
@@ -125,6 +127,7 @@ export function mapRoom(wire: Wire['RoomView']) {
   if (
     (!gate.party_zone &&
       (gate.party_hangout ||
+        gate.party_doors?.length ||
         gate.party_requests?.length ||
         gate.party_access ||
         gate.party_limit)) ||
@@ -162,6 +165,7 @@ export function mapRoom(wire: Wire['RoomView']) {
     ...(gate.party_zone
       ? {
           partyZone: gate.party_zone,
+          partyDoors: gate.party_doors ?? [],
           partyLocked: gate.party_locked === true,
           partyAccess: gate.party_access ?? 'link',
           partyLimit: gate.party_limit ?? 30,

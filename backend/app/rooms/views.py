@@ -185,6 +185,7 @@ def room_view(repo: Repository, room: Room, user_id: str, cipher: Fernet) -> Roo
         parent_party_id=room.parent_party_id,
         party_slot=room.party_slot,
         party_zone=room.party_zone if still_here else None,
+        party_doors=room.party_doors if still_here and room.party_zone else [],
         party_locked=room.party_locked if still_here else False,
         listed=is_listed(room.game_id, room.listed_at, room.lounge_spot),
         watching_off=not room.watchable,

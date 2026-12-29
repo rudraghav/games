@@ -96,7 +96,7 @@ function Nearby({
       <p className="muted">
         {circleNames
           ? 'You’re the only person in circle voice. You can talk once a friend joins voice.'
-          : 'Nobody in earshot yet. Walk closer to a friend who’s joined voice.'}
+          : 'Nobody in earshot yet. Walk closer to a friend who’s joined voice. Walls keep talk in.'}
       </p>
     );
   return (

@@ -1088,7 +1088,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
       return { id: person.id, name: person.name, at: peer?.track.latest ?? null, spot: anchor?.spot ?? null };
     });
     const byId = new Map(visible.map((person) => [person.id, person]));
-    return whosHere(entries, { at: world.position, spot: state.seatedSpot ?? null }).map((row) => {
+    return whosHere(entries, { at: world.position, spot: state.seatedSpot ?? null, zone: world.zone.id }).map((row) => {
       const person = byId.get(row.id)!;
       return { id: row.id, name: row.name, avatar: person.avatar, frame: person.frame, photo: person.photo, place: placeOf(row.id), group: row.group, inEarshot: row.inEarshot };
     });

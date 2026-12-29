@@ -46,6 +46,9 @@ class CircleFloor:
         return Fernet(base64.urlsafe_b64encode(hmac.digest(self._secret, purpose, "sha256")))
 
     def _compatible(self, members: list[str]) -> bool:
+        # A circle is a conversation in one room. Nobody listens in through a door.
+        if len({self.entries[uid].annex for uid in members}) > 1:
+            return False
         return all(
             (a, b) not in self.blocked and (b, a) not in self.blocked
             for a, b in combinations(members, 2)
@@ -172,6 +175,16 @@ class CircleFloor:
             self.entries[members[0]].circle_state = {"members": members, "offer": None, "notes": []}
         return affected
 
+    def depart(self, user_id: str) -> set[str]:
+        """Walking through a door is leaving the circle. A host leaving closes it."""
+        changed = self.repair()
+        state = self._group(user_id)
+        if not state:
+            return changed
+        members = state["members"]
+        remaining = [] if members[0] == user_id else [uid for uid in members if uid != user_id]
+        return changed | self._rotate(members, remaining)
+
     def change(self, user_id: str, data: PartyCircleAction) -> set[str]:
         actor = self.entries.get(user_id)
         if not actor:
@@ -217,8 +230,7 @@ class CircleFloor:
         members = state["members"]
         host_id = members[0]
         if data.action == "leave":
-            remaining = [] if user_id == host_id else [uid for uid in members if uid != user_id]
-            return revoked | self._rotate(members, remaining)
+            return revoked | self.depart(user_id)
         if data.action == "cancel":
             if user_id != host_id:
                 raise HTTPException(403, "Only the circle host can cancel an invitation.")

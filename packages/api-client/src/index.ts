@@ -352,6 +352,8 @@ export function createApi(accessToken?: () => Promise<string | null>) {
       options?: {
         partyLimit?: number;
         partyAccess?: PartyAccess;
+        /** Spaces joined to this one. Leave out to keep the doors as they are. */
+        doors?: NonNullable<PartyZone>[];
       },
     ) {
       return mapRoom(
@@ -363,10 +365,25 @@ export function createApi(accessToken?: () => Promise<string | null>) {
               locked,
               party_limit: options?.partyLimit,
               party_access: options?.partyAccess,
+              doors: options?.doors,
             },
           }),
         ),
       );
+    },
+    /** Walk through a door. The server ends voice and circles in the space you leave. */
+    async enterPartySpace(
+      id: string,
+      zone: NonNullable<PartyZone>,
+      at: { x: number; z: number },
+      signal?: AbortSignal,
+    ) {
+      const { response, error } = await client.POST('/v1/rooms/{room_id}/party/enter', {
+        params: params(id),
+        body: { zone, x: at.x, z: at.z },
+        signal,
+      });
+      unwrap({ data: null, response, error });
     },
     async pulseParty(id: string, body: PartyPulse, signal?: AbortSignal) {
       const { mapParty } = await import('./house-party');

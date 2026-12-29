@@ -19,6 +19,7 @@ import {
 import {
   ArrowRight,
   Coffee,
+  DoorOpen,
   Footprints,
   Hand,
   LayoutGrid,
@@ -70,8 +71,10 @@ import {
   type MusicDoor,
   type PartySpeaker,
 } from './model/party-music';
+import { DoorWatch, welcome, type Away } from './model/party-spaces';
 import { Disc } from './RecordCrate';
 import './party-floor.css';
+import './party-spaces.css';
 import './party-circles.css';
 import './party-dance.css';
 import './party-tables.css';
@@ -81,6 +84,8 @@ const Dance = lazy(() => import('./PartyDance'));
 const Music = lazy(() => import('./PartyMusic'));
 const Decks = lazy(() => import('./PartyMusic').then((m) => ({ default: m.PartyDecks })));
 const Tables = lazy(() => import('./PartyTables'));
+const Rooms = lazy(() => import('./PartySpaces'));
+const RoomList = lazy(() => import('./PartySpaces').then((m) => ({ default: m.SpaceList })));
 
 const VoiceControls = lazy(() =>
   import('./PartyVoice').then(({ PartyVoice }) => ({ default: PartyVoice })),
@@ -110,6 +115,10 @@ interface Props {
   voice?: VoiceDoor;
   tableActions?: TableActions;
   music?: MusicDoor;
+  /** Go through a door to another of this party's spaces. */
+  onDoor?: (space: Destination) => void;
+  /** How you got to this space: through a door, or sent back because yours closed. */
+  cameBy?: 'door' | 'closed';
   pulse: (body: PartyPulse, signal: AbortSignal) => Promise<Party>;
   listenForChange?: (wake: () => void) => () => void;
   onFailure: (error: unknown) => void;
@@ -117,7 +126,13 @@ interface Props {
   onRevision: (revision: number) => void;
 }
 
-type Notice = { message: string; who?: string; dancer?: string; offerSound?: true };
+type Notice = {
+  message: string;
+  who?: string;
+  dancer?: string;
+  offerSound?: true;
+  door?: Destination;
+};
 
 /** The party scene only sees the current occupants. Invitations, table chat and game data stay outside. */
 export default function PartyFloor({
@@ -148,8 +163,10 @@ export default function PartyFloor({
   onRevision,
   addPhoto,
   music,
+  onDoor,
+  cameBy,
 }: Props) {
-  const [visit] = useState(() => new Visit(partyWorld(zone, self, index), zone));
+  const [visit] = useState(() => new Visit(partyWorld(zone, self, index, cameBy === 'door'), zone));
   const { world } = visit;
   const playing = !!backToFloor;
   // A photo added at the party shows on your own circle at once.
@@ -176,6 +193,13 @@ export default function PartyFloor({
   const deck = useSyncExternalStore(tunes.subscribe, tunes.snapshot, tunes.snapshot);
   const record = deck?.record ? records[deck.record] : undefined;
   const [musicOpen, openMusic] = useState(false);
+  const [doors] = useState(() => new DoorWatch());
+  const arrived = useRef(false);
+  const corner = useRef<HTMLDivElement>(null);
+  const [spaces, setSpaces] = useState<readonly Destination[]>([]);
+  const [elsewhere, setElsewhere] = useState<readonly Away[]>([]);
+  const [roomsOpen, openRooms] = useState(false);
+  const linked = Boolean(onDoor) && spaces.length > 1;
   const [voiceAvailable, setVoiceAvailable] = useState(false);
   const voiceState = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
   const speaking = new Set(voiceState.peers.filter((p) => p.speaking).map((p) => p.id));
@@ -276,7 +300,7 @@ export default function PartyFloor({
   const picker = deck?.by
     ? deck.by === self.id
       ? 'Your pick'
-      : (people.find((p) => p.id === deck.by)?.name ?? 'A guest') + '’s pick'
+      : ([...people, ...elsewhere].find((p) => p.id === deck.by)?.name ?? 'A guest') + '’s pick'
     : undefined;
   async function choose(next: PartyRecord | null) {
     const sent = performance.now();
@@ -318,6 +342,9 @@ export default function PartyFloor({
     const events = visit.accept(next, received);
     const lead = danceEnabled ? dance.accept(next, sent, received) : undefined;
     circles.accept(next.circle, ticket, sent, received);
+    const arriving = !arrived.current;
+    arrived.current = true;
+    const door = onDoor ? doors.accept(next) : undefined;
     const firstRecord = !tunes.snapshot();
     const newRecord = music ? tunes.accept(next.deck, sent, received) : false;
     session.accept(next, voiceId, started);
@@ -325,14 +352,23 @@ export default function PartyFloor({
     setStatus('live');
     setTables(next.tables ?? []);
     setPeople(next.people);
+    setSpaces(next.spaces);
+    setElsewhere(next.elsewhere);
     onRevision(next.revision);
     if (lead && !body.cue && !notice && !danceOpen && tablePicker === undefined)
       setNotice({ message: lead.name + ' started dancing.', dancer: lead.id });
     const playing = next.deck?.record && records[next.deck.record].name;
-    if (music && playing && firstRecord && soundChoice() === null)
+    if (arriving && cameBy) {
+      const here = welcome(
+        zone,
+        next.people.filter((p) => p.id !== self.id).map((p) => p.name),
+      );
+      setNotice({ message: cameBy === 'closed' ? 'That door closed. ' + here : here });
+    } else if (music && playing && firstRecord && soundChoice() === null)
       setNotice({ message: playing + ' is playing.', offerSound: true });
     else if (newRecord && next.deck?.by && next.deck.by !== self.id) {
-      const who = next.people.find((p) => p.id === next.deck?.by)?.name ?? 'Someone';
+      const who =
+        [...next.people, ...next.elsewhere].find((p) => p.id === next.deck?.by)?.name ?? 'Someone';
       setNotice({ message: who + (playing ? ' put on ' + playing + '.' : ' stopped the music.') });
     }
     if (body.cue === 'gather')
@@ -342,8 +378,10 @@ export default function PartyFloor({
             ? 'Your guests can now walk to you.'
             : 'Invite a friend from Party controls to gather here.',
       });
+    if (door) setNotice(door);
     const event = events.find((p) => p.cue === 'gather') ?? events[0];
-    if (event)
+    // Where you came out, and why, matters more than a call from before.
+    if (event && !(arriving && cameBy))
       setNotice({
         message: actionText(event, zone),
         who: event.cue === 'gather' || event.cue === 'wave' ? event.id : undefined,
@@ -439,6 +477,7 @@ export default function PartyFloor({
         showCircle(false);
         openDance(false);
         openMusic(false);
+        openRooms(false);
         setPicker(undefined);
         setTables([]);
         setVoiceAvailable(false);
@@ -525,7 +564,7 @@ export default function PartyFloor({
   }, [world, zone, list, playing, session, dance, circles, pacing]);
   useEffect(() => {
     if (!notice) return;
-    const wait = notice.offerSound ? 20000 : notice.who ? 12000 : 4700;
+    const wait = notice.offerSound ? 20000 : notice.who || notice.door ? 12000 : 4700;
     const timer = window.setTimeout(() => setNotice(null), wait);
     return () => window.clearTimeout(timer);
   }, [notice]);
@@ -614,6 +653,21 @@ export default function PartyFloor({
         {record && !sound ? <VolumeX size={16} /> : null}
       </button>
     ) : null;
+  const doorway = linked ? (
+    <button
+      type="button"
+      className="party-doorway"
+      aria-haspopup="dialog"
+      aria-label={
+        'Next door, ' + elsewhere.length + (elsewhere.length === 1 ? ' person' : ' people')
+      }
+      onClick={() => openRooms(true)}
+    >
+      <DoorOpen size={16} aria-hidden />
+      {elsewhere.length ? elsewhere.length + ' next door' : 'Next door'}
+    </button>
+  ) : null;
+  const other = spaces.filter((id) => id !== zone);
   const meetText = invited?.id === ownerId ? 'Walk to host' : 'Walk over';
   return (
     <div
@@ -768,6 +822,22 @@ export default function PartyFloor({
                   <p className="muted">
                     {place.games} · {place.sound}
                   </p>
+                  {linked ? (
+                    <section aria-label="Rooms at this party">
+                      <h3>Rooms at this party</h3>
+                      <Suspense fallback={null}>
+                        <RoomList
+                          spaces={spaces}
+                          current={zone}
+                          self={self}
+                          people={people}
+                          elsewhere={elsewhere}
+                          live={live}
+                          go={onDoor!}
+                        />
+                      </Suspense>
+                    </section>
+                  ) : null}
                   {isVenue(zone) && live && (
                     <VenuePlan
                       zone={zone}
@@ -845,23 +915,82 @@ export default function PartyFloor({
                         setPicker(chooseTable(tables, slot));
                     }}
                     onPerson={walk}
+                    corner={corner}
+                    door={
+                      linked
+                        ? {
+                            sign: other.length === 1 ? places[other[0]].name : 'Other rooms',
+                            open: () => openRooms(true),
+                          }
+                        : undefined
+                    }
                   />
                 </Suspense>
               )}
               {!list ? (
-                <div className="party-corner">
+                <div ref={corner} className="party-corner" data-linked={linked || undefined}>
                   <button
                     type="button"
                     className="house-count"
                     onClick={() => setList(true)}
-                    aria-label={'See guests, ' + people.length + ' here'}
+                    aria-label={
+                      'See guests, ' +
+                      people.length +
+                      ' here' +
+                      (linked ? ', ' + elsewhere.length + ' next door' : '')
+                    }
                   >
                     <Users size={16} />
                     {people.length} here
+                    {linked ? <span>· {elsewhere.length || ''} next door</span> : null}
                   </button>
+                  {doorway}
                   {nowPlaying}
                 </div>
               ) : null}
+              <div className="house-announcement" role="status">
+                {announcement ? (
+                  <div>
+                    <span>{announcement}</span>
+                    {lead && live ? (
+                      <Button size="sm" variant="secondary" onClick={() => joinDance(lead.id)}>
+                        Join dance
+                      </Button>
+                    ) : null}
+                    {notice?.offerSound && live ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          setSounds(true);
+                          setNotice(null);
+                        }}
+                      >
+                        Turn on sound
+                      </Button>
+                    ) : null}
+                    {notice?.door && linked && spaces.includes(notice.door) && live ? (
+                      <Button size="sm" variant="secondary" onClick={() => onDoor!(notice.door!)}>
+                        Go in
+                      </Button>
+                    ) : null}
+                    {invited && live ? (
+                      <Button size="sm" variant="secondary" onClick={() => walk(invited.id)}>
+                        {meetText}
+                      </Button>
+                    ) : null}
+                    {notice && live ? (
+                      <button
+                        className="icon-button"
+                        aria-label="Dismiss"
+                        onClick={() => setNotice(null)}
+                      >
+                        <X size={16} />
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
             </section>
             <aside className="house-console" aria-label="Party actions">
               <div className="house-group">
@@ -1074,6 +1203,28 @@ export default function PartyFloor({
               <Music deck={deck} picker={picker} choose={choose} dismiss={() => openMusic(false)} />
             </Suspense>
           ) : null}
+          {roomsOpen && linked && live ? (
+            <Suspense fallback={null}>
+              <Rooms
+                spaces={spaces}
+                current={zone}
+                self={self}
+                people={people}
+                elsewhere={elsewhere}
+                live={live}
+                go={onDoor!}
+                dismiss={() => openRooms(false)}
+                change={
+                  host
+                    ? () => {
+                        openRooms(false);
+                        onControls();
+                      }
+                    : undefined
+                }
+              />
+            </Suspense>
+          ) : null}
           {tablePicker !== undefined && tableActions ? (
             <Suspense fallback={null}>
               <Tables
@@ -1088,44 +1239,6 @@ export default function PartyFloor({
               />
             </Suspense>
           ) : null}
-          <div className="house-announcement" role="status">
-            {announcement ? (
-              <div>
-                <span>{announcement}</span>
-                {lead && live ? (
-                  <Button size="sm" variant="secondary" onClick={() => joinDance(lead.id)}>
-                    Join dance
-                  </Button>
-                ) : null}
-                {notice?.offerSound && live ? (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      setSounds(true);
-                      setNotice(null);
-                    }}
-                  >
-                    Turn on sound
-                  </Button>
-                ) : null}
-                {invited && live ? (
-                  <Button size="sm" variant="secondary" onClick={() => walk(invited.id)}>
-                    {meetText}
-                  </Button>
-                ) : null}
-                {notice && live ? (
-                  <button
-                    className="icon-button"
-                    aria-label="Dismiss"
-                    onClick={() => setNotice(null)}
-                  >
-                    <X size={16} />
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
         </>
       )}
     </div>

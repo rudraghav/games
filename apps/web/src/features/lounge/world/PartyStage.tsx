@@ -12,7 +12,7 @@ import {
 } from 'react';
 import type { PartyTable } from '@games/api-client';
 import { Button } from '@games/ui';
-import { Maximize, Minus, Plus } from 'lucide-react';
+import { ArrowRight, Maximize, Minus, Plus } from 'lucide-react';
 import type { Destination } from '@/shared/lounge-path';
 import { playSound, setFireLevel } from '@/shared/sound';
 import SalonScene, { type SceneControls, type SceneHandle, type ScenePick } from './SalonScene';
@@ -49,6 +49,10 @@ interface PartyStageProps {
   tables?: readonly PartyTable[];
   onTable: (slot: number) => void;
   onPerson: (id: string) => void;
+  /** Set when a door leads to the party's other spaces: its sign, and what a tap does. */
+  door?: { sign: string; open: () => void };
+  /** The buttons that float over this map. */
+  corner?: { current: HTMLElement | null };
   onSlow: () => void;
 }
 
@@ -111,7 +115,11 @@ export default function PartyStage(props: PartyStageProps) {
   const pan = useRef({ x: 0, z: 0 });
   const yaw = useRef(0);
   const insets = useRef({ top: EDGE_GAP, bottom: EDGE_GAP, left: EDGE_GAP, right: EDGE_GAP });
-  const controls = useMemo<SceneControls>(() => ({ zoom, floor, pan, yaw, insets }), []);
+  const { corner } = props;
+  const controls = useMemo<SceneControls>(
+    () => ({ zoom, floor, pan, yaw, insets, corner }),
+    [corner],
+  );
   const [limit, setLimit] = useState<'in' | 'out' | null>(null);
   usePartySound(world, zone, sound, Boolean(props.hosted));
 
@@ -186,7 +194,8 @@ export default function PartyStage(props: PartyStageProps) {
     return () => window.clearInterval(timer);
   }, [world, syncZoom]);
 
-  const pick = (target: ScenePick) => partyPick(world, target, reducedMotion, props);
+  const pick = (target: ScenePick) =>
+    partyPick(world, target, reducedMotion, { ...props, onDoor: props.door?.open });
   const changeZoom = (factor: number) => {
     scene.current?.zoomAt(factor);
     syncZoom();
@@ -201,7 +210,7 @@ export default function PartyStage(props: PartyStageProps) {
     else if (event.key === '-' || event.key === '_') changeZoom(0.8);
     else if (event.key === '0') measure(true);
     else if (event.key === 'Enter' && !event.repeat && event.target === host.current) {
-      const target = partyEnter(world);
+      const target = partyEnter(world, Boolean(props.door));
       if (target) pick(target);
     } else return;
     event.preventDefault();
@@ -284,6 +293,22 @@ export default function PartyStage(props: PartyStageProps) {
           />
         ))}
       </div>
+      {props.door ? (
+        <button
+          type="button"
+          ref={(element) => {
+            if (element) overlay.tables.set('door', element);
+            else overlay.tables.delete('door');
+          }}
+          className="lounge-table-label party-table-pin party-door-pin"
+          data-shown="false"
+          aria-haspopup="dialog"
+          onClick={props.door.open}
+        >
+          {props.door.sign}
+          <ArrowRight size={14} aria-hidden />
+        </button>
+      ) : null}
       <div className="lounge-vignette" aria-hidden="true" />
       <div className="party-stage-zoom" ref={tools} role="group" aria-label="Map zoom">
         <Button

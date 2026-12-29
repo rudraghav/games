@@ -167,8 +167,8 @@ def test_guestbook_migration_downgrades_and_upgrades():
             AND grantee IN ('PUBLIC', 'anon', 'authenticated')""")).all()
 
 
-# The shared record came later (5b1d8e40c7f3).
-RECORD_COLUMNS = {"party_record", "party_record_at", "party_record_by"}
+# The shared record and the doors came later (5b1d8e40c7f3, 8c42a7f1d06e).
+RECORD_COLUMNS = {"party_record", "party_record_at", "party_record_by", "party_doors"}
 SOCIAL_COLUMNS = {"party_hangout", "party_access", "party_limit", "party_requests"}
 
 
@@ -223,17 +223,20 @@ def test_circle_dance_and_voice_downgrades_remove_only_their_ephemeral_fields():
     circles = {"circle_id": "YES", "circle_state": "YES"}
     assert circles.items() <= initial.items()
     before_circles = {k: v for k, v in initial.items() if k not in circles}
-    assert initial["dance"] == "YES"
+    assert initial["dance"] == initial["annex"] == "YES"
     before_dance = {k: v for k, v in before_circles.items() if k != "dance"}
     voice = {"voice_id": "YES", "voice_seen_at": "YES"}
     assert voice.items() <= initial.items()
     alembic("downgrade", "68d72a83c610")
     try:
-        assert columns() == before_circles
+        # Going back past the doors also removes which linked space a guest is in.
+        assert columns() == {k: v for k, v in before_circles.items() if k != "annex"}
         alembic("downgrade", "d4bc157f409e")
-        assert columns() == before_dance
+        assert columns() == {k: v for k, v in before_dance.items() if k != "annex"}
         alembic("downgrade", "89b6d8abae21")
-        assert columns() == {k: v for k, v in before_dance.items() if k not in voice}
+        assert columns() == {
+            k: v for k, v in before_dance.items() if k not in voice and k != "annex"
+        }
     finally:
         alembic("upgrade", "head")
     assert columns() == initial

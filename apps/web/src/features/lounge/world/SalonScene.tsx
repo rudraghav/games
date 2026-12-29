@@ -123,6 +123,8 @@ export interface SceneControls {
   pan: { current: Point };
   /** Screen-edge UI the camera keeps your circle clear of. */
   insets: { current: Insets };
+  /** Buttons that float over the map. Labels keep clear of each one. */
+  corner?: { current: HTMLElement | null };
   /** The view's turn around the vertical: a quarter turn on portrait phones. */
   yaw: { current: number };
   /** How far out zooming goes: the whole zone, fitted to the safe area. */
@@ -1264,6 +1266,24 @@ class SalonRenderer {
           alternatives: order.slice(1).map((at) => ({ x: at.x, y: at.y })),
         });
       }
+    }
+    for (const [index, chip] of [...(this.props.controls.corner?.current?.children ?? [])].entries()) {
+      const { offsetLeft, offsetTop, offsetWidth: width, offsetHeight: height } = chip as HTMLElement;
+      if (width) boxes.push({ id: `chip:${index}`, x: offsetLeft + width / 2, y: offsetTop + height / 2, width, height, priority: -100, fixed: true });
+    }
+    const door = overlay.tables.get('door');
+    if (door) {
+      const { portal } = world.zone;
+      const width = door.offsetWidth || 130;
+      const { top } = this.props.controls.insets.current;
+      // Over the doorway, or on the floor in front of it. Behind the zoom buttons it hangs below them.
+      const [first, ...alternatives] = [[0.6, 1.2], [1.8, 0]].flatMap(([out, up]) => {
+        const at = this.project(portal.x - out, up, portal.z);
+        const low = at.y > 0 ? Math.max(at.y, top + TABLE_TARGET / 2) : at.y;
+        const safe = at.visible ? fitTableButton({ x: at.x, y: low }, width, this.size, this.props.controls.insets.current) : null;
+        return safe ? [safe] : [];
+      });
+      if (first) boxes.push({ id: 'table:door', ...first, width, height: TABLE_TARGET, priority: 1, alternatives });
     }
     const clusterAt = new Map<string, { x: number; y: number }>();
     spec.clusters.slice(0, CLUSTER_POOL).forEach((entry) => {

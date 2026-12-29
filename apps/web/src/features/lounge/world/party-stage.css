@@ -22,6 +22,12 @@
     transform: translateY(-50%);
   }
 
+  .party-stage .party-door-pin {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
   .party-stage .party-table-pin[data-shown='true'] {
     pointer-events: auto;
   }

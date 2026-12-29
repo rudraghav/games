@@ -116,6 +116,8 @@ class Room(Base):
     # Bounded, short-lived requests (user id to expiry). Never broadcast or sent to other guests.
     party_requests: Mapped[dict[str, float]] = mapped_column(JSON, default=dict, server_default="{}")
     # The one record everyone hears: NULL is the space's opening record, "off" is silence.
+    # Spaces joined to the main one by a door, for this party only.
+    party_doors: Mapped[list[PartyZone]] = mapped_column(JSON, default=list, server_default="[]")
     party_record: Mapped[str | None] = mapped_column(String(24), nullable=True)
     party_record_at: Mapped[float | None] = mapped_column(Float, nullable=True)
     party_record_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
@@ -173,6 +175,8 @@ class PartyPresence(Base):
     )
     room_id: Mapped[str] = mapped_column(String(36), primary_key=True)
     user_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    # Which linked space this guest is in. Empty means the party's main space.
+    annex: Mapped[PartyZone | None] = mapped_column(String(32), nullable=True)
     x: Mapped[float] = mapped_column(Float)
     z: Mapped[float] = mapped_column(Float)
     held: Mapped[PartyHeld | None] = mapped_column(String(12), nullable=True)

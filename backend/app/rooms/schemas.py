@@ -7,6 +7,7 @@ from app.core.contracts import Action, CardView, GameView
 from app.games.tarot.reading import Reading
 from app.games.tarot.style import ReadingStyle
 from app.rooms.party_types import (
+    PARTY_SPACES,
     RECORD_CYCLE,
     PartyAccess,
     PartyCue,
@@ -139,6 +140,15 @@ class PartySettings(Request):
     locked: bool = Field(strict=True)
     party_limit: int | None = Field(default=None, ge=2, le=ROOM_MEMBERS, strict=True)
     party_access: PartyAccess | None = None
+    # Spaces joined to this one by a door. Leave it out to keep the doors as they are.
+    doors: list[PartyZone] | None = Field(default=None, max_length=PARTY_SPACES - 1)
+
+    @model_validator(mode="after")
+    def distinct_doors(self) -> "PartySettings":
+        doors = self.doors or []
+        if len(set(doors)) != len(doors) or self.zone in doors or (doors and self.zone is None):
+            raise ValueError("Choose different spaces to join together.")
+        return self
 
 
 class PartyEntryReview(Request):
@@ -148,6 +158,13 @@ class PartyEntryReview(Request):
 
 class PartyTableVisit(Request):
     zone: PartyZone
+
+
+class PartyArrival(PartyTableVisit):
+    """Where a guest comes out after walking through a door."""
+
+    x: float = Field(ge=-18, le=18, allow_inf_nan=False, strict=True)
+    z: float = Field(ge=-12, le=12, allow_inf_nan=False, strict=True)
 
 
 class PartyTableOpen(PartyTableVisit):
@@ -366,6 +383,14 @@ class PartyGuest(ProfileView):
     cue_id: str | None
 
 
+class PartyElsewhere(ProfileView):
+    """Someone in another of the party's linked spaces: who and where, never what they are doing."""
+
+    zone: PartyZone
+    # Set while the host calls everyone over, so guests behind another door hear about it.
+    calling: str | None = None
+
+
 class PartyTableView(BaseModel):
     """Admission summary for one rug. No names, invitation, chat or match data."""
 
@@ -407,6 +432,9 @@ class PartyView(PartyOrigin):
     beat_ms: int | None = Field(default=None, ge=0, lt=8000)
     deck: PartyDeck | None = None
     tables: list[PartyTableView] = Field(default_factory=list, max_length=4)
+    # Every linked space, the main one first. Empty when the party has a single space.
+    spaces: list[PartyZone] = Field(default_factory=list, max_length=PARTY_SPACES)
+    elsewhere: list[PartyElsewhere] = Field(default_factory=list, max_length=ROOM_MEMBERS)
     zone: PartyZone
     owner_id: str
     revision: int
@@ -674,6 +702,10 @@ class RoomView(PartyOrigin):
     # Only room members learn about the private party. Never included on ScreenView.
     party_zone: PartyZone | None = Field(
         default=None, exclude_if=lambda value: value is None, json_schema_extra=_no_default,
+    )
+    party_doors: list[PartyZone] = Field(
+        default_factory=list, max_length=PARTY_SPACES - 1, exclude_if=lambda value: not value,
+        json_schema_extra=_no_default,
     )
     party_limit: int | None = Field(
         default=None, ge=2, le=ROOM_MEMBERS, exclude_if=lambda value: value is None,

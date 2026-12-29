@@ -155,6 +155,9 @@ export class PartyHouse {
       zone: this.zone,
       ownerId: ids[0],
       revision: this.generation,
+      // One room. The doors between rooms need the server.
+      spaces: [],
+      elsewhere: [],
       beatMs: Math.floor(now % 8000),
       people,
       voiceAvailable: true,

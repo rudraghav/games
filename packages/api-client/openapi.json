@@ -1357,6 +1357,65 @@
         }
       }
     },
+    "/v1/rooms/{room_id}/party/enter": {
+      "post": {
+        "summary": "Enter Party Space",
+        "operationId": "enter_party_space_v1_rooms__room_id__party_enter_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyArrival"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/rooms/{room_id}/party/record": {
       "put": {
         "summary": "Choose Party Record",
@@ -7434,6 +7493,44 @@
         "title": "OwnProfileView",
         "description": "A player's own profile. The username is never part of another player's view of them."
       },
+      "PartyArrival": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "enum": [
+              "salon",
+              "terrace",
+              "garden",
+              "reef",
+              "stars",
+              "dunes",
+              "frat"
+            ],
+            "title": "Zone"
+          },
+          "x": {
+            "type": "number",
+            "maximum": 18.0,
+            "minimum": -18.0,
+            "title": "X"
+          },
+          "z": {
+            "type": "number",
+            "maximum": 12.0,
+            "minimum": -12.0,
+            "title": "Z"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "zone",
+          "x",
+          "z"
+        ],
+        "title": "PartyArrival",
+        "description": "Where a guest comes out after walking through a door."
+      },
       "PartyCircleAction": {
         "properties": {
           "zone": {
@@ -7689,6 +7786,77 @@
         ],
         "title": "PartyDeck",
         "description": "What the DJ is playing. Every guest starts at the same moment of the same record."
+      },
+      "PartyElsewhere": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "avatar": {
+            "type": "integer",
+            "title": "Avatar"
+          },
+          "frame": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frame"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo"
+          },
+          "zone": {
+            "type": "string",
+            "enum": [
+              "salon",
+              "terrace",
+              "garden",
+              "reef",
+              "stars",
+              "dunes",
+              "frat"
+            ],
+            "title": "Zone"
+          },
+          "calling": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calling"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "avatar",
+          "zone"
+        ],
+        "title": "PartyElsewhere",
+        "description": "Someone in another of the party's linked spaces: who and where, never what they are doing."
       },
       "PartyEntryReview": {
         "properties": {
@@ -8039,6 +8207,30 @@
               }
             ],
             "title": "Party Access"
+          },
+          "doors": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "salon",
+                    "terrace",
+                    "garden",
+                    "reef",
+                    "stars",
+                    "dunes",
+                    "frat"
+                  ]
+                },
+                "type": "array",
+                "maxItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doors"
           }
         },
         "additionalProperties": false,
@@ -8227,6 +8419,31 @@
             "type": "array",
             "maxItems": 4,
             "title": "Tables"
+          },
+          "spaces": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "salon",
+                "terrace",
+                "garden",
+                "reef",
+                "stars",
+                "dunes",
+                "frat"
+              ]
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Spaces"
+          },
+          "elsewhere": {
+            "items": {
+              "$ref": "#/components/schemas/PartyElsewhere"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Elsewhere"
           },
           "zone": {
             "type": "string",
@@ -9961,6 +10178,23 @@
               }
             ],
             "title": "Party Zone"
+          },
+          "party_doors": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "salon",
+                "terrace",
+                "garden",
+                "reef",
+                "stars",
+                "dunes",
+                "frat"
+              ]
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Party Doors"
           },
           "party_limit": {
             "anyOf": [

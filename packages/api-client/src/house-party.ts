@@ -142,6 +142,22 @@ export function mapPartyCircle(wire: Wire['PartyCircleView']) {
 }
 export type PartyCircle = ReturnType<typeof mapPartyCircle>;
 
+const away = z
+  .object({
+    id: z.string().uuid(),
+    name: z.string().min(1).max(80),
+    avatar: z.number().int().nonnegative(),
+    frame: cosmeticId,
+    photo: photoId,
+    zone: partyZone,
+    calling: z.string().min(1).max(80).nullable().default(null),
+  })
+  .transform(({ frame, photo, ...person }) => ({
+    ...person,
+    frame: frame ?? null,
+    photo: photo ?? null,
+  }));
+
 const projection = z.object({
   tables_omitted: z.boolean().optional(),
   party_hangout: z.boolean().optional(),
@@ -150,6 +166,9 @@ const projection = z.object({
   deck: deck.nullable().default(null),
   tables: z.array(partyTable).max(4).default([]),
   zone: partyZone,
+  // The party's linked spaces, and who is in the others. An older server has one space.
+  spaces: z.array(partyZone).max(3).default([]),
+  elsewhere: z.array(away).max(30).default([]),
   owner_id: z.string().uuid(),
   revision: z.number().int().nonnegative(),
   people: z.array(guest).max(30),
@@ -194,6 +213,16 @@ export function mapParty(wire: Wire['PartyView']) {
     throw new Error('Invalid party tables.');
   const present = new Set(data.people.map((person) => person.id));
   if (present.size !== data.people.length) throw new Error('Duplicate party guest.');
+  if (
+    (data.spaces.length && !data.spaces.includes(data.zone)) ||
+    new Set(data.spaces).size !== data.spaces.length ||
+    new Set(data.elsewhere.map((person) => person.id)).size !== data.elsewhere.length ||
+    data.elsewhere.some(
+      (person) =>
+        present.has(person.id) || person.zone === data.zone || !data.spaces.includes(person.zone),
+    )
+  )
+    throw new Error('Invalid party spaces.');
   const circle = wire.circle ? mapPartyCircle(wire.circle) : null;
   const audience = circle?.offer?.memberIds ?? circle?.memberIds ?? [];
   if (
@@ -214,6 +243,11 @@ export function mapParty(wire: Wire['PartyView']) {
     throw new Error('Invalid voice roster.');
   return {
     zone: data.zone,
+    spaces: data.spaces,
+    elsewhere: data.elsewhere.map((person) => ({
+      ...person,
+      calling: person.id === data.owner_id ? person.calling : null,
+    })),
     ...(data.tables_omitted ? { tablesOmitted: true as const } : {}),
     ...(data.party_hangout ? { partyHangout: true as const } : {}),
     circle,

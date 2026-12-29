@@ -24,9 +24,11 @@ from app.models import (
     RoomInvite,
     TarotReading,
 )
-from app.rooms.party_types import APPROVED, VoiceRemoval
+from app.rooms.party_types import APPROVED, PartyZone, VoiceRemoval
 
 CHANCE_GAME_IDS = ("roulette", "slots")
+# The space a guest is standing in, whichever door they went through.
+_space = func.coalesce(PartyPresence.annex, Room.party_zone)
 _Query = TypeVar("_Query", bound="Select[Any]")
 
 
@@ -332,7 +334,8 @@ class Repository:
             .options(load_only(
                 Room.id, Room.party_zone, Room.owner_id, Room.status, Room.revision,
                 Room.game_id, Room.settings, Room.party_hangout, Room.party_record,
-                Room.party_record_at, Room.party_record_by, Room.created_at, raiseload=True,
+                Room.party_record_at, Room.party_record_by, Room.party_doors, Room.created_at,
+                raiseload=True,
             ))
             .where(Room.id == room_id).with_for_update(read=True)
         )
@@ -380,7 +383,7 @@ class Repository:
     def _evict_voice(self, *criteria: SQLColumnExpression[bool]) -> list[VoiceRemoval]:
         """Clear the lease now; the service contacts the relay after commit."""
         rows = self.session.execute(
-            select(PartyPresence, Room.party_zone)
+            select(PartyPresence, _space)
             .join(Room, Room.id == PartyPresence.room_id)
             .where(PartyPresence.voice_id.is_not(None), *criteria)
             .order_by(PartyPresence.room_id, PartyPresence.user_id)
@@ -416,7 +419,7 @@ class Repository:
         if ban:
             relevant = or_(relevant, Room.owner_id == target)
         rows = self.session.execute(
-            select(PartyPresence, Room.owner_id, Room.party_zone)
+            select(PartyPresence, Room.owner_id, _space)
             .join(Room, Room.id == PartyPresence.room_id)
             .where(scope, relevant)
             .order_by(PartyPresence.room_id, PartyPresence.user_id)
@@ -473,7 +476,7 @@ class Repository:
         affected: SQLColumnExpression[bool] = PartyPresence.room_id.in_(rooms)
         if ban:
             affected = or_(affected, Room.owner_id == target)
-        return self._withdraw_access(and_(Room.party_zone == zone, affected), target, ban=ban)
+        return self._withdraw_access(and_(_space == zone, affected), target, ban=ban)
 
     def evict_blocked_voice(self, blocker: str, blocked: str) -> list[VoiceRemoval]:
         shared = (
@@ -483,17 +486,23 @@ class Repository:
         )
         return self._withdraw_access(PartyPresence.room_id.in_(shared), blocked, blocker=blocker)
 
-    def clear_party(self, room: Room, user_id: str | None = None) -> list[VoiceRemoval]:
+    def clear_party(
+        self, room: Room, user_id: str | None = None, *, spaces: set[PartyZone] | None = None,
+    ) -> list[VoiceRemoval]:
         stmt = delete(PartyPresence).where(PartyPresence.room_id == room.id)
+        if spaces is not None:
+            stmt = stmt.where(PartyPresence.annex.in_(spaces))
         removals = []
         if user_id is not None:
             removals.extend(self._withdraw_access(PartyPresence.room_id == room.id, user_id))
             self.session.flush()
             stmt = stmt.where(PartyPresence.user_id == user_id)
-        rows = self.session.execute(stmt.returning(PartyPresence.voice_id, PartyPresence.circle_id))
+        rows = self.session.execute(stmt.returning(
+            PartyPresence.voice_id, PartyPresence.circle_id, PartyPresence.annex,
+        ))
         removals.extend(
-            VoiceRemoval(room.id, room.party_zone, vid, scope)
-            for vid, scope in rows if vid and room.party_zone
+            VoiceRemoval(room.id, annex or room.party_zone, vid, scope)
+            for vid, scope, annex in rows if vid and room.party_zone
         )
         return removals
 
@@ -519,7 +528,7 @@ class Repository:
             self.session.execute(sweep)
         previous = self.session.execute(prior).one_or_none()
         stmt = insert(PartyPresence).values(
-            room_id=entry.room_id, user_id=entry.user_id, x=entry.x, z=entry.z,
+            room_id=entry.room_id, user_id=entry.user_id, annex=entry.annex, x=entry.x, z=entry.z,
             held=entry.held, dance=entry.dance, seen_at=entry.seen_at,
             cue=entry.cue, cue_id=entry.cue_id, cue_at=entry.cue_at,
         )
@@ -540,7 +549,11 @@ class Repository:
         # A request that waited on another tab must not rewind its newer pose.
         written = self.session.scalar(stmt.on_conflict_do_update(
             index_elements=[PartyPresence.room_id, PartyPresence.user_id],
-            set_=changes, where=and_(may_move, PartyPresence.seen_at <= stmt.excluded.seen_at),
+            # Only walking through a door changes the room. An old tab cannot drag you back.
+            set_=changes, where=and_(
+                may_move, PartyPresence.seen_at <= stmt.excluded.seen_at,
+                PartyPresence.annex.is_not_distinct_from(stmt.excluded.annex),
+            ),
         ).returning(PartyPresence.user_id))
         if written is None:
             return None

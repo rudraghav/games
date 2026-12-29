@@ -1,7 +1,7 @@
 'use client';
 
 import type { PartyProps } from './PartyEntry';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,9 +13,10 @@ import { api, supabase } from '@/lib/session';
 import { floorRoomSource, listenForPartyChanges } from './party-updates';
 import { voiceSdkConfigured } from './model/livekit-loader';
 import { tableSignal } from './model/party-visit';
+import { DOORS, theSpace } from './model/party-spaces';
 import { roomPath } from '@/shared/game-paths';
 import { useLoungeZones } from '@/shared/lounge-access';
-import { partyPlaces, type Destination } from '@/shared/lounge-path';
+import { destinations, partyPlaces, type Destination } from '@/shared/lounge-path';
 import { keys } from '@/shared/query-keys';
 import { useRoomChanges } from '@/shared/useRoomChanges';
 import { PartyAdmission, type GuestPolicy } from '@/shared/PartyAdmission';
@@ -125,7 +126,11 @@ function Controls({
       setPending(false);
     }
   }
-  async function change(action: 'rotate' | 'end' | 'move' | 'lock' | 'save') {
+  const doors = room.partyDoors ?? [];
+  async function change(
+    action: 'rotate' | 'end' | 'move' | 'lock' | 'save' | 'doors',
+    door?: Destination,
+  ) {
     if (pending) return;
     setPending(true);
     setMessage('');
@@ -139,7 +144,15 @@ function Controls({
               room.id,
               action === 'end' ? null : action === 'move' ? choice : zone,
               action === 'lock' ? !locked : locked,
-              action === 'save' ? policy : undefined,
+              action === 'save'
+                ? policy
+                : door
+                  ? {
+                      doors: doors.includes(door)
+                        ? doors.filter((d) => d !== door)
+                        : [...doors, door],
+                    }
+                  : undefined,
             );
       setConfirm(null);
       apply(next);
@@ -150,13 +163,17 @@ function Controls({
       if (action === 'move' || action === 'end') close();
       else
         setMessage(
-          action === 'save'
-            ? 'Guest settings saved.'
-            : action === 'rotate'
-              ? 'The old link and code no longer work.'
-              : next.partyLocked
-                ? 'Door locked. Members can come back.'
-                : 'Door unlocked. Your existing invitations work again.',
+          door
+            ? doors.includes(door)
+              ? 'Door closed. Anyone in there comes back to ' + theSpace(zone) + '.'
+              : 'Door open to ' + theSpace(door) + '.'
+            : action === 'save'
+              ? 'Guest settings saved.'
+              : action === 'rotate'
+                ? 'The old link and code no longer work.'
+                : next.partyLocked
+                  ? 'Door locked. Members can come back.'
+                  : 'Door unlocked. Your existing invitations work again.',
         );
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'Could not change this party. Try again.');
@@ -397,6 +414,35 @@ function Controls({
                     Replace invite
                   </Button>
                 </div>
+                {!anonymous || doors.length ? (
+                  <fieldset className="party-door-choice" disabled={pending}>
+                    <legend>Rooms joined to this one</legend>
+                    <p>
+                      Open up to {DOORS}. Friends walk between them, and talk stays in each room.
+                    </p>
+                    {partyPlaces
+                      .filter((place) => place.id !== zone)
+                      .map((place) => {
+                        const open = doors.includes(place.id);
+                        return (
+                          <label key={place.id}>
+                            <input
+                              type="checkbox"
+                              checked={open}
+                              disabled={
+                                !open &&
+                                (anonymous ||
+                                  doors.length >= DOORS ||
+                                  !zones?.some((d) => d.id === place.id && d.mayEnter))
+                              }
+                              onChange={() => void change('doors', place.id)}
+                            />
+                            {place.name}
+                          </label>
+                        );
+                      })}
+                  </fieldset>
+                ) : null}
                 {!anonymous ? (
                   <>
                     <label>
@@ -570,8 +616,23 @@ function Controls({
   );
 }
 
+const roomInAddress = () => {
+  const room = new URLSearchParams(window.location.search).get('room');
+  return destinations.find((id) => id === room) ?? null;
+};
+function rememberRoom(space: Destination | null) {
+  const url = new URL(window.location.href);
+  if (space) url.searchParams.set('room', space);
+  else url.searchParams.delete('room');
+  window.history.replaceState(window.history.state, '', url);
+}
+
 /** Fetch fresh member access before mounting a map, even on a return with a warm room cache. */
 export function PrivateParty({ id, renderGame }: PartyProps) {
+  // Which of the party's linked spaces you are in. The address remembers it for a reload.
+  const [space, setSpace] = useState<Destination | null>(roomInAddress);
+  const [cameBy, setCameBy] = useState<'door'>();
+  const entered = useRef<string | null>(null);
   const [stay, setStay] = useState(false);
   const [playing, setPlaying] = useState<string>();
   const cache = useQueryClient();
@@ -646,7 +707,17 @@ export function PrivateParty({ id, renderGame }: PartyProps) {
       />
     );
   if (failure) return <State room={data} message={failure} again={retry} />;
-  const zone = data.partyZone;
+  const main = data.partyZone;
+  const doors = data.partyDoors ?? [];
+  // A closed door leads back to the main space.
+  const zone = space && doors.includes(space) ? space : main;
+  const visitKey = [id, zone, attempt, profile.id].join('/');
+  function goThrough(next: Destination) {
+    setSpace(next === main ? null : next);
+    setCameBy('door');
+    rememberRoom(next === main ? null : next);
+    window.scrollTo(0, 0);
+  }
   function update(next: Room) {
     if (next.partyAccess === 'link' && data?.partyAccess !== 'link') setInvitationChanged(true);
     cache.setQueryData<Room>(key, (old) => (old && old.revision > next.revision ? old : next));
@@ -674,7 +745,10 @@ export function PrivateParty({ id, renderGame }: PartyProps) {
     setControls(false);
     if (error instanceof ApiError && error.status === 409) {
       void room.refetch().then((result) => {
-        if (result.data?.partyZone === zone) setFailure('Please rejoin your party.');
+        const now = result.data;
+        if (now?.partyZone === zone || (now?.partyDoors ?? []).includes(zone))
+          setFailure('Please rejoin your party.');
+        else rememberRoom(null);
       });
     } else {
       setFailure(error instanceof Error ? error.message : 'Check your access to this party.');
@@ -684,8 +758,10 @@ export function PrivateParty({ id, renderGame }: PartyProps) {
   return (
     <>
       <Floor
-        key={[id, zone, attempt, profile.id].join('/')}
+        key={visitKey}
         zone={zone}
+        onDoor={goThrough}
+        cameBy={space && space !== main && zone === main ? 'closed' : cameBy}
         self={{
           id: profile.id,
           name: profile.name,
@@ -726,15 +802,15 @@ export function PrivateParty({ id, renderGame }: PartyProps) {
           href: roomPath,
           visit,
           open: async (slot, gameId, capacity) =>
-            arrive(await api.openPartyTable(id, zone, slot, gameId, capacity)),
-          join: async (tableId) => arrive(await api.joinPartyTable(id, zone, tableId)),
+            arrive(await api.openPartyTable(id, main, slot, gameId, capacity)),
+          join: async (tableId) => arrive(await api.joinPartyTable(id, main, tableId)),
           leave: async (tableId) => {
             await api.leave(tableId);
             cache.removeQueries({ queryKey: keys.room(tableId), exact: true });
             void room.refetch();
           },
           close: async (tableId) => {
-            await api.closePartyTable(id, zone, tableId);
+            await api.closePartyTable(id, main, tableId);
             cache.removeQueries({ queryKey: keys.room(tableId), exact: true });
             void room.refetch();
           },
@@ -752,7 +828,14 @@ export function PrivateParty({ id, renderGame }: PartyProps) {
           speaker: async (position) => (await import('./party-speaker')).createSpeaker(position),
         }}
         listenForChange={listen}
-        pulse={(body, signal) => api.pulseParty(id, body, signal)}
+        pulse={async (body, signal) => {
+          // Say which room you are in once per visit. The newest tab wins.
+          if (doors.length && entered.current !== visitKey) {
+            await api.enterPartySpace(id, zone, body, signal);
+            entered.current = visitKey;
+          }
+          return api.pulseParty(id, body, signal);
+        }}
         onFailure={handleFailure}
         onControls={() => {
           setInvitationChanged(false);
@@ -763,10 +846,10 @@ export function PrivateParty({ id, renderGame }: PartyProps) {
       {playing && renderGame?.(playing, back)}
       {controls ? (
         <Controls
-          key={[zone, data.ownerId, data.partyAccess, data.partyLimit].join('/')}
+          key={[main, data.ownerId, data.partyAccess, data.partyLimit].join('/')}
           room={data}
           selfId={profile.id}
-          zone={zone}
+          zone={main}
           anonymous={Boolean(me.data?.anonymous)}
           close={() => setControls(false)}
           apply={update}

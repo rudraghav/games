@@ -21,7 +21,6 @@ from app.rooms.schemas import PartyVoiceGrant
 from app.settings import settings
 
 VOICE_SECONDS = 6
-VOICE_RADIUS = 7
 _CLOUD_URL = re.compile(r"wss://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.livekit\.cloud")
 
 

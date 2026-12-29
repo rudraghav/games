@@ -10,10 +10,10 @@ import {
   admitPosition,
   PEER_TIMEOUT_MS,
   RemoteTrack,
-  withinEarshot,
   type ChatEvent,
   type PresenceState,
 } from './model/presence';
+import { canHear } from './model/hearing';
 import { lookAhead, repulsion, step, still, type Motion } from './model/motion';
 import { screenToWorld } from './model/camera';
 import { claims, freeMagnet, giveWay, magnetStep, passPull, type Claim, type MagnetState } from './model/magnet';
@@ -633,7 +633,7 @@ export class LoungeWorld {
   hear(message: ChatEvent, now: number) {
     if (message.userId === this.selfId || this.muted.has(message.userId) || this.blocked.has(message.userId)) return false;
     const speaker = this.peers.get(message.userId)?.accepted;
-    const near = Boolean(speaker && withinEarshot(this.position, speaker));
+    const near = Boolean(speaker && canHear(this.zone.id, this.position, speaker));
     // A group photo's call and answers count wherever the speaker stands (the picture is of
     // everyone in it), even from someone who arrived a moment ago and is not on the people list
     // yet: who may be in a picture is decided when it is drawn (B9). Only a call heard within

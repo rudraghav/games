@@ -1,4 +1,5 @@
-import { withinEarshot, type ChatEvent } from './model/presence';
+import { canHear } from './model/hearing';
+import type { ChatEvent } from './model/presence';
 import type { LoungeWorld } from './lounge-world';
 import type { SpectatorFrame } from '@/games/last-local/spectator';
 
@@ -21,7 +22,10 @@ export function seedFor(id: string) {
 export function nearby(world: LoungeWorld, id: string) {
   const position = world.peers.get(id)?.accepted;
   return Boolean(
-    position && world.shown(id) && !world.muted.has(id) && withinEarshot(world.position, position),
+    position &&
+    world.shown(id) &&
+    !world.muted.has(id) &&
+    canHear(world.zone.id, world.position, position),
   );
 }
 export function offers(world: LoungeWorld, now: number): ChatEvent[] {

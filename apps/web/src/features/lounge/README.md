@@ -20,7 +20,9 @@ avatar atlas, on a small brass stand, or resting on the seat (`discPlacement` in
 it, else their colour and initials. That store never touches the network itself: `Providers` gives
 it a reader, so the party floor and its offline rehearsals stay offline. The shared DJ is the same:
 `model/party-music.ts` keeps time, `party-speaker.ts` makes the sound and only `PrivateParty` loads
-it ([PARTY_MUSIC.md](../../../../../docs/PARTY_MUSIC.md)). `live-faces.ts` draws a live
+it ([PARTY_MUSIC.md](../../../../../docs/PARTY_MUSIC.md)). `model/hearing.ts` decides who can hear whom,
+walls included, and `model/party-spaces.ts` holds the doors between a party's rooms
+([PARTY_ROOMS.md](../../../../../docs/PARTY_ROOMS.md)). `live-faces.ts` draws a live
 camera in place of the photo, each on its own small canvas at 15 frames a second. Keep presence, name, blocking and seating
 decisions in the existing models. Check the seat surface in `world/model/sitting.ts` against the
 room mesh when changing furniture, and keep the walking anchor separate from the seated offset.

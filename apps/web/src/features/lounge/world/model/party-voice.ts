@@ -1,6 +1,7 @@
 import type { Party, PartyVoiceGrant } from '@games/api-client';
 import type { LoungeWorld } from '../lounge-world';
 import { nearbyMix } from './destination-audio';
+import { wallBetween } from './hearing';
 import type { Faces, VoiceTransport } from './party-voice-transport';
 
 export type VoiceDoor = {
@@ -70,7 +71,7 @@ export class PartyVoiceSession {
   private listeners = new Set<() => void>();
 
   constructor(
-    private world: Pick<LoungeWorld, 'selfId' | 'position' | 'yaw'>,
+    private world: Pick<LoungeWorld, 'selfId' | 'position' | 'yaw' | 'zone'>,
     private door?: VoiceDoor,
   ) {}
 
@@ -289,6 +290,7 @@ export class PartyVoiceSession {
       // be closer on screen, but cannot grant access to another microphone.
       const mix = session.circleId ? { level: 1 } : nearbyMix(position, p, yaw);
       if (mix.level <= 0) return [];
+      if (!session.circleId && wallBetween(this.world.zone.id, position, p)) return [];
       // A stereo path is a per-join choice. Speakers and circles stay on the
       // normal media element, preserving the browser's echo cancellation path.
       const output = session.headphones ? mix : { level: mix.level };

@@ -163,6 +163,8 @@ export function partyPick(
     tables?: readonly PartyTable[];
     onTable: (slot: number) => void;
     onLandmark: () => void;
+    /** The doorway leads to the party's other spaces. */
+    onDoor?: () => void;
   },
 ) {
   const { zone } = world;
@@ -190,14 +192,17 @@ export function partyPick(
     case 'portal':
     case 'guestbook':
       world.walkTo({ x: zone.bounds.maxX - 2, z: zone[pick.kind].z }, instant);
+      if (pick.kind === 'portal') actions.onDoor?.();
       break;
   }
 }
 
-export function partyEnter(world: LoungeWorld): ScenePick | null {
+export function partyEnter(world: LoungeWorld, linked = false): ScenePick | null {
   // The innermost cushions are also in reach of the centrepiece. Use the
   // nearest target, so Enter on those seats still goes to the game.
   const { x, z } = world.position;
+  const { portal } = world.zone;
+  if (linked && Math.hypot(x - portal.x, z - portal.z) < 3) return { kind: 'portal' };
   const table = nearestSpot(world.zone, world.position, 3.4);
   const object = world.zone.id === 'salon' ? firePoint(world.zone) : centre;
   const distance = Math.hypot(x - object.x, z - object.z);

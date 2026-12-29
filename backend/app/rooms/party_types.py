@@ -27,6 +27,8 @@ RECORD_CYCLE = 192_000
 RECORD_BAR = 2
 # A guest's pick keeps the floor this long before another guest can change it.
 RECORD_HOLD = 20
+# A party is at most this many spaces with doors between them, the main one included.
+PARTY_SPACES = 3
 PartyCue = Literal["wave", "cheer", "landmark", "gather"]
 
 

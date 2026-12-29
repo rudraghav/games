@@ -4,6 +4,7 @@ import { LoungeWorld } from '../lounge-world';
 import { besideLandmark, layoutFor, nearLandmark, places } from './destinations';
 import { firePoint } from './fireside';
 import type { Point } from './layout';
+import { doorPoints } from './party-spaces';
 import { buildGrid, findPath, isFree } from './navigation';
 import { roundPosition } from './presence';
 
@@ -82,11 +83,13 @@ export function arrivalPoints(zone: Destination) {
   return points;
 }
 
-/** Start friends on different sides of the same object. No other room data enters the world. */
-export function partyWorld(zone: Destination, self: Self, index: number) {
+/** Start friends on different sides of the same object, or just inside the door they came
+ * through. No other room data enters the world. */
+export function partyWorld(zone: Destination, self: Self, index: number, byDoor = false) {
   const world = new LoungeWorld(layoutFor(zone));
   world.setProfile(self);
-  const point = arrivalPoints(zone)[Math.max(0, index)];
+  const points = byDoor ? doorPoints(zone) : arrivalPoints(zone);
+  const point = points[Math.max(0, index) % points.length];
   if (point) world.walkTo(point, true);
   return world;
 }

@@ -75,7 +75,8 @@ as working voice, and stays off by default.
   The in-memory grant is passed to the SDK after an authorized pulse.
 - The party service returns nearby identity pairs only to the current voice
   tab. It checks both parties’ visibility, consent, a six-second renewal window
-  and distance strictly under seven world units. No roster means disconnect.
+  distance strictly under seven world units, and no wall between them in the
+  same room ([Rooms at a party](PARTY_ROOMS.md)). No roster means disconnect.
   An empty roster means keep listening. A silent tab cannot move the active
   speaker. Another voice join replaces that speaker’s earlier connection.
 - Each official client starts with automatic subscription disabled and denies

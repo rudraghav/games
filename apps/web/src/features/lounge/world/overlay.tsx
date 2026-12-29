@@ -5,6 +5,7 @@ import { memo } from 'react';
 export interface OverlayRegistry {
   tags: Map<string, HTMLElement>;
   bubbles: Map<string, HTMLElement>;
+  /** By table, plus `door`: the sign on the doorway to a party's other spaces. */
   tables: Map<string, HTMLElement>;
   clusters: HTMLElement[];
   edge: HTMLElement | null;

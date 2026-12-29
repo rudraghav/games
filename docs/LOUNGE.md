@@ -15,6 +15,9 @@ in a room its host listed there, see it only when the player is linked to Google
 **Shared music.** A private party has [one DJ](PARTY_MUSIC.md). Everyone hears the same record at
 the same moment, any guest can change it, and it leans back while people talk.
 
+**Rooms at a party.** The host can [join up to three spaces](PARTY_ROOMS.md) with doors. Friends walk
+between them, talk stays in its room, and the walls of the Frat House stop sound.
+
 **Live camera.** In a private party, someone in voice can also turn on their camera. Their face
 then replaces the picture in their circle, on the floor and in the list, for the people who can hear
 them and nobody else. See [private voice and camera](PARTY_VOICE.md#camera). Public lounges have no

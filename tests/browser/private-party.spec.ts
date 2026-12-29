@@ -114,7 +114,7 @@ test('friends can gather, visit the game and return through a locked door', asyn
     );
     await gather.click();
     expect((await sent).status()).toBe(200);
-    const status = guest.getByRole('main', { name: 'Private house party' }).getByRole('status');
+    const status = guest.locator('.house-announcement');
     await expect(status).toContainText('Mira calls everyone over');
     await walk.click();
     await expect(status).toContainText('Beside Mira');
@@ -194,9 +194,12 @@ test('the same guests can return mid-match after an invite is replaced, until re
     expect(Object.keys(inParty).sort()).toEqual([
       'beat_ms',
       'circle',
+      'deck',
+      'elsewhere',
       'owner_id',
       'people',
       'revision',
+      'spaces',
       'tables',
       'voice_available',
       'voice_peers',

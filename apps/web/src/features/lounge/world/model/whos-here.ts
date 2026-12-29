@@ -1,4 +1,4 @@
-import { EARSHOT, withinEarshot } from './presence';
+import { canHear } from './hearing';
 
 /**
  * The "Who's here" sheet (house-party plan B1). Pure: who is in the salon, grouped by how
@@ -38,12 +38,12 @@ export interface HereRow extends HereEntry {
 const ORDER: Record<HereGroup, number> = { table: 0, near: 1, room: 2 };
 
 /** Everyone else, closest group first; within a group the nearest first, then by name. */
-export function whosHere(people: readonly HereEntry[], self: { at: Point; spot: string | null }): HereRow[] {
+export function whosHere(people: readonly HereEntry[], self: { at: Point; spot: string | null; zone?: string }): HereRow[] {
   const distance = (entry: HereEntry) => (entry.at ? Math.hypot(entry.at.x - self.at.x, entry.at.z - self.at.z) : Infinity);
   const distances = new Map(people.map((entry) => [entry.id, distance(entry)]));
   return people
     .map((entry): HereRow => {
-      const inEarshot = entry.at !== null && withinEarshot(self.at, entry.at, EARSHOT);
+      const inEarshot = entry.at !== null && canHear(self.zone ?? 'salon', self.at, entry.at);
       const group: HereGroup = self.spot !== null && entry.spot === self.spot ? 'table' : inEarshot ? 'near' : 'room';
       return { ...entry, group, inEarshot };
     })

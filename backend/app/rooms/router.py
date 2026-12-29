@@ -27,6 +27,7 @@ from app.rooms.schemas import (
     MeView,
     Move,
     OwnProfileView,
+    PartyArrival,
     PartyCircleAction,
     PartyCircleView,
     PartyDeck,
@@ -208,6 +209,13 @@ def close_party_table(
 @router.post("/rooms/{room_id}/party/pulse", response_model=PartyView)
 def party_pulse(room_id: str, data: PartyPulse, actor: Actor, svc: Service) -> PartyView:
     return svc.party_pulse(actor, room_id, data)
+
+
+@router.post("/rooms/{room_id}/party/enter", status_code=204)
+def enter_party_space(
+    room_id: UUID, data: PartyArrival, actor: Actor, svc: Service,
+) -> None:
+    svc.enter_party_space(actor, str(room_id), data)
 
 
 @router.put("/rooms/{room_id}/party/record", response_model=PartyDeck)

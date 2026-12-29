@@ -1,0 +1,167 @@
+@layer components {
+  .party-spaces {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--color-border);
+  }
+  .party-spaces li,
+  .house-list .party-spaces li {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 76px;
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .party-spaces canvas {
+    display: block;
+    width: 88px;
+    height: 52px;
+    object-fit: cover;
+    border-radius: var(--radius-small);
+  }
+  .party-spaces strong,
+  .party-spaces small {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+  .party-spaces strong {
+    font-size: 16px;
+    line-height: 1.3;
+  }
+  .party-spaces small {
+    color: var(--color-ink-muted);
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .party-spaces em {
+    color: var(--color-pine);
+    font: 600 14px/1 var(--font-body);
+  }
+  .party-spaces .button {
+    min-height: 44px;
+  }
+  .party-spaces-faces {
+    display: flex;
+  }
+  .party-spaces-faces > * + * {
+    margin-left: calc(-1 * var(--space-2));
+  }
+  .party-spaces-note {
+    margin: 0 0 var(--space-4);
+    color: var(--color-ink-muted);
+  }
+  .party-doorway {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    padding: 0 var(--space-4);
+    border: 0;
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-soft);
+    font: 600 14px/1.2 var(--font-body);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition:
+      background-color 140ms ease,
+      transform 140ms ease;
+  }
+  .party-doorway:hover {
+    background: var(--color-sage-light);
+  }
+  .party-doorway:active {
+    transform: scale(0.97);
+  }
+  .party-doorway:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .house-list h3 {
+    margin: var(--space-6) 0 var(--space-3);
+    font: 500 21px/1.2 var(--font-display);
+  }
+  .party-door-choice {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .party-door-choice legend {
+    padding: 0;
+    font-weight: 600;
+  }
+  .party-door-choice p {
+    color: var(--color-ink-muted);
+    font-size: 13px;
+  }
+  .house-control-stack .party-door-choice label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 44px;
+    font-weight: 500;
+  }
+  .party-door-choice input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--color-pine);
+  }
+  .party-corner .house-count span {
+    display: none;
+  }
+  @media (max-width: 760px) {
+    /* One button for both counts. It opens the list, which has the rooms. */
+    .party-corner .party-doorway {
+      display: none;
+    }
+    .party-corner[data-linked] {
+      flex-direction: column;
+      right: 172px;
+    }
+    .party-corner[data-linked] .house-count {
+      gap: var(--space-1);
+      padding-inline: var(--space-3);
+      max-width: 100%;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .party-corner .house-count span {
+      display: inline;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    /* The record keeps its place as a disc. Its name is in the panel. */
+    .party-corner[data-linked] .party-playing {
+      width: 44px;
+      padding: 0 7px;
+      overflow: hidden;
+      font-size: 0;
+      gap: 0;
+    }
+    .party-corner[data-linked] .party-playing svg {
+      display: none;
+    }
+    .party-spaces li,
+    .house-list .party-spaces li {
+      grid-template-columns: 72px minmax(0, 1fr) auto;
+    }
+    .party-spaces canvas {
+      width: 72px;
+    }
+    .party-spaces-faces {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .party-doorway {
+      transition: none;
+    }
+  }
+}

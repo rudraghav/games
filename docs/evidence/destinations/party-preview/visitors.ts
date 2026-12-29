@@ -104,6 +104,9 @@ export class Visitors {
       revision: 1,
       people,
       tables: [],
+      // One room. The doors between rooms need the server.
+      spaces: [],
+      elsewhere: [],
       beatMs: null,
       circle: null,
       voiceAvailable: false,

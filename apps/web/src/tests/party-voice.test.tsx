@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mapParty, mapPartyVoice } from '@games/api-client/house-party';
 import type { Party, PartyVoiceGrant } from '@games/api-client';
 import { isBackendRoute } from '@/lib/backend-routes';
+import { layoutFor } from '@/features/lounge/world/model/destinations';
 import { PartyVoiceSession } from '@/features/lounge/world/model/party-voice';
 import {
   connectPartyVoice,
@@ -52,7 +53,7 @@ afterEach(() => {
 
 function fixture() {
   vi.useFakeTimers({ now: 1000 });
-  const world = { selfId, position: { x: 0, z: 0 }, yaw: 0 };
+  const world = { selfId, position: { x: 0, z: 0 }, yaw: 0, zone: layoutFor('garden') };
   const door = { join: vi.fn(async () => grant), leave: vi.fn(async () => {}) };
   const transport = {
     setPeers: vi.fn(),
@@ -156,6 +157,27 @@ describe('one consent per visit', () => {
     expect(session.snapshot().status).toBe('live');
     session.leave();
   });
+  it('stops at a wall in the house, and starts again beyond it', async () => {
+    const f = await connected();
+    f.world.zone = layoutFor('frat');
+    // Mira stands two units away, on the other side of the billiards room wall.
+    f.pulse({
+      ...party,
+      people: party.people.map((p) => (p.id === other ? { ...p, x: -4, z: 8 } : p)),
+    });
+    const latest = () => f.transport.setPeers.mock.lastCall![0];
+    f.world.position = { x: -2, z: 8 };
+    f.session.mix();
+    expect(latest()).toEqual([]);
+    f.world.position = { x: -4, z: 9.5 };
+    f.pulse({
+      ...party,
+      people: party.people.map((p) => (p.id === other ? { ...p, x: -4, z: 8 } : p)),
+    });
+    expect(latest()).toHaveLength(1);
+    f.session.leave();
+  });
+
   it('tracks movement and camera turns without resending a static mix', async () => {
     const { session, transport, world, pulse } = await connected(true);
     const latest = () => transport.setPeers.mock.lastCall?.[0][0];

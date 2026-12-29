@@ -366,6 +366,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rooms/{room_id}/party/enter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enter Party Space */
+        post: operations["enter_party_space_v1_rooms__room_id__party_enter_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rooms/{room_id}/party/record": {
         parameters: {
             query?: never;
@@ -2318,6 +2335,21 @@ export interface components {
             /** Card Back */
             card_back?: string | null;
         };
+        /**
+         * PartyArrival
+         * @description Where a guest comes out after walking through a door.
+         */
+        PartyArrival: {
+            /**
+             * Zone
+             * @enum {string}
+             */
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
+            /** X */
+            x: number;
+            /** Z */
+            z: number;
+        };
         /** PartyCircleAction */
         PartyCircleAction: {
             /**
@@ -2384,6 +2416,29 @@ export interface components {
             by: string | null;
             /** Elapsed Ms */
             elapsed_ms: number;
+        };
+        /**
+         * PartyElsewhere
+         * @description Someone in another of the party's linked spaces: who and where, never what they are doing.
+         */
+        PartyElsewhere: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Avatar */
+            avatar: number;
+            /** Frame */
+            frame?: string | null;
+            /** Photo */
+            photo?: string | null;
+            /**
+             * Zone
+             * @enum {string}
+             */
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
+            /** Calling */
+            calling?: string | null;
         };
         /** PartyEntryReview */
         PartyEntryReview: {
@@ -2468,6 +2523,8 @@ export interface components {
             party_limit?: number | null;
             /** Party Access */
             party_access?: ("link" | "named" | "approval") | null;
+            /** Doors */
+            doors?: ("salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat")[] | null;
         };
         /** PartyTableOpen */
         PartyTableOpen: {
@@ -2527,6 +2584,10 @@ export interface components {
             deck?: components["schemas"]["PartyDeck"] | null;
             /** Tables */
             tables?: components["schemas"]["PartyTableView"][];
+            /** Spaces */
+            spaces?: ("salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat")[];
+            /** Elsewhere */
+            elsewhere?: components["schemas"]["PartyElsewhere"][];
             /**
              * Zone
              * @enum {string}
@@ -3147,6 +3208,8 @@ export interface components {
             party_slot?: number | null;
             /** Party Zone */
             party_zone?: ("salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat") | null;
+            /** Party Doors */
+            party_doors?: ("salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat")[];
             /** Party Limit */
             party_limit?: number | null;
             /** Party Access */
@@ -4357,6 +4420,41 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PartyView"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enter_party_space_v1_rooms__room_id__party_enter_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartyArrival"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
