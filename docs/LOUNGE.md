@@ -16,6 +16,27 @@ Tapping your own seated picture leaves you in place. Seated guests rest on the c
 including the upstairs tables. Reduced motion keeps pictures still. Labels and taps follow the
 picture as drawn, including on the upper floor and in portrait.
 
+## Seven places, not one room in seven colours
+
+Built on 29 December 2026 on branch `claude/lounge-spaces`. Not released yet.
+[Pictures, checks and limits](evidence/lounge-spaces-2026-12-29/README.md).
+
+- **Moonlit garden.** A koi pond with a round deck, a bridge and stepping stones. A paper moon
+  hangs over the water. Two quiet spots: under the plum tree and by the bamboo.
+- **Frat House.** Each room has its own floor and furniture. Four seats face the backyard fire.
+- **Dune Palace.** Open sand between a stage, a camp of tents, the Afterglow tent and a chai cart.
+- **Monsoon terrace.** Wet stone below a timber deck, with three benches round a brazier in the dry.
+- **Coral club.** Six alcoves open to one pearl, each with coral of its own colour.
+- **Starlight observatory.** The tables stand on the orbits of the brass orrery.
+- **Persian salon.** Unchanged.
+
+Every table keeps its name and its seats, so games, parties and invitations work as before.
+
+**Finding your way.** Looking at a place on the map or in the guide never moves you. The guide says
+where you are. **Walk** only walks. A button that also starts something says **Go and play**; where
+you already stand it says **Play**. The small map marks you. Closing the guide returns the keyboard
+focus to the button that opened it.
+
 ## V28 · Stage and room detail
 
 The Frat House booth has two platters, side grilles, faders and a level display.
@@ -29,7 +50,7 @@ venues and 3.6 million elsewhere. Zoom, camera coverage and tap targets stay fix
 
 In the Frat House, House games shows your current room. Use Jump to… to browse
 Downstairs, Game rooms, Upstairs or Backyard. Choosing a section keeps you where
-you are. Choosing a stop starts the walk or its activity.
+you are. (The buttons were renamed on 29 December; see "Finding your way" above.)
 The firepit and dance floor share an instanced lighting pass with room lamps.
 Dune Palace has window light and the gallery casts shadows. The DJ records start
 loading when audible, once per track per visit. House and palace skip hidden salon

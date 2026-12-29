@@ -26,6 +26,20 @@ For repeatable checks use `?zone=frat&view=dj&zoom=84&pose=sway&cast&guests=5`,
 For foreground frame intervals append `&timed`. The test clock discards the
 first 20 frames and the synthetic presence never reaches the network.
 
+**Each room has a plan.** `world/model/floor-plan.ts` is the shared shape: tables, benches, solid
+objects, trails and the spots people arrive at. The garden's plan is `model/garden.ts`, the terrace,
+reef and observatory plans are in `model/room-plans.ts`, and Frat House and Dune Palace keep
+`model/venues.ts`. The salon still uses `model/layout.ts`. One plan feeds the furniture, the
+collisions, the painted floor (`room-ground.ts`, `room-floors.ts`, `moonlit-garden.ts`, `palace.ts`)
+and the small map, so change the plan and everything follows. Keep all six table ids and their seat
+counts. `model/room-plans.test.tsx`, `model/garden.test.tsx` and `model/destinations.test.tsx` walk
+to every seat, bench, door, cabinet and landmark side. The garden's moonlight is one small picture
+baked in Blender: [how to bake it again](../../../../../docs/evidence/lounge-spaces-2026-12-29/bake/README.md).
+
+**Guide and maps.** `placeAt` in `model/venues.ts` names where someone stands. `VenueGuide.tsx` and
+`VenuePlan.tsx` only look; walking and starting are separate, named actions.
+`tests/browser/destinations.spec.ts` checks that looking moves nobody and starts nothing.
+
 V26 builds the first five rooms with `world/destination-furniture.ts`. Match the seat anchor, table height and sightline to the card overlay in both camera angles. The Frat House loft uses a single walkable height for each x,z in `world/model/house.ts`. Both staircases interpolate that height. Camera, name tags, furniture, ray picking and party guests must all agree. Keep the four table matches first in the station array because they own independent animated meshes. The additional fixtures share a mesh and retain station-specific triangle ranges.
 
 `HouseActivities` loads on demand. Serve the existing drink or sweet token to presence. Recipes, toast timing and both turntables stay local. Dance steps use the existing party session when available. A public visitor sees a local animation. Dune Palace shares the fire activity and keeps its stage mix.
@@ -499,7 +513,8 @@ bundle; the home page and the room only carry an entry link from `shared/lounge-
 
 Browser checks: `tests/browser/lounge.spec.ts` (two or more people, the local transport
 bridged between browser contexts) and `tests/browser/lounge-performance.spec.ts`
-(`GAMES_LOUNGE_PERF=1`). Budgets: `node scripts/check_lounge_budget.mjs` after `pnpm build`.
+(`GAMES_LOUNGE_PERF=1`). Both need a build made with `NEXT_PUBLIC_LOUNGE_DEMO=1` for the tests that
+use the measuring crowd; `docs/evidence/lounge-motion/check_motion.py --run` makes one. Budgets: `node scripts/check_lounge_budget.mjs` after `pnpm build`.
 
 ## Live motion and sound
 

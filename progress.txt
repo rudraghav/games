@@ -4,6 +4,12 @@ Start from 9dc43de. Outcome: each lounge should feel like its own place. Order: 
 
 Acceptance: six tables keep ids, order and 6, 4, 6, 5, 6, 4 seats; every seat, bench, door, cabinet, station and landmark side is free and reachable; no private guest arrives inside another; lazy lounge JavaScript under 260 KiB and textures under 768 KiB; steady 60 frames a second in the measured views; matched before and after pictures; frontend and tooling checks pass.
 
+Built locally, not pushed, merged or deployed. Six rooms have their own floor plans; the salon keeps its layout because layout.ts was excluded. The owner asked for pictures, never cartoon figures, so guest-figures.ts and the two cartoon DJs are gone and SalonScene.tsx changed for that request only. The guide and maps say where you are, and looking never moves you.
+
+Checks: verify.py frontend and tooling passed (2,200 tests, build, budgets). destinations 14 of 14. lounge 38 passed, 2 phone skips by design; its crowd test and lounge-performance need a NEXT_PUBLIC_LOUNGE_DEMO=1 build. party-integration: the three-friends test passed; "shared preview" fails on this branch and on 9dc43de alike, because render.cjs cannot resolve /game-art/last-local.webp from arcade.css. 60 frames a second in all seven rooms in Chrome on this Mac. Physical phones, voice and the owner's own Chrome profile were not tested. Results, pictures, risks and integration steps: docs/evidence/lounge-spaces-2026-12-29/README.md.
+
+Next: real profile photos and live camera need the owner's decision and server work. Persian salon hearth seating waits for layout.ts.
+
 ## 29 December 2026 · V29.1 production refresh and Games handover
 
 Goal from ef4b2aa. Publish all current Games application work, check the public domain, then make the product, lounge, shooter, UI, UX, technical decisions, tools, sources and unfinished tests easy to hand to a new collaborator. Preserve concurrent checkouts. Acceptance requires a matching deployment, separate live and local results, a navigable documentation index and no application changes in the documentation follow-up.
