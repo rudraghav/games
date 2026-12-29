@@ -20,6 +20,8 @@ Final checks on this tree: 2,337 frontend tests, lint, types, import boundaries,
 
 Not checked: the real relay and its real SDK, two different networks, a physical phone, Safari, Firefox, Edge, and whether any of it is fun; no person has played a team run. Before release: migration 7b3e9d15c0a4 (after the five from claude/party-people), then PARTY_COOP_ENABLED in a test environment. Integration notes: this branch changes Last Local files, last-local.css, Arcade.tsx, arcade.css and party-voice-transport.ts that Codex wrote, and docs, scripts/verify.py and progress.txt overlap with Codex's Bay 06 task. Nothing is pushed, merged, migrated or released.
 
+Cleanup. Stopped the preview and the throwaway database, and confirmed no process or port of this task is left. Removed the test databases, browser output, comparison copies, the Next build and the backend/.venv link, about 805 MB. Kept: the review pictures in .vercel/claude-lounge-report, and 2 MB of small test scripts in the session scratch folder (the three-window test and the stand-in relay), needed to retest before a release; remove them once these branches are merged or dropped.
+
 ## 29 December 2026 · Real people at the party, then the review list (branch claude/party-people)
 
 Start from ed87108 on claude/lounge-spaces. The owner asked for the review's whole list, in order: real faces, shared DJ, linked rooms, online house games, friend alerts, then Last Local. That lifts the earlier rule against server changes for this work. Nothing is pushed, migrated or released without asking.
