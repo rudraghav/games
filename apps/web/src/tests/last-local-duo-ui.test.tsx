@@ -30,7 +30,7 @@ it('starts the selected Open Field loadout offline, pauses both seats, then resu
   expect(s.map.id).toBe('field');
   expect(s.siege).toBe(true);
   expect(s.player.primary?.gun.id).toBe(guns[0].id);
-  expect(s.partner?.primary?.gun.id).not.toBe(guns[0].id);
+  expect(s.team?.[0].primary?.gun.id).not.toBe(guns[0].id);
   const move = { ...idle, my: 1, ax: 1, fire: true };
   const tick = () => session.sample(s, move, 1 / 60);
   tick();
@@ -42,7 +42,7 @@ it('starts the selected Open Field loadout offline, pauses both seats, then resu
   for (let i = 0; i < 12; i++) tick();
   expect(s.time - paused.time).toBeCloseTo(0.2);
   expect(s.player.y).toBeGreaterThan(paused.player.y);
-  expect(s.partner).not.toEqual(paused.partner);
+  expect(s.team).not.toEqual(paused.team);
   session.close();
   const ended = structuredClone(s);
   tick();
@@ -88,12 +88,12 @@ it('projects only the fractional frame on pooled actors without advancing simula
   const { s } = practicePair(guns[1], 'swarm', 224);
   const view = motionView();
   Object.assign(s.player, { x: 10, y: 10, vx: 6, vy: 0 });
-  Object.assign(s.partner!, { x: 17, y: 16, vx: 0, vy: -3 });
+  Object.assign(s.team![0], { x: 17, y: 16, vx: 0, vy: -3 });
   Object.assign(s.enemies[0], { x: 12, y: 15, vx: 3, vy: 0 });
   const original = structuredClone(s);
   const projected = view(s, 1 / 120, false);
   expect(projected.player.x).toBeCloseTo(10.05);
-  expect(projected.partner?.y).toBeCloseTo(15.975);
+  expect(projected.team?.[0].y).toBeCloseTo(15.975);
   expect(projected.enemies[0].x).toBeCloseTo(12.025);
   expect(projected.time).toBeCloseTo(s.time + 1 / 120);
   expect(view(s, 1, false).player.x).toBeCloseTo(10.1);

@@ -26,7 +26,7 @@ function duel(id: string, swarm = false, team = false) {
     224,
     swarm,
     false,
-    team ? guns[1] : undefined,
+    team ? [guns[1]] : undefined,
   );
   s.wave = 5;
   s.remaining = 1;

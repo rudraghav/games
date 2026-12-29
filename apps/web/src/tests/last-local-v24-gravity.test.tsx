@@ -14,7 +14,7 @@ import { View } from '@/games/last-local/world';
 const planet = guns.find((g) => g.id === 'little-planet')!;
 const rocket = guns.find((g) => g.id === 'firecracker')!;
 function lab(team = false) {
-  const s = createArena(grass, planet, 49, true, false, team ? rocket : undefined);
+  const s = createArena(grass, planet, 49, true, false, team ? [rocket] : undefined);
   s.wave = 1;
   for (const y of [10, 11.6, 8.4, 12.6, 13.5]) {
     spawn(s, 'walker', { x: 10, y });

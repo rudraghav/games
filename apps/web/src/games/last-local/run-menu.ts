@@ -20,14 +20,14 @@ const clock = (t: number) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60
 function report(s: SimState) {
   const rows: [string, number | string][] = [
     ['Round', s.wave],
-    [s.partner ? 'Team kills' : 'Kills', s.kills],
+    [s.team ? 'Team kills' : 'Kills', s.kills],
     ['Best streak', s.run.bestStreak],
     ['Time', clock(s.time + (s.tour?.elapsed ?? 0))],
   ];
   return `<div class="ll-stats">${rows.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`;
 }
 function packSize(s: SimState) {
-  if (s.partner || s.over || s.forging || !s.player.primary || !s.player.stowed?.length) return 0;
+  if (s.team || s.over || s.forging || !s.player.primary || !s.player.stowed?.length) return 0;
   return s.player.stowed.length + 1;
 }
 
@@ -77,6 +77,18 @@ export function navigatePack(key: string, button: HTMLButtonElement) {
     cards[i].focus();
   }
   return true;
+}
+
+/** Names are known only in a run between friends at one party. */
+function teamHelp(s: SimState) {
+  const friends = s.team!.some((p) => p.name);
+  const leaving = !friends
+    ? 'Leaving ends this team run.'
+    : s.player.id === 0
+      ? 'If you leave, the run ends for everyone.'
+      : 'If you leave, your friends play on.';
+  return `<div><p><b>Co-op · ${friends ? 'Your friends are waiting' : 'Both players paused'}</b></p>
+    <p>Diamonds on the radar are teammates. Stay close to a downed teammate for 1.5s to revive them. ${leaving}</p></div>`;
 }
 
 export function runMenu(
@@ -134,7 +146,7 @@ export function runMenu(
      <div class="ll-exit"><button class="ll-start" data-choice="leave">${icons.MoveRight} Extract</button><button data-choice="continue">${icons.ChevronsRight} Keep fighting</button></div>
      </div>`;
   }
-  if (s.partner && s.over) {
+  if (s.team && s.over) {
     return `<div class="ll-panel ll-milestone">${location}<h2 id="ll-heading">Squad down</h2>
     ${report(s)}
     <p>Team run complete. Your solo best stays separate.</p>
@@ -185,7 +197,7 @@ export function runMenu(
    ${report(s)}
    ${field && record ? '<p class="ll-personal-best">' + record + '</p>' : ''}
    <div class="ll-layout">${radar(a, s)}
-    ${s.partner ? '<div><p><b>Co-op · Both players paused</b></p><p>Look for the teal diamond. Stay close to a downed teammate for 1.5s to revive them. Leaving ends this team run.</p></div>' : field ? '<div><p><b>Open ground</b></p><p>Keep running in any direction. Cycle collected guns with Z / X, the wheel or Next. Your backup pistol always has reserve rounds.</p></div>' : `<div>${s.siege && !s.intermission ? '<p><b>' + formation(s).name + '</b> · ' + formation(s).hint + '</p>' : ''}<p><b>${a.eventName}${eventClock(s)}</b> · ${a.eventHint}</p><p>${advice}</p><p><b>${eliteFor(a).name}</b> · ${eliteFor(a).hint}</p><p><b>${powerFor(a).name}</b> · ${needed(s)} kills · F or tap. ${powerFor(a).hint}</p>${mods ? `<p class="ll-owned">${mods}</p>` : ''}</div>`}</div>
+    ${s.team ? teamHelp(s) : field ? '<div><p><b>Open ground</b></p><p>Keep running in any direction. Cycle collected guns with Z / X, the wheel or Next. Your backup pistol always has reserve rounds.</p></div>' : `<div>${s.siege && !s.intermission ? '<p><b>' + formation(s).name + '</b> · ' + formation(s).hint + '</p>' : ''}<p><b>${a.eventName}${eventClock(s)}</b> · ${a.eventHint}</p><p>${advice}</p><p><b>${eliteFor(a).name}</b> · ${eliteFor(a).hint}</p><p><b>${powerFor(a).name}</b> · ${needed(s)} kills · F or tap. ${powerFor(a).hint}</p>${mods ? `<p class="ll-owned">${mods}</p>` : ''}</div>`}</div>
     ${objectives}
     <div class="ll-resume-actions"><div class="ll-resume-primary"><button class="ll-start" data-action="resume">${icons.Play} Resume</button>
     ${pack ? `<button data-action="pack" title="Carried guns" aria-label="Carried guns">Guns · ${pack}</button>` : ''}</div>

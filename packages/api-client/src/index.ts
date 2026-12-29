@@ -7,6 +7,7 @@ import type {
   PartyPulse,
   PartyRecord,
   PartyZone,
+  RunCommand,
 } from './house-party';
 export type {
   Party,
@@ -20,8 +21,11 @@ export type {
   PartyDeck,
   PartyPulse,
   PartyRecord,
+  PartyRun,
+  PartyRunGrant,
   PartyZone,
   PartyVoiceGrant,
+  RunCommand,
   PartyTable,
 } from './house-party';
 import type { AlertDevice } from './friends';
@@ -467,6 +471,25 @@ export function createApi(accessToken?: () => Promise<string | null>) {
           await client.POST('/v1/rooms/{room_id}/party/house', {
             params: params(id),
             body: { table, ...command },
+          }),
+        ),
+      );
+    },
+    /** Start, join or leave a Last Local team at this party. Starting and joining return a pass. */
+    async partyRun(id: string, zone: NonNullable<PartyZone>, command: RunCommand) {
+      const { mapPartyRun } = await import('./house-party');
+      return mapPartyRun(
+        unwrap(
+          await client.POST('/v1/rooms/{room_id}/party/run', {
+            params: params(id),
+            body: {
+              zone,
+              action: command.action,
+              ...('runId' in command ? { run_id: command.runId } : {}),
+              ...('link' in command ? { link: command.link } : {}),
+            },
+            // A closing tab still hands its place back.
+            keepalive: command.action === 'leave',
           }),
         ),
       );

@@ -27,6 +27,7 @@ const room: View = {
   revision: 1,
   people: [me, other],
   voice_available: false,
+  runs_available: false,
   voice_peers: null,
 };
 function boot() {

@@ -714,7 +714,25 @@ class LoungeService:
                 FriendRepository(self.session).end_friendship(actor.id, data.user_id)
                 self.repo.flush()
                 revoked.extend(self.repo.evict_blocked_voice(actor.id, data.user_id))
-            return self._blocks(actor)
+            blocks = self._blocks(actor)
+        self._settle_runs(actor.id, data.user_id)
+        return blocks
+
+    def _settle_runs(self, *users: str) -> None:
+        """End the party runs that a block or a ban no longer allows.
+
+        Parties lock their room before their people, and the callers have just locked the people.
+        A step of its own keeps that order, so the two can never wait for each other.
+        """
+        with self.session.begin():
+            rooms = self.repo.rooms_with_runs(*users)
+        for room_id in rooms:
+            with revocations() as revoked, self.session.begin():
+                room = self.repo.room(room_id, lock=True)
+                if room and room.arcade_runs:
+                    runs = self.repo.settle_runs(room, time.time())
+                    room.arcade_runs = runs.runs
+                    revoked.extend(runs.revoked)
 
     def unblock(self, actor: Identity, user_id: str) -> BlockList:
         self._rate(actor, "lounge-block", 30)
@@ -839,6 +857,7 @@ class LoungeService:
             removed = self._remove_from_zone(data.user_id, zone.id)
             self.repo.lock_voice(data.user_id)
             revoked.extend(self.repo.evict_zone_voice(zone.id, data.user_id, ban=True))
+        self._settle_runs(data.user_id)
         log.info("games.lounge.ban zone=%s timed=%s", zone.id, expires_at is not None)
         return ZoneBanView(zone=zone.id, user_id=data.user_id, expires_at=expires_at, removed=removed)
 

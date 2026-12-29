@@ -93,6 +93,31 @@ export type HouseCommand =
     };
 export const mapHouseTable = (wire: Wire['HouseTableView'] | null) =>
   houseView.nullable().parse(wire);
+const run = z
+  .object({
+    id: z.string().uuid(),
+    playing: z.boolean(),
+    seats: z
+      .array(
+        z.object({
+          user_id: player,
+          name: z.string().min(1).max(80),
+          link: z.string().uuid().nullable(),
+        }),
+      )
+      .min(1)
+      .max(4),
+  })
+  .transform(({ seats, ...rest }) => ({
+    ...rest,
+    seats: seats.map(({ user_id, ...seat }) => ({ ...seat, userId: user_id })),
+  }));
+/** Friends in one Last Local run. The first seat hosts it. */
+export type PartyRun = z.output<typeof run>;
+export type RunCommand =
+  | { action: 'open' }
+  | { action: 'join' | 'play' | 'rest'; runId: string }
+  | { action: 'leave'; runId: string; link: string };
 const guest = z.object({
   id: z.string().uuid(),
   name: z.string().min(1).max(80),
@@ -230,6 +255,9 @@ const projection = z.object({
   // Frat House tables with someone at them. An older server has none.
   house: z.array(seating).max(4).default([]),
   house_table: houseView.nullable().default(null),
+  // Teams in the arcade. An older server cannot connect one.
+  runs: z.array(run).max(6).default([]),
+  runs_available: z.boolean().default(false),
   owner_id: z.string().uuid(),
   revision: z.number().int().nonnegative(),
   people: z.array(guest).max(30),
@@ -242,9 +270,10 @@ const projection = z.object({
     .default(null),
 });
 
+const relay = z.string().regex(/^wss:\/\/[a-z0-9-]+\.livekit\.cloud\/?$/);
 const grant = z.object({
   voice_id: z.string().uuid(),
-  url: z.string().regex(/^wss:\/\/[a-z0-9-]+\.livekit\.cloud\/?$/),
+  url: relay,
   token: z.string().min(1).max(8192),
   // An older server only allows the microphone.
   camera: z.boolean().default(false),
@@ -258,6 +287,21 @@ export function mapPartyVoice(wire: Wire['PartyVoiceGrant']) {
   return { voiceId, url, token, camera };
 }
 export type PartyVoiceGrant = ReturnType<typeof mapPartyVoice>;
+
+const runGrant = z.object({
+  url: relay,
+  token: z.string().min(1).max(8192),
+  link: z.string().uuid(),
+  run,
+});
+export function mapPartyRun(wire: Wire['PartyRunGrant'] | null) {
+  if (!wire) return null;
+  const result = runGrant.safeParse(wire);
+  // Like voice: never repeat the pass in an error.
+  if (!result.success) throw new Error('This run is unavailable.');
+  return result.data;
+}
+export type PartyRunGrant = NonNullable<ReturnType<typeof mapPartyRun>>;
 
 /** Explicitly project the facts the stage needs. Never forward a room snapshot to the renderer. */
 export function mapParty(wire: Wire['PartyView']) {
@@ -311,6 +355,8 @@ export function mapParty(wire: Wire['PartyView']) {
     })),
     house: data.house,
     houseTable: data.house_table,
+    runs: data.runs,
+    runsAvailable: data.runs_available,
     ...(data.tables_omitted ? { tablesOmitted: true as const } : {}),
     ...(data.party_hangout ? { partyHangout: true as const } : {}),
     circle,

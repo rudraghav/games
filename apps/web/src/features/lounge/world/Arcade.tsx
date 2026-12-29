@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { Radio, Play, Gamepad2, Eye, Footprints, ArrowLeft } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Radio, Play, Gamepad2, Eye, Footprints, ArrowLeft, Users } from 'lucide-react';
 import { Button, Modal } from '@games/ui';
 import type { PartyCircle } from '@games/api-client';
 import type { LoungeWorld } from './lounge-world';
 import type { LoungeSession } from './lounge-session';
 import type { SpectatorFrame } from '@/games/last-local/spectator';
+import type { Crew } from '@/games/last-local/duo-crew';
 import { setSounds, soundsOn } from '@/shared/sound';
 import {
   approach,
@@ -20,9 +21,13 @@ import {
   nextFrame,
   type Offer,
 } from './arcade-relay';
+import { TEAM_SIZE, type TeamSession, type TeamState } from './model/team-run';
 import './arcade.css';
 
-type Play = { kind: 'solo' } | { kind: 'race' | 'host' | 'watch'; offer: Offer };
+type Play =
+  | { kind: 'solo' }
+  | { kind: 'team'; crew: Crew }
+  | { kind: 'race' | 'host' | 'watch'; offer: Offer };
 type Props = {
   world: LoungeWorld;
   session?: LoungeSession;
@@ -33,7 +38,11 @@ type Props = {
   circle?: PartyCircle | null;
   send?: (text: string) => Promise<Offer | null>;
   voice?: boolean;
+  /** Up to four guests of a private party in one run. */
+  team?: TeamSession;
 };
+const alone = () => () => undefined;
+const noTeam = (): TeamState | null => null;
 
 function Player({
   mode,
@@ -70,8 +79,9 @@ function Player({
           soundsOn,
           setSounds,
           back: close,
+          crew: mode.kind === 'team' ? mode.crew : undefined,
           challenge:
-            mode.kind === 'solo'
+            mode.kind === 'solo' || mode.kind === 'team'
               ? undefined
               : {
                   seed: seedFor(mode.offer.id),
@@ -249,12 +259,28 @@ export function Arcade({
   send,
   circle,
   voice,
+  team,
 }: Props) {
-  const [play, setPlay] = useState<Play>();
+  const [chosen, setPlay] = useState<Play>();
+  // Being in a team is what puts its game on the screen, so leaving always closes it.
+  const teams = useSyncExternalStore(
+    team?.subscribe ?? alone,
+    team?.snapshot ?? noTeam,
+    team?.snapshot ?? noTeam,
+  );
+  const crew = teams?.crew;
+  const together = useMemo<Play | undefined>(
+    () => (crew ? { kind: 'team', crew } : undefined),
+    [crew],
+  );
+  const play = together ?? chosen;
   const [share, setShare] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, explain] = useState('');
-  const [exit] = useState(() => () => setPlay(undefined));
+  const [exit] = useState(() => () => {
+    team?.leave();
+    setPlay(undefined);
+  });
   const floor = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -284,6 +310,7 @@ export function Arcade({
     surface.setAttribute('data-arcade-playing', '');
     for (const item of targets) item.inert = true;
     releaseMotion(world);
+    toggle(false);
     const onEscape = (e: KeyboardEvent) => {
       if (play.kind === 'watch' && e.key === 'Escape') exit();
     };
@@ -302,7 +329,7 @@ export function Arcade({
             );
       focus?.focus({ preventScroll: true });
     };
-  }, [world, play, exit]);
+  }, [world, play, exit, toggle]);
   function enter(mode: Play) {
     setPlay(mode);
     toggle(false);
@@ -396,7 +423,43 @@ export function Arcade({
               <span>Swarm · First Light</span>
             </div>
           </div>
-          <Button disabled={!live || busy} onClick={() => enter({ kind: 'solo' })}>
+          {team && teams?.available && (
+            <section className="cab-teams" aria-labelledby="cab-teams">
+              <strong id="cab-teams">Play together</strong>
+              <p>Up to four friends in one run, each on your own screen.</p>
+              {teams.runs.map((run) => (
+                <div key={run.id} className="cab-team">
+                  <span>
+                    <b>
+                      <bdi>{run.seats[0].name}</bdi>’s team
+                    </b>
+                    <small>
+                      {run.seats.length} of {TEAM_SIZE}
+                      {run.playing && ' · Playing now'}
+                    </small>
+                  </span>
+                  <Button
+                    variant="secondary"
+                    aria-label={'Join ' + run.seats[0].name + '’s team'}
+                    disabled={!live || teams.joining || run.seats.length >= TEAM_SIZE}
+                    onClick={() => void team.enter(run.id)}
+                  >
+                    {run.seats.length < TEAM_SIZE ? 'Join' : 'Full'}
+                  </Button>
+                </div>
+              ))}
+              <Button disabled={!live} pending={teams.joining} onClick={() => void team.enter()}>
+                <Users size={16} />
+                Start a team
+              </Button>
+              {teams.problem && <p role="alert">{teams.problem}</p>}
+            </section>
+          )}
+          <Button
+            variant={teams?.available ? 'secondary' : 'primary'}
+            disabled={!live || busy}
+            onClick={() => enter({ kind: 'solo' })}
+          >
             <Play size={16} />
             Play solo or with a bot
           </Button>

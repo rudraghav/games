@@ -73,6 +73,7 @@ import {
 } from './model/party-music';
 import { DoorWatch, welcome, type Away } from './model/party-spaces';
 import { HouseSession, type HouseDoor } from './model/house-tables';
+import { TeamSession, type RunDoor } from './model/team-run';
 import { Disc } from './RecordCrate';
 import './party-floor.css';
 import './party-spaces.css';
@@ -118,6 +119,8 @@ interface Props {
   music?: MusicDoor;
   /** Sit, throw or stand up at a Frat House table. */
   houseTable?: HouseDoor;
+  /** Start, join or leave a Last Local team at this party. */
+  teamRun?: RunDoor;
   /** Go through a door to another of this party's spaces. */
   onDoor?: (space: Destination) => void;
   /** How you got to this space: through a door, or sent back because yours closed. */
@@ -140,6 +143,7 @@ type Notice = {
   offerSound?: true;
   door?: Destination;
   play?: HouseTableId;
+  team?: string;
 };
 
 /** The party scene only sees the current occupants. Invitations, table chat and game data stay outside. */
@@ -174,6 +178,7 @@ export default function PartyFloor({
   addPhoto,
   music,
   houseTable,
+  teamRun,
   onDoor,
   cameBy,
 }: Props) {
@@ -253,6 +258,7 @@ export default function PartyFloor({
   const [house] = useState(() =>
     houseTable && zone === 'frat' ? new HouseSession(self.id, houseTable) : null,
   );
+  const [team] = useState(() => (teamRun ? new TeamSession(self.id, teamRun) : null));
   const previousTableView = useRef(playing);
   useEffect(() => {
     if (previousTableView.current === playing) return;
@@ -394,6 +400,8 @@ export default function PartyFloor({
       });
     const game = house?.accept(next, sent, next.people);
     if (game && !(arriving && cameBy)) setNotice(game);
+    const gathering = team?.accept(next, sent);
+    if (gathering && !(arriving && cameBy)) setNotice(gathering);
     if (door) setNotice(door);
     const event = events.find((p) => p.cue === 'gather') ?? events[0];
     // Where you came out, and why, matters more than a call from before.
@@ -523,10 +531,13 @@ export default function PartyFloor({
     window.addEventListener('offline', circles.clear);
     schedulePulse.current = schedule;
     const unsubscribe = dance.subscribe(schedule);
-    const settle = house?.onChange(() => {
+    const look = () => {
       pacing.wake();
       schedule();
-    });
+    };
+    const settle = house?.onChange(look);
+    const settleTeam = team?.onChange(look);
+    if (team) window.addEventListener('pagehide', team.leave);
     void tick();
     const unlisten = listenForChange?.(() => {
       // A hint can only request the next authorized snapshot. During a request,
@@ -537,6 +548,7 @@ export default function PartyFloor({
       stopped = true;
       unlisten?.();
       settle?.();
+      settleTeam?.();
       unsubscribe();
       schedulePulse.current = null;
       // An effect restart needs a fresh snapshot even if its first request was aborted.
@@ -553,8 +565,10 @@ export default function PartyFloor({
       circles.clear();
       dance.clear();
       session.leave();
+      if (team) window.removeEventListener('pagehide', team.leave);
+      team?.leave();
     };
-  }, [world, zone, session, dance, circles, tunes, pacing, house, listenForChange]);
+  }, [world, zone, session, dance, circles, tunes, pacing, house, team, listenForChange]);
 
   // Local changes bypass the heartbeat. Wait for a visible displacement
   // before sending a walk start, rather than spending a burst on one pixel.
@@ -591,7 +605,7 @@ export default function PartyFloor({
     if (!notice) return;
     const wait = notice.offerSound
       ? 20000
-      : notice.who || notice.door || notice.play
+      : notice.who || notice.door || notice.play || notice.team
         ? 12000
         : 4700;
     const timer = window.setTimeout(() => setNotice(null), wait);
@@ -763,6 +777,7 @@ export default function PartyFloor({
               toggle={setArcade}
               voice={voiceState.status === 'live'}
               circle={circle}
+              team={team ?? undefined}
               send={async (text) => {
                 if (!circle?.id) return null;
                 await circles.act({ action: 'send', text }, circle);
@@ -1021,6 +1036,20 @@ export default function PartyFloor({
                     {notice?.play && live ? (
                       <Button size="sm" variant="secondary" onClick={() => playAt(notice.play!)}>
                         Play
+                      </Button>
+                    ) : null}
+                    {notice?.team && team && live ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          setNotice(null);
+                          // The cabinet shows the connection being made, or why it was not.
+                          setArcade(true);
+                          void team.enter(notice.team);
+                        }}
+                      >
+                        Join
                       </Button>
                     ) : null}
                     {invited && live ? (

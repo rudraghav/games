@@ -192,7 +192,7 @@ export function windUpBoss(s: SimState, e: BossMob) {
   // Lock the opening to the same attack as the warning. A phase transition
   // during windup resets turn, so deciding at release can reward the wrong shot.
   const finisher = slot === loop.length - 1 || e.pattern === boss.signature;
-  e.counter = finisher && !s.partner && s.map.id !== 'field' ? 'pending' : undefined;
+  e.counter = finisher && !s.team && s.map.id !== 'field' ? 'pending' : undefined;
   e.turn = (index + 1) % (loop.length + Number(signature));
   const attack = patterns[e.pattern];
   e.windup = attack.windup;
@@ -203,7 +203,7 @@ export function windUpBoss(s: SimState, e: BossMob) {
 
 // A wall stops the rush early, earning a longer opening than a sidestep.
 export function bossCrash(s: SimState, e: Mob) {
-  if (s.partner || s.map.id === 'field' || e.kind !== 'boss') return;
+  if (s.team || s.map.id === 'field' || e.kind !== 'boss') return;
   const duration = 1.1;
   e.special = Math.max(e.special, duration);
   e.counter = { bonus: 75, until: s.time + duration, duration };

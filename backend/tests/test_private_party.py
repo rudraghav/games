@@ -99,11 +99,12 @@ def people(response):
     assert set(data) == {
         "zone", "owner_id", "revision", "people", "voice_available", "voice_peers", "tables",
         "beat_ms", "circle", "deck", "spaces", "elsewhere",
-        "house", "house_table",
+        "house", "house_table", "runs", "runs_available",
     }
     # One space, no doors: nobody is anywhere else.
     assert data["spaces"] == [] and data["elsewhere"] == []
     assert data["house"] == [] and data["house_table"] is None
+    assert data["runs"] == [] and data["runs_available"] is False
     assert type(data["beat_ms"]) is int and 0 <= data["beat_ms"] < 8000
     assert data["tables"][0]["slot"] == 0
     assert data["voice_available"] is False

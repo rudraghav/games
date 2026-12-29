@@ -21,7 +21,14 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from app.rooms.party_types import PartyAccess, PartyCue, PartyDance, PartyHeld, PartyZone
+from app.rooms.party_types import (
+    PartyAccess,
+    PartyCue,
+    PartyDance,
+    PartyHeld,
+    PartyRunSaved,
+    PartyZone,
+)
 
 
 class Base(DeclarativeBase):
@@ -120,6 +127,8 @@ class Room(Base):
     party_doors: Mapped[list[PartyZone]] = mapped_column(JSON, default=list, server_default="[]")
     # Who is at each Frat House table, and the game between them. Empty when nobody plays.
     house_tables: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
+    # Friends in each Last Local run at this party. Empty when nobody plays together.
+    arcade_runs: Mapped[list[PartyRunSaved]] = mapped_column(JSON, default=list, server_default="[]")
     party_record: Mapped[str | None] = mapped_column(String(24), nullable=True)
     party_record_at: Mapped[float | None] = mapped_column(Float, nullable=True)
     party_record_by: Mapped[str | None] = mapped_column(String(36), nullable=True)

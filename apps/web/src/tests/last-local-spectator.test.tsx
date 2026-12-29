@@ -89,7 +89,7 @@ describe('Open Field public projection', () => {
       createState(maps[0], guns[0], 21, true),
       createState(grass, guns[0], 21, true, true),
       createState(grass, guns[0], 21, false, false),
-      createArena(grass, guns[0], 21, true, false, guns[5]),
+      createArena(grass, guns[0], 21, true, false, [guns[5]]),
     ]) {
       expect(projectRun(hidden)).toMatchObject({
         over: true,

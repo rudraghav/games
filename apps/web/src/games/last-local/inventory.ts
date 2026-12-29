@@ -57,7 +57,7 @@ export function nextPrimary(p: Player, direction: 1 | -1 = 1) {
 export function drawPrimary(s: SimState, id: string) {
   const p = s.player,
     pack = p.stowed;
-  if (!pack || !p.primary || s.partner || s.forging || s.over || p.hp <= 0) return false;
+  if (!pack || !p.primary || s.team || s.forging || s.over || p.hp <= 0) return false;
   const next = owned(p, id);
   if (!next || empty(next)) return false;
   const same = next === p.primary;
@@ -77,7 +77,7 @@ export function drawPrimary(s: SimState, id: string) {
 export function cyclePrimary(s: SimState, direction: 1 | -1) {
   const p = s.player,
     pack = p.stowed;
-  if (!pack || !p.primary || s.partner || s.forging) return;
+  if (!pack || !p.primary || s.team || s.forging) return;
   const next = nextPrimary(p, direction);
   if (!next) {
     cue(s, 'message', p, pack.length ? 'Collect ammo to cycle' : 'Collect a gun to cycle');

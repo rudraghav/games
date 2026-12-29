@@ -41,7 +41,7 @@ function mark(type: number, x: number, y: number) {
 const limits = { pack: 125, loot: 14, shots: 18 };
 
 export function projectRun(s: SimState): SpectatorFrame {
-  if (s.map.id !== 'field' || !s.swarm || s.siege || s.partner) {
+  if (s.map.id !== 'field' || !s.swarm || s.siege || s.team) {
     return {
       wave: 1,
       kills: 0,

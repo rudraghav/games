@@ -113,6 +113,10 @@ export type Player = Body & {
   scrap: number;
   perk: boolean;
   invulnerable: number;
+  /** Co-op only. How far a teammate has got with helping this player up, 0 to 1. */
+  revive?: number;
+  /** Co-op only. Shown above a teammate. Set on this screen, never sent between players. */
+  name?: string;
 };
 export type Pickup = Point & {
   id: number;
@@ -141,6 +145,8 @@ export type Cue = Point & {
     'angle' | 'radius' | 'kind' | 'id' | 'strain' | 'plate' | 'impactAngle' | 'finish'
   >;
   signal?: EliteKind | 'contract' | 'quick';
+  /** News about the team itself, which no other message may cover. Only for this screen. */
+  team?: true;
   type:
     | 'dash'
     | 'mod'

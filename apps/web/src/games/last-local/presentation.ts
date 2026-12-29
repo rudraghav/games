@@ -101,8 +101,8 @@ export function motionView() {
   const mobs: Mob[] = [],
     shots: Bullet[] = [];
   const sources = new WeakMap<Body, Body>();
-  let player = {} as Player,
-    partner = {} as Player;
+  let player = {} as Player;
+  const team: Player[] = [];
   let copy: SimState | undefined;
   return (s: SimState, fraction: number, still: boolean, visualLead = 0) => {
     if (still || s.over || fraction + visualLead <= 0.00005 || s.intermission > 0) return s;
@@ -120,7 +120,7 @@ export function motionView() {
     copy = { ...s };
     copy.time += dt + visualLead;
     copy.player = player = pose(s.player, player);
-    copy.partner = s.partner ? (partner = pose(s.partner, partner)) : undefined;
+    copy.team = s.team?.map((p, i) => (team[i] = pose(p, team[i] ?? ({} as Player))));
     for (let i = 0; i < s.enemies.length; i++) {
       const src = s.enemies[i];
       const dst = mobs[i] ?? (mobs[i] = {} as Mob);

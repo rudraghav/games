@@ -25,6 +25,7 @@ from app.models import (
     RoomInvite,
     TarotReading,
 )
+from app.rooms.party_runs import SEEN_SECONDS, PartyRuns
 from app.rooms.party_types import APPROVED, PartyZone, VoiceRemoval
 
 CHANCE_GAME_IDS = ("roulette", "slots")
@@ -342,7 +343,7 @@ class Repository:
                 Room.id, Room.party_zone, Room.owner_id, Room.status, Room.revision,
                 Room.game_id, Room.settings, Room.party_hangout, Room.party_record,
                 Room.party_record_at, Room.party_record_by, Room.party_doors, Room.created_at,
-                Room.house_tables,
+                Room.house_tables, Room.arcade_runs,
                 raiseload=True,
             ))
             .where(Room.id == room_id).with_for_update(read=True)
@@ -494,13 +495,53 @@ class Repository:
         )
         return self._withdraw_access(PartyPresence.room_id.in_(shared), blocked, blocker=blocker)
 
+    def rooms_with_runs(self, *users: str) -> list[str]:
+        """Parties where any of these people may be in a run. The caller locks them in this order."""
+        return [room_id for room_id, runs in self.session.execute(
+            select(Room.id, Room.arcade_runs).where(
+                Room.party_zone.is_not(None),
+                Room.id.in_(select(Member.room_id).where(
+                    Member.user_id.in_(users), Member.active.is_(True),
+                )),
+            ).order_by(Room.id)
+        ) if any(seat["user"] in users for run in runs for seat in run["seats"])]
+
+    def run_people(self, room_id: str, cutoff: float) -> dict[str, str]:
+        """Names of the guests seen lately, including one whose phone has just locked."""
+        return {user_id: name for user_id, name in self.session.execute(
+            select(Profile.id, Profile.name).join(Member, Member.user_id == Profile.id)
+            .where(
+                Member.room_id == room_id, Member.active.is_(True), Member.is_bot.is_(False),
+                Member.seen_at > cutoff,
+            )
+        )}
+
+    def settle_runs(self, room: Room, now: float, entering: str | None = None) -> PartyRuns:
+        """The runs as they stand now. Everyone in one is here, allowed in and nobody's block."""
+        present = set(self.run_people(room.id, now - SEEN_SECONDS))
+        if room.party_zone:
+            barred = self.party_exclusions(room, room.party_zone, room.owner_id, now)
+            present = set() if room.owner_id in barred else present - barred
+        players = {seat["user"] for run in room.arcade_runs for seat in run["seats"]}
+        blocks = self.circle_blocks(sorted(players | ({entering} if entering else set())))
+        return PartyRuns(room.id, room.arcade_runs, present, blocks)
+
     def clear_party(
         self, room: Room, user_id: str | None = None, *, spaces: set[PartyZone] | None = None,
     ) -> list[VoiceRemoval]:
         stmt = delete(PartyPresence).where(PartyPresence.room_id == room.id)
+        removals = []
         if spaces is not None:
             stmt = stmt.where(PartyPresence.annex.in_(spaces))
-        removals = []
+        elif room.arcade_runs:
+            players = {seat["user"] for run in room.arcade_runs for seat in run["seats"]}
+            runs = PartyRuns(room.id, room.arcade_runs, players, set())
+            if user_id is None:
+                runs.clear()
+            else:
+                runs.leave(user_id)
+            room.arcade_runs = runs.runs
+            removals.extend(runs.revoked)
         if user_id is not None:
             removals.extend(self._withdraw_access(PartyPresence.room_id == room.id, user_id))
             self.session.flush()

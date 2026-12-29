@@ -2,7 +2,9 @@ import type { Arena, Point, Rect } from './types';
 
 // Solo Open Field has no perimeter. A two-seat session and its presentation
 // copies keep their shared arena and all existing wire limits.
-export const roaming = (s: { map: Arena; partner?: Point }) => s.map.id === 'field' && !s.partner;
+/** How close a teammate must stay to help someone up. */
+export const reviveRadius = 1.8;
+export const roaming = (s: { map: Arena; team?: unknown }) => s.map.id === 'field' && !s.team;
 export const fieldViewRadius = 18;
 
 export const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));

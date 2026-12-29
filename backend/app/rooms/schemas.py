@@ -9,6 +9,7 @@ from app.games.tarot.style import ReadingStyle
 from app.rooms.party_types import (
     PARTY_SPACES,
     RECORD_CYCLE,
+    RUN_SEATS,
     HouseTable,
     PartyAccess,
     PartyCue,
@@ -214,6 +215,24 @@ class HouseAction(Request):
             or (self.action in ("shoot", "pass", "again")) != (self.round is not None)
         ):
             raise ValueError("Check the table and try again.")
+        return self
+
+
+class PartyRunAction(Request):
+    """Start or join a Last Local run with friends at this party, or leave it."""
+
+    zone: PartyZone
+    action: Literal["open", "join", "play", "rest", "leave"]
+    run_id: UUID | None = None
+    # The pass being handed back. An old tab cannot take a newer one out of the run.
+    link: UUID | None = None
+
+    @model_validator(mode="after")
+    def fields_for_action(self) -> "PartyRunAction":
+        if (self.action == "open") != (self.run_id is None) or (
+            (self.action == "leave") != (self.link is not None)
+        ):
+            raise ValueError("Check the run and try again.")
         return self
 
 
@@ -515,6 +534,30 @@ class HouseTableView(HouseSeating):
     idle: bool
 
 
+class PartyRunSeat(BaseModel):
+    user_id: str
+    name: str
+    # Only the people in a run learn each other's names on its channel.
+    link: str | None
+
+
+class PartyRun(BaseModel):
+    """Friends playing Last Local together. The first seat hosts it."""
+
+    id: str
+    seats: list[PartyRunSeat] = Field(min_length=1, max_length=RUN_SEATS)
+    playing: bool
+
+
+class PartyRunGrant(BaseModel):
+    """A one-minute pass to one run's data channel, for the tab that asked."""
+
+    url: str
+    token: str
+    link: str
+    run: PartyRun
+
+
 class PartyDeck(BaseModel):
     """What the DJ is playing. Every guest starts at the same moment of the same record."""
 
@@ -540,6 +583,9 @@ class PartyView(PartyOrigin):
     # Frat House tables with someone at them, and the one this guest has open.
     house: list[HouseSeating] = Field(default_factory=list, max_length=4)
     house_table: HouseTableView | None = None
+    # Last Local runs friends are in, and whether this server can connect a new one.
+    runs: list[PartyRun] = Field(default_factory=list, max_length=6)
+    runs_available: bool
     zone: PartyZone
     owner_id: str
     revision: int

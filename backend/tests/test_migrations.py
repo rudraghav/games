@@ -168,7 +168,9 @@ def test_guestbook_migration_downgrades_and_upgrades():
 
 
 # The shared record and the doors came later (5b1d8e40c7f3, 8c42a7f1d06e).
-RECORD_COLUMNS = {"party_record", "party_record_at", "party_record_by", "party_doors", "house_tables"}
+RECORD_COLUMNS = {
+    "party_record", "party_record_at", "party_record_by", "party_doors", "house_tables", "arcade_runs",
+}
 SOCIAL_COLUMNS = {"party_hangout", "party_access", "party_limit", "party_requests"}
 
 
@@ -375,3 +377,26 @@ def test_friends_migration_is_private_and_can_be_undone():
             AND grantee IN ('PUBLIC', 'anon', 'authenticated')""")).all()
         assert not session.execute(text("""SELECT 1 FROM pg_policies WHERE schemaname='games'
             AND tablename IN ('friendships', 'push_devices')""")).all()
+
+
+def test_party_runs_start_empty_and_can_be_undone():
+    require_isolated()
+    backend = Path(__file__).resolve().parents[1]
+
+    def alembic(*args: str) -> None:
+        subprocess.run([sys.executable, "-m", "alembic", *args], cwd=backend, check=True)
+
+    def column():
+        with sessions()() as session:
+            return session.execute(text("""SELECT column_default, is_nullable
+                FROM information_schema.columns WHERE table_schema='games'
+                AND table_name='rooms' AND column_name='arcade_runs'""")).one_or_none()
+
+    default, nullable = column()
+    assert default.startswith("'[]'") and nullable == "NO"
+    alembic("downgrade", "6d0e4b7a92c5")
+    try:
+        assert column() is None
+    finally:
+        alembic("upgrade", "head")
+    assert column() is not None

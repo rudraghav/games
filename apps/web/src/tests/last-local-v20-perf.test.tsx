@@ -99,8 +99,8 @@ describe('crowd collisions', () => {
 
 describe('damage direction', () => {
   it('captures contact before separation and only shows it to the hurt partner', () => {
-    const s = createArena(grass, guns[0], 224, true, false, guns[1]);
-    const mate = s.partner!;
+    const s = createArena(grass, guns[0], 224, true, false, [guns[1]]);
+    const mate = s.team![0];
     s.player.x = 4;
     const point = { x: mate.x - 0.35, y: mate.y };
     spawn(s, 'walker', point);

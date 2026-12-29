@@ -109,6 +109,9 @@ export class Visitors {
       elsewhere: [],
       house: [],
       houseTable: null,
+      // Teams for Last Local need the server and the relay.
+      runs: [],
+      runsAvailable: false,
       beatMs: null,
       circle: null,
       voiceAvailable: false,

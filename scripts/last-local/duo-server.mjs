@@ -19,7 +19,7 @@ const code = buildSync({
   stdin: {
     resolveDir: resolve(root, 'apps/web/src/games/last-local'),
     contents:
-      'export * from "./duo-wire";export * from "./duo-sim";export {guns} from "./weapons";',
+      'export * from "./duo-wire";export * from "./duo-seat";export * from "./duo-sim";export {guns} from "./weapons";',
   },
   bundle: true,
   platform: 'node',
@@ -31,7 +31,9 @@ const {
   stepDuo,
   botInput,
   guns,
-  idle,
+  receiveInput,
+  resetSeat,
+  takeInput,
   decodeInput,
   duoPath,
   projectDuo,
@@ -52,52 +54,16 @@ function reject(player, message) {
   send(player, { type: 'error', message });
   player.ws.close();
 }
-function reset(player) {
-  player.intent = idle;
-  player.press = undefined;
-}
-function controls(seat, now) {
-  if (now - seat.seen > 300) reset(seat);
-  if (!seat.press) return seat.intent;
-  const input = seat.press;
-  seat.press = undefined;
-  return input;
-}
-// Keep discrete actions through the next tick, even if a release packet
-// arrives before it. At most one move and one action per tick per seat.
-function request(seat, input, now) {
-  seat.seen = now;
-  if (input.pressed || input.dash || input.swap || input.interact || input.reload) {
-    const old = seat.press ?? idle;
-    seat.press = {
-      ...input,
-      dash: input.dash || old.dash,
-      dashAngle: input.dashAngle ?? old.dashAngle,
-      swap: input.swap || old.swap,
-      reload: input.reload || old.reload,
-      interact: input.interact || old.interact,
-      fire: input.fire || old.fire,
-    };
-  }
-  seat.intent = {
-    ...input,
-    dash: false,
-    pressed: false,
-    reload: false,
-    swap: false,
-    interact: false,
-  };
-}
 function tick(room, now) {
   const { duo, seats } = room;
-  const a = controls(seats[0], now);
+  const a = takeInput(seats[0], now);
   if (room.bot && room.tick % 6 === 0) {
     // Rebuild from a detached public DTO. No reference to the simulation
     // is ever passed into the bounded partner policy.
     const view = receiveDuo(projectDuo(duo.s, []), 1);
-    request(room.bot, bots.get(view.map.id)(view), now);
+    receiveInput(room.bot, bots.get(view.map.id)(view), now);
   }
-  stepDuo(duo, [a, controls(seats[1] ?? room.bot, now)], 1 / 60);
+  stepDuo(duo, [a, takeInput(seats[1] ?? room.bot, now)], 1 / 60);
   room.events.push(...duo.s.cues);
   if (++room.tick % 3 && !duo.s.over) return;
   const frame = projectDuo(duo.s, room.events);
@@ -220,7 +186,7 @@ export async function startDuo({
     }
     player.room = room;
     room.seats.push(player);
-    reset(player);
+    resetSeat(player);
     if (type === 'host') {
       while (waiting.has(room.code)) room.code = invite();
       waiting.set(room.code, room);
@@ -229,15 +195,14 @@ export async function startDuo({
     }
     if (type === 'bot') {
       room.bot = {};
-      reset(room.bot);
+      resetSeat(room.bot);
     }
     for (const seat of room.seats) seat.seen = now;
     // Send the initial view before starting the simulation. Both browsers need
     // a chance to mount their playfields and return from any share sheet.
     room.next = undefined;
     room.duo = createDuo(
-      room.seats[0].gun,
-      room.seats[1]?.gun ?? guns[0],
+      [room.seats[0].gun, room.seats[1]?.gun ?? guns[0]],
       manual && testSeed !== undefined ? testSeed : randomInt(1, 2 ** 32),
       room.pace,
     );
@@ -276,7 +241,7 @@ export async function startDuo({
         room.next = undefined;
         room.pauseSince = room.seats.some((x) => x.paused) ? now : undefined;
         for (const seat of room.seats) {
-          reset(seat);
+          resetSeat(seat);
           seat.ready = false;
           seat.seen = now;
           if (seat !== p) send(seat, { type: 'pause', paused: p.paused });
@@ -286,7 +251,7 @@ export async function startDuo({
       const input = decodeInput(msg);
       if (!input) return ws.terminate();
       if (!room.pauseSince) {
-        request(p, input, now);
+        receiveInput(p, input, now);
         p.ready = true;
         if (room.next === undefined && room.seats.every((peer) => peer.ready))
           room.next = now + stepMs;

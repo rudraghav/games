@@ -169,7 +169,7 @@ it('offers a direct choice on pause without losing upgrades, rounds, reloads or 
   expect(carriedGuns(s)).toBe('');
   expect(drawPrimary(s, middle.gun.id)).toBe(false);
   s.forging = null;
-  s.partner = { ...s.player };
+  s.team = [{ ...s.player }];
   expect(carriedGuns(s)).toBe('');
   expect(drawPrimary(s, middle.gun.id)).toBe(false);
 });
@@ -286,7 +286,7 @@ it('preserves the forge defence and keeps packed guns across a tour', () => {
 });
 
 it('keeps intentional gun trades in team play and blocks queued shots across cycle', () => {
-  const duo = createArena(grass, guns[0], 404, true, false, guns[8]);
+  const duo = createArena(grass, guns[0], 404, true, false, [guns[8]]);
   duo.pickups = [];
   gunDrop(duo, 9);
   const prior = held(duo);

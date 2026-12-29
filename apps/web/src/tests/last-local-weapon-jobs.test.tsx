@@ -37,6 +37,21 @@ const run = (s: ReturnType<typeof range>, seconds: number, input: Partial<Input>
 };
 
 describe('weapon jobs', () => {
+  it('lets a gravity shell from a launcher hurt everyone it pulls in, but no other gravity gun', () => {
+    // The front enemy is hit. The one beside it is inside the pull and is never touched.
+    const beside = (name: string) => {
+      const s = range(name, ['walker', 14, 15], ['walker', 14.4, 16.6]);
+      run(s, 1 / 60, { fire: true });
+      run(s, 1);
+      return 4000 - s.enemies[1].hp;
+    };
+    // A tenth of 113, a third stronger against a walker.
+    expect(beside('Little Planet')).toBeCloseTo(15.3, 0);
+    const others = guns.filter((g) => g.effect === 'vortex' && g.family !== 'Launcher');
+    expect(others.length).toBeGreaterThan(0);
+    for (const { name } of others) expect(jobs[gun(name).family].crush).toBeUndefined();
+  });
+
   it('gives all sixteen families a different job, and no enemy type to both lists', () => {
     const families = [...new Set(guns.map((g) => g.family))];
     expect(Object.keys(jobs).sort()).toEqual(families.sort());

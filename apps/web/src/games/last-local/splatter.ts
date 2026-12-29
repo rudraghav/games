@@ -3,7 +3,7 @@ import { cacheStyle } from './cache';
 import { heavyRound } from './ice';
 import { battlefield } from './battlefield';
 import { roaming, crossing, move } from './sim-geometry';
-import type { SimState } from './sim-model';
+import { operatorOf, type SimState } from './sim-model';
 import type { Cue, Point } from './types';
 import type { View } from './world';
 
@@ -224,7 +224,7 @@ export function splatter() {
 
   function add(f: Cue, s: SimState) {
     damage.add(f, s);
-    const hero = s.partner && f.owner === s.partner.id ? s.partner : s.player;
+    const hero = operatorOf(s, f.owner);
     if (f.contact === 'cache' || f.contact === 'breach' || f.contact === 'ice') {
       const style = cacheStyle(s.map.id);
       const [kind, a, b]: [Chip['kind'], string, string] =

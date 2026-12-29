@@ -79,7 +79,7 @@ it('keeps frost, flames, failed shots and team sessions separate from shatter', 
   expect(fire({ family: 'Rail', extra: 'frost' }).contact).toBeUndefined();
   expect(fire({ family: 'Flame', effect: 'burn' }).contact).toBeUndefined();
   expect(e.frozen).toBeGreaterThan(0);
-  s.partner = { ...s.player, id: 1 };
+  s.team = [{ ...s.player, id: 1 }];
   expect(fire({ family: 'Rail' }).contact).toBeUndefined();
   expect(e.frozen).toBeGreaterThan(0);
   expect(s.run.shatters).toBeUndefined();

@@ -76,6 +76,13 @@ export function pace(s: Pick<SimState, 'swarm' | 'siege' | 'map'>): Pace {
   return s.siege ? paces.siege : s.swarm ? paces.swarm : paces.classic;
 }
 
+/**
+ * Three or four players bring more guns than the waves were made for, so enemies get tougher.
+ * With these numbers scripted teams of two, three and four last about as many rounds.
+ */
+const toughness = [1, 1, 1.6, 2.6];
+export const teamToughness = (s: Pick<SimState, 'team'>) => toughness[s.team?.length ?? 0];
+
 /** Contact damage. Alone, an enemy nips. Surrounded, you lose health fast, so keep a way out. */
 export function bite(s: SimState, e: Mob, full: number, p = s.player) {
   const { bite: alone, crowd } = pace(s);

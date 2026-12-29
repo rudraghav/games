@@ -29,14 +29,15 @@ type Options = {
 };
 type Message =
   | { type: 'invite'; code: string }
-  | { type: 'start'; seat: 0 | 1; frame: DuoFrame }
+  | { type: 'start'; seat: number; frame: DuoFrame }
   | { type: 'frame'; frame: DuoFrame }
   | { type: 'pause'; paused: boolean }
   | { type: 'error'; message: string };
 
 // Interpolate only visible positions. Aim, damage, collisions, clock, rounds
 // and magazine counts always come from the server's fixed-step simulation.
-export function presentation(seat: 0 | 1, first: DuoFrame) {
+// `foreseen` leaves this player's own position to a predictor.
+export function presentation(seat: number, first: DuoFrame, foreseen = false) {
   const state = receiveDuo(first, seat);
   let latest: DuoFrame | undefined;
   let cues: Cue[] = state.cues;
@@ -59,15 +60,17 @@ export function presentation(seat: 0 | 1, first: DuoFrame) {
       cues.push(...visibleCues(f, seat));
       if (cues.length > 180) cues = cues.slice(-180);
     },
+    /** True when a new frame arrived since the last update. */
     update(s: SimState, dt: number) {
+      const fresh = !!latest;
       if (latest) {
         const old = new Map(s.enemies.map((m) => [m.id, m]));
-        const mate = s.partner;
+        const team = new Map(s.team?.map((p) => [p.id, p]));
         receiveDuo(latest, seat, s);
         motion.length = 0;
         if (!s.over) {
           for (const mob of s.enemies) track(mob, old.get(mob.id));
-          if (s.partner) track(s.partner, mate);
+          for (const mate of s.team ?? []) track(mate, team.get(mate.id));
         }
         latest = undefined;
         age = 0;
@@ -79,7 +82,7 @@ export function presentation(seat: 0 | 1, first: DuoFrame) {
           b.y += b.vy * t;
         }
         const p = s.player;
-        if (p.hp > 0) {
+        if (p.hp > 0 && !foreseen) {
           p.x = Math.min(39.58, Math.max(0.42, p.x + p.vx * t));
           p.y = Math.min(29.58, Math.max(0.42, p.y + p.vy * t));
         }
@@ -93,6 +96,7 @@ export function presentation(seat: 0 | 1, first: DuoFrame) {
       age += dt;
       s.cues = cues;
       cues = [];
+      return fresh;
     },
   };
 }

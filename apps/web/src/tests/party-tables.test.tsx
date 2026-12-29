@@ -47,6 +47,7 @@ function read(tables: Table[]) {
     revision: 3,
     people: [],
     voice_available: false,
+    runs_available: false,
     voice_peers: null,
     tables,
   }).tables;

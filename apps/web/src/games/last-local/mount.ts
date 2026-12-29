@@ -19,7 +19,10 @@ import { playfield, type Preferences } from './run';
 import type { SimState } from './sim-model';
 import { decision, type Choice } from './survival';
 import { fieldRecords } from './field-record';
+import type { Crew } from './duo-crew';
+import type { DuoSession } from './duo-client';
 import { lobby, inviteCode, networkEnabled } from './duo-lobby';
+import { waitingRoom } from './duo-room';
 import { carriedGuns, navigatePack, runMenu } from './run-menu';
 import { drawPrimary, empty, gunName, owned } from './inventory';
 import { bossFor } from './bosses';
@@ -31,6 +34,8 @@ type HostAudio = {
   setSounds(value: boolean): void;
   back?: () => void;
   challenge?: { seed: number; observe?: (s: SimState, now: number) => void };
+  /** Friends from a party playing one run together. Opens on their waiting room. */
+  crew?: Crew;
 };
 type Sheet =
   'duo' | 'contracts' | 'maps' | 'armory' | 'guide' | 'settings' | 'touch' | 'pause' | 'pack';
@@ -131,8 +136,16 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     index = maps.indexOf(grass);
     equipped = 0;
   }
+  const crew = shared?.crew;
+  if (crew) {
+    // Bring your own gun. The host picks the horde, and a team run keeps no solo settings.
+    prefs.arcade = prefs.swarm = true;
+    prefs.siege = prefs.tour = false;
+    maps = arcadeMaps;
+    index = maps.indexOf(grass);
+  }
   function save() {
-    if (challenge) return;
+    if (challenge || crew) return;
     try {
       localStorage.setItem(
         key,
@@ -169,7 +182,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
           /* Session only. */
         }
       }
-      personalBest = !s.partner && recordsOnGrass.finish(s);
+      personalBest = !s.team && recordsOnGrass.finish(s);
       paused = s;
       open('pause');
     },
@@ -188,11 +201,11 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     maps = arcadeMaps;
     index = maps.indexOf(grass);
   }
-  const pair = lobby(overlay, {
+  const team = {
     unlock() {
       if (prefs.audio) bank.unlock();
     },
-    start(s, session) {
+    start(s: SimState, session: DuoSession) {
       invite = '';
       close(true);
       paused = undefined;
@@ -200,12 +213,26 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       field.hidden = false;
       game.startDuo(s, session);
     },
+    pause(value: boolean) {
+      game.peerPause(value);
+    },
+  };
+  const room = crew && waitingRoom(overlay, crew, guns[equipped], { ...team, stopped: gather });
+  /** Back to the waiting room, with the run over. */
+  function gather() {
+    paused = undefined;
+    close(true);
+    game.end();
+    field.hidden = true;
+    home.hidden = false;
+    menu();
+    open('duo');
+  }
+  const pair = lobby(overlay, {
+    ...team,
     error(reason) {
       leave();
       open('duo', reason);
-    },
-    pause(value) {
-      game.peerPause(value);
     },
   });
   const overheadCount = arcadeMaps.filter((a) => a.overhead).length;
@@ -306,7 +333,8 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     home.inert = field.inert = true;
     overlay.hidden = false;
     const a = maps[index];
-    if (which === 'duo')
+    if (which === 'duo' && room) room.show(header('Team run'));
+    else if (which === 'duo')
       pair.show(
         header('Co-op'),
         guns[equipped],
@@ -324,7 +352,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         prefs.touch,
         prefs.assist,
         typeof navigator.vibrate === 'function',
-        !!paused?.partner,
+        !!paused?.team,
       );
     if (which === 'maps') {
       const missions = maps.filter((m) => m !== grass);
@@ -390,7 +418,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         paused,
         audio(),
         game.objectives(),
-        paused.map === grass && !paused.partner ? recordsOnGrass.label(paused, personalBest) : '',
+        paused.map === grass && !paused.team ? recordsOnGrass.label(paused, personalBest) : '',
         game.graphics(),
         game.interruption(),
       );
@@ -399,10 +427,18 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       if (exit) exit.textContent = 'Back to lounge';
       overlay.querySelector('button[data-action=start]')?.remove();
     }
+    if (which === 'pause' && room) {
+      const exit = overlay.querySelector('button[data-action=leave]');
+      if (exit) exit.textContent = 'Back to party';
+      const again = overlay.querySelector('button[data-action=duo]');
+      if (again) again.textContent = 'Back to the team';
+    }
     if (which === 'maps')
       overlay.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });
     const first = which === 'armory' ? 'select' : 'button:not([data-action="retry-3d"])';
-    overlay.querySelector<HTMLElement>(first)?.focus({ preventScroll: true });
+    // A sheet may already have picked the button that matters.
+    if (!overlay.contains(document.activeElement))
+      overlay.querySelector<HTMLElement>(first)?.focus({ preventScroll: true });
   }
   function close(playing = false) {
     if ((sheet === 'touch' || sheet === 'pack') && !playing && paused && !paused.over) {
@@ -410,6 +446,14 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       open('pause');
       if (fromPack) overlay.querySelector<HTMLElement>('[data-action="pack"]')?.focus();
       return;
+    }
+    if (room && !playing) {
+      if (sheet === 'duo') return shared?.back?.();
+      if (sheet === 'armory') {
+        inspector?.stop();
+        inspector = undefined;
+        return open('duo');
+      }
     }
     if (sheet === 'duo' && !playing) pair.dispose();
     inspector?.stop();
@@ -427,7 +471,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     menu();
   }
   function leave() {
-    if (challenge && shared?.back) return shared.back();
+    if ((challenge || room) && shared?.back) return shared.back();
     pair.dispose();
     paused = undefined;
     close();
@@ -479,7 +523,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       const node = e.target as HTMLElement;
       const b = node.closest('button');
       if (!b) {
-        if (node === overlay && sheet !== 'pause') close();
+        if (node === overlay && sheet !== 'pause' && !(room && sheet === 'duo')) close();
         return;
       }
       const d = b.dataset;
@@ -591,6 +635,10 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
           get('[data-action="' + d.action + '"]').focus({ preventScroll: true });
           break;
         case 'duo':
+          if (room) {
+            gather();
+            break;
+          }
           if (paused) leave();
           if (maps[index] === grass) open('duo');
           break;
@@ -620,7 +668,9 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
           if (!inspector) return;
           equipped = inspector.chosen();
           save();
+          room?.bring(guns[equipped]);
           close();
+          if (room) break;
           menu();
           get('[data-action=armory]').focus({ preventScroll: true });
           break;
@@ -689,8 +739,9 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       }
       if ((e.key === 'Escape' || (e.code === 'KeyP' && sheet === 'pause')) && sheet) {
         if (sheet === 'pause') {
-          if (paused?.over) leave();
-          else resume();
+          if (!paused?.over) resume();
+          else if (room) gather();
+          else leave();
         } else if (!inspector?.back()) close();
         e.preventDefault();
       } else if (!sheet && !home.hidden && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
@@ -705,7 +756,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     field.hidden = false;
     game.start(grass, guns[0], challenge.seed);
   } else menu();
-  if (invite) open('duo');
+  if (invite || room) open('duo');
   window.addEventListener(
     'resize',
     () => {
@@ -718,6 +769,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     abort.abort();
     inspector?.stop();
     pair.dispose();
+    room?.dispose();
     game.destroy();
     bank.close();
     app.remove();

@@ -10,6 +10,7 @@ import type { controls as createControls, Thumb } from './input';
 import { yardRadar } from './yard-radar';
 import { phase, type SimState } from './simulation';
 import { clamp } from './sim-geometry';
+import { crew } from './operator-art';
 import type { View } from './world';
 import { drawElite } from './elites-art';
 import { drawLoot } from './loot';
@@ -420,7 +421,7 @@ export function effects(canvas: HTMLCanvasElement) {
         c.restore();
       }
       if (m.id === 'field' && p.hp > 0) pointToAmmo(c, v, s);
-      if (s.partner) mateDirection(c, v, s.partner, compact);
+      for (const mate of s.team ?? []) mateDirection(c, v, mate, compact);
       if (defeat && defeat.until > s.time) {
         const at = v.project(defeat, 1.8);
         const y = at.y - (still ? 0 : (0.8 - defeat.until + s.time) * 20);
@@ -594,7 +595,7 @@ function mateDirection(
     ty = clamp(y, compact ? 81 : 123, v.height - 92);
   if (Math.abs(x - tx) < 19 && Math.abs(y - ty) < 19) return;
   const angle = Math.atan2(y - ty, x - tx);
-  const color = mate.hp > 0 ? '#74efda' : '#ffb298';
+  const color = mate.hp > 0 ? crew[mate.id] : '#ffb298';
   c.save();
   c.translate(tx, ty);
   c.rotate(angle);

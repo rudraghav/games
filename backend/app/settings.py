@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     party_voice_enabled: bool = False
     # Camera travels on the voice connection. It stays off unless voice is on too.
     party_camera_enabled: bool = False
+    # Friends at a party in one Last Local run. It uses the same relay, for data only.
+    party_coop_enabled: bool = False
     livekit_url: str = ""
     livekit_api_key: str = Field(default="", repr=False)
     livekit_api_secret: str = Field(default="", repr=False)

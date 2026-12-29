@@ -746,6 +746,14 @@ removal, departure and deactivation clean up side seats. Side rooms have no
 public listing, recent-room entry, code access or invitation. Coverage lives
 in `backend/tests/test_party_tables.py` and `backend/tests/test_migrations.py`.
 
+## Last Local teams
+
+`POST /v1/rooms/{room_id}/party/run` opens, joins, marks or leaves a team of up to four. `party_runs.py`
+holds the rules and `voice.py` signs a pass that carries data only. The first player's browser runs
+the game, so this module never sees it. Reading never writes; every change runs under the party's
+exclusive lock and withdraws the passes it ends. See [team runs](../../../docs/TEAM_RUNS.md) and
+`backend/tests/test_party_runs.py`. Migration `7b3e9d15c0a4` adds `rooms.arcade_runs`.
+
 ## Conversation circles
 
 `POST /v1/rooms/{room_id}/party/circle` accepts a zone and one action.

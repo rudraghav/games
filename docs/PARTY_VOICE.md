@@ -58,6 +58,12 @@ as working voice, and stays off by default.
 - `adaptiveStream` is off on purpose. The SDK pauses video that is not in a visible video element,
   and the floor draws faces in WebGL. We subscribe to the faces we want instead.
 
+## Last Local teams
+
+Friends who share a [Last Local run](TEAM_RUNS.md) use the same relay for game messages. Each run has its
+own channel, and its pass carries data only: no sound, no picture, no voice roster. It has its own switch,
+`PARTY_COOP_ENABLED`.
+
 ## Permission boundary
 
 - Lobby membership alone grants no media access. The room service checks an

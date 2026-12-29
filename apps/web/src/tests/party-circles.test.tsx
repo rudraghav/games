@@ -19,6 +19,7 @@ const floor: components['schemas']['PartyView'] = {
   owner_id: self,
   revision: 1,
   voice_available: false,
+  runs_available: false,
   voice_peers: null,
   people: [self, peer, third].map((id) => ({
     id,

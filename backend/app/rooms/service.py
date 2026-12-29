@@ -67,6 +67,7 @@ from app.rooms.adult_content import REFUSED, adult_room, held_back
 from app.rooms.bots import BOT_DELAY_SECONDS, BOT_NAMES, bot_delay, joins_batch, next_bot_view
 from app.rooms.circles import CircleFloor
 from app.rooms.house_tables import HouseTables
+from app.rooms.party_runs import SEEN_SECONDS, pass_of, seats_for
 from app.rooms.party_types import (
     APPROVED,
     HOUSE,
@@ -125,6 +126,10 @@ from app.rooms.schemas import (
     PartyGuest,
     PartyPulse,
     PartyRecordChoice,
+    PartyRun,
+    PartyRunAction,
+    PartyRunGrant,
+    PartyRunSeat,
     PartySettings,
     PartyTableOpen,
     PartyTableView,
@@ -158,7 +163,14 @@ from app.rooms.schemas import (
     clean_username,
 )
 from app.rooms.views import COUNTDOWN_SECONDS, bot_level, room_view, screen_view
-from app.rooms.voice import VOICE_SECONDS, revocations, voice_available, voice_grant
+from app.rooms.voice import (
+    VOICE_SECONDS,
+    revocations,
+    run_grant,
+    runs_available,
+    voice_available,
+    voice_grant,
+)
 from app.settings import settings
 
 # A host's secret invite link: `secrets.token_urlsafe(24)`, 32 URL-safe characters.
@@ -1068,6 +1080,60 @@ class RoomService:
                 self.repo.notify_party_change(room.id, room.party_zone, actor.id, sorted(told))
             return house.view(data.table, house.present - excluded)
 
+    def _run_views(self, room: Room, viewer: str, excluded: set[str], now: float) -> list[PartyRun]:
+        if not room.arcade_runs:
+            return []
+        names = self.repo.run_people(room.id, now - SEEN_SECONDS)
+        return [
+            PartyRun(id=run["id"], playing=run["playing"], seats=[PartyRunSeat(**s) for s in seats])
+            for run in room.arcade_runs if (seats := seats_for(run, viewer, names, excluded))
+        ]
+
+    def party_run(
+        self, actor: Identity, room_id: str, data: PartyRunAction,
+    ) -> PartyRunGrant | None:
+        """Who plays Last Local with whom. The game never passes through here, only the passes."""
+        self._rate(actor, "party-run", 30)
+        entering = data.action in ("open", "join")
+        if entering and not runs_available():
+            raise HTTPException(409, "Team runs are switched off right now.")
+        with revocations() as revoked, self.session.begin():
+            room, _ = self._party_guest(actor, room_id, data.zone, lock=True)
+            now = time.time()
+            excluded = set() if data.action == "leave" else (
+                self._party_access(actor, room, data.zone, now)
+            )
+            runs = self.repo.settle_runs(room, now, actor.id)
+            run_id, run = str(data.run_id), None
+            if data.action == "open":
+                run = runs.open(actor.id)
+            elif data.action == "join":
+                run = runs.join(actor.id, run_id)
+            elif data.action == "leave":
+                runs.give_up(actor.id, run_id, str(data.link))
+            else:
+                runs.mark(actor.id, run_id, data.action == "play")
+            revoked.extend(runs.revoked)
+            room.arcade_runs = runs.runs
+            self.repo.flush()
+            told = sorted(
+                guest.user_id for guest, _, _ in self.repo.party_people(room.id, now - PARTY_VISIBLE)
+                if guest.user_id != actor.id and lounge_open_to(Identity(guest.user_id, False))
+            )
+            if told:
+                assert room.party_zone
+                self.repo.notify_party_change(room.id, room.party_zone, actor.id, told)
+            if run is None:
+                return None
+            view = next(
+                (v for v in self._run_views(room, actor.id, excluded, now) if v.id == run["id"]), None,
+            )
+            if view is None:
+                raise HTTPException(409, "Return to the party and try again.")
+            link = pass_of(run, actor.id)
+            url, token = run_grant(room.id, run["id"], link)
+            return PartyRunGrant(url=url, token=token, link=link, run=view)
+
     def party_circle(
         self, actor: Identity, room_id: str, data: PartyCircleAction,
     ) -> PartyCircleView:
@@ -1254,6 +1320,7 @@ class RoomService:
                 spaces=party_spaces(room) if room.party_doors else [], elsewhere=elsewhere,
                 house=house.seating(visible) if house else [],
                 house_table=house.view(data.table, visible) if house and data.table else None,
+                runs=self._run_views(room, actor.id, excluded, now), runs_available=runs_available(),
             )
 
     @staticmethod

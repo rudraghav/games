@@ -67,7 +67,7 @@ export function createArena(
   seed: number,
   swarm: boolean,
   siege: boolean,
-  partnerGun?: Gun,
+  teamGuns?: Gun[],
 ): SimState {
   const player = createPlayer(map, gun, 0);
   const s: SimState = {
@@ -114,12 +114,37 @@ export function createArena(
       hits: 0,
     },
   };
-  if (partnerGun) {
-    s.partner = createPlayer(map, partnerGun, 1);
-    s.revive = 0;
-  }
+  s.team = teamGuns?.map((g, i) => createPlayer(map, g, i + 1));
   supplies(s);
   return s;
+}
+
+/** Walk, dodge and turn. A co-op guest's browser runs this at once, before the host answers. */
+export function stride(s: SimState, input: Input, dt: number, sprint: number, pace = 1) {
+  const p = s.player;
+  const scale =
+    (5.8 *
+      handling(p, input.fire).walk *
+      tuned(s, 'speed') *
+      (perk(s, 'speed') ? 1.2 : 1) *
+      pace) /
+    Math.max(1, Math.hypot(input.mx, input.my));
+  const ox = p.x,
+    oy = p.y;
+  if (sprint > 0)
+    move(
+      p,
+      Math.cos(p.dashAngle) * sprint,
+      Math.sin(p.dashAngle) * sprint,
+      s.nav.walls,
+      roaming(s),
+    );
+  else move(p, input.mx * scale * dt, input.my * scale * dt, s.nav.walls, roaming(s));
+  if (s.doors) holdDoor(s.doors, p, ox);
+  p.vx = (p.x - ox) / dt;
+  p.vy = (p.y - oy) / dt;
+  if (input.ax || input.ay) p.angle = aim(s, input);
+  else if (!input.fire && (input.mx || input.my)) p.angle = Math.atan2(input.my, input.mx);
 }
 
 // Each living player moves and shoots. In co-op, floor pickups age only once.
@@ -132,29 +157,7 @@ export function tickPlayer(s: SimState, input: Input, dt: number, pickupTime = d
   else if (input.cycle && !input.swap) cyclePrimary(s, input.cycle);
   const { pace, haste } = environment(s, dt);
   if (p.hp > 0) {
-    const scale =
-      (5.8 *
-        handling(p, input.fire).walk *
-        tuned(s, 'speed') *
-        (perk(s, 'speed') ? 1.2 : 1) *
-        pace) /
-      Math.max(1, Math.hypot(input.mx, input.my));
-    const ox = p.x,
-      oy = p.y;
-    if (sprint > 0)
-      move(
-        p,
-        Math.cos(p.dashAngle) * sprint,
-        Math.sin(p.dashAngle) * sprint,
-        s.nav.walls,
-        roaming(s),
-      );
-    else move(p, input.mx * scale * dt, input.my * scale * dt, s.nav.walls, roaming(s));
-    if (s.doors) holdDoor(s.doors, p, ox);
-    p.vx = (p.x - ox) / dt;
-    p.vy = (p.y - oy) / dt;
-    if (input.ax || input.ay) p.angle = aim(s, input);
-    else if (!input.fire && (input.mx || input.my)) p.angle = Math.atan2(input.my, input.mx);
+    stride(s, input, dt, sprint, pace);
     if (input.special) unleash(s);
     updateMarket(s, pickupTime);
     shoot(s, input, dt, haste);

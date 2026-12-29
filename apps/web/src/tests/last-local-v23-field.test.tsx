@@ -33,7 +33,7 @@ function run(swarm = true) {
 
 it('assigns a sparse melee role only on solo grass after wave two without changing RNG', () => {
   for (const map of arcadeMaps.filter((m) => m.overhead)) {
-    for (const partner of [undefined, guns[1]])
+    for (const partner of [undefined, [guns[1]]])
       for (const wave of [2, 3, 12]) {
         const s = createArena(map, guns[0], 224, true, true, partner);
         s.wave = wave;

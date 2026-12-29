@@ -42,6 +42,7 @@ const floor: Schema['PartyView'] = {
   party_hangout: true,
   tables: [],
   voice_available: false,
+  runs_available: false,
   voice_peers: null,
   people: [],
 };

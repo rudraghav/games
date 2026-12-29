@@ -61,7 +61,9 @@ V15 includes the V13 character and weapon improvements and adapts resolution to
 frame times. Blood and reduced motion remain independent. V14 progression
 is a proposal only. V15 adds Open Field practice with a bot and a separate
 private two-player server for a trusted local network. The server owns
-combat for connected runs. Internet co-op remains outside the public build.
+combat for connected runs. Friends at a private party can share a run for two to
+four players online ([team runs](TEAM_RUNS.md)). It is built, off by default and not
+released. Co-op with strangers remains outside the product.
 
 V16 adds directional impact reactions, gait and weapon-specific audio. V17
 offers independent assist, auto fire and vibration options, and adjustable

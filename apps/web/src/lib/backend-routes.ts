@@ -10,7 +10,8 @@ export function utcOffset(values: readonly string[]) {
 }
 export const playerSearchRoute = /^v1\/players\/search$/;
 /** The host removes a member (a person or a bot); `?ban=true` is the only query passed on. */
-export const roomMemberRoute = /^v1\/rooms\/[\da-f-]{36}\/members\/(?:[\da-f-]{36}|bot:[a-f0-9]{32})$/;
+export const roomMemberRoute =
+  /^v1\/rooms\/[\da-f-]{36}\/members\/(?:[\da-f-]{36}|bot:[a-f0-9]{32})$/;
 /** One person's Secret Santa draw. The token is the whole secret: a single URL-safe segment. */
 export const santaRevealRoute = /^v1\/secret-santa\/[A-Za-z0-9_-]{20,120}$/;
 const routes: [RegExp, readonly string[]][] = [
@@ -48,7 +49,7 @@ const routes: [RegExp, readonly string[]][] = [
     ['POST'],
   ],
   [/^v1\/rooms\/[\da-f-]{36}\/(ready|settings|party)$/, ['PUT']],
-  [/^v1\/rooms\/[\da-f-]{36}\/party\/(pulse|circle|house|requests|enter)$/, ['POST']],
+  [/^v1\/rooms\/[\da-f-]{36}\/party\/(pulse|circle|house|run|requests|enter)$/, ['POST']],
   [/^v1\/rooms\/[\da-f-]{36}\/party\/record$/, ['PUT']],
   [/^v1\/rooms\/[\da-f-]{36}\/party\/friends$/, ['GET', 'POST']],
   [/^v1\/rooms\/[\da-f-]{36}\/party\/tables(?:\/[\da-f-]{36}\/(?:join|close))?$/, ['POST']],

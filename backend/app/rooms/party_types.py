@@ -1,6 +1,6 @@
 """Private party values shared by the request, position and guest projections."""
 
-from typing import Literal, NamedTuple
+from typing import Literal, NamedTuple, TypedDict
 
 PartyZone = Literal["salon", "terrace", "garden", "reef", "stars", "dunes", "frat"]
 PartyAccess = Literal["link", "named", "approval"]
@@ -33,6 +33,22 @@ PARTY_SPACES = 3
 HouseTable = Literal["pong", "flip", "pool", "darts"]
 HOUSE: PartyZone = "frat"
 PartyCue = Literal["wave", "cheer", "landmark", "gather"]
+
+
+# Friends in one Last Local run. The first seat is the host, whose browser runs the game.
+RUN_SEATS = 4
+
+
+class PartyRunSeatSaved(TypedDict):
+    user: str
+    # This player's name on the run's data channel. A new one for every pass.
+    link: str
+
+
+class PartyRunSaved(TypedDict):
+    id: str
+    playing: bool
+    seats: list[PartyRunSeatSaved]
 
 
 class VoiceRemoval(NamedTuple):

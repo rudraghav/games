@@ -23,12 +23,8 @@ export function networkEnabled() {
 // Unranked practice is available with no server, including the portable file.
 // A human invite never falls back to a bot on a failed connection.
 export function practicePair(weapon: Gun, pace: Pace, seed: number) {
-  const squad = createDuo(
-    weapon,
-    guns.find((g) => g.family === 'Rifle' && g.id !== weapon.id)!,
-    seed,
-    pace,
-  );
+  const second = guns.find((g) => g.family === 'Rifle' && g.id !== weapon.id)!;
+  const squad = createDuo([weapon, second], seed, pace);
   let frames = 0,
     partner: Input;
   let stopped = false;

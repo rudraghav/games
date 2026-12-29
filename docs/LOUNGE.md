@@ -20,6 +20,9 @@ the same moment, any guest can change it, and it leans back while people talk.
 **Playing friends.** Guests in the Frat House [play each other](HOUSE_TABLES.md) at beer pong, flip cup,
 pool and darts. Others watch every throw and queue for the winner.
 
+**Playing Last Local together.** Up to four friends at a private party can [share one run](TEAM_RUNS.md),
+each on their own screen. Built, off by default.
+
 **Rooms at a party.** The host can [join up to three spaces](PARTY_ROOMS.md) with doors. Friends walk
 between them, talk stays in its room, and the walls of the Frat House stop sound.
 

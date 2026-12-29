@@ -1610,6 +1610,80 @@
         }
       }
     },
+    "/v1/rooms/{room_id}/party/run": {
+      "post": {
+        "summary": "Party Run",
+        "operationId": "party_run_v1_rooms__room_id__party_run_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyRunAction"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PartyRunGrant"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Party Run V1 Rooms  Room Id  Party Run Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/rooms/{room_id}/party/record": {
       "put": {
         "summary": "Choose Party Record",
@@ -9325,6 +9399,153 @@
         "title": "PartyRecordChoice",
         "description": "Put a record on for everyone. Null stops the music."
       },
+      "PartyRun": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "seats": {
+            "items": {
+              "$ref": "#/components/schemas/PartyRunSeat"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Seats"
+          },
+          "playing": {
+            "type": "boolean",
+            "title": "Playing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "seats",
+          "playing"
+        ],
+        "title": "PartyRun",
+        "description": "Friends playing Last Local together. The first seat hosts it."
+      },
+      "PartyRunAction": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "enum": [
+              "salon",
+              "terrace",
+              "garden",
+              "reef",
+              "stars",
+              "dunes",
+              "frat"
+            ],
+            "title": "Zone"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "open",
+              "join",
+              "play",
+              "rest",
+              "leave"
+            ],
+            "title": "Action"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "zone",
+          "action"
+        ],
+        "title": "PartyRunAction",
+        "description": "Start or join a Last Local run with friends at this party, or leave it."
+      },
+      "PartyRunGrant": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "link": {
+            "type": "string",
+            "title": "Link"
+          },
+          "run": {
+            "$ref": "#/components/schemas/PartyRun"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "token",
+          "link",
+          "run"
+        ],
+        "title": "PartyRunGrant",
+        "description": "A one-minute pass to one run's data channel, for the tab that asked."
+      },
+      "PartyRunSeat": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name",
+          "link"
+        ],
+        "title": "PartyRunSeat"
+      },
       "PartySettings": {
         "properties": {
           "zone": {
@@ -9635,6 +9856,18 @@
               }
             ]
           },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/PartyRun"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Runs"
+          },
+          "runs_available": {
+            "type": "boolean",
+            "title": "Runs Available"
+          },
           "zone": {
             "type": "string",
             "enum": [
@@ -9685,6 +9918,7 @@
         },
         "type": "object",
         "required": [
+          "runs_available",
           "zone",
           "owner_id",
           "revision",

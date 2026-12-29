@@ -4,7 +4,7 @@
 
 Games has three ways to spend an evening. Pick a game and play immediately, invite friends to a table, or walk into a shared place and decide together. Last Local is the action game you can launch directly or from those places. A lounge can be shared even when the activity inside it runs entirely on one device.
 
-**First issue to investigate** — the live game reached WebGL 2 in Safari but the timer stayed at 0:00 in the automated session. Establish whether a visible foreground tab advances before changing the game loop. Follow [the reproduction and decision tree](VERIFICATION.md). Multiplayer shooter work stays deferred.
+**First issue to investigate** — the live game reached WebGL 2 in Safari but the timer stayed at 0:00 in the automated session. Establish whether a visible foreground tab advances before changing the game loop. Follow [the reproduction and decision tree](VERIFICATION.md). Co-op for friends at a private party is built but not released ([team runs](../TEAM_RUNS.md)).
 
 ## Read by assignment
 
@@ -50,7 +50,7 @@ Use the new checkout for the assignment, including the [kickoff process](../proc
 
 ## Brief to give Claude
 
-> Work in Games from current personal main. Read AGENTS.md, docs/handoff/README.md, the guide for the assigned area and the matching ticket in docs/handoff/VERIFICATION.md. Start by reproducing the issue and recording the revision, device, viewport, visibility, account role and renderer. If no other task is selected, start with the foreground Safari check. Preserve existing lounge work, private data boundaries, both shooter views and the intentionally empty Open Field. Keep online shooter co-op out of scope. Make one independently testable change if the evidence warrants it. Show before and after, commands and results, performance cost, untested cases and files touched. Update the owning documentation. Separate local, hosted and physical-device evidence. Coordinate release with the project owner.
+> Work in Games from current personal main. Read AGENTS.md, docs/handoff/README.md, the guide for the assigned area and the matching ticket in docs/handoff/VERIFICATION.md. Start by reproducing the issue and recording the revision, device, viewport, visibility, account role and renderer. If no other task is selected, start with the foreground Safari check. Preserve existing lounge work, private data boundaries, both shooter views and the intentionally empty Open Field. Keep shooter co-op with strangers out of scope. Make one independently testable change if the evidence warrants it. Show before and after, commands and results, performance cost, untested cases and files touched. Update the owning documentation. Separate local, hosted and physical-device evidence. Coordinate release with the project owner.
 
 ## Keeping this useful
 

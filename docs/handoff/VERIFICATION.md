@@ -73,7 +73,7 @@ Priorities below are recommendations. Assign each independently. **Start with A*
 - For lounges, prototype one distinct route in a destination that currently shares layout logic. Check sightlines, seating heights, stairs, hit areas, conversation distance, far groups and list parity. For the dance floor, test whether a new visitor can find the activity without a rectangular overlay.
 - Keep the V29.1 baseline in view. Lazy lounge JS measured 220.6 KiB gzip against 260 KiB and textures 665.4 KiB against 768 KiB. Frat House room geometry increased from 23,298 to 91,102 triangles and Dune Palace from 36,228 to 130,922. Recheck the cost before adding more detail.
 
-**Acceptance** — improved recognition at ordinary zoom without hiding names, attacks or feet. Document a side-by-side, cost delta, mobile fallback and any deliberate trade-off. Keep online shooter co-op as a separate later project requiring an authority, reconnect and latency design.
+**Acceptance** — improved recognition at ordinary zoom without hiding names, attacks or feet. Document a side-by-side, cost delta, mobile fallback and any deliberate trade-off. Co-op for friends is described in [team runs](../TEAM_RUNS.md). Keep co-op with strangers as a separate later project: it needs a server that runs the game.
 
 ## Repeatable checks
 

@@ -201,6 +201,8 @@ test('the same guests can return mid-match after an invite is replaced, until re
       'owner_id',
       'people',
       'revision',
+      'runs',
+      'runs_available',
       'spaces',
       'tables',
       'voice_available',

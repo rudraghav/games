@@ -12,7 +12,7 @@ import { formation, siegeKind, siegeSize, siegeRanks } from './siege';
 import { roaming, clamp, clear, distance, inside, move, pointNav, steer } from './sim-geometry';
 import { cue, hurt, random, type Mob, type SimState } from './sim-model';
 import { elites, holdForElite, promote } from './elites';
-import { bite, pace as modePace, swarmSpecial } from './difficulty';
+import { bite, pace as modePace, swarmSpecial, teamToughness } from './difficulty';
 import { assignWing, cutOff } from './pincer';
 import { assignRole, crowdLimit, flankAngle, MAX_CROWD } from './pressure';
 import { drop } from './sim-market';
@@ -84,6 +84,7 @@ export function spawn(s: SimState, kind: EnemyKind, spot: Point) {
     (s.swarm ? swarmHp[kind] : health) *
       (kind === 'boss' ? boss : 1) *
       (1 + growth * (level - 1)) *
+      teamToughness(s) *
       tuned(s, 'foe'),
   );
   const enemy = {
@@ -302,11 +303,10 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
     blinded = false;
   // Open Field has no walls. Chase the nearest standing operator without
   // changing the angle of a sprinter that has already committed to a rush.
-  const ally = s.partner;
-  const p =
-    ally && ally.hp > 0 && (s.player.hp <= 0 || distance(e, ally) < distance(e, s.player))
-      ? ally
-      : s.player;
+  let p = s.player;
+  if (s.team)
+    for (const ally of s.team)
+      if (ally.hp > 0 && (p.hp <= 0 || distance(e, ally) < distance(e, p))) p = ally;
   let goal: Point = p;
   for (const h of fields) {
     if (h.kind === 'lure' && distance(e, h) < 10 && clear(e, h, s.nav.walls, 0.42)) {
@@ -645,7 +645,7 @@ export function harvest(s: SimState) {
     else if (roll < loot.shield) drop(s, e, 'shield');
   }
   s.enemies.length = alive;
-  if (!s.remaining && !s.intermission && (s.player.hp > 0 || (s.partner?.hp ?? 0) > 0)) {
+  if (!s.remaining && !s.intermission && (s.player.hp > 0 || s.team?.some((p) => p.hp > 0))) {
     s.intermission = s.map.id === 'field' ? 1.5 : 4;
     cue(s, 'message', s.player, 'Round ' + s.wave + ' clear');
   }

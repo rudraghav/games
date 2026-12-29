@@ -1,6 +1,8 @@
 import { seam, steel, trim, type Brush } from './actor-paint';
 
 export const aqua = '#5de9cc';
+/** One colour for each seat in a co-op run, the same on every screen. */
+export const crew = ['#ffe27a', aqua, '#ff9be0', '#8ec5ff'];
 // Shoulder, head and trailing fabric have different pivots. All three layers
 // stay in the operator atlas, including the medic's roll and emergency tabs.
 export function trail(b: Brush, teammate: boolean) {

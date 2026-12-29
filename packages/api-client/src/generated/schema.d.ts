@@ -418,6 +418,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rooms/{room_id}/party/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Party Run */
+        post: operations["party_run_v1_rooms__room_id__party_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rooms/{room_id}/party/record": {
         parameters: {
             query?: never;
@@ -2838,6 +2855,60 @@ export interface components {
             record: ("house-warming" | "terrace-gold" | "baraat-bass" | "monsoon-dub" | "night-bus-home" | "courtyard" | "afterglow") | null;
         };
         /**
+         * PartyRun
+         * @description Friends playing Last Local together. The first seat hosts it.
+         */
+        PartyRun: {
+            /** Id */
+            id: string;
+            /** Seats */
+            seats: components["schemas"]["PartyRunSeat"][];
+            /** Playing */
+            playing: boolean;
+        };
+        /**
+         * PartyRunAction
+         * @description Start or join a Last Local run with friends at this party, or leave it.
+         */
+        PartyRunAction: {
+            /**
+             * Zone
+             * @enum {string}
+             */
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "open" | "join" | "play" | "rest" | "leave";
+            /** Run Id */
+            run_id?: string | null;
+            /** Link */
+            link?: string | null;
+        };
+        /**
+         * PartyRunGrant
+         * @description A one-minute pass to one run's data channel, for the tab that asked.
+         */
+        PartyRunGrant: {
+            /** Url */
+            url: string;
+            /** Token */
+            token: string;
+            /** Link */
+            link: string;
+            run: components["schemas"]["PartyRun"];
+        };
+        /** PartyRunSeat */
+        PartyRunSeat: {
+            /** User Id */
+            user_id: string;
+            /** Name */
+            name: string;
+            /** Link */
+            link: string | null;
+        };
+        /**
          * PartySettings
          * @description A null destination ends the private party and unlocks the door.
          */
@@ -2918,6 +2989,10 @@ export interface components {
             /** House */
             house?: components["schemas"]["HouseSeating"][];
             house_table?: components["schemas"]["HouseTableView"] | null;
+            /** Runs */
+            runs?: components["schemas"]["PartyRun"][];
+            /** Runs Available */
+            runs_available: boolean;
             /**
              * Zone
              * @enum {string}
@@ -4891,6 +4966,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HouseTableView"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    party_run_v1_rooms__room_id__party_run_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartyRunAction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyRunGrant"] | null;
                 };
             };
             /** @description Validation Error */

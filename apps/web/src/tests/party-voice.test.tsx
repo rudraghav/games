@@ -36,6 +36,7 @@ const wire = {
   revision: 2,
   people: [self, guest],
   voice_available: true,
+  runs_available: false,
   voice_peers: [peer],
 };
 const grant = mapPartyVoice({

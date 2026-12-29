@@ -59,8 +59,8 @@ export type Bullet = Shot & {
   delay: number;
 };
 export type SimState = Omit<State, 'shots' | 'enemies'> & {
-  partner?: Player;
-  revive?: number;
+  /** Everyone else in a co-op run. Missing in solo play, and empty when they have all left. */
+  team?: Player[];
   doors?: (Point & { hp: number; repair: number })[];
   swarm: boolean;
   siege: boolean;
@@ -102,6 +102,10 @@ export type SimState = Omit<State, 'shots' | 'enemies'> & {
   gunBag: Record<number, Slot>;
 };
 
+/** The player who fired this shot or caused this effect. */
+export const operatorOf = (s: Pick<SimState, 'player' | 'team'>, owner?: number) =>
+  s.team?.find((p) => p.id === owner) ?? s.player;
+
 export function random(s: SimState) {
   let n = s.seed;
   n ^= n << 13;
@@ -120,14 +124,14 @@ export function cue(
 ) {
   const event: Cue = { type, x: at.x, y: at.y, text, color, to: to && { x: to.x, y: to.y } };
   if (
-    s.partner &&
+    s.team &&
     (type === 'shot' ||
       type === 'reload' ||
       type === 'pickup' ||
       type === 'dash' ||
       type === 'hurt')
   ) {
-    event.owner = at === s.partner ? s.partner.id : s.player.id;
+    event.owner = (s.team.find((p) => p === at) ?? s.player).id;
   }
   if (type === 'kill' && 'kind' in at) {
     const { angle, radius, kind, id, strain, plate, impactAngle, finish } = at;

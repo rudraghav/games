@@ -233,7 +233,7 @@ it('resolves overlapping bodies far from the original fixed grid, including nega
 });
 
 it('leaves two-seat field simulation, both presentation copies and other maps inside their perimeter', () => {
-  const duo = createDuo(guns[0], guns[10], 224, 'swarm');
+  const duo = createDuo([guns[0], guns[10]], 224, 'swarm');
   for (let i = 0; i < 480; i++)
     stepDuo(
       duo,
@@ -259,7 +259,7 @@ it('leaves two-seat field simulation, both presentation copies and other maps in
     }
   }
   expect(duo.s.player.x).toBeCloseTo(39.58);
-  expect(duo.s.partner!.x).toBeCloseTo(0.42);
+  expect(duo.s.team![0].x).toBeCloseTo(0.42);
 });
 
 it('covers every camera corner across pasture seams with a bounded, deterministic sheet', () => {

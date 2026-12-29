@@ -23,7 +23,7 @@ export function drop(s: SimState, where: Point, kind: Pickup['kind'], saved?: Sl
       const families = new Set(s.pickups.map((p) => p.gun?.family));
       families.add(s.player.primary?.gun.family);
       if (s.player.stowed) for (const slot of s.player.stowed) families.add(slot.gun.family);
-      if (s.partner) families.add(s.partner.primary?.gun.family);
+      for (const mate of s.team ?? []) families.add(mate.primary?.gun.family);
       item.gun =
         guns.slice(index).find((g) => !families.has(g.family)) ??
         guns.find((g) => !families.has(g.family)) ??
@@ -62,7 +62,7 @@ export function supplies(s: SimState) {
       // immediately. Reuse the already seeded drop and keep the other choice
       // random. This never affects team loadouts or the wave's RNG position.
       const primary = s.player.primary?.gun;
-      if (kind === 'gun' && angle < 0 && !s.partner && primary && s.map.id === 'field') {
+      if (kind === 'gun' && angle < 0 && !s.team && primary && s.map.id === 'field') {
         const item = s.pickups.at(-1)!;
         const index = guns.indexOf(item.gun!);
         const matches = guns.filter((gun) => {

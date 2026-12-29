@@ -119,7 +119,7 @@ async function run() {
   assert.match(host.invite, validInvite);
   const mate = player('join', host.invite.toLowerCase(), guns[1]);
   await until(() => mate.s && host.s);
-  assert.equal(host.s.partner.id, mate.s.player.id);
+  assert.equal(host.s.team[0].id, mate.s.player.id);
   assert.equal(mate.s.player.primary.gun.id, guns[1].id);
   assert.equal(mate.s.siege, true);
   const third = player('join', host.invite);
@@ -152,8 +152,8 @@ async function run() {
   assert.ok(host.s.player.x < initialX && mate.s.player.y > initialY);
   assert.equal(host.s.player.primary.ammo, guns[0].mag - 1);
   assert.equal(mate.s.player.sidearm, true);
-  assert.equal(host.s.partner.sidearm, true);
-  assert.equal(host.s.player.primary.ammo, mate.s.partner.primary.ammo);
+  assert.equal(host.s.team[0].sidearm, true);
+  assert.equal(host.s.player.primary.ammo, mate.s.team[0].primary.ammo);
   assert.equal(host.s.seed, mate.s.seed);
   assert.equal(host.s.toSpawn, 0);
   host.session.pause(true);
@@ -241,7 +241,7 @@ async function run() {
     return bot.s.over;
   });
   assert.equal(bot.s.player.hp, 0);
-  assert.equal(bot.s.partner.hp, 0);
+  assert.equal(bot.s.team[0].hp, 0);
   assert.ok(bot.s.kills > 0);
   assert.equal(bot.error, undefined);
   assert.equal(timers.size, 0);

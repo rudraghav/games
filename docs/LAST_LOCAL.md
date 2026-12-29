@@ -194,6 +194,10 @@ Choose **Arcade 2D → Open Field → Co-op**. To find the map in the full list,
 
 Follow the teal diamond. Keep within 1.8 world units of a downed partner for 1.5 seconds. You can keep shooting. Moving out of range resets the timer. A revive restores 45 HP with two seconds of protection. Both down ends the run. You share enemies, drops and team kills. Each player has a separate gun and ammo reserve.
 
+### Play with friends at a house party
+
+In a private party, open **Arcade → Start a team**. Two to four friends share one run, each on their own screen, and the first player starts it. This is built and off by default. See [team runs](TEAM_RUNS.md) for the rules, the messages and what has not been checked.
+
 ### Play with a friend on the same Wi-Fi
 
 Use a checkout with dependencies installed. Run these commands from the repository root on the host Mac. Set `LAN_IP` to its Wi-Fi IPv4 address if the Wi-Fi interface differs from `en0`.
@@ -291,6 +295,6 @@ The V18 test matrix covers the opening 18 simulation steps with each of 80 stand
 2. **Visual test.** Run the same weapons and map in two looks. Check the operator, brutes, projectiles and event boundaries at phone size in normal light. Tune contrast before adding more detail. Measure a ten-minute session on iPhone Safari, a midrange Android phone and a laptop. Aim for 60 fps around 50 enemies, with a usable 30 fps fallback. Repeat under Swarm and Siege load at 125 visible enemies.
 3. **Release candidate.** Check the complete production build, route budgets, browser journeys, real audio, orientation changes, WebGL context loss and resuming from the background. Keep unrelated Games entry points free of the art and game bundle. A mobile wrapper is still an option once those measurements exist.
 4. **Online competitive entry.** Follow the [new game checklist](process/add-a-game.md) before listing. Register modes, tutorial and history. Use a server-owned real-time simulation for hits, spawn decisions, drops, purchases and results. Validate generated contracts at the client boundary. Persist outcomes exactly once. No offline score import.
-5. **Public co-op.** Before wider hosting, add encrypted transport, invitation and reconnect handling for internet play, then measure latency on separate networks. Test contested pickups, stale controls, disconnects and a full run with a bot. Any Games room integration needs its own review.
+5. **Co-op with friends.** [Team runs](TEAM_RUNS.md) work locally for guests of one private party. Before switching them on, play on the real relay across two networks, then measure a phone as the first player. Co-op with strangers is not built: it would need a game run by the server, because the first player's browser is trusted today.
 
 See the [module guide](../apps/web/src/games/last-local/README.md) for implementation and verification.

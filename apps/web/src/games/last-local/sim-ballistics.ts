@@ -11,7 +11,7 @@ import { roles } from './threat-roles';
 import type { Body, Effect, Input, Point } from './types';
 import { elites } from './elites';
 import { roaming, clamp, clear, crossing, distance } from './sim-geometry';
-import { cue, held, hurt, perk, random } from './sim-model';
+import { cue, held, hurt, operatorOf, perk, random } from './sim-model';
 import type { Bullet, Mob, SimState } from './sim-model';
 
 const has = (b: Bullet, e: Effect) => b.effect === e || b.extra === e;
@@ -77,7 +77,7 @@ export function shoot(s: SimState, input: Input, dt: number, haste: boolean) {
           ...(slot.primed && { text: payloadFor(g).name + ' ready' }),
           x: p.x,
           y: p.y,
-          ...(s.partner && { owner: p.id }),
+          ...(s.team && { owner: p.id }),
         });
       }
     }
@@ -128,7 +128,7 @@ export function shoot(s: SimState, input: Input, dt: number, haste: boolean) {
         color,
         hostile: false,
         family: g.family,
-        ...(s.partner ? { owner: p.id } : { volley: s.run.volleys }),
+        ...(s.team ? { owner: p.id } : { volley: s.run.volleys }),
         effect: g.effect,
         extra: fx,
         damage:
@@ -152,7 +152,7 @@ export function shoot(s: SimState, input: Input, dt: number, haste: boolean) {
     p.sidearm = true;
     p.cooldown = 0.12;
     const message = cue(s, 'message', p, 'Out of ammo · Sidearm');
-    if (s.partner) message.owner = p.id;
+    if (s.team) message.owner = p.id;
   } else if (!slot.ammo) reload(s);
 }
 
@@ -201,15 +201,16 @@ function blast(s: SimState, b: Bullet, skip: number) {
   if (!splash && !vortex) return;
   const event = cue(s, 'blast', b, undefined, b.color);
   event.family = b.family;
-  if (!s.partner) event.blast = vortex ? (splash ? 'both' : 'vortex') : 'splash';
+  if (!s.team) event.blast = vortex ? (splash ? 'both' : 'vortex') : 'splash';
   const reach = vortex ? blastRadius.vortex : blastRadius.splash;
+  const job = jobOf(b.family);
   let collapsed = 0;
   for (const e of s.enemies) {
     const d = distance(b, e);
     if (e.hp <= 0 || d > reach || !clear(b, e, s.nav.walls)) continue;
     // Resolve old wells before applying new ones. Pellets, piercing hits and
     // the quicker forge payload from one trigger pull all share a volley.
-    if (!s.partner) {
+    if (!s.team) {
       if (
         splash &&
         d <= blastRadius.splash &&
@@ -227,8 +228,9 @@ function blast(s: SimState, b: Bullet, skip: number) {
     }
     if (splash && e.id !== skip && d <= blastRadius.splash) {
       e.impactAngle = Math.atan2(e.y - b.y, e.x - b.x);
-      const job = jobOf(b.family);
       damage(e, b.damage * (0.9 - (job.falloff ?? 0.18) * d) * suited(b.family, e.kind, 0));
+    } else if (vortex && job.crush && e.id !== skip) {
+      damage(e, b.damage * job.crush * suited(b.family, e.kind, 0));
     }
     if (e.hp <= 0) e.finish = { family: b.family, color: b.color, effect: 'splash' };
     if (vortex && d > 0.03) {
@@ -270,7 +272,7 @@ function hit(s: SimState, b: Bullet, e: Mob) {
     absorbed = Math.min(e.plate, power * 0.8);
     e.plate -= absorbed;
   }
-  const ice = !s.partner && !blocked && !absorbed && e.frozen > 0 && canShatter(b);
+  const ice = !s.team && !blocked && !absorbed && e.frozen > 0 && canShatter(b);
   // Only this projectile's contact can claim the opening. A blast, burn or
   // chain can still hurt the boss without spending the player's opportunity.
   const opening = e.kind === 'boss' && !blocked && !absorbed && e.counter;
@@ -407,7 +409,7 @@ function contact(p: Point, dx: number, dy: number, target: Body, bulk = 0) {
 }
 
 function shooter(s: SimState, b: Bullet) {
-  return s.partner && s.partner.id === b.owner ? s.partner : s.player;
+  return operatorOf(s, b.owner);
 }
 
 function travel(s: SimState, b: Bullet, dt: number) {

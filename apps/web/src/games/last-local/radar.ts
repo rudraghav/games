@@ -2,6 +2,7 @@ import { localX, localY, roaming } from './sim-geometry';
 import { cacheName } from './cache';
 import { phase } from './sim-horde';
 import type { SimState } from './sim-model';
+import { crew } from './operator-art';
 import type { Arena, Hazard, Point, Rect } from './types';
 
 // A map can have two effects running at once or switch sides without a gap.
@@ -76,7 +77,7 @@ export function radar(map: Arena, state?: SimState) {
      : dot(map.shop, 1.02, '#6be2cc') + dot(map.press, 1.02, '#efab52')
  }
  ${sealed ? `<path transform="translate(${cache.x} ${cache.y})" d="M0 -1.5 1.5 0 0 1.5 -1.5 0Z" stroke="#ffc967" stroke-width=".55" fill="#19131a"><title>${name}</title></path>` : ''}
- ${state?.partner ? `<path transform="translate(${state.partner.x} ${state.partner.y})" d="M0 -1.3 1.3 0 0 1.3 -1.3 0Z" fill="#7fffe2" stroke="#142320" stroke-width=".38"><title>Teammate</title></path>` : ''}
+ ${(state?.team ?? []).map((p) => `<path transform="translate(${p.x} ${p.y})" d="M0 -1.3 1.3 0 0 1.3 -1.3 0Z" fill="${crew[p.id]}" stroke="#142320" stroke-width=".38"><title>Teammate</title></path>`).join('')}
  ${dot(relative(player), 0.98, '#0f1114')}${dot(relative(player), 0.66, '#fff')}
  </svg>
  <figcaption><span>${position}</span><span>${field ? 'Guns' : 'Forge'}</span><span>${field ? 'Ammo' : 'Shop'}</span></figcaption>

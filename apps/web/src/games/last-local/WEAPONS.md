@@ -20,7 +20,7 @@ Each family is strong against some enemies, weak against others, and has one hab
 | Marksman | Long shot | Stronger the further away the enemy is | Spitters | Walkers, runners |
 | LMG | Hold the line | Fires up to 45% faster while you hold the trigger; you walk slower while firing | Walkers | Spitters |
 | Revolver | Rush stopper | A hit cancels a charge or its warning, except for bosses and elites | Chargers | Runners |
-| Launcher | Crowd breaker | The blast keeps its force to the edge | Walkers | Bosses, spitters |
+| Launcher | Crowd breaker | The blast keeps its force to the edge. A gravity shell also hurts everything it pulls in | Walkers | Bosses, spitters |
 | Arc | Chain lightning | Each electric hit jumps to three more enemies | Walkers, runners | Brutes, bosses |
 | Frost | Crowd control | Enemies stay slow for 2.6 seconds instead of 1.3 | | Bosses |
 | Flame | Wildfire | An enemy that dies burning lights those next to it | Walkers | Spitters |

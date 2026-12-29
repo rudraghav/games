@@ -58,7 +58,8 @@ interface Participant {
   trackPublications: ReadonlyMap<string, Publication>;
 }
 type Events = {
-  disconnected: [];
+  /** With LiveKit's number for the reason. */
+  disconnected: [reason?: number];
   signalReconnecting: [];
   reconnecting: [];
   reconnected: [];
@@ -70,6 +71,7 @@ type Events = {
   participantDisconnected: [Participant];
   activeSpeakersChanged: [{ identity: string }[]];
   audioPlaybackChanged: [];
+  dataReceived: [Uint8Array, Participant | undefined, unknown, string | undefined];
 };
 interface Room {
   connect(url: string, token: string, options: { autoSubscribe: false }): Promise<void>;
@@ -93,6 +95,7 @@ interface Room {
       },
     ): Promise<unknown>;
     unpublishTrack(track: MediaStreamTrack): Promise<unknown>;
+    publishData(bytes: Uint8Array, options: { reliable: boolean; topic: string }): Promise<void>;
   };
   on<K extends keyof Events>(event: K, handler: (...args: Events[K]) => void): void;
   off<K extends keyof Events>(event: K, handler: (...args: Events[K]) => void): void;
@@ -106,9 +109,10 @@ export interface LiveKitSdk {
   ) => LocalMic;
   Room: new (options: {
     adaptiveStream: false;
-    dynacast: true;
+    dynacast: boolean;
     webAudioMix: false;
-    reconnectPolicy: { nextRetryDelayInMs(): null };
+    /** Left out, the SDK tries a dropped connection again for a while. */
+    reconnectPolicy?: { nextRetryDelayInMs(): null };
   }) => Room;
 }
 

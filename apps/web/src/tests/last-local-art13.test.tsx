@@ -111,19 +111,20 @@ it('renders a teammate, downed cross and matching rescue meter from either seat'
   const a = overheadActors();
   a.draw(pen, v, s, false);
   const solo = sprites.length;
-  s.partner = { ...structuredClone(s.player), id: 1, x: s.player.x - 1.25 };
+  const mate = { ...structuredClone(s.player), id: 1, x: s.player.x - 1.25 };
+  s.team = [mate];
   sprites.length = 0;
   a.draw(pen, v, s, false);
   expect(sprites.length).toBe(2 * solo);
-  s.partner.hp = 0;
-  s.revive = 0.5;
+  mate.hp = 0;
+  mate.revive = 0.5;
   for (let i = 0; i < 2; i++) {
     rects.length = 0;
     const saved = structuredClone(s);
     a.draw(pen, v, s, false);
     expect(s).toEqual(saved);
     expect(rects.at(-1)).toEqual([-12, 7, 12, 3]);
-    [s.player, s.partner] = [s.partner, s.player];
+    [s.player, s.team] = [mate, [s.player]];
   }
   a.dispose();
 });

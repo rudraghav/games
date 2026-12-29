@@ -36,6 +36,8 @@ interface Job {
   fifth?: number;
   /** Blast damage lost for each world unit from the centre. */
   falloff?: number;
+  /** Share of a gravity shell's damage done to everything it pulls in. */
+  crush?: number;
   /** A hit cancels an enemy's warning or rush. */
   stops?: boolean;
   /** An enemy that dies burning sets its neighbours alight. */
@@ -99,6 +101,7 @@ export const jobs: Record<string, Job> = {
     best: ['walker'],
     weak: ['boss', 'spitter'],
     falloff: 0.06,
+    crush: 0.1,
   },
   Arc: {
     title: 'Chain lightning',

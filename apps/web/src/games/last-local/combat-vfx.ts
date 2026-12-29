@@ -5,7 +5,7 @@ import { drawFracture } from './fracture-art';
 import { canShatter } from './ice';
 import { recoil } from './combat-motion';
 import { roaming, crossing, clamp } from './sim-geometry';
-import { held, type Bullet, type SimState } from './sim-model';
+import { held, operatorOf, type Bullet, type SimState } from './sim-model';
 import type { Cue, Gun, Point } from './types';
 import type { View } from './world';
 
@@ -176,7 +176,7 @@ function round(c: Canvas, v: View, b: Bullet, still: boolean, s: SimState) {
     // A short pulse trails the simulated cutting head. Trim the tail against
     // cover after a ricochet, and avoid projecting it behind the firing hand.
     const speed = Math.hypot(b.vx, b.vy) || 1;
-    const source = s.partner && b.owner === s.partner.id ? s.partner : s.player;
+    const source = operatorOf(s, b.owner);
     const ahead = ((b.x - source.x) * b.vx + (b.y - source.y) * b.vy) / speed;
     const length = Math.min(speed * (still ? 0.018 : 0.055), 240 / v.scale);
     const returning = (b.effect === 'bounce' || b.extra === 'bounce') && !b.bounce;
@@ -635,14 +635,14 @@ export function combatVfx(c: Canvas) {
             gun.effect === 'pierce' ||
             (held(s).upgraded && gun.evoEffect === 'pierce') ||
             Math.cos(p.angle - target.angle) >= -0.5) &&
-          !s.partner &&
+          !s.team &&
           target.frozen > 0 &&
           canShatter({
             family: gun.family,
             effect: gun.effect,
             extra: held(s).upgraded ? gun.evoEffect : undefined,
           });
-        const well = !s.partner && (target?.gravityUntil ?? 0) > s.time;
+        const well = !s.team && (target?.gravityUntil ?? 0) > s.time;
         stroke(c, ready ? '#adf3fa' : well ? '#d7b4ff' : gold, 1.55);
         if (well && !ready) {
           // One orbit above the aimed enemy. A gold centre signals a loaded blast.

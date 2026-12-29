@@ -37,6 +37,7 @@ const snapshot: View = {
   revision: 4,
   people: [guest, host],
   voice_available: false,
+  runs_available: false,
   voice_peers: null,
 };
 

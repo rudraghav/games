@@ -165,6 +165,9 @@ export class PartyHouse {
       elsewhere: [],
       house: [],
       houseTable: null,
+      // Teams for Last Local need the server and the relay.
+      runs: [],
+      runsAvailable: false,
       beatMs: Math.floor(now % 8000),
       people,
       voiceAvailable: true,

@@ -27,6 +27,7 @@ import { controls } from './input';
 import { grade, type Treatment } from './direction';
 import type { Arena, Gun } from './types';
 import { held } from './sim-model';
+import { distance, reviveRadius } from './sim-geometry';
 import type { soundBank } from './audio';
 import { gunArt } from './weapon-art';
 
@@ -43,6 +44,21 @@ export type Preferences = {
   assist: boolean;
   touch: TouchOptions;
 };
+/** What to say about whoever needs help, or is getting it. */
+export function rescueNotice({ player: p, team = [] }: Pick<SimState, 'player' | 'team'>) {
+  const percent = (value: number) => ' · ' + Math.floor(100 * value) + '%';
+  if (p.hp <= 0) return p.revive ? 'Being revived' + percent(p.revive) : 'Down · Waiting for help';
+  const fallen = team.filter((mate) => mate.hp <= 0);
+  if (!fallen.length) return '';
+  const helping = fallen.find((mate) => mate.revive && distance(p, mate) <= reviveRadius);
+  if (helping) return 'Reviving' + percent(helping.revive!);
+  const [first] = fallen;
+  return (
+    (fallen.length > 1 ? fallen.length + ' teammates' : (first.name ?? 'Teammate')) +
+    ' down · Stay close for 1.5s'
+  );
+}
+
 export function playfield(
   root: HTMLElement,
   prefs: Preferences,
@@ -131,6 +147,8 @@ export function playfield(
   let chargeLevel = -1,
     powerActive = false;
   let interruption: Interruption | undefined;
+  let news = '',
+    newsUntil = 0;
   let alertUntil = 0,
     tacticalUntil = 0,
     carry = 0,
@@ -234,7 +252,7 @@ export function playfield(
           ? s.map.perk
           : '',
     );
-    if (s.partner) {
+    if (s.team) {
       const label = s.kills + ' team kills';
       if (perk.getAttribute('aria-label') !== label) perk.setAttribute('aria-label', label);
     } else if (perk.hasAttribute('aria-label')) perk.removeAttribute('aria-label');
@@ -261,7 +279,7 @@ export function playfield(
       weapon.innerHTML = gunArt(g.gun, g.upgraded);
     }
     show(ammo, g.ammo + ' / ' + (g === p.backup ? '∞' : g.reserve));
-    const next = !s.partner && p.stowed?.length ? nextPrimary(p) : undefined;
+    const next = !s.team && p.stowed?.length ? nextPrimary(p) : undefined;
     visible(cycleButton, !!next);
     if (next) {
       const key = next.gun.id + next.upgraded;
@@ -323,19 +341,14 @@ export function playfield(
                 ? g.gun.evo
                 : g.gun.name,
     );
-    const mate = s.partner;
     const noticeText =
-      !mate || s.over
+      !s.team || s.over
         ? ''
         : peerPaused
           ? 'Teammate paused'
-          : (s.revive ?? 0) > 0
-            ? (p.hp > 0 ? 'Reviving' : 'Being revived') + ' · ' + Math.floor(100 * s.revive!) + '%'
-            : p.hp <= 0
-              ? 'Down · Waiting for help'
-              : mate.hp <= 0
-                ? 'Teammate down · Stay close for 1.5s'
-                : '';
+          : s.time < newsUntil
+            ? news
+            : rescueNotice(s);
     visible(notice, !!noticeText);
     show(notice, noticeText);
     const offer = p.hp > 0 && !peerPaused ? action(s) : undefined;
@@ -439,8 +452,8 @@ export function playfield(
         { x: width - stickRight, y: height - stickFloor },
       );
     }
-    if (!s.partner) configureGear(s.player, prefs.touch);
-    view.follow(anchor, width, height, !!s.map.overhead, s.map.id === 'field' && !s.partner);
+    if (!s.team) configureGear(s.player, prefs.touch);
+    view.follow(anchor, width, height, !!s.map.overhead, s.map.id === 'field' && !s.team);
   }
   function draw() {
     const drawing = clock.running && !peerPaused;
@@ -489,12 +502,15 @@ export function playfield(
       carry -= 1 / 60;
       for (const cue of s.cues) {
         if (cue.type === 'wave' && (s.siege || s.map.overhead)) tacticalUntil = s.time + 4;
-        const ally = s.partner && cue.owner === s.partner.id ? s.partner : undefined;
+        const ally = s.team?.find((mate) => mate.id === cue.owner);
         if (!ally && prefs.touch.haptics && controller.onTouch(coarse.matches)) pulse(cue, now);
         if (!ally || !['dash', 'shot', 'pickup', 'message', 'hurt'].includes(cue.type))
           fx.add(cue, s.time);
         stains.add(cue, s);
-        if (!ally && cue.text && !['over', 'hurt', 'kill'].includes(cue.type))
+        if (cue.team) {
+          news = cue.text!;
+          newsUntil = s.time + 3;
+        } else if (!ally && cue.text && !['over', 'hurt', 'kill'].includes(cue.type))
           alert(
             cue.text === 'Boss incoming' ? bossFor(s.map).hint : cue.text,
             cue.type === 'pickup' ? 0.89 : 1.55,
@@ -731,6 +747,7 @@ export function playfield(
       session = link;
       root.setAttribute('aria-label', 'Co-op survival');
       s = state;
+      newsUntil = 0;
       prepare(s.map);
       alert(
         'Open Field · ' + (s.siege ? 'Siege' : s.swarm ? 'Swarm' : 'Classic') + ' · Team kills',

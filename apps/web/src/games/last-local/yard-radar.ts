@@ -1,6 +1,7 @@
 import { localX, localY, roaming } from './sim-geometry';
 import type { View } from './world';
 import type { SimState } from './sim-model';
+import { crew } from './operator-art';
 
 // North is up. Only draw living enemies that have actually spawned.
 // The boss bar takes this slot during boss fights.
@@ -42,13 +43,13 @@ export function yardRadar(c: CanvasRenderingContext2D, v: View, s: SimState) {
       block(item.x, item.y, 1.7, 1.7);
     }
   }
-  if (s.partner) {
+  for (const mate of s.team ?? []) {
     c.save();
-    c.translate(s.partner.x * 1.7, s.partner.y * 1.7);
+    c.translate(mate.x * 1.7, mate.y * 1.7);
     c.rotate(Math.PI / 4);
     c.fillStyle = '#0a1e23';
     c.fillRect(-4, -4, 8, 8);
-    c.fillStyle = s.partner.hp > 0 ? '#7affdc' : '#ff654c';
+    c.fillStyle = mate.hp > 0 ? crew[mate.id] : '#ff654c';
     c.fillRect(-2.8, -2.8, 5.6, 5.6);
     c.restore();
   }

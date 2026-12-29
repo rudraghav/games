@@ -38,6 +38,8 @@ from app.rooms.schemas import (
     PartyFriendsView,
     PartyPulse,
     PartyRecordChoice,
+    PartyRunAction,
+    PartyRunGrant,
     PartySettings,
     PartyTableOpen,
     PartyTableVisit,
@@ -239,6 +241,13 @@ def play_house_table(
     room_id: UUID, data: HouseAction, actor: Actor, svc: Service,
 ) -> HouseTableView | None:
     return svc.play_house_table(actor, str(room_id), data)
+
+
+@router.post("/rooms/{room_id}/party/run", response_model=PartyRunGrant | None)
+def party_run(
+    room_id: UUID, data: PartyRunAction, actor: Actor, svc: Service,
+) -> PartyRunGrant | None:
+    return svc.party_run(actor, str(room_id), data)
 
 
 @router.put("/rooms/{room_id}/party/record", response_model=PartyDeck)

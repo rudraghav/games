@@ -105,6 +105,7 @@ function operator(p: Player) {
     lastShotAt,
     lastShotGun,
     sidearm,
+    revive,
   } = p;
   return {
     id,
@@ -128,6 +129,7 @@ function operator(p: Player) {
     lastShotAt,
     lastShotGun,
     sidearm,
+    revive,
     primary: p.primary && magazine(p.primary),
     backup: magazine(p.backup),
   };
@@ -140,6 +142,7 @@ function unpack(p: ReturnType<typeof operator>, prior?: Player): Player {
     perk: false,
     primary: p.primary && slot(p.primary, prior?.primary),
     backup: slot(p.backup, prior?.backup),
+    name: prior?.name,
   };
 }
 const kinds = ['walker', 'runner', 'brute'] as const;
@@ -221,8 +224,8 @@ function visibleShot(b: Bullet) {
   return { x, y, vx, vy, family, color, effect, extra, range, bounce, owner };
 }
 export function projectDuo(s: SimState, events: Cue[] = s.cues) {
-  if (!s.partner || s.map.id !== 'field') throw new Error('Expected an Open Field duo.');
-  const { time, over, remaining, wave, kills, intermission, swarm, siege, revive } = s;
+  if (!s.team || s.map.id !== 'field') throw new Error('Expected an Open Field team.');
+  const { time, over, remaining, wave, kills, intermission, swarm, siege } = s;
   const { lastKillAt, streak, bestStreak, volleys, hits, quickLoads } = s.run;
   return {
     time,
@@ -233,9 +236,8 @@ export function projectDuo(s: SimState, events: Cue[] = s.cues) {
     intermission,
     swarm,
     siege,
-    revive,
     run: { lastKillAt, streak, bestStreak, volleys, hits, quickLoads },
-    players: [operator(s.player), operator(s.partner)],
+    players: [s.player, ...s.team].map(operator),
     enemies: s.enemies.map(packMob),
     shots: s.shots.filter((b) => b.delay <= 0).map(visibleShot),
     items: s.pickups.map((p) => ({
@@ -244,7 +246,7 @@ export function projectDuo(s: SimState, events: Cue[] = s.cues) {
       id: p.id,
       ttl: p.ttl,
       gun: p.gun?.id,
-      dropped: s.gunBag[p.id] && magazine(s.gunBag[p.id]),
+      dropped: s.gunBag[p.id] ? magazine(s.gunBag[p.id]) : undefined,
     })),
     cues: events.map(({ type, x, y, text, to, signal, color, owner, fallen }) => ({
       type,
@@ -268,8 +270,11 @@ export function projectDuo(s: SimState, events: Cue[] = s.cues) {
   };
 }
 export type DuoFrame = ReturnType<typeof projectDuo>;
-export function visibleCues(frame: DuoFrame, seat: number) {
-  return frame.cues.filter(
+export function visibleCues<T extends Pick<Cue, 'owner' | 'type'>>(
+  { cues }: { cues: T[] },
+  seat: number,
+) {
+  return cues.filter(
     (c) =>
       c.owner === undefined || c.owner === seat || !['hurt', 'pickup', 'message'].includes(c.type),
   );
@@ -277,13 +282,22 @@ export function visibleCues(frame: DuoFrame, seat: number) {
 // A fresh local presentation shell gives the renderer its required constants.
 // The same projection is used for the bot, with no reference to the server's
 // simulation, hidden loot or random generator. No game rules run on this copy.
-export function receiveDuo(f: DuoFrame, seat: 0 | 1, s?: SimState): SimState {
+export function receiveDuo(f: DuoFrame, seat: number, s?: SimState): SimState {
   s ??= createArena(grass, guns[0], 1, f.swarm, f.siege);
-  const { time, over, remaining, wave, kills, intermission, revive } = f;
-  Object.assign(s, { time, over, remaining, wave, kills, intermission, revive });
+  const { time, over, remaining, wave, kills, intermission } = f;
+  Object.assign(s, { time, over, remaining, wave, kills, intermission });
   Object.assign(s.run, f.run);
-  s.player = unpack(f.players[seat], s.player);
-  s.partner = unpack(f.players[1 - seat], s.partner);
+  const before = [s.player, ...(s.team ?? [])];
+  const team: Player[] = [];
+  for (const p of f.players) {
+    const next = unpack(
+      p,
+      before.find((q) => q.id === p.id),
+    );
+    if (p.id === seat) s.player = next;
+    else team.push(next);
+  }
+  s.team = team;
   s.enemies = f.enemies.map(unpackMob);
   s.shots = f.shots.map((b) => ({ ...b, hostile: false, delay: 0, hitId: -1, damage: 0 }));
   s.gunBag = {};

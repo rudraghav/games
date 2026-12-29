@@ -16,6 +16,7 @@ import jwt
 
 from app.auth import Identity
 from app.core.event_log import event_logger
+from app.rooms.party_runs import CHANNEL
 from app.rooms.party_types import VoiceRemoval
 from app.rooms.schemas import PartyVoiceGrant
 from app.settings import settings
@@ -40,6 +41,10 @@ def voice_available(actor: Identity) -> bool:
         and actor.google_linked
         and _configured()
     )
+
+
+def runs_available() -> bool:
+    return settings().party_coop_enabled and _configured()
 
 
 def _room(room_id: str, zone: str, circle_id: str | None = None) -> str:
@@ -74,6 +79,15 @@ def voice_grant(
         "canPublishSources": ["microphone", "camera"] if camera else ["microphone"],
     }, voice_id)
     return PartyVoiceGrant(url=settings().livekit_url, token=token, voice_id=voice_id, camera=camera)
+
+
+def run_grant(room_id: str, run_id: str, link: str) -> tuple[str, str]:
+    """The relay's address and a pass for one run's data. It can carry no sound or picture."""
+    token = _sign({
+        "room": _room(room_id, CHANNEL, run_id), "roomJoin": True, "canSubscribe": True,
+        "canPublish": False, "canPublishData": True, "canUpdateOwnMetadata": False,
+    }, link)
+    return settings().livekit_url, token
 
 
 def _remove(item: VoiceRemoval) -> bool:

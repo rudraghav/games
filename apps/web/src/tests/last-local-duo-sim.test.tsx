@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
-import { botInput, createDuo, partnerBot, stepDuo } from '@/games/last-local/duo-sim';
-import { distance } from '@/games/last-local/sim-geometry';
+import { botInput, createDuo, leaveDuo, partnerBot, stepDuo } from '@/games/last-local/duo-sim';
+import { projectDuo } from '@/games/last-local/duo-wire';
+import { rescueNotice } from '@/games/last-local/run';
+import { distance, roaming } from '@/games/last-local/sim-geometry';
 import { spawn } from '@/games/last-local/sim-horde';
 import { drop } from '@/games/last-local/sim-market';
 import { heldInput } from '@/games/last-local/simulation';
@@ -21,7 +23,7 @@ const idle: Input = {
 const shoot = { ...idle, ax: 1, fire: true };
 const dt = 1 / 60;
 function quiet() {
-  const duo = createDuo(guns[0], guns[1], 32, 'classic');
+  const duo = createDuo([guns[0], guns[1]], 32, 'classic');
   duo.s.enemies.length = 0;
   duo.s.pickups.length = 0;
   duo.s.toSpawn = 0;
@@ -31,7 +33,7 @@ function quiet() {
 it.each(['classic', 'swarm', 'siege'] as const)(
   'keeps a single %s clock, enemy budget and independent loadouts',
   (pace) => {
-    const d = createDuo(guns[0], guns[1], 42, pace);
+    const d = createDuo([guns[0], guns[1]], 42, pace);
     const {
       s,
       players: [a, b],
@@ -55,7 +57,7 @@ it.each(['classic', 'swarm', 'siege'] as const)(
       dt,
     );
     expect(s.player).toBe(a);
-    expect(s.partner).toBe(b);
+    expect(s.team).toEqual([b]);
     expect(a.y - b.y).toBeCloseTo(11.6 * dt);
     expect(s.time).toBeCloseTo(dt);
     expect(a.primary!.ammo).toBe(guns[0].mag - 1);
@@ -119,7 +121,7 @@ it('retains the shooter for burst origins and draining shots and disallows heali
   expect(d.s.shots.every((e) => e.owner === 1 && Math.abs(e.y - b.y) < 0.3)).toBe(true);
   for (const downed of [false, true]) {
     const drain = guns.find((g) => g.effect === 'drain')!;
-    const team = createDuo(guns[0], drain, 9, 'classic');
+    const team = createDuo([guns[0], drain], 9, 'classic');
     const {
       s,
       players: [p, q],
@@ -178,10 +180,10 @@ it.each([0, 1])(
     injured.hp = 0;
     injured.x = rescuer.x + 1;
     for (let i = 0; i < 45; i++) stepDuo(d, [idle, idle], dt);
-    expect(d.s.revive).toBeCloseTo(0.5);
+    expect(injured.revive).toBeCloseTo(0.5);
     rescuer.x -= 1;
     stepDuo(d, [idle, idle], dt);
-    expect(d.s.revive).toBe(0);
+    expect(injured.revive).toBe(0);
     rescuer.x += 1;
     for (let i = 0; i < 89; i++) stepDuo(d, [idle, idle], dt);
     expect(injured.hp).toBe(0);
@@ -189,7 +191,7 @@ it.each([0, 1])(
     expect(d.s.cues.find((c) => c.type === 'message')?.owner).toBeUndefined();
     expect(injured.hp).toBe(45);
     expect(injured.invulnerable).toBe(2);
-    expect(d.s.revive).toBe(0);
+    expect(injured.revive).toBe(0);
     spawn(d.s, 'walker', injured);
     stepDuo(d, [idle, idle], dt);
     expect(injured.hp).toBe(45);
@@ -238,7 +240,7 @@ it('has the bot return to a fallen partner and fire while reviving without readi
   spawn(s, 'walker', { x: bot.x + 4, y: bot.y });
   const visible = {
     player: bot,
-    partner: human,
+    team: [human],
     enemies: s.enemies,
     pickups: s.pickups,
     over: false,
@@ -261,7 +263,7 @@ it('has the bot return to a fallen partner and fire while reviving without readi
 });
 
 it('completes a normal one-human bot match through a team wipe', () => {
-  const d = createDuo(guns[0], guns[0], 224, 'siege');
+  const d = createDuo([guns[0], guns[0]], 224, 'siege');
   const {
     s,
     players: [human, bot],
@@ -276,4 +278,103 @@ it('completes a normal one-human bot match through a team wipe', () => {
   expect(s.kills).toBeGreaterThan(0);
   expect(s.remaining + s.kills).toBeGreaterThanOrEqual(144);
   expect(human.hp + bot.hp).toBe(0);
+});
+
+const four = () => createDuo([guns[0], guns[7], guns[12], guns[20]], 5, 'swarm');
+function calm() {
+  const duo = four();
+  duo.s.enemies.length = duo.s.pickups.length = 0;
+  duo.s.toSpawn = 0;
+  return duo;
+}
+
+it('gives four players their own seat, gun and starting place, clear of the first wave', () => {
+  const { s, players } = four();
+  expect(players.map((p) => p.id)).toEqual([0, 1, 2, 3]);
+  expect(players.map((p) => p.primary!.gun)).toEqual([guns[0], guns[7], guns[12], guns[20]]);
+  for (const p of players) {
+    expect(players.every((q) => p === q || distance(p, q) > 1)).toBe(true);
+    expect(s.enemies.every((e) => distance(e, p) >= 6)).toBe(true);
+  }
+  expect(s.player).toBe(players[0]);
+  expect(s.team).toEqual(players.slice(1));
+});
+
+it('steers, fires and ages the floor once for a full team', () => {
+  const d = calm();
+  drop(d.s, { x: 2, y: 2 }, 'gun');
+  const { ttl } = d.s.pickups[0];
+  const from = d.players.map((p) => p.y);
+  stepDuo(d, [shoot, { ...shoot, my: 1 }, idle, { ...idle, my: -1 }], dt);
+  expect(d.s.pickups[0].ttl).toBeCloseTo(ttl - dt);
+  expect(d.players.map((p, i) => Math.sign(p.y - from[i]))).toEqual([0, 1, 0, -1]);
+  expect(new Set(d.s.cues.filter((c) => c.type === 'shot').map((c) => c.owner))).toEqual(
+    new Set([0, 1]),
+  );
+  expect(d.s.player).toBe(d.players[0]);
+});
+
+it('lets anyone help anyone, two at a time, and ends only when all four are down', () => {
+  const d = calm();
+  const [a, b, c, e] = d.players;
+  b.hp = c.hp = 0;
+  Object.assign(b, { x: 10, y: 10 });
+  Object.assign(e, { x: 11, y: 10 });
+  Object.assign(c, { x: 11, y: 11 });
+  Object.assign(a, { x: 30, y: 20 });
+  for (let i = 0; i < 45; i++) stepDuo(d, [idle, idle, idle, idle], dt);
+  expect(b.revive).toBeCloseTo(0.5);
+  expect(c.revive).toBeCloseTo(0.5);
+  expect(rescueNotice({ player: e, team: [a, b, c] })).toBe('Reviving · 50%');
+  expect(rescueNotice({ player: a, team: [b, c, e] })).toBe('2 teammates down · Stay close for 1.5s');
+  expect(rescueNotice({ player: b, team: [a, c, e] })).toBe('Being revived · 50%');
+  for (let i = 0; i < 45; i++) stepDuo(d, [idle, idle, idle, idle], dt);
+  expect([b.hp, c.hp]).toEqual([45, 45]);
+  for (const p of d.players.slice(0, 3)) p.hp = 0;
+  Object.assign(e, { x: 1, y: 1 });
+  stepDuo(d, [idle, idle, idle, idle], dt);
+  expect(d.s.over).toBe(false);
+  e.hp = 0;
+  stepDuo(d, [idle, idle, idle, idle], dt);
+  expect(d.s.over).toBe(true);
+});
+
+it('chases whoever is nearest and standing', () => {
+  const d = calm();
+  const [a, b, c, e] = d.players;
+  [a, b, c, e].forEach((p, i) => Object.assign(p, { x: 5 + i * 10, y: 15 }));
+  spawn(d.s, 'walker', { x: 23, y: 15 });
+  const all = [idle, idle, idle, idle];
+  const x = () => d.s.enemies[0].x;
+  let before = x();
+  stepDuo(d, all, 0.1);
+  expect(x()).toBeGreaterThan(before);
+  c.hp = 0;
+  before = x();
+  stepDuo(d, all, 0.1);
+  expect(x()).toBeLessThan(before);
+});
+
+it('plays on when someone leaves, keeps every other seat, and ends when nobody is left', () => {
+  const d = calm();
+  const [a, b, c, e] = d.players;
+  const inputs = [idle, idle, { ...idle, mx: 1 }, idle];
+  leaveDuo(d, 1);
+  leaveDuo(d, 1);
+  expect(d.players).toEqual([a, c, e]);
+  expect(d.s.team).toEqual([c, e]);
+  const { x } = c;
+  stepDuo(d, inputs, dt);
+  expect(c.x).toBeGreaterThan(x);
+  expect(b.y).toBe(d.players[0].y);
+  expect(projectDuo(d.s).players.map((p) => p.id)).toEqual([0, 2, 3]);
+  // A downed player cannot be helped by someone who has gone.
+  leaveDuo(d, 3);
+  leaveDuo(d, 2);
+  expect(d.s.team).toEqual([]);
+  expect(roaming(d.s)).toBe(false);
+  stepDuo(d, inputs, dt);
+  expect(d.s.over).toBe(false);
+  leaveDuo(d, 0);
+  expect(d.s.over).toBe(true);
 });

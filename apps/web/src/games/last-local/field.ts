@@ -87,8 +87,8 @@ export function fieldSupplies(s: SimState, dt: number) {
 // The rings extend far enough to fit a full wave even at a corner.
 export function fieldOpening(s: SimState, count: number, place: (s: SimState, q: Point) => void) {
   if (roaming(s)) return enter(s, count, place);
-  const center = !s.player.hp && s.partner ? s.partner : s.player;
-  const second = center === s.player ? s.partner : s.player;
+  const crew = [s.player, ...(s.team ?? [])];
+  const center = crew.find((p) => p.hp > 0) ?? s.player;
   const start = random(s) * Math.PI * 2;
   for (let r = s.wave === 1 ? 6.4 : 8; count && r < 29; r += 1.25) {
     const slots = Math.floor((2 * Math.PI * r) / 1.25);
@@ -103,7 +103,7 @@ export function fieldOpening(s: SimState, count: number, place: (s: SimState, q:
       const x = center.x + Math.cos(a) * d,
         y = center.y + Math.sin(a) * d;
       if (x < 0.7 || y < 0.7 || x > 39.3 || y > 29.3) continue;
-      if (second && Math.hypot(x - second.x, y - second.y) < 6.4) continue;
+      if (crew.some((p) => p !== center && Math.hypot(x - p.x, y - p.y) < 6.4)) continue;
       if (s.enemies.some((e) => (x - e.x) ** 2 + (y - e.y) ** 2 < 0.93)) continue;
       place(s, { x, y });
       count--;
@@ -130,7 +130,7 @@ export function fieldReinforcements(
     const x = side % 2 ? (side === 1 ? 39.3 : 0.7) : 0.7 + random(s) * 38.6;
     const y = side % 2 ? 0.7 + random(s) * 28.6 : side === 0 ? 0.7 : 29.3;
     if (Math.hypot(x - s.player.x, y - s.player.y) < 8) continue;
-    if (s.partner && Math.hypot(x - s.partner.x, y - s.partner.y) < 8) continue;
+    if (s.team?.some((p) => Math.hypot(x - p.x, y - p.y) < 8)) continue;
     if (s.enemies.some((e) => Math.abs(x - e.x) < 1.1 && Math.abs(y - e.y) < 1.1)) continue;
     place(s, { x, y });
     count--;

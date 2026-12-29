@@ -1,7 +1,7 @@
 import { projectDuo, receiveDuo } from './duo-wire';
 import { grass } from './maps';
 import { advanceShots } from './sim-ballistics';
-import { distance, move } from './sim-geometry';
+import { distance, move, reviveRadius } from './sim-geometry';
 import { harvest, horde, startWave } from './sim-horde';
 import { action } from './sim-market';
 import { cue, type SimState } from './sim-model';
@@ -9,19 +9,54 @@ import { createArena, heldInput, tickPlayer } from './simulation';
 import { record } from './survival';
 import type { Gun, Input, Player } from './types';
 
-export type Duo = { s: SimState; players: [Player, Player] };
+/** Two to four players in one Open Field run. A player's id is their seat, and never changes. */
+export type Duo = { s: SimState; players: Player[] };
 
-const reviveRadius = 1.8;
+export const crewSize = 4;
 const reviveSeconds = 1.5;
+// Two stand side by side. The third and fourth stand behind them.
+const places = [
+  [-0.9, 0],
+  [0.9, 0],
+  [-0.9, 1.8],
+  [0.9, 1.8],
+];
 
-export function createDuo(a: Gun, b: Gun, seed: number, pace: 'classic' | 'swarm' | 'siege'): Duo {
-  const s = createArena(grass, a, seed, pace !== 'classic', pace === 'siege', b);
-  const players: [Player, Player] = [s.player, s.partner!];
-  players[0].x -= 0.9;
-  players[1].x += 0.9;
-  players[1].angle = Math.PI;
+export function createDuo(
+  guns: readonly Gun[],
+  seed: number,
+  pace: 'classic' | 'swarm' | 'siege',
+): Duo {
+  const s = createArena(grass, guns[0], seed, pace !== 'classic', pace === 'siege', guns.slice(1));
+  const players = [s.player, ...s.team!];
+  for (const p of players) {
+    p.x += places[p.id][0];
+    p.y += places[p.id][1];
+    if (p.id % 2) p.angle = Math.PI;
+  }
   startWave(s);
   return { s, players };
+}
+
+/** Make this player the one that the shared movement, pickup and weapon code acts for. */
+function seat({ s, players }: Duo, p: Player) {
+  if (s.player === p && s.team?.length === players.length - 1) return;
+  s.player = p;
+  s.team = players.filter((mate) => mate !== p);
+}
+
+/** Someone left. The others play on without them. */
+export function leaveDuo(duo: Duo, id: number) {
+  const { s, players } = duo;
+  const gone = players.find((p) => p.id === id);
+  if (!gone || s.over) return;
+  duo.players = players.filter((p) => p !== gone);
+  if (!duo.players.length) {
+    s.over = true;
+    return;
+  }
+  s.player = duo.players[0];
+  s.team = duo.players.slice(1);
 }
 
 // Keep both outlines readable while still letting teammates cross or dodge.
@@ -35,55 +70,63 @@ function separate(s: SimState, a: Player, b: Player) {
   move(b, x, y, s.nav.walls);
 }
 
-function recover(s: SimState, down: Player, rescuer: Player, dt: number) {
+function recover(s: SimState, down: Player, standing: Player[], dt: number) {
   down.vx = down.vy = down.dashTime = down.hit = 0;
-  if (distance(down, rescuer) > reviveRadius) {
-    s.revive = 0;
+  if (!standing.some((p) => distance(down, p) <= reviveRadius)) {
+    down.revive = 0;
     return;
   }
-  s.revive = (s.revive ?? 0) + dt / reviveSeconds;
-  if (s.revive < 1 - 1e-9) return;
+  down.revive = (down.revive ?? 0) + dt / reviveSeconds;
+  if (down.revive < 1 - 1e-9) return;
   down.hp = 45;
   down.invulnerable = 2;
-  s.revive = 0;
+  down.revive = 0;
   cue(s, 'message', down, 'Teammate revived', '#84e4bd');
 }
 
 // Seat order is stable outside this update. Use the active operator as the
 // local player while running shared movement, ammo collection and weapon code.
-function tick({ s, players: [a, b] }: Duo, inputs: [Input, Input], dt: number) {
+function tick(duo: Duo, inputs: readonly Input[], dt: number) {
+  const { s, players } = duo;
   s.time += dt;
   const existing = s.nextId;
-  if (a.hp > 0) tickPlayer(s, inputs[0], dt);
-  if (b.hp > 0) {
-    s.player = b;
-    s.partner = a;
-    // Two presses for one gun must never hand the second player a gun just
-    // discarded by the first. Only interact with drops seen before this step.
-    const claim = inputs[1].interact && action(s)?.item;
-    const input = claim && claim.id > existing ? { ...inputs[1], interact: false } : inputs[1];
-    tickPlayer(s, input, dt, a.hp > 0 ? 0 : dt);
-    s.player = a;
-    s.partner = b;
+  // Floor pickups age once, with the first player standing.
+  let pickupTime = dt;
+  for (const p of players) {
+    if (p.hp <= 0) continue;
+    seat(duo, p);
+    let input = inputs[p.id];
+    // Two presses for one gun must never hand a later player a gun just
+    // discarded by an earlier one. Only interact with drops seen before this step.
+    const claim = input.interact && action(s)?.item;
+    if (claim && claim.id > existing) input = { ...input, interact: false };
+    tickPlayer(s, input, dt, pickupTime);
+    pickupTime = 0;
   }
-  if (a.hp > 0 && b.hp > 0) separate(s, a, b);
-  if (a.hp > 0 || b.hp > 0) {
+  seat(duo, players[0]);
+  const standing = players.filter((p) => p.hp > 0);
+  for (let i = 0; i < standing.length; i++)
+    for (let j = i + 1; j < standing.length; j++) separate(s, standing[i], standing[j]);
+  if (standing.length) {
     advanceShots(s, dt);
     horde(s, dt);
     const before = s.kills;
     harvest(s);
     record(s, s.kills - before);
   }
-  if (!a.hp && !b.hp) {
+  const helpers = players.filter((p) => p.hp > 0);
+  for (const p of players) {
+    if (p.hp > 0 || !helpers.length) p.revive = 0;
+    else recover(s, p, helpers, dt);
+  }
+  if (!helpers.length) {
     s.over = true;
-    s.revive = 0;
-    cue(s, 'over', a, 'Round ' + s.wave);
-  } else if (!a.hp) recover(s, a, b, dt);
-  else if (!b.hp) recover(s, b, a, dt);
-  else s.revive = 0;
+    cue(s, 'over', players[0], 'Round ' + s.wave);
+  }
 }
 
-export function stepDuo(duo: Duo, inputs: [Input, Input], dt: number) {
+/** One input for each seat, by the player's id. */
+export function stepDuo(duo: Duo, inputs: readonly Input[], dt: number) {
   const { s } = duo;
   s.cues.length = 0;
   if (s.over || !(dt > 0)) return;
@@ -91,7 +134,7 @@ export function stepDuo(duo: Duo, inputs: [Input, Input], dt: number) {
   const steps = Math.ceil(dt * 60);
   tick(duo, inputs, dt / steps);
   if (steps === 1) return;
-  const held: [Input, Input] = [heldInput(inputs[0]), heldInput(inputs[1])];
+  const held = inputs.map(heldInput);
   for (let i = 1; i < steps && !s.over; i++) tick(duo, held, dt / steps);
 }
 
@@ -99,10 +142,13 @@ export function stepDuo(duo: Duo, inputs: [Input, Input], dt: number) {
 // seat. One pass over a bounded crowd. No future spawns, random state or
 // knowledge of another player's controls. All actions use ordinary input.
 export function botInput(
-  s: Pick<SimState, 'player' | 'partner' | 'enemies' | 'pickups' | 'over'>,
+  s: Pick<SimState, 'player' | 'team' | 'enemies' | 'pickups' | 'over'>,
 ): Input {
-  const p = s.player,
-    ally = s.partner;
+  const p = s.player;
+  // Whoever is down comes first. Otherwise stay with the nearest teammate.
+  const [ally] = [...(s.team ?? [])].sort(
+    (a, b) => Number(a.hp > 0) - Number(b.hp > 0) || distance(p, a) - distance(p, b),
+  );
   const input: Input = {
     mx: 0,
     my: 0,
@@ -113,7 +159,7 @@ export function botInput(
     interact: false,
     reload: false,
   };
-  if (p.hp <= 0 || !ally || s.over) return input;
+  if (p.hp <= 0 || s.over) return input;
   const gun = p.sidearm || !p.primary ? p.backup : p.primary;
   let closest = Infinity;
   for (const e of s.enemies) {
@@ -127,9 +173,9 @@ export function botInput(
   input.fire = closest <= gun.gun.range;
   input.reload = !p.reload && !input.fire && gun.ammo <= gun.gun.mag * 0.45;
   input.swap = !!(p.sidearm && p.primary && (p.primary.ammo || p.primary.reserve));
-  const gap = distance(p, ally);
-  const rescue = ally.hp <= 0;
-  if (rescue || gap > 4.5) {
+  const gap = ally ? distance(p, ally) : 0;
+  const rescue = !!ally && ally.hp <= 0;
+  if (ally && (rescue || gap > 4.5)) {
     if (gap > 1.25) {
       input.mx = (ally.x - p.x) / gap;
       input.my = (ally.y - p.y) / gap;
@@ -144,7 +190,7 @@ export function botInput(
     for (const drop of s.pickups) {
       if (drop.kind !== 'ammo') continue;
       const d = distance(p, drop);
-      if (d >= reach || !d || distance(ally, drop) > 4.5) continue;
+      if (d >= reach || !d || (ally && distance(ally, drop) > 4.5)) continue;
       reach = d;
       input.mx = (drop.x - p.x) / d;
       input.my = (drop.y - p.y) / d;
@@ -155,6 +201,6 @@ export function botInput(
 
 // In offline practice the companion receives the same public view as a
 // second client. Keep the full simulation out of the actual bot policy.
-export function partnerBot(d: Duo): Input {
-  return botInput(receiveDuo(projectDuo(d.s, []), 1));
+export function partnerBot(d: Duo, seat = 1): Input {
+  return botInput(receiveDuo(projectDuo(d.s, []), seat));
 }

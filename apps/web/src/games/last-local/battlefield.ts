@@ -1,5 +1,5 @@
 import { roaming } from './sim-geometry';
-import type { SimState } from './sim-model';
+import { operatorOf, type SimState } from './sim-model';
 import type { Cue, Point } from './types';
 import type { View } from './world';
 
@@ -21,7 +21,7 @@ export function battlefield() {
         f.type === 'reload' ||
         (f.type === 'hit' && !f.to && (!f.contact || f.contact === 'ricochet')));
     if (!light && !mark) return;
-    const p = s.partner && f.owner === s.partner.id ? s.partner : s.player;
+    const p = operatorOf(s, f.owner);
     const gun = ((!p.sidearm && p.primary) || p.backup).gun;
     const family = f.family ?? gun.family;
     if (light) {

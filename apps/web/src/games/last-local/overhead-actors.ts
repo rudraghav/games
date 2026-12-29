@@ -5,7 +5,7 @@ import { outliner } from './threat-roles';
 import type { Cue, EnemyKind, Player, Point } from './types';
 import { carried, fittings, flare } from './carried-art';
 import { infected } from './threat-art';
-import { suit, helmet, forearm, trail, glove, contact, boot, aqua } from './operator-art';
+import { suit, helmet, forearm, trail, glove, contact, boot, aqua, crew } from './operator-art';
 import { brushes, type Brush, type Canvas } from './actor-paint';
 import { bossFor, bossPhase } from './bosses';
 import type { Mob, SimState } from './sim-model';
@@ -201,6 +201,8 @@ function atlas(edge: number, limit: number) {
 }
 
 type Visible = { mob: Mob; at: Point; unit: number };
+/** Where a name was written, and how wide it is. */
+type Named = Point & { wide: number };
 const depth = (a: Visible, b: Visible) => a.at.y - b.at.y;
 const tints = ['', '#fff5d4b5', '#60dbffe0', '#f9762e82'];
 
@@ -256,8 +258,8 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
   }
 
   function operator(c: Canvas, s: SimState, p: Player, at: Point, u: number, still: boolean) {
-    const buddy = p === s.partner;
-    const down = !!s.partner && p.hp <= 0;
+    const buddy = p !== s.player;
+    const down = !!s.team && p.hp <= 0;
     const { gun, upgraded } = p.sidearm || !p.primary ? p.backup : p.primary;
     const age = gun.id === p.lastShotGun ? s.time - (p.lastShotAt ?? -Infinity) : Infinity;
     const kick = recoil(gun, age, still || down);
@@ -375,9 +377,9 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
     c.fillStyle = '#0d1922';
     c.fillRect(x - 13 * u, y - 2 * u, 26 * u, 6 * u);
     c.fillRect(x - 3 * u, y + 3 * u, 6 * u, 3 * u);
-    c.fillStyle = aqua;
+    c.fillStyle = crew[p.id];
     c.fillRect(x - u, y + 3 * u, 2 * u, 2 * u);
-    c.fillStyle = p.hp <= p.maxHp / 4 ? '#ff8b6c' : aqua;
+    c.fillStyle = p.hp <= p.maxHp / 4 ? '#ff8b6c' : crew[p.id];
     for (let i = 0; i < 5; i++) {
       const h = Math.min(1, (5 * p.hp) / p.maxHp - i);
       if (h > 0) c.fillRect(x + (i * 5 - 12) * u, y, 4 * u * h, 2 * u);
@@ -402,6 +404,29 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
     c.fillRect(-12, 7, 24, 3);
     c.fillStyle = aqua;
     c.fillRect(-12, 7, Math.round(24 * progress), 3);
+    c.restore();
+  }
+
+  function label(c: Canvas, at: Point, p: Player, u: number, drawn: Named[]) {
+    const size = Math.max(11, Math.round(5 * u));
+    c.save();
+    c.font = 'bold ' + size + 'px system-ui';
+    c.textAlign = 'center';
+    c.lineWidth = 3;
+    c.lineJoin = 'round';
+    c.strokeStyle = '#0d1922';
+    c.fillStyle = crew[p.id];
+    const x = Math.round(at.x);
+    let y = Math.round(at.y - (p.hp > 0 ? 25 : 34) * u);
+    // Friends often stand together. Stack their names instead of running them into one.
+    const wide = c.measureText(p.name!).width;
+    while (
+      drawn.some((d) => Math.abs(d.y - y) < size && Math.abs(d.x - x) < (d.wide + wide) / 2 + 4)
+    )
+      y -= size;
+    drawn.push({ x, y, wide });
+    c.strokeText(p.name!, x, y);
+    c.fillText(p.name!, x, y);
     c.restore();
   }
 
@@ -461,8 +486,8 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
       visible.length = count;
       const at = v.project(s.player);
       bank.draw(c, shadow, at.x + u, at.y + 2 * u, 1.5 * u);
-      const allyAt = s.partner && v.project(s.partner);
-      if (allyAt) bank.draw(c, shadow, allyAt.x + u, allyAt.y + 2 * u, 1.5 * u);
+      const mates = (s.team ?? []).map((mate) => ({ mate, at: v.project(mate) }));
+      for (const { at } of mates) bank.draw(c, shadow, at.x + u, at.y + 2 * u, 1.5 * u);
       visible.sort(depth);
       for (const { mob, at, unit } of visible) {
         const skin = skinIndex(mob, mob.kind === 'boss' ? bossPhase(mob) : 1);
@@ -531,14 +556,15 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
         }
         c.restore();
       }
-      if (s.partner && allyAt) operator(c, s, s.partner, allyAt, 1.13 * u, still);
+      for (const { mate, at } of mates) operator(c, s, mate, at, 1.13 * u, still);
       operator(c, s, s.player, at, 1.13 * u, still);
       feet.finish(s.time);
-      if (s.partner && allyAt) {
-        if (s.player.hp <= 0) aid(c, at, s.revive ?? 0, u);
-        else if (s.partner.hp <= 0) aid(c, allyAt, s.revive ?? 0, u);
-        else status(c, allyAt, s.partner, u);
-      }
+      for (const { mate, at } of mates) if (mate.hp > 0) status(c, at, mate, u);
+      const names: Named[] = [];
+      for (const { mate, at } of mates) if (mate.name) label(c, at, mate, u, names);
+      // Draw calls for help last, over everything else.
+      for (const { mate, at } of mates) if (mate.hp <= 0) aid(c, at, mate.revive ?? 0, u);
+      if (s.team && s.player.hp <= 0) aid(c, at, s.player.revive ?? 0, u);
     },
     dispose() {
       visible.length = 0;
