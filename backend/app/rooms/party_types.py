@@ -9,6 +9,24 @@ PartyAccess = Literal["link", "named", "approval"]
 APPROVED = "approved:"
 PartyHeld = Literal["chai", "coffee", "soda", "sweet"]
 PartyDance = Literal["sway", "bounce", "spin"]
+# The party's one shared record. Names and files live with the player in the web app.
+PartyRecord = Literal[
+    "house-warming", "terrace-gold", "baraat-bass", "monsoon-dub", "night-bus-home",
+    "courtyard", "afterglow",
+]
+# What is already playing when the first guest arrives.
+OPENING_RECORD: dict[PartyZone, PartyRecord] = {
+    "salon": "night-bus-home", "terrace": "monsoon-dub", "garden": "night-bus-home",
+    "reef": "monsoon-dub", "stars": "house-warming", "dunes": "baraat-bass", "frat": "terrace-gold",
+}
+SILENCE = "off"
+# Every record fits this many milliseconds a whole number of times (64 s and 24 s loops), so the
+# position can wrap without a jump.
+RECORD_CYCLE = 192_000
+# Seconds in one bar at 120 BPM.
+RECORD_BAR = 2
+# A guest's pick keeps the floor this long before another guest can change it.
+RECORD_HOLD = 20
 PartyCue = Literal["wave", "cheer", "landmark", "gather"]
 
 

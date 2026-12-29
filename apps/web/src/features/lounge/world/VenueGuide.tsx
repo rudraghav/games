@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
 } from 'react';
 import { Button } from '@games/ui';
 import { setSounds, useSoundsOn } from '@/shared/sound';
@@ -111,6 +112,7 @@ export function VenueGuide({
   close,
   onServe,
   onDance,
+  music,
 }: {
   zone: Venue;
   world: LoungeWorld;
@@ -119,6 +121,8 @@ export function VenueGuide({
   close: () => void;
   onServe: (drink: Drink) => void;
   onDance?: (step: DanceStep | null) => void;
+  /** The party's own decks, in place of a turntable only you can hear. */
+  music?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const guideId = useId();
@@ -248,6 +252,7 @@ export function VenueGuide({
                 id={visit.id === 'camp' ? 'firepit' : (visit.id as HouseStop)}
                 dance={dance}
                 shared={!!onDance}
+                music={music}
                 step={world.danceStep(world.selfId)}
                 serve={serve}
               />
@@ -260,7 +265,9 @@ export function VenueGuide({
                   ? ''
                   : zone === 'frat'
                     ? ' Play against the house or take turns on this device.'
-                    : ' The music changes as you walk between the two stages.'}
+                    : music
+                      ? ' Both stages play the party’s record.'
+                      : ' The music changes as you walk between the two stages.'}
               </p>
               {failed && <p role="alert">Path blocked. Try again from the centre.</p>}
               {sections.map(([section, ids], i) => (

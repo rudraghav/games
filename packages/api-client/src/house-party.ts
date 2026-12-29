@@ -9,6 +9,32 @@ type Wire = components['schemas'];
 export type PartyAccess = NonNullable<Wire['PartySettings']['party_access']>;
 export type PartyPulse = Wire['PartyPulse'];
 export type PartyZone = Wire['PartySettings']['zone'];
+const record = z.enum([
+  'house-warming',
+  'terrace-gold',
+  'baraat-bass',
+  'monsoon-dub',
+  'night-bus-home',
+  'courtyard',
+  'afterglow',
+] satisfies NonNullable<Wire['PartyDeck']['record']>[]);
+export type PartyRecord = z.output<typeof record>;
+const deck = z
+  .object({
+    // A newer server may know a record this tab does not have. Stay silent, keep the party.
+    record: record.nullable().catch(null),
+    pick_id: z.string().min(1).max(40),
+    by: z.string().uuid().nullable(),
+    elapsed_ms: z.number().int().min(0).max(191_999),
+  })
+  .transform(({ record, pick_id, by, elapsed_ms }) => ({
+    record,
+    pickId: pick_id,
+    by,
+    elapsedMs: elapsed_ms,
+  }));
+export type PartyDeck = z.output<typeof deck>;
+export const mapPartyDeck = (wire: Wire['PartyDeck']) => deck.parse(wire);
 const guest = z.object({
   id: z.string().uuid(),
   name: z.string().min(1).max(80),
@@ -120,6 +146,8 @@ const projection = z.object({
   tables_omitted: z.boolean().optional(),
   party_hangout: z.boolean().optional(),
   beat_ms: z.number().int().min(0).max(7999).nullable().default(null),
+  // An older server has no shared music.
+  deck: deck.nullable().default(null),
   tables: z.array(partyTable).max(4).default([]),
   zone: partyZone,
   owner_id: z.string().uuid(),
@@ -192,6 +220,7 @@ export function mapParty(wire: Wire['PartyView']) {
     tables,
     ownerId: data.owner_id,
     beatMs: data.beat_ms,
+    deck: data.deck,
     revision: data.revision,
     voiceAvailable: data.voice_available,
     voicePeers:

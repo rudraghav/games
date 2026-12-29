@@ -331,7 +331,8 @@ class Repository:
             # invitations or the host's incoming admission requests.
             .options(load_only(
                 Room.id, Room.party_zone, Room.owner_id, Room.status, Room.revision,
-                Room.game_id, Room.settings, Room.party_hangout, raiseload=True,
+                Room.game_id, Room.settings, Room.party_hangout, Room.party_record,
+                Room.party_record_at, Room.party_record_by, Room.created_at, raiseload=True,
             ))
             .where(Room.id == room_id).with_for_update(read=True)
         )

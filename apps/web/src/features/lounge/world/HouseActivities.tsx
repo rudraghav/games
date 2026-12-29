@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@games/ui';
 import { setSounds, useSoundsOn } from '@/shared/sound';
 import { cueRecord, recordAt, records, roast, mixes, type Deck } from './model/house-activities';
@@ -213,12 +213,15 @@ export default function HouseActivities({
   step,
   dance,
   shared,
+  music,
 }: {
   id: HouseStop;
   serve: Serve;
   step?: DanceStep;
   dance: (step: DanceStep | null) => void;
   shared: boolean;
+  /** At a party, both turntables play the party's one record. */
+  music?: ReactNode;
 }) {
   return (
     <section className="frat-action">
@@ -255,7 +258,7 @@ export default function HouseActivities({
           <Button onClick={() => dance(null)}>Stop dancing</Button>
         </>
       ) : (
-        <Turntable deck={id} />
+        (music ?? <Turntable deck={id} />)
       )}
     </section>
   );

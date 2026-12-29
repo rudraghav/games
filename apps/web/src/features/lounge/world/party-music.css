@@ -1,0 +1,162 @@
+@layer components {
+  .party-disc {
+    --label: var(--color-ink-muted);
+    display: block;
+    width: 40px;
+    aspect-ratio: 1;
+    flex-shrink: 0;
+    border-radius: 50%;
+    position: relative;
+    background: repeating-radial-gradient(circle, #2b2933 1px, #15131a 2px, #2b2933 3.5px);
+  }
+  .party-disc::after {
+    content: '';
+    position: absolute;
+    inset: 29%;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle, #fffaf0 11%, transparent 13%),
+      conic-gradient(#fffaf0 9%, var(--label) 9% 91%, #fffaf0 91%);
+  }
+  .party-corner {
+    position: absolute;
+    top: var(--space-3);
+    left: max(var(--space-3), env(safe-area-inset-left));
+    display: flex;
+    gap: var(--space-2);
+    align-items: flex-start;
+    pointer-events: none;
+  }
+  .party-corner > * {
+    pointer-events: auto;
+  }
+  .party-corner .house-count {
+    position: static;
+  }
+  .party-playing {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    max-width: 100%;
+    padding: 0 var(--space-4) 0 var(--space-2);
+    border: 0;
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-soft);
+    font: 600 14px/1.2 var(--font-body);
+    text-align: left;
+    cursor: pointer;
+    transition:
+      background-color 140ms ease,
+      transform 140ms ease;
+  }
+  .party-playing .party-disc {
+    width: 30px;
+  }
+  .party-playing svg {
+    color: var(--color-ink-muted);
+  }
+  .party-playing:hover {
+    background: var(--color-sage-light);
+  }
+  .party-playing:active {
+    transform: scale(0.97);
+  }
+  .party-playing:focus-visible,
+  .party-crate button:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .house-list .party-playing {
+    justify-self: start;
+    border: 1px solid var(--color-border);
+    box-shadow: none;
+  }
+  .party-decks {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .party-now {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .party-now .party-disc {
+    width: 64px;
+  }
+  .party-now > div {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+  .party-now strong {
+    display: block;
+    font: 500 22px/1.2 var(--font-display);
+  }
+  .party-now small,
+  .party-crate small {
+    display: block;
+    color: var(--color-ink-muted);
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .party-crate {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--color-border);
+  }
+  .party-crate li {
+    border-bottom: 1px solid var(--color-border);
+  }
+  .party-crate button {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    min-height: 56px;
+    padding: var(--space-2);
+    border: 0;
+    background: none;
+    color: var(--color-ink);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 140ms ease;
+  }
+  .party-crate button > span:nth-child(2) {
+    flex: 1;
+    min-width: 0;
+  }
+  .party-crate strong {
+    font-weight: 600;
+  }
+  .party-crate em {
+    color: var(--color-pine);
+    font: 600 14px/1 var(--font-body);
+  }
+  .party-crate button:hover:not(:disabled),
+  .party-crate button[aria-pressed='true'] {
+    background: var(--color-sage-light);
+  }
+  .party-crate button:disabled {
+    cursor: default;
+  }
+  @media (max-width: 760px) {
+    .party-corner {
+      flex-direction: column;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .party-disc[data-turning] {
+      animation: party-disc 1.8s linear infinite;
+    }
+  }
+  @keyframes party-disc {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}

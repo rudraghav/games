@@ -36,11 +36,11 @@ import {
   X,
 } from 'lucide-react';
 import { gameById } from '@games/api-client/catalog';
-import type { Party, PartyPulse, PartyTable } from '@games/api-client';
+import type { Party, PartyPulse, PartyRecord, PartyTable } from '@games/api-client';
 import { Arcade } from './Arcade';
 import { LiveFace } from './LiveFace';
 import { Avatar, Button } from '@games/ui';
-import { setSounds, useSoundsOn } from '@/shared/sound';
+import { setSounds, soundChoice, useSoundsOn } from '@/shared/sound';
 import { useMediaQuery } from '@/shared/use-media-query';
 import type { Destination } from '@/shared/lounge-path';
 import { places } from './model/destinations';
@@ -63,6 +63,14 @@ import { approachPartyTable } from './model/party-stage';
 import { chooseTable, titleFor, type Selection, type TableActions } from './model/party-tables';
 import { DanceSession, moving } from './model/party-dance';
 import { CircleSession, type CircleDoor } from './model/party-circles';
+import {
+  PartyMusic,
+  musicMix,
+  records,
+  type MusicDoor,
+  type PartySpeaker,
+} from './model/party-music';
+import { Disc } from './RecordCrate';
 import './party-floor.css';
 import './party-circles.css';
 import './party-dance.css';
@@ -70,6 +78,8 @@ import './party-tables.css';
 
 const Circles = lazy(() => import('./PartyCircles'));
 const Dance = lazy(() => import('./PartyDance'));
+const Music = lazy(() => import('./PartyMusic'));
+const Decks = lazy(() => import('./PartyMusic').then((m) => ({ default: m.PartyDecks })));
 const Tables = lazy(() => import('./PartyTables'));
 
 const VoiceControls = lazy(() =>
@@ -99,6 +109,7 @@ interface Props {
   circleAction?: CircleDoor;
   voice?: VoiceDoor;
   tableActions?: TableActions;
+  music?: MusicDoor;
   pulse: (body: PartyPulse, signal: AbortSignal) => Promise<Party>;
   listenForChange?: (wake: () => void) => () => void;
   onFailure: (error: unknown) => void;
@@ -106,7 +117,7 @@ interface Props {
   onRevision: (revision: number) => void;
 }
 
-type Notice = { message: string; who?: string; dancer?: string };
+type Notice = { message: string; who?: string; dancer?: string; offerSound?: true };
 
 /** The party scene only sees the current occupants. Invitations, table chat and game data stay outside. */
 export default function PartyFloor({
@@ -136,6 +147,7 @@ export default function PartyFloor({
   onControls,
   onRevision,
   addPhoto,
+  music,
 }: Props) {
   const [visit] = useState(() => new Visit(partyWorld(zone, self, index), zone));
   const { world } = visit;
@@ -160,6 +172,10 @@ export default function PartyFloor({
   const [dance] = useState(() => new DanceSession(world));
   const dancing = useSyncExternalStore(dance.subscribe, dance.snapshot, dance.snapshot);
   const [danceOpen, openDance] = useState(false);
+  const [tunes] = useState(() => new PartyMusic());
+  const deck = useSyncExternalStore(tunes.subscribe, tunes.snapshot, tunes.snapshot);
+  const record = deck?.record ? records[deck.record] : undefined;
+  const [musicOpen, openMusic] = useState(false);
   const [voiceAvailable, setVoiceAvailable] = useState(false);
   const voiceState = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
   const speaking = new Set(voiceState.peers.filter((p) => p.speaking).map((p) => p.id));
@@ -171,7 +187,7 @@ export default function PartyFloor({
     () => !mapReady || new URLSearchParams(window.location.search).get('view') === 'list',
   );
   const [tables, setTables] = useState<PartyTable[]>([]);
-  const [picker, setPicker] = useState<Selection | null | undefined>(undefined);
+  const [tablePicker, setPicker] = useState<Selection | null | undefined>(undefined);
   const current = tableActions ? tables.find((t) => t.joined) : undefined;
   const activeTitle = current ? gameById(current.gameId).name : gameName;
   const activeStatus = current?.slot
@@ -208,10 +224,11 @@ export default function PartyFloor({
     schedulePulse.current?.();
   }, [playing, pacing]);
   const live = status === 'live';
+  const hosted = Boolean(music);
   // The map owns sound while mounted. List visits still hear both stages.
   useEffect(() => {
     if (playing || !list || !isVenue(zone) || !sound || !live) return;
-    const stages = createDestinationAudio(zone);
+    const stages = createDestinationAudio(zone, hosted);
     const listen = () => stages.update(world.position, world.yaw);
     listen();
     const unsubscribe = world.onSpatialChange(listen);
@@ -219,8 +236,53 @@ export default function PartyFloor({
       unsubscribe();
       stages.dispose();
     };
-  }, [list, live, playing, sound, world, zone]);
+  }, [list, live, playing, sound, world, zone, hosted]);
+  // One speaker for the whole visit. It keeps playing quietly while you are in a game.
+  const talking = speaking.size > 0;
+  const speaker = useRef<PartySpeaker | null>(null);
+  const audible = Boolean(music && sound && deck);
+  const openSpeaker = useEffectEvent(() => music!.speaker(tunes.position));
+  const mix = useEffectEvent(() => {
+    const { level, pan } = musicMix(zone, world.position, world.yaw, talking);
+    speaker.current?.mix(playing ? Math.min(level, 0.17) : level, playing ? 0 : pan);
+  });
+  const playRecord = useEffectEvent(() => speaker.current?.play(deck?.record ?? null));
+  useEffect(() => {
+    if (!audible) return;
+    let gone = false;
+    void openSpeaker().then(
+      (opened) => {
+        if (gone) {
+          opened.dispose();
+          return;
+        }
+        speaker.current = opened;
+        playRecord();
+        mix();
+      },
+      // No Web Audio here. The name of the record still shows.
+      () => undefined,
+    );
+    const timer = window.setInterval(mix, 140);
+    return () => {
+      gone = true;
+      window.clearInterval(timer);
+      speaker.current?.dispose();
+      speaker.current = null;
+    };
+  }, [audible]);
+  useEffect(() => playRecord(), [deck?.record, deck?.pickId]);
   const hostGuest = people.find((p) => p.id === ownerId);
+  const picker = deck?.by
+    ? deck.by === self.id
+      ? 'Your pick'
+      : (people.find((p) => p.id === deck.by)?.name ?? 'A guest') + '’s pick'
+    : undefined;
+  async function choose(next: PartyRecord | null) {
+    const sent = performance.now();
+    tunes.accept(await music!.choose(next), sent, performance.now());
+    schedulePulse.current?.();
+  }
 
   const circleNames = circle?.id
     ? circle.memberIds
@@ -256,14 +318,23 @@ export default function PartyFloor({
     const events = visit.accept(next, received);
     const lead = danceEnabled ? dance.accept(next, sent, received) : undefined;
     circles.accept(next.circle, ticket, sent, received);
+    const firstRecord = !tunes.snapshot();
+    const newRecord = music ? tunes.accept(next.deck, sent, received) : false;
     session.accept(next, voiceId, started);
     setVoiceAvailable(Boolean(voice && next.voiceAvailable));
     setStatus('live');
     setTables(next.tables ?? []);
     setPeople(next.people);
     onRevision(next.revision);
-    if (lead && !body.cue && !notice && !danceOpen && picker === undefined)
+    if (lead && !body.cue && !notice && !danceOpen && tablePicker === undefined)
       setNotice({ message: lead.name + ' started dancing.', dancer: lead.id });
+    const playing = next.deck?.record && records[next.deck.record].name;
+    if (music && playing && firstRecord && soundChoice() === null)
+      setNotice({ message: playing + ' is playing.', offerSound: true });
+    else if (newRecord && next.deck?.by && next.deck.by !== self.id) {
+      const who = next.people.find((p) => p.id === next.deck?.by)?.name ?? 'Someone';
+      setNotice({ message: who + (playing ? ' put on ' + playing + '.' : ' stopped the music.') });
+    }
     if (body.cue === 'gather')
       setNotice({
         message:
@@ -363,9 +434,11 @@ export default function PartyFloor({
       if (document.hidden) {
         session.leave();
         dance.clear();
+        tunes.clear();
         circles.clear();
         showCircle(false);
         openDance(false);
+        openMusic(false);
         setPicker(undefined);
         setTables([]);
         setVoiceAvailable(false);
@@ -418,7 +491,7 @@ export default function PartyFloor({
       dance.clear();
       session.leave();
     };
-  }, [world, zone, session, dance, circles, pacing, listenForChange]);
+  }, [world, zone, session, dance, circles, tunes, pacing, listenForChange]);
 
   // Local changes bypass the heartbeat. Wait for a visible displacement
   // before sending a walk start, rather than spending a burst on one pixel.
@@ -452,7 +525,8 @@ export default function PartyFloor({
   }, [world, zone, list, playing, session, dance, circles, pacing]);
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), notice.who ? 12000 : 4700);
+    const wait = notice.offerSound ? 20000 : notice.who ? 12000 : 4700;
+    const timer = window.setTimeout(() => setNotice(null), wait);
     return () => window.clearTimeout(timer);
   }, [notice]);
   const fallback = useCallback(() => {
@@ -524,6 +598,22 @@ export default function PartyFloor({
         : notice?.dancer && !lead
           ? undefined
           : notice?.message;
+  const nowPlaying =
+    music && deck ? (
+      <button
+        type="button"
+        className="party-playing"
+        aria-haspopup="dialog"
+        aria-label={
+          'Music, ' + (record ? record.name + (sound ? ' playing' : ' playing, muted') : 'off')
+        }
+        onClick={() => openMusic(true)}
+      >
+        <Disc record={deck.record} turning={Boolean(record && sound)} />
+        {record ? record.name : 'No music'}
+        {record && !sound ? <VolumeX size={16} /> : null}
+      </button>
+    ) : null;
   const meetText = invited?.id === ownerId ? 'Walk to host' : 'Walk over';
   return (
     <div
@@ -540,6 +630,13 @@ export default function PartyFloor({
           activity={activity}
           close={() => setActivity(null)}
           onDance={danceEnabled && dancing.available ? dance.choose : undefined}
+          music={
+            music && deck ? (
+              <Suspense fallback={null}>
+                <Decks deck={deck} picker={picker} choose={choose} />
+              </Suspense>
+            ) : undefined
+          }
           onServe={(drink) => {
             setHeld(drink);
             schedulePulse.current?.();
@@ -667,6 +764,7 @@ export default function PartyFloor({
                 <div className="house-list">
                   <p className="eyebrow">{people.length} here</p>
                   <h2>{place.landmark}</h2>
+                  {nowPlaying}
                   <p className="muted">
                     {place.games} · {place.sound}
                   </p>
@@ -733,6 +831,7 @@ export default function PartyFloor({
                     world={world}
                     zone={zone}
                     sound={sound}
+                    hosted={hosted}
                     speaking={speaking}
                     faces={voiceState.faces}
                     reducedMotion={reduced}
@@ -750,15 +849,18 @@ export default function PartyFloor({
                 </Suspense>
               )}
               {!list ? (
-                <button
-                  type="button"
-                  className="house-count"
-                  onClick={() => setList(true)}
-                  aria-label={'See guests, ' + people.length + ' here'}
-                >
-                  <Users size={16} />
-                  {people.length} here
-                </button>
+                <div className="party-corner">
+                  <button
+                    type="button"
+                    className="house-count"
+                    onClick={() => setList(true)}
+                    aria-label={'See guests, ' + people.length + ' here'}
+                  >
+                    <Users size={16} />
+                    {people.length} here
+                  </button>
+                  {nowPlaying}
+                </div>
               ) : null}
             </section>
             <aside className="house-console" aria-label="Party actions">
@@ -963,14 +1065,20 @@ export default function PartyFloor({
                 cheer={() => send('cheer')}
                 pending={pending}
                 join={joinDance}
+                record={music ? record?.name : undefined}
               />
             </Suspense>
           ) : null}
-          {picker !== undefined && tableActions ? (
+          {musicOpen && deck && live ? (
+            <Suspense fallback={null}>
+              <Music deck={deck} picker={picker} choose={choose} dismiss={() => openMusic(false)} />
+            </Suspense>
+          ) : null}
+          {tablePicker !== undefined && tableActions ? (
             <Suspense fallback={null}>
               <Tables
                 tables={tables}
-                initial={picker}
+                initial={tablePicker}
                 reserveMain={hangout && self.id !== ownerId}
                 partyLimit={partyLimit}
                 live={live}
@@ -987,6 +1095,18 @@ export default function PartyFloor({
                 {lead && live ? (
                   <Button size="sm" variant="secondary" onClick={() => joinDance(lead.id)}>
                     Join dance
+                  </Button>
+                ) : null}
+                {notice?.offerSound && live ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setSounds(true);
+                      setNotice(null);
+                    }}
+                  >
+                    Turn on sound
                   </Button>
                 ) : null}
                 {invited && live ? (

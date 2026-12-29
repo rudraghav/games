@@ -95,7 +95,7 @@ def people(response):
     # This allowlist excludes even the public table, room code, private invite and chat.
     assert set(data) == {
         "zone", "owner_id", "revision", "people", "voice_available", "voice_peers", "tables",
-        "beat_ms", "circle",
+        "beat_ms", "circle", "deck",
     }
     assert type(data["beat_ms"]) is int and 0 <= data["beat_ms"] < 8000
     assert data["tables"][0]["slot"] == 0

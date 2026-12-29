@@ -12,6 +12,9 @@ their circle keeps their colour, initials and earned frame.
 **Who sees a photo.** People in the player's own rooms and parties. Strangers in a public lounge, or
 in a room its host listed there, see it only when the player is linked to Google, confirms they are
 18 or older and turns it on. A block hides photos both ways, and a moderator can take one down.
+**Shared music.** A private party has [one DJ](PARTY_MUSIC.md). Everyone hears the same record at
+the same moment, any guest can change it, and it leans back while people talk.
+
 **Live camera.** In a private party, someone in voice can also turn on their camera. Their face
 then replaces the picture in their circle, on the floor and in the list, for the people who can hear
 them and nobody else. See [private voice and camera](PARTY_VOICE.md#camera). Public lounges have no

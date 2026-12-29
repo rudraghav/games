@@ -20,13 +20,19 @@ export function stageMix(point: Point, listener: Point, yaw: number, fade = 13) 
 }
 
 /** Only the active listener owns the loops. Each stage fades out before the other peaks. */
-export function festivalAudio(zone: 'dunes' | 'frat' = 'dunes'): DestinationAudio {
+export function festivalAudio(
+  zone: 'dunes' | 'frat' = 'dunes',
+  /** The party has its own DJ. Keep the fire, leave the stages quiet. */
+  hosted = false,
+): DestinationAudio {
   const controller = new AbortController();
   const house = zone === 'frat';
   const bonfire = stops.frat.find((s) => s.id === 'firepit')!;
-  const sources = house
-    ? [stops.frat.find((s) => s.id === 'dj')!, stops.frat.find((s) => s.id === 'loft')!]
-    : stops.dunes.slice(0, 2);
+  const sources = hosted
+    ? []
+    : house
+      ? [stops.frat.find((s) => s.id === 'dj')!, stops.frat.find((s) => s.id === 'loft')!]
+      : stops.dunes.slice(0, 2);
   const stages = sources.map((_, i) => ({
     url: '/venue-audio/' + (i ? 'afterglow' : 'courtyard') + '.mp3',
     pending: false,

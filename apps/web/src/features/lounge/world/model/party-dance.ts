@@ -12,32 +12,37 @@ export const moving = { sway: 'Swaying', bounce: 'Bouncing', spin: 'Spinning' } 
   DanceStep,
   string
 >;
-const cycle = 8000;
-const wrap = (ms: number) => ((ms % cycle) + cycle) % cycle;
 
 /** Map a server phase to the monotonic local clock. Ignore slow outliers and
  * cross the bar line by the short path, even if a phone's wall clock is wrong. */
 export class DanceClock {
+  constructor(private readonly cycle = 8000) {}
   private offset: number | null = null;
   private best = Infinity;
   private sampled = 0;
   sync(phase: number, sent: number, received: number) {
     const lag = received - sent;
+    const { cycle } = this;
     if (lag < 0 || !Number.isFinite(lag) || phase < 0 || phase >= cycle || !Number.isInteger(phase))
       return;
-    const offset = wrap(phase - (sent + lag / 2));
+    const offset = this.wrap(phase - (sent + lag / 2));
     if (this.offset === null || received - this.sampled > 12000) {
       this.offset = offset;
       this.best = lag;
     } else {
       if (lag > this.best + 100) return;
-      const correction = wrap(offset - this.offset + cycle / 2) - cycle / 2;
-      this.offset = wrap(this.offset + correction * (lag < this.best / 2 ? 1 : 0.25));
+      const correction = this.wrap(offset - this.offset + cycle / 2) - cycle / 2;
+      this.offset = this.wrap(this.offset + correction * (lag < this.best / 2 ? 1 : 0.25));
       this.best = Math.min(this.best, lag);
     }
     this.sampled = received;
   }
-  beat = (now: number) => wrap(now + (this.offset ?? 0)) / 500;
+  private wrap(ms: number) {
+    return ((ms % this.cycle) + this.cycle) % this.cycle;
+  }
+  /** Milliseconds into the cycle. */
+  at = (now: number) => this.wrap(now + (this.offset ?? 0));
+  beat = (now: number) => this.at(now) / 500;
 }
 
 type Dancer = Guest & { dance: DanceStep };

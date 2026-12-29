@@ -366,6 +366,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rooms/{room_id}/party/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose Party Record */
+        put: operations["choose_party_record_v1_rooms__room_id__party_record_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rooms/{room_id}/party/circle": {
         parameters: {
             query?: never;
@@ -2354,6 +2371,20 @@ export interface components {
             /** Notes */
             notes?: components["schemas"]["PartyCircleNote"][];
         };
+        /**
+         * PartyDeck
+         * @description What the DJ is playing. Every guest starts at the same moment of the same record.
+         */
+        PartyDeck: {
+            /** Record */
+            record: ("house-warming" | "terrace-gold" | "baraat-bass" | "monsoon-dub" | "night-bus-home" | "courtyard" | "afterglow") | null;
+            /** Pick Id */
+            pick_id: string;
+            /** By */
+            by: string | null;
+            /** Elapsed Ms */
+            elapsed_ms: number;
+        };
         /** PartyEntryReview */
         PartyEntryReview: {
             /**
@@ -2410,6 +2441,19 @@ export interface components {
             cue?: ("wave" | "cheer" | "landmark" | "gather") | null;
             /** Voice Id */
             voice_id?: string | null;
+        };
+        /**
+         * PartyRecordChoice
+         * @description Put a record on for everyone. Null stops the music.
+         */
+        PartyRecordChoice: {
+            /**
+             * Zone
+             * @enum {string}
+             */
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
+            /** Record */
+            record: ("house-warming" | "terrace-gold" | "baraat-bass" | "monsoon-dub" | "night-bus-home" | "courtyard" | "afterglow") | null;
         };
         /**
          * PartySettings
@@ -2480,6 +2524,7 @@ export interface components {
             circle?: components["schemas"]["PartyCircleView"] | null;
             /** Beat Ms */
             beat_ms?: number | null;
+            deck?: components["schemas"]["PartyDeck"] | null;
             /** Tables */
             tables?: components["schemas"]["PartyTableView"][];
             /**
@@ -4311,6 +4356,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartyView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_party_record_v1_rooms__room_id__party_record_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartyRecordChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyDeck"];
                 };
             };
             /** @description Validation Error */

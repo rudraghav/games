@@ -167,13 +167,15 @@ def test_guestbook_migration_downgrades_and_upgrades():
             AND grantee IN ('PUBLIC', 'anon', 'authenticated')""")).all()
 
 
+# The shared record came later (5b1d8e40c7f3).
+RECORD_COLUMNS = {"party_record", "party_record_at", "party_record_by"}
 SOCIAL_COLUMNS = {"party_hangout", "party_access", "party_limit", "party_requests"}
 
 
 def test_private_party_migration_keeps_existing_columns_and_presence_private():
     require_isolated()
     backend = Path(__file__).resolve().parents[1]
-    columns = {"party_zone", "party_locked", "parent_party_id", "party_slot"} | SOCIAL_COLUMNS
+    columns = {"party_zone", "party_locked", "parent_party_id", "party_slot"} | SOCIAL_COLUMNS | RECORD_COLUMNS
     previous = _room_columns() - columns
     tables = _games_tables() - {"party_presence", "profile_photos"}
 
@@ -262,7 +264,7 @@ def test_extra_party_table_migration_preserves_existing_rooms_and_indexes_open_s
 
     alembic("downgrade", "c83adf7015bf")
     try:
-        assert _room_columns() == initial - columns - SOCIAL_COLUMNS
+        assert _room_columns() == initial - columns - SOCIAL_COLUMNS - RECORD_COLUMNS
     finally:
         alembic("upgrade", "head")
     assert _room_columns() == initial

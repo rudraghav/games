@@ -25,6 +25,9 @@ from the same UI and local assets.
 - **Cheer** sends an ordinary nearby reaction without ending the dance.
   **Stop dancing** stops your own movement. Close the panel to keep moving
   while you explore. Reduced motion shows steady accents and step names.
+- At a real party the [shared record](PARTY_MUSIC.md) is the beat, and the panel offers only
+  **Turn on sound** or **Mute for me**. The percussion below plays when no record is on, and in this
+  rehearsal.
 - The beat starts silent. **Turn on sounds & beat** enables game sounds
   and starts percussion. If sounds are already enabled, choose **Hear beat**.
   **Mute beat** leaves other game sounds alone. The broader sound switch

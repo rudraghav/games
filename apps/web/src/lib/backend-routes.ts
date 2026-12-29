@@ -49,6 +49,7 @@ const routes: [RegExp, readonly string[]][] = [
   ],
   [/^v1\/rooms\/[\da-f-]{36}\/(ready|settings|party)$/, ['PUT']],
   [/^v1\/rooms\/[\da-f-]{36}\/party\/(pulse|circle|requests)$/, ['POST']],
+  [/^v1\/rooms\/[\da-f-]{36}\/party\/record$/, ['PUT']],
   [/^v1\/rooms\/[\da-f-]{36}\/party\/tables(?:\/[\da-f-]{36}\/(?:join|close))?$/, ['POST']],
   [/^v1\/rooms\/[\da-f-]{36}\/party\/voice(?:\/leave)?$/, ['POST']],
   [/^v1\/rooms\/[\da-f-]{36}\/bots(?:\/drive)?$/, ['POST']],

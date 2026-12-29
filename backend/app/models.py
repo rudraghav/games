@@ -115,6 +115,10 @@ class Room(Base):
     party_hangout: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     # Bounded, short-lived requests (user id to expiry). Never broadcast or sent to other guests.
     party_requests: Mapped[dict[str, float]] = mapped_column(JSON, default=dict, server_default="{}")
+    # The one record everyone hears: NULL is the space's opening record, "off" is silence.
+    party_record: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    party_record_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+    party_record_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
     # The main table is the original room. Extra rooms keep their parent even
     # after closing, so their internal code can never become an invitation.
     parent_party_id: Mapped[str | None] = mapped_column(

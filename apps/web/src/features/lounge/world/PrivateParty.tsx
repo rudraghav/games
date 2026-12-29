@@ -747,6 +747,10 @@ export function PrivateParty({ id, renderGame }: PartyProps) {
               }
             : undefined
         }
+        music={{
+          choose: (record) => api.choosePartyRecord(id, zone, record),
+          speaker: async (position) => (await import('./party-speaker')).createSpeaker(position),
+        }}
         listenForChange={listen}
         pulse={(body, signal) => api.pulseParty(id, body, signal)}
         onFailure={handleFailure}

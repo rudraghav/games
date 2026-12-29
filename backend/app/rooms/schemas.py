@@ -6,7 +6,15 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from app.core.contracts import Action, CardView, GameView
 from app.games.tarot.reading import Reading
 from app.games.tarot.style import ReadingStyle
-from app.rooms.party_types import PartyAccess, PartyCue, PartyDance, PartyHeld, PartyZone
+from app.rooms.party_types import (
+    RECORD_CYCLE,
+    PartyAccess,
+    PartyCue,
+    PartyDance,
+    PartyHeld,
+    PartyRecord,
+    PartyZone,
+)
 from app.rooms.photos import PHOTO_LETTERS
 
 
@@ -158,6 +166,13 @@ class PartyPulse(Request):
     dance: PartyDance | None = None
     cue: PartyCue | None = None
     voice_id: UUID | None = None
+
+
+class PartyRecordChoice(Request):
+    """Put a record on for everyone. Null stops the music."""
+
+    zone: PartyZone
+    record: PartyRecord | None
 
 
 class PartyCircleAction(Request):
@@ -373,12 +388,24 @@ class PartyOrigin(BaseModel):
     )
 
 
+class PartyDeck(BaseModel):
+    """What the DJ is playing. Every guest starts at the same moment of the same record."""
+
+    record: PartyRecord | None
+    # Changes with every pick, so putting the same record on again is still news.
+    pick_id: str
+    # Who chose it, while they are here to see. Nobody chose the opening record.
+    by: str | None
+    elapsed_ms: int = Field(ge=0, lt=RECORD_CYCLE)
+
+
 class PartyView(PartyOrigin):
     tables_omitted: bool = Field(
         default=False, exclude_if=lambda value: not value, json_schema_extra=_no_default,
     )
     circle: PartyCircleView | None = None
     beat_ms: int | None = Field(default=None, ge=0, lt=8000)
+    deck: PartyDeck | None = None
     tables: list[PartyTableView] = Field(default_factory=list, max_length=4)
     zone: PartyZone
     owner_id: str

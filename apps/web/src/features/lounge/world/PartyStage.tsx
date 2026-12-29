@@ -15,11 +15,7 @@ import { Button } from '@games/ui';
 import { Maximize, Minus, Plus } from 'lucide-react';
 import type { Destination } from '@/shared/lounge-path';
 import { playSound, setFireLevel } from '@/shared/sound';
-import SalonScene, {
-  type SceneControls,
-  type SceneHandle,
-  type ScenePick,
-} from './SalonScene';
+import SalonScene, { type SceneControls, type SceneHandle, type ScenePick } from './SalonScene';
 import { createDestinationAudio } from './destination-audio';
 import type { LoungeWorld } from './lounge-world';
 import { createOverlayRegistry, JoystickLayer, WorldOverlay } from './overlay';
@@ -43,6 +39,8 @@ interface PartyStageProps {
   world: LoungeWorld;
   zone: Destination;
   sound: boolean;
+  /** The party's own DJ replaces the music that belongs to the space. */
+  hosted?: boolean;
   speaking?: ReadonlySet<string>;
   /** Live cameras, by guest. */
   faces?: ReadonlyMap<string, MediaStream>;
@@ -68,10 +66,10 @@ class MapFallback extends Component<{ children: ReactNode; onSlow: () => void }>
   }
 }
 
-function usePartySound(world: LoungeWorld, zone: Destination, enabled: boolean) {
+function usePartySound(world: LoungeWorld, zone: Destination, enabled: boolean, hosted: boolean) {
   useEffect(() => {
     if (!enabled) return;
-    const audio = zone === 'salon' ? null : createDestinationAudio(zone);
+    const audio = zone === 'salon' ? null : createDestinationAudio(zone, hosted);
     let heard = world.landmarkAt;
     let fire = -1;
     const listen = () => {
@@ -96,7 +94,7 @@ function usePartySound(world: LoungeWorld, zone: Destination, enabled: boolean) 
       if (audio) audio.dispose();
       else setFireLevel(0);
     };
-  }, [enabled, world, zone]);
+  }, [enabled, world, zone, hosted]);
 }
 
 /** Only the renderer advances the world here. Membership and actions belong to the parent. */
@@ -115,7 +113,7 @@ export default function PartyStage(props: PartyStageProps) {
   const insets = useRef({ top: EDGE_GAP, bottom: EDGE_GAP, left: EDGE_GAP, right: EDGE_GAP });
   const controls = useMemo<SceneControls>(() => ({ zoom, floor, pan, yaw, insets }), []);
   const [limit, setLimit] = useState<'in' | 'out' | null>(null);
-  usePartySound(world, zone, sound);
+  usePartySound(world, zone, sound, Boolean(props.hosted));
 
   const measure = useCallback(
     (reset: boolean) => {

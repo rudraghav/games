@@ -7,7 +7,7 @@ import logging
 import re
 import secrets
 import time
-from typing import Literal
+from typing import Literal, cast
 from uuid import UUID, uuid4, uuid5
 
 from cryptography.fernet import Fernet
@@ -64,7 +64,16 @@ from app.models import (
 from app.rooms.adult_content import REFUSED, adult_room, held_back
 from app.rooms.bots import BOT_DELAY_SECONDS, BOT_NAMES, bot_delay, joins_batch, next_bot_view
 from app.rooms.circles import CircleFloor
-from app.rooms.party_types import APPROVED, VoiceRemoval
+from app.rooms.party_types import (
+    APPROVED,
+    OPENING_RECORD,
+    RECORD_BAR,
+    RECORD_CYCLE,
+    RECORD_HOLD,
+    SILENCE,
+    PartyRecord,
+    VoiceRemoval,
+)
 from app.rooms.photos import BAD_PHOTO, BadPhoto, photo_for, read_photo, write_photo
 from app.rooms.progress import (
     REWARD_BY_ID,
@@ -99,9 +108,11 @@ from app.rooms.schemas import (
     OwnProfileView,
     PartyCircleAction,
     PartyCircleView,
+    PartyDeck,
     PartyEntryReview,
     PartyGuest,
     PartyPulse,
+    PartyRecordChoice,
     PartySettings,
     PartyTableOpen,
     PartyTableView,
@@ -310,6 +321,7 @@ class RoomService:
     def _reset_door(room: Room) -> None:
         room.party_limit, room.party_access = ROOM_MEMBERS, "link"
         room.party_requests, room.party_hangout = {}, False
+        room.party_record = room.party_record_at = room.party_record_by = None
 
     def _replace_invite(self, room: Room) -> None:
         token, hashed = invite()
@@ -1090,7 +1102,49 @@ class RoomService:
                 party_hangout=room.party_hangout,
                 # One shared 16-beat cycle at 120 BPM. Send only the phase, after all queries.
                 beat_ms=int(time.time() * 1000) % 8000,
+                deck=self._party_deck(room, {person.id for person in people}),
             )
+
+    @staticmethod
+    def _party_deck(room: Room, present: set[str]) -> PartyDeck:
+        assert room.party_zone
+        record = room.party_record or OPENING_RECORD[room.party_zone]
+        # A pick starts on a bar of the shared beat, so dancing and music always agree.
+        started = (room.party_record_at or room.created_at) // RECORD_BAR * RECORD_BAR
+        return PartyDeck(
+            record=None if record == SILENCE else cast(PartyRecord, record),
+            pick_id=str(int(room.party_record_at * 1000)) if room.party_record_at else "opening",
+            by=room.party_record_by if room.party_record_by in present else None,
+            elapsed_ms=int(max(0, time.time() - started) * 1000) % RECORD_CYCLE,
+        )
+
+    def choose_party_record(
+        self, actor: Identity, room_id: str, data: PartyRecordChoice,
+    ) -> PartyDeck:
+        """Anyone at the party can put a record on. One row holds it, so everyone hears one DJ."""
+        self._rate(actor, "party-record", 20)
+        with self.session.begin():
+            room, _ = self._party_guest(actor, room_id, data.zone, lock=True)
+            now = time.time()
+            excluded = self._party_access(actor, room, data.zone, now)
+            present = {
+                guest.user_id
+                for guest, _, _ in self.repo.party_people(room.id, now - PARTY_VISIBLE)
+                if guest.user_id not in excluded
+            }
+            if (
+                room.party_record_by not in (None, actor.id) and room.owner_id != actor.id
+                and room.party_record_by in present
+                and now - (room.party_record_at or 0) < RECORD_HOLD
+            ):
+                raise HTTPException(409, "Someone just picked this one. Give it a moment.")
+            room.party_record = data.record or SILENCE
+            room.party_record_at, room.party_record_by = now, actor.id
+            others = [uid for uid in present if uid != actor.id and lounge_open_to(Identity(uid, False))]
+            if others:
+                self.repo.notify_party_change(room.id, data.zone, actor.id, others)
+            self.repo.flush()
+            return self._party_deck(room, present | {actor.id})
 
     def _pending_invites(self, room: Room, now: float, replacing: str) -> int:
         """Explicit username invites and unconsumed approvals share one bounded budget."""

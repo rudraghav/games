@@ -8,6 +8,7 @@ import {
   Footprints,
   RotateCw,
   Square,
+  Volume2,
   VolumeX,
   Waves,
 } from 'lucide-react';
@@ -31,6 +32,8 @@ type Props = {
   join: (id: string) => void;
   cheer: () => void;
   pending: boolean;
+  /** The record everyone is dancing to. Without one, dancers make their own beat. */
+  record?: string;
 };
 
 const steps = [
@@ -106,6 +109,7 @@ export default function PartyDance({
   join,
   cheer,
   pending,
+  record,
 }: Props) {
   const me = guests.find((g) => g.id === selfId);
   const friends = guests.filter((g) => g.id !== selfId && g.dance);
@@ -165,22 +169,31 @@ export default function PartyDance({
           )}
         </div>
         <div className="dance-sound">
-          <Button variant="secondary" aria-pressed={listening} onClick={toggleBeat}>
-            {listening ? <VolumeX size={16} /> : <Drum size={16} />}
-            {starting
-              ? 'Starting… Cancel'
-              : listening
-                ? 'Mute beat'
-                : sound
-                  ? 'Hear beat'
-                  : 'Turn on sounds & beat'}
-          </Button>
+          {record ? (
+            <Button variant="secondary" onClick={() => setSounds(!sound)}>
+              {sound ? <VolumeX size={16} /> : <Volume2 size={16} />}
+              {sound ? 'Mute for me' : 'Turn on sound'}
+            </Button>
+          ) : (
+            <Button variant="secondary" aria-pressed={listening} onClick={toggleBeat}>
+              {listening ? <VolumeX size={16} /> : <Drum size={16} />}
+              {starting
+                ? 'Starting… Cancel'
+                : listening
+                  ? 'Mute beat'
+                  : sound
+                    ? 'Hear beat'
+                    : 'Turn on sounds & beat'}
+            </Button>
+          )}
           <small>
-            {state.audio === 'failed'
-              ? 'Couldn’t start audio. Try again.'
-              : !state.step && !friends.length
-                ? 'Pick a step to start the rhythm. Other guests choose whether to listen.'
-                : 'The beat gets louder near dancers. Only you control what you hear.'}
+            {record
+              ? 'Everyone is dancing to ' + record + '.'
+              : state.audio === 'failed'
+                ? 'Couldn’t start audio. Try again.'
+                : !state.step && !friends.length
+                  ? 'Pick a step to start the rhythm. Other guests choose whether to listen.'
+                  : 'The beat gets louder near dancers. Only you control what you hear.'}
           </small>
         </div>
         {friends.length > 0 && (
