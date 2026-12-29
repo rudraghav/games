@@ -20,3 +20,12 @@
 .lounge-minimap-bridge {
   stroke: #b98757;
 }
+.lounge-minimap[data-space='terrace'] .lounge-minimap-floor {
+  fill: #4b4d64;
+}
+.lounge-minimap[data-space='reef'] .lounge-minimap-floor {
+  fill: #1f6f82;
+}
+.lounge-minimap[data-space='stars'] .lounge-minimap-floor {
+  fill: #2a2560;
+}

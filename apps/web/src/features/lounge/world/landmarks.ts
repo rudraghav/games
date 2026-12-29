@@ -16,6 +16,8 @@ import {
   type Scene,
 } from 'three';
 import type { GardenWater } from './garden-water';
+import { isPlanned } from './model/room-plans';
+import type { RoomFloor } from './room-floors';
 import { paintedColour } from './salon-colour';
 
 const turn = Math.PI * 2;
@@ -326,6 +328,7 @@ export class Landmark {
   private readonly paint = new MeshBasicMaterial({ vertexColors: true });
   private readonly pose?: Pose;
   private water?: GardenWater;
+  private floor?: RoomFloor;
   private disposed = false;
   private previous = 0;
   private amount = 0;
@@ -355,6 +358,13 @@ export class Landmark {
       return;
     }
 
+    if (isPlanned(id))
+      // A painted floor of its own, loaded with the room that needs it.
+      void import('./room-floors')
+        .then(({ RoomFloor }) => {
+          if (!this.disposed) this.floor = new RoomFloor(id, this.group);
+        })
+        .catch(() => {});
     // Soft contact at the foot of the plinth, fading to clear beyond its edge.
     const ring = new RingGeometry(1.1, 1.52, 48).rotateX(-Math.PI / 2);
     const rgba: number[] = [];
@@ -430,13 +440,16 @@ export class Landmark {
     return this.group.children.some((part) =>
       this.water?.owns(part)
         ? this.water.hit(raycaster)
-        : part.visible && raycaster.intersectObject(part, false).length > 0,
+        : !this.floor?.owns(part) &&
+          part.visible &&
+          raycaster.intersectObject(part, false).length > 0,
     );
   }
 
   dispose() {
     this.disposed = true;
     this.water?.dispose();
+    this.floor?.dispose();
     this.group.removeFromParent();
     const materials = new Set([this.paint]);
     const geometries = new Set<BufferGeometry>();

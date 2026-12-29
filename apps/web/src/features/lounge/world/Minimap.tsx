@@ -2,6 +2,7 @@
 import { useId } from 'react';
 import { Map as MapIcon, Minimize2 } from 'lucide-react';
 import { gardenMap } from './model/garden';
+import { roomMaps } from './model/room-plans';
 import { isVenue, stops, type Stop } from './model/venues';
 import './spaces.css';
 import type { Point, Zone } from './model/layout';
@@ -161,6 +162,12 @@ export function Minimap({
             ))}
             <circle cx={0} cy={0.5} r={2.35} strokeWidth={1.7} className="lounge-minimap-bridge" />
           </g>
+        ) : roomMaps[zone.id] ? (
+          <g transform={rotated ? 'matrix(0 -1 1 0 0 0)' : undefined} fill="none">
+            {roomMaps[zone.id]!.map(({ d, ink, width }) => (
+              <path key={d} d={d} stroke={ink} strokeWidth={width} strokeLinejoin="round" />
+            ))}
+          </g>
         ) : (
           <rect
             x={runner.u}
@@ -214,7 +221,7 @@ export function Minimap({
               <circle
                 cx={at.u}
                 cy={at.v}
-                r={isVenue(zone.id) ? 1.22 : zone.id === 'garden' ? 1.75 : 2.2}
+                r={isVenue(zone.id) ? 1.22 : zone.id === 'salon' ? 2.2 : 1.75}
               />
               {table.room ? (
                 <text x={at.u} y={at.v + 0.9} textAnchor="middle">

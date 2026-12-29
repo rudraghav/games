@@ -1,4 +1,5 @@
 import { garden } from './garden';
+import { plannedZones } from './room-plans';
 import { isVenue, venueLayout } from './venues';
 import type { Destination } from '@/shared/lounge-path';
 import { salon, type Point, type Zone } from './layout';
@@ -94,19 +95,12 @@ export function nearLandmark(at: Point) {
 }
 
 /** The same six table IDs and seat counts everywhere. Leave a clear route all around the landmark.
- * A room with a floor plan of its own (see `floor-plan.ts`) keeps both promises itself. */
+ * Every room but the salon and the two venues has a floor plan of its own (see `floor-plan.ts`). */
 export function layoutFor(id: Destination): Zone {
   if (id === 'salon') return salon;
   if (isVenue(id)) return venueLayout(id, places[id].name);
   if (id === 'garden') return garden;
-  return {
-    ...salon,
-    id,
-    name: places[id].name,
-    spawn: { x: 3.1, z: centre.z },
-    anchors: salon.anchors.filter((a) => a.kind !== 'hearth'),
-    obstacles: [...salon.obstacles, { kind: 'circle', ...centre, r: landmarkRadius }],
-  };
+  return plannedZones[id];
 }
 
 /** Approach from the nearest side, allowing a group to gather around the object. */

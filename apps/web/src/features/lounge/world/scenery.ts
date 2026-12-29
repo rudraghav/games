@@ -497,6 +497,37 @@ export function surfaceFor(name: string, id: Destination) {
         c.arc(256, 256, from, a + half, a - half, true);
         c.fill();
       }
+  } else if (rug && id === 'terrace') {
+    // A round jute mat, coiled from the middle, with a red binding.
+    c.translate(256, 256);
+    disc(c, 0, 0, 256, '#1b142a88');
+    disc(c, 0, 0, 247, '#8f3b3f');
+    disc(c, 0, 0, 232, '#b98253');
+    c.strokeStyle = '#7d5135';
+    c.lineWidth = 2;
+    for (let i = 14; i < 230; i += 9) {
+      c.beginPath();
+      c.arc(0, 0, i, 0, tau);
+      c.stroke();
+    }
+    for (let i = 0; i < 700; i++) {
+      const a = r() * tau;
+      const far = 8 + r() * 220;
+      line(
+        c,
+        i % 2 ? '#e7b57a55' : '#5f3b2a55',
+        2,
+        far * Math.cos(a),
+        far * Math.sin(a),
+        far * Math.cos(a + 9 / far),
+        far * Math.sin(a + 9 / far),
+      );
+    }
+    for (let i = 0; i < 36; i++) {
+      c.rotate(tau / 36);
+      disc(c, 0, 240, 4, '#f0c27c');
+    }
+    c.resetTransform();
   } else if (rug) {
     c.translate(256, 256);
     for (const [radius, colour] of [

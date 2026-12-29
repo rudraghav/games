@@ -8,6 +8,8 @@ import {
   MeshBasicMaterial,
 } from 'three';
 import { gardenScenery } from './moonlit-garden';
+import { isPlanned } from './model/room-plans';
+import { roomScenery } from './room-scenery';
 import { Masonry } from './venue-architecture';
 import { cushionColour, type Point, type Prop, type Zone } from './model/layout';
 import type { Venue } from './model/venues';
@@ -275,128 +277,54 @@ function centrepiece(id: Room) {
 
 // High pieces stay at the back of the two camera views. Along the near
 // edges use shallow benches to preserve a clear line of sight to players.
-function perimeter(m: Masonry, id: Room, zone: Zone) {
-  const f = finishes[id];
+function salonBenches(m: Masonry, zone: Zone) {
+  const f = finishes.salon;
   for (const d of zone.diwans) {
     const back = d.turn === 0;
     const sign = back ? 1 : -1;
     const x = d.x,
       z = d.z - sign * (d.depth / 2 - 0.935);
-    if (id === 'garden' || id === 'reef') {
-      const reef = id === 'reef';
-      m.box(f.base, x, 0.204, z, 5.89, 0.408, 1.75);
-      m.box(reef ? '#376988' : '#506a62', x, 0.429, z, 5.98, 0.07, 1.84);
-      for (let j = -2; j <= 2; j++) {
-        const px = x + j * 1.1;
-        m.oval(reef ? '#1e5f88' : leaf, [px, 0.48, z], [0.57, 0.15, 0.66], 0, 0, 8);
-        if (!back) continue;
-        if (reef) {
-          const tint = j % 2 ? coral : '#c78bcd';
-          for (let k = -1; k <= 1; k++) {
-            const y = 1.71 + 0.44 * Math.sin(4 * j + k);
-            m.branch(tint, [px, 0.48, z - 0.41], [px + k * 0.31, y, z - 0.5], 0.17, 0.071);
-            m.oval(f.lamp, [px + k * 0.31, y, z - 0.5], [0.082, 0.101, 0.082], 0, 0, 6);
-          }
-        } else {
-          m.branch('#584532', [px, 0.48, z - 0.38], [px - 0.14, 1.14, z - 0.54], 0.106, 0.066);
-          for (const k of [-1, 0, 1])
-            m.oval(
-              k === 0 ? '#ac717e' : '#42765b',
-              [px + k * 0.34, 1.31 - 0.26 * Math.abs(k) + 0.17 * Math.cos(3 * j), z - 0.43],
-              [0.475, 0.36, 0.39],
-              0,
-              0,
-              8,
-            );
-        }
+    m.box(f.base, x, 0.223, z, 5.89, 0.446, 1.74);
+    m.box(f.edge, x, 0.334, z, 5.98, 0.046, 1.78);
+    for (let j = -1; j <= 1; j++) {
+      const hue = j === 0 ? f.seat : '#126760';
+      m.box(hue, x + j * 1.918, 0.502, z, 1.877, 0.21, 1.54);
+      m.oval(hue, [x + j * 1.918, 0.757, z - 0.55 * sign], [0.881, 0.301, 0.269], 0, 0, 10);
+      for (const k of pair)
+        m.oval(
+          f.edge,
+          [x + j * 1.918 + k * 0.759, 0.725, z - 0.549 * sign],
+          [0.035, 0.211, 0.209],
+          0,
+          0,
+          8,
+        );
+    }
+    if (back) {
+      m.box(f.base, x, 1.338, z - 0.707, 5.9, 0.146, 0.136);
+      for (const k of [-1, 0, 1]) {
+        const px = x + k * 2.79;
+        m.box(f.edge, px, 1.755, z - 0.728, 0.112, 3.07, 0.145);
+        m.box(f.base, px, 3.2, z - 0.717, 0.279, 0.282, 0.296);
       }
-    } else {
-      m.box(f.base, x, 0.223, z, 5.89, 0.446, 1.74);
-      m.box(f.edge, x, 0.334, z, 5.98, 0.046, 1.78);
-      if (id === 'terrace') {
-        for (let j = -7; j <= 7; j++)
-          m.box(j % 2 ? '#905334' : f.edge, x + j * 0.384, 0.485, z, 0.354, 0.097, 1.68);
-      } else {
-        for (let j = -1; j <= 1; j++) {
-          const hue = j === 0 ? f.seat : id === 'salon' ? '#126760' : '#424284';
-          m.box(hue, x + j * 1.918, 0.502, z, 1.877, 0.21, 1.54);
-          m.oval(hue, [x + j * 1.918, 0.757, z - 0.55 * sign], [0.881, 0.301, 0.269], 0, 0, 10);
-          for (const k of pair)
-            m.oval(
-              f.edge,
-              [x + j * 1.918 + k * 0.759, 0.725, z - 0.549 * sign],
-              [0.035, 0.211, 0.209],
-              0,
-              0,
-              8,
-            );
-        }
-      }
-      if (back) {
-        m.box(f.base, x, 1.338, z - 0.707, 5.9, 0.146, 0.136);
-        for (const k of [-1, 0, 1]) {
-          const px = x + k * 2.79;
-          m.box(f.edge, px, 1.755, z - 0.728, 0.112, 3.07, 0.145);
-          m.box(f.base, px, 3.2, z - 0.717, 0.279, 0.282, 0.296);
-        }
-        m.box(f.base, x, 3.364, z - 0.718, 5.962, 0.168, 0.386);
-        m.box(f.edge, x, 3.486, z - 0.703, 5.99, 0.075, 0.419);
-        if (id === 'stars') {
-          // A pair of brass-framed astronomical instruments at each bay.
-          for (const k of pair) {
-            const tx = x + k * 1.37;
-            m.branch(f.edge, [tx, 0.525, z], [tx, 1.46, z], 0.119, 0.055);
-            m.branch(
-              '#82567a',
-              [tx - 0.56, 1.267, z + 0.27],
-              [tx + 0.67, 1.883, z - 0.36],
-              0.131,
-              0.249,
-            );
-            m.branch(
-              f.edge,
-              [tx + 0.576, 1.836, z - 0.315],
-              [tx + 0.7, 1.902, z - 0.377],
-              0.25,
-              0.25,
-            );
-            m.oval(cyan, [tx + 0.698, 1.909, z - 0.38], [0.166, 0.174, 0.183]);
-          }
-        } else if (id === 'terrace') {
-          for (let j = -3; j <= 3; j++) {
-            const px = x + j * 0.709;
-            const y = 2.74 - 0.284 * Math.cos(j * 2.3);
-            m.pot(plum, px, (3.38 + y) / 2, z - 0.664, 0.017, 0.017, 3.38 - y, 5);
-            m.oval(j % 2 ? '#de5431' : f.lamp, [px, y, z - 0.664], [0.228, 0.316, 0.219]);
-            for (const k of pair)
-              m.pot(f.base, px, y + 0.273 * k, z - 0.664, 0.137, 0.137, 0.063, 8);
-          }
-        } else {
-          for (const k of pair) {
-            const px = x + k * 1.391;
-            for (let j = -2; j <= 2; j++)
-              m.box(
-                j % 2 ? '#5d2346' : '#27655b',
-                px + j * 0.446,
-                2.167,
-                z - 0.675,
-                0.405,
-                1.208,
-                0.073,
-              );
-            m.add(new BoxGeometry(0.58, 0.58, 0.052).rotateZ(Math.PI / 4), gold, [
-              px,
-              2.14,
-              z - 0.613,
-            ]);
-            m.box(plum, px, 2.14, z - 0.581, 0.32, 0.32, 0.048);
-            m.add(new BoxGeometry(0.18, 0.18, 0.052).rotateZ(Math.PI / 4), ivory, [
-              px,
-              2.14,
-              z - 0.548,
-            ]);
-          }
-        }
+      m.box(f.base, x, 3.364, z - 0.718, 5.962, 0.168, 0.386);
+      m.box(f.edge, x, 3.486, z - 0.703, 5.99, 0.075, 0.419);
+      for (const k of pair) {
+        const px = x + k * 1.391;
+        for (let j = -2; j <= 2; j++)
+          m.box(
+            j % 2 ? '#5d2346' : '#27655b',
+            px + j * 0.446,
+            2.167,
+            z - 0.675,
+            0.405,
+            1.208,
+            0.073,
+          );
+        const stud = (size: number) => new BoxGeometry(size, size, 0.052).rotateZ(Math.PI / 4);
+        m.add(stud(0.58), gold, [px, 2.14, z - 0.613]);
+        m.box(plum, px, 2.14, z - 0.581, 0.32, 0.32, 0.048);
+        m.add(stud(0.18), ivory, [px, 2.14, z - 0.548]);
       }
     }
     if (d.kind === 'corner') {
@@ -406,6 +334,13 @@ function perimeter(m: Masonry, id: Room, zone: Zone) {
       m.box(f.seat, cx, 0.469, cz, 1.115, 0.125, 1.635);
     }
   }
+}
+
+function perimeter(m: Masonry, id: Room, zone: Zone) {
+  const f = finishes[id];
+  if (isPlanned(id)) roomScenery(m, id);
+  // Only the salon still has its original benches.
+  if (id === 'salon') salonBenches(m, zone);
 
   const wall = zone.bounds.minZ;
   const center = zone.nook.x;
