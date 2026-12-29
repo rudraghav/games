@@ -40,8 +40,9 @@ request and saved public reveals agree across all seats after refresh.
 - **Spaces** opens the lounge directory from the map or list. Visit `/lounge?zone=terrace`, `garden`, `reef`, `stars`, `dunes` or `frat`. Unknown or repeated zone IDs fall back to the salon. Counts cover all instances of that space. A copied link takes guests to the same destination, subject to access and capacity. Switching ends the old visit. The room and match survive. Watching and the floating map return to the right space.
 - Tap the lanterns, pond, shell or orrery to approach. Tap again nearby to perform the action. Nearby guests see the effect for six seconds. List view has the same actions and a game picker. With game sounds enabled, the room and nearby dice, coin, card and toast sounds follow distance and screen direction. The observatory's **Private Tarot** exits to personal Tarot. No card, prompt or reading is sent to anyone in the lounge.
 - On a multiplayer game's page, **Find a game for your group** filters by seats and a time budget. Choosing a title carries the group size to editable setup. In Tarot, switch between revealed cards in the current or saved spread with the thumbnails, arrow keys, Home or End. Escape closes the detail.
-- When lounge access is open, **Explore lounges** on the home page previews all seven public spaces. **Host a party** opens the private setup. A linked host can also use **Spaces → Host a house party** or start from an unlisted friends lobby.
+- When lounge access is open, a **House party** card leads the home page's games. **Explore lounges** previews all seven public spaces. **Host a party** opens the private setup. A linked host can also use **Spaces → Host a house party** or start from an unlisted friends lobby.
 - Choose a space, name the party, set **People limit** (2–30) and **Who can join**, then choose **Start party**. **First game** defaults to **Just hang out · choose later**. The host can open Table 1 later and members can start games on the three other rugs.
+- **Add friend** in a party's guest list asks that person. Once they accept, **Party controls** offers **Invite** beside their name, and they can turn on alerts ([FRIENDS.md](FRIENDS.md)).
 - **Join by code** accepts a room code or invitation link. For **Ask to join**, the guest sends a request, the host chooses **Admit** or **Decline**, and the guest presses **Check approval**. Requests and single-use approvals each last ten minutes. With **Invited usernames only**, the host invites a specific account and the guest signs in with that account.
 - `/party/[id]` checks membership before opening the private floor. Sharing that address never admits a new guest. Joining by invitation may require age confirmation at the game table first.
 - **Tables** opens a directory of four rugs. Pick **Walk over** to approach, **Open table** to host on an empty rug or **Visit table** to watch an active game. Switching releases a waiting seat. A live player must finish or leave first. **Go to party** keeps a seat. **Go to game** opens the current table. See [Game tables](PARTY_TABLES.md).
@@ -605,7 +606,8 @@ headline with Play solo, Create room and Join a room. Both were removed.)
    which every game appears once, as a cover, a name and "2–10 players · 10–20
    min". With All chosen and nothing typed, the grid opens with **Pop Tarot,
    the featured game**: one wide card with a line about it and Start reading,
-   which opens `/games/tarot`. Under any other occasion, or once something is
+   which opens `/games/tarot`. Where the lounges are open, the **House party** card
+   has that place and Pop Tarot is the first tile. Under any other occasion, or once something is
    typed in search, there is no featured card and Pop Tarot is an ordinary
    tile wherever it matches. Kinds of game (cards, board games, casino, party)
    are found by searching. For teams shows one line about how its games

@@ -22,6 +22,9 @@ import { useRoomChanges } from '@/shared/useRoomChanges';
 import { PartyAdmission, type GuestPolicy } from '@/shared/PartyAdmission';
 import { PhotoDialog } from '@/shared/PhotoDialog';
 import { PhotoField } from '@/shared/PhotoField';
+import { AddFriend, FriendRequests } from '@/shared/Friends';
+import { useFriends } from '@/shared/use-friends';
+import { FriendAsk, InviteFriends } from './PartyFriends';
 import { typedUsername, usernameProblem } from '@/shared/username';
 import { groupRoomCode, roomJoinPath, roomShortPath } from '@/shared/room-invite';
 
@@ -35,6 +38,8 @@ const Floor = dynamic(() => import('./PartyFloor'), {
   ),
 });
 
+const addFriend = (id: string, name: string) => <AddFriend id={id} name={name} />;
+const friendAsk = (here: readonly string[]) => <FriendAsk here={here} />;
 const addPhoto = (
   <PhotoDialog
     trigger={(open) => (
@@ -92,6 +97,7 @@ function Controls({
   apply: (result: Room) => void;
 }) {
   const zones = useLoungeZones(true);
+  const friends = useFriends().data;
   const host = room.ownerId === selfId;
   const locked = Boolean(room.partyLocked);
   const [pending, setPending] = useState(false);
@@ -230,6 +236,13 @@ function Controls({
         {host && invitationChanged && access === 'link' && (
           <p role="status">Share the new invitation. The previous link and code have expired.</p>
         )}
+        {friends?.requests.length ? <FriendRequests requests={friends.requests} /> : null}
+        {friends && !locked && (host || access === 'link') ? (
+          <InviteFriends
+            roomId={room.id}
+            here={room.members.filter((member) => !member.isBot).map((member) => member.id)}
+          />
+        ) : null}
         {setStay && (
           <div className="party-stay">
             <label>
@@ -658,6 +671,8 @@ export function PrivateParty({ id, renderGame }: PartyProps) {
       return current && current.revision > (incoming as Room).revision ? current : incoming;
     },
   });
+  // Someone here may ask to be friends while you talk.
+  useFriends({ enabled: Boolean(me.data?.profile), every: 10_000 });
   const fresh = me.isFetchedAfterMount && room.isFetchedAfterMount;
   const data = room.data;
   const profile = me.data?.profile;
@@ -843,6 +858,8 @@ export function PrivateParty({ id, renderGame }: PartyProps) {
           setControls(true);
         }}
         onRevision={onRevision}
+        friend={addFriend}
+        asking={friendAsk}
       />
       {playing && renderGame?.(playing, back)}
       {controls ? (

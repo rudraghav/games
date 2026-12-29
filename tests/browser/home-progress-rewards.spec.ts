@@ -174,15 +174,19 @@ test('a new visitor lands on the games: one heading, one library, every game onc
   await expect(page.getByRole('button', { name: 'Play solo', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Create room', exact: true })).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: 'Room code or invite link' })).toHaveCount(0);
-  // Nothing on the page is a filled primary button competing with the games.
-  await expect(page.locator('.button--primary:visible')).toHaveCount(0);
+  // At most one filled button: Host a party, on the card that leads where the lounges are open.
+  const lead = page.getByRole('region', { name: 'House party', exact: true });
+  const parties = (await lead.count()) > 0;
+  await expect(page.locator('.button--primary:visible')).toHaveText(
+    parties ? ['Host a party'] : [],
+  );
   // Nothing for someone who has never played: no welcome line, no level, no rooms, no invitation.
   await expect(page.locator('.welcome-strip, .progress-chip')).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Continue', exact: true })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Invitations', exact: true })).toHaveCount(0);
   // The body is the library and nothing else.
   await expect(page.locator('.lounge-dashboard > *')).toHaveCount(1);
-  await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(parties ? ['House party'] : []);
 
   // A search box, one row of six occasions, and each game exactly once.
   const library = page.getByRole('region', { name: 'Games', exact: true });
@@ -205,28 +209,31 @@ test('a new visitor lands on the games: one heading, one library, every game onc
     'Open Sea Salt & Paper',
     'Open boop.',
   ]);
-  // One featured card: a full-width tile with an eyebrow, the name, one line, the same
-  // quiet meta line and one call to action. It is Pop Tarot's only appearance here.
+  // One large card opens the grid: house parties where the lounges are open, else Pop Tarot,
+  // with an eyebrow, the name, one line, the quiet meta line and one call to action.
   const featured = page.locator('.game-tile[data-variant="featured"]');
-  await expect(featured).toHaveCount(1);
-  await expect(featured).toHaveAccessibleName('Open Pop Tarot');
-  await expect(featured).toHaveAttribute('href', '/games/tarot');
-  await expect(page.getByRole('link', { name: 'Open Pop Tarot', exact: true })).toHaveCount(1);
-  await expect(featured.locator('.game-featured-body > *')).toHaveText([
-    'Featured',
-    'Pop Tarot',
-    'Choose three cards for a personal reading',
-    'Solo · 5–10 min',
-    'Start reading',
-  ]);
+  const tarot = page.getByRole('link', { name: 'Open Pop Tarot', exact: true });
+  await expect(tarot).toHaveCount(1);
+  await expect(tarot).toHaveAttribute('href', '/games/tarot');
+  await expect(featured).toHaveCount(parties ? 0 : 1);
+  if (!parties) {
+    await expect(featured).toHaveAccessibleName('Open Pop Tarot');
+    await expect(featured.locator('.game-featured-body > *')).toHaveText([
+      'Featured',
+      'Pop Tarot',
+      'Choose three cards for a personal reading',
+      'Solo · 5–10 min',
+      'Start reading',
+    ]);
+    const action = (await featured.locator('.game-featured-action').boundingBox())!;
+    expect(action.height).toBeGreaterThanOrEqual(44);
+  }
   const grid = (await page.locator('.catalogue-grid').boundingBox())!;
-  const card = (await featured.boundingBox())!;
+  const card = (await (parties ? lead : featured).boundingBox())!;
   expect(Math.abs(card.width - grid.width)).toBeLessThanOrEqual(1);
   expect(card.y).toBe(grid.y);
-  // Calm and compact, not a banner.
-  expect(card.height).toBeLessThanOrEqual(phone ? 264 : 200);
-  const action = (await featured.locator('.game-featured-action').boundingBox())!;
-  expect(action.height).toBeGreaterThanOrEqual(44);
+  // Calm and compact, not a banner. The party card also holds a picture and its buttons.
+  expect(card.height).toBeLessThanOrEqual(parties ? (phone ? 330 : 240) : phone ? 264 : 200);
   // Removed on purpose: rails, See all, the Players dropdown and the nine kinds of game
   // as filters.
   await expect(page.locator('.game-rail-tile, .game-collection')).toHaveCount(0);
@@ -242,7 +249,7 @@ test('a new visitor lands on the games: one heading, one library, every game onc
     'Solo + bots',
   ])
     await expect(page.getByRole('button', { name: gone, exact: true })).toHaveCount(0);
-  await expect(page.getByText('Featured', { exact: true })).toHaveCount(1);
+  await expect(page.getByText('Featured', { exact: true })).toHaveCount(parties ? 0 : 1);
 
   // A tile is a cover, a name and one quiet line: who can play and for how long.
   const lines = await page.locator('.game-tile .game-tile-meta').allInnerTexts();
@@ -303,7 +310,7 @@ test('a new visitor lands on the games: one heading, one library, every game onc
   // The tiles after the featured card fill rows of five (two on a phone). The
   // allowance per row is what the 35-game limits allowed (2050px for seven rows
   // of five, 3650px for seventeen rows of two), so a new game adds at most a row.
-  const rows = Math.ceil((homeGameCount - 1) / (phone ? 2 : 5));
+  const rows = Math.ceil((homeGameCount - (parties ? 0 : 1)) / (phone ? 2 : 5));
   const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
   expect(pageHeight).toBeLessThan(rows * (phone ? 3650 / 17 : 2050 / 7));
   // Columns: two on a phone, five on a wide screen.
@@ -438,8 +445,9 @@ test('the header keeps Join a room one tap away and puts the rest in a More menu
   await expect(menu).toBeVisible();
   await expect(more).toHaveAttribute('aria-controls', (await menu.getAttribute('id'))!);
   const items = menu.getByRole('menuitem');
-  await expect(items).toHaveText(['Create room', 'Your games', 'Progress and rewards']);
-  await expect(items.nth(2)).toHaveAttribute('href', '/rewards');
+  await expect(items).toHaveText(['Create room', 'Your games', 'Friends', 'Progress and rewards']);
+  await expect(items.nth(2)).toHaveAttribute('href', '/profile#friends');
+  await expect(items.nth(3)).toHaveAttribute('href', '/rewards');
   for (const item of await items.all())
     expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   // It stays inside the page.
@@ -453,11 +461,11 @@ test('the header keeps Join a room one tap away and puts the rest in a More menu
   await page.keyboard.press('ArrowDown');
   await expect(items.nth(1)).toBeFocused();
   await page.keyboard.press('End');
-  await expect(items.nth(2)).toBeFocused();
+  await expect(items.last()).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(items.nth(0)).toBeFocused();
   await page.keyboard.press('ArrowUp');
-  await expect(items.nth(2)).toBeFocused();
+  await expect(items.last()).toBeFocused();
   await page.keyboard.press('Home');
   await expect(items.nth(0)).toBeFocused();
   await page.keyboard.press('y');
@@ -470,7 +478,7 @@ test('the header keeps Join a room one tap away and puts the rest in a More menu
   await expect(more).toHaveAttribute('aria-expanded', 'false');
   // Arrow Up on the button opens it at the last item.
   await page.keyboard.press('ArrowUp');
-  await expect(items.nth(2)).toBeFocused();
+  await expect(items.last()).toBeFocused();
   // A press outside closes it.
   await page.mouse.click(8, page.viewportSize()!.height - 8);
   await expect(menu).toHaveCount(0);
@@ -576,7 +584,8 @@ test('one row of occasions filters the grid, and it holds at 320px', async ({ pa
   ]);
   await expect(library.getByRole('status')).toHaveText('5 games');
   // Under a chip there is no featured card: Pop Tarot is an ordinary tile where it belongs.
-  const featured = page.locator('.game-tile[data-variant="featured"]');
+  // The one large card: Pop Tarot, or house parties where the lounges are open.
+  const featured = page.locator('.game-tile[data-variant="featured"], .party-feature');
   await expect(featured).toHaveCount(0);
   await expect(library.getByText('Featured', { exact: true })).toHaveCount(0);
   const tarot = library.getByRole('link', { name: 'Open Pop Tarot', exact: true });
@@ -639,7 +648,8 @@ test('search finds games by name and by kind, inside the chosen occasion, with a
       .getByRole('group', { name: 'Occasion', exact: true })
       .getByRole('button', { name, exact: true });
 
-  const featured = page.locator('.game-tile[data-variant="featured"]');
+  // The one large card: Pop Tarot, or house parties where the lounges are open.
+  const featured = page.locator('.game-tile[data-variant="featured"], .party-feature');
   await expect(featured).toHaveCount(1);
   await search.fill('poker');
   await expect(
@@ -693,9 +703,9 @@ test('search finds games by name and by kind, inside the chosen occasion, with a
   await expect(search).toBeFocused();
   await expect(chip('All')).toHaveAttribute('aria-pressed', 'true');
   await expect(tiles).toHaveCount(homeGameCount);
-  // Back in the default view the featured card leads again, and Start reading opens Tarot.
+  // Back in the default view the large card leads again, and Pop Tarot opens its own page.
   await expect(featured).toHaveCount(1);
-  await featured.getByText('Start reading').click();
+  await library.getByRole('link', { name: 'Open Pop Tarot', exact: true }).click();
   await expect(page).toHaveURL(/\/games\/tarot$/);
   await expect(page.getByRole('button', { name: 'Start reading', exact: true })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);

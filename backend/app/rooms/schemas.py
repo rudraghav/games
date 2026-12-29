@@ -217,6 +217,19 @@ class HouseAction(Request):
         return self
 
 
+class PartyFriends(Request):
+    """Ask friends to a party, or take the invitation back."""
+
+    user_ids: list[UUID] = Field(min_length=1, max_length=20)
+    cancel: bool = False
+
+
+class PartyFriendsView(BaseModel):
+    """Which of your friends have an invitation to this party waiting."""
+
+    asked: list[str]
+
+
 class PartyRecordChoice(Request):
     """Put a record on for everyone. Null stops the music."""
 

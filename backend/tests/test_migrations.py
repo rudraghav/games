@@ -18,7 +18,7 @@ def test_all_private_tables_have_rls_and_no_public_grants():
         ).all()
         # The private party adds a single latest-position table (89b6d8abae21), and profile
         # photos keep their pictures in one of their own (3f7c2b9e60da).
-        assert len(tables) == 18
+        assert len(tables) == 20
         assert all(rls for _, rls in tables)
         assert not session.execute(
             text("""SELECT 1 FROM information_schema.table_privileges
@@ -177,7 +177,7 @@ def test_private_party_migration_keeps_existing_columns_and_presence_private():
     backend = Path(__file__).resolve().parents[1]
     columns = {"party_zone", "party_locked", "parent_party_id", "party_slot"} | SOCIAL_COLUMNS | RECORD_COLUMNS
     previous = _room_columns() - columns
-    tables = _games_tables() - {"party_presence", "profile_photos"}
+    tables = _games_tables() - {"party_presence", "profile_photos", "friendships", "push_devices"}
 
     def alembic(*args: str) -> None:
         subprocess.run([sys.executable, "-m", "alembic", *args], cwd=backend, check=True)
@@ -189,7 +189,9 @@ def test_private_party_migration_keeps_existing_columns_and_presence_private():
     finally:
         alembic("upgrade", "head")
     assert _room_columns() == previous | columns
-    assert _games_tables() == tables | {"party_presence", "profile_photos"}
+    assert _games_tables() == tables | {
+        "party_presence", "profile_photos", "friendships", "push_devices",
+    }
     with sessions()() as session:
         assert session.scalar(text("""SELECT relrowsecurity FROM pg_class
             WHERE oid='games.party_presence'::regclass""")) is True
@@ -345,3 +347,31 @@ def test_profile_photos_migration_is_private_and_can_be_undone():
         assert not session.execute(text("""SELECT 1 FROM information_schema.table_privileges
             WHERE table_schema='games' AND table_name='profile_photos'
             AND grantee IN ('PUBLIC', 'anon', 'authenticated')""")).all()
+
+
+def test_friends_migration_is_private_and_can_be_undone():
+    require_isolated()
+    backend = Path(__file__).resolve().parents[1]
+    added = {"friendships", "push_devices"}
+
+    def alembic(*args: str) -> None:
+        subprocess.run([sys.executable, "-m", "alembic", *args], cwd=backend, check=True)
+
+    assert added <= _games_tables()
+    alembic("downgrade", "2f9a6c3e81b4")
+    try:
+        assert not added & _games_tables()
+    finally:
+        alembic("upgrade", "head")
+    assert added <= _games_tables()
+    with sessions()() as session:
+        for table in added:
+            assert session.scalar(
+                text("SELECT relrowsecurity FROM pg_class WHERE oid=CAST(:name AS regclass)"),
+                {"name": f"games.{table}"},
+            )
+        assert not session.execute(text("""SELECT 1 FROM information_schema.table_privileges
+            WHERE table_schema='games' AND table_name IN ('friendships', 'push_devices')
+            AND grantee IN ('PUBLIC', 'anon', 'authenticated')""")).all()
+        assert not session.execute(text("""SELECT 1 FROM pg_policies WHERE schemaname='games'
+            AND tablename IN ('friendships', 'push_devices')""")).all()

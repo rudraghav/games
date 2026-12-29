@@ -338,6 +338,36 @@ class LoungeBlock(Base):
     created_at: Mapped[float] = mapped_column(Float, default=time.time)
 
 
+class Friendship(Base):
+    """Two people and one row, lower id first. Pending until the one who was asked accepts."""
+
+    __tablename__ = "friendships"
+    __table_args__ = (
+        CheckConstraint("low_id < high_id", name="friendship_order"),
+        CheckConstraint("asked_by IN (low_id, high_id)", name="friendship_asker"),
+        {"schema": "games"},
+    )
+    low_id: Mapped[str] = mapped_column(ForeignKey("games.profiles.id"), primary_key=True)
+    high_id: Mapped[str] = mapped_column(
+        ForeignKey("games.profiles.id"), primary_key=True, index=True
+    )
+    asked_by: Mapped[str] = mapped_column(ForeignKey("games.profiles.id"))
+    created_at: Mapped[float] = mapped_column(Float, default=time.time)
+    accepted_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class PushDevice(Base):
+    """A browser whose owner asked to be alerted. Its address and keys never leave the server."""
+
+    __tablename__ = "push_devices"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("games.profiles.id"), index=True)
+    endpoint: Mapped[str] = mapped_column(String(1024), unique=True)
+    p256dh: Mapped[str] = mapped_column(String(87))
+    auth: Mapped[str] = mapped_column(String(22))
+    created_at: Mapped[float] = mapped_column(Float, default=time.time)
+
+
 class LoungeVisit(Base):
     """Someone came to a lounge zone on a day: their own calendar day, as their device said.
 

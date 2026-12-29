@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.auth import Identity
 from app.core.event_log import event_logger
 from app.core.plain_text import same
+from app.friends.repository import FriendRepository
 from app.games.registry import ENGINES
 from app.lounge.access import is_lounge_moderator, lounge_open_to
 from app.lounge.repository import LoungeRepository
@@ -710,6 +711,7 @@ class LoungeService:
                 if self.repo.block_count(actor.id) >= MAX_BLOCKS:
                     raise HTTPException(409, f"You can block at most {MAX_BLOCKS} people.")
                 self.repo.add(LoungeBlock(blocker_id=actor.id, blocked_id=data.user_id))
+                FriendRepository(self.session).end_friendship(actor.id, data.user_id)
                 self.repo.flush()
                 revoked.extend(self.repo.evict_blocked_voice(actor.id, data.user_id))
             return self._blocks(actor)

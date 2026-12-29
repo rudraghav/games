@@ -1,0 +1,55 @@
+/* Friends: requests, the list, invitations at a party and the alert switch. */
+@layer components {
+  .friends {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .friends ul {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .friends li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding-block: var(--space-2);
+  }
+  .friends li + li {
+    border-top: 1px solid var(--color-border);
+  }
+  .friends li > strong {
+    overflow-wrap: anywhere;
+  }
+  .friends li > .muted {
+    font-size: 14px;
+  }
+  .friend-answers {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-inline-start: auto;
+  }
+  .friend-answers .button,
+  .alert-switch .button {
+    min-height: 44px;
+  }
+  .friend-mark {
+    color: var(--color-ink-muted);
+    font-size: 13px;
+  }
+  .alert-switch {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+  .alert-switch p {
+    flex: 1 1 220px;
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+}

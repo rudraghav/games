@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased, load_only
 
 from app.models import (
+    Friendship,
     LoungeBan,
     LoungeBlock,
     Match,
@@ -103,7 +104,7 @@ class Repository:
         return bool(gone)
 
     def photos(self, ids: list[str], viewer: str) -> list[ProfilePhoto]:
-        """Your own, ones made public, and those of people in a room you are both in now.
+        """Your own, ones made public, your friends', and those of people in a room with you now.
         Never between two people when either has blocked the other."""
         mine, theirs = aliased(Member), aliased(Member)
         together = (
@@ -112,6 +113,12 @@ class Repository:
                 mine.user_id == viewer, mine.active.is_(True),
                 theirs.user_id == Profile.id, theirs.active.is_(True),
             ).correlate(Profile).exists()
+        )
+        friends = (
+            select(Friendship.low_id).where(Friendship.accepted_at.is_not(None), or_(
+                and_(Friendship.low_id == viewer, Friendship.high_id == Profile.id),
+                and_(Friendship.high_id == viewer, Friendship.low_id == Profile.id),
+            )).correlate(Profile).exists()
         )
         blocked = (
             select(LoungeBlock.blocker_id).where(or_(
@@ -123,7 +130,7 @@ class Repository:
             select(ProfilePhoto).join(Profile, Profile.photo == ProfilePhoto.id)
             .where(
                 ProfilePhoto.id.in_(ids), ~blocked,
-                or_(Profile.id == viewer, Profile.photo_public.is_(True), together),
+                or_(Profile.id == viewer, Profile.photo_public.is_(True), together, friends),
             )
         ))
 

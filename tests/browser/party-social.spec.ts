@@ -84,7 +84,7 @@ test('an empty party lets a host approve one guest, fill the limit, play and ret
     await button(host, 'Close dialog').click();
 
     await guest.goto('/');
-    await button(guest, 'Join by code').click();
+    await button(guest, 'Join a room').click();
     await field(guest, 'Room code').fill(room.code);
     await field(guest, 'Your name').fill('Nila');
     await button(guest, 'Join the room').click();

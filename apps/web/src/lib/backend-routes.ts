@@ -50,6 +50,7 @@ const routes: [RegExp, readonly string[]][] = [
   [/^v1\/rooms\/[\da-f-]{36}\/(ready|settings|party)$/, ['PUT']],
   [/^v1\/rooms\/[\da-f-]{36}\/party\/(pulse|circle|house|requests|enter)$/, ['POST']],
   [/^v1\/rooms\/[\da-f-]{36}\/party\/record$/, ['PUT']],
+  [/^v1\/rooms\/[\da-f-]{36}\/party\/friends$/, ['GET', 'POST']],
   [/^v1\/rooms\/[\da-f-]{36}\/party\/tables(?:\/[\da-f-]{36}\/(?:join|close))?$/, ['POST']],
   [/^v1\/rooms\/[\da-f-]{36}\/party\/voice(?:\/leave)?$/, ['POST']],
   [/^v1\/rooms\/[\da-f-]{36}\/bots(?:\/drive)?$/, ['POST']],
@@ -81,6 +82,11 @@ const routes: [RegExp, readonly string[]][] = [
   [/^v1\/lounge\/blocks$/, ['GET', 'POST']],
   [/^v1\/lounge\/blocks\/[\da-f-]{36}$/, ['DELETE']],
   [/^v1\/lounge\/reports$/, ['GET', 'POST']],
+  // Friends, and this browser's alerts (docs/FRIENDS.md).
+  [/^v1\/friends$/, ['GET', 'POST']],
+  [/^v1\/friends\/[\da-f-]{36}$/, ['DELETE']],
+  [/^v1\/alerts$/, ['PUT']],
+  [/^v1\/alerts\/off$/, ['POST']],
 ];
 export function isBackendRoute(path: string, method: string) {
   return routes.some(([pattern, methods]) => pattern.test(path) && methods.includes(method));

@@ -103,7 +103,8 @@ renderer with source/destination selection and visible crowns.
 Pop Tarot is the one featured game on the home catalogue: a single wide card
 at the head of the default view (see "Home page" below). It is never shown a
 second time, and under a filter or a search it is a compact tile like every
-other game.
+other game. Where the lounges are open, the House party card is the one wide card
+and Pop Tarot is the first compact tile.
 
 Browsing keeps search and the occasion chips in one deliberate row (two on a
 phone). Phone chips scroll inside their own row; keyboard focus reveals the
@@ -614,6 +615,8 @@ them without competing.
   "See all" and no second set of filters; kinds of game are search words. A
   chosen chip is ink on paper turned round (ink fill, light text), not an
   accent. The Solo and Quick with bots chips replace the old Play solo button.
+- **One large card.** Where the lounges are open, the House party card opens All and
+  With friends, and Pop Tarot is the first ordinary tile. Never show two.
 - **One featured game.** In the default view only (All, empty search) Pop Tarot
   leads the grid as one full-width `GameTile` `variant="featured"`: its cover
   beside a plain "Featured" label, the name, one line, the usual meta line and one

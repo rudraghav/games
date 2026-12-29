@@ -312,7 +312,7 @@ export function PhotoField({ onSaved }: { onSaved?: (profile: Profile) => void }
         </div>
       )}
       <p className="small muted">
-        People in your rooms and parties see it in your circle. Hidden details, such as where it was
+        Your friends, and people in your rooms and parties, see it in your circle. Hidden details, such as where it was
         taken, are removed.
       </p>
       {profile.photo && !draft && !camera ? (

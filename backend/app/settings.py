@@ -50,6 +50,11 @@ class Settings(BaseSettings):
     livekit_api_key: str = Field(default="", repr=False)
     livekit_api_secret: str = Field(default="", repr=False)
 
+    # Alerts to a friend's closed browser. Off until both are set: a P-256 private key as 43
+    # base64url characters, and an https page where a push service can find who runs this site.
+    push_private_key: str = Field(default="", repr=False, pattern=r"^(?:[A-Za-z0-9_-]{43})?$")
+    push_contact: str = Field(default="", pattern=r"^(?:https://[^\s]+)?$")
+
     def check(self) -> None:
         if not self.database_url or len(self.app_secret) < 32:
             raise RuntimeError("DATABASE_URL and APP_SECRET must be configured.")

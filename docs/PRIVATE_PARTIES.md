@@ -23,7 +23,7 @@ check the existing first-load and lounge asset budgets.
    **People limit** from 2 to 30. Leave **First game** at **Just hang out**
    or choose a game. An unlisted friends lobby can also host a party.
 2. Open **Party controls**. Share the invitation or QR code, or have a
-   friend use **Join by code** at home. In username mode, invite their
+   friend use **Join by code** or **Join** at home. In username mode, invite their
    account directly. In approval mode, a visitor chooses **Ask to join**
    and you choose **Admit** or **Decline**. An admitted guest selects
    **Check approval** to enter. Each request expires after ten minutes.

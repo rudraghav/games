@@ -15,6 +15,8 @@ in a room its host listed there, see it only when the player is linked to Google
 **Shared music.** A private party has [one DJ](PARTY_MUSIC.md). Everyone hears the same record at
 the same moment, any guest can change it, and it leans back while people talk.
 
+**Friends.** Guests can [become friends, invite each other back and get alerts](FRIENDS.md).
+
 **Playing friends.** Guests in the Frat House [play each other](HOUSE_TABLES.md) at beer pong, flip cup,
 pool and darts. Others watch every throw and queue for the winner.
 

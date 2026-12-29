@@ -187,7 +187,8 @@ The model cannot rewrite that evidence, and saved readings keep their original
 background even if the catalogue is later corrected.
 
 Pop Tarot is the home catalogue's featured game, occupying the first full-width
-row with its own card artwork and a clear Start reading action. It remains one
+row with its own card artwork and a clear Start reading action. Where the lounges
+are open, the House party card has that place and Pop Tarot is the first tile. It remains one
 of the 29 discoverable experiences and respects the active search and filters.
 
 Astrology is optional and off by default. Enabling it offers Western, Vedic or

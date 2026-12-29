@@ -153,6 +153,10 @@ record a private party is playing. Empty means the space's opening record. Not a
 Migration `2f9a6c3e81b4` adds `rooms.house_tables`: who is at each Frat House table and their match. The
 server plays every throw. See [HOUSE_TABLES.md](HOUSE_TABLES.md). Not applied to production.
 
+Migration `6d0e4b7a92c5` adds the private tables `friendships` and `push_devices`. `app/friends` owns
+them: friends who both agreed, and the browsers that get party invitations as alerts. See
+[FRIENDS.md](FRIENDS.md). Not applied to production.
+
 Migration `8c42a7f1d06e` adds `rooms.party_doors` (the spaces joined to a party's main one) and
 `party_presence.annex` (which of them a guest is in). See [PARTY_ROOMS.md](PARTY_ROOMS.md). Not applied
 to production.

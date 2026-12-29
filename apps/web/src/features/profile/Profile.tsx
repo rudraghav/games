@@ -11,6 +11,7 @@ import { SiteHeader } from '@/shared/SiteHeader';
 import { keys } from '@/shared/query-keys';
 import { rememberPlayer } from '@/shared/player-preferences';
 import { PhotoField } from '@/shared/PhotoField';
+import { AlertSwitch, FriendList } from '@/shared/Friends';
 import { UsernameField } from '@/shared/UsernameField';
 import { AccountSection } from './AccountSection';
 import { historyResult } from './history-result';
@@ -109,6 +110,13 @@ export function ProfileScreen({ confirmation }: { confirmation?: AccountNotice }
                   }
                 />
               </div>
+              {me.data?.profile ? (
+                <div className="profile-username" id="friends">
+                  <h3 className="heading-sm">Friends</h3>
+                  <FriendList />
+                  <AlertSwitch playerId={me.data.profile.id} />
+                </div>
+              ) : null}
               <AccountSection
                 anonymous={me.data?.anonymous ?? true}
                 preserveGuest={Boolean(me.data?.profile)}

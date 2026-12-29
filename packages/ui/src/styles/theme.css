@@ -37,6 +37,7 @@
 /* Tickets and coupons, the home page around the library, progress and rewards. */
 @import './ticket.css';
 @import './home.css';
+@import './friends.css';
 @import './rewards.css';
 /* Housie, Liar's Dice, Bluff and Truth or Dare. */
 @import './parlour-games.css';

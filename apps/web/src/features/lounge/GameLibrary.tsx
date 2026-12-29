@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Search, X } from 'lucide-react';
 import { Button, ChoiceGroup, GameTile } from '@games/ui';
 import { games } from '@games/api-client/catalog';
@@ -9,7 +9,10 @@ import { homeGames, lastLocal } from './home-games';
 import { teamsNote } from './catalogue-search';
 import { browseGames, occasions, opensWithBots, type Occasion } from './occasions';
 
-/** The one featured game. It leads the default view and is an ordinary tile everywhere else. */
+/**
+ * The one featured game. It leads the default view as a wide card, or as the first ordinary tile
+ * when a `lead` is the page's one large card. Everywhere else it is a tile like the others.
+ */
 export const FEATURED_GAME = 'tarot';
 
 /**
@@ -22,11 +25,14 @@ export const FEATURED_GAME = 'tarot';
 export function GameLibrary({
   preset,
   includeSoloArcade = false,
+  lead,
 }: {
   /** Only the home page includes browser games. Quick join keeps the server catalogue. */
   includeSoloArcade?: boolean;
   /** The occasion to open with, for example from Play solo. */
   preset?: Occasion;
+  /** House parties: the large card that opens the default view and With friends. */
+  lead?: ReactNode;
 }) {
   const [query, setQuery] = useState('');
   const [occasion, setOccasion] = useState<Occasion>(preset ?? 'all');
@@ -40,6 +46,8 @@ export function GameLibrary({
       ? found.find((game) => game.id === FEATURED_GAME)
       : undefined;
   const shown = featured ? [featured, ...found.filter((game) => game !== featured)] : found;
+  const leading = !query.trim() && (occasion === 'all' || occasion === 'friends') ? lead : null;
+  const wide = leading ? undefined : featured;
   const choose = setOccasion;
   const reset = () => {
     setQuery('');
@@ -96,6 +104,7 @@ export function GameLibrary({
       <div id="game-catalogue">
         {shown.length ? (
           <div className="catalogue-grid">
+            {leading}
             {shown.map((game) => (
               <GameTile
                 key={game.id}
@@ -104,9 +113,9 @@ export function GameLibrary({
                 maxPlayers={game.maxPlayers}
                 minutes={game.minutes}
                 tone={game.color}
-                variant={game === featured ? 'featured' : 'standard'}
-                subtitle={game === featured ? game.subtitle : undefined}
-                actionLabel={game === featured ? 'Start reading' : undefined}
+                variant={wide === game ? 'featured' : 'standard'}
+                subtitle={wide === game ? game.subtitle : undefined}
+                actionLabel={wide === game ? 'Start reading' : undefined}
                 groupLabel={game.family === 'organiser' ? 'Any group' : undefined}
                 soloMode={opensWithBots(occasion, game)}
                 edition={game.rulesVersion.startsWith('house-') ? 'house' : 'standard'}

@@ -9,23 +9,29 @@ test('compact discovery preserves solo intent and clear private setup', async ({
   for (const width of info.project.name === 'phone' ? [320, 390] : [1440]) {
     await page.setViewportSize({ width, height: info.project.name === 'phone' ? 844 : 1000 });
     await page.evaluate(() => document.fonts.ready);
-    // The home page is Start, then one library: the featured card is on the first screen.
+    // The home page is Start, then one library: its first game is on the first screen.
     const first = await page.locator('.game-tile').first().boundingBox();
     expect(first!.y).toBeLessThan(page.viewportSize()!.height - 80);
-    // Pop Tarot is featured first, once; every other game is one compact tile after it.
+    // Pop Tarot comes first, once; every other game is one compact tile after it.
     const featured = page.getByRole('link', { name: 'Open Pop Tarot', exact: true });
     await expect(featured).toHaveCount(1);
-    await expect(featured).toHaveAttribute('data-variant', 'featured');
     await expect(page.locator('.game-tile')).toHaveCount(homeGameCount);
     await expect(page.locator('.game-tile').first()).toHaveAccessibleName('Open Pop Tarot');
     await expect(page.locator('.game-tile').nth(1)).toHaveAccessibleName('Open The Gang');
-    await expect(featured.getByText('Featured', { exact: true })).toBeVisible();
-    await expect(featured.getByText('Start reading', { exact: true })).toBeVisible();
     await expect(featured.locator('.game-tile-meta')).toHaveText('Solo · 5–10 min');
+    // One large card: house parties where the lounges are open, else Pop Tarot.
+    const party = page.locator('.party-feature');
     const grid = await page.locator('.catalogue-grid').boundingBox();
-    expect(Math.abs(first!.width - grid!.width)).toBeLessThanOrEqual(1);
-    const action = await featured.locator('.game-featured-action').boundingBox();
-    expect(action!.height).toBeGreaterThanOrEqual(44);
+    if (await party.count()) {
+      expect(Math.abs((await party.boundingBox())!.width - grid!.width)).toBeLessThanOrEqual(1);
+      await expect(featured).not.toHaveAttribute('data-variant', 'featured');
+    } else {
+      expect(Math.abs(first!.width - grid!.width)).toBeLessThanOrEqual(1);
+      await expect(featured).toHaveAttribute('data-variant', 'featured');
+      await expect(featured.getByText('Featured', { exact: true })).toBeVisible();
+      const action = await featured.locator('.game-featured-action').boundingBox();
+      expect(action!.height).toBeGreaterThanOrEqual(44);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );

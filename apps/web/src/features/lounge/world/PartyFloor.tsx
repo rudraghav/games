@@ -127,6 +127,10 @@ interface Props {
   onFailure: (error: unknown) => void;
   onControls: () => void;
   onRevision: (revision: number) => void;
+  /** Beside each guest in the list: a way to become friends. */
+  friend?: (id: string, name: string) => ReactNode;
+  /** Someone's question for you, shown while the floor has nothing more urgent to say. */
+  asking?: (here: readonly string[]) => ReactNode;
 }
 
 type Notice = {
@@ -165,6 +169,8 @@ export default function PartyFloor({
   onFailure,
   onControls,
   onRevision,
+  friend,
+  asking,
   addPhoto,
   music,
   houseTable,
@@ -917,9 +923,12 @@ export default function PartyFloor({
                           </small>
                         </div>
                         {person.id !== self.id ? (
-                          <Button variant="secondary" size="sm" onClick={() => walk(person.id)}>
-                            Walk over
-                          </Button>
+                          <div className="house-guest-actions">
+                            {friend?.(person.id, person.name)}
+                            <Button variant="secondary" size="sm" onClick={() => walk(person.id)}>
+                              Walk over
+                            </Button>
+                          </div>
                         ) : null}
                       </li>
                     ))}
@@ -980,6 +989,10 @@ export default function PartyFloor({
                 </div>
               ) : null}
               <div className="house-announcement" role="status">
+                {/* A person's question comes before the tip about sound, which waits behind it. */}
+                {live && (!announcement || notice?.offerSound)
+                  ? asking?.(people.map((person) => person.id))
+                  : null}
                 {announcement ? (
                   <div>
                     <span>{announcement}</span>

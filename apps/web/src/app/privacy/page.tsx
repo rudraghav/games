@@ -38,12 +38,27 @@ export default function Page() {
           <p>
             Adding a photo is optional. It is cut to a small square on your device, and hidden
             details such as where it was taken are removed. Games stores that small picture until
-            you change or remove it. People in your own rooms and parties can see it.
+            you change or remove it. Your friends, and people in your own rooms and parties, can see
+            it.
           </p>
           <p>
             People in public lounges see your photo only if you connect Google, confirm you are 18
             or older, and turn that on. You can turn it off at any time. Someone you block cannot
             see your photo, and a moderator can take a photo down.
+          </p>
+        </section>
+        <section>
+          <h2>Friends and alerts</h2>
+          <p>
+            You become friends only when both of you agree. Games keeps that link until either of
+            you ends it. Friends see your name and picture. They are not told where you are or
+            whether you are online.
+          </p>
+          <p>
+            Alerts are off until you turn them on in a browser. Games then stores the alert address
+            that browser gives it, and sends the name of the friend who invited you and the place.
+            The message is encrypted, and travels through your browser maker’s alert service, such
+            as Google, Apple, Mozilla or Microsoft. Turning alerts off deletes the address.
           </p>
         </section>
         <section>

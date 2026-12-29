@@ -16,6 +16,7 @@ from sqlalchemy import create_engine, event, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.friends import router as friend_routes
 from app.lounge import router as lounge_routes
 from app.main import app
 from app.models import Base, LoungeBan, LoungeTicket, Member, Room
@@ -33,6 +34,7 @@ def database(monkeypatch):
     monkeypatch.setattr(config, "dev_auth_enabled", True)
     monkeypatch.setattr(config, "lounge_access", "everyone")
     monkeypatch.setattr(config, "party_voice_enabled", False)
+    monkeypatch.setattr(config, "push_private_key", "")
     for key in ("livekit_api_secret", "livekit_api_key", "livekit_url"):
         monkeypatch.setattr(config, key, "")
     engine = create_engine(
@@ -53,6 +55,7 @@ def database(monkeypatch):
     sessions = sessionmaker(engine, expire_on_commit=False)
     monkeypatch.setattr(room_routes, "sessions", lambda: sessions)
     monkeypatch.setattr(lounge_routes, "sessions", lambda: sessions)
+    monkeypatch.setattr(friend_routes, "sessions", lambda: sessions)
     try:
         Base.metadata.create_all(engine)
         yield sessions

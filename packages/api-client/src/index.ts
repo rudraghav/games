@@ -1,3 +1,4 @@
+import { ApiError } from './api-error';
 import type {
   PartyAccess,
   CircleCommand,
@@ -23,6 +24,8 @@ export type {
   PartyVoiceGrant,
   PartyTable,
 } from './house-party';
+import type { AlertDevice } from './friends';
+export type { Friend, Friends } from './friends';
 import { createSessionClient } from './session-client';
 import { z } from 'zod';
 import {
@@ -58,6 +61,7 @@ export type {
   RoomLookup,
 } from './mappers';
 export type { ReadingView, ReadingStyle, SavedReading } from './readings';
+export { ApiError };
 export { botLevels } from './mappers';
 export {
   mapProgress,
@@ -149,15 +153,6 @@ export type {
   AstrologyIssue,
 } from './astrology';
 
-export class ApiError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
-    super(message);
-    this.name = 'ApiError';
-  }
-}
 /**
  * A rejected field carries the server's own sentence after "Value error, ".
  * Schema-level complaints ("String should have at least…") stay generic.
@@ -229,6 +224,51 @@ export function createApi(accessToken?: () => Promise<string | null>) {
     /** The pictures behind up to 12 photo ids. Ones this player may not see are left out. */
     async photos(ids: string[]) {
       return mapPhotos(unwrap(await client.POST('/v1/photos', { body: { ids } })));
+    },
+    /** Friends, the people asking to be, and whether this server can send alerts. */
+    async friends() {
+      const { mapFriends } = await import('./friends');
+      return mapFriends(unwrap(await client.GET('/v1/friends')));
+    },
+    /** Ask someone in your room, or accept someone who asked you. */
+    async addFriend(userId: string) {
+      const { mapFriends } = await import('./friends');
+      return mapFriends(unwrap(await client.POST('/v1/friends', { body: { user_id: userId } })));
+    },
+    /** End a friendship, or answer a request with no. The other person is not told. */
+    async removeFriend(userId: string) {
+      const { mapFriends } = await import('./friends');
+      return mapFriends(
+        unwrap(
+          await client.DELETE('/v1/friends/{user_id}', { params: { path: { user_id: userId } } }),
+        ),
+      );
+    },
+    async turnOnAlerts(device: AlertDevice) {
+      const { mapFriends } = await import('./friends');
+      return mapFriends(unwrap(await client.PUT('/v1/alerts', { body: device })));
+    },
+    async turnOffAlerts(endpoint: string) {
+      const { mapFriends } = await import('./friends');
+      return mapFriends(unwrap(await client.POST('/v1/alerts/off', { body: { endpoint } })));
+    },
+    /** Which friends have an invitation to this party waiting. */
+    async partyFriends(id: string) {
+      const { mapPartyFriends } = await import('./friends');
+      return mapPartyFriends(
+        unwrap(await client.GET('/v1/rooms/{room_id}/party/friends', { params: params(id) })),
+      );
+    },
+    async askFriendsOver(id: string, userIds: string[], cancel = false) {
+      const { mapPartyFriends } = await import('./friends');
+      return mapPartyFriends(
+        unwrap(
+          await client.POST('/v1/rooms/{room_id}/party/friends', {
+            params: params(id),
+            body: { user_ids: userIds, cancel },
+          }),
+        ),
+      );
     },
     /** The handle friends can find this player by. Stored lowercase, without the @. */
     async setUsername(username: string) {

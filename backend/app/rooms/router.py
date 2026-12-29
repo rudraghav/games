@@ -34,6 +34,8 @@ from app.rooms.schemas import (
     PartyCircleView,
     PartyDeck,
     PartyEntryReview,
+    PartyFriends,
+    PartyFriendsView,
     PartyPulse,
     PartyRecordChoice,
     PartySettings,
@@ -218,6 +220,18 @@ def enter_party_space(
     room_id: UUID, data: PartyArrival, actor: Actor, svc: Service,
 ) -> None:
     svc.enter_party_space(actor, str(room_id), data)
+
+
+@router.get("/rooms/{room_id}/party/friends", response_model=PartyFriendsView)
+def party_friends(room_id: UUID, actor: Actor, svc: Service) -> PartyFriendsView:
+    return svc.party_friends(actor, str(room_id))
+
+
+@router.post("/rooms/{room_id}/party/friends", response_model=PartyFriendsView)
+def invite_party_friends(
+    room_id: UUID, data: PartyFriends, actor: Actor, svc: Service,
+) -> PartyFriendsView:
+    return svc.invite_party_friends(actor, str(room_id), data)
 
 
 @router.post("/rooms/{room_id}/party/house", response_model=HouseTableView | None)

@@ -3,7 +3,7 @@ import { useEffect, useState, type ComponentProps } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { Award, LayoutGrid, MoreHorizontal, Plus, Sofa } from 'lucide-react';
+import { Award, LayoutGrid, MoreHorizontal, Plus, Sofa, Users } from 'lucide-react';
 import { Button, Menu, Wordmark, SegmentedTabs } from '@games/ui';
 import { destinationOf, type Destination } from '@/shared/lounge-path';
 import { passiveApi } from '@/lib/session';
@@ -15,6 +15,7 @@ import { GameLibrary } from './GameLibrary';
 import { RoomShortcut } from './RoomShortcut';
 import { Invitations } from './Invitations';
 import { ContinueLine } from './ContinueLine';
+import { PartyFeature } from './PartyFeature';
 
 // Browsing the catalogue and resuming a game do not need the room setup form.
 const RoomDialog = dynamic(() => import('@/shared/RoomDialog').then((module) => module.RoomDialog));
@@ -175,6 +176,11 @@ export function Lounge({ publicLounges = false }: { publicLounges?: boolean }) {
               onSelect: showRooms,
             },
             {
+              label: 'Friends',
+              icon: <Users size={17} aria-hidden="true" />,
+              href: '/profile#friends',
+            },
+            {
               label: 'Progress and rewards',
               icon: <Award size={17} aria-hidden="true" />,
               href: '/rewards',
@@ -194,26 +200,6 @@ export function Lounge({ publicLounges = false }: { publicLounges?: boolean }) {
               {tab === 'games' ? 'Choose a game' : 'Your games'}
             </h1>
           }
-          afterTabs={
-            tab === 'games' && loungeOpen ? (
-              <nav aria-label="Lounges and parties" className="party-doors">
-                <button onClick={() => explore(true)} aria-haspopup="dialog">
-                  <Sofa size={20} aria-hidden />
-                  Explore lounges
-                </button>
-                <button onClick={() => host('salon')} aria-haspopup="dialog">
-                  <Plus size={18} aria-hidden />
-                  Host a party
-                </button>
-                <button
-                  onClick={() => setDialog({ mode: 'join', gameId: 'uno' })}
-                  aria-haspopup="dialog"
-                >
-                  Join by code
-                </button>
-              </nav>
-            ) : null
-          }
           value={tab}
           onValueChange={setTab}
           items={[
@@ -223,7 +209,19 @@ export function Lounge({ publicLounges = false }: { publicLounges?: boolean }) {
               content: (
                 <>
                   <ContinueLine rooms={me.data?.rooms || []} onShowAll={showRooms} />
-                  <GameLibrary includeSoloArcade />
+                  <GameLibrary
+                    includeSoloArcade
+                    lead={
+                      loungeOpen ? (
+                        <PartyFeature
+                          playerId={me.data?.profile?.id}
+                          onExplore={() => explore(true)}
+                          onHost={() => host('salon')}
+                          onJoin={() => setDialog({ mode: 'join', gameId: 'uno' })}
+                        />
+                      ) : null
+                    }
+                  />
                 </>
               ),
             },

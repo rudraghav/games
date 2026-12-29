@@ -29,6 +29,8 @@ from app.astrology.models import (
 from app.auth import Identity
 from app.core.contracts import Action, GameView, RuleError
 from app.core.event_log import event_logger
+from app.friends import push
+from app.friends.repository import FriendRepository
 from app.games.registry import ENGINES
 from app.games.secret_santa.engine import SecretSantaEngine
 from app.games.tarot.engine import drawn_orientations
@@ -48,7 +50,7 @@ from app.games.tarot.reading import (
 )
 from app.games.tarot.style import ReadingStyle, saved_style
 from app.lounge.access import lounge_open_to
-from app.lounge.zones import zone_of
+from app.lounge.zones import ZONES, zone_of
 from app.models import (
     LoungeBan,
     Match,
@@ -118,6 +120,8 @@ from app.rooms.schemas import (
     PartyDeck,
     PartyElsewhere,
     PartyEntryReview,
+    PartyFriends,
+    PartyFriendsView,
     PartyGuest,
     PartyPulse,
     PartyRecordChoice,
@@ -242,6 +246,8 @@ SANTA_MISSES = "wrong-santa-link"
 SANTA_NO_LINK = "This link doesn't open a name. Ask the organiser for a new one."
 SANTA_SLOW_DOWN = "Too many links that didn't work. Wait ten minutes, then try again."
 MAX_PENDING_INVITES = 20
+# Inviting the same friend again soon does not alert them again.
+ALERT_QUIET_SECONDS = 10 * 60
 ROOM_BANNED = "You can't join this room."
 # A member seen this recently is "connected", as the room view shows it.
 CONNECTED_SECONDS = 45
@@ -2491,6 +2497,75 @@ class RoomService:
                 room.revision += 1
                 self.repo.flush()
             return room_view(self.repo, room, actor.id, self.cipher)
+
+    def _party_friends(self, actor: Identity, room: Room) -> PartyFriendsView:
+        friends = FriendRepository(self.session).accepted(actor.id)
+        return PartyFriendsView(asked=[
+            profile.id for _, profile in self.repo.room_invites(room.id) if profile.id in friends
+        ])
+
+    def party_friends(self, actor: Identity, room_id: str) -> PartyFriendsView:
+        with self.session.begin():
+            room, _ = self._party_guest(actor, room_id, None)
+            return self._party_friends(actor, room)
+
+    def invite_party_friends(
+        self, actor: Identity, room_id: str, data: PartyFriends,
+    ) -> PartyFriendsView:
+        """Ask friends over. Each gets an invitation at home and, if they chose it, one alert."""
+        self._rate(actor, "party-friends", 30, 3600)
+        chosen = list(dict.fromkeys(str(user_id) for user_id in data.user_ids))
+        with push.alerts() as (pending, gone), self.session.begin():
+            room, _ = self._party_guest(actor, room_id, None, lock=True)
+            if room.party_locked and not data.cancel:
+                raise HTTPException(409, PARTY_LOCKED)
+            if room.party_access != "link" and actor.id != room.owner_id:
+                raise HTTPException(403, "Only the party host can invite guests.")
+            repo, now = FriendRepository(self.session), time.time()
+            friends, asked = repo.accepted(actor.id), []
+            for user_id in chosen:
+                if user_id not in friends:
+                    raise HTTPException(409, "You can only invite people who are your friends.")
+                invite = self.repo.room_invite(room.id, user_id)
+                if data.cancel:
+                    if invite and actor.id in (room.owner_id, invite.invited_by):
+                        self.repo.delete_invite(room.id, user_id)
+                        room.revision += 1
+                    continue
+                member = self.repo.member(room.id, user_id)
+                if (
+                    invite or member and member.active
+                    # Never say who is banned: this friend is just not marked as invited.
+                    or self.repo.active_ban("room", room.id, user_id, now)
+                    or not lounge_open_to(Identity(user_id, False))
+                ):
+                    continue
+                if self._pending_invites(room, now, user_id) >= MAX_PENDING_INVITES:
+                    raise HTTPException(
+                        409, "This party already has 20 invitations waiting. Cancel one first."
+                    )
+                self._clear_entry(room, user_id, now)
+                self.repo.add(RoomInvite(room_id=room.id, user_id=user_id, invited_by=actor.id))
+                room.revision += 1
+                self.repo.flush()
+                if self.repo.rate(f"{actor.id}:{user_id}:alert", ALERT_QUIET_SECONDS) == 1:
+                    asked.append(user_id)
+            host = self.repo.profile(actor.id)
+            assert host is not None and room.party_zone is not None
+            pending.extend(
+                push.Alert(
+                    device.endpoint, device.p256dh, device.auth,
+                    title=f"{host.name} invited you to a house party",
+                    body=f"{ZONES[room.party_zone].name}. Tap to see your invitation.",
+                )
+                for device in repo.devices(asked)
+            )
+            self.repo.flush()
+            view = self._party_friends(actor, room)
+        if gone:
+            with self.session.begin():
+                repo.forget_devices(gone)
+        return view
 
     def cancel_invite(self, actor: Identity, room_id: str, username: str) -> RoomView:
         self._rate(actor, "manage", 30)
