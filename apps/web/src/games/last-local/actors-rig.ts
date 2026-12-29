@@ -1,4 +1,5 @@
 import {
+  BackSide,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
@@ -70,6 +71,11 @@ export type Paint = string | number;
 type Shape = 'cloth' | 'plate' | 'shaft' | 'fang' | 'light' | 'ring' | 'shadow';
 const up = new Vector3(0, 1, 0);
 
+// An edge is a slightly larger copy of a body part, seen only from the inside. Moved straight
+// away from the fixed camera, it stays put on screen and hides behind its own body.
+const recede = [0, -0.823 * 0.3, -0.568 * 0.3];
+type Edged = 'cloth' | 'plate' | 'shaft' | 'fang';
+
 // Dimensions are full extents. Poses face local +Z. The spine, weapon,
 // gait and mask use separate frames, so twists don't move the contact point.
 export class Rig {
@@ -81,10 +87,14 @@ export class Rig {
     opacity: 0.68,
     depthWrite: false,
   });
+  private readonly rim = new MeshBasicMaterial({ side: BackSide, toneMapped: false });
   private readonly palette = new Map<Paint, Color>();
   private readonly ink = new Color();
   private readonly tint = new Color();
   private strength = 0;
+  private readonly edge = new Color();
+  private edgeWidth = 0;
+  private edgeFrom = 0;
 
   // Reserve for 125 Swarm enemies of any one role, plus the operator and
   // gun. The upload below uses only the visible prefix, even under load.
@@ -103,7 +113,15 @@ export class Rig {
     shadow: new Batch('contacts', softContact(), this.shade, 400),
   };
 
-  readonly meshes = Object.values(this.batches);
+  // The edges share each shape's geometry and cost one more draw call apiece.
+  private readonly edges: Record<Edged, Batch> = {
+    cloth: new Batch('form edges', this.batches.cloth.geometry, this.rim, 2000),
+    plate: new Batch('panel edges', this.batches.plate.geometry, this.rim, 1000),
+    shaft: new Batch('limb edges', this.batches.shaft.geometry, this.rim, 3400),
+    fang: new Batch('spine edges', this.batches.fang.geometry, this.rim, 700),
+  };
+
+  readonly meshes = [...Object.values(this.batches), ...Object.values(this.edges)];
   private readonly position = new Vector3();
   private readonly scale = new Vector3();
   private readonly direction = new Vector3();
@@ -116,6 +134,30 @@ export class Rig {
   wash(color: number, strength: number) {
     this.tint.setHex(color);
     this.strength = strength;
+  }
+
+  /** Edge every part at least `from` across until called again. A width of 0 turns it off. */
+  outline(color: Paint, width: number, from = 0) {
+    // The scene filter brightens everything it covers. Start darker so an edge ends up the same
+    // colour as in 2D, and a charger's orange never turns into the player's yellow.
+    this.edge.set(color).multiplyScalar(0.5);
+    this.edgeWidth = width;
+    this.edgeFrom = from;
+  }
+
+  private rimPart(shape: Edged) {
+    const { x, y, z } = this.scale;
+    if (Math.max(Math.min(x, y), Math.min(y, z), Math.min(x, z)) < this.edgeFrom) return;
+    const m = this.matrix.elements;
+    const grow = [x, y, z];
+    for (let i = 0; i < 3; i++) {
+      const k = 1 + (2 * this.edgeWidth) / grow[i];
+      m[4 * i] *= k;
+      m[4 * i + 1] *= k;
+      m[4 * i + 2] *= k;
+      m[12 + i] += recede[i];
+    }
+    this.edges[shape].addPart(this.matrix, this.edge);
   }
 
   // Solve a two-link limb with equal halves. Project the desired bend direction
@@ -182,6 +224,8 @@ export class Rig {
       this.matrix,
       tint ? this.ink.copy(color).lerp(this.tint, this.strength) : color,
     );
+    if (this.edgeWidth && shape !== 'light' && shape !== 'ring' && shape !== 'shadow')
+      this.rimPart(shape);
   }
 
   part(

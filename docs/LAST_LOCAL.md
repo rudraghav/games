@@ -241,10 +241,14 @@ The destination paintings and in-play 3D scenes are separate. Play uses original
 | Treatment | What changes in play | Start here |
 | --- | --- | --- |
 | Ember | Warm directional light, wine shadows and drifting cinders | Indian Wedding, Colosseum |
-| Ink wash | Low colour, hard contrast and hatched shadows | Eiffel Tower, Big Ben |
+| Ink wash | Low colour, firm contrast and hatched shadows | Eiffel Tower, Big Ben |
 | Rain noir | Cool wet light, angled rain and quieter signs | Dubai Mall, Monsoon Market |
 | After hours | Violet fill and subdued scan lines | Anime Street, Full Moon Party |
 | Night mist | Green-grey light and fog crossing the edges | Bali Island, Northern Lights |
+
+Each enemy type has one edge colour in every view, set in [`threat-roles.ts`](../apps/web/src/games/last-local/threat-roles.ts). Walkers stay grey and thin, and the 3D ones wear muted clothes, so runners, spitters, chargers and brutes stand out in a crowd. In 2D the edge is painted once into each cached pose. In 3D it is a slightly larger copy of the body parts behind each figure, at a cost of four more draw calls.
+
+Each look brightens the 3D scene before it adds contrast. Contrast alone had pushed dark floors to pure black: six arenas were more than 70% near black, and Techno Bunker was 83%. No arena is now above 22%.
 
 **By map** is the default. The settings switch applies any one treatment across the entire collection for comparison. The text and pickup layer stays separate. Reduced motion removes weather particles, floor animation and the hit tint. The high-contrast player pip, attack warnings and ammunition remain visible.
 

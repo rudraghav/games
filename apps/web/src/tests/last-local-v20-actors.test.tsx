@@ -81,7 +81,8 @@ it('wraps angles without repainting and keeps all eight directions, roles and wa
   poses.add(draw()[2]);
   mob.hit = 0.1;
   poses.add(draw()[2]);
-  expect(washes).toHaveBeenCalledTimes(3);
+  // One tint for each edge, plus the three washes, which start from the sprite's own corner.
+  expect(washes.mock.calls.filter(([x]) => x === -24)).toHaveLength(3);
   expect(poses.size).toBe(14);
 });
 

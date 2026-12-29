@@ -95,7 +95,7 @@ it('keeps the casing pool bounded and reserves it for ejecting weapons in full d
     if (family === 'Rifle') expect(brass()).toBeGreaterThan(0);
     else expect(brass()).toBe(0);
     expect(brass()).toBeLessThanOrEqual(8);
-    expect(scene.children).toHaveLength(7);
+    expect(scene.children).toHaveLength(11);
     draw(state, false, undefined, true);
     expect(brass()).toBe(0);
   }

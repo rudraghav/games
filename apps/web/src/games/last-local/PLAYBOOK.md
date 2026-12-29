@@ -92,6 +92,19 @@ If a teammate leaves a forged gun behind, look for the gold ring and twin marks.
 
 Pause to locate the gold diamond and see when the next map effect starts or ends. Shoot the marked supply once per wave and move onto the drop. A dashed zone is about to activate. A solid outline means it is active.
 
+## Know an enemy by its edge
+
+Every enemy has an edge in the colour of its type, the same in Arcade 2D and Modern 3D. The shapes differ too.
+
+| Edge | Enemy | What it does |
+| --- | --- | --- |
+| Thin grey | Walker | Slow. Dangerous only in a crowd |
+| Red, with a spiky crest | Runner | Fast. Cuts you off |
+| Green, with sacs on its back | Spitter | Shoots from a distance |
+| Orange, with a helmet or rams | Charger | Stops, then rushes in a straight line |
+| Violet, with horns | Brute | Slow and tough. Hits hard |
+| Cream | Boss | See the five bosses below |
+
 ## Read the elite markers
 
 From round two, each destination promotes a few walkers to its signature

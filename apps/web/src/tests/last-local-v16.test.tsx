@@ -71,7 +71,7 @@ it('renders a short 3D fall in existing batches, and removes it instantly with r
   arena.time = 0.15;
   draw(arena);
   expect(count()).toBeGreaterThan(atRest);
-  expect(scene.children).toHaveLength(7);
+  expect(scene.children).toHaveLength(11);
   draw(arena, true);
   expect(count()).toBe(atRest);
   arena.time = 0.5;
