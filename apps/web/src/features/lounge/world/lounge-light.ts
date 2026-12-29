@@ -8,6 +8,7 @@ import {
   type PerspectiveCamera,
   PlaneGeometry,
   type Texture,
+  Vector3,
 } from 'three';
 import type { Destination } from '@/shared/lounge-path';
 import type { Point } from './model/layout';
@@ -63,6 +64,7 @@ export function roomLights(id: Destination, lamps: Point[], glow: Texture) {
   mesh.renderOrder = 8;
   const helper = new Object3D(),
     col = new Color();
+  const nearer = new Vector3();
   const previousView = new Quaternion();
   let last = -1,
     prevActive = false,
@@ -88,7 +90,11 @@ export function roomLights(id: Destination, lamps: Point[], glow: Texture) {
       if (initial || moved) {
         helper.position.set(f.x, f.y, f.z);
         if (f.kind === 'ember' || f.kind === 'stage') helper.rotation.set(-Math.PI / 2, 0, 0);
-        else helper.quaternion.copy(camera.quaternion);
+        else {
+          helper.quaternion.copy(camera.quaternion);
+          // Bring the glow toward the camera, clear of the floor and wall that used to cut it off.
+          helper.position.add(nearer.set(0, 0, f.size * 0.56).applyQuaternion(camera.quaternion));
+        }
         helper.scale.set(f.size, f.size, 1);
         helper.updateMatrix();
         mesh.setMatrixAt(i, helper.matrix);

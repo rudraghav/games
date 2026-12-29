@@ -37,9 +37,14 @@ export class Enamel {
   private colours: number[] = [];
   private indices: number[] = [];
 
-  add(geometry: BufferGeometry, paint: string, at: XYZ) {
+  /** With a `tip`, the shape gives light instead of catching it: `paint` below, `tip` on top. */
+  add(geometry: BufferGeometry, paint: string, at: XYZ, tip?: string) {
     const { position, normal } = geometry.attributes;
     const colour = paintedColour(paint);
+    const glow = tip ? paintedColour(tip) : null;
+    if (glow) geometry.computeBoundingBox();
+    const low = geometry.boundingBox?.min.y ?? 0;
+    const tall = (geometry.boundingBox?.max.y ?? 1) - low || 1;
     const start = this.positions.length / 3;
     const index = geometry.getIndex()!;
     for (let i = 0; i < index.count; i++) this.indices.push(index.getX(i) + start);
@@ -55,6 +60,12 @@ export class Enamel {
         position.getY(i) + at[1],
         position.getZ(i) + at[2],
       );
+      if (glow) {
+        const k = (position.getY(i) - low) / tall;
+        for (const part of ['r', 'g', 'b'] as const)
+          this.colours.push(colour[part] + (glow[part] - colour[part]) * k);
+        continue;
+      }
       this.colours.push(
         colour.r * shade + glint,
         colour.g * shade + glint,

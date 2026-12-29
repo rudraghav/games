@@ -41,6 +41,7 @@ it.each(['dunes', 'frat'] as const)(
       moveTo: noop,
       lineTo: noop,
       closePath: noop,
+      clip: noop,
       fill: noop,
       createLinearGradient: () => ({ addColorStop: noop }),
       save: noop,
@@ -141,8 +142,9 @@ it.each(['dunes', 'frat'] as const)(
       expect(mesh.geometry.boundingSphere.radius).toBeLessThan(30);
       mesh.geometry.addEventListener('dispose', release);
     }
-    // Include the CPU copy of the moving rest positions in the original budget.
-    expect(bytes + movingBytes).toBeLessThan((zone === 'dunes' ? 867 : 456) * 1024);
+    // Include the CPU copy of the moving rest positions. The house's limit rose from 456 KiB for
+    // its fire seats, chairs and flames, when round pictures replaced the guests' modelled bodies.
+    expect(bytes + movingBytes).toBeLessThan((zone === 'dunes' ? 867 : 560) * 1024);
     const finalVersion = version();
     scene.dispose();
     scene.update(192, false, true);

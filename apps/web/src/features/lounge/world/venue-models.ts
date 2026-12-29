@@ -15,11 +15,14 @@ import {
   HouseKit,
   bar,
   booth,
+  chair,
   danceLights,
   danceSpeaker,
   fire,
   houseShell,
+  logSeats,
   vinyl,
+  type ChairStyle,
 } from './house-furniture';
 import { houseHeight, loftEdge, loftRise } from './model/house';
 import type { TableSpot } from './model/layout';
@@ -38,7 +41,7 @@ import {
   type VenueUpdate,
 } from './venue-motion';
 import { addArchitecture, paintArchitecture } from './venue-architecture';
-import { signHalfWidth, signZ, stops, type Stop, type Venue } from './model/venues';
+import { signHalfWidth, signX, signZ, stops, type Stop, type Venue } from './model/venues';
 
 const brass = '#ffc16f',
   porcelain = '#ffedcc',
@@ -306,14 +309,25 @@ function games(m: SetPiece, id: Stop['id']) {
   }
   if (id === 'pong') pong(m);
 }
+const houseChairs: [ChairStyle, string][] = [
+  ['tub', '#1f7f79'],
+  ['stool', '#e0567f'],
+  ['wing', '#b5763a'],
+  ['tub', '#99364f'],
+  ['stool', '#d08a3c'],
+  ['club', '#4a7a4b'],
+];
 // Same seat and table anchors as the party service. The tabletop is at the
 // height used by the card overlays. Leave its centre clear for hands and boards.
 function furnishings(id: Venue, tables: TableSpot[], updates: VenueUpdate[]) {
   const art = new HouseKit();
   const desert = id === 'dunes';
   addArchitecture(art, id);
-  if (!desert) houseShell(art);
-  else {
+  if (!desert) {
+    houseShell(art);
+    logSeats(art);
+  }
+  if (desert) {
     // An inlaid dais under the woven panel. Its bright front lip sits
     // above the rug and the little lamp cups mark the corners at night.
     const z = -5.79;
@@ -373,24 +387,9 @@ function furnishings(id: Venue, tables: TableSpot[], updates: VenueUpdate[]) {
         if (desert) {
           diwan(art, p.x, p.z, a, i, j);
         } else {
-          const colour = ['#166765', '#8d4f31', '#bc7d45', '#792f44', '#27465d', '#386345'][i];
-          art.box('#351e29', p.x, 0.157, p.z, 0.53, 0.29, 0.52, a);
-          if (i === 1 || i === 4) {
-            art.pot(i === 4 ? '#d49055' : '#60bebc', p.x, 0.237, p.z, 0.434, 0.38, 0.084, 5);
-            art.pot(colour, p.x, 0.335, p.z, 0.43, 0.44, 0.153, 6);
-            continue;
-          }
-          art.box(colour, p.x, 0.29, p.z, 0.98, 0.24, 0.88, a);
-          art.box(
-            colour,
-            p.x + 0.36 * Math.sin(a),
-            i === 2 ? 0.62 : 0.53,
-            p.z + 0.36 * Math.cos(a),
-            1.05,
-            i === 2 ? 0.74 : 0.56,
-            0.19,
-            a,
-          );
+          // Gallery, arcade, library, card room, listening room, den: each room has its own seat.
+          const [style, colour] = houseChairs[i];
+          chair(art, style, colour, p.x, p.z, a);
         }
       }
     });
@@ -497,17 +496,25 @@ function grounds(id: Venue, tables: TableSpot[]) {
     c.fillStyle = '#130e276e';
     c.shadowColor = '#130e27';
     c.shadowBlur = 23;
-    c.fillRect(-s.width / 2 + 0.16, -s.depth / 2 + 0.12, s.width, s.depth);
+    if (s.id === 'firepit') {
+      c.beginPath();
+      c.arc(0.12, 0.1, 1.42, 0, tau);
+      c.fill();
+    } else c.fillRect(-s.width / 2 + 0.16, -s.depth / 2 + 0.12, s.width, s.depth);
     c.shadowBlur = 0;
-    c.translate(0, signZ(s) - s.z);
-    c.fillStyle = '#28192fce';
-    const half = signHalfWidth(s);
-    c.fillRect(-half, -0.336, 2 * half, 0.67);
-    c.fillStyle = porcelain;
+    c.translate(signX(s) - s.x, signZ(s) - s.z);
+    // A brass name plate let into the floor, no wider than its words.
+    const half = Math.min(signHalfWidth(s), s.name.length * 0.132 + 0.34);
+    c.fillStyle = '#21142be0';
+    c.fillRect(-half, -0.29, 2 * half, 0.58);
+    c.strokeStyle = '#d9a25c';
+    c.lineWidth = 0.035;
+    c.strokeRect(-half + 0.06, -0.23, 2 * half - 0.12, 0.46);
+    c.fillStyle = '#ffdf9f';
     c.textAlign = 'center';
-    c.font = 'bold 18px sans-serif';
+    c.font = 'bold 14px Georgia';
     c.scale(0.025, 0.025);
-    c.fillText(s.name.toUpperCase(), 0, 6, 80 * half - 15);
+    c.fillText(s.name.toUpperCase(), 0, 5, 80 * half - 17);
     c.restore();
   }
   const texture = new CanvasTexture(canvas);

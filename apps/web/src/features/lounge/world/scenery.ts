@@ -86,29 +86,92 @@ export function paintHorizon(canvas: HTMLCanvasElement, id: Destination) {
       }
     }
   } else if (id === 'frat') {
-    for (let y = 0; y < h; y += 17)
+    for (let y = 0; y < 186; y += 17)
       for (let a = y % 2 ? -27 : 0; a < w; a += 54) {
-        c.fillStyle = r() < 0.25 ? '#593138' : '#462834';
+        c.fillStyle = r() < 0.25 ? '#633740' : '#4d2d39';
         c.fillRect(a, y, 52, 15);
       }
-    for (let a = 50; a < w; a += 128) {
-      halo(c, a, 60, 92, '#fd994066');
-      c.beginPath();
-      c.moveTo(a - 40, 25);
-      c.lineTo(a + 40, 25);
-      c.lineTo(a + 40, 133);
-      c.lineTo(a, 174);
-      c.lineTo(a - 40, 133);
-      c.closePath();
-      c.fillStyle = a % 256 === 50 ? '#84223b' : '#12344a';
-      c.fill();
-      c.strokeStyle = light;
-      c.lineWidth = 3;
-      c.stroke();
-      c.fillStyle = light;
-      c.font = '900 44px Georgia';
-      c.textAlign = 'center';
-      c.fillText(a % 256 === 50 ? '27' : '91', a, 102);
+    // Panelled oak below, and four different things on the wall above it.
+    c.fillStyle = '#4a2b24';
+    c.fillRect(0, 186, w, 70);
+    line(c, '#b77a4a', 5, 0, 186, w, 186);
+    for (let a = 6; a < w; a += 43) {
+      c.fillStyle = '#5f3a2e';
+      c.fillRect(a, 197, 33, 48);
+      line(c, '#7d5039', 2, a, 197, a + 33, 197);
+    }
+    for (let a = 64, i = 0; a < w; a += 128, i++) {
+      halo(c, a, 92, 92, '#fd994052');
+      if (i % 4 === 0) {
+        // A felt pennant.
+        c.fillStyle = '#9c2b42';
+        c.beginPath();
+        c.moveTo(a - 46, 52);
+        c.lineTo(a + 52, 90);
+        c.lineTo(a - 46, 128);
+        c.closePath();
+        c.fill();
+        line(c, light, 6, a - 46, 50, a - 46, 130);
+        c.fillStyle = light;
+        c.font = '900 34px Georgia';
+        c.textAlign = 'center';
+        c.fillText('27', a - 16, 101);
+      } else if (i % 4 === 1) {
+        // The house photograph.
+        c.fillStyle = '#d9a25c';
+        c.fillRect(a - 46, 48, 92, 76);
+        c.fillStyle = '#6f93a4';
+        c.fillRect(a - 40, 54, 80, 64);
+        c.fillStyle = '#4c7150';
+        c.fillRect(a - 40, 96, 80, 22);
+        for (let k = 0; k < 9; k++) {
+          const back = k < 4;
+          const x = a - (back ? 25 : 32) + (back ? k * 17 : (k - 4) * 16);
+          const y = back ? 80 : 92;
+          disc(c, x, y + 19, 8, k % 2 ? '#8d2f42' : '#1d4058', 1.3);
+          disc(c, x, y, 5.4, ['#8a5a40', '#c98d64', '#5d3b2e'][k % 3]);
+        }
+      } else if (i % 4 === 2) {
+        // The crest: crossed cues over a cup.
+        c.fillStyle = '#12344a';
+        c.beginPath();
+        c.moveTo(a - 38, 44);
+        c.lineTo(a + 38, 44);
+        c.lineTo(a + 38, 104);
+        c.lineTo(a, 140);
+        c.lineTo(a - 38, 104);
+        c.closePath();
+        c.fill();
+        c.strokeStyle = light;
+        c.lineWidth = 3;
+        c.stroke();
+        for (const s of [-1, 1]) line(c, '#d9a25c', 4, a - s * 26, 118 - 14, a + s * 26, 54);
+        c.fillStyle = light;
+        c.beginPath();
+        c.moveTo(a - 15, 68);
+        c.lineTo(a + 15, 68);
+        c.lineTo(a + 9, 98);
+        c.lineTo(a - 9, 98);
+        c.closePath();
+        c.fill();
+      } else {
+        // A neon star.
+        halo(c, a, 90, 60, '#ff5f9a88');
+        for (const [ink, width] of [
+          ['#ff5f9a', 8],
+          ['#ffe3ee', 3],
+        ] as const) {
+          c.strokeStyle = ink;
+          c.lineWidth = width;
+          c.beginPath();
+          for (let k = 0; k < 10; k++) {
+            const reach = k % 2 ? 15 : 36;
+            c.lineTo(a + reach * Math.sin((k * tau) / 10), 90 - reach * Math.cos((k * tau) / 10));
+          }
+          c.closePath();
+          c.stroke();
+        }
+      }
     }
   } else if (id === 'salon') {
     // Keep the tiled arch and pendant lamps in the centre of the square crop.
@@ -582,6 +645,206 @@ const doors: Partial<Record<Destination, DoorCell>> = {
         line(c, '#b56a35', 1.4, x - 11 + sway * 3, y, x + 11 + sway * 3, y);
     }
   },
+  // Two panelled doors with warm glass; the far leaf swings when somebody comes in.
+  frat(c, sway) {
+    c.fillStyle = '#4a261f';
+    c.fillRect(0, 34, 248, 470);
+    c.fillStyle = '#8a4d34';
+    c.fillRect(6, 40, 236, 464);
+    c.fillStyle = '#ffce7c';
+    c.fillRect(24, 56, 200, 50);
+    for (let i = 1; i < 5; i++) line(c, '#5b2f25', 5, 24 + i * 40, 56, 24 + i * 40, 106);
+    c.fillStyle = '#ffb765';
+    c.fillRect(22, 118, 204, 386);
+    for (const side of [0, 1]) {
+      const width = side && sway ? 58 : 100;
+      const x = side ? 226 - width : 22;
+      c.fillStyle = '#1f5049';
+      c.fillRect(x, 118, width, 386);
+      c.fillStyle = '#2f6d61';
+      c.fillRect(x + 5, 123, width - 10, 5);
+      const k = width / 100;
+      halo(c, x + width / 2, 210, 52 * k, '#ffd98a99');
+      disc(c, x + width / 2, 210, 32 * k, '#d9a25c', 1 / k);
+      disc(c, x + width / 2, 210, 26 * k, '#ffe6a8', 1 / k);
+      for (const y of [288, 388]) {
+        c.fillStyle = '#173d38';
+        c.fillRect(x + 14 * k, y, width - 28 * k, 82);
+        line(c, '#3f8273', 3, x + 14 * k, y + 82, x + width - 14 * k, y + 82);
+      }
+      line(
+        c,
+        '#f0c274',
+        7,
+        side ? x + 9 * k : x + width - 9 * k,
+        262,
+        side ? x + 9 * k : x + width - 9 * k,
+        336,
+      );
+    }
+  },
+  // A scalloped sandstone arch hung with marigolds.
+  dunes(c, sway) {
+    const arch = (inset: number, ink: string) => {
+      c.fillStyle = ink;
+      c.beginPath();
+      c.moveTo(inset, 504);
+      c.lineTo(inset, 190);
+      const half = 124 - inset;
+      for (let i = 0; i < 9; i++) {
+        const a = Math.PI + ((i + 0.5) * Math.PI) / 9;
+        c.arc(
+          124 + half * 0.93 * Math.cos(a),
+          190 + half * 1.12 * Math.sin(a),
+          half * 0.19,
+          a - 1.5,
+          a + 1.5,
+        );
+      }
+      c.lineTo(248 - inset, 190);
+      c.lineTo(248 - inset, 504);
+      c.closePath();
+      c.fill();
+    };
+    c.fillStyle = '#a85a41';
+    c.fillRect(0, 20, 248, 484);
+    c.fillStyle = '#d98a58';
+    c.fillRect(0, 12, 248, 20);
+    for (let i = 0; i < 9; i++) disc(c, 14 + i * 27.5, 12, 10, '#e9a568');
+    arch(18, '#f0b872');
+    arch(30, '#7c3a35');
+    arch(38, '#ffcf7e');
+    halo(c, 124, 300, 120, '#fff0c0aa');
+    for (let i = 0; i < 7; i++) {
+      const x = 44 + i * 26.6;
+      const fall = 62 + 46 * Math.abs(i - 3);
+      for (let j = 0; j < fall / 11; j++)
+        disc(
+          c,
+          x + sway * j * 1.3,
+          96 + (3 - Math.abs(i - 3)) * -12 + j * 11,
+          6.4,
+          j % 3 ? '#ff9b34' : '#f2602c',
+        );
+    }
+    for (const x of [9, 239]) for (let y = 200; y < 490; y += 48) disc(c, x, y, 5, '#2f8c84', 1.6);
+  },
+  // A teak frame with a rain blind and a wet umbrella beside it.
+  terrace(c, sway) {
+    c.fillStyle = '#54302a';
+    c.fillRect(6, 40, 236, 464);
+    c.fillStyle = '#8f5640';
+    c.fillRect(6, 40, 236, 9);
+    c.fillStyle = '#ffc27a';
+    c.fillRect(26, 62, 196, 442);
+    halo(c, 124, 240, 130, '#fff1c4bb');
+    // Split-bamboo blind, rolled a little higher when somebody comes in.
+    const drop = sway ? 150 : 232;
+    for (let y = 62; y < 62 + drop; y += 9) {
+      c.fillStyle = y % 2 ? '#b98a55' : '#a57546';
+      c.fillRect(26, y, 196, 7);
+    }
+    for (const x of [62, 186]) line(c, '#6b3f2e', 3, x, 62, x, 62 + drop);
+    disc(c, 124, 62 + drop + 4, 98, '#8a5c38', 0.08);
+    line(c, '#26344a', 6, 196, 330, 208, 500);
+    disc(c, 200, 410, 13, '#3d6f8a', 5.4, -0.07);
+    disc(c, 195, 410, 5, '#6fa6bd', 9, -0.07);
+    c.fillStyle = '#d4553e';
+    for (let i = 0; i < 6; i++) {
+      c.beginPath();
+      c.moveTo(20 + i * 35, 50);
+      c.lineTo(52 + i * 35, 50);
+      c.lineTo(36 + i * 35, 78 + 5 * sway);
+      c.closePath();
+      c.fill();
+    }
+  },
+  // A scallop shell over a tunnel of light, with kelp that streams.
+  reef(c, sway) {
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI + ((i + 0.5) * Math.PI) / 9;
+      c.fillStyle = i % 2 ? '#f3a68d' : '#ffc9ad';
+      c.beginPath();
+      c.moveTo(124, 206);
+      c.arc(124, 150, 122, a - 0.19, a + 0.19);
+      c.closePath();
+      c.fill();
+      disc(c, 124 + 122 * Math.cos(a), 150 + 122 * Math.sin(a), 21, i % 2 ? '#f3a68d' : '#ffc9ad');
+    }
+    c.fillStyle = '#e58d7c';
+    c.fillRect(8, 178, 232, 326);
+    c.fillStyle = '#0d5a70';
+    c.beginPath();
+    c.moveTo(34, 504);
+    c.lineTo(34, 230);
+    c.arc(124, 230, 90, Math.PI, 0);
+    c.lineTo(214, 504);
+    c.closePath();
+    c.fill();
+    halo(c, 124, 290, 116, '#9ffbe8ee');
+    disc(c, 124, 300, 46, '#dffff5cc', 1.5);
+    for (const x of [44, 66, 188, 206]) {
+      const lean = sway * (x < 124 ? 15 : -15);
+      line(c, '#1c8f7a', 9, x, 504, x + 6, 420, x - 5 + lean * 0.5, 350, x + lean, 270);
+      for (let y = 300; y < 500; y += 34) disc(c, x + 9, y, 11, '#3fbf96', 0.42, -0.5);
+    }
+    for (let i = 0; i < 9; i++)
+      disc(c, 98 + ((i * 37) % 60), 470 - i * 34, 4 + (i % 3) * 2, '#e9fffbaa');
+  },
+  // A brass iris: two leaves that part along a bright line.
+  stars(c, sway) {
+    c.fillStyle = '#221c4a';
+    c.beginPath();
+    c.moveTo(4, 504);
+    c.lineTo(4, 126);
+    c.arc(124, 126, 120, Math.PI, 0);
+    c.lineTo(244, 504);
+    c.closePath();
+    c.fill();
+    for (const [reach, ink] of [
+      [112, '#e0ac62'],
+      [102, '#5d3f63'],
+      [96, '#ffe6b0'],
+    ] as const) {
+      c.fillStyle = ink;
+      c.beginPath();
+      c.moveTo(124 - reach, 504);
+      c.lineTo(124 - reach, 126);
+      c.arc(124, 126, reach, Math.PI, 0);
+      c.lineTo(124 + reach, 504);
+      c.closePath();
+      c.fill();
+    }
+    const gap = 3 + sway * 26;
+    for (const s of [-1, 1]) {
+      c.save();
+      c.beginPath();
+      if (s < 0) c.rect(28, 0, 96 - gap, 504);
+      else c.rect(124 + gap, 0, 96 - gap, 504);
+      c.clip();
+      c.fillStyle = '#34307a';
+      c.beginPath();
+      c.moveTo(28, 504);
+      c.lineTo(28, 126);
+      c.arc(124, 126, 96, Math.PI, 0);
+      c.lineTo(220, 504);
+      c.closePath();
+      c.fill();
+      for (const reach of [30, 52, 76]) {
+        c.strokeStyle = '#e0ac62';
+        c.lineWidth = reach === 52 ? 4 : 2;
+        c.beginPath();
+        c.arc(124, 210, reach, 0, tau);
+        c.stroke();
+      }
+      for (let i = 0; i < 16; i++)
+        disc(c, 38 + ((i * 53) % 172), 60 + ((i * 97) % 420), 1.4 + (i % 3), '#fff0c8');
+      c.restore();
+    }
+    disc(c, 124, 210, 13, '#ffd98a');
+    disc(c, 124 + 52, 210, 8, '#79e1dc');
+    disc(c, 124 - 66, 172, 6, '#f2957a');
+  },
 };
 
 /** Paint a room's own door, in the two-pose sheet that the salon's curtained arch uses. */
@@ -606,6 +869,8 @@ function doorFor(id: Destination) {
 /** The outer faces and tops of the walls. They are drawn over a brown, so paint lighter. */
 const caps: Partial<Record<Destination, readonly [string, string]>> = {
   garden: ['#4fa8c8', '#66c0d8'],
+  reef: ['#3cc4ff', '#5fdcff'],
+  stars: ['#6f86ff', '#8a9cff'],
 };
 function wallCap(id: Destination) {
   const ink = caps[id];

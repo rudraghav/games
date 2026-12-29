@@ -8,8 +8,8 @@ import {
   stairsX,
   stairWidth,
 } from './model/house';
-import { KineticSet } from './venue-motion';
-import { stops } from './model/venues';
+import { KineticSet, flames, wisps } from './venue-motion';
+import { fireSeats, stops } from './model/venues';
 
 // Most of the house is cut timber. Use one open-bottom extrusion per plank,
 // with separate cap normals and shared shaded corners on the vertical faces.
@@ -89,6 +89,79 @@ export class HouseKit extends KineticSet {
   }
 }
 
+// The curved wall of a tub chair: low arms that rise to a rounded back at +z.
+const shell = (() => {
+  const xyz: number[] = [],
+    index: number[] = [];
+  const steps = 10;
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps - 0.5) * 4.2;
+    const top = 0.5 + 0.17 * Math.max(0, Math.cos(a * 0.8)) ** 1.4;
+    for (const [r, y] of [
+      [0.47, 0.1],
+      [0.5, top - 0.06],
+      [0.44, top],
+      [0.36, top - 0.05],
+      [0.35, 0.34],
+    ])
+      xyz.push(r * Math.sin(a), y, r * Math.cos(a));
+    if (!i) continue;
+    for (let j = 0; j < 4; j++) {
+      const p = 5 * i + j;
+      index.push(p - 5, p, p - 4, p - 4, p, p + 1);
+    }
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute(xyz, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  return geo;
+})();
+
+export type ChairStyle = 'tub' | 'club' | 'wing' | 'stool';
+/** A seat whose cushion top is 0.41 above the floor (`sitting.ts`), its back away from the table. */
+export function chair(
+  m: HouseKit,
+  style: ChairStyle,
+  colour: string,
+  x: number,
+  z: number,
+  a: number,
+) {
+  const at = (side: number, back: number): [number, number] => [
+    x + side * Math.cos(a) + back * Math.sin(a),
+    z - side * Math.sin(a) + back * Math.cos(a),
+  ];
+  if (style === 'stool') {
+    m.pot('#2b2536', x, 0.03, z, 0.27, 0.32, 0.06, 10);
+    m.pot('#a9b4bd', x, 0.17, z, 0.06, 0.08, 0.24, 6);
+    m.pot('#c9d2d6', x, 0.3, z, 0.4, 0.38, 0.05, 12);
+    m.pot(colour, x, 0.367, z, 0.36, 0.41, 0.09, 12);
+    return;
+  }
+  if (style === 'tub') {
+    m.pot('#3a2020', x, 0.05, z, 0.36, 0.3, 0.1, 10);
+    m.add(shell.clone().rotateY(a), colour, [x, 0, z]);
+    m.pot(colour, x, 0.33, z, 0.33, 0.4, 0.17, 10);
+    return;
+  }
+  // A square club chair, or a taller wing chair for the library.
+  const wing = style === 'wing';
+  m.box('#3a2020', x, 0.05, z, 0.74, 0.1, 0.7, a);
+  m.box(colour, x, 0.23, z, 0.9, 0.26, 0.82, a);
+  const front = at(0, -0.06);
+  m.box(colour, front[0], 0.375, front[1], 0.6, 0.075, 0.66, a);
+  const back = at(0, 0.36);
+  m.box(colour, back[0], wing ? 0.55 : 0.44, back[1], 0.94, wing ? 0.72 : 0.5, 0.2, a);
+  for (const side of [-1, 1]) {
+    const arm = at(side * 0.4, -0.02);
+    m.box(colour, arm[0], 0.37, arm[1], 0.18, 0.3, 0.76, a);
+    if (!wing) continue;
+    const ear = at(side * 0.41, 0.2);
+    m.box(colour, ear[0], 0.66, ear[1], 0.13, 0.38, 0.26, a);
+  }
+}
+
 export function houseShell(m: HouseKit) {
   // The stair treads sit within half a riser of the smoothed foot trajectory.
   m.box('#5f312b', 0, loftRise / 2, (-12 + loftEdge) / 2, 36, loftRise, 12 + loftEdge);
@@ -132,19 +205,22 @@ export function houseShell(m: HouseKit) {
   }
   const dj = stops.frat.find((s) => s.id === 'dj')!;
   m.place([dj.x, 0, dj.z], () => danceDeck(m));
-  // Behind the floor lettering at Fit and at portrait tilt.
-  const fenceZ = 11.72;
-  for (const side of [-1, 1]) {
-    const x = side < 0 ? backyard.left : backyard.right;
-    for (const z of [5.2, fenceZ]) {
-      m.box(ink, x, 1.47, z, 0.118, 2.94, 0.118);
+  // Lights along both fences, so they never hang across the fire or its name.
+  const ends = [5.2, 11.72];
+  for (const x of [backyard.left, backyard.right]) {
+    for (const z of ends) m.box(ink, x, 1.47, z, 0.118, 2.94, 0.118);
+    const pitch = (ends[1] - ends[0]) / 6;
+    const y = (i: number) => 2.9 - 0.5 * Math.sin((i * Math.PI) / 6);
+    for (let j = 0; j < 6; j++) {
+      const z = ends[0] + pitch * j;
+      m.branch(ink, [x, y(j), z], [x, y(j + 1), z + pitch], 0.02, 0.02);
+      m.add(
+        lathe(0.085, 0.14, 0.27, 5),
+        warm,
+        [x, (y(j) + y(j + 1)) / 2 - 0.14, z + pitch / 2],
+        flame,
+      );
     }
-  }
-  for (let j = 0; j < 7; j++) {
-    const x = backyard.left + 0.855 * (j + 0.5);
-    const y = (i: number) => 2.9 - 0.63 * Math.sin((i * Math.PI) / 7);
-    m.branch(ink, [x - 0.427, y(j), fenceZ], [x + 0.427, y(j + 1), fenceZ], 0.023, 0.023);
-    m.pot(j % 2 ? warm : flame, x, (y(j) + y(j + 1)) / 2 - 0.13, fenceZ, 0.085, 0.14, 0.27, 5);
   }
 }
 
@@ -278,8 +354,45 @@ export function vinyl(m: HouseKit) {
   }
 }
 
+/** Split logs with a folded blanket, drawn round the backyard fire. */
+export function logSeats(m: HouseKit) {
+  const pit = stops.frat.find((s) => s.id === 'firepit')!;
+  for (const [i, { x, z }] of fireSeats.frat.entries()) {
+    const a = Math.atan2(x - pit.x, z - pit.z);
+    const u = Math.cos(a),
+      v = -Math.sin(a);
+    m.branch(
+      '#6d4630',
+      [x - 0.74 * u, 0.13, z - 0.74 * v],
+      [x + 0.74 * u, 0.13, z + 0.74 * v],
+      0.21,
+      0.21,
+    );
+    for (const s of [-1, 1])
+      m.branch(
+        '#dba66c',
+        [x + s * 0.74 * u, 0.13, z + s * 0.74 * v],
+        [x + s * 0.76 * u, 0.13, z + s * 0.76 * v],
+        0.17,
+        0.17,
+      );
+    m.box(['#a83c3f', '#2c6d74', '#c98a35', '#5a4a86'][i], x, 0.29, z, 0.7, 0.07, 0.46, a);
+  }
+}
+
 export function fire(m: HouseKit) {
   m.pot('#2c2633', 0, 0.21, 0, 1.21, 1.24, 0.42, 12);
+  // A bed of coals that lights the logs from below.
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4,
+      r = 0.27 * Math.sqrt(i);
+    m.add(
+      lathe(0.09, 0.17, 0.13, 5),
+      '#ff9a35',
+      [r * Math.sin(a), 0.47, r * Math.cos(a)],
+      i % 2 ? '#8d2417' : '#ff5a22',
+    );
+  }
   for (let i = 0; i < 12; i++) {
     const a = (Math.PI * i) / 6;
     m.box(
@@ -345,18 +458,7 @@ export function danceLights(m: HouseKit, dj: Vec, firepit: Vec) {
       }
   });
   m.place(firepit, () => {
-    for (let i = 0; i < 6; i++) {
-      const x = 0.38 * Math.sin(i * 1.8),
-        z = 0.34 * Math.cos(i * 1.8),
-        h = 0.65 + Math.sin(i) * 0.25;
-      m.part(
-        [x, 0.54, z],
-        () => m.pot(i % 2 ? warm : '#ff7434', x, 0.54 + h / 2, z, 0.013, 0.33, h, 5),
-        (matrix, t, active) =>
-          matrix
-            .makeScale(1, 0.94 + Math.sin(5 * t + 2 * i) * 0.29 + (active ? 0.46 : 0), 1)
-            .setPosition(Math.sin(i + t * 4) * 0.063, 0, 0),
-      );
-    }
+    flames(m, [0, 0.46, 0], 0.68, 1.2);
+    wisps(m, [0, 0.9, 0], false);
   });
 }

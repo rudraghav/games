@@ -1,4 +1,10 @@
-import { BufferAttribute, DynamicDrawUsage, Matrix4, type BufferGeometry } from 'three';
+import {
+  BufferAttribute,
+  BufferGeometry,
+  DynamicDrawUsage,
+  Float32BufferAttribute,
+  Matrix4,
+} from 'three';
 import { Masonry } from './venue-architecture';
 
 type Point = [number, number, number];
@@ -35,8 +41,8 @@ export class KineticSet extends Masonry {
 
   private readonly parts: Part[] = [];
 
-  override add(geometry: BufferGeometry, paint: string, at: Point) {
-    super.add(geometry, paint, this.world(at));
+  override add(geometry: BufferGeometry, paint: string, at: Point, tip?: string) {
+    super.add(geometry, paint, this.world(at), tip);
     this.triangles += geometry.index!.count / 3;
     this.offset += geometry.getAttribute('position').count * 3;
   }
@@ -102,6 +108,68 @@ function bind(position: BufferAttribute, parts: Part[]): VenueUpdate {
 }
 
 const turn = Math.PI * 2;
+
+/** One tongue of fire: a teardrop that curls as it rises. Its foot is at the origin. */
+function tongue(radius: number, height: number, curl: number) {
+  const sides = 6;
+  const xyz: number[] = [];
+  const index: number[] = [];
+  const rings = [
+    [0, 0.5],
+    [0.17, 1],
+    [0.4, 0.86],
+    [0.66, 0.46],
+    [0.87, 0.17],
+    [1, 0.01],
+  ];
+  for (const [j, [up, wide]] of rings.entries())
+    for (let i = 0; i < sides; i++) {
+      const a = (turn * i) / sides + up * 1.3;
+      const bend = radius * 0.75 * up * up;
+      xyz.push(
+        radius * wide * Math.sin(a) + bend * Math.sin(curl),
+        up * height,
+        radius * wide * Math.cos(a) + bend * Math.cos(curl),
+      );
+      if (!j) continue;
+      const at = j * sides + i;
+      const next = j * sides + ((i + 1) % sides);
+      index.push(at - sides, next - sides, at, at, next - sides, next);
+    }
+  const shape = new BufferGeometry();
+  shape.setAttribute('position', new Float32BufferAttribute(xyz, 3));
+  shape.setIndex(index);
+  shape.computeVertexNormals();
+  return shape;
+}
+
+/** A fire that leans and licks: long orange tongues round a short bright heart. */
+export function flames(m: KineticSet, [x, y, z]: Point, radius: number, height: number) {
+  for (let i = 0; i < 7; i++) {
+    const heart = i > 3;
+    const a = (turn * i) / (heart ? 3 : 4) + (heart ? 0.7 : 0);
+    const out = radius * (heart ? 0.2 : 0.42);
+    const foot: Point = [x + out * Math.sin(a), y, z + out * Math.cos(a)];
+    const tall = height * (heart ? 0.62 : 0.84 + 0.16 * Math.cos(i * 2.2));
+    m.part(
+      foot,
+      () =>
+        m.add(
+          tongue(radius * (heart ? 0.3 : 0.4), tall, a + 2),
+          heart ? '#fff3b8' : '#ffc24a',
+          foot,
+          heart ? '#ffb02e' : '#f2501d',
+        ),
+      (matrix, t, active) => {
+        const lick = 0.16 * Math.sin(t * 7.3 + i * 1.9) + 0.1 * Math.sin(t * 11.9 + i * 4.1);
+        matrix.makeScale(1 + lick * 0.3, 1 + lick + (active ? 0.32 : 0), 1 - lick * 0.3);
+        // The foot stays on the coals while the tip sways.
+        matrix.elements[4] = 0.17 * Math.sin(t * 3.1 + i * 1.3);
+        matrix.elements[6] = 0.12 * Math.sin(t * 2.6 + i * 2.3);
+      },
+    );
+  }
+}
 
 // Each ember shrinks into the air before its next pass. The kettle's
 // plumes expand at the mouth and drift more slowly across the awning.

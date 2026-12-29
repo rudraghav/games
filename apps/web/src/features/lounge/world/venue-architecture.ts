@@ -288,16 +288,123 @@ function club(c: Brush, tables: TableSpot[]) {
       c.fillRect(x, -12 + i * 0.5, 3.85, 0.022);
     }
   }
-  c.fillStyle = '#18433fdd';
-  c.fillRect(-8.98, backyard.gate, 6, 9.2);
+  const clip = (x: number, z: number, w: number, d: number, draw: () => void) => {
+    c.save();
+    c.beginPath();
+    c.moveTo(x, z);
+    c.lineTo(x + w, z);
+    c.lineTo(x + w, z + d);
+    c.lineTo(x, z + d);
+    c.closePath();
+    c.clip();
+    draw();
+    c.restore();
+  };
+  const south = 12 - backyard.gate;
+  // Library: herringbone oak between the two games upstairs.
+  clip(-2.95, -12, 5.9, 12 + loftEdge, () => {
+    for (let i = -14; i < 15; i++)
+      for (let j = 0; j < 16; j++)
+        for (const s of [0, 1]) {
+          c.save();
+          c.translate(i * 0.42 + s * 0.21, -12.4 + j * 0.42 + s * 0.21);
+          c.rotate(s ? -Math.PI / 4 : Math.PI / 4);
+          c.fillStyle = ['#8a5434', '#7a4730', '#96603c'][(i + 2 * j + s + 30) % 3];
+          c.fillRect(-0.28, -0.07, 0.57, 0.13);
+          c.restore();
+        }
+  });
+  // Darts: a rubber mat with the throwing line, set back from the board.
+  c.fillStyle = '#1b2230e0';
+  c.fillRect(4.45, -9.4, 1.9, 3.2);
+  c.fillStyle = '#f1d9a4';
+  c.fillRect(4.62, -7.55, 1.56, 0.07);
+  // Drinks bar: glazed tiles behind the wooden hall.
+  clip(-18, loftEdge, 8.74, 5, () => {
+    for (let i = 0; i < 15; i++)
+      for (let j = 0; j < 9; j++) {
+        c.fillStyle = (i + j) % 2 ? '#c9b78f' : '#1f4d4b';
+        c.fillRect(-18 + i * 0.62, loftEdge + j * 0.62, 0.6, 0.6);
+        c.fillStyle = '#ffffff1c';
+        c.fillRect(-18 + i * 0.62, loftEdge + j * 0.62, 0.6, 0.05);
+      }
+    c.fillStyle = '#2a141c66';
+    c.fillRect(-18, loftEdge, 8.74, 5);
+  });
+  // Den: a dark tartan. Billiards: green cloth. Card room: a damask of small diamonds.
+  clip(-18, backyard.gate, 9.02, south, () => {
+    c.fillStyle = '#17303d';
+    c.fillRect(-18, backyard.gate, 9.02, south);
+    for (const [ink, step, wide] of [
+      ['#2f6a5a66', 1.8, 0.62],
+      ['#b9494a55', 1.8, 0.09],
+      ['#e4c07a44', 1.8, 0.04],
+    ] as const)
+      for (let k = 0; k < 6; k++) {
+        const shift = wide < 0.5 ? 1.02 : 0;
+        c.fillStyle = ink;
+        c.fillRect(-18 + k * step + shift, backyard.gate, wide, south);
+        c.fillRect(-18, backyard.gate + k * step + shift, 9.02, wide);
+      }
+  });
+  c.fillStyle = '#1b4a41';
+  c.fillRect(-8.98, backyard.gate, 6, south);
+  clip(-2.97, backyard.gate, 5.94, south, () => {
+    c.fillStyle = '#43202f';
+    c.fillRect(-2.97, backyard.gate, 5.94, south);
+    for (let i = 0; i < 11; i++)
+      for (let j = 0; j < 17; j++) {
+        c.save();
+        c.translate(-2.97 + i * 0.6, backyard.gate + j * 0.6);
+        c.rotate(Math.PI / 4);
+        c.fillStyle = (i + j) % 2 ? '#c9845a55' : '#7a3a48aa';
+        c.fillRect(-0.11, -0.11, 0.22, 0.22);
+        c.restore();
+      }
+  });
+  // Arcade: a black carpet covered in bright shapes.
+  clip(backyard.right, backyard.gate, 18 - backyard.right, south, () => {
+    c.fillStyle = '#151029';
+    c.fillRect(backyard.right, backyard.gate, 18 - backyard.right, south);
+    for (let i = 0; i < 90; i++) {
+      const ink = ['#ff5f9a', '#4fe0ee', '#ffd45a', '#9a7bff'][i % 4] + 'a8';
+      c.save();
+      c.translate(backyard.right + r() * 9.1, backyard.gate + r() * south);
+      c.rotate(r() * tau);
+      c.strokeStyle = ink;
+      c.fillStyle = ink;
+      c.lineWidth = 0.07;
+      c.beginPath();
+      if (i % 3 === 0) c.arc(0, 0, 0.2, 0, 4.2);
+      else if (i % 3 === 1)
+        for (let k = 0; k < 5; k++) c.lineTo(k * 0.15 - 0.3, k % 2 ? 0.11 : -0.11);
+      else c.fillRect(-0.06, -0.06, 0.12, 0.12);
+      c.stroke();
+      c.restore();
+    }
+  });
   c.fillStyle = '#23203b';
   c.fillRect(9.25, loftEdge, 8.75, -loftEdge);
+  // Taped-down cables from the booth to the big speaker.
+  c.strokeStyle = '#090a14';
+  c.lineWidth = 0.09;
+  for (const k of [0, 0.17]) {
+    c.beginPath();
+    c.moveTo(13.7, -4.9 + k);
+    c.lineTo(14.5 + k, -4.9 + k);
+    c.lineTo(14.7 + k, -3.6);
+    c.lineTo(15.3, -3.4 + k);
+    c.stroke();
+  }
   // Soft turf, a broken flagstone path and a ring of worn pavers around the fire.
   const { left, right, gate } = backyard;
-  c.fillStyle = '#21443a';
+  c.fillStyle = '#28543f';
   c.fillRect(left, gate, right - left, 12 - gate);
-  for (let i = 0; i < 650; i++) {
-    c.fillStyle = ['#41614f', '#355945', '#1d362f', '#507051'][i % 4];
+  // Mown stripes, then tufts.
+  c.fillStyle = '#32654a';
+  for (let i = 0; i < 4; i++) c.fillRect(left + 0.75 + i * 1.5, gate, 0.75, 12 - gate);
+  for (let i = 0; i < 900; i++) {
+    c.fillStyle = ['#4f7d57', '#3d6c4c', '#1f4334', '#6b9560'][i % 4];
     c.fillRect(
       left + r() * (right - left - 0.12),
       gate + r() * (12 - gate),
@@ -313,9 +420,16 @@ function club(c: Brush, tables: TableSpot[]) {
     c.fillRect(-0.281, -2.39, 0.56, 0.68);
   }
   c.restore();
+  // Worn stepping stones from the back door to the fire.
   for (let j = 0; j < 4; j++) {
-    c.fillStyle = j % 2 ? '#68504a' : '#756050';
-    c.fillRect(4.8 + j * 0.116, gate + j * 0.57, 1.25, 0.489);
+    c.save();
+    c.translate(5.44 + 0.13 * j, gate + 0.35 + j * 0.62);
+    c.rotate(0.12 * Math.sin(j * 3));
+    c.fillStyle = '#1a352a88';
+    c.fillRect(-0.62, -0.18, 1.28, 0.52);
+    c.fillStyle = j % 2 ? '#8b7a68' : '#9a8972';
+    c.fillRect(-0.62, -0.25, 1.24, 0.5);
+    c.restore();
   }
   for (const { x, z } of tables) {
     c.save();

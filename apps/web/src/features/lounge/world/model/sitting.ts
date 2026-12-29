@@ -116,8 +116,8 @@ export function discPlacement(
   const up = { x: -Math.sin(yaw) * Math.sin(lean), y: Math.cos(lean), z: -Math.cos(yaw) * Math.sin(lean) };
   // The salon's painted cushion front covers a little more of the picture than a plain seat does.
   const lower = pose.stand ? STAND : pose.lip === null ? -0.03 : -0.12;
-  // Centre the leaning picture over the feet, half way between standing behind them and in front.
-  const back = (radius * Math.sin(lean)) / 2;
+  // Centre the leaning picture over the feet, so a wall just behind someone never cuts it.
+  const back = radius * Math.sin(lean);
   return {
     x: at.x + up.x * radius + Math.sin(yaw) * back,
     y: at.y + lower + up.y * radius,

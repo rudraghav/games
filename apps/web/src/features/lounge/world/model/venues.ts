@@ -171,6 +171,16 @@ const seats: Record<Venue, [number, number][]> = {
     [-12.35, 6.45],
   ],
 };
+/** Somewhere to sit by each venue's fire. They are nobody's table: no game starts from them. */
+export const fireSeats: Record<Venue, Point[]> = {
+  dunes: [],
+  frat: [
+    { x: 3.72, z: 7.3 },
+    { x: 8.22, z: 7.3 },
+    { x: 4.5, z: 9.62 },
+    { x: 7.44, z: 9.62 },
+  ],
+};
 export function venueLayout(id: Venue, name: string): Zone {
   const spots = salon.spots.map((spot, i) => {
     const [x, z] = seats[id][i];
@@ -190,6 +200,15 @@ export function venueLayout(id: Venue, name: string): Zone {
         x: a.x + spots[idx].x - salon.spots[idx].x,
         z: a.z + spots[idx].z - salon.spots[idx].z,
       };
+    });
+  const hearth = stops[id].find((s) => s.id === 'firepit' || s.id === 'camp')!;
+  for (const [i, p] of fireSeats[id].entries())
+    anchors.push({
+      ...p,
+      id: `hearth:${i}`,
+      kind: 'hearth',
+      facing: Math.atan2(hearth.z - p.z, hearth.x - p.x),
+      spot: null,
     });
   const props = salon.props.filter((p) => p.kind === 'lamp');
   for (const [i, s] of spots.entries()) {
@@ -240,6 +259,8 @@ export const nearStop = (point: Point, s: Stop) =>
 // Paint on the camera-facing apron to keep the sign visible below the roof
 // or table. The camp sits against the south wall, so its sign faces the fire.
 export const signHalfWidth = (s: Stop) => (s.id === 'dj' || s.id === 'dancefloor' ? 1.76 : 2.35);
+/** The two cup games push their names outward, clear of the trophy's ring. */
+export const signX = (s: Stop) => s.x + (s.id === 'pong' ? -0.85 : s.id === 'flip' ? 0.85 : 0);
 export function signZ(s: Stop) {
   switch (s.id) {
     case 'camp':
@@ -249,6 +270,13 @@ export function signZ(s: Stop) {
     case 'dj':
     case 'dancefloor':
       return 0.52;
+    // In front of the place people stop, so nobody at the station covers its name.
+    case 'pong':
+    case 'flip':
+    case 'darts':
+    case 'bar':
+    case 'loft':
+      return s.approach.z + 0.8;
     default:
       return s.z + s.depth / 2 + 0.6;
   }
@@ -261,6 +289,6 @@ export function atStop(zone: Venue, p: Point) {
   return stops[zone].find(
     (s) =>
       (Math.abs(p.x - s.x) <= s.width / 2 + 0.1 && Math.abs(p.z - s.z) <= s.depth / 2 + 0.2) ||
-      (Math.abs(p.x - s.x) <= signHalfWidth(s) && Math.abs(p.z - signZ(s)) <= 0.4),
+      (Math.abs(p.x - signX(s)) <= signHalfWidth(s) && Math.abs(p.z - signZ(s)) <= 0.4),
   );
 }

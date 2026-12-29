@@ -5,6 +5,7 @@ import { bubbleWords } from './bubbles';
 import { besideLandmark, centre, layoutFor, nearLandmark, places } from './destinations';
 import { salon } from './layout';
 import { buildGrid, findPath, isFree } from './navigation';
+import { stops } from './venues';
 
 describe('lounge destinations', () => {
   it('keeps existing links and rejects unregistered and repeated ids', () => {
@@ -27,7 +28,15 @@ describe('lounge destinations', () => {
       expect(isFree(zone, centre)).toBe(false);
       expect(isFree(zone, zone.spawn)).toBe(true);
       expect(nearLandmark(zone.spawn)).toBe(true);
-      expect(zone.anchors.some((anchor) => anchor.kind === 'hearth')).toBe(false);
+      // The salon's fireplace cushions stay in the salon. The house has seats round its own fire.
+      const fire = id === 'frat' ? stops.frat.find((s) => s.id === 'firepit')! : null;
+      const warm = zone.anchors.filter((anchor) => anchor.kind === 'hearth');
+      expect(warm).toHaveLength(fire ? 4 : 0);
+      for (const seat of warm) {
+        expect(Math.hypot(seat.x - fire!.x, seat.z - fire!.z)).toBeLessThan(3);
+        expect(isFree(zone, seat)).toBe(true);
+        expect(findPath(grid, zone.spawn, seat).length).toBeGreaterThan(0);
+      }
       for (const target of [
         ...zone.spots.flatMap((spot) => spot.seats),
         { x: 16, z: 0.5 },
