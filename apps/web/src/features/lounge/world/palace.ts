@@ -4,6 +4,8 @@ import type { TableSpot } from './model/layout';
 
 const turn = Math.PI * 2;
 const silk = ['#155862', '#652747', '#732236'];
+/** 0 is a round rug, 1 a star, 2 a six-sided kilim. Neighbours never match. */
+export const rugShape = (table: number) => [0, 1, 2, 0, 1, 2][table];
 
 // Seven profiles, from the pad resting on the rug to the button tuft.
 // Rounded corners and pulled seams pick up the same key light as the room.
@@ -125,15 +127,47 @@ export function palaceCarpet(c: Brush, tables: TableSpot[]) {
     shade.addColorStop(0, '#190f23');
     shade.addColorStop(0.56, silk[i % 3]);
     shade.addColorStop(1, '#29182a');
-    c.fillStyle = shade;
-    c.beginPath();
-    c.arc(x, z, 2.45, 0, turn);
-    c.fill();
     c.save();
     c.translate(x, z);
-    for (let j = 0; j < 60; j++) {
-      c.rotate(turn / 60);
-      diamond(c, 0, 2.127, 0.1, 0.13, j % 2 ? '#bc734f' : '#e8b76a');
+    const outline = (r: number) => {
+      const shape = rugShape(i);
+      c.beginPath();
+      if (!shape) c.arc(0, 0, r, 0, turn);
+      else {
+        // An eight-pointed star, or a six-sided kilim.
+        const points = shape === 1 ? 16 : 6;
+        for (let j = 0; j < points; j++) {
+          const reach = shape === 1 && j % 2 ? r * 0.87 : r * (shape === 1 ? 1.07 : 1.1);
+          const a = (j * turn) / points;
+          c.lineTo(reach * Math.sin(a), reach * Math.cos(a));
+        }
+        c.closePath();
+      }
+    };
+    c.fillStyle = '#1d101faa';
+    outline(2.56);
+    c.fill();
+    c.translate(-x, -z);
+    c.fillStyle = shade;
+    c.translate(x, z);
+    outline(2.45);
+    c.translate(-x, -z);
+    c.fill();
+    c.translate(x, z);
+    for (const [r, ink, width] of [
+      [2.32, '#e8b76a', 0.05],
+      [2.22, '#bc734f', 0.03],
+      [1.42, '#e8b76a88', 0.03],
+    ] as const) {
+      c.strokeStyle = ink;
+      c.lineWidth = width;
+      outline(r);
+      c.stroke();
+    }
+    const knots = rugShape(i) === 2 ? 36 : 48;
+    for (let j = 0; j < knots; j++) {
+      c.rotate(turn / knots);
+      diamond(c, 0, 1.98, 0.1, 0.13, j % 2 ? '#bc734f' : '#e8b76a');
     }
     c.restore();
     for (const p of table.seats) {

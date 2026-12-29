@@ -16,7 +16,7 @@ import { layoutFor } from './model/destinations';
 import { venueRatio } from './model/frame-governor';
 import { isFree } from './model/navigation';
 import { addArchitecture, Masonry } from './venue-architecture';
-import { stops } from './model/venues';
+import { campTents, stops } from './model/venues';
 import { cupPose, wind } from './venue-motion';
 import { buildVenue } from './venue-models';
 import VenuePlan from './VenuePlan';
@@ -84,10 +84,13 @@ it.each(['dunes', 'frat'] as const)(
     }
     for (const stop of stops[zone]) {
       expect(plan).toContain('Visit ' + stop.name);
-      // Aim at a tent roof. The gap between the two tents is covered by floor picking.
-      const x = stop.id === 'camp' ? stop.x + 1.63 : stop.x;
-      const ray = new Raycaster(new Vector3(x, 12, stop.z), new Vector3(0, -1, 0));
+      const ray = new Raycaster(new Vector3(stop.x, 12, stop.z), new Vector3(0, -1, 0));
       expect(scene.hit(ray)?.id).toBe(stop.id);
+      // The camp's fire and both of its tents are one place to visit.
+      for (const { x, z } of stop.id === 'camp' ? campTents : [])
+        expect(
+          scene.hit(new Raycaster(new Vector3(x + 0.3, 12, z), new Vector3(0, -1, 0)))?.id,
+        ).toBe('camp');
     }
     const poses = room.children.flatMap((mesh) => {
       if (!(mesh instanceof Mesh)) return [];

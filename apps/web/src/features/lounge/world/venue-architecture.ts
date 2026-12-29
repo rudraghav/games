@@ -3,7 +3,7 @@ import { Enamel } from './landmarks';
 import { salon, type TableSpot } from './model/layout';
 import { seeded } from './model/random';
 import { backyard, houseWalls, loftEdge, loftRise } from './model/house';
-import type { Venue } from './model/venues';
+import { campTents, type Venue } from './model/venues';
 
 const ivory = '#ffdf98';
 const copper = '#c87548';
@@ -61,7 +61,7 @@ export class Masonry extends Enamel {
 export function addArchitecture(m: Masonry, id: Venue) {
   const desert = id === 'dunes';
   const trim = desert ? copper : '#98553b';
-  const base = desert ? '#682e42' : '#492838';
+  const base = desert ? '#8a4a3c' : '#492838';
   for (const side of [-1, 1]) {
     const x = side * 11.3;
     const rise = desert ? 0 : loftRise;
@@ -227,52 +227,180 @@ function rosette(c: Brush, x: number, z: number, r: number) {
   c.restore();
 }
 
+/** The procession: from the door to the stage, the Afterglow sail, the camp and the chai cart. */
+const route: [number, number][][] = [
+  [
+    [0, 0.5],
+    [-1.2, 3.2],
+    [-3.2, 5.4],
+    [-4.2, 7.4],
+  ],
+  [
+    [2, 1.6],
+    [6, 3.2],
+    [11.7, 3.6],
+    [12, 7],
+    [12, 9.8],
+    [14.4, 10.6],
+  ],
+  [
+    [-12, 0.6],
+    [-13.4, 0.9],
+    [-14.6, 0.5],
+    [-14.85, -1],
+  ],
+];
+export const routeLamps = [
+  { x: -2.75, z: 3.3 },
+  { x: -0.4, z: 4.9 },
+  { x: -5, z: 5.2 },
+  { x: 5.6, z: 2.45 },
+  { x: 11, z: 2.75 },
+  { x: 12.75, z: 5 },
+  { x: 11.9, z: 11 },
+  { x: -10.4, z: -0.95 },
+  { x: -12.6, z: 2.05 },
+  { x: -17.1, z: -1.15 },
+  { x: 14.4, z: 1.9 },
+  { x: 14.4, z: -0.95 },
+];
+
 function courtyard(c: Brush) {
-  // Sandstone flagging, muted joints, chipped edges. The seed belongs to the
-  // masonry, not the server or an individual visit.
+  // Open sand. The wind leaves short broken ripples that lean on the same slow swell.
   const r = seeded(2241);
-  for (let row = 0; row < 24; row++) {
+  c.fillStyle = '#b27c55';
+  c.fillRect(-18, -12, 36, 24);
+  for (let i = 0; i < 34; i++)
+    glow(c, -18 + r() * 36, -12 + r() * 24, 1.8 + r() * 3.6, i % 2 ? '#e3b27c4d' : '#75434652');
+  const swell = (x: number, z: number) =>
+    0.42 * Math.sin(x * 0.3 + z * 0.62) +
+    0.13 * Math.sin(x * 1.3 - z) +
+    0.05 * Math.sin(x * 3.1 + z);
+  c.lineCap = 'round';
+  for (let i = 0; i < 1500; i++) {
+    const x = -18.4 + r() * 36.4,
+      z = -12 + r() * 24.4,
+      long = 0.5 + r() * 1.5;
+    // Bare patches between the ripples keep the sand from reading as wood grain.
+    if (Math.sin(x * 0.5 + z * 0.8) + Math.sin(x * 0.27 - z * 0.45) < -0.35) continue;
+    for (const [drop, ink, width] of [
+      [0.055, '#70423f3d', 0.085],
+      [0, '#ffdba53d', 0.045],
+    ] as const) {
+      c.strokeStyle = ink;
+      c.lineWidth = width;
+      c.beginPath();
+      for (let k = 0; k <= 5; k++) {
+        const at = x + (long * k) / 5;
+        c.lineTo(at, z + drop + swell(at, z));
+      }
+      c.stroke();
+    }
+  }
+  for (let i = 0; i < 1500; i++) {
+    c.fillStyle = i % 3 ? '#ffe2b03a' : '#5a313438';
+    c.fillRect(-18 + r() * 36, -12 + r() * 24, 0.03 + r() * 0.05, 0.03);
+  }
+  // Worn sandstone in front of the palace, half buried along its southern edge.
+  for (let row = 0; row < 9; row++)
     for (let j = 0; j < 25; j++) {
       const x = -18 + 1.5 * j - (row % 2) * 0.75,
         y = -12 + row;
-      c.fillStyle = r() < 0.5 ? '#e8b48118' : '#35153817';
-      c.fillRect(x, y, 1.5, 1);
-      c.fillStyle = '#41233b33';
-      c.fillRect(x, y, 1.5, 0.025);
-      c.fillRect(x, y, 0.024, 1);
-      c.fillStyle = '#ffe3aa29';
-      c.fillRect(x + 0.02, y + 0.033, 1.44, 0.018);
-      for (let k = 0; k < 3; k++)
-        c.fillRect(x + 0.06 + r() * 1.22, y + r() * 0.95, 0.02 + r() * 0.105, 0.016 + r() * 0.027);
+      const buried = 1 - Math.max(0, (row - 5 + r() * 1.6) / 3.4);
+      if (buried <= 0.12) continue;
+      const shade = Math.round(230 * Math.min(1, buried))
+        .toString(16)
+        .padStart(2, '0');
+      c.fillStyle = ['#935845', '#86503f', '#9f654c'][Math.floor(r() * 3)] + shade;
+      c.fillRect(x + 0.03, y + 0.03, 1.44, 0.94);
+      c.fillStyle = '#ffd9a030';
+      c.fillRect(x + 0.03, y + 0.03, 1.44, 0.03);
+    }
+  // Trodden paths: a soft pale track, with footprints that keep to alternate sides.
+  for (const path of route) {
+    let step = 0;
+    for (let i = 1; i < path.length; i++) {
+      const p = [path[i - 2] ?? path[i - 1], path[i - 1], path[i], path[i + 1] ?? path[i]];
+      const at = (t: number) =>
+        [0, 1].map(
+          (k) =>
+            0.5 *
+            (2 * p[1][k] +
+              (p[2][k] - p[0][k]) * t +
+              (2 * p[0][k] - 5 * p[1][k] + 4 * p[2][k] - p[3][k]) * t * t +
+              (3 * p[1][k] - p[0][k] - 3 * p[2][k] + p[3][k]) * t ** 3),
+        );
+      const parts = Math.ceil(Math.hypot(p[2][0] - p[1][0], p[2][1] - p[1][1]) / 0.36);
+      for (let k = 0; k < parts; k++, step++) {
+        const [x, z] = at(k / parts),
+          [nx, nz] = at((k + 1) / parts);
+        glow(c, x, z, 1.15, '#ffd9a138');
+        c.save();
+        c.translate(x, z);
+        c.rotate(Math.atan2(nz - z, nx - x));
+        c.translate(0, (step % 2 ? 0.17 : -0.17) + (r() - 0.5) * 0.2);
+        c.scale(1, 0.5);
+        c.fillStyle = '#6b3d395c';
+        c.beginPath();
+        c.arc(0, 0, 0.12, 0, tau);
+        c.fill();
+        c.restore();
+      }
     }
   }
-  // Wide woven path between the canopy, central mirrors and eastern doorway.
-  c.fillStyle = '#50273fbf';
-  c.fillRect(-18, -0.57, 36, 2.14);
+  // The woven cloth from the eastern arch, past the fountain, to the Afterglow sail.
+  c.fillStyle = '#2a162a66';
+  c.fillRect(-11.9, -0.52, 29.9, 2.18);
+  c.fillStyle = '#5a2440';
+  c.fillRect(-11.9, -0.57, 29.9, 2.14);
   for (const s of [-1, 1]) {
-    c.fillStyle = '#e8ae63b0';
-    c.fillRect(-18, 0.46 + s * 0.91, 36, 0.08);
-    c.fillStyle = '#d37b56b0';
-    c.fillRect(-18, 0.46 + s * 0.8, 36, 0.025);
+    c.fillStyle = '#e8ae63';
+    c.fillRect(-11.9, 0.46 + s * 0.91, 29.9, 0.08);
+    c.fillStyle = '#2f8c84';
+    c.fillRect(-11.9, 0.47 + s * 0.76, 29.9, 0.07);
+    for (let i = 0; i < 99; i++) {
+      c.fillStyle = i % 2 ? '#ffb54a' : '#ef6a34';
+      c.beginPath();
+      c.arc(-11.75 + i * 0.3, 0.5 + s * 0.64, 0.07, 0, tau);
+      c.fill();
+    }
   }
-  for (let i = -15; i <= 15; i++) {
+  for (let i = -10; i <= 15; i++) {
     c.save();
     c.translate(i * 1.13, 0.5);
     c.rotate(Math.PI / 4);
-    c.strokeStyle = '#ecaa6a9c';
+    c.strokeStyle = '#ecaa6a';
     c.lineWidth = 0.045;
-    c.strokeRect(-0.4, -0.4, 0.8, 0.8);
-    c.fillStyle = i % 2 ? '#27736fe0' : '#c66e42aa';
-    c.fillRect(-0.22, -0.22, 0.44, 0.44);
+    c.strokeRect(-0.3, -0.3, 0.6, 0.6);
+    c.fillStyle = i % 2 ? '#2f8c84' : '#d9713f';
+    c.fillRect(-0.17, -0.17, 0.34, 0.34);
     c.restore();
   }
-  c.fillStyle = '#391f34e8';
+  // Its loose western end, and a second cloth up to the stage carpet.
+  for (let i = 0; i < 14; i++) {
+    c.fillStyle = i % 2 ? '#e8ae63' : '#5a2440';
+    c.fillRect(-12.18, -0.54 + i * 0.153, 0.3, 0.06);
+  }
+  c.fillStyle = '#5a2440';
+  c.fillRect(-0.95, -3.62, 1.9, 1.7);
+  c.fillStyle = '#e8ae63';
+  for (const s of [-1, 1]) c.fillRect(s * 0.84 - 0.03, -3.62, 0.06, 1.7);
+  for (let i = 0; i < 3; i++) {
+    c.save();
+    c.translate(0, -3.3 + i * 0.52);
+    c.rotate(Math.PI / 4);
+    c.fillStyle = i % 2 ? '#2f8c84' : '#d9713f';
+    c.fillRect(-0.15, -0.15, 0.3, 0.3);
+    c.restore();
+  }
+  for (const { x, z } of routeLamps) glow(c, x, z, 1.15, '#ffb85c9c');
+  // Drifted shade behind each tent, and the camp's own mat.
+  for (const { x, z } of campTents) glow(c, x + 0.25, z + 0.15, 1.75, '#1a0e1fdd');
+  c.fillStyle = '#391f34f2';
   c.beginPath();
   c.arc(0, 0.5, 2.77, 0, tau);
   c.fill();
   rosette(c, 0, 0.5, 2.67);
-  rosette(c, 7.9, 0.5, 1.07);
-  rosette(c, -7.9, 0.5, 1.07);
 }
 
 function club(c: Brush, tables: TableSpot[]) {
@@ -519,7 +647,8 @@ export function paintArchitecture(c: Brush, id: Venue, tables: TableSpot[]) {
   c.fillRect(-18, -12, 36, 24);
   c.lineWidth = 0.061;
   c.strokeStyle = '#f5bd7563';
-  for (const inset of [0.43, 0.57])
+  // The house has a skirting line. Sand has no border.
+  for (const inset of desert ? [] : [0.43, 0.57])
     c.strokeRect(-18 + inset, -12 + inset, 36 - inset * 2, 24 - inset * 2);
   if (desert) {
     // Tapered shafts of amber light from the two side galleries are

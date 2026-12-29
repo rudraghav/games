@@ -275,51 +275,6 @@ export function levels(m: KineticSet, palace: boolean) {
   }
 }
 
-export function performer(m: KineticSet, palace: boolean) {
-  const skin = '#e39b5b';
-  const suit = palace ? '#225162' : '#692d47';
-  const brass = '#ffc16f';
-  const iron = '#201831';
-  const frequency = turn * (palace ? 1.92 : 2.17);
-  m.oval(suit, [0, 1.74, -0.31], [0.4, 0.5, 0.31]);
-  m.part(
-    [0, 2.06, -0.31],
-    () => {
-      m.oval(skin, [0, 2.26, -0.306], [0.26, 0.32, 0.237]);
-      m.oval(iron, [0, 2.47, -0.36], [0.3, 0.205, 0.285]);
-      m.oval(iron, [0, 2.3, -0.091], [0.232, 0.063, 0.051]);
-      for (const side of [-1, 1]) {
-        m.oval(brass, [side * 0.27, 2.31, -0.32], [0.077, 0.17, 0.166]);
-        m.branch(brass, [side * 0.284, 2.36, -0.342], [side * 0.19, 2.624, -0.342], 0.038, 0.035);
-      }
-      m.branch(brass, [-0.19, 2.624, -0.342], [0.19, 2.624, -0.342], 0.04, 0.04);
-    },
-    (matrix, t) => {
-      const beat = t * frequency;
-      matrix
-        .makeRotationX(0.16 * Math.cos(beat))
-        .setPosition(0.05 * Math.sin(beat / 2), 0.075 * Math.sin(beat), 0);
-    },
-  );
-  for (const side of [-1, 1]) {
-    const elbow: Point = [side * 0.51, 1.96, -0.13];
-    m.branch(suit, [side * 0.27, 1.95, -0.22], elbow, 0.124, 0.093);
-    m.part(
-      elbow,
-      () => {
-        m.branch(skin, elbow, [side * 0.56, 1.81, 0.21], 0.088, 0.078);
-        m.oval(brass, [side * 0.56, 1.84, 0.15], [0.091, 0.09, 0.05], 0, 0.37, 6);
-        m.oval(skin, [side * 0.59, 1.794, 0.27], [0.109, 0.073, 0.112]);
-      },
-      (matrix, t, active) => {
-        const phrase = Math.sin((t * frequency) / 4 + (side * Math.PI) / 2);
-        if (side === 1) matrix.makeRotationX(-(active ? 1.73 : 0.95) * Math.max(0, phrase) ** 3);
-        else matrix.makeRotationY(0.42 * phrase);
-      },
-    );
-  }
-}
-
 // A slow practice bank along the left rail. The pale patch on a coloured
 // ball rotates by distance / radius. Keep the rack and cue stick stationary.
 export function bankShot(m: KineticSet) {

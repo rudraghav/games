@@ -42,7 +42,7 @@ export const stops: Record<Venue, Stop[]> = {
       9.8,
       3.9,
       0,
-      3.42,
+      4.15,
     ),
     station(
       'canopy',
@@ -60,11 +60,11 @@ export const stops: Record<Venue, Stop[]> = {
       'Desert camp',
       'Rest beside the fire and count the stars',
       -4.2,
-      9.75,
-      5.7,
-      3.65,
+      9.3,
+      2.3,
+      2.3,
       0,
-      -2.94,
+      -2.35,
     ),
     station(
       'chai',
@@ -75,7 +75,7 @@ export const stops: Record<Venue, Stop[]> = {
       4.3,
       2.3,
       0,
-      -2.35,
+      1.95,
     ),
   ],
   frat: [
@@ -157,8 +157,8 @@ const seats: Record<Venue, [number, number][]> = {
   dunes: [
     [12, -7],
     [9.1, 6],
-    [5.65, -3.77],
-    [0.6, 6.55],
+    [7.25, -3.6],
+    [2.95, 7],
     [-7.35, -5.6],
     [-12, 6.5],
   ],
@@ -171,9 +171,19 @@ const seats: Record<Venue, [number, number][]> = {
     [-12.35, 6.45],
   ],
 };
+/** The camp's two tents. Each opens toward the fire and the camera. */
+export const campTents = [
+  { x: -7.4, z: 8.95, yaw: 0.5 },
+  { x: -1, z: 8.95, yaw: -0.5 },
+];
 /** Somewhere to sit by each venue's fire. They are nobody's table: no game starts from them. */
 export const fireSeats: Record<Venue, Point[]> = {
-  dunes: [],
+  dunes: [
+    { x: -5.65, z: 7.7 },
+    { x: -2.75, z: 7.7 },
+    { x: -6.3, z: 11 },
+    { x: -2.1, z: 11 },
+  ],
   frat: [
     { x: 3.72, z: 7.3 },
     { x: 8.22, z: 7.3 },
@@ -231,6 +241,7 @@ export function venueLayout(id: Venue, name: string): Zone {
     ...salon.lamps.map((l) => ({ kind: 'circle' as const, ...l, r: 0.35 })),
     ...spots.map((s) => ({ kind: 'circle' as const, x: s.x, z: s.z, r: 1.15 })),
     { kind: 'circle', x: 0, z: 0.5, r: 1.35 },
+    ...(id === 'dunes' ? campTents : []).map((t) => ({ kind: 'circle' as const, ...t, r: 1.56 })),
     ...stops[id].map((s) => ({
       kind: 'rect' as const,
       rect: {
@@ -257,14 +268,17 @@ export function venueLayout(id: Venue, name: string): Zone {
 export const nearStop = (point: Point, s: Stop) =>
   Math.hypot(point.x - s.approach.x, point.z - s.approach.z) < 2.1;
 // Paint on the camera-facing apron to keep the sign visible below the roof
-// or table. The camp sits against the south wall, so its sign faces the fire.
+// or table.
 export const signHalfWidth = (s: Stop) => (s.id === 'dj' || s.id === 'dancefloor' ? 1.76 : 2.35);
 /** The two cup games push their names outward, clear of the trophy's ring. */
 export const signX = (s: Stop) => s.x + (s.id === 'pong' ? -0.85 : s.id === 'flip' ? 0.85 : 0);
 export function signZ(s: Stop) {
   switch (s.id) {
     case 'camp':
-      return s.z - 3.24;
+      return s.z + 2.05;
+    case 'chai':
+    case 'canopy':
+      return s.approach.z + 0.78;
     case 'firepit':
       return s.z + 3.18;
     case 'dj':

@@ -74,15 +74,31 @@ export function paintHorizon(canvas: HTMLCanvasElement, id: Destination) {
       }
     }
     for (let a = 44; a < w; a += 152) {
-      const y = 111 + r() * 45;
-      disc(c, a, y, 25, '#301e3a');
-      c.fillStyle = '#301e3a';
-      c.fillRect(a - 1, y - 35, 2, 20);
-      c.fillRect(a - 25, y, 50, 125);
-      for (let k = -16; k < 18; k += 16) {
-        disc(c, a + k, y + 6, 4, light);
-        c.fillStyle = light;
-        c.fillRect(a + k - 4, y + 6, 8, 13);
+      const y = 128 + r() * 34;
+      halo(c, a, y + 24, 62, '#ff9d4a66');
+      // A far-off tent with its lamp lit, then a camel train on the ridge.
+      c.fillStyle = '#241530';
+      c.beginPath();
+      c.moveTo(a - 40, y + 40);
+      c.lineTo(a - 3, y - 18);
+      c.lineTo(a + 3, y - 18);
+      c.lineTo(a + 40, y + 40);
+      c.closePath();
+      c.fill();
+      c.fillStyle = light;
+      c.beginPath();
+      c.moveTo(a - 11, y + 40);
+      c.lineTo(a, y + 4);
+      c.lineTo(a + 11, y + 40);
+      c.closePath();
+      c.fill();
+      line(c, '#241530', 2, a, y - 32, a, y);
+      for (let k = 0; k < 3; k++) {
+        const x = a + 66 + k * 24;
+        disc(c, x, y + 28, 8, '#241530', 0.6);
+        disc(c, x + 1, y + 23, 4, '#241530');
+        line(c, '#241530', 3, x + 7, y + 27, x + 12, y + 16, x + 16, y + 17);
+        for (const leg of [-5, 5]) line(c, '#241530', 2, x + leg, y + 30, x + leg, y + 42);
       }
     }
   } else if (id === 'frat') {
@@ -868,6 +884,9 @@ function doorFor(id: Destination) {
 
 /** The outer faces and tops of the walls. They are drawn over a brown, so paint lighter. */
 const caps: Partial<Record<Destination, readonly [string, string]>> = {
+  dunes: ['#b86f52', '#cf8a60'],
+  frat: ['#8a4d34', '#a3623f'],
+  terrace: ['#7c4636', '#96583f'],
   garden: ['#4fa8c8', '#66c0d8'],
   reef: ['#3cc4ff', '#5fdcff'],
   stars: ['#6f86ff', '#8a9cff'],
