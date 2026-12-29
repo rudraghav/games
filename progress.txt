@@ -8,7 +8,7 @@ Start from cc09b18. The owner rejected a cartoon version of Last Local built ear
 - The first version of the 3D pushes was too empty (7 enemies nearby against 26 before). Retuned by measurement; figures are in docs/LAST_LOCAL.md.
 - Checks on this tree: 2,414 frontend tests; lint; types; import boundaries; 17 new rules each removed in turn, and a test failed every time; all-map sweep, replay, weapon, difficulty, speed and two-player scripts passed. Both maps were played by script in Chrome at desktop, phone portrait and phone landscape sizes, with Light graphics and the pause map, without page errors.
 - A clean copy of commit 42d1c8f built with its type check, and passed 16 of 16 Last Local browser tests (desktop and phone sizes), 2 of 2 shared-run tests and the page-size limits.
-- Cleanup: stopped the preview on port 3291 and removed the clean copy, its build and the test output. Kept about 30 MB in the session scratch folder (comparison pictures, the clip, the playable page and the small scripts that make them) until the owner confirms the direction.
+- Cleanup: stopped the preview on port 3291 and removed the clean copy, its build and the test output. Kept about 60 MB in the session scratch folder (comparison pictures, the clip, the playable page and the small scripts that make them) until the owner confirms the direction.
 - Not checked: a person playing it, a physical phone, Safari, Firefox and Edge. The 32 other maps have not been changed.
 - The cartoon version is kept on the local branch claude/last-local-cartoon-draft (d2a36a1). Nothing is pushed, merged or released.
 
