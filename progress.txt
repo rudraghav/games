@@ -10,6 +10,8 @@ Checks: verify.py frontend and tooling passed (2,200 tests, build, budgets). des
 
 Next: real profile photos and live camera need the owner's decision and server work. Persian salon hearth seating waits for layout.ts.
 
+Cleanup complete. Stopped the four throwaway local servers and confirmed their ports closed and no test browser left. Removed this task's test scripts, logs, shots, Next build, comparison copy and the backend/.venv link, about 566 MB. Kept the evidence folder, three picture sheets in .vercel/claude-lounge-report, and this worktree with its dependencies until Codex has integrated the branch.
+
 ## 29 December 2026 · V29.1 production refresh and Games handover
 
 Goal from ef4b2aa. Publish all current Games application work, check the public domain, then make the product, lounge, shooter, UI, UX, technical decisions, tools, sources and unfinished tests easy to hand to a new collaborator. Preserve concurrent checkouts. Acceptance requires a matching deployment, separate live and local results, a navigable documentation index and no application changes in the documentation follow-up.
