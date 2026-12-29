@@ -8,7 +8,9 @@ Check the V29 actor, material and warning tests alongside map sweeps.
 
 V28. For repeatable combat captures, use `?three&verify&id=wedding&gun=15&tick=56`
 or `?three&verify&id=tokyo&gun=44` with the render check below. This runs the
-actual arena at wave 14 with a fixed seed and extra player health. Readback
+actual arena in round 15 with a fixed seed and extra player health. The
+[probe](../../../../../scripts/last-local/render-scene.ts) sets wave 14 before
+starting the next wave. Readback
 verifies changing frames. Drop `verify` for 180 timed samples with no readback.
 
 V27. Keep directional light, contact shadows and muzzle reflections aligned using

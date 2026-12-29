@@ -85,8 +85,10 @@ guests follow the revision sent with the next floor update. Each read
 rechecks membership.
 
 An accepted change can send a private, empty `party_changed` notification
-to eligible guests. With more than six visible visitors only arrivals and interactions
-trigger it. Movement then relies on polling. Each notification can only ask
+to eligible guests. Movement reaches all eligible peers through six visitors. Above
+six, the server targets a nearby and rotating subset while polling continues.
+See the [recipient budget](../backend/app/rooms/README.md) and
+[change-hint tests](../backend/tests/test_party_change_hints.py). Each notification can only ask
 for a fresh authorized response. No game or voice decision uses notification
 contents. Two disposable guests verified hosted notification delivery,
 block, removal and denied reconnect ahead of the app release. See the

@@ -1,5 +1,7 @@
 # Last Local
 
+[Shooter handover](handoff/LAST_LOCAL.md) · [Controls, tests and open issues](handoff/VERIFICATION.md) · [Research and art sources](handoff/REFERENCES.md)
+
 ## V29 · Combat readability and materials
 
 In Modern 3D, the visor and shoulder trim follow aim. Reload hand placement

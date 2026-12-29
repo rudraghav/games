@@ -1,5 +1,7 @@
 # Backend architecture
 
+See [the V29.1 engineering handover](handoff/ENGINEERING.md) for change ownership, room and party boundaries, and the latest deployed migration recorded for this baseline.
+
 Last Local has no service endpoint or room. Its solo runs remain on the device. Only the home library extends the 38 server entries with this title.
 
 Next.js owns presentation and a same-origin proxy. FastAPI owns room, match,

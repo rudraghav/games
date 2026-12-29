@@ -1,5 +1,7 @@
 # Games product contract
 
+See [product journeys and the 39-entry inventory](handoff/PRODUCT.md) for the V29.1 baseline.
+
 Choose a game before choosing how to play. Tarot opens directly into a private
 reading. For bot games, choose how many computer players to seat and start a
 private match. Two-player games show their single bot and start directly.
@@ -122,10 +124,12 @@ individual or leave voice while staying at the party. The pilot defaults off.
 the existing nearby or circle voice session. Players still hold to talk.
 Hiding the tab or opening a separate game page ends the session.
 
-The [integrated preview](PARTY_INTEGRATION.md) checks one uninterrupted
-party across all five spaces. Changing the room preserves game seats and
-in-progress matches. A new audience requires fresh consent. The local
-walkthrough uses shared lobby puzzles and simulated audio.
+The [earlier integrated preview](PARTY_INTEGRATION.md) checked one
+uninterrupted party across the five spaces available then. The current
+[seven destinations](handoff/LOUNGES.md) also include Dune Palace and
+Frat House. Changing the space preserves game seats and in-progress matches.
+A new audience requires fresh consent. The earlier local walkthrough used
+shared lobby puzzles and simulated audio.
 
 ## Learn through play
 

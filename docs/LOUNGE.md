@@ -1,5 +1,7 @@
 # The lounge: a social world around the tables
 
+[Current seven-space guide](handoff/LOUNGES.md) · [Design and interaction](handoff/DESIGN.md) · [Release history](handoff/DECISIONS.md)
+
 ## V29 · People in the room
 
 At room and close zoom, guests walk, sit, hold drinks and gesture in 3D.

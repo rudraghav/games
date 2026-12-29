@@ -1,5 +1,7 @@
 # Application flow
 
+[The handover](handoff/PRODUCT.md) follows a visitor through these routes. [The QA queue](handoff/VERIFICATION.md) lists the remaining live checks.
+
 Public board positions remain inspectable through the accessibility tree:
 Four in a Row exposes all 42 squares and occupants; Mancala exposes both owners'
 pits/stores and seed counts. Whole-board overviews remain read-only and Escape

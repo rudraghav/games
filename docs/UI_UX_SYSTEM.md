@@ -1,5 +1,7 @@
 # Games design system
 
+[Current design handover](handoff/DESIGN.md) · [Screen journeys](handoff/PRODUCT.md) · [Reference register](handoff/REFERENCES.md)
+
 Last Local uses the shared catalogue tile and search controls. Its full-screen solo route loads its own game visuals on entry. The header arrow returns to the library.
 
 On Roulette and Slots, the wheel or payline shows the saved server result. Editing a stake or bet updates its preview. Spin commits the wager and locks the controls until the result arrives. Reduced motion keeps the same outcome and receipt. Wager controls have at least a 44px touch target on a 320px phone.
@@ -818,8 +820,9 @@ Code: `apps/web/src/features/lounge/world/`; design and measurements: `docs/LOUN
   `env(safe-area-inset-*)`. Zoom is a vertical group on the right edge with **Fit** between
   (44px each); on portrait phones it is a row along the top, and the view turns a quarter so
   the salon's long side runs up the screen. The minimap sits top-left, open on wide screens and a 44px button on phones,
-  and is hidden at the far zoom level. The camera keeps your circle in the area above the
-  dock and clear of the controls.
+  and is hidden at the far zoom level. Normally the camera keeps you above the dock and
+  clear of the controls. Inspecting a distant group holds that view even if a walk
+  finishes. New steering, a route, Fit or overview ends inspection.
 - **Contextual chips.** One row above the chat box, the likeliest action filled: seated at
   a listed table, "Join this table · 2 of 6" and Stand up; near a listed table, Join and Sit;
   near a person, Say hi, View, Mute and Block. Joining is always an explicit tap.
@@ -827,8 +830,9 @@ Code: `apps/web/src/features/lounge/world/`; design and measurements: `docs/LOUN
   (360px, top right) from 900px. Report and ban are dialogs (the shared `Modal`); a report
   needs a Google-linked account and says why otherwise.
 - **Zoom levels.** Far (the zone as a map: dots, crowd counts, table blocks with "3 of 6"
-  and a busy dot), Room (the default: medallions, tags for you, the selected person, whoever
-  is speaking and people within 4 units, table labels, chips) and Close (larger medallions,
+  and a busy dot), Room (the default, with articulated guests, avatar badges, tags for you,
+  the selected person, whoever is speaking and people within 4 units, table labels
+  and chips) and Close (larger figures and badges,
   every name, a Seated badge, table details). The level is said in words (a polite live
   region and a short toast, which shares one lane with the off-screen chip). Labels never
   overlap each other or anyone's circle: you first, then the nearest people, then crowd
