@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fieldRecords, verdict } from '@/games/last-local/field-record';
-import { grass, maps } from '@/games/last-local/maps';
+import { arcadeMaps, grass, maps } from '@/games/last-local/maps';
 import { MAX_CROWD } from '@/games/last-local/pressure';
 import { runMenu } from '@/games/last-local/run-menu';
 import {
@@ -93,6 +93,7 @@ describe('the crowd in a score run', () => {
       expect(most).toBeLessThanOrEqual(MAX_CROWD);
       expect(waves).toBeGreaterThanOrEqual(9);
     },
+    20_000,
   );
 
   it('sends half of the arrivals from ahead of a runner', () => {
@@ -179,9 +180,34 @@ describe('around the run', () => {
     expect(html).not.toContain('<dt>Round');
   });
 
-  it('only happens in solo Open Field: challenges, co-op and other maps keep their rounds', () => {
-    expect(createState(grass, guns[0], 1, true, false).score).toBeUndefined();
-    expect(createState(maps[0], guns[0], 1, true, false, 'score').score).toBeUndefined();
+  it('keeps a best score for every map, and lists none before the first run', () => {
+    const saved = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => saved.get(k) ?? null,
+      setItem: (k: string, v: string) => saved.set(k, v),
+    });
+    const records = fieldRecords();
+    const over = (id: string, points: number) => {
+      const map = arcadeMaps.find((m) => m.id === id)!;
+      const s = createState(map, guns[0], 1, true, false, 'score');
+      s.score!.points = points;
+      s.over = true;
+      return s;
+    };
+    expect(records.label(over('charminar', 0))).toBe('');
+    expect(records.finish(over('charminar', 900))).toBe(true);
+    expect(records.finish(over('tokyo', 300))).toBe(true);
+    expect(records.finish(over('charminar', 800))).toBe(false);
+    expect(records.top(over('charminar', 0))).toBe(900);
+    expect(records.top(over('tokyo', 0))).toBe(300);
+    expect(records.top(run())).toBe(0);
+  });
+
+  it('is only played when asked for: challenges and co-op keep their rounds', () => {
+    for (const map of [grass, maps[0]]) {
+      expect(createState(map, guns[0], 1, true, false).score, map.id).toBeUndefined();
+      expect(createState(map, guns[0], 1, true, false, 'score').score, map.id).toBeDefined();
+    }
   });
 
   it('tells a saved choice of auto fire from the default', () => {

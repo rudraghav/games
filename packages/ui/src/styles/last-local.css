@@ -2051,7 +2051,10 @@
   bottom: -1px;
   background: var(--felt);
   padding-top: 6px;
-  box-shadow: 0 -8px 12px var(--felt);
+  /* The second shadow covers the panel's own padding, where a long list would show again. */
+  box-shadow:
+    0 -8px 12px var(--felt),
+    0 40px 0 var(--felt);
 }
 .ll .ll-resume-actions .ll-start {
   margin-top: 0;

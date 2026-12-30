@@ -171,7 +171,8 @@ test('Arcade uses its own renderer, supports three horde sizes and returns to Mo
   await expect(field).toHaveAttribute('data-renderer', 'arcade');
   await expect(field).toHaveAttribute('data-pace', 'swarm');
   await expect(action('special')).toHaveAttribute('aria-label', /Dhol blast/);
-  await expect(field.locator('[data-left]')).toHaveText('72 left');
+  // One 2D map is a run for a score: the clock stands where the rounds count who is left.
+  await expect(field.locator('[data-left]')).toHaveText(/^0:\d\d$/);
   await choose(action('pause'), touch);
   await choose(action('leave'), touch);
   await choose(action('pace'), touch);
@@ -239,12 +240,13 @@ test('Arcade uses its own renderer, supports three horde sizes and returns to Mo
   await expect(action('pace')).toContainText('Classic');
   await choose(action('start'), touch);
   await expect(field).toHaveAttribute('data-renderer', 'arcade');
-  await expect(field.locator('[data-left]')).toHaveText('9 left');
+  await expect(field.locator('[data-left]')).toHaveText(/^0:\d\d$/);
   await choose(action('pause'), touch);
   await choose(action('leave'), touch);
   await choose(page.locator('[data-mode="modern"]'), touch);
   await choose(action('start'), touch);
   await expect(field).toHaveAttribute('data-renderer', /^(?:webgl|canvas)$/);
+  await expect(field.locator('[data-left]')).toHaveText('7 left');
   expect(errors).toEqual([]);
 });
 

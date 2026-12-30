@@ -1,3 +1,16 @@
+## 30 December 2026 · Last Local: every map in the approved look (branch claude/last-train)
+
+Start from f6508e0. The owner compared the two sample maps, answered "Yes, do the rest", asked for sharper, more distinct characters and enemies in 3D, and then for a detailed comparison of Codex's version with mine, adding that less can look better. Outcome: all 34 maps in 2D and all 28 in 3D in Codex's painted look, keeping the better half of each version. Acceptance: same enemy, player, gun and landmark art; nobody hidden behind cover; at least as many monsters in view as Codex's version at 4 and 6 steps on a phone and a desktop; about as hard as Codex's rounds; every check below passes.
+
+- Kept from Codex: the steady overview, bodies drawn over cover, natural painting. Kept from the samples: a real street, gates that light up, named hordes, the 2D score run. New: one body colour for each enemy type, a thin dark line, clean edges, room between bodies, less blood, dimmer props, fewer drops.
+- 2D alone is a score run on every map, with a best score for each map and horde size. World Tour, lounge challenges, co-op and bot practice keep their rounds.
+- 3D: 28 streets (street-*.ts), each under 67,000 triangles, and a horde plan for every map (hordes.ts, gates.ts).
+- Found while looking at the screens and fixed: a pickup message replaced the name of a horde (headline.ts); contract text showed under the buttons on the pause screen; "Best 0" on a first run; six ammo boxes in one pile; bunched monsters in 3D merged into one shape. Wider spacing alone made 3D harder (Swarm 125 s against 158 s), so rounds in 3D are smaller and pay a little more per kill. The comparison, the difficulty and the drawing speed are in docs/LAST_LOCAL.md.
+- Checks on this tree: 2,448 frontend tests; types, lint, boundaries, tooling; a production build and the page-size limits; 20 of 20 Last Local browser tests at desktop and phone sizes, co-op included; the two-player, replay, sweep and speed scripts. A script played all 34 maps in 2D and all 28 in 3D for 100 seconds in Swarm and in Siege: every horde arrived and nobody got stuck. Pictures of every map were looked at on a desktop and an upright phone size, without page errors.
+- One browser test changed on purpose: it expected "72 left" in 2D, where the score run now shows the clock.
+- Cleanup: stopped the preview on port 3291; removed the backend/.venv link, the build and the test output. Kept the chosen pictures and the small scripts that make them in the session scratch folder until the owner has answered.
+- Not checked: a person playing it, a physical phone, Safari, Firefox and Edge. Nothing is pushed, merged or released.
+
 ## 29 December 2026 · A party that works like a room full of people (branch claude/last-train)
 
 Start from 0fd292a. The owner asked for lounges that feel like a real house party: people chill, talk, play in groups, and the space is how they find each other. Outcome: seven additions, built by a helper on this task and reviewed line by line here. Nothing is pushed, merged, migrated or released.

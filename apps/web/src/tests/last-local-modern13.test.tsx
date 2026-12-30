@@ -35,9 +35,9 @@ it.each([false, true])(
       expect(full).toBeLessThanOrEqual(dpr);
       expect(full * Math.max(width, height)).toBeLessThanOrEqual(4096);
       expect(Math.floor(width * full) * Math.floor(height * full)).toBeLessThanOrEqual(
-        light ? 1690000 : 2400000,
+        light ? 1690000 : 4100000,
       );
-      if (width === 390) expect(full).toBe(light ? 1.75 : 2);
+      if (width === 390) expect(full).toBe(light ? 1.75 : 2.5);
       expect(quality.compact()).toBe(false);
       for (let i = 0; i < 3; i++) {
         const old = ratio();

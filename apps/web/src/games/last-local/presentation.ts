@@ -1,4 +1,4 @@
-import { inPassage } from './street-push';
+import { inPassage } from './gates';
 import { roaming, crossing, move } from './sim-geometry';
 import type { SimState, Mob, Bullet } from './sim-model';
 import type { Body, Player } from './types';

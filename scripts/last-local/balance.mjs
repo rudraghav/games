@@ -3,8 +3,8 @@
 // node scripts/last-local/balance.mjs [--seeds 2] [--maps wedding,ward] [--modes classic,swarm,siege] [--gun 0] [--detail] [--check]
 //   [--tour]        a World Tour of three maps instead of one
 //   [--with armor]  start with this upgrade, to compare it with none
-//   [--style street]  the 3D rounds of a street map, `score` for the endless Open Field run, or
-//                     `rounds` for the ordinary rules. Also prints how busy the first minute was
+//   [--style street]  the 3D rounds, `score` for the endless 2D score run, or `rounds` for the
+//                     ordinary rules. Also prints how busy the first minute was
 //   [--source DIR]  another copy of the rules, to compare before and after
 //   still   stands in one place with perfect aim
 //   circle  runs in a circle with perfect aim

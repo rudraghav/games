@@ -1,6 +1,6 @@
 import { pickupHelp, touchOptions, touchPanel } from './touch-controls';
 import { cacheName } from './cache';
-import { boardRows, records, stars, bonus } from './board';
+import { boardRows, records as contractLedger, stars, bonus } from './board';
 import { eliteFor } from './elites';
 import { powerFor, cost } from './special';
 import { radar } from './radar';
@@ -14,7 +14,8 @@ import { inspectRack } from './armory';
 import { gunArt } from './weapon-art';
 import { soundBank } from './audio';
 import { grade, treatments } from './direction';
-import { scoreRun } from './score-run';
+import { clock, firstBoss, scoreRun } from './score-run';
+import { hordeOf } from './hordes';
 import { roleKey } from './threat-roles';
 import { playfield, type Preferences } from './run';
 import type { SimState } from './sim-model';
@@ -70,8 +71,8 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
   const siege = portable === 'siege';
   const arcade = portable === 'arcade' || siege;
   const clears = new Set<string>();
-  const ledger = records();
-  const recordsOnGrass = fieldRecords();
+  const ledger = contractLedger();
+  const records = fieldRecords();
   let personalBest = false,
     previousBest = 0;
   const completionKey = 'games.last-local.practice.clears';
@@ -176,7 +177,8 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     prefs,
     bank,
     (s) => {
-      if (decision(s)?.kind === 'exit' && !clears.has(s.map.id)) {
+      const cleared = s.score ? s.run.bosses > 0 : decision(s)?.kind === 'exit';
+      if (cleared && !clears.has(s.map.id)) {
         clears.add(s.map.id);
         try {
           localStorage.setItem(completionKey, JSON.stringify([...clears]));
@@ -184,8 +186,8 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
           /* Session only. */
         }
       }
-      previousBest = recordsOnGrass.top(s);
-      personalBest = !s.team && recordsOnGrass.finish(s);
+      previousBest = records.top(s);
+      personalBest = !s.team && records.finish(s);
       paused = s;
       open('pause');
     },
@@ -195,7 +197,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     () => {
       if (sheet === 'pause' && paused) open('pause');
     },
-    () => recordsOnGrass.top(prefs),
+    (s) => records.top(s),
   );
   let invite =
     networkEnabled() && location.hash.startsWith('#duo=') ? inviteCode(location.hash) : '';
@@ -242,6 +244,13 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
   const overheadCount = arcadeMaps.filter((a) => a.overhead).length;
   const mapButton = (i: number) =>
     `<button class="ll-tile" data-map="${i}" aria-pressed="${index === i}">${poster(maps[i], 'll-post')}<small>${maps[i].overhead ? '2D only' : num(i + 1)}${clears.has(maps[i].id) ? ' · Cleared' : newMaps.includes(maps[i]) ? ' · New' : ''}</small>${ledger.read(maps[i].id) ? '<span class="ll-stars">' + '★'.repeat(stars(ledger.read(maps[i].id))) + '</span>' : ''}<b>${maps[i].name}</b></button>`;
+  const hordeNames = (a: (typeof maps)[number]) => {
+    const names = hordeOf(a)!.sends.map(([name]) => name);
+    return names.slice(0, -1).join(', ') + ' and ' + names.at(-1);
+  };
+  /** One map alone in 2D is a score run. Tours, co-op and 3D are played in rounds. */
+  const endless = () => prefs.arcade && (maps[index] === grass || !prefs.tour);
+  const best = () => records.label({ ...prefs, map: maps[index], score: scoreRun() });
   const pace = () => (prefs.siege ? 'Siege' : prefs.swarm ? 'Swarm' : 'Classic');
   function menu() {
     const a = maps[index],
@@ -266,7 +275,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
       <p>${a.description}</p>
       ${
         !power
-          ? `<div class="ll-intel">${icons.Crosshair}<div><strong>Score run · Auto fire</strong> <span>${recordsOnGrass.label({ ...prefs, score: scoreRun() }) || 'Keep moving. Grab guns. Every kill in a row raises your multiplier.'}</span></div></div>`
+          ? `<div class="ll-intel">${icons.Crosshair}<div><strong>Score run · Auto fire</strong> <span>${best() || 'Keep moving. Grab guns. Every kill in a row raises your multiplier.'}</span></div></div>`
           : `<div class="ll-route">
         <button data-action="tour" aria-pressed="${prefs.tour}" title="Switch between single map survival and a 15-round World Tour">${icons.MapPin} World Tour ${icons.Repeat2}</button>
         <div class="ll-target">${
@@ -275,7 +284,9 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
               itinerary(a.id)
                 .map((m) => m.location.split(',')[0])
                 .join(' → ')
-            : 'Single map · ' + bossFor(a).name + (prefs.siege ? ' ×2' : '') + ' in round 5'
+            : endless()
+              ? 'Score run · ' + (best() || bossFor(a).name + ' at ' + clock(firstBoss))
+              : 'Single map · ' + bossFor(a).name + (prefs.siege ? ' ×2' : '') + ' in round 5'
         }</div>
       </div>
       <div class="ll-intel">${icons.Zap}<div><strong>${power.name} · ${cost(prefs.swarm)} kills</strong> <span>${power.hint}</span></div></div>`
@@ -366,14 +377,14 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         <button data-view="top" aria-pressed="false">Top-down · ${overheadCount}</button>
         <button data-view="shared" aria-pressed="false">Shared · ${sharedMaps.length}</button></div>`
         : '';
-      overlay.innerHTML = `<div class="ll-panel ll-wide">${header('All maps')}${filters}<p>${missions.filter((m) => clears.has(m.id)).length} / ${missions.length} cleared · ${missions.reduce((sum, map) => sum + stars(ledger.read(map.id)), 0)}/${missions.length * 3} contracts · Clear round 5 to mark a destination.${prefs.arcade ? ' Open Field has no contracts or clear mark.' : ''}</p><div class="ll-grid">${maps.map((_, i) => mapButton(i)).join('')}</div></div>`;
+      overlay.innerHTML = `<div class="ll-panel ll-wide">${header('All maps')}${filters}<p>${missions.filter((m) => clears.has(m.id)).length} / ${missions.length} cleared · ${missions.reduce((sum, map) => sum + stars(ledger.read(map.id)), 0)}/${missions.length * 3} contracts · ${endless() ? 'Beat the boss' : 'Clear round 5'} to mark a destination.${prefs.arcade ? ' Open Field has no contracts or clear mark.' : ''}</p><div class="ll-grid">${maps.map((_, i) => mapButton(i)).join('')}</div></div>`;
     }
     if (which === 'contracts' && a !== grass)
       overlay.innerHTML = `<div class="ll-panel ll-guide">${header('Map contracts')}<h3>${a.name}</h3>
       <p>Earn ${bonus} scrap per contract each run. Stars stay on this device.</p>
       ${boardRows(a, prefs.swarm, ledger.read(a.id))}
       <div class="ll-layout">${radar(a)}<p>${a.eventHint}</p></div>
-      <p><b>Round 2 · ${eliteFor(a).name}</b> · ${eliteFor(a).hint}</p>
+      <p><b>${endless() ? 'Leads each horde' : 'Round 2'} · ${eliteFor(a).name}</b> · ${eliteFor(a).hint}</p>
       <button class="ll-start" data-action="close">Back to loadout</button></div>`;
     if (which === 'guide')
       overlay.innerHTML = `<div class="ll-panel ll-guide">${header('How to play')}
@@ -401,16 +412,22 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     <p>Playing alone is one long score run. The crowd never stops and grows every minute. Kills in a row raise your multiplier up to ×8. A bite lowers it by one, and it runs out if you stop killing. Every half minute brings a surprise with new guns on the far side of it. Auto fire is on until you change it.</p>
     <p>Choose Classic for a slower start, Swarm for big groups or Siege for the largest hordes. Co-op is played in rounds, with 1.5 seconds between them.</p>`
         : `
-    <p>${prefs.siege ? 'Siege is the hardest. It opens with 144 enemies, 15 attack formations and a second boss every fifth round. A crowd touching you hurts more than one enemy, so keep a way out.' : prefs.swarm ? 'Swarm is harder than Classic. Large packs come from the opening seconds, and a crowd touching you hurts more than one enemy. Lethal hits punch through and reloads are faster.' : 'Classic is the easiest. It builds from smaller groups, leaving you time to learn the map.'} Change the horde size beside the edition buttons.</p>${!prefs.arcade && a.street ? '<p><b>Modern 3D on this map</b> · Each round comes through the gates in pushes. A gate glows red before a push uses it. Every push is bigger than the last. Stay in one place for long and the next one comes from both sides.</p>' : ''}<p>Keep moving and shoot behind you. Choose upgrades after rounds 2 and 4. Every fifth round you can extract. Stay on a single map to fight endlessly.</p><h3>World Tour</h3><p>Turn on World Tour to visit three destinations in 15 rounds. After each boss wave, travel with your gun, scrap and upgrades. Health and ammo refill. Shop perks and local powers change with each map.</p>
+    ${
+      endless()
+        ? `<p><b>Score run</b> · Alone on one map, the fight never stops. The crowd comes through the gates and grows every minute. Kills in a row raise your multiplier up to ×8. A bite lowers it by one, and it runs out if you stop killing.</p>
+    <p>Every half minute a gate glows red and a bigger horde follows. Here that is ${hordeNames(a)}. Every third one is ${bossFor(a).name}. Each leaves a new gun on the far side of the map. Auto fire is on until you change it.</p>
+    <p>Classic sends the smallest crowd, Swarm a busy one and Siege the largest. Change the horde size beside the edition buttons.</p>`
+        : `<p>${prefs.siege ? 'Siege is the hardest. It opens with 144 enemies and sends a second boss every fifth round. A crowd touching you hurts more than one enemy, so keep a way out.' : prefs.swarm ? 'Swarm is harder than Classic. Large packs come from the opening seconds, and a crowd touching you hurts more than one enemy. Lethal hits punch through and reloads are faster.' : 'Classic is the easiest. It builds from smaller groups, leaving you time to learn the map.'} Change the horde size beside the edition buttons.</p>${prefs.arcade ? '' : `<p><b>Modern 3D</b> · Each round comes through the gates in pushes: ${hordeNames(a)}. A gate glows red before a push uses it. Every push is bigger than the last. Stay in one place for long and the next one comes from both sides.</p>`}<p>Keep moving and shoot behind you. Choose upgrades after rounds 2 and 4. Every fifth round you can extract. Stay on a single map to fight endlessly.</p>`
+    }<h3>World Tour</h3><p>Turn on World Tour to visit three destinations in 15 rounds. After each boss wave, travel with your gun, scrap and upgrades. Health and ammo refill. Shop perks and local powers change with each map.</p>
 
     ${a === yard ? '<h3>Signal Yard</h3><p>Fire through the side barricades. When the opening is clear, stand next to it for 1.2 seconds to repair it. You can shoot while repairing. Keep an eye on the south entrance.</p>' : ''}
     <h3>${icons.Zap} ${powerFor(a).name}</h3><p>Charge with ${cost(prefs.swarm)} kills. ${powerFor(a).hint} Hold one charge at a time.</p>
     <p>Run over scrap, shields and health. Only your backup pistol, Keepsake, has unlimited reserves.</p>
     <h3>${icons.Hammer} The forge</h3><p>Deposit your gun for 200 scrap. Survive six seconds with your pistol, then circle back to collect <b>${guns[equipped].evo}</b>.</p>
     <h3>${icons.Crosshair} ${cacheName(a.id)}</h3>
-    <p>Shoot the gold seal by the event zone, then collect the drop. It gives health first, then ammo if needed, otherwise scrap. A fresh supply arrives each round.</p>
-    <h3>${icons.Skull} ${eliteFor(a).name} · Round 2</h3><p>${eliteFor(a).hint} Pause to check your three map contracts. Each pays ${bonus} scrap.</p>
-    <h3>${icons.Skull} ${bossFor(a).name} · Round 5</h3>
+    <p>Shoot the gold seal by the event zone, then collect the drop. It gives health first, then ammo if needed, otherwise scrap. A fresh supply arrives ${endless() ? 'every half minute' : 'each round'}.</p>
+    <h3>${icons.Skull} ${eliteFor(a).name} · ${endless() ? 'Leads each horde' : 'Round 2'}</h3><p>${eliteFor(a).hint} Pause to check your three map contracts. Each pays ${bonus} scrap.</p>
+    <h3>${icons.Skull} ${bossFor(a).name} · ${endless() ? 'Every third horde' : 'Round 5'}</h3>
     <p>${bossFor(a).hint} Shoot while the gold ring is shrinking for +45 damage on your next direct hit. Bait a rush into a wall for +75 instead. Dodge toward movement, or toward your aim when still. On touch you can lift and quickly press the movement stick again.</p>
     <h3>${a.name}</h3><div class="ll-layout">${radar(a)}<p>${a.eventHint} Spend 50 scrap to open the gate, 30 to refill, or 100 at the shop for <b>${a.perk}</b> (${effect[a.perkKind].toLowerCase()}) and ammo.</p></div>
     `
@@ -423,11 +440,11 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
         paused,
         audio(),
         game.objectives(),
-        paused.map !== grass || paused.team
+        paused.team || (!paused.score && paused.map !== grass)
           ? ''
           : paused.score && paused.over
             ? verdict(paused, previousBest, personalBest)
-            : recordsOnGrass.label(paused, personalBest),
+            : records.label(paused, personalBest),
         game.graphics(),
         game.interruption(),
       );

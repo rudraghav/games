@@ -30,12 +30,14 @@ const glass = 0x51e7ff,
   coral = 0xff2844,
   ember = 0xff5c29;
 
+// One clear body colour for each type that does something special, the same as in 2D: red runs, green
+// spits, orange charges, purple hits hard. Walkers keep their mixed street clothes.
 const monsters: Record<EnemyKind, { size: number; hide: number; accent: number; eyes: number }> = {
   walker: { size: 0.93, hide: 0x464373, accent: 0x99304a, eyes: coral },
-  runner: { size: 0.83, hide: 0x742646, accent: 0xe7484c, eyes: 0xff9726 },
-  spitter: { size: 0.97, hide: 0x235568, accent: 0x45c887, eyes: 0xd1ff47 },
-  charger: { size: 1.09, hide: 0x5c3964, accent: 0xe26b2d, eyes: 0xff5925 },
-  brute: { size: 1.32, hide: 0x533d64, accent: 0xc48a44, eyes: coral },
+  runner: { size: 0.83, hide: 0x9a2c30, accent: 0xf0524a, eyes: 0xffb347 },
+  spitter: { size: 0.97, hide: 0x2a7050, accent: 0x6fd45c, eyes: 0xd1ff47 },
+  charger: { size: 1.09, hide: 0x9a4a22, accent: 0xf08a34, eyes: 0xff5925 },
+  brute: { size: 1.32, hide: 0x5f4386, accent: 0xa27ddb, eyes: coral },
   boss: { size: 1.64, hide: 0x623376, accent: 0xeb396c, eyes: 0xffde5d },
 };
 
@@ -1223,7 +1225,7 @@ class Cast extends Rig {
         } else if (!boss) {
           this.part(
             'plate',
-            0xce771b,
+            accent,
             torso,
             side * 0.442,
             0.658,
@@ -1442,7 +1444,23 @@ class Cast extends Rig {
       this.part('shaft', ink, head, 0, 0.123, -0.045, 0.552, 0.224, 0.526, -0.171);
       this.part('plate', accent, head, 0, 0.23, -0.036, 0.139, 0.064, 0.465, -0.171);
       this.part('plate', e.champion ? 0xffcd4c : steel, head, 0, 0.119, 0.188, 0.517, 0.065, 0.144);
-    } else if (walker || kind === 'brute' || runner) headwear(this, head, map.id, code, s);
+    } else if (walker) headwear(this, head, map.id, code, s);
+    else if (kind === 'brute')
+      // Bull horns, as in 2D. Hats belong to walkers alone.
+      for (const side of sides)
+        this.part(
+          'fang',
+          0xd9c9ab,
+          head,
+          side * 0.36,
+          0.2,
+          0.02,
+          0.17,
+          0.5,
+          0.17,
+          0.35,
+          -side * 1.05,
+        );
     this.part(
       'light',
       attack ? 0xffdb5f : ember,

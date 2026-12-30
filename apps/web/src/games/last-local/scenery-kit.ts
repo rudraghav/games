@@ -452,7 +452,8 @@ export class Kit {
 }
 
 export const gold = 0xf4af46,
-  cream = 0xffedc7,
+  // Darker than any face, so a tablecloth never outshines whoever is standing beside it.
+  cream = 0xd6c49f,
   brass = 0xaa632c,
   teak = 0x7b3b28,
   ink = 0x21263c,

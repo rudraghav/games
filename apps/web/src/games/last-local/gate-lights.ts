@@ -1,5 +1,5 @@
 import type { SimState } from './sim-model';
-import { gateNames, outward, warningLight } from './street-push';
+import { gateNames, outward, warningLight } from './gates';
 import type { View } from './world';
 
 /**
@@ -13,7 +13,7 @@ export function gateLights(
   still: boolean,
   say: (x: number, y: number, text: string, color: string) => void,
 ) {
-  const g = s.streets;
+  const g = s.streets ?? s.score?.rush;
   if (!g) return;
   const light = warningLight(g, s.time, still);
   if (light <= 0) return;

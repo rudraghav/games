@@ -667,7 +667,6 @@ export const maps: Arena[] = [
 
   {
     id: 'charminar',
-    street: true,
     name: 'Night Bazaar',
     location: 'Hyderabad, India',
     description:

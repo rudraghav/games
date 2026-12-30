@@ -14,11 +14,13 @@ import { cue, hurt, random, type Mob, type SimState } from './sim-model';
 import { elites, holdForElite, promote } from './elites';
 import { bite, pace as modePace, swarmSpecial, teamToughness } from './difficulty';
 import { assignWing, cutOff } from './pincer';
-import { assignRole, crowdLimit, flankAngle, MAX_CROWD } from './pressure';
+import { assignRole, crowdLimit, flankAngle, MAX_CROWD, roundShare, roundSize } from './pressure';
 import { drop } from './sim-market';
 import { closeIn } from './crowd-sense';
-import { crowd, scoreWaves } from './score-run';
-import { beginRound, inPassage, marchIn, streetPushes } from './street-push';
+import { arrivals, crowd, scoreKill, scoreWaves } from './score-run';
+import { inPassage, marchIn } from './gates';
+import { hordeOf } from './hordes';
+import { beginRound, streetPushes } from './street-push';
 import { spit } from './sim-ballistics';
 import { tuned } from './upgrades';
 import {
@@ -57,19 +59,25 @@ const swarmHp: Record<EnemyKind, number> = {
   boss: 590,
 };
 function waveSize(s: SimState) {
-  if (s.siege) return siegeSize(s.wave);
-  return s.swarm ? Math.min(240, 50 + 22 * s.wave) : Math.min(109, 5 + 4 * s.wave);
+  if (s.siege) return siegeSize(s);
+  return roundSize(s, s.swarm ? Math.min(240, 50 + 22 * s.wave) : Math.min(109, 5 + 4 * s.wave));
 }
 
 function nextKind(s: SimState): EnemyKind {
   if (s.map.id === 'field') return fieldKind(s);
   if (s.forgeGuests > 0) return 'runner';
-  if (s.siege) return siegeKind(s);
+  if (s.siege && !s.score) return siegeKind(s);
   if (s.wave % 5 === 0 && s.toSpawn === Math.ceil(waveSize(s) / 2)) return 'boss';
   if (s.wave >= 3 && s.toSpawn === 2) return 'brute';
   const n = random(s);
   if (s.swarm) {
-    return swarmSpecial(s, n) ?? (n > (s.wave === 1 ? 0.9 : 0.78) ? 'runner' : 'walker');
+    const special = swarmSpecial(s, n);
+    // Each map with gates sends more of its own kind of trouble.
+    const local = s.streets || s.score ? hordeOf(s.map)?.local : undefined;
+    if (special)
+      return local && local !== 'runner' && s.wave >= 3 && s.nextId % 2 ? local : special;
+    const fast = local === 'runner' ? 0.68 : 0.78;
+    return n > (s.wave === 1 ? 0.9 : fast) ? 'runner' : 'walker';
   }
   if (n < 0.07 && s.wave >= 4) return 'brute';
   if (n < 0.16 && s.wave >= 3) return 'spitter';
@@ -81,7 +89,7 @@ export function spawn(s: SimState, kind: EnemyKind, spot: Point) {
   const [health, speed, radius] = traits[kind];
   // No forge or damage perks on the field. Keep ordinary guns competitive
   // as the crowd grows by capping health growth and letting speed climb.
-  const level = s.map.id === 'field' ? Math.min(7, s.wave) : s.wave;
+  const level = Math.min(s.map.id === 'field' ? 7 : s.score ? 10 : Infinity, s.wave);
   const { growth, boss } = modePace(s);
   const hp = Math.round(
     (s.swarm ? swarmHp[kind] : health) *
@@ -186,7 +194,8 @@ function addOne(s: SimState, spot?: Point, kind = nextKind(s)) {
   if (s.forgeGuests > 0) s.forgeGuests--;
   else {
     const e = s.enemies[s.enemies.length - 1];
-    if (s.map.id !== 'field' && s.wave >= 2 && e.kind === 'walker') promote(s, e, waveSize(s));
+    if (s.map.id !== 'field' && !s.score && s.wave >= 2 && e.kind === 'walker')
+      promote(s, e, waveSize(s));
     const ordinal = s.score ? s.score.arrived++ : waveSize(s) - s.toSpawn;
     if (s.map.overhead) assignRole(s, e, ordinal);
     assignWing(s, e, ordinal);
@@ -249,7 +258,9 @@ export function startWave(s: SimState) {
   cue(s, 'wave', s.player, title);
   if (s.streets) return beginRound(s);
   if (s.score) {
-    fieldOpening(s, Math.round(crowd(s) * 0.85), addOne);
+    if (roaming(s)) fieldOpening(s, Math.round(crowd(s) * 0.85), addOne);
+    // Three seconds' worth are already at the gates.
+    else s.score.due = 3 * arrivals(s);
     return;
   }
   if (field) {
@@ -312,7 +323,7 @@ const committedRush = (e: Mob) =>
   (e.kind === 'boss' || e.strain === 'sprinter' || !!e.shoulder) && (e.charge > 0 || e.windup > 0);
 
 function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
-  if (s.streets && inPassage(e)) return marchIn(s, e, dt);
+  if (inPassage(e) && !roaming(s)) return marchIn(s, e, dt);
   const committed = committedRush(e);
   e.hit = Math.max(0, e.hit - dt);
   e.frozen = Math.max(0, e.frozen - dt);
@@ -420,7 +431,7 @@ function updateEnemy(s: SimState, e: Mob, dt: number, fields: Hazard[]) {
       speed += t * t * (3 - 2 * t) * (7.5 + (e.id % 7) * 0.95);
     }
     // Nobody dawdles across the square.
-    if (s.streets && d > 7) speed += Math.min(6, (d - 7) * 0.8);
+    if ((s.streets || (s.score && !open)) && d > 7) speed += Math.min(6, (d - 7) * 0.8);
     if (e.strain === 'crawler') speed *= 1.03 + 0.8 * Math.sin(7.4 * s.time + e.id);
     if (target === p && !blinded) {
       if (s.streets || s.score) e.angle = closeIn(s, e, d);
@@ -553,12 +564,13 @@ export function horde(s: SimState, dt: number) {
 function separate(s: SimState, e: Mob, b: Mob, dt: number, open: boolean) {
   const dx = e.x - b.x,
     dy = e.y - b.y,
-    r = (e.radius + b.radius) * 0.97;
+    // Modelled bodies are wider than painted ones. A little more room keeps each of them readable.
+    r = (e.radius + b.radius) * (s.streets ? 1.45 : 0.97);
   // Both bodies are live. Skip non-overlapping pairs before
   // normalizing, preserving the exact contact calculation for overlaps.
   if (dx * dx + dy * dy > r * r + 1e-12) return;
   const d = Math.hypot(dx, dy);
-  if (d >= r || (s.streets && (inPassage(e) || inPassage(b)))) return;
+  if (d >= r || (!open && (inPassage(e) || inPassage(b)))) return;
   const force = clamp((r - d) * dt * 13, 0, 0.11);
   const x = d > 1e-6 ? dx / d : 1,
     y = d > 1e-6 ? dy / d : 0;
@@ -630,6 +642,16 @@ const siegeLoot = {
   shield: 0.042,
 };
 
+// A score run never pauses to tidy up, so it drops less and the floor stays readable.
+const scoreLoot = {
+  ...swarmLoot,
+  gunEvery: 41,
+  ammoEvery: 23,
+  health: 0.016,
+  scrap: 0.021,
+  shield: 0.026,
+};
+
 // The next body burns a little cooler, so a fire crosses a pack and then dies out.
 function wildfire(s: SimState, e: Mob) {
   for (const next of s.enemies) {
@@ -643,7 +665,10 @@ function wildfire(s: SimState, e: Mob) {
 }
 
 export function harvest(s: SimState) {
-  const loot = s.siege ? siegeLoot : s.swarm ? swarmLoot : standardLoot;
+  const loot =
+    s.score && s.swarm ? scoreLoot : s.siege ? siegeLoot : s.swarm ? swarmLoot : standardLoot;
+  // A 3D push falls in one place. Half the ammo boxes is plenty, and you can still see the ground.
+  const ammoEvery = loot.ammoEvery * (s.streets && s.swarm ? 2 : 1);
   let alive = 0;
   for (const e of s.enemies) {
     if (e.hp > 0) {
@@ -658,22 +683,24 @@ export function harvest(s: SimState) {
       fieldLoot(s, e);
       continue;
     }
-    let reward = e.kind === 'boss' ? 75 : e.kind === 'brute' ? loot.brute : loot.small;
+    // Fewer enemies pay a little more each, so the forge opens as early as ever.
+    let reward =
+      e.kind === 'boss' ? 75 : (e.kind === 'brute' ? loot.brute : loot.small) / roundShare(s);
     if (e.elite) {
       s.run.elites = (s.run.elites ?? 0) + 1;
       reward += e.champion ? 20 : s.swarm ? 3 : 8;
       reward = Math.round(reward * tuned(s, 'scrap'));
       const spec = elites[e.elite];
-      const text = spec.name + ' +' + reward;
-      cue(s, 'kill', e, text, spec.color);
+      if (!s.score) cue(s, 'kill', e, spec.name + ' +' + reward, spec.color);
     } else {
       reward = Math.max(1, Math.round(reward * tuned(s, 'scrap')));
-      cue(s, 'kill', e, '+' + reward, '#ffce65');
+      if (!s.score) cue(s, 'kill', e, '+' + reward, '#ffce65');
     }
+    if (s.score) scoreKill(s, e);
     s.player.scrap += reward;
     const roll = random(s);
     if (e.kind === 'boss' || s.kills % loot.gunEvery === 0) drop(s, e, 'gun');
-    else if (s.kills % loot.ammoEvery === 0) drop(s, e, 'ammo');
+    else if (s.kills % ammoEvery === 0) drop(s, e, 'ammo');
     else if (roll < loot.health) drop(s, e, 'health');
     else if (roll < loot.scrap) drop(s, e, 'scrap');
     else if (roll < loot.shield) drop(s, e, 'shield');

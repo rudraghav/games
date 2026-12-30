@@ -21,11 +21,12 @@ import icons from './icons.json';
 import { makeWorld, View } from './world';
 import { makeFallback } from './fallback';
 import { effects } from './hud';
+import { headline } from './headline';
 import { action } from './sim-market';
 import { createState, step, type SimState } from './simulation';
-import { controls, type Lens } from './input';
+import { controls } from './input';
 import { grade, type Treatment } from './direction';
-import type { Arena, Gun } from './types';
+import type { Arena, Gun, Point } from './types';
 import { chainTime, clock as runTime, multiplier, points, type ScoreRun } from './score-run';
 import { held } from './sim-model';
 import { clamp, distance, reviveRadius } from './sim-geometry';
@@ -69,7 +70,7 @@ export function playfield(
   observe?: (s: SimState, now: number) => void,
   saveControls?: () => void,
   refreshPause?: () => void,
-  bestScore: () => number = () => 0,
+  bestScore: (s: SimState) => number = () => 0,
 ) {
   root.innerHTML = `<canvas class="ll-ground"></canvas><canvas class="ll-fx"></canvas>
   <div class="ll-hud">
@@ -154,8 +155,8 @@ export function playfield(
   let interruption: Interruption | undefined;
   let news = '',
     newsUntil = 0;
-  let alertUntil = 0,
-    tacticalUntil = 0,
+  const line = headline();
+  let tacticalUntil = 0,
     carry = 0,
     gunKey = '',
     alternateKey = '',
@@ -415,7 +416,7 @@ export function playfield(
                     : 'WASD move · Arrows aim · Click or Space fire · G auto'
                 : ''),
     );
-    if (s.time >= alertUntil || noticeText) show(msg, '');
+    if (line.over(s.time) || noticeText) show(msg, '');
     if (noticeText) show(foot, '');
   }
   function chainBar(node: HTMLElement, fraction: number) {
@@ -441,11 +442,11 @@ export function playfield(
   /** Score where the round used to be, the multiplier beside it, then the clock and its fuse. */
   function scoreboard(r: ScoreRun) {
     show(wave, points(r.points));
-    const record = bestScore();
+    const record = bestScore(s);
     show(
       left,
       runTime(s.time) +
-        (r.points > record ? (record ? ' · New best' : '') : ' · Best ' + points(record)),
+        (!record ? '' : r.points > record ? ' · New best' : ' · Best ' + points(record)),
     );
     const n = multiplier(r);
     visible(streak, false);
@@ -454,9 +455,8 @@ export function playfield(
     times.toggleAttribute('data-live', n > 1);
     chainBar(round, r.chain ? (r.until - s.time) / chainTime(r) : 0);
   }
-  function alert(t: string, life = 1.5) {
-    show(msg, t);
-    alertUntil = s.time + life;
+  function alert(t: string, life = 1.5, call = false) {
+    if (line.say(s.time, life, call)) show(msg, t);
   }
   let width = 0,
     height = 0,
@@ -494,18 +494,13 @@ export function playfield(
       !!s.map.overhead,
       s.map.id === 'field' && !s.team,
       // The simple and 2D renderers draw a flat floor, so only full 3D uses the street camera.
-      s.map.street && !arcade && !simple
-        ? { angle: s.player.angle, time: s.time, still: prefs.still }
-        : undefined,
+      !arcade && !simple,
     );
   }
-  const ground: Lens = {
-    toward(at) {
-      const spot = view.lens!.unproject(at, 1.04);
-      return { x: spot.x - s.player.x, y: spot.y - s.player.y };
-    },
-    turn: (x, y) => view.lens!.turn(x, y),
-  };
+  function ground(at: Point) {
+    const spot = view.lens!.unproject(at, 1.04);
+    return { x: spot.x - s.player.x, y: spot.y - s.player.y };
+  }
   function draw() {
     const drawing = clock.running && !peerPaused;
     const visible = pose(
@@ -564,7 +559,8 @@ export function playfield(
         } else if (!ally && cue.text && !['over', 'hurt', 'kill'].includes(cue.type))
           alert(
             cue.text === 'Boss incoming' ? bossFor(s.map).hint : cue.text,
-            cue.type === 'pickup' ? 0.89 : 1.55,
+            cue.call ? 2.2 : cue.type === 'pickup' ? 0.89 : 1.55,
+            cue.call,
           );
         if (prefs.audio) {
           const slot = ally
@@ -589,7 +585,7 @@ export function playfield(
             s.map,
             s.player,
           );
-        alert(bounty, 2.1);
+        alert(bounty, 2.1, true);
       }
       if (s.over || decision(s)) break;
     }
@@ -741,6 +737,7 @@ export function playfield(
   }
   function prepare(a: Arena) {
     width = height = 0;
+    line.clear();
     controller.faceForward();
     if (!prefs.touch.firePicked) {
       prefs.touch.autoFire = !!s.score;
@@ -823,17 +820,17 @@ export function playfield(
     start(a: Arena, g: Gun, seed?: number) {
       stopDuo();
       clock.stop();
+      const touring = prefs.tour && a.id !== 'field';
       s = createState(
         a,
         g,
         seed ?? Math.floor(Math.random() * 4294967295),
         prefs.swarm,
         prefs.siege,
-        // A seeded challenge keeps the rounds everyone else played.
-        prefs.arcade ? (seed === undefined ? 'score' : undefined) : 'street',
+        // A tour is played in rounds, and a seeded challenge keeps the ones everyone else played.
+        prefs.arcade ? (touring || seed !== undefined ? undefined : 'score') : 'street',
       );
-      if (prefs.tour && a.id !== 'field')
-        s.tour = { origin: a.id, stage: 1, elapsed: 0, modern: !prefs.arcade };
+      if (touring) s.tour = { origin: a.id, stage: 1, elapsed: 0, modern: !prefs.arcade };
       prepare(a);
       resume();
       if (clock.running && s.siege && prefs.audio)

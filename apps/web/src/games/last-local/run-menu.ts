@@ -166,7 +166,7 @@ export function runMenu(
     return `<div class="ll-panel ll-milestone">${location}
     <h2 id="ll-heading">${won ? (s.tour?.stage === tourStops ? 'Tour complete' : 'Extracted') : 'Run over'}</h2>
     ${report(s)}
-    ${field && record ? '<p class="ll-personal-best">' + record + '</p>' : ''}
+    ${record ? '<p class="ll-personal-best">' + record + '</p>' : ''}
     ${slot ? `<div class="ll-loadout">${gunArt(slot.gun, slot.upgraded)}<div><small>${slot.upgraded ? 'Forged' : slot.gun.family}</small><strong>${slot.upgraded ? slot.gun.evo : slot.gun.name}</strong></div></div>` : ''}
     <p>${field ? s.run.hits + ' hits' : `${s.run.bosses} bosses defeated · ${s.run.elites ?? 0} elites · ${s.run.hits} hits · ${s.run.forged} forged`}${s.run.quickLoads ? ' · ' + s.run.quickLoads + (s.run.quickLoads === 1 ? ' quick reload' : ' quick reloads') : ''}</p>
     ${s.run.shatters ? '<p>Ice shatters · ' + s.run.shatters + '</p>' : ''}
@@ -203,9 +203,9 @@ export function runMenu(
    </div>
    <h2 id="ll-heading">Paused</h2>
    ${report(s)}
-   ${field && record ? '<p class="ll-personal-best">' + record + '</p>' : ''}
+   ${record ? '<p class="ll-personal-best">' + record + '</p>' : ''}
    <div class="ll-layout">${radar(a, s)}
-    ${s.team ? teamHelp(s) : field ? '<div>' + (s.score ? '<p><b>Score run</b></p><p>Kills in a row raise your multiplier. A bite lowers it. Keep moving, and change guns with Z / X or the wheel.</p></div>' : '<p><b>Open ground</b></p><p>Keep running in any direction. Cycle collected guns with Z / X, the wheel or Next. Your backup pistol always has reserve rounds.</p></div>') : `<div>${s.siege && !s.intermission ? '<p><b>' + formation(s).name + '</b> · ' + formation(s).hint + '</p>' : ''}<p><b>${a.eventName}${eventClock(s)}</b> · ${a.eventHint}</p><p>${advice}</p><p><b>${eliteFor(a).name}</b> · ${eliteFor(a).hint}</p><p><b>${powerFor(a).name}</b> · ${needed(s)} kills · F or tap. ${powerFor(a).hint}</p>${mods ? `<p class="ll-owned">${mods}</p>` : ''}</div>`}</div>
+    ${s.team ? teamHelp(s) : field ? '<div>' + (s.score ? '<p><b>Score run</b></p><p>Kills in a row raise your multiplier. A bite lowers it. Keep moving, and change guns with Z / X or the wheel.</p></div>' : '<p><b>Open ground</b></p><p>Keep running in any direction. Cycle collected guns with Z / X, the wheel or Next. Your backup pistol always has reserve rounds.</p></div>') : `<div>${s.score ? '<p><b>Score run</b> · Kills in a row raise your multiplier. A bite lowers it.</p>' : s.siege && !s.streets && !s.intermission ? '<p><b>' + formation(s).name + '</b> · ' + formation(s).hint + '</p>' : ''}<p><b>${a.eventName}${eventClock(s)}</b> · ${a.eventHint}</p><p>${advice}</p><p><b>${eliteFor(a).name}</b> · ${eliteFor(a).hint}</p><p><b>${powerFor(a).name}</b> · ${needed(s)} kills · F or tap. ${powerFor(a).hint}</p>${mods ? `<p class="ll-owned">${mods}</p>` : ''}</div>`}</div>
     ${objectives}
     <div class="ll-resume-actions"><div class="ll-resume-primary"><button class="ll-start" data-action="resume">${icons.Play} Resume</button>
     ${pack ? `<button data-action="pack" title="Carried guns" aria-label="Carried guns">Guns · ${pack}</button>` : ''}</div>

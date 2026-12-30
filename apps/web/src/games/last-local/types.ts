@@ -14,8 +14,6 @@ export type Hazard = Rect & {
 };
 export type Arena = {
   overhead?: boolean;
-  /** In 3D, the low street camera and hordes that come through the gates. */
-  street?: boolean;
   id: string;
   name: string;
   location: string;
@@ -149,6 +147,8 @@ export type Cue = Point & {
   signal?: EliteKind | 'contract' | 'quick';
   /** News about the team itself, which no other message may cover. Only for this screen. */
   team?: true;
+  /** A horde on its way. No smaller message may cover it. */
+  call?: true;
   type:
     | 'dash'
     | 'mod'

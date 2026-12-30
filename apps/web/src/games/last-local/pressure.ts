@@ -2,6 +2,13 @@ import { roaming, clear } from './sim-geometry';
 import type { Mob, SimState } from './sim-model';
 
 export const MAX_CROWD = 160;
+/**
+ * A modelled body fills more of the screen than a painted one. A 3D round brings fewer and gives
+ * each more room, so you can tell them apart and it is about as hard as before.
+ */
+export const roundShare = (s: SimState) => (!s.streets ? 1 : s.swarm && !s.siege ? 0.7 : 0.8);
+export const roundSize = (s: SimState, size: number) => Math.round(size * roundShare(s));
+
 export function crowdLimit(s: SimState) {
   if (!s.swarm) return 65;
   if (!s.siege || !s.map.overhead) return 125;

@@ -1,4 +1,5 @@
 import { clear, distance, inside } from './sim-geometry';
+import { roundSize } from './pressure';
 import { random, type SimState } from './sim-model';
 import type { EnemyKind, Point } from './types';
 
@@ -138,7 +139,7 @@ export function formation(s: SimState): Formation {
   return formations[(Math.max(1, s.wave) - 1) % formations.length];
 }
 
-export const siegeSize = (wave: number) => Math.min(340, 116 + 28 * wave);
+export const siegeSize = (s: SimState) => roundSize(s, Math.min(340, 116 + 28 * s.wave));
 const enemies: Record<string, EnemyKind> = {
   w: 'walker',
   c: 'charger',
@@ -148,7 +149,7 @@ const enemies: Record<string, EnemyKind> = {
 };
 
 export function siegeKind(s: SimState): EnemyKind {
-  const size = siegeSize(s.wave),
+  const size = siegeSize(s),
     n = size - s.toSpawn;
   if (s.wave % 5 === 0 && (n === Math.floor(size * 0.4) || n === Math.floor(size * 0.8))) return 'boss';
   // The second half of the finale opens into a pincer with a fast escort.
@@ -189,8 +190,8 @@ export function siegeRanks(
 ) {
   const p = s.player;
   const phase = s.wave % formations.length;
-  const spawned = siegeSize(s.wave) - s.toSpawn;
-  const lanes = phase === 0 && spawned >= siegeSize(s.wave) / 2 ? 2 : formation(s).lanes;
+  const spawned = siegeSize(s) - s.toSpawn;
+  const lanes = phase === 0 && spawned >= siegeSize(s) / 2 ? 2 : formation(s).lanes;
   // A single lane clusters opposite the axis. Keep a safe opening lane,
   // then advance around the compass or approach from behind the crosshair.
   let axis = random(s) * Math.PI * 2;

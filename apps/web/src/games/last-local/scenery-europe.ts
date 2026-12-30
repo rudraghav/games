@@ -318,14 +318,16 @@ function striped(k: Kit, a: Paint, b: Paint) {
 }
 
 function chapel(k: Kit) {
-  const blue = 0x2770c7;
-  plinth(k, stone, cream, cream, 0.33);
-  k.box(finish(cream, 'limestone'), 0.42, 0.805, 0, 2.67, 1.326, 1.9);
-  k.drum(cream, 0.61, 1.457, 0, 0.906, 0.597, 1, 16);
+  // Whitewash at night. Any paler and it outshines the operator.
+  const blue = 0x2262ab,
+    wash = 0xa3a5a8;
+  plinth(k, stone, wash, wash, 0.33);
+  k.box(finish(wash, 'limestone'), 0.42, 0.805, 0, 2.67, 1.326, 1.9);
+  k.drum(wash, 0.61, 1.457, 0, 0.906, 0.597, 1, 16);
   k.orb(blue, 0.61, 1.715, 0, 0.969, 0.797, 0.972);
   k.bud(moon, 0.61, 2.527, 0, 0.112);
-  k.box(cream, -1.25, 1.05, 0.56, 0.753, 1.87, 0.568);
-  k.orb(cream, -1.25, 1.957, 0.56, 0.381, 0.411, 0.283);
+  k.box(wash, -1.25, 1.05, 0.56, 0.753, 1.87, 0.568);
+  k.orb(wash, -1.25, 1.957, 0.56, 0.381, 0.411, 0.283);
   k.box(ink, -1.25, 1.72, 0.82, 0.395, 0.412, 0.088);
   k.drum(gold, -1.25, 1.738, 0.898, 0.129, 0.24, 0.56);
   for (let j = 0; j < 3; j++) {
@@ -338,11 +340,11 @@ function chapel(k: Kit) {
 }
 
 function church(k: Kit) {
-  plinth(k, slate, steel, cream, 0.272);
+  plinth(k, slate, steel, 0x9aa3ab, 0.272);
   for (let i = -6; i <= 6; i++) {
     const h = 0.54 + 3.04 / (1 + 0.093 * i * i);
-    k.box(finish(i % 2 ? 0x92a9c3 : 0xc0cdde, 'marble'), i * 0.281, h * 0.5, 0, 0.251, h, 1.457);
-    k.box(cream, i * 0.281, h, 0.017, 0.261, 0.072, 1.559);
+    k.box(finish(i % 2 ? 0x768a9f : 0x8b98a8, 'marble'), i * 0.281, h * 0.5, 0, 0.251, h, 1.457);
+    k.box(0x9aa3ab, i * 0.281, h, 0.017, 0.261, 0.072, 1.559);
     if (i) {
       k.box(slate, i * 0.281, h * 0.535, 0.735, 0.076, h * 0.619, 0.044);
       k.box(steel, i * 0.281, h + 0.047, 0.024, 0.059, 0.055, 1.337);

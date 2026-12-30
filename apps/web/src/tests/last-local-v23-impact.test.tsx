@@ -83,10 +83,10 @@ it('retries without MSAA and distinguishes automatic fallback from Light graphic
   const valid = { isContextLost: () => false };
   const getContext = vi.fn().mockReturnValueOnce(null).mockReturnValueOnce(valid);
   const canvas = { getContext } as unknown as HTMLCanvasElement;
-  expect(worldContext(canvas, 1)).toBe(valid);
+  expect(worldContext(canvas)).toBe(valid);
   expect(getContext.mock.calls.map(([, opts]) => opts.antialias)).toEqual([true, false]);
   getContext.mockClear().mockReturnValue({ isContextLost: () => true });
-  expect(() => worldContext(canvas, 2)).toThrow('3D surface unavailable');
+  expect(() => worldContext(canvas)).toThrow('3D surface unavailable');
   expect(getContext).toHaveBeenCalledTimes(1);
   const { s } = impact('Firecracker');
   expect(runMenu(s, '')).not.toContain('Light graphics');

@@ -65,6 +65,9 @@ const paces = {
 const field = {
   few: { ...paces.classic, growth: 0.085, bite: 1, grace: 0.68, spit: 13 },
   many: { ...paces.swarm, growth: 0.055, bite: 0.5, crowd: 0, grace: 0.68, spit: 7 },
+  // A map with walls also has a shop, a forge, a power and first aid, so its crowd toughens faster.
+  gated: { ...paces.swarm, growth: 0.1, bite: 0.55, crowd: 0.03, grace: 0.66, spit: 7 },
+  gatedFew: { ...paces.classic, growth: 0.05, bite: 0.4, grace: 0.8 },
 } satisfies Record<string, Pace>;
 
 const PRESS = 5;
@@ -72,8 +75,9 @@ const PRESS = 5;
 const WARM_UP = 5;
 
 export function pace(s: Pick<SimState, 'swarm' | 'siege' | 'map' | 'score'>): Pace {
-  // A score run already sends Classic players a thinner crowd, so its bites stay small too.
+  // A score run never pauses, so its bites stay small. Classic already gets a thinner crowd.
   if (s.map.id === 'field') return s.swarm || s.score ? field.many : field.few;
+  if (s.score) return s.swarm ? field.gated : field.gatedFew;
   return s.siege ? paces.siege : s.swarm ? paces.swarm : paces.classic;
 }
 

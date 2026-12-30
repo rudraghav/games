@@ -38,7 +38,7 @@ export function resolveChoice(s: SimState, choice: Choice) {
   const arrived = createArena(next, slot.gun, s.seed, s.swarm, s.siege);
   arrived.tour = { ...trip, stage: trip.stage + 1, elapsed: trip.elapsed + s.time };
   // Set either way. The state below is merged, so an old set of gates would survive the trip.
-  arrived.streets = trip.modern && next.street ? streets() : undefined;
+  arrived.streets = trip.modern ? streets() : undefined;
   arrived.wave = s.wave;
   arrived.intermission = 3.5;
   arrived.special.spent = arrived.kills = s.kills;

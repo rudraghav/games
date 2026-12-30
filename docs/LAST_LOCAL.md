@@ -1,23 +1,43 @@
 # Last Local
 
-## Two sample maps in the original look · 29 December 2026
+## Every map in the approved look · 30 December 2026
 
-Local only, on branch `claude/last-train`. The owner rejected a cartoon version and asked for improvements to the look Codex handed over, in both 2D and 3D. Two maps were changed first, as samples. The other 32 play as before.
+Local only, on branch `claude/last-train`. The owner approved two sample maps on 30 December and asked for the rest, with sharper characters and enemies in 3D. A side-by-side comparison with the version Codex handed over (`9dc43de`) then decided what to keep from each.
 
-- **2D · Open Field, solo.** An endless score run: auto fire on, a multiplier that a bite lowers, a crowd that grows every minute, a surprise every 32 seconds, and a saved best score. The ground gained a road, graves, ponds, fires and more, painted like the grass.
-- **3D · Night Bazaar.** A low camera behind the player, a real street with lit houses, and hordes that come in through marked gates instead of appearing beside you.
-- **Unchanged on purpose.** Enemy, player, gun and landmark art. Lounge challenges, co-op, bot practice and the 2D Night Bazaar keep their rules.
+| Aspect | Better before | What every map has now |
+| --- | --- | --- |
+| Overview in 3D | Codex: a calm, square picture | A steady camera 50 degrees above the ground. It never turns |
+| Seeing who attacks | Codex: nobody is hidden behind cover | The same: bodies are drawn over cover |
+| Sense of place in 3D | The sample: a real street and gates | A street of its own for each of the 28 shared maps |
+| Pace in 2D | The sample: no dead pauses | A score run on all 34 maps, alone and with World Tour off |
+| Telling enemies apart | Neither | One body colour for each enemy type, clean edges, a thin dark line, and room between bodies in 3D |
+| Mess on the ground | Neither | Less blood, fewer bodies, dimmer props and fewer drops |
 
-Measured with the scripted average player in Swarm, eight or six runs each. "Nearby" counts enemies within 12 units during the first minute.
+Share of monsters in the picture at 4, 6 and 8 steps from the player:
 
-| Map | Rules | Lasted | Reached | Kills | Nearby |
-| --- | --- | --- | --- | --- | --- |
-| Open Field | before | 179 s | round 7 | 765 | 34 |
-| Open Field | score run | 140 s | 2:20, 29,910 points | 719 | 62 |
-| Night Bazaar 3D | before | 166 s | round 7 | 818 | 25 |
-| Night Bazaar 3D | pushes | 134–157 s | round 6–7 | 647–765 | 20–23 |
+| Screen | Codex | Sample | Now |
+| --- | --- | --- | --- |
+| Desktop | 100 / 100 / 90 % | 100 / 90 / 72 % | 100 / 100 / 89 % |
+| Upright phone | 100 / 93 / 57 % | 75 / 43 / 26 % | 100 / 100 / 54 % |
+| Sideways phone | 100 / 86 / 70 % | 97 / 82 / 72 % | 100 / 88 / 60 % |
 
-Scripts are not people. Nobody has played either sample yet.
+- **2D, alone.** An endless score run with a best score for each map and horde size. The crowd grows every minute. From 0:40 a horde with a name comes every 32 seconds, and every third one is the boss.
+- **3D.** Rounds on a real street. Each map sends its own named hordes in its own ways: a column, a pincer, a flood, a tide, fast, heavy or from behind.
+- **Unchanged on purpose.** Enemy, player, gun and landmark art. World Tour, lounge challenges, co-op and bot practice keep their rounds in 2D.
+
+How long a scripted player lasts, middle of 18 to 48 runs on six maps (24 runs on eight maps for 2D):
+
+| Horde size | Codex's rounds | 3D now | 2D score run | 2D points |
+| --- | --- | --- | --- | --- |
+| Classic | 549 s | 478 s | 234 s | 12,470 |
+| Swarm | 161 s | 143 s | 127 s | 48,070 |
+| Siege | 154 s | 150 s | 137 s | 96,920 |
+
+A 3D body takes more of the screen, so a 3D round brings fewer (70% in Swarm, 80% in Classic and Siege) and each keeps 1.45 body widths from the next. Each kill pays a little more, so the forge opens as early as before. In Siege the next push waits until half of the last one is down. Swarm and Siege drop half the ammo boxes in 3D; 48 runs each showed no change in difficulty.
+
+Drawing 110 monsters on this Mac takes 3.3 ms on a desktop screen and 2.2 ms at phone size. Codex's version took 1.4 and 1.2 ms with fewer pixels. A frame has 16.7 ms.
+
+Scripts are not people. Nobody has played these maps yet, and no physical phone was used.
 
 ## Browser interruption follow-up · 29 December 2026
 

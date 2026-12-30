@@ -27,7 +27,9 @@ import {
 } from './scenery-kit';
 
 function car(k: Kit, taxi: boolean) {
-  const c = taxi ? 0xffb128 : 0x28d1c5;
+  // Darker than the player's yellow, so nobody gets lost against a parked cab.
+  const c = taxi ? 0xa8691f : 0x1d8f8b,
+    trim = 0xa3486c;
   k.box(ink, 0, 0.231, 0, 3.644, 0.258, 1.76);
   for (const i of sides)
     for (const j of sides) {
@@ -54,7 +56,7 @@ function car(k: Kit, taxi: boolean) {
   k.box(cream, 0.68, 1.455, 0, 0.087, 0.055, 1.81);
   for (const i of sides) {
     k.box(cream, i * 1.887, 0.461, 0, 0.212, 0.101, 2.13);
-    k.box(taxi ? ink : pink, -0.739, 1.11, 0.454 * i, 0.398, 0.38, 0.71, 0, 0, 0.123);
+    k.box(taxi ? ink : trim, -0.739, 1.11, 0.454 * i, 0.398, 0.38, 0.71, 0, 0, 0.123);
     if (taxi) {
       for (let j = 0; j < 11; j++)
         k.box(j % 2 ? cream : ink, -1.092 + 0.185 * j, 0.602, 1.035 * i, 0.184, 0.115, 0.027);
@@ -64,14 +66,14 @@ function car(k: Kit, taxi: boolean) {
   if (taxi) {
     k.box(slate, -1.029, 1.168, 0, 0.085, 0.657, 1.754, 0, 0, -0.55);
     k.box(finish(c, 'lacquer'), -0.124, 1.485, 0, 1.601, 0.133, 1.83);
-    k.box(moon, -0.232, 1.643, 0, 0.321, 0.223, 0.776, 0, 0, 0, true);
+    k.box(0xb79a6a, -0.232, 1.643, 0, 0.321, 0.223, 0.776);
     for (const side of sides) {
       for (let j = -3; j <= 3; j++)
         k.box(j % 2 ? ink : cream, -0.117 + j * 0.221, 1.571, side * 0.796, 0.218, 0.048, 0.161);
       k.box(steel, 1.26, 0.883, side * 0.614, 0.475, 0.043, 0.062);
     }
   } else {
-    k.box(pink, 1.462, 0.883, 0, 0.4, 0.038, 1.734);
+    k.box(trim, 1.462, 0.883, 0, 0.4, 0.038, 1.734);
     for (let j = 0; j < 4; j++) k.box(slate, -1.318 - 0.146 * j, 0.896, 0, 0.064, 0.026, 1.46);
   }
 }
@@ -304,7 +306,7 @@ function sails(k: Kit) {
         const ny = 0.781 + h * Math.sin(a);
         const extent = 0.983 * (1 - (t - 0.06) ** 2.4);
         k.box(
-          n % 2 ? 0xfdf0d2 : 0xe6effb,
+          n % 2 ? 0xb8b1a2 : 0xa0aab8,
           (nx + px) / 2,
           (ny + py) / 2,
           z,

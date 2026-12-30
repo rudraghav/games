@@ -1,7 +1,10 @@
 import {
   Scene,
+  Fog,
+  BackSide,
   MeshBasicMaterial,
-  GreaterDepth,
+  ShaderMaterial,
+  Vector2,
   OrthographicCamera,
   PerspectiveCamera,
   WebGLRenderer,
@@ -25,7 +28,7 @@ import { streetAir } from './scenery-street';
 import { treatments, type Treatment } from './direction';
 import type { Arena, Block, State, Point } from './types';
 import { clamp, crossing, fieldViewRadius } from './sim-geometry';
-import { StreetLens, type Glance } from './street-lens';
+import { StreetLens } from './street-lens';
 
 export const tilt = 0.823;
 const lift = Math.sqrt(1 - tilt * tilt);
@@ -47,20 +50,20 @@ export class View {
   x = 20;
   y = 15;
   squash = tilt;
-  /** The low street camera, while one is in use. Everything else is a parallel projection. */
+  /** The street camera, while one is in use. Everything else is a parallel projection. */
   lens: StreetLens | undefined;
   private readonly street = new StreetLens();
   readonly modeledPickups = new Set<number>();
-  follow(p: Point, w: number, h: number, overhead = false, open = false, glance?: Glance) {
+  follow(p: Point, w: number, h: number, overhead = false, open = false, street = false) {
     this.modeledPickups.clear();
-    this.lens = glance && this.street;
-    if (glance) {
+    this.lens = street ? this.street : undefined;
+    if (street) {
       this.width = w;
       this.height = h;
-      this.street.follow(p, w, h, glance);
+      this.street.follow(p, w, h);
       this.x = this.street.x;
       this.y = this.street.y;
-      this.squash = Math.sin(this.street.pitch);
+      this.squash = this.street.squash;
       this.scale = this.street.size(p);
       return;
     }
@@ -166,8 +169,8 @@ export function worldResolution(light = false) {
     ratio(w: number, h: number, density: number) {
       const peak = Math.min(
         density || 1,
-        light ? 1.75 : 2,
-        Math.sqrt((light ? 1_690_000 : 2_400_000) / (w * h)),
+        light ? 1.75 : 2.5,
+        Math.sqrt((light ? 1_690_000 : 4_100_000) / (w * h)),
         4096 / Math.max(w, h),
       );
       // Maintain legibility on smaller panels while leaving headroom on
@@ -178,23 +181,49 @@ export function worldResolution(light = false) {
   };
 }
 
-// Prefer the system GPU and skip multisampling at high display densities.
-// Some phones can allocate a single-sample surface but reject MSAA.
-export function worldContext(canvas: HTMLCanvasElement, ratio: number) {
+// Prefer the system GPU, and smooth every edge. The picture is often drawn below the density of a
+// sharp screen, so without this its edges turn to stairs. Some phones refuse a smoothed surface.
+export function worldContext(canvas: HTMLCanvasElement) {
   const opts: WebGLContextAttributes = {
     alpha: false,
-    antialias: ratio < 2,
+    antialias: true,
     powerPreference: 'default',
   };
   const ctx =
-    canvas.getContext('webgl2', opts) ??
-    (opts.antialias ? canvas.getContext('webgl2', { ...opts, antialias: false }) : null);
+    canvas.getContext('webgl2', opts) ?? canvas.getContext('webgl2', { ...opts, antialias: false });
   if (!ctx || ctx.isContextLost()) throw new Error('3D surface unavailable');
   return ctx;
 }
 
+/** Width of the ink line round a body, in screen pixels. */
+const outline = 1.7;
+
+/**
+ * The same dark line the 2D figures have. It draws the inside of each part, pushed outward, a little
+ * further from the eye than the body itself, so only the outer shape is lined.
+ */
+function inkOutline() {
+  return new ShaderMaterial({
+    side: BackSide,
+    uniforms: { edge: { value: new Vector2() } },
+    vertexShader: `
+      uniform vec2 edge;
+      void main() {
+        mat3 turn = mat3(instanceMatrix);
+        vec3 out3 = turn * (normal / vec3(dot(turn[0], turn[0]), dot(turn[1], turn[1]), dot(turn[2], turn[2])));
+        vec4 at = viewMatrix * instanceMatrix * vec4(position, 1.0);
+        vec2 way = (viewMatrix * vec4(out3, 0.0)).xy;
+        gl_Position = projectionMatrix * at;
+        vec4 behind = projectionMatrix * (at - vec4(0.0, 0.0, 0.14, 0.0));
+        gl_Position.z = behind.z / behind.w * gl_Position.w;
+        gl_Position.xy += way / max(length(way), 1e-4) * edge * gl_Position.w;
+      }`,
+    fragmentShader: 'void main() { gl_FragColor = vec4(0.012, 0.014, 0.03, 1.0); }',
+  });
+}
+
 export function makeWorld(canvas: HTMLCanvasElement, stains?: ReturnType<typeof splatter>) {
-  const context = worldContext(canvas, window.devicePixelRatio);
+  const context = worldContext(canvas);
   const renderer = new WebGLRenderer({ canvas, context, alpha: false });
   renderer.autoClear = false;
   renderer.info.autoReset = false;
@@ -208,13 +237,7 @@ export function makeWorld(canvas: HTMLCanvasElement, stains?: ReturnType<typeof 
     air: ReturnType<typeof streetAir> | undefined;
   const flat = new OrthographicCamera(-12, 12, 8, -8, 0.1, 140);
   const deep = new PerspectiveCamera(40, 1, 1.5, 150);
-  // Bodies behind a stall or a tower still show as a faint shape.
-  const ghost = new MeshBasicMaterial({
-    transparent: true,
-    opacity: 0.2,
-    depthFunc: GreaterDepth,
-    depthWrite: false,
-  });
+  const ink = inkOutline();
   const resolution = worldResolution();
   const flashColor = new Color();
   let ratio = 0,
@@ -258,15 +281,20 @@ export function makeWorld(canvas: HTMLCanvasElement, stains?: ReturnType<typeof 
       scene.add(sky, sun);
       // Preserve the grade of each district, with a low backlight on the
       // silhouette and a warm pool moving only with nearby characters.
-      const rim = new DirectionalLight(light.rim, 1.26);
+      const rim = new DirectionalLight(light.rim, 2);
       rim.position.set(4, 2.4, -7);
       lamp = new PointLight(0xffebcf, 3.1, 5.7, 1.35);
-      figures.add(sky.clone(), sun.clone(), rim, lamp);
-      dress = buildScenery(scene, a, look, a.street);
+      // Bodies get more light than the street, so the fight reads first and the place second.
+      const near = sky.clone(),
+        key = sun.clone();
+      near.intensity *= 1.45;
+      key.intensity *= 1.2;
+      figures.add(near, key, rim, lamp);
+      dress = buildScenery(scene, a, look, true);
       gate = machinery(scene, a);
       animate = movingLights(scene);
       stepActors = createActors(figures, stains, light.direction);
-      if (a.street) air = streetAir(scene, figures, a, look);
+      air = streetAir(scene, figures, a);
       resolution.reset();
       width = 0;
     },
@@ -295,6 +323,12 @@ export function makeWorld(canvas: HTMLCanvasElement, stains?: ReturnType<typeof 
         deep.updateProjectionMatrix();
         deep.position.set(eye.x, eye.height, eye.y);
         deep.lookAt(lens.x, eye.focus, lens.y);
+        if (scene.fog instanceof Fog) {
+          // Haze belongs to the far end of the street. It never greys the fight, however far back
+          // a narrow screen has to stand.
+          scene.fog.near = lens.reach + 9;
+          scene.fog.far = lens.reach + 46;
+        }
       } else {
         flat.position.set(v.x, 54 * tilt, v.y + 54 * lift);
         flat.lookAt(v.x, 0, v.y);
@@ -323,22 +357,22 @@ export function makeWorld(canvas: HTMLCanvasElement, stains?: ReturnType<typeof 
       renderer.info.reset();
       renderer.clear();
       renderer.render(scene, camera);
-      if (lens) {
-        // From down here a tower really hides what is behind it. Show those bodies faintly
-        // instead of painting them on top of the roof.
-        const flats = figures.children.filter((o) => /shadow|contacts|marker/.test(o.name));
-        for (const o of flats) o.visible = false;
-        figures.overrideMaterial = ghost;
-        renderer.render(figures, camera);
-        figures.overrideMaterial = null;
-        for (const o of flats) o.visible = true;
-      } else renderer.clearDepth();
+      renderer.clearDepth();
+      // A dark line round every body first, then the bodies over it.
+      const flats = figures.children.filter((o) => /shadow|contacts|marker|lights/.test(o.name));
+      const shown = flats.filter((o) => o.visible);
+      ink.uniforms.edge.value.set(2 / width, 2 / height).multiplyScalar(outline);
+      for (const o of shown) o.visible = false;
+      figures.overrideMaterial = ink;
+      renderer.render(figures, camera);
+      figures.overrideMaterial = null;
+      for (const o of shown) o.visible = true;
       renderer.render(figures, camera);
     },
     clear,
     dispose() {
       clear();
-      ghost.dispose();
+      ink.dispose();
       renderer.dispose();
       // Only the terminal dispose path gives up this dedicated canvas.
       // Restart and map changes reuse the surface via clear().

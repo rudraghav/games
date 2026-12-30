@@ -41,13 +41,23 @@ The same prop can serve a different purpose in another district. For example,
 a bus can hide an entire approach, while a row of phone boxes breaks sight
 lines without forcing a long detour.
 
-## Streets in 3D
+## Two games on every shared map
 
-A map with `street: true` in `maps.ts` plays as a street in Modern 3D. So far that is only Night Bazaar.
-Its Arcade 2D view, challenges and co-op are unchanged. To convert another map: give it buildings and
-arches in `scenery-street.ts`, keep three or four portals on the edges with room for a passage behind
-each, and compare it with the ordinary rules using
-`node scripts/last-local/balance.mjs --style street --maps ID --seeds 8` and `--style rounds`.
+Alone on one map in Arcade 2D, every map is an endless score run. In Modern 3D the same map is played in
+rounds on a real street. World Tour, lounge challenges, co-op and bot practice keep plain rounds in 2D.
+
+- `hordes.ts` holds the plan of each map with gates: the names of its hordes, how each one moves
+  (column, pincer, flood, tide, fast, heavy, behind) and the enemy this place sends more of. Both views use it.
+- `gates.ts` holds the shared rules: which gates light up, the order a horde lines up in, and the walk
+  through the wall. `score-run.ts` runs the 2D game, `street-push.ts` the 3D rounds.
+- `street-sets.ts` finds the 3D street of a map in `street-bazaar.ts`, `street-asia.ts`,
+  `street-europe.ts` or `street-world.ts`. `street-kit.ts` has the shared parts.
+
+To add a map: give it three or four portals on the edges, a plan in `hordes.ts` and a street of two or
+three strong shapes per building in dark tones, under 65,000 triangles. The people in the fight must stay
+the brightest things on screen: no pale roofs or tables, and lit posts only here and there. Then compare
+`node scripts/last-local/balance.mjs --style street --maps ID --seeds 8` with `--style rounds`, and
+`--style score` with a map that already feels right.
 
 ## Routes and events
 

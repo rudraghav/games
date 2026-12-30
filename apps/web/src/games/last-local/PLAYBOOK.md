@@ -16,15 +16,17 @@ a second, and a crowd touching you hurts more than one enemy does. Never let the
 close the ring: keep a gap to run through. Crowds bite gently at first and reach
 full strength in round five.
 
-The **Arcade 2D** build starts with **Swarm**. You face 42 enemies immediately and
-72 in round one. Sweep the front rank with the rifle, keep moving when you
-reload, and leave the scattered pickups until you have room to breathe.
-Lethal shots can carry into the next target. Ordinary enemies drop two
-scrap each. Save 200 for the forge or use the extra ammunition in the street.
-Chargers join from round two, spitters from round three and brutes from round four.
+The **Arcade 2D** build starts with **Swarm**, as a score run: about 40 enemies walk in through
+the gates in the first five seconds and the crowd never stops. With **World Tour** on you play rounds instead,
+with 42 enemies at the start and 72 in round one. Sweep the front rank with the rifle, keep moving when
+you reload, and leave the scattered pickups until you have room to breathe. Lethal shots can carry into
+the next target. Ordinary enemies drop two scrap each. Save 200 for the forge or use the extra
+ammunition in the street. In rounds, chargers join from round two, spitters from round three and brutes
+from round four.
 
-The **Modern 3D** build starts with **Classic**. Four enemies are present at the start
-and nine arrive in the first round. You can study the map and try lining up
+The **Modern 3D** build starts with **Classic**. Nobody is there at the start,
+and seven enemies come through a gate in the first round (50 in Swarm, 115 in Siege). They pay 13 scrap each, so the first
+200 for the forge still comes in round two. You can study the map and try lining up
 shots with unfamiliar guns. Pick the other rendering style to switch
 editions. The button beside the two editions switches the wave size in
 either one. Make your choice before starting a run.
@@ -54,29 +56,35 @@ To let nearby friends watch your challenge, check **Share my live radar with thi
 
 Choose **Arcade 2D → All maps → Top-down**. The gold arcs mark your shoulders. The gap at the barrel points where you shoot, independent of your movement. From round one, green crawlers drag themselves forward in bursts. From round two, small groups flank you and sprinters pause for half a second before rushing along the dashed line. Step sideways once their direction locks. From round three, the blue arc on an armoured enemy shows the protected front. Shoot from the side or use a piercing weapon.
 
-## Open Field · a score run
+## Arcade 2D · a score run on every map
 
-Choose **Arcade 2D → All maps → Open Field**. Solo, it is one endless run for a top score. Auto fire is on, so you only have to move. Press G to aim and fire yourself; the game remembers your choice.
+Alone on one map, with **World Tour** off, you play one endless run for a top score. Auto fire is on, so you only have to move. Press G to aim and fire yourself. The game remembers your choice.
 
-- **Keep moving.** The crowd never clears and grows every minute. Half of it comes from ahead of you, so a straight line is never free. Turn, and use the gap.
+- **Keep moving.** The crowd never clears and grows every minute. Most of it comes from where you are heading, so turn often and use the gap.
 - **Guard the multiplier.** Kills in a row raise it from ×1 to ×8. The gold bar under your score is the time left to find the next kill. A bite costs one step.
-- **Run for the drops.** Every 32 seconds a surprise arrives: runners, a wall with a gap, heavies, or a ring you must break out of. A gun and ammunition wait on the far side of it.
+- **Watch for the horde.** At 40 seconds, and every 32 seconds after that, a gate glows red and a horde with a name comes through it. Each map has its own. An elite leads it. Every third one is the boss.
+- **Run for the drops.** Each horde leaves a gun and ammunition at a gate it is not using.
 
-Two more weapons and a pack of ammunition start near you. Your backup pistol always has reserve ammo. The road, graves, ponds and fires are painted on the ground: steer by them, nothing blocks you. Your best score is saved separately for Classic, Swarm and Siege on this device.
+Your best score is saved on this device for each map and horde size. A map counts as cleared once you beat its boss. The forge, shop, gate and hazards all work as usual. There are no upgrades and no extraction stops: those belong to World Tour and Modern 3D.
 
-Co-op, bot practice and lounge challenges on Open Field still play in rounds and count kills. There are no purchases, obstacles, hazards, bosses, contracts, upgrades or extraction stops, so the sections about them below apply to the other 33 maps.
+### Open Field
+
+There are no walls here, so the crowd comes over the horizon, half of it from ahead of you. The surprises are runners, a wall with a gap, heavies, and a ring you must break out of. Two more weapons and a pack of ammunition start near you. Your backup pistol always has reserve ammo. The road, graves, ponds and fires are painted on the ground: steer by them, nothing blocks you. There are no purchases, hazards, bosses or contracts.
+
+Co-op, bot practice and lounge challenges on Open Field still play in rounds and count kills.
 
 When your reserve runs out, the last third of your magazine triggers a marker for the nearest ammo pack. The gold arrow points to an off-screen pack. Swap back to the primary after refilling.
 
-## Night Bazaar in Modern 3D
+## Modern 3D · rounds on a real street
 
-This map plays differently in 3D. The camera sits low behind you and leans the way you aim. Enemies never appear beside you: they come in through the gates of the bazaar.
+In 3D the same map is a different game. You stand in a square with real houses around it, and the camera stays steady above you, so up is always north. Enemies never appear beside you: they come in through the gates.
 
 - **Watch the gates.** Red light on the paving and a red arrow show which gates are about to open. You have 1.7 seconds.
+- **Learn the names.** Every map has its own hordes, named for the place. A column comes in one long line. A pincer closes from two sides. A flood uses every gate. A tide comes in three parts. An ambush comes from behind you.
 - **Do not settle.** After nine seconds in one spot, the next push comes from two opposite sides.
 - **Cross the square.** Each broken push leaves health, ammunition, a gun or a shield at its gate.
 
-Rounds one and two are a single push from several gates. Later rounds have two or three, each larger than the last. The next one is called as soon as the last starts to thin out.
+Rounds one and two are a single push. Later rounds have two or three, each larger than the last. The next one is called as soon as the last starts to thin out. Upgrades, extraction and the boss in round five work as before.
 
 ## Signal Yard · Arcade 2D only
 

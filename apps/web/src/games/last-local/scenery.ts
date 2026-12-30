@@ -12,7 +12,6 @@ import {
   type Lamp,
   brass,
   bulbs,
-  cream,
   gold,
   ink,
   moon,
@@ -205,7 +204,9 @@ function perimeter(k: Kit, map: Arena) {
       k.box(rail, 0, 0.149, 0, 0.974, 0.088, 0.43);
       if (i % 4 === 0 || (gate !== undefined && Math.abs(gate - t) < 2.28)) {
         k.box(rail, 0, 0.276, 0, 0.37, 0.53, 0.39);
-        k.box(i % 8 === 0 ? map.accent : cream, 0, 0.586, 0, 0.315, 0.093, 0.342, 0, 0, 0, true);
+        // Every other post is lit. A row of bright caps would pull the eye off the fight.
+        const lit = i % 8 === 0;
+        k.box(lit ? map.accent : 0x6f6258, 0, 0.586, 0, 0.315, 0.093, 0.342, 0, 0, 0, lit);
       } else if (i % 2 === 1) k.box(map.trim, 0, 0.201, 0, 0.897, 0.02, 0.131);
     }
   }

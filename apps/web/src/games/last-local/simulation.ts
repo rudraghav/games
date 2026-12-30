@@ -20,7 +20,7 @@ export type { SimState } from './sim-model';
 export { prompt } from './sim-market';
 export { phase } from './sim-horde';
 
-/** `street` sends rounds through the gates of a street map. `score` is an endless field run. */
+/** `street` sends rounds through the gates of a street map. `score` is one endless run. */
 export type RunStyle = 'street' | 'score';
 
 export function createState(
@@ -32,8 +32,8 @@ export function createState(
   style?: RunStyle,
 ): SimState {
   const s = createArena(map, gun, seed, swarm, siege);
-  if (style === 'street' && map.street) s.streets = streets();
-  if (style === 'score' && map.id === 'field') s.score = scoreRun();
+  if (style === 'street') s.streets = streets();
+  if (style === 'score') s.score = scoreRun();
   startWave(s);
   setupCache(s);
   return s;

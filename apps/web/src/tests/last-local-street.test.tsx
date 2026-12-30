@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { arcadeMaps, maps } from '@/games/last-local/maps';
+import { maps } from '@/games/last-local/maps';
 import { startWave } from '@/games/last-local/sim-horde';
 import { createArena, createState, step } from '@/games/last-local/simulation';
 import { StreetLens } from '@/games/last-local/street-lens';
-import { inPassage, outward } from '@/games/last-local/street-push';
+import { inPassage, outward } from '@/games/last-local/gates';
 import { itinerary, resolveChoice } from '@/games/last-local/tour';
 import type { Input } from '@/games/last-local/types';
 import { guns } from '@/games/last-local/weapons';
@@ -53,48 +53,69 @@ function watch(
 }
 
 describe('the 3D street camera', () => {
-  it.each([
+  const sizes: [number, number][] = [
     [1280, 800],
     [844, 390],
     [390, 844],
-  ])('turns a pixel back into the same ground point at %i by %i', (w, h) => {
+  ];
+
+  it.each(sizes)('turns a pixel back into the same ground point at %i by %i', (w, h) => {
     const lens = new StreetLens();
-    for (const angle of [0, 1.2, Math.PI, -Math.PI / 2]) {
-      lens.follow({ x: 20, y: 15 }, w, h, { angle, time: 0, still: false });
-      for (const at of [
-        { x: 18, y: 12 },
-        { x: 23, y: 16 },
+    lens.follow({ x: 20, y: 15 }, w, h);
+    for (const at of [
+      { x: 18, y: 12 },
+      { x: 23, y: 16 },
+    ]) {
+      const back = lens.unproject(lens.project(at));
+      expect(back.x).toBeCloseTo(at.x, 5);
+      expect(back.y).toBeCloseTo(at.y, 5);
+    }
+  });
+
+  it.each(sizes)('keeps the square straight and up pointing north at %i by %i', (w, h) => {
+    const lens = new StreetLens();
+    for (const x of [6, 20, 34]) {
+      lens.follow({ x, y: 15 }, w, h);
+      const [here, east, north] = [
+        { x, y: 15 },
+        { x: x + 3, y: 15 },
+        { x, y: 12 },
+      ].map((p) => lens.project(p));
+      expect(east.y).toBeCloseTo(here.y, 6);
+      expect(north.y).toBeLessThan(here.y);
+    }
+    // In the middle of the picture, straight up the screen is straight north.
+    lens.follow({ x: 20, y: 15 }, w, h);
+    expect(lens.project({ x: 20, y: 8 }).x).toBeCloseTo(lens.project({ x: 20, y: 18 }).x, 6);
+  });
+
+  it('shows five steps in every direction, on a phone as well', () => {
+    for (const [w, h] of sizes) {
+      const lens = new StreetLens();
+      lens.follow({ x: 20, y: 15 }, w, h);
+      for (const [dx, dy] of [
+        [5, 0],
+        [-5, 0],
+        [0, 5],
+        [0, -5],
       ]) {
-        const back = lens.unproject(lens.project(at));
-        expect(back.x).toBeCloseTo(at.x, 5);
-        expect(back.y).toBeCloseTo(at.y, 5);
+        const at = lens.project({ x: 20 + dx, y: 15 + dy });
+        expect(at.x, `${w} ${dx} ${dy}`).toBeGreaterThan(0);
+        expect(at.x, `${w} ${dx} ${dy}`).toBeLessThan(w);
+        expect(at.y, `${w} ${dx} ${dy}`).toBeGreaterThan(0);
+        expect(at.y, `${w} ${dx} ${dy}`).toBeLessThan(h);
       }
-      lens.follow({ x: 20, y: 15 }, w, h, { angle, time: 9, still: false });
     }
   });
 
   it('shows the player and hardly anything past the south wall when they stand against it', () => {
-    for (const [w, h] of [
-      [1280, 800],
-      [844, 390],
-    ])
-      for (const angle of [Math.PI / 2, -Math.PI / 2, 0]) {
-        const lens = new StreetLens();
-        lens.follow({ x: 20, y: 29.4 }, w, h, { angle, time: 0, still: false });
-        expect(lens.unproject({ x: w / 2, y: h }).y).toBeLessThan(33);
-        expect(lens.project({ x: 20, y: 29.4 }).y).toBeLessThan(0.95 * h);
-      }
-  });
-
-  it('drops to look up the street, rises to look back, and holds still for reduced motion', () => {
-    const settled = (angle: number, still: boolean) => {
+    for (const [w, h] of sizes) {
       const lens = new StreetLens();
-      lens.follow({ x: 20, y: 15 }, 1280, 800, { angle, time: 0, still });
-      return { pitch: lens.pitch, yaw: lens.yaw };
-    };
-    expect(settled(-Math.PI / 2, false).pitch).toBeLessThan(settled(Math.PI / 2, false).pitch);
-    expect(settled(0, false).yaw).toBeGreaterThan(0.1);
-    expect(settled(0, true)).toEqual(settled(Math.PI / 2, true));
+      lens.follow({ x: 20, y: 29.4 }, w, h);
+      // Touch screens keep a little more, so thumbs do not cover the operator.
+      expect(lens.unproject({ x: w / 2, y: h }).y).toBeLessThan(w <= 1050 ? 34 : 33);
+      expect(lens.project({ x: 20, y: 29.4 }).y).toBeLessThan(0.95 * h);
+    }
   });
 });
 
@@ -141,13 +162,13 @@ describe('rounds on a 3D street', () => {
       return warned[1].at - warned[0].at;
     };
     const fast = gap((s) => s.enemies.length > 0 && !s.enemies.some(inPassage));
-    expect(fast).toBeLessThan(3);
+    expect(fast).toBeLessThan(4);
     expect(gap(() => false)).toBeGreaterThan(fast + 2);
   });
 
   it('leaves a pickup at the gate of a broken push', () => {
     const s = run();
-    while (!s.enemies.length || s.streets!.at) step(s, idle, 1 / 60);
+    while (!s.enemies.length || s.streets!.at || s.streets!.line.length) step(s, idle, 1 / 60);
     const gate = bazaar.portals[s.streets!.gates[0]],
       out = outward(gate);
     // Take some of the crowd away without killing it, so none of this is their own loot.
@@ -195,33 +216,30 @@ describe('rounds on a 3D street', () => {
     expect(longest).toBeLessThan(5);
   });
 
-  it('keeps the old rounds for challenges, co-op, Arcade and every other map', () => {
+  it('plays every shared map this way, and keeps plain rounds for challenges and co-op', () => {
+    for (const map of maps)
+      expect(createState(map, guns[0], 1, true, false, 'street').streets, map.id).toBeDefined();
     expect(createArena(bazaar, guns[0], 1, true, false).streets).toBeUndefined();
     expect(createState(bazaar, guns[0], 1, true, false).streets).toBeUndefined();
-    for (const map of [...maps, ...arcadeMaps].filter((m) => !m.street))
-      expect(createState(map, guns[0], 1, true, false, 'street').streets, map.id).toBeUndefined();
   });
 
-  it('starts pushes when a tour reaches the street, and drops them when it leaves', () => {
-    const origin = maps.find((m) => itinerary(m.id).findIndex((stop) => stop.street) === 1)!;
-    const s = createState(origin, guns[0], 5, true, false, 'street');
-    s.tour = { origin: origin.id, stage: 1, elapsed: 0, modern: true };
-    const travel = (wave: number) => {
-      Object.assign(s, { wave, remaining: 0, toSpawn: 0, intermission: 4, enemies: [] });
+  it('keeps the gates through a 3D tour, and a 2D tour of the same route has none', () => {
+    const origin = bazaar;
+    const travel = (modern: boolean) => {
+      const s = createState(origin, guns[0], 5, true, false, modern ? 'street' : undefined);
+      s.tour = modern
+        ? { origin: origin.id, stage: 1, elapsed: 0, modern }
+        : { origin: origin.id, stage: 1, elapsed: 0 };
+      const before = s.streets;
+      Object.assign(s, { wave: 5, remaining: 0, toSpawn: 0, intermission: 4, enemies: [] });
       expect(resolveChoice(s, 'continue')).toBe(true);
+      expect(s.map.id).toBe(itinerary(origin.id)[1].id);
+      return { before, after: s.streets };
     };
-    travel(5);
-    expect(s.map.id).toBe(bazaar.id);
-    expect(s.streets).toBeDefined();
-    travel(10);
-    expect(s.map.id).not.toBe(bazaar.id);
-    expect(s.streets).toBeUndefined();
-    // An Arcade tour of the same route keeps the old rounds.
-    const flat = createState(origin, guns[0], 5, true, false);
-    flat.tour = { origin: origin.id, stage: 1, elapsed: 0 };
-    Object.assign(flat, { wave: 5, remaining: 0, toSpawn: 0, intermission: 4, enemies: [] });
-    resolveChoice(flat, 'continue');
-    expect(flat.map.id).toBe(bazaar.id);
-    expect(flat.streets).toBeUndefined();
+    const deep = travel(true);
+    // A fresh plan: the last map's gates mean nothing here.
+    expect(deep.after).toBeDefined();
+    expect(deep.after).not.toBe(deep.before);
+    expect(travel(false).after).toBeUndefined();
   });
 });

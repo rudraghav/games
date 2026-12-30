@@ -1,71 +1,53 @@
 import type { Point } from './types';
 
-/** Where the player looks, so the camera can lean the same way. */
-export interface Glance {
-  /** Heading on the ground, in radians. */
-  angle: number;
-  /** Run time in seconds. The camera only moves while the run does. */
-  time: number;
-  /** Reduced motion: the camera follows, but never swings or tilts. */
-  still: boolean;
-}
-
 const degrees = Math.PI / 180;
-const field = 40 * degrees;
 /** Height the camera looks at: the operator's chest. */
 const focus = 0.95;
+const pitch = 50 * degrees;
+const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n));
 
 /**
- * A low camera with real depth for the 3D streets. Looking up the street it drops to show the
- * hordes coming. Looking back it rises, so nobody is bitten by something below the screen.
+ * A steady camera with real depth for the 3D streets. It never turns or tilts, so walls stay square
+ * to the screen and up is always north. It stands far enough back to show as much of the fight as
+ * the overhead view does, on a phone as well as on a desktop.
  */
 export class StreetLens {
-  pitch = 40 * degrees;
-  yaw = 0;
-  reach = 15;
+  /** Camera angle above the ground, as the sine used to flatten marks on the floor. */
+  readonly squash = Math.sin(pitch);
+  reach = 20;
   focal = 1;
+  field = 36;
   /** Ground point in the middle of the picture. */
-  x = 0;
-  y = 0;
+  x = 20;
+  y = 15;
   private width = 0;
   private height = 0;
-  private clock = -1;
-  private look = { x: 0, y: -1 };
 
-  follow(p: Point, w: number, h: number, { angle, time, still }: Glance) {
+  follow(p: Point, w: number, h: number) {
     this.width = w;
     this.height = h;
-    const goal = still ? { x: 0, y: -0.35 } : { x: Math.cos(angle), y: Math.sin(angle) };
-    const passed = time - this.clock;
-    // Half a second to come round. A new run, or a jump in time, starts settled.
-    const ease = this.clock < 0 || passed < 0 || passed > 0.5 ? 1 : 1 - Math.exp(-passed * 1.9);
-    this.clock = time;
-    this.look.x += (goal.x - this.look.x) * ease;
-    this.look.y += (goal.y - this.look.y) * ease;
-    const { x: side, y: back } = this.look;
-    this.yaw = still ? 0 : side * 13 * degrees;
-    this.pitch = (39 + 8.5 * back) * degrees;
-    // A tall phone sees a narrower street, so step back to keep both pavements in view.
     const aspect = w / h;
-    this.reach = 15.5 + 1.5 * Math.max(0, back) + 5 * Math.max(0, 2 - aspect);
-    this.focal = h / 2 / Math.tan(field / 2);
-    // Keep the operator a little below the middle and lead toward the aim.
-    this.x = Math.min(35, Math.max(5, p.x + side * 1.5));
-    // Stop at the south wall. Past it there is nothing to see but the dark.
-    this.y = Math.min(25.2, Math.max(3.5, p.y - 1.5 + back * 1.5));
+    // An upright phone sees a narrow street. A wider lens keeps the depth without standing miles back.
+    this.field = clamp(50 - 20 * (aspect - 0.6), 36, 50);
+    this.focal = h / 2 / Math.tan((this.field * degrees) / 2);
+    // Ground units from the operator to each side of the picture.
+    const half = clamp(12.5 * Math.sqrt(aspect / 1.6), 6.7, 13);
+    this.reach = (half * this.focal) / (w / 2);
+    this.x = clamp(p.x, half * 0.8, 40 - half * 0.8);
+    // Stop near the south wall, with room under it for thumbs. Past it there is only the dark.
+    this.y = 0;
+    const below = this.unproject({ x: w / 2, y: h }).y;
+    const thumbs = ((w <= 1050 ? 96 : 30) * this.reach) / this.focal;
+    this.y = Math.min(Math.max(4.5, p.y - 0.3), 30.4 + thumbs - below);
   }
 
-  /** Distance from the eye along the line of sight, and the offsets across and up the picture. */
+  /** Distance from the eye along the line of sight, and the offset up the picture. */
   private place(p: Point, height: number) {
-    const dx = p.x - this.x,
-      dy = p.y - this.y,
+    const along = this.y - p.y,
       rise = height - focus;
-    const across = dx * Math.cos(this.yaw) + dy * Math.sin(this.yaw),
-      along = dx * Math.sin(this.yaw) - dy * Math.cos(this.yaw);
     return {
-      across,
-      up: along * Math.sin(this.pitch) + rise * Math.cos(this.pitch),
-      depth: Math.max(1.2, this.reach + along * Math.cos(this.pitch) - rise * Math.sin(this.pitch)),
+      up: along * Math.sin(pitch) + rise * Math.cos(pitch),
+      depth: Math.max(1.2, this.reach + along * Math.cos(pitch) - rise * Math.sin(pitch)),
     };
   }
 
@@ -75,44 +57,31 @@ export class StreetLens {
   }
 
   project(p: Point, height = 0) {
-    const { across, up, depth } = this.place(p, height);
+    const { up, depth } = this.place(p, height);
     const k = this.focal / depth;
-    return { x: this.width / 2 + across * k, y: this.height / 2 - up * k };
+    return { x: this.width / 2 + (p.x - this.x) * k, y: this.height / 2 - up * k };
   }
 
   /** The ground point under a pixel, at the given height. Above the horizon it stays far ahead. */
   unproject(at: Point, height = 0): Point {
     const sx = (at.x - this.width / 2) / this.focal,
       sy = (this.height / 2 - at.y) / this.focal;
-    const sin = Math.sin(this.pitch),
-      cos = Math.cos(this.pitch);
+    const sin = Math.sin(pitch),
+      cos = Math.cos(pitch);
     const fall = sin - sy * cos;
     const drop = focus + this.reach * sin - height;
     const t = fall > 0.02 ? Math.min(80, drop / fall) : 80;
-    const along = -this.reach * cos + t * (cos + sy * sin),
-      across = t * sx;
-    return {
-      x: this.x + across * Math.cos(this.yaw) + along * Math.sin(this.yaw),
-      y: this.y + across * Math.sin(this.yaw) - along * Math.cos(this.yaw),
-    };
+    return { x: this.x + t * sx, y: this.y + this.reach * cos - t * (cos + sy * sin) };
   }
 
   /** Where the eye is and what it looks at, for the 3D renderer. */
   eye() {
-    const back = this.reach * Math.cos(this.pitch);
     return {
-      x: this.x - Math.sin(this.yaw) * back,
-      y: this.y + Math.cos(this.yaw) * back,
-      height: focus + this.reach * Math.sin(this.pitch),
+      x: this.x,
+      y: this.y + this.reach * Math.cos(pitch),
+      height: focus + this.reach * Math.sin(pitch),
       focus,
-      field: field / degrees,
+      field: this.field,
     };
-  }
-
-  /** Turn a direction on the screen's stick or keys into one on the ground. */
-  turn(x: number, y: number): Point {
-    const cos = Math.cos(this.yaw),
-      sin = Math.sin(this.yaw);
-    return { x: x * cos - y * sin, y: x * sin + y * cos };
   }
 }

@@ -1,15 +1,15 @@
 import { clock, points } from './score-run';
 import type { SimState } from './sim-model';
 
-type Pace = Pick<SimState, 'swarm' | 'siege'>;
+type Pace = Pick<SimState, 'swarm' | 'siege'> & { map?: { id: string } };
 const tier = (p: Pace) => (p.siege ? 'Siege' : p.swarm ? 'Swarm' : 'Classic');
 
-// Two numbers per pace: kills in a run played by rounds, and points in a score run. Only a
-// completed solo Open Field run can write one. No account, identifiers or score submission.
+// Points for every map and pace, from completed solo score runs. Open Field also keeps the kills of
+// runs played by rounds. No account, identifiers or score submission.
 export function fieldRecords() {
   const scores = new Map<string, number>();
   const key = (p: Pace, scored: boolean) =>
-    'games.last-local.field.' + (scored ? 'score' : 'kills') + '.v1.' + tier(p);
+    `games.last-local.${p.map?.id ?? 'field'}.${scored ? 'score' : 'kills'}.v1.${tier(p)}`;
   function read(id: string) {
     let value = scores.get(id) ?? 0;
     try {
@@ -26,7 +26,7 @@ export function fieldRecords() {
   function finish(s: SimState) {
     const id = key(s, !!s.score),
       value = s.score?.points ?? s.kills;
-    if (s.team || !s.over || s.map.id !== 'field' || value <= read(id)) return false;
+    if (s.team || !s.over || (!s.score && s.map.id !== 'field') || value <= read(id)) return false;
     scores.set(id, value);
     try {
       localStorage.setItem(id, String(value));

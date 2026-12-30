@@ -1,4 +1,5 @@
-// Grade the environment separately from HUD and emergency signals.
+// Grade the environment separately from HUD and emergency signals. Lift the light before adding
+// contrast, or a dark floor turns pure black and hides what stands on it.
 export const treatments = {
   ember: {
     name: 'Ember',
@@ -6,7 +7,7 @@ export const treatments = {
     key: 0xffd19e,
     ground: 0x4d577b,
     ink: '#1a1117',
-    filter: 'saturate(.69) contrast(1.11) brightness(.91)',
+    filter: 'brightness(1.08) contrast(1.08) saturate(.76)',
     dust: '#efa760',
   },
   ink: {
@@ -15,7 +16,7 @@ export const treatments = {
     key: 0xe3f1ff,
     ground: 0x60566b,
     ink: '#101419',
-    filter: 'saturate(.28) contrast(1.24) brightness(.92)',
+    filter: 'brightness(1.14) contrast(1.14) saturate(.4)',
     dust: '#bbcdd6',
   },
   rain: {
@@ -24,7 +25,7 @@ export const treatments = {
     key: 0xffe2c6,
     ground: 0x4d5c83,
     ink: '#0d1722',
-    filter: 'saturate(.68) contrast(1.13) brightness(.94)',
+    filter: 'brightness(1.1) contrast(1.09) saturate(.76)',
     dust: '#96bccc',
   },
   vhs: {
@@ -33,7 +34,7 @@ export const treatments = {
     key: 0xffc4ce,
     ground: 0x704c7b,
     ink: '#140f23',
-    filter: 'saturate(.82) contrast(1.16) brightness(.93)',
+    filter: 'brightness(1.12) contrast(1.1) saturate(.87)',
     dust: '#c9addb',
   },
   jade: {
@@ -42,7 +43,7 @@ export const treatments = {
     key: 0xffe8c5,
     ground: 0x4d636d,
     ink: '#0b1918',
-    filter: 'saturate(.57) contrast(1.07) brightness(.9)',
+    filter: 'brightness(1.06) contrast(1.05) saturate(.66)',
     dust: '#c4f5e2',
   },
 };

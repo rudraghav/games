@@ -352,7 +352,7 @@ export function splatter() {
     }
     if (!fallen) return;
     const [kind, a, b] = streets[s.map.id] ?? streets.depot;
-    for (let i = 0; i < 4; i++)
+    for (let i = 0; i < 2; i++)
       toss(
         s,
         p,
@@ -362,7 +362,8 @@ export function splatter() {
         0.57 + rand() * 1.26,
         0.085 + rand() * 0.105,
       );
-    toss(s, p, 'metal', '#687489', angle + 0.7 + rand() * 1.2, 0.56 + rand() * 0.83, 0.219);
+    if (f.fallen?.plate)
+      toss(s, p, 'metal', '#687489', angle + 0.7 + rand() * 1.2, 0.56 + rand() * 0.83, 0.219);
   }
 
   function ground(
@@ -374,7 +375,6 @@ export function splatter() {
     blood: boolean,
   ) {
     if (!marks.length) return;
-    const field = s.map.id === 'field';
     const { canvas, cell } = (sheet ??= makeSheet());
     if (!arcade) {
       occupied.fill(0);
@@ -400,13 +400,14 @@ export function splatter() {
       v.flat(c, m);
       c.rotate(m.angle);
       if (m.ink) {
-        const soak = field ? 0.42 + 0.58 * Math.max(0, 1 - age / 4) : 1;
+        // Bright for a moment, then a quiet stain, so the living always stand out from the dead.
+        const soak = 0.3 + 0.7 * Math.max(0, 1 - age / 2.5);
         c.globalAlpha = alpha * soak * (m.fallen ? 1 : 0.83);
         c.drawImage(canvas, m.variant * cell, 0, cell, cell, (-d * 11) / 32, -d / 2, d, d);
       }
-      if (m.fallen && age < 9) {
+      if (m.fallen && age < 6) {
         const settle = m.victim && !still ? Math.min(1, Math.max(0, (age - 0.12) * 5)) : 1;
-        c.globalAlpha = alpha * settle * 0.94 * Math.min(1, (9 - age) / 3);
+        c.globalAlpha = alpha * settle * 0.94 * Math.min(1, (6 - age) / 3);
         if (m.landing) {
           c.rotate(-m.angle);
           c.translate((m.landing.x - m.x) * v.scale, (m.landing.y - m.y) * v.scale);
