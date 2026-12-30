@@ -53,6 +53,9 @@ In directory order, t3, t6, t2, t5, t1 and t4 have 6, 4, 6, 5, 6 and 4 cushions.
 | `reef` | Coral club | Azul, Gem Market, Liar's Dice | `/bubbles` |
 | `dunes` | Dune Palace | Festival activities, no public listings | `/beacons` |
 | `frat` | Frat House | Local games, no public listings | `/rally` |
+| `beach` | Beach house | Pool and beer pong, no public listings | `/bonfire` |
+| `fair` | Night fair | Darts, beer pong and flip cup, no public listings | `/fireworks` |
+| `lodge` | Snow lodge | Pool and darts, no public listings | `/lights` |
 | `stars` | Starlight observatory | Word Agents, Housie, Quiz Night | `/planets` |
 
 ## Tickets and the Realtime channel

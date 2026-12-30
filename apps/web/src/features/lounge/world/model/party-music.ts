@@ -3,7 +3,7 @@ import type { Destination } from '@/shared/lounge-path';
 import { screenAxes } from './camera';
 import type { Point } from './layout';
 import { DanceClock } from './party-dance';
-import { stops } from './venues';
+import { stops, type Venue } from './venues';
 
 /** What a record is called, how long it runs before it comes round, and how loud it was cut.
  * All of them run at 120 BPM, the tempo of the shared dance clock. */
@@ -46,7 +46,7 @@ export const records: Record<
 export const crate = Object.keys(records) as PartyRecord[];
 export const RECORD_CYCLE = 192_000;
 
-const stop = (zone: 'dunes' | 'frat', id: string) => stops[zone].find((s) => s.id === id)!.approach;
+const stop = (zone: Venue, id: string) => stops[zone].find((s) => s.id === id)!.approach;
 /** Where the music comes from: the decks, the jukebox, or the middle of the space. */
 const speakers: Record<Destination, Point> = {
   salon: { x: 15.5, z: 3 },
@@ -56,6 +56,9 @@ const speakers: Record<Destination, Point> = {
   stars: { x: 0, z: 0.5 },
   dunes: stop('dunes', 'palace'),
   frat: stop('frat', 'dj'),
+  beach: stop('beach', 'dj'),
+  fair: stop('fair', 'dj'),
+  lodge: stop('lodge', 'dj'),
 };
 
 /** Everybody hears the same DJ from anywhere in the space. It is louder beside the decks, and

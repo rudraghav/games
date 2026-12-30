@@ -838,7 +838,9 @@ def test_switching_zones_moves_the_pass_and_separates_chat_reports_and_guestbook
         assert saved.zone == "garden"
         assert [m["body"] for m in saved.context] == ["In the garden"]
     counts = {z["id"]: z["people"] for z in client.get(ZONES, headers=host).json()["zones"]}
-    assert counts == {"salon": 1, "garden": 2, "terrace": 0, "reef": 0, "stars": 0, "dunes": 0, "frat": 0}
+    assert counts == {"salon": 1, "garden": 2} | dict.fromkeys(
+        ("terrace", "reef", "stars", "dunes", "frat", "beach", "fair", "lodge"), 0,
+    )
 
 
 def test_concurrent_first_visits_keep_exactly_one_destination(client, flag):

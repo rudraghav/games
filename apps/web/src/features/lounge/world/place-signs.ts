@@ -73,6 +73,14 @@ export function stepAside(name: Box, keep: Box, gap = 7) {
   return keep.y + (off > 0 ? reach : -reach);
 }
 
+/** How clear of the nearest picture a name is: 1 away from all of them, 0 on top of one. */
+export function clearOf(name: Box, pictures: readonly Box[], fade = 12) {
+  return pictures.reduce((least, p) => {
+    const apart = Math.max(Math.abs(name.x - p.x) - (name.w + p.w) / 2, Math.abs(name.y - p.y) - (name.h + p.h) / 2);
+    return Math.min(least, Math.max(0, Math.min(1, apart / fade)));
+  }, 1);
+}
+
 export class PlaceSigns {
   readonly mesh: InstancedMesh<PlaneGeometry, ShaderMaterial>;
   private readonly widths: number[];
@@ -140,13 +148,17 @@ export class PlaceSigns {
     this.mesh.renderOrder = 10;
   }
 
-  /** `high` is a name's height on screen, in pixels. No name covers `keep`, which is you. */
+  /**
+   * `high` is a name's height on screen, in pixels. A name moves aside for `keep`, which is you,
+   * and fades where it would lie on one of the `pictures`.
+   */
   update(
     camera: PerspectiveCamera,
     size: { width: number; height: number },
     high: number,
     place: (index: number) => SignPlace,
     keep?: Box,
+    pictures: readonly Box[] = [],
   ) {
     const shown = this.mesh.geometry.getAttribute('shown') as InstancedBufferAttribute;
     const perUnit = size.height / (2 * Math.tan((camera.fov * Math.PI) / 360));
@@ -162,16 +174,17 @@ export class PlaceSigns {
       // A name near the side of the screen moves in, so it is never cut off.
       if (w + 12 < size.width) x = Math.max(w / 2 + 6, Math.min(size.width - w / 2 - 6, x));
       if (keep) y = stepAside({ x, y, w, h: high }, keep);
+      const strength = at.shown * clearOf({ x, y, w, h: high }, pictures);
       const free =
         inside &&
-        at.shown > 0.01 &&
+        strength > 0.01 &&
         !this.boxes
           .slice(0, i)
           .some(
             (o) => o && Math.abs(o.x - x) < (o.w + w) / 2 + 5 && Math.abs(o.y - y) < high + 3,
           );
       this.boxes[i] = free ? { x, y, w, h: high } : null;
-      shown.array[i] = free ? at.shown : 0;
+      shown.array[i] = free ? strength : 0;
       // Back from the screen into the room, at the depth of the place itself.
       helper.position
         .set(((x - size.width / 2) / perUnit) * depth, ((size.height / 2 - y) / perUnit) * depth, -depth)

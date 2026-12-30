@@ -30,7 +30,9 @@ STRANGER = "2d3f7ca0-5e4f-4a81-8cbd-2e3f4a5b6c7d"
 
 def test_zones_list_registered_multiplayer_games_once():
     assert ZONE_CAPACITY == 50
-    assert set(ZONES) == {"salon", "terrace", "garden", "reef", "stars", "dunes", "frat"}
+    assert set(ZONES) == {
+        "salon", "terrace", "garden", "reef", "stars", "dunes", "frat", "beach", "fair", "lodge",
+    }
     seen: set[str] = set()
     for zone in ZONES.values():
         assert zone.id.isalpha() and zone.id.islower()
@@ -64,7 +66,8 @@ def test_zone_table_keys_fit_storage_and_never_share_an_audience():
 
 @pytest.mark.parametrize(("zone", "command"), [
     ("terrace", "/lanterns"), ("garden", "/koi"), ("reef", "/bubbles"), ("stars", "/planets"),
-    ("dunes", "/beacons"), ("frat", "/rally"),
+    ("dunes", "/beacons"), ("frat", "/rally"), ("beach", "/bonfire"), ("fair", "/fireworks"),
+    ("lodge", "/lights"),
 ])
 def test_only_the_local_object_can_repeat(zone, command):
     assert [z.id for z in ZONES.values() if may_repeat(command, z)] == [zone]

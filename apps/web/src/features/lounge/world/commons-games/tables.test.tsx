@@ -35,7 +35,7 @@ describe('Frat House table games', () => {
   it.each(gamesList)('draws a labelled, immediately playable %s table', (game) => {
     const output = renderToStaticMarkup(<HouseGame game={game} onExit={() => {}} />);
     expect(output).toContain(games[game].title);
-    expect(output).toContain('Back to Frat House');
+    expect(output).toContain('Back to the room');
     expect(output).toContain('Your turn');
     expect(output).toContain('Restart game');
     expect(output).toContain('Game rules');

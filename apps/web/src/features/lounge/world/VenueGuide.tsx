@@ -13,6 +13,7 @@ import {
 import { Button } from '@games/ui';
 import { setSounds, useSoundsOn } from '@/shared/sound';
 import type { LoungeWorld } from './lounge-world';
+import { places } from './model/destinations';
 import {
   stops,
   nearStop,
@@ -23,6 +24,7 @@ import {
   type Venue,
 } from './model/venues';
 import type { Drink } from './model/drinks';
+import { isTopDown } from './model/top-down';
 import type { DanceStep } from './model/party-dance';
 import { tableLine, type HouseSession } from './model/house-tables';
 import './venue.css';
@@ -52,13 +54,15 @@ export interface HouseGuests {
 const noTables = () => () => undefined;
 const nobody = () => null;
 const tableIds: Stop['id'][] = ['pong', 'flip', 'pool', 'darts'];
+export const isTable = (id: Stop['id']): id is HouseTable => tableIds.includes(id);
 export type Activity = Stop | 'guide' | null;
 export function guideTitle(zone: Venue) {
+  if (isTopDown(zone)) return 'Places';
   return zone === 'frat' ? 'House games' : 'Festival map';
 }
 // A walk can still be in progress when the guide reopens. Subscribe only
 // while this label is visible, and re-render on room changes, not every step.
-function useWhere<T extends string>(world: LoungeWorld, read: () => T) {
+export function useWhere<T extends string>(world: LoungeWorld, read: () => T) {
   return useSyncExternalStore((notify) => world.onSpatialChange(notify), read, read);
 }
 function CurrentRoom({ zone, world }: { zone: Venue; world: LoungeWorld }) {
@@ -73,6 +77,7 @@ function Place({
   sound,
   go,
   line,
+  overview,
 }: {
   zone: Venue;
   world: LoungeWorld;
@@ -82,13 +87,20 @@ function Place({
   go: (stop: Stop, act: boolean) => void;
   /** Who is at this table, in place of what it is. */
   line?: string;
+  overview: boolean;
 }) {
   const here = useWhere(world, () => (nearStop(world.position, stop) ? 'here' : '')) === 'here';
   const { id, name } = stop;
   const music = id === 'palace' || id === 'canopy';
-  const verb = verbs[id] ?? (zone === 'frat' ? 'Play' : id === 'chai' ? 'Get chai' : 'Listen');
+  const above = isTopDown(zone);
+  const verb =
+    stop.action ??
+    verbs[id] ??
+    (zone === 'frat' ? 'Play' : id === 'chai' ? 'Get chai' : 'Listen');
+  // Being at some places is the whole of it: you step on the carousel, or into the sea.
+  const act = above ? Boolean(stop.action) && (id !== 'telescope' || overview) : true;
   const label = here ? verb : 'Go and ' + verb.toLowerCase();
-  const joint = verbs[id] ? ' · ' : id === 'chai' ? null : music ? ' at ' : ' ';
+  const joint = above || id === 'chai' ? null : verbs[id] ? ' · ' : music ? ' at ' : ' ';
   return (
     <article data-here={here || undefined}>
       <div>
@@ -106,7 +118,7 @@ function Place({
           Walk
         </Button>
       )}
-      {here && music && sound ? null : (
+      {!act || (here && music && sound) ? null : (
         <Button
           aria-label={joint === null ? label : label + joint + name}
           onClick={() => go(stop, true)}
@@ -125,6 +137,7 @@ export function VenueGuide({
   close,
   onServe,
   onDance,
+  onOverview,
   music,
   house,
 }: {
@@ -135,19 +148,31 @@ export function VenueGuide({
   close: () => void;
   onServe: (drink: Drink) => void;
   onDance?: (step: DanceStep | null) => void;
+  /** Look at the whole space from the telescope. The list has no map to look at. */
+  onOverview?: () => void;
   /** The party's own decks, in place of a turntable only you can hear. */
   music?: ReactNode;
   house?: HouseGuests;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const guideId = useId();
-  const [visit, setVisit] = useState<Stop | null>(null);
+  // From above, the button where you stand has already said what it does. Go straight to it.
+  const direct =
+    activity !== 'guide' &&
+    isTopDown(zone) &&
+    activity.action &&
+    nearStop(world.position, activity)
+      ? activity
+      : null;
+  const [visit, setVisit] = useState<Stop | null>(direct && !isTable(direct.id) ? direct : null);
   const tables = useSyncExternalStore(
     house?.session.subscribe ?? noTables,
     house?.session.snapshot ?? nobody,
     nobody,
   );
-  const [solo, setSolo] = useState<HouseTable | null>(null);
+  const [solo, setSolo] = useState<HouseTable | null>(
+    direct && isTable(direct.id) ? direct.id : null,
+  );
   const game = house ? (tables?.open ?? null) : solo;
   const browsing = !visit && !game;
   const directory = zone === 'frat' && activity === 'guide' && browsing;
@@ -202,6 +227,9 @@ export function VenueGuide({
         case 'chai':
           serve('chai');
           return;
+        case 'telescope':
+          onOverview?.();
+          break;
         default:
           setVisit(stop);
           return;
@@ -225,7 +253,7 @@ export function VenueGuide({
       }}
     >
       {game ? (
-        <Suspense fallback={<Button onClick={close}>Back to Frat House</Button>}>
+        <Suspense fallback={<Button onClick={close}>Back to {places[zone].name}</Button>}>
           {house ? (
             <PartyGame game={game} {...house} onExit={leave} />
           ) : (
@@ -291,7 +319,7 @@ export function VenueGuide({
             <>
               <p>
                 You stay where you are while you look.
-                {activity !== 'guide'
+                {activity !== 'guide' || isTopDown(zone)
                   ? ''
                   : zone === 'frat'
                     ? house
@@ -320,8 +348,9 @@ export function VenueGuide({
                         number={activity === 'guide' ? stops[zone].indexOf(s) + 1 : null}
                         sound={sound}
                         go={go}
+                        overview={Boolean(onOverview)}
                         line={
-                          house && tableIds.includes(s.id)
+                          house && isTable(s.id)
                             ? tableLine(
                                 tables?.tables.find((t) => t.table === s.id),
                                 house.session.self,

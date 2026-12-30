@@ -1,8 +1,9 @@
 import type { Destination } from '@/shared/lounge-path';
 import { centre, layoutFor, places } from './destinations';
 import { houseHeight } from './house';
-import type { Point } from './layout';
+import { inFrontOf, type Point } from './layout';
 import { brazier } from './room-plans';
+import { isTopDown } from './top-down';
 import { isVenue, stops, type Stop } from './venues';
 
 /**
@@ -69,6 +70,21 @@ const extra: Partial<Record<Destination, PlaceName[]>> = {
 export function placeNames(id: Destination): PlaceName[] {
   const zone = layoutFor(id);
   const names: PlaceName[] = [];
+  if (isTopDown(id)) {
+    // From above a name lies flat, just past the far edge of its object, and a tap walks you there.
+    const flat = (stop: Stop): PlaceName => ({
+      ...spot(stop.id, stop.name, { x: stop.x, z: stop.z, w: stop.width, d: stop.depth, tall: 0 }, stop.approach),
+      always: true,
+    });
+    names.push(...stops[id].map(flat));
+    if (!names.some((place) => place.name === places[id].landmark))
+      names.push({ ...spot('landmark', places[id].landmark, { ...centre, w: 4.4, d: 4.4, tall: 0 }, { x: 0, z: 3.2 }), always: true });
+    names.push({
+      ...spot('guestbook', 'Guestbook', { x: zone.guestbook.x ?? 0, z: zone.guestbook.z, w: 1.4, d: 1.4, tall: 0 }, inFrontOf(zone, 'guestbook')),
+      opens: 'guestbook',
+    });
+    return names;
+  }
   if (isVenue(id))
     for (const stop of stops[id])
       names.push({
@@ -100,7 +116,7 @@ export function placeNames(id: Destination): PlaceName[] {
         'guestbook',
         'Guestbook',
         { x: 17.5, z: zone.guestbook.z, w: 0.8, d: 1.2, tall: 1.5 },
-        { x: zone.bounds.maxX - 2, z: zone.guestbook.z },
+        inFrontOf(zone, 'guestbook'),
       ),
       opens: 'guestbook',
     });

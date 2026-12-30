@@ -7,6 +7,7 @@ or RLS. Those checks belong to the isolated PostgreSQL suites.
 
 import secrets
 import time
+from typing import get_args
 from uuid import uuid4
 
 import pytest
@@ -21,6 +22,7 @@ from app.lounge import router as lounge_routes
 from app.main import app
 from app.models import Base, LoungeBan, LoungeTicket, Member, Room
 from app.rooms import router as room_routes
+from app.rooms.party_types import PartyZone
 from app.settings import settings
 
 
@@ -317,7 +319,7 @@ def test_same_destination_in_two_rooms_never_mixes_guests(client, house):
     assert first_party[user_of(host)]["cue"] == "gather"
 
 
-@pytest.mark.parametrize("zone", ["salon", "terrace", "garden", "reef", "stars", "dunes", "frat"])
+@pytest.mark.parametrize("zone", get_args(PartyZone))
 def test_dance_replaces_only_the_pose_and_leaves_wave_intact(client, house, zone):
     host, room, path = house
     guest = player(client)
@@ -394,13 +396,18 @@ def test_invalid_pulses_cannot_impersonate_guests_or_carry_arbitrary_data(client
     assert configure(client, path, host).status_code == 200
     assert pulse(client, path, {}).status_code == 401
     for bad in [
-        {"x": 18.01}, {"z": -12.01}, {"x": True}, {"x": "NaN"}, {"held": "unknown"},
+        {"x": 32.01}, {"z": -23.01}, {"x": True}, {"x": "NaN"}, {"held": "unknown"},
         {"cue": "custom words"}, {"user_id": str(uuid4())}, {"cue_id": str(uuid4())},
         {"zone": "garden:0"}, {"owner_id": user_of(host)},
         {"dance": "custom"}, {"dance": True}, {"dance": {"step": "spin"}}, {"beat_ms": 123},
+        # On the big maps, but outside this room.
+        {"x": 18.01}, {"z": -12.01},
     ]:
         assert pulse(client, path, host, **bad).status_code == 422
     assert people(pulse(client, path, host))[user_of(host)]["cue"] is None
+    assert configure(client, path, host, "beach").status_code == 200
+    assert pulse(client, path, host, zone="beach", x=-31.5, z=22).status_code == 200
+    assert pulse(client, path, host, zone="beach", x=-31.5, z=-23.01).status_code == 422
 
 
 def test_blocks_are_bidirectional_and_the_host_can_exclude_a_guest(client, house):
@@ -839,7 +846,8 @@ def test_open_link_replaces_credentials_shared_under_restricted_access(client, a
 
 @pytest.mark.parametrize(("start", "destination"), [
     ("dunes", "frat"), ("frat", "salon"), ("salon", "terrace"), ("terrace", "garden"),
-    ("garden", "reef"), ("reef", "stars"), ("stars", "dunes"),
+    ("garden", "reef"), ("reef", "stars"), ("stars", "beach"), ("beach", "fair"),
+    ("fair", "lodge"), ("lodge", "dunes"),
 ])
 def test_approved_hangout_moves_with_its_limit_and_opens_a_table(client, start, destination):
     host, room, path = gathering(client, party_zone=start, party_access="approval", party_limit=2)

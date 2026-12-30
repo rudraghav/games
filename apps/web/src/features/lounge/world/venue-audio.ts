@@ -2,7 +2,7 @@ import { recordAt } from './model/house-activities';
 import { crackleLevel } from './model/fireside';
 import { setFireLevel, soundsOn } from '@/shared/sound';
 import type { DestinationAudio } from './destination-audio';
-import { stops } from './model/venues';
+import { stops, type Venue } from './model/venues';
 import { screenAxes } from './model/camera';
 import type { Point } from './model/layout';
 
@@ -21,19 +21,21 @@ export function stageMix(point: Point, listener: Point, yaw: number, fade = 13) 
 
 /** Only the active listener owns the loops. Each stage fades out before the other peaks. */
 export function festivalAudio(
-  zone: 'dunes' | 'frat' = 'dunes',
+  zone: Venue = 'dunes',
   /** The party has its own DJ. Keep the fire, leave the stages quiet. */
   hosted = false,
 ): DestinationAudio {
   const controller = new AbortController();
-  const house = zone === 'frat';
-  const bonfire = stops.frat.find((s) => s.id === 'firepit')!;
+  // Every venue but the palace has one fire and a deck where people pick the record.
+  const house = zone !== 'dunes';
+  const bonfire = stops[zone].find((s) => s.id === 'firepit') ?? stops.dunes[0];
+  const fade = zone === 'frat' ? 7 : 13;
   const sources = hosted
     ? []
     : house
-      ? [stops.frat.find((s) => s.id === 'dj')!, stops.frat.find((s) => s.id === 'loft')!]
+      ? stops[zone].filter((s) => s.id === 'dj' || s.id === 'loft')
       : stops.dunes.slice(0, 2);
-  const stages = sources.map((_, i) => ({
+  const stages = Array.from({ length: sources.length ? 2 : 0 }, (_, i) => ({
     url: '/venue-audio/' + (i ? 'afterglow' : 'courtyard') + '.mp3',
     pending: false,
     retryAfter: 0,
@@ -96,7 +98,7 @@ export function festivalAudio(
       for (const { id, approach } of sources) {
         const record = id === 'dj' || id === 'loft' ? recordAt(id) : id === 'palace' ? 0 : 1;
         if (record !== i) continue;
-        const here = stageMix(approach, listener, yaw, house ? 7 : 13);
+        const here = stageMix(approach, listener, yaw, fade);
         if (here.level > mix.level) mix = here;
       }
       if (!sound || !context) {

@@ -93,6 +93,10 @@ ZONES: dict[str, Zone] = {
         # game is listed twice. Practice scores stay on the playing device.
         Zone("dunes", "Dune Palace", frozenset(), prefix="dune:", emote="/beacons"),
         Zone("frat", "Frat House", frozenset(), prefix="frat:", emote="/rally"),
+        # Seen from straight above, on a floor about three times as large.
+        Zone("beach", "Beach house", frozenset(), prefix="bech:", emote="/bonfire"),
+        Zone("fair", "Night fair", frozenset(), prefix="fair:", emote="/fireworks"),
+        Zone("lodge", "Snow lodge", frozenset(), prefix="snow:", emote="/lights"),
         Zone(
             "stars",
             "Starlight observatory",

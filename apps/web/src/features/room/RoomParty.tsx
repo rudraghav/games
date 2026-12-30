@@ -3,7 +3,20 @@ import { useId, useState } from 'react';
 import Link from 'next/link';
 import { PartyAdmission, type GuestPolicy } from '@/shared/PartyAdmission';
 import { useRouter } from 'next/navigation';
-import { CloudRain, Fish, Flame, House, Orbit, Settings2, Shell, Tent, Trophy } from 'lucide-react';
+import {
+  CloudRain,
+  FerrisWheel,
+  Fish,
+  Flame,
+  House,
+  Orbit,
+  Settings2,
+  Shell,
+  Snowflake,
+  Tent,
+  TreePalm,
+  Trophy,
+} from 'lucide-react';
 import { Button, Modal } from '@games/ui';
 import type { Room } from '@games/api-client';
 import type { LoungeZone } from '@games/api-client/lounge-access';
@@ -19,6 +32,9 @@ const icons = {
   stars: Orbit,
   dunes: Tent,
   frat: Trophy,
+  beach: TreePalm,
+  fair: FerrisWheel,
+  lodge: Snowflake,
 };
 
 interface Props {

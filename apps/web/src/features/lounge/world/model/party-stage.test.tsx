@@ -5,6 +5,7 @@ import { LoungeWorld } from '../lounge-world';
 import { levelOf, PORTRAIT_YAW, safeCentreTarget, tiltFor, toScreenOffset } from './camera';
 import { fitTableButton } from './declutter';
 import { centre, layoutFor } from './destinations';
+import { inFrontOf } from './layout';
 import { isFree } from './navigation';
 import { formation } from './party-groups';
 import {
@@ -162,8 +163,8 @@ describe('private party map', () => {
     const callbacks = actions();
     for (const kind of ['portal', 'guestbook'] as const) {
       partyPick(world, { kind }, true, callbacks);
-      expect(world.position.x).toBeGreaterThan(15);
-      expect(world.position.z).toBeCloseTo(world.zone[kind].z);
+      const step = inFrontOf(world.zone, kind);
+      expect(Math.hypot(world.position.x - step.x, world.position.z - step.z)).toBeLessThan(0.3);
       expect(world.path).toHaveLength(0);
     }
     for (const spot of world.zone.spots) {

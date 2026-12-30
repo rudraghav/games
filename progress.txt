@@ -1,3 +1,48 @@
+## 30 December 2026 · Three rooms seen from above, in the app (branch claude/last-train)
+
+Start from fa96753. The owner answered "Yes, build them" to: add the beach house to the app and build two more lounges in this look. Outcome: Beach house, Night fair and Snow lodge can be opened from Spaces, visited in public, and picked for a private party.
+
+Acceptance, each a pass or a fail:
+- The server lists the three rooms, takes positions across their whole floor and still refuses a position off the map. No database change.
+- Friends at a party can play each other at the tables that stand in these rooms, and people in different rooms never end up in one match.
+- Every named place in each room can be reached on foot, on a desktop and on a phone size, and its button does what it says. The list view opens the same places.
+- One thing in the middle of each room is seen by everyone when someone uses it.
+- The seven older rooms look and work as before.
+- Unit tests, types, lint, build, page-size limits, server tests and the lounge and party browser tests pass.
+- Nothing is pushed, merged, migrated or released without a new yes.
+
+What was built:
+- Server: zones beach, fair and lodge (lounge/zones.py, rooms/party_types.py). HOUSES says which tables stand in each room: Frat House all four; beach pong and pool; fair pong, flip cup and darts; lodge pool and darts. No migration.
+- Rooms: model/beach.ts, fair.ts and lodge.ts hold the floor, places, seats and finds; top-down/ draws them. Each has the usual 31 seats, ten or more named places, seven things to find, an arcade cabinet and a guestbook. New kinds of floor (model/surfaces.ts): a turning carousel and teacups that carry you, ice that slides, bumper cars that bounce.
+- In the middle: a fire to feed, fireworks to set off, a tree to light. Everyone in the room sees it. People leave the door in their own directions, and two people who end up on one point step apart.
+- Spaces, the party picker, the room list, the small map and the big-screen name all know the three rooms. How to add another is in the lounge README.
+
+A separate review of the whole change found ten faults. All are fixed; numbers 1, 3, 4, 7 and the first half of 2 have a test that fails without the fix, and 6 was tapped by hand in the three rooms:
+1. Voice and chat worked from the place where someone stepped on a ride, not from where it had taken them. A rider now tells the others every four seconds.
+2. "Walk your answer" could put people on the carousel, which then changed their answer. No answer spot is on a ride any more. Someone who walks onto a ride by themselves still counts for the side it takes them to.
+3. Riders stood still on a turning floor, or turned on a still one, for viewers with reduced motion or the list view.
+4. After a hidden tab a rider was somewhere else on friends' screens.
+5. Friends at a party heard late that you had stopped on a ride.
+6. The button for the thing in the middle went away when someone stood beside you. You can now tap the thing itself.
+7. A tap just beside a ride could leave you on it.
+8. Screen readers heard "Back to Frat House" in every room; now "Back to the room".
+9. Bumper cars bounced so early that one idle car could block the gate. They now bounce a little later.
+10. Which button is filled had changed in Dune Palace and Frat House. It is as before.
+
+Found by looking at the screens and fixed: the fire washed out the plaza by day; map labels covered party messages; the lodge's "Hot chocolate bar" served no hot chocolate, so it is the Drinks bar.
+
+Checks on this tree:
+- 2,550 unit tests in 218 files; types; lint of the web app; ruff; mypy (147 files); tooling; a production build; the page-size limits. Lounge code 237.3 of 260 KB. The code of the new rooms loads only when one is opened and is counted apart, 17.9 of 20 KB. Pictures: beach 846.5, fair 797.0 and lodge 804.1 of 900 KB each.
+- Server tests on a throwaway database: 69 passed and 1 skipped, 108 passed and 1 that cannot run on this setup (test_party_change_rls.py), 159 passed. No server file changed after them.
+- Browser, desktop and phone size: lounge 20 of 20 and 18 of 18 (2 are desktop only); destinations and house tables 13 of 13 at each size; twelve party specs 31 of 32 on desktop and 32 of 32 on the phone size. The one failure was a race in the voice rehearsal test, explained below; that spec then passed 10 of 10.
+- By script: every place in the three rooms reached on foot and its button opened, at both sizes; four friends at a party in each room, two of them sharing one table; the three middle pieces used; no page errors. At 320 px wide nothing scrolls sideways and the keyboard focus shows.
+- The seven older rooms were photographed close and whole on this build: same look as before, the right buttons, no page errors.
+- Browser tests changed on purpose. Cushion race: both people aim first, then tap together, because people now leave the door in different directions. Voice rehearsal: it waits until the closed dialog has handed the focus back, and its preview counts the rooms instead of expecting seven. New: two friends meet at the darts stall of the night fair and play there.
+- Party browser tests need a build with NEXT_PUBLIC_DEV_AUTH=true; without it creating a room answers 401.
+- Not checked: a physical phone, Safari, Firefox or Edge, real people, and real voice between people. party-social.spec (4 tests) needs the development stack and was skipped; big-screen.spec cannot sign in on this preview.
+- Known limits: beach balls, pucks, snowballs, parked bumper cars and finds are only on your own screen. The edge where snow meets cleared ground is a visible line.
+- Cleanup: the previews and the throwaway database stopped, the database deleted; browser output and the backend/.venv link removed. Kept in the session scratch folder until the owner has answered: the chosen pictures, the playable file and the small scripts that make them. State: committed locally only. Nothing pushed, merged, migrated or deployed.
+
 ## 30 December 2026 · Lounges compared with Codex's, improved, and a first room seen from above (branch claude/last-train)
 
 Start from 1b37355. The owner asked for the same comparison Last Local had, improvements to the lounges, and new lounges that are easier and simpler: seen from above, roomy, with a lot to explore and play. Outcome: the seven rooms keep the better half of each version, and one new room, the beach house, is ready to try. Acceptance: the whole-room view fills the screen and says what each place is; faces never turn into blank dots; no more controls than Codex's version on a phone; every place in the new room can be reached on foot; every check below passes.

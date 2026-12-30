@@ -1,6 +1,6 @@
-"""Who is playing whom at the Frat House tables.
+"""Who is playing whom at the pool table, the dartboard and the cup tables.
 
-The caller supplies the saved tables and everyone standing in the house. Reading never writes:
+The caller supplies the tables of one space and everyone standing in it. Reading never writes:
 a view is worked out from a copy, so a player who drops off the network for a moment still has
 their seat when they return. Changes run under the party's exclusive lock.
 """
@@ -11,7 +11,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from app.rooms import house_rules
-from app.rooms.party_types import HouseTable
+from app.rooms.party_types import HOUSES, HouseTable, PartyZone
 from app.rooms.schemas import (
     HouseAction,
     HouseMatch,
@@ -31,17 +31,38 @@ TAKEN = "That table is taken for now."
 Table = dict[str, Any]
 
 
+def _key(zone: PartyZone, name: str) -> str:
+    """Where a table is saved. The Frat House came first, so its tables have no mark."""
+    return name if zone == "frat" else f"{zone}:{name}"
+
+
+def tables_in(saved: dict[str, Table], *zones: PartyZone) -> dict[str, Table]:
+    """The saved tables that stand in these spaces, still under their saved names."""
+    keys = [_key(zone, name) for zone in zones for name in HOUSES.get(zone, ())]
+    return {key: saved[key] for key in keys if key in saved}
+
+
 class HouseTables:
     def __init__(
-        self, saved: dict[str, Table], present: set[str], blocked: set[tuple[str, str]],
-        now: float,
+        self, zone: PartyZone, saved: dict[str, Table], present: set[str],
+        blocked: set[tuple[str, str]], now: float,
     ) -> None:
-        self.tables = copy.deepcopy(saved)
+        self.zone = zone
+        here = tables_in(saved, zone)
+        self.elsewhere = {key: table for key, table in saved.items() if key not in here}
+        self.tables: dict[str, Table] = {
+            name: copy.deepcopy(here[key]) for name in HOUSES.get(zone, ())
+            if (key := _key(zone, name)) in here
+        }
         self.present = present
         self.blocked = blocked
         self.now = now
         for name in list(self.tables):
             self._repair(name)
+
+    def saved(self) -> dict[str, Table]:
+        """Every space's tables, for the room."""
+        return self.elsewhere | {_key(self.zone, name): t for name, t in self.tables.items()}
 
     def _welcome(self, a: str | None, b: str | None) -> bool:
         return not a or not b or ((a, b) not in self.blocked and (b, a) not in self.blocked)
@@ -91,7 +112,9 @@ class HouseTables:
     def act(self, user_id: str, data: HouseAction) -> None:
         name = data.table
         if user_id not in self.present:
-            raise HTTPException(409, "Come back into the house first.")
+            raise HTTPException(409, "Come back to the table first.")
+        if name not in HOUSES.get(self.zone, ()):
+            raise HTTPException(409, "There is no table like that here.")
         if data.action == "leave":
             self.leave(user_id)
             return

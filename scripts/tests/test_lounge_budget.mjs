@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { firstLoadFiles, loungeMarker, webpackBuild } from '../check_lounge_budget.mjs';
+import { firstLoadFiles, loungeMarker, topDownRooms, webpackBuild } from '../check_lounge_budget.mjs';
 
 const turbo = ['static/chunks/turbopack-123.js'];
 const webpack = ['static/chunks/webpack-123.js'];
@@ -89,4 +89,9 @@ test('public lounge and private party controls stay in the same lazy budget', ()
     assert.equal(loungeMarker(`label="${marker}"`), marker);
   }
   assert.equal(loungeMarker('Go to party'), undefined);
+});
+
+test('a room seen from above is charged for its own sheet, its map and the shared grounds', () => {
+  const files = { 'beach.webp': 600, 'beach-map.webp': 50, 'fair.webp': 500, 'fair-map.webp': 40, 'sand.webp': 7, 'LEDGER.md': 1 };
+  assert.deepEqual(topDownRooms(files), [['beach', 658], ['fair', 548]]);
 });

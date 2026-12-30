@@ -371,7 +371,8 @@
     .house-actions .button svg {
       display: none;
     }
-    /* Beside the landmark its button is already over the floor. */
+    /* What you can do where you stand is already over the floor. */
+    .house-actions .house-here,
     .house-actions:not([data-more]) .house-extra,
     .house-actions[data-near] .house-landmark {
       display: none;

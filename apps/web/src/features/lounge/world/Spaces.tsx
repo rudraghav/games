@@ -7,9 +7,20 @@ import type { LoungeZone } from '@games/api-client/lounge-access';
 import { destinations, loungePath, type Destination } from '@/shared/lounge-path';
 import { setSounds } from '@/shared/sound';
 import { places } from './model/destinations';
+import { isTopDown, roomMap } from './model/top-down';
 import { paintHorizon } from './scenery';
 
+/** A room seen from above shows itself. The others show their horizon. */
 export function Preview({ zone }: { zone: Destination }) {
+  return isTopDown(zone) ? (
+    // eslint-disable-next-line @next/next/no-img-element -- one small picture, already the right size
+    <img src={roomMap(zone)} alt="" loading="lazy" width={320} height={160} />
+  ) : (
+    <Horizon zone={zone} />
+  );
+}
+
+function Horizon({ zone }: { zone: Destination }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (canvas.current) paintHorizon(canvas.current, zone);

@@ -139,9 +139,9 @@ for (const zone of destinations) {
     }
   }
 }
-// Seven spaces since V29, each rehearsed twice with two relays.
-assert.equal(closed, 28);
+// Every space, each rehearsed twice with two relays.
+assert.equal(closed, destinations.length * 4);
 if (!process.argv.includes('--stdout'))
   console.log(
-    'Fourteen space and motion scenarios passed, including relay, mute, distance, gather, mic, blur and exit.',
+    `${destinations.length * 2} space and motion scenarios passed, including relay, mute, distance, gather, mic, blur and exit.`,
   );

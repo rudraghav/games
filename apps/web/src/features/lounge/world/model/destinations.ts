@@ -1,5 +1,7 @@
 import { garden } from './garden';
 import { plannedZones } from './room-plans';
+import { isTopDown } from './top-down';
+import { topDown } from './top-down-rooms';
 import { isVenue, venueLayout } from './venues';
 import type { Destination } from '@/shared/lounge-path';
 import { salon, type Point, type Zone } from './layout';
@@ -35,6 +37,36 @@ export const places = {
     token: '/rally',
     result: 'starts a house cheer',
     sound: 'Games room',
+  },
+  beach: {
+    name: 'Beach house',
+    games: 'Pool and beer pong',
+    landmark: 'Bonfire',
+    walk: 'Go to the bonfire',
+    act: 'Feed the fire',
+    token: '/bonfire',
+    result: 'throws a log on the fire',
+    sound: 'Beach DJ and the bonfire',
+  },
+  fair: {
+    name: 'Night fair',
+    games: 'Darts, beer pong and flip cup',
+    landmark: 'Carousel',
+    walk: 'Go to the carousel',
+    act: 'Set off fireworks',
+    token: '/fireworks',
+    result: 'sets off fireworks',
+    sound: 'Main stage',
+  },
+  lodge: {
+    name: 'Snow lodge',
+    games: 'Pool and darts',
+    landmark: 'Big tree',
+    walk: 'Go to the big tree',
+    act: 'Light the tree',
+    token: '/lights',
+    result: 'lights up the tree',
+    sound: 'Lodge DJ and the fireplace',
   },
   salon: {
     name: 'Persian salon',
@@ -95,9 +127,10 @@ export function nearLandmark(at: Point) {
 }
 
 /** The same six table IDs and seat counts everywhere. Leave a clear route all around the landmark.
- * Every room but the salon and the two venues has a floor plan of its own (see `floor-plan.ts`). */
+ * Every room but the salon and the two older venues has a floor plan of its own (see `floor-plan.ts`). */
 export function layoutFor(id: Destination): Zone {
   if (id === 'salon') return salon;
+  if (isTopDown(id)) return topDown[id].zone();
   if (isVenue(id)) return venueLayout(id, places[id].name);
   if (id === 'garden') return garden;
   return plannedZones[id];

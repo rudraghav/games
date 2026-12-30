@@ -123,10 +123,11 @@ export function partyWorld(zone: Destination, self: Self, index: number, byDoor 
 }
 
 export function position(world: LoungeWorld, zone: Destination, cue: Cue | null): PartyPulse {
+  const { x, z } = world.standing;
   return {
     zone,
-    x: roundPosition(world.position.x),
-    z: roundPosition(world.position.z),
+    x: roundPosition(x),
+    z: roundPosition(z),
     held: world.held,
     cue,
   };

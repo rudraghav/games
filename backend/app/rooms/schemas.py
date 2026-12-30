@@ -1,4 +1,4 @@
-from typing import Any, Literal
+from typing import Any, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -9,8 +9,11 @@ from app.games.tarot.style import ReadingStyle
 from app.rooms.party_types import (
     PARTY_SPACES,
     RECORD_CYCLE,
+    ROOM_REACH,
     ROUND_QUESTIONS,
     RUN_SEATS,
+    WIDE,
+    WIDE_REACH,
     HouseTable,
     PartyAccess,
     PartyCue,
@@ -163,11 +166,21 @@ class PartyTableVisit(Request):
     zone: PartyZone
 
 
-class PartyArrival(PartyTableVisit):
-    """Where a guest comes out after walking through a door."""
+class PartyPlace(PartyTableVisit):
+    """Where a guest stands. Each space has its own size."""
 
-    x: float = Field(ge=-18, le=18, allow_inf_nan=False, strict=True)
-    z: float = Field(ge=-12, le=12, allow_inf_nan=False, strict=True)
+    x: float = Field(ge=-WIDE_REACH[0], le=WIDE_REACH[0], allow_inf_nan=False, strict=True)
+    z: float = Field(ge=-WIDE_REACH[1], le=WIDE_REACH[1], allow_inf_nan=False, strict=True)
+
+    @model_validator(mode="after")
+    def on_the_floor(self) -> Self:
+        if self.zone not in WIDE and (abs(self.x) > ROOM_REACH[0] or abs(self.z) > ROOM_REACH[1]):
+            raise ValueError("That is outside this space.")
+        return self
+
+
+class PartyArrival(PartyPlace):
+    """Where a guest comes out after walking through a door."""
 
 
 class PartyTableOpen(PartyTableVisit):
@@ -202,12 +215,9 @@ class PartyQuestionAction(Request):
         return self
 
 
-class PartyPulse(Request):
+class PartyPulse(PartyPlace):
     # The last complete, member-specific directory this tab received.
     tables_revision: int | None = Field(default=None, ge=0, strict=True)
-    zone: PartyZone
-    x: float = Field(ge=-18, le=18, allow_inf_nan=False, strict=True)
-    z: float = Field(ge=-12, le=12, allow_inf_nan=False, strict=True)
     held: PartyHeld | None = None
     dance: PartyDance | None = None
     cue: PartyCue | None = None
@@ -227,7 +237,7 @@ class HousePoint(Request):
 
 
 class HouseAction(Request):
-    """Sit down, throw, or stand up at one of the house tables."""
+    """Sit down, throw, or stand up at one of the tables in the space this guest is in."""
 
     table: HouseTable
     action: Literal["sit", "leave", "shoot", "pass", "again"]
@@ -680,7 +690,7 @@ class PartyView(PartyOrigin):
     # Every linked space, the main one first. Empty when the party has a single space.
     spaces: list[PartyZone] = Field(default_factory=list, max_length=PARTY_SPACES)
     elsewhere: list[PartyElsewhere] = Field(default_factory=list, max_length=ROOM_MEMBERS)
-    # Frat House tables with someone at them, and the one this guest has open.
+    # This space's own tables with someone at them, and the one this guest has open.
     house: list[HouseSeating] = Field(default_factory=list, max_length=4)
     house_table: HouseTableView | None = None
     # Last Local runs friends are in, and whether this server can connect a new one.

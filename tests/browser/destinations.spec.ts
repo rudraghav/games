@@ -94,7 +94,7 @@ test('Frat House opens all four local tables and can switch opponent', async ({ 
     await expect(game.getByRole('group', { name: /table\./ })).toBeVisible();
     await game.getByRole('button', { name: 'Switch to two players' }).click();
     await expect(game.getByRole('button', { name: 'Switch to house opponent' })).toBeVisible();
-    await game.getByRole('button', { name: 'Back to Frat House' }).click();
+    await game.getByRole('button', { name: 'Back to the room' }).click();
     await expect(game).toHaveCount(0);
   }
 });
@@ -168,4 +168,62 @@ test('looking at a place on the map never moves you or starts anything', async (
   await expect(look).toContainText('You’re here');
   await look.getByRole('button', { name: 'Play Pool', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'House game', exact: true })).toBeVisible();
+});
+
+for (const [zone, name, first, step, table, play] of [
+  ['beach', 'Beach house', 'Toast a marshmallow', 'Swimming pool', 'Pool table', 'Play pool'],
+  ['fair', 'Night fair', '', 'Teacups', 'Darts', 'Play darts'],
+  ['lodge', 'Snow lodge', '', 'Hot spring', 'Pool table', 'Play pool'],
+] as const) {
+  test(`${name}, seen from above, has one button for what you stand beside`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(String(error)));
+    page.on('response', (response) => {
+      if (response.status() >= 400 && response.url().includes('/lounge-top-down/')) errors.push(response.url());
+    });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await arrive(page, '/lounge?zone=' + zone + '&fallback=off&dpr=1');
+    await expect(page.locator('.lounge-canvas')).toBeVisible();
+    const places = page.getByRole('button', { name: 'Places', exact: true });
+    const panel = page.getByRole('dialog', { name: 'Places' });
+    // A place you step into offers the walk and nothing else.
+    await places.click();
+    await panel.getByRole('button', { name: 'Walk to ' + step, exact: true }).click();
+    await expect(panel).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(Play|Toast|Mix|Dance|Pick)/ })).toHaveCount(0);
+    // At a game table the button says the game, and starts it at once.
+    await places.click();
+    await panel.getByRole('button', { name: 'Walk to ' + table, exact: true }).click();
+    await page.getByRole('button', { name: play, exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'House game', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'House game', exact: true })).toHaveCount(0);
+    if (first) {
+      await places.click();
+      await panel.getByRole('button', { name: 'Go and ' + first.toLowerCase(), exact: true }).click();
+      await expect(page.getByRole('dialog', { name: 'Bonfire' })).toBeVisible();
+      await page.keyboard.press('Escape');
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+test('the rooms seen from above work as a list too', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [zone, name, walk, action, effect] of [
+    ['beach', 'Beach house', 'Go to the bonfire', 'Feed the fire', 'throws a log on the fire'],
+    ['fair', 'Night fair', 'Go to the carousel', 'Set off fireworks', 'sets off fireworks'],
+    ['lodge', 'Snow lodge', 'Go to the big tree', 'Light the tree', 'lights up the tree'],
+  ] as const) {
+    await arrive(page, '/lounge?zone=' + zone + '&view=list');
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+    // Enabled once the space has answered. Before that there is nobody to show it to.
+    await expect(page.getByRole('button', { name: 'Last Local arcade' })).toBeEnabled();
+    await page.getByRole('button', { name: walk, exact: true }).click();
+    await page.getByRole('button', { name: action, exact: true }).click();
+    await expect(page.locator('.space-visits [role=status]')).toHaveText('Mira ' + effect);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  }
 });

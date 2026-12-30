@@ -2,9 +2,10 @@
 import type { Drink } from './model/drinks';
 import VenuePlan from './VenuePlan';
 import { canOfferMap } from './map-surface';
-import { VenueGuide, guideTitle, type Activity } from './VenueGuide';
+import { VenueGuide, guideTitle, isTable, useWhere, type Activity } from './VenueGuide';
 import { createDestinationAudio } from './destination-audio';
-import { isVenue, stops } from './model/venues';
+import { isTopDown } from './model/top-down';
+import { isVenue, nearStop, stops, type Stop } from './model/venues';
 import {
   lazy,
   Suspense,
@@ -313,6 +314,13 @@ export default function PartyFloor({
   const [notice, setNotice] = useState<Notice | null>(null);
   const [near, setNear] = useState(() => byObject(zone, world));
   const [activity, setActivity] = useState<Activity>(null);
+  // Seen from above, what you can do where you stand gets a button of its own.
+  const above = isTopDown(zone) ? stops[zone] : null;
+  const station = useWhere(
+    world,
+    () => above?.find((s) => s.action && nearStop(world.position, s))?.id ?? '',
+  );
+  const doing = above?.find((s) => s.id === station);
   const [held, setHeld] = useState<Drink | null>(() => world.held);
   const [pending, setPending] = useState(false);
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
@@ -326,7 +334,9 @@ export default function PartyFloor({
   const [pacing] = useState(() => new PartyPacing());
   const schedulePulse = useRef<(() => void) | null>(null);
   const [house] = useState(() =>
-    houseTable && zone === 'frat' ? new HouseSession(self.id, houseTable) : null,
+    houseTable && isVenue(zone) && stops[zone].some((s) => isTable(s.id))
+      ? new HouseSession(self.id, houseTable)
+      : null,
   );
   const houseOpen = useSyncExternalStore(
     house?.subscribe ?? never,
@@ -740,12 +750,16 @@ export default function PartyFloor({
   });
   useEffect(() => {
     let movedAt = -Infinity;
+    let stood = world.standing;
     const stopListening = world.onSpatialChange(() => {
       session.mix();
       setNear(byObject(zone, world));
       if (document.hidden) return;
-      movedAt = performance.now();
-      if (pacing.walkingSample(world.position, grouped())) schedulePulse.current?.();
+      // A ride moves you all the time. Only what the others are told counts as moving.
+      const at = world.standing;
+      if (at.x !== stood.x || at.z !== stood.z) movedAt = performance.now();
+      stood = at;
+      if (pacing.walkingSample(at, grouped())) schedulePulse.current?.();
     });
     const timer = window.setInterval(() => {
       const now = performance.now();
@@ -755,7 +769,7 @@ export default function PartyFloor({
       if (list && !playing) world.tick(now, 0.1, true);
       // The stationary path also covers the last fraction of a step, instant
       // jumps, a changed audience and the expiry of a voice lease.
-      if (!document.hidden && now - movedAt >= 85 && pacing.observe(world.position, grouped())) {
+      if (!document.hidden && now - movedAt >= 85 && pacing.observe(world.standing, grouped())) {
         schedulePulse.current?.();
       }
       session.mix();
@@ -995,6 +1009,7 @@ export default function PartyFloor({
     if (!host) return;
     const nudge = watch.nudge.look(now, me, others, {
       canAsk: Boolean(question),
+      tables: isVenue(zone) ? stops[zone] : undefined,
       freeTables: house
         ? (Object.keys(gameNames) as HouseTableId[]).filter(
             (t) => !house.at(t)?.seats.some(Boolean),
@@ -1024,8 +1039,14 @@ export default function PartyFloor({
       window.removeEventListener('keydown', touched);
     };
   }, [questions]);
+  function openStop(stop: Stop) {
+    if (stop.id === 'telescope') return void window.dispatchEvent(new Event('games:overview'));
+    if (isTable(stop.id)) house?.look(stop.id);
+    setActivity(stop);
+  }
   function playAt(table: HouseTableId) {
-    const stop = stops.frat.find((s) => s.id === table)!;
+    const stop = isVenue(zone) && stops[zone].find((s) => s.id === table);
+    if (!stop) return;
     world.walkTo(stop.approach, reduced || list);
     setNotice(null);
     house!.join(table);
@@ -1180,6 +1201,9 @@ export default function PartyFloor({
           activity={activity}
           close={() => setActivity(null)}
           house={house ? { session: house, people } : undefined}
+          onOverview={
+            list ? undefined : () => window.dispatchEvent(new Event('games:overview'))
+          }
           onDance={danceEnabled && dancing.available ? dance.choose : undefined}
           music={
             music && deck ? (
@@ -1510,7 +1534,11 @@ export default function PartyFloor({
               ) : null}
               <div ref={foot} className="house-foot">
                 {/* On a phone the thing to do where you stand floats over it (CSS hides it elsewhere). */}
-                {near && live && !list && !round ? (
+                {doing && live && !list && !round ? (
+                  <Button className="house-near" onClick={() => openStop(doing)}>
+                    {doing.action}
+                  </Button>
+                ) : near && live && !list && !round ? (
                   <Button className="house-near" disabled={pending} onClick={activate}>
                     {place.act}
                   </Button>
@@ -1643,8 +1671,17 @@ export default function PartyFloor({
                 data-circle={circle ? true : undefined}
                 data-ask={mayAsk || undefined}
                 data-more={more || undefined}
-                data-near={(near && !round && !list) || undefined}
+                data-near={(near && !doing && !round && !list) || undefined}
               >
+                {doing && (doing.id !== 'telescope' || !list) && (
+                  <Button
+                    className={list ? undefined : 'house-here'}
+                    disabled={!live}
+                    onClick={() => openStop(doing)}
+                  >
+                    {doing.action}
+                  </Button>
+                )}
                 {isVenue(zone) && (
                   <Button disabled={!live} onClick={() => setActivity('guide')}>
                     {guideTitle(zone)}

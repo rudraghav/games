@@ -1,6 +1,6 @@
 import type { HouseTableId, PartyCircle } from '@games/api-client';
 import type { Point } from './layout';
-import { stops } from './venues';
+import { stops, type Stop } from './venues';
 
 /**
  * The party's quiet suggestions. Each watches what is already on the floor, speaks once, and
@@ -144,7 +144,7 @@ export class HostNudge {
     now: number,
     self: Bystander,
     others: readonly Bystander[],
-    options: { canAsk: boolean; freeTables?: readonly HouseTableId[]; quiet?: boolean },
+    options: { canAsk: boolean; freeTables?: readonly HouseTableId[]; tables?: readonly Stop[]; quiet?: boolean },
   ): Nudge | undefined {
     const people = [self, ...others];
     this.standing.look(now, people);
@@ -158,7 +158,7 @@ export class HostNudge {
     if (idle.length < 3) return;
     const guests = idle.filter((p) => p !== self);
     for (const table of options.freeTables ?? []) {
-      const stop = stops.frat.find((s) => s.id === table);
+      const stop = (options.tables ?? stops.frat).find((s) => s.id === table);
       const near = stop ? guests.filter((p) => apart(p, stop.approach) <= AT_TABLE).length : 0;
       if (near >= 2) return { kind: 'table', table, near };
     }

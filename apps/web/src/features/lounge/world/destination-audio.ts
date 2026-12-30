@@ -1,5 +1,6 @@
 import { festivalAudio } from './venue-audio';
 import { soundsOn } from '@/shared/sound';
+import { isVenue } from './model/venues';
 import type { Point } from './model/layout';
 import {
   landmarkMix,
@@ -67,7 +68,7 @@ const silent: DestinationAudio = { update() {}, accent() {}, dispose() {} };
 /** One landmark in an active lounge. Share the game context, never suspend it
  * when leaving the map, and retry autoplay only on a real user gesture. */
 export function createDestinationAudio(id: string, hosted = false): DestinationAudio {
-  if ((id === 'dunes' || id === 'frat') && typeof document !== 'undefined' && soundsOn())
+  if (isVenue(id) && typeof document !== 'undefined' && soundsOn())
     return festivalAudio(id, hosted);
   if (id !== 'terrace' && id !== 'garden' && id !== 'reef' && id !== 'stars') return silent;
   if (typeof document === 'undefined' || !soundsOn()) return silent;

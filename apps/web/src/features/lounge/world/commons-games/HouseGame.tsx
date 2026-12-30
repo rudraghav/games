@@ -306,7 +306,7 @@ export function Turn({
             variant="ghost"
             type="button"
             onClick={onExit}
-            aria-label="Back to Frat House"
+            aria-label="Back to the room"
           >
             <ArrowLeft size={20} />
           </Button>

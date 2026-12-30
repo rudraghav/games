@@ -1,6 +1,6 @@
 # The lounge: a social world around the tables
 
-[Current seven-space guide](handoff/LOUNGES.md) · [Design and interaction](handoff/DESIGN.md) · [Release history](handoff/DECISIONS.md)
+[Guide to the first seven spaces](handoff/LOUNGES.md) · [Design and interaction](handoff/DESIGN.md) · [Release history](handoff/DECISIONS.md)
 
 ## People in the room
 
@@ -17,8 +17,8 @@ the same moment, any guest can change it, and it leans back while people talk.
 
 **Friends.** Guests can [become friends, invite each other back and get alerts](FRIENDS.md).
 
-**Playing friends.** Guests in the Frat House [play each other](HOUSE_TABLES.md) at beer pong, flip cup,
-pool and darts. Others watch every throw and queue for the winner.
+**Playing friends.** Guests at a private party [play each other](HOUSE_TABLES.md) at beer pong, flip
+cup, pool and darts, at the tables that stand in the Frat House, Beach house, Night fair and Snow lodge. Others watch every throw and queue for the winner.
 
 **Playing Last Local together.** Up to four friends at a private party can [share one run](TEAM_RUNS.md),
 each on their own screen. Built, off by default.
@@ -62,6 +62,31 @@ Every table keeps its name and its seats, so games, parties and invitations work
 where you are. **Walk** only walks. A button that also starts something says **Go and play**; where
 you already stand it says **Play**. The small map marks you. Closing the guide returns the keyboard
 focus to the button that opened it.
+
+## Three rooms seen from above
+
+Built on 30 December 2026 on branch `claude/last-train`. Not released yet.
+
+The camera looks straight down, so nothing hides behind a wall and the whole room reads like a map.
+Each room is about three times the size of the others, with one landmark in the middle, straight
+paths and one named place at the end of each. They keep the same six tables and 31 seats.
+
+| Room | In the middle | Places | What moves |
+| --- | --- | --- | --- |
+| **Beach house** | Bonfire. Feed it and the flames rise | Swimming pool, hot tub, trampoline, dance floor, DJ booth, drinks bar, pool table, beer pong, beach ball, telescope | The ball rolls when you walk into it. Crabs run away |
+| **Night fair** | Carousel. Set off fireworks from it | Main stage, dance floor, drinks stall, darts, beer pong, flip cup, bumper cars, teacups, bouncy castle, duck pond, fire drum | The carousel and the teacups carry you round. In the bumper cars you drive |
+| **Snow lodge** | Big tree. Light it up | Fireplace, drinks bar, pool table, darts, frozen lake, hot spring, igloo, giant snowball, dance floor, DJ booth | You glide on the ice and can push the puck into a goal. The igloo's roof clears when you go in |
+
+**One button for where you stand.** At a place that does something, the button says it: Play pool,
+Mix a drink, Toast a marshmallow. A place you simply step into, such as the pool or the carousel, has
+no button. **Places** lists every one, with **Walk** and, where there is something to do, **Go and …**
+
+**Seven small finds** lie in each room. They and the things that move are on your own screen only:
+a friend may see the ball somewhere else. People, rides, dances, drinks, games and the landmark are
+shared as in every room. Everyone hears again every four seconds where a ride has taken someone, so
+friends who ride side by side can talk. With reduced motion, rides stand still on your screen.
+
+A place name fades while somebody stands on it, so a name never covers a face.
 
 ## V28 · Stage and room detail
 

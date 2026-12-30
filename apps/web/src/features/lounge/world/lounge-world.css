@@ -1601,7 +1601,7 @@
   }
   .space-list a:active, .space-tools button:active { transform: scale(0.98); }
   .space-list a:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
-  .space-list canvas {
+  .space-list :is(canvas, img) {
     width: clamp(56px, 17vw, 106px);
     height: 60px;
     object-fit: cover;

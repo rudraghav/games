@@ -124,8 +124,9 @@ const guest = z.object({
   avatar: z.number().int().nonnegative(),
   frame: cosmeticId,
   photo: photoId,
-  x: z.number().finite().min(-18).max(18),
-  z: z.number().finite().min(-12).max(12),
+  // The widest rooms reach this far. The server keeps each room to its own size.
+  x: z.number().finite().min(-32).max(32),
+  z: z.number().finite().min(-23).max(23),
   held: z.enum(['chai', 'coffee', 'soda', 'sweet']).nullable(),
   cue: z.enum(['wave', 'cheer', 'landmark', 'gather']).nullable(),
   dance: z.enum(['sway', 'bounce', 'spin']).nullable().default(null),

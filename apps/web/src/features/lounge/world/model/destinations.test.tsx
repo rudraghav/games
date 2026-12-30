@@ -5,6 +5,7 @@ import { bubbleWords } from './bubbles';
 import { besideLandmark, centre, layoutFor, nearLandmark, places } from './destinations';
 import { salon } from './layout';
 import { buildGrid, findPath, isFree } from './navigation';
+import { isTopDown } from './top-down';
 import { isVenue, stops } from './venues';
 
 describe('lounge destinations', () => {
@@ -27,9 +28,12 @@ describe('lounge destinations', () => {
       const grid = buildGrid(zone);
       expect(isFree(zone, centre)).toBe(false);
       expect(isFree(zone, zone.spawn)).toBe(true);
-      expect(nearLandmark(zone.spawn)).toBe(true);
-      // The salon's fireplace cushions stay in the salon. Both venues have seats round their fire.
-      const fire = isVenue(id)
+      // From above you arrive at the edge of the middle, with the landmark in view.
+      if (isTopDown(id)) expect(Math.hypot(zone.spawn.x, zone.spawn.z - centre.z)).toBeLessThan(9.5);
+      else expect(nearLandmark(zone.spawn)).toBe(true);
+      // The salon's fireplace cushions stay in the salon. The two older venues have seats round their
+      // fire; from above there are benches.
+      const fire = isVenue(id) && !isTopDown(id)
         ? stops[id].find((s) => s.id === 'firepit' || s.id === 'camp')!
         : null;
       const warm = zone.anchors.filter((anchor) => anchor.kind === 'hearth');
@@ -59,6 +63,7 @@ describe('lounge destinations', () => {
     const me = { id: 'me', name: 'Asha', avatar: 0, frame: null };
     world.setProfile(me);
     world.setPeople([{ ...me, id: 'other', name: 'Ben' }], false);
+    world.walkTo(besideLandmark(world.position), true);
     world.receive('other', { x: 2.5, z: 0.5, seat: null, held: null }, 0);
     const message = { id: 'hello', userId: 'other', body: place.token, sentAt: 100 };
     world.hear({ ...message, body: '/wave' }, 50);

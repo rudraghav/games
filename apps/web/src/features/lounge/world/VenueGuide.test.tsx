@@ -58,3 +58,23 @@ it('names where you are in the festival', () => {
   for (const stop of stops.dunes)
     expect(placeAt('dunes', stop.approach), stop.name).toBe(stop.name);
 });
+it('offers only the walk to a place you simply step into, and says so for every room seen from above', () => {
+  for (const zone of ['beach', 'fair', 'lodge'] as const) {
+    const html = render(zone, 'guide', { x: 0, z: 40 });
+    expect(html).toContain('Places</h2>');
+    for (const stop of stops[zone]) {
+      const [, row] = html.split('aria-label="Walk to ' + stop.name + '"');
+      expect(row, stop.name).toBeDefined();
+      // The telescope needs a map to look at, and this list has none.
+      const acts = stop.action && stop.id !== 'telescope';
+      expect(row.split('</article>')[0].includes('<button'), stop.name).toBe(Boolean(acts));
+    }
+  }
+});
+it('goes straight to what a place does when you stand there', () => {
+  const [fire] = stops.beach;
+  expect(render('beach', fire, fire.approach)).not.toContain('Go and');
+  const far = render('beach', fire, { x: 20, z: 12 });
+  expect(far).toContain('Go and toast a marshmallow');
+  expect(far).toContain('Walk to Bonfire');
+});

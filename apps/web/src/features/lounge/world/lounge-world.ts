@@ -15,6 +15,7 @@ import {
 } from './model/presence';
 import { canHear } from './model/hearing';
 import { lookAhead, repulsion, step, still, type Motion } from './model/motion';
+import { bump, carried, gripAt, rideAt, surfaceAt } from './model/surfaces';
 import { screenToWorld } from './model/camera';
 import { claims, freeMagnet, giveWay, magnetStep, passPull, type Claim, type MagnetState } from './model/magnet';
 import { arrivalsBetween, type Arrival } from './model/arrivals';
@@ -90,12 +91,25 @@ export type WorldEvent = 'snap' | 'release' | 'chip';
 /** How long a cushion you just walked to is watched for someone else's late claim. */
 const ARRIVAL_WATCH_MS = 1500;
 
+/** How often someone on a ride says where it has taken them. */
+const RIDE_NOTE_MS = 4000;
+
+/** The way each person steps when they stand on exactly the same point as someone else. */
+export const wayOut = (id: string) =>
+  // The golden angle keeps even neighbouring ids far apart.
+  ([...id].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 99991, 7) * 2.399963) % (Math.PI * 2);
+
 export class LoungeWorld {
   readonly zone: Zone;
   readonly grid: NavGrid;
   selfId = '';
   profile: LoungePerson = { id: '', name: 'You', avatar: 0, frame: null };
   position: Point;
+  /** Where you were on a ride a moment ago. Others are told this, and carry you round themselves.
+   * It is noted again now and then, so who hears you is worked out from about where you are. */
+  private stopped: (Point & { at: number }) | null = null;
+  /** Rides stand still with reduced motion. */
+  private turning = true;
   motion: Motion = still();
   magnet: MagnetState = freeMagnet;
   path: Point[] = [];
@@ -271,6 +285,10 @@ export class LoungeWorld {
       peer.held = state.held;
       this.version += 1;
     }
+    // Someone still on a ride says the same place again and again. The first time counts: the
+    // ride has carried them round since then.
+    const same = peer.accepted?.x === state.x && peer.accepted.z === state.z;
+    if (same && !state.seat && !peer.seat && rideAt(this.zone, state)) return;
     const at = admitPosition(this.zone.bounds, peer.accepted, state, now);
     if (!at) return;
     peer.accepted = { ...at, at: now };
@@ -311,11 +329,16 @@ export class LoungeWorld {
   /** May this person be in your pictures (B9): you, or someone shown and not muted. */
   readonly inPictures = (id: string) => id === this.selfId || (this.shown(id) && !this.muted.has(id));
 
+  /** Where others are told you are. On a ride it stays put while you do, so riding sends nothing. */
+  get standing(): Point {
+    const { x, z } = this.stopped ?? this.position;
+    return { x, z };
+  }
+
   presenceState(): PresenceState {
     const anchor = this.magnet.mode === 'seated' ? this.magnet.anchor : null;
     return {
-      x: this.position.x,
-      z: this.position.z,
+      ...this.standing,
       seat: anchor ? { anchor, since: this.magnet.since } : null,
       held: this.held,
       ...(anchor ? {} : { drift: this.motion.velocity }),
@@ -368,7 +391,9 @@ export class LoungeWorld {
     const dx = next.x - this.position.x;
     const dz = next.z - this.position.z;
     const gap = Math.hypot(dx, dz);
-    if (gap < 0.12) {
+    // The floor of a ride moves on under your goal, so close is there.
+    const riding = this.path.length === 1 && rideAt(this.zone, this.position) && rideAt(this.zone, next);
+    if (gap < (riding ? 0.9 : 0.12)) {
       this.path.shift();
       if (!this.path.length) this.pathGoal = null;
       return this.input();
@@ -376,6 +401,12 @@ export class LoungeWorld {
     // Ease into the last waypoint instead of overshooting it.
     const strength = this.path.length === 1 ? Math.min(1, gap / 1.2) : 1;
     return { x: (dx / gap) * strength, z: (dz / gap) * strength };
+  }
+
+  /** Where someone is now: a ride has gone on turning since they told us. */
+  private whereabouts(told: Point & { at: number }, now: number): Point {
+    const ride = this.turning ? rideAt(this.zone, told) : null;
+    return ride ? carried(ride, told, (now - told.at) / 1000) : told;
   }
 
   /** Advance to `now` (ms); `dt` is the real time since the last tick, in seconds. */
@@ -407,15 +438,24 @@ export class LoungeWorld {
     // the names, pictures and velocities a second time on every render.
     const others: Point[] = [];
     for (const [id, peer] of this.peers) {
-      if (peer.accepted && this.shown(id)) others.push(peer.accepted);
+      if (!peer.accepted || !this.shown(id)) continue;
+      others.push(this.whereabouts(peer.accepted, now));
     }
     if (this.demo) for (const person of this.demo.walkers) others.push(person);
     const speed = Math.hypot(this.motion.velocity.x, this.motion.velocity.z);
     const seats = this.zone.anchors.filter((anchor) => anchor.kind === 'seat' && this.listedSpot(anchor.spot));
     const bias = this.magnet.mode === 'free' && !this.path.length ? passPull(this.position, speed, seats, taken, this.magnet.cooldown) : { x: 0, z: 0 };
-    const push = this.magnet.mode === 'free' ? repulsion(this.position, others) : { x: 0, z: 0 };
+    this.turning = !reducedMotion;
+    const floor = this.magnet.mode === 'free' ? surfaceAt(this.zone, this.position) : null;
+    // Riders share a floor, and drivers bounce. Neither is nudged aside like people who walk.
+    const push = this.magnet.mode === 'free' && !floor ? repulsion(this.position, others, undefined, wayOut(this.selfId)) : { x: 0, z: 0 };
     const steer = { x: wanted.x + bias.x + push.x * 0.5, z: wanted.z + bias.z + push.z * 0.5 };
-    this.motion = step(this.motion, steer, step_);
+    this.motion = step(this.motion, steer, step_, undefined, floor ? gripAt(this.zone, this.position, this.path.length > 0) : 1);
+    if (floor?.kind === 'rink') {
+      const hit = bump(this.position, others.filter((other) => surfaceAt(this.zone, other) === floor));
+      if (hit) this.motion = { ...this.motion, velocity: hit };
+    }
+    const before = this.position;
     if (this.magnet.mode !== 'seated') {
       const next = resolveMove(this.zone, {
         x: this.position.x + this.motion.velocity.x * step_,
@@ -423,6 +463,12 @@ export class LoungeWorld {
       });
       this.position = next;
     }
+    if (floor?.kind === 'ride' && this.turning) {
+      const walking = Math.hypot(this.motion.velocity.x, this.motion.velocity.z) > 0.05;
+      if (walking) this.stopped = null;
+      else if (!this.stopped || now - this.stopped.at >= RIDE_NOTE_MS) this.stopped = { ...before, at: now };
+      this.position = carried(floor, this.position, step_);
+    } else this.stopped = null;
     const magnet = magnetStep(this.magnet, {
       position: this.position,
       speed: Math.hypot(this.motion.velocity.x, this.motion.velocity.z),
@@ -632,7 +678,8 @@ export class LoungeWorld {
   /** A bubble arrived: shown only within earshot, never from someone muted or blocked. */
   hear(message: ChatEvent, now: number) {
     if (message.userId === this.selfId || this.muted.has(message.userId) || this.blocked.has(message.userId)) return false;
-    const speaker = this.peers.get(message.userId)?.accepted;
+    const told = this.peers.get(message.userId)?.accepted;
+    const speaker = told && this.whereabouts(told, now);
     const near = Boolean(speaker && canHear(this.zone.id, this.position, speaker));
     // A group photo's call and answers count wherever the speaker stands (the picture is of
     // everyone in it), even from someone who arrived a moment ago and is not on the people list
@@ -687,7 +734,7 @@ export class LoungeWorld {
     for (const [id, peer] of this.peers) {
       const known = this.server.get(id);
       if (!known || this.blocked.has(id)) continue;
-      const at = peer.track.sample(now) ?? peer.track.latest;
+      const at = peer.track.sample(now, this.turning) ?? peer.track.latest;
       if (!at) continue;
       list.push({
         ...known,

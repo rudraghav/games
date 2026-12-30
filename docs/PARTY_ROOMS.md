@@ -20,7 +20,8 @@ One party can fill up to three spaces. Friends walk between them, and talk stays
 ## Walls keep talk in
 
 You hear people within seven units with no wall between you. That now applies to voice, live cameras
-and chat bubbles. Only the Frat House has inner walls. Openings let sound through, so two people on
+and chat bubbles. Only the Frat House has walls that stop sound. The low walls of the rooms seen from
+above do not. Openings let sound through, so two people on
 either side of a doorway can talk. A circle still ignores distance inside its own room.
 
 The server decides who may hear a voice, from `backend/app/rooms/party_walls.py`. The browser uses

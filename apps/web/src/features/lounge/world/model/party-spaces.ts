@@ -1,7 +1,7 @@
 import type { Party } from '@games/api-client';
 import type { Destination } from '@/shared/lounge-path';
 import { places, layoutFor } from './destinations';
-import type { Point } from './layout';
+import { inFrontOf, type Point } from './layout';
 import { buildGrid, findPath, isFree } from './navigation';
 
 /** Someone at the party in another of its spaces. */
@@ -37,7 +37,7 @@ export function doorPoints(zone: Destination) {
   if (saved) return saved;
   const layout = layoutFor(zone);
   const grid = buildGrid(layout);
-  const door = { x: layout.portal.x - 3, z: layout.portal.z };
+  const door = inFrontOf(layout, 'portal', 3);
   const points: Point[] = [];
   const ring = (r: number) => Math.max(1, Math.floor((2 * Math.PI * r) / 1.1));
   for (let r = 0; r < 18 && points.length < PARTY; r += 1.1)

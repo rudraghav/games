@@ -2,7 +2,7 @@
 import VenuePlan from './VenuePlan';
 import { canOfferMap } from './map-surface';
 import { VenueGuide, guideTitle, type Activity } from './VenueGuide';
-import { isVenue, nearStop, stops } from './model/venues';
+import { isVenue, nearStop, stops, type Stop } from './model/venues';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -26,7 +26,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { Arcade } from './Arcade';
-import { approach } from './arcade-relay';
+import { cabinetOf } from './arcade-relay';
 import { loungeApi } from './lounge-api';
 import { games as catalogue } from '@games/api-client/catalog';
 import { Avatar, Button, Modal } from '@games/ui';
@@ -84,7 +84,8 @@ import type { SceneHandle, ScenePick } from './SalonScene';
 import { loungePath, type Destination } from '@/shared/lounge-path';
 import { nearbyMix } from './model/destination-audio';
 import { createDestinationAudio } from './destination-audio';
-import { besideLandmark, layoutFor, nearLandmark, places } from './model/destinations';
+import { besideLandmark, centre, layoutFor, nearLandmark, places } from './model/destinations';
+import { isTopDown } from './model/top-down';
 import { Spaces, SpaceTools } from './Spaces';
 import './lounge-world.css';
 
@@ -650,7 +651,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
         left: EDGE_GAP,
       };
       const whole = zoom.current <= floor.current;
-      floor.current = farFloor({ width: map.width, height: map.height }, overview.current, world.zone.bounds, nextYaw);
+      floor.current = farFloor({ width: map.width, height: map.height }, overview.current, world.zone.bounds, nextYaw, tiltFor(0, false, isTopDown(world.zone.id)));
       if (whole) zoom.current = floor.current;
     };
     measure();
@@ -666,7 +667,11 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
     const viewport = { width: map.width, height: map.height };
     const ppu = defaultZoom(window.innerWidth);
     const self = world.position;
-    const near = nearestSpot(world.zone, self, 40);
+    // From above, the landmark is what the room is about: near it, both of you are in view, even
+    // if a phone has to step back a little for that.
+    const above = isTopDown(world.zone.id);
+    const near = !above ? nearestSpot(world.zone, self, 40) : Math.hypot(self.x - centre.x, self.z - centre.z) < 10 ? centre : null;
+    const least = above && near ? Math.min(ppu, 30) : ppu;
     const r = PERSON_DIAMETER / 2;
     const reach = 2.75;
     const focus = near
@@ -678,17 +683,17 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
         }
       : { minX: self.x - 1, maxX: self.x + 1, minZ: self.z - 1, maxZ: self.z + 1 };
     const safe = insets.current;
-    const view = { tilt: tiltFor(ppu), yaw: yaw.current };
+    const view = { tilt: tiltFor(ppu, false, above), yaw: yaw.current };
     // You and the nearest table when they fit at the default zoom; otherwise you alone.
-    const fits = fitToInsets(viewport, safe, focus, { minimum: 0, maximum: ppu, margin: 0.95, view }).ppu >= ppu;
+    const fits = fitToInsets(viewport, safe, focus, { minimum: 0, maximum: ppu, margin: 0.95, view }).ppu >= least;
     const framing = fitToInsets(viewport, safe, fits ? focus : { minX: self.x - 1, maxX: self.x + 1, minZ: self.z - 1, maxZ: self.z + 1 }, {
-      minimum: ppu,
+      minimum: least,
       maximum: ppu,
       margin: 0.95,
       view,
     });
     // The camera follows you; the framing becomes its offset from that.
-    const follow = fitToInsets(viewport, safe, { minX: self.x, maxX: self.x, minZ: self.z, maxZ: self.z }, { minimum: ppu, maximum: ppu, view });
+    const follow = fitToInsets(viewport, safe, { minX: self.x, maxX: self.x, minZ: self.z, maxZ: self.z }, { minimum: framing.ppu, maximum: framing.ppu, view });
     pan.current = { x: framing.target.x - follow.target.x, z: framing.target.z - follow.target.z };
     zoom.current = framing.ppu;
     world.resetLook();
@@ -1234,9 +1239,12 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
     else chips.push(option);
     if (zone === 'stars' && byLandmark && chips.length < 4) chips.push({ label: 'Private Tarot', action: 'tarot' });
   }
+  // A room seen from above says what you can do where you stand. Elsewhere the place has a name.
+  const doing = atVenue && (isTopDown(zone) ? atVenue.action : atVenue.name);
   if (isVenue(zone) && !selection) {
-    chips.unshift({ label: guideTitle(zone), action: 'venue', primary: !byLandmark && !atVenue });
-    if (atVenue) chips.unshift({ label: atVenue.name, action: 'station', primary: true });
+    if (doing && isTopDown(zone)) for (const chip of chips) chip.primary = false;
+    chips.unshift({ label: guideTitle(zone), action: 'venue', primary: !byLandmark && !doing });
+    if (doing) chips.unshift({ label: doing, action: 'station', primary: true });
   }
   // Three choices are enough at once. A walk to the landmark, a wave and a quick seat are all
   // one tap away elsewhere, so they give way first.
@@ -1266,8 +1274,17 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
     chips.forEach((chip) => (chip.primary = false));
     chips.unshift({ label: `Get in ${photoHost}’s photo`, action: 'photo', primary: true });
   }
+  function wholeRoom() {
+    pan.current = { x: 0, z: 0 };
+    zoom.current = floor.current;
+    announceZoom();
+  }
+  function openStop(stop: Stop) {
+    if (stop.id === 'telescope') wholeRoom();
+    else setActivity(stop);
+  }
   function runChip(action: ChipAction) {
-    if (action === 'station' && atVenue) setActivity(atVenue);
+    if (action === 'station' && atVenue) openStop(atVenue);
     else if (action === 'venue') setActivity('guide');
     else if (action === 'landmark') openLandmark();
     else if (action === 'tarot') router.push(gamePath('tarot'));
@@ -1310,7 +1327,8 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
     <div className="lounge-world" data-view={view} data-level={level} data-reduced={reducedMotion || undefined}>
       {!ended && status === 'live' && isVenue(zone) && activity && (
         <VenueGuide zone={zone} world={world} instant={reducedMotion || view === 'list'}
-          activity={activity} close={() => setActivity(null)} onServe={setHeld} />
+          activity={activity} close={() => setActivity(null)} onServe={setHeld}
+          onOverview={view === 'map' ? wholeRoom : undefined} />
       )}
       {!ended && <Arcade world={world} session={dock.session} live={status === 'live'} instant={reducedMotion || view === 'list'}
         open={arcade} toggle={setArcade} send={say} />}
@@ -1408,9 +1426,9 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
           aria-label={`${salon ? 'Salon' : place.name} map. Arrow keys or W A S D walk; Enter opens the table you are next to; plus and minus zoom, 0 fits the view.`}
           aria-describedby="lounge-zoom-level"
           onKeyDown={(event) => {
-            if (event.key === 'Enter' && atVenue && event.target === event.currentTarget) {
+            if (event.key === 'Enter' && atVenue && doing && event.target === event.currentTarget) {
               event.preventDefault();
-              setActivity(atVenue);
+              openStop(atVenue);
               return;
             }
             if (event.key === 'Enter' && state.nearSpot && world.roomAt(state.nearSpot)) setSelection({ kind: 'table', spot: state.nearSpot });
@@ -1429,7 +1447,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
               onArcade={() => {
                 if (status !== 'live') return;
                 setSelection(null);
-                world.walkTo(approach, reducedMotion);
+                world.walkTo(cabinetOf(world), reducedMotion);
                 setArcade(true);
               }}
               onSlow={onSlow}
@@ -1466,11 +1484,8 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
               className="icon-button map-whole"
               aria-label={level === 'far' ? 'Back to you' : 'See the whole room'}
               onClick={() => {
-                if (level === 'far') fit();
-                else {
-                  pan.current = { x: 0, z: 0 };
-                  zoom.current = floor.current;
-                }
+                if (level !== 'far') return wholeRoom();
+                fit();
                 announceZoom();
               }}
             >

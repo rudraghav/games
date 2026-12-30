@@ -108,8 +108,8 @@ async function project(who: Person, point: Point, y = 0) {
   return who.page.evaluate(([x, height, z]) => (window as unknown as { __lounge: { project: (x: number, y: number, z: number) => Projected } }).__lounge.project(x, height, z), [point.x, y, point.z] as const);
 }
 
-/** Tap a world point on the map (a cushion, the floor). */
-async function tapWorld(who: Person, point: Point) {
+/** Where a world point is on the page, once it is clear of the controls. */
+async function aim(who: Person, point: Point) {
   const map = await who.page.locator('.lounge-map').boundingBox();
   let at = await project(who, point, 0.15);
   // Zoom out a step or two if the spot is off screen or near an edge's controls.
@@ -118,8 +118,15 @@ async function tapWorld(who: Person, point: Point) {
     await who.page.waitForTimeout(600);
     at = await project(who, point, 0.15);
   }
-  const x = map!.x + at.x;
-  const y = map!.y + at.y;
+  return { x: map!.x + at.x, y: map!.y + at.y };
+}
+
+/** Tap a world point on the map (a cushion, the floor). */
+async function tapWorld(who: Person, point: Point) {
+  await tapAt(who, await aim(who, point));
+}
+
+async function tapAt(who: Person, { x, y }: { x: number; y: number }) {
   if (test.info().project.use.hasTouch) await who.page.touchscreen.tap(x, y);
   else await who.page.mouse.click(x, y);
 }
@@ -615,9 +622,10 @@ test('two people race to one cushion: one keeps it, the other walks to the next 
   for (const [who, side] of [[ada, 1], [ben, -1]] as const)
     await who.page.evaluate((point) => (window as unknown as { __lounge: { world: { walkTo: (p: Point, i: boolean) => void } } }).__lounge.world.walkTo(point, true), start(side));
   await ada.page.waitForTimeout(1500);
-  // Both click it at once.
+  // Both click it at once: whoever has to zoom out to see it does so first.
   const point = { x: spot.x, z: spot.z };
-  await Promise.all([tapWorld(ada, point), tapWorld(ben, point)]);
+  const [forAda, forBen] = [await aim(ada, point), await aim(ben, point)];
+  await Promise.all([tapAt(ada, forAda), tapAt(ben, forBen)]);
   const seat = (who: Person) => world<{ mode: string; anchor: string | null }>(who, '({ mode: lounge.world.magnet.mode, anchor: lounge.world.magnet.anchor ?? null })');
   await expect.poll(async () => [(await seat(ada)).mode, (await seat(ben)).mode].join(), { timeout: 20000 }).toBe('seated,seated');
   const [a, b] = [await seat(ada), await seat(ben)];

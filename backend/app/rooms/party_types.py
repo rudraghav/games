@@ -2,7 +2,14 @@
 
 from typing import Literal, NamedTuple, TypedDict
 
-PartyZone = Literal["salon", "terrace", "garden", "reef", "stars", "dunes", "frat"]
+PartyZone = Literal[
+    "salon", "terrace", "garden", "reef", "stars", "dunes", "frat", "beach", "fair", "lodge",
+]
+# How far a guest can stand from the middle of the map, along x and z. The rooms seen from above
+# are larger. The web's layout test checks that every floor fits.
+ROOM_REACH = (18, 12)
+WIDE_REACH = (32, 23)
+WIDE: frozenset[PartyZone] = frozenset({"beach", "fair", "lodge"})
 PartyAccess = Literal["link", "named", "approval"]
 # The private door map holds expiry timestamps for requests (UUID keys) and
 # one-use approvals (prefixed UUIDs). An approval is never a durable invitation.
@@ -18,6 +25,7 @@ PartyRecord = Literal[
 OPENING_RECORD: dict[PartyZone, PartyRecord] = {
     "salon": "night-bus-home", "terrace": "monsoon-dub", "garden": "night-bus-home",
     "reef": "monsoon-dub", "stars": "house-warming", "dunes": "baraat-bass", "frat": "terrace-gold",
+    "beach": "monsoon-dub", "fair": "terrace-gold", "lodge": "house-warming",
 }
 SILENCE = "off"
 # Every record fits this many milliseconds a whole number of times (64 s and 24 s loops), so the
@@ -29,9 +37,14 @@ RECORD_BAR = 2
 RECORD_HOLD = 20
 # A party is at most this many spaces with doors between them, the main one included.
 PARTY_SPACES = 3
-# The tables in the Frat House, the one space that has them.
+# The tables friends can play each other at, and which of them stand in each space.
 HouseTable = Literal["pong", "flip", "pool", "darts"]
-HOUSE: PartyZone = "frat"
+HOUSES: dict[PartyZone, tuple[HouseTable, ...]] = {
+    "frat": ("pong", "flip", "pool", "darts"),
+    "beach": ("pong", "pool"),
+    "fair": ("pong", "flip", "darts"),
+    "lodge": ("pool", "darts"),
+}
 PartyCue = Literal["wave", "cheer", "landmark", "gather"]
 # Questions in one round of "Walk your answer".
 ROUND_QUESTIONS = 6

@@ -1,5 +1,7 @@
 @layer components {
   .lounge-map.party-stage {
+    /* Labels on the map stay under the messages and buttons around it. */
+    isolation: isolate;
     position: absolute;
     inset: 0;
     container-type: size;

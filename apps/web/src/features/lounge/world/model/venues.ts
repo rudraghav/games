@@ -1,11 +1,15 @@
 import { houseObstacles, houseRoom } from './house';
 import { salon, type Point, type Zone } from './layout';
+import { isTopDown, spotNear, type Outdoors, type Spot, type TopDownRoom } from './top-down';
+import { topDown } from './top-down-rooms';
 
-export type Venue = 'dunes' | 'frat';
+/** The two venues with the salon's outer walls. */
+type Festival = 'dunes' | 'frat';
+export type Venue = Festival | TopDownRoom;
 export type HouseTable = 'pong' | 'flip' | 'pool' | 'darts';
 export type HouseStop = 'bar' | 'dj' | 'dancefloor' | 'firepit' | 'loft';
 export type Stop = {
-  id: HouseTable | HouseStop | 'palace' | 'canopy' | 'camp' | 'chai';
+  id: HouseTable | HouseStop | Outdoors | 'palace' | 'canopy' | 'camp' | 'chai';
   name: string;
   detail: string;
   x: number;
@@ -13,9 +17,13 @@ export type Stop = {
   width: number;
   depth: number;
   approach: Point;
+  /** What the button there says. Without one, being there is enough. */
+  action?: string;
+  /** How near counts as being there. */
+  reach?: number;
 };
 export function isVenue(id: string): id is Venue {
-  return id === 'dunes' || id === 'frat';
+  return id === 'dunes' || id === 'frat' || isTopDown(id);
 }
 
 function station(
@@ -31,7 +39,23 @@ function station(
 ): Stop {
   return { id, name, detail, x, z, width, depth, approach: { x: x + dx, z: z + dz } };
 }
+/** A named place in a room seen from above, in the shape every venue uses. */
+const fromSpot = ({ id, name, detail, action, reach, sign, x, z }: Spot): Stop => ({
+  id,
+  name,
+  detail,
+  action,
+  reach,
+  x: sign.x,
+  z: sign.z,
+  width: sign.w,
+  depth: sign.d,
+  approach: { x, z },
+});
 export const stops: Record<Venue, Stop[]> = {
+  beach: topDown.beach.spots.map(fromSpot),
+  fair: topDown.fair.spots.map(fromSpot),
+  lodge: topDown.lodge.spots.map(fromSpot),
   dunes: [
     station(
       'palace',
@@ -153,7 +177,7 @@ export const stops: Record<Venue, Stop[]> = {
 
 // Preserve the stable table ids, seat indices and voice/party coordinates.
 // Decorations, navigation, seating and the list read the same positions.
-const seats: Record<Venue, [number, number][]> = {
+const seats: Record<Festival, [number, number][]> = {
   dunes: [
     [12, -7],
     [9.1, 6],
@@ -200,7 +224,7 @@ export const campTents = [
   { x: -1, z: 8.95, yaw: -0.5 },
 ];
 /** Somewhere to sit by each venue's fire. They are nobody's table: no game starts from them. */
-export const fireSeats: Record<Venue, Point[]> = {
+export const fireSeats: Record<Festival, Point[]> = {
   dunes: [
     { x: -5.65, z: 7.7 },
     { x: -2.75, z: 7.7 },
@@ -214,7 +238,7 @@ export const fireSeats: Record<Venue, Point[]> = {
     { x: 7.44, z: 9.62 },
   ],
 };
-export function venueLayout(id: Venue, name: string): Zone {
+export function venueLayout(id: Festival, name: string): Zone {
   const spots = salon.spots.map((spot, i) => {
     const [x, z] = seats[id][i];
     return {
@@ -289,16 +313,25 @@ export function venueLayout(id: Venue, name: string): Zone {
   };
 }
 export const nearStop = (point: Point, s: Stop) =>
-  Math.hypot(point.x - s.approach.x, point.z - s.approach.z) < 2.1;
+  Math.hypot(point.x - s.approach.x, point.z - s.approach.z) < (s.reach ?? 2.1);
+/** Where you are when you are at no place in particular. */
+const between: Record<TopDownRoom, string> = {
+  beach: 'On the island',
+  fair: 'In the park',
+  lodge: 'In the snow',
+};
 /** The name of the place someone is standing in, in the words the guide and the signs use. */
 export function placeAt(zone: Venue, at: Point) {
   if (zone === 'frat') return houseRoom(at.x, at.z);
+  if (isTopDown(zone)) return spotNear(topDown[zone].spots, at)?.name ?? between[zone];
   const stop = atStop(zone, at) ?? stops.dunes.find((s) => nearStop(at, s));
   if (stop) return stop.name;
   if (Math.hypot(at.x, at.z - 0.5) < 3.4) return 'Fountain court';
   return at.x > 14 && Math.abs(at.z - 0.5) < 2.5 ? 'Palace gate' : 'Open sand';
 }
 export function atStop(zone: Venue, p: Point) {
+  // From above you tap the floor or a name. Whatever stands there is walked to, not opened.
+  if (isTopDown(zone)) return undefined;
   // The luminous tiles are part of the dance-floor stop, just like its speaker.
   if (zone === 'frat' && p.x >= 9.76 && p.x <= 14.8 && p.z >= -3.02 && p.z <= -0.14)
     return stops.frat.find((s) => s.id === 'dancefloor');

@@ -59,7 +59,7 @@ describe('private party admission and rendering boundary', () => {
     expect(result).not.toHaveProperty('extra');
     expect(result.people[0]).not.toHaveProperty('extra');
     expect(() => mapParty({ ...snapshot, people: [guest, guest] })).toThrow();
-    for (const x of [Infinity, NaN, -18.1, 19])
+    for (const x of [Infinity, NaN, -32.1, 33])
       expect(() => mapParty({ ...snapshot, people: [{ ...guest, x }] })).toThrow();
     expect(
       mapParty({ ...snapshot, people: [{ ...guest, cue: 'gather', cue_id: 'x' }] }).people[0].cue,

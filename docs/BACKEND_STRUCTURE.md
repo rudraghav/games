@@ -150,7 +150,7 @@ are read through `POST /v1/photos`, which checks the reader every time. Not appl
 Migration `5b1d8e40c7f3` adds `rooms.party_record`, `party_record_at` and `party_record_by`: the one
 record a private party is playing. Empty means the space's opening record. Not applied to production.
 
-Migration `2f9a6c3e81b4` adds `rooms.house_tables`: who is at each Frat House table and their match. The
+Migration `2f9a6c3e81b4` adds `rooms.house_tables`: who is at each house table and their match. The
 server plays every throw. See [HOUSE_TABLES.md](HOUSE_TABLES.md). Not applied to production.
 
 Migration `7b3e9d15c0a4` adds `rooms.arcade_runs`: which friends share a Last Local run. The run itself is

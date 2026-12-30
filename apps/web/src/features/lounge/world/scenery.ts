@@ -5,6 +5,9 @@ import { seeded } from './model/random';
 // The same horizon appears on the door chooser and behind the tables. No separate
 // thumbnails or additional downloads. Colours here are game art, not interface text.
 export const skies = {
+  beach: ['#1d6f86', '#2f9fae', '#ffe2a3'],
+  fair: ['#141a38', '#4b2c5e', '#ffc56b'],
+  lodge: ['#16283f', '#4f7c97', '#ffd9a0'],
   dunes: ['#191636', '#9c4a52', '#ffbe62'],
   frat: ['#13233a', '#641e2f', '#ffdf8b'],
   salon: ['#341d35', '#d25732', '#ffca63'],
@@ -14,6 +17,9 @@ export const skies = {
   stars: ['#171439', '#55428a', '#ffdb94'],
 } as const;
 const floors = {
+  beach: ['#d8b98a', '#e2c799', '#f3dfb6'],
+  fair: ['#5c5862', '#6b6671', '#c9a46b'],
+  lodge: ['#cfdde6', '#dde8ee', '#ffffff'],
   dunes: ['#865445', '#915949', '#dabb87'],
   frat: ['#623b35', '#86503a', '#cc9668'],
   terrace: ['#663836', '#783f36', '#ea9570'],

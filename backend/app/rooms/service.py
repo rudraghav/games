@@ -67,12 +67,12 @@ from app.models import (
 from app.rooms.adult_content import REFUSED, adult_room, held_back
 from app.rooms.bots import BOT_DELAY_SECONDS, BOT_NAMES, bot_delay, joins_batch, next_bot_view
 from app.rooms.circles import CircleFloor
-from app.rooms.house_tables import HouseTables
+from app.rooms.house_tables import HouseTables, tables_in
 from app.rooms.party_questions import QUESTIONS, AnswerFloor, agreement
 from app.rooms.party_runs import SEEN_SECONDS, pass_of, seats_for
 from app.rooms.party_types import (
     APPROVED,
-    HOUSE,
+    HOUSES,
     OPENING_RECORD,
     RECORD_BAR,
     RECORD_CYCLE,
@@ -778,8 +778,7 @@ class RoomService:
                 elif closed := set(room.party_doors) - set(doors):
                     revoked.extend(self.repo.clear_party(room, spaces=closed))
                 room.party_zone, room.party_locked, room.party_doors = data.zone, locked, doors
-                if HOUSE not in party_spaces(room):
-                    room.house_tables = {}
+                room.house_tables = tables_in(room.house_tables, *party_spaces(room))
                 room.revision += 1
                 self.repo.flush()
             return room_view(self.repo, room, actor.id, self.cipher)
@@ -1027,6 +1026,7 @@ class RoomService:
             if entry and entry.annex == annex and entry.seen_at > now - PARTY_VISIBLE:
                 return
             if entry:
+                left = self._standing_in(room, entry)
                 if actor.id in floor.entries:
                     self._reset_circle_voice(room, floor, floor.depart(actor.id), revoked)
                 if entry.voice_id:
@@ -1037,10 +1037,10 @@ class RoomService:
                 entry.circle_id = entry.circle_state = None
                 entry.dance = entry.cue = entry.cue_id = entry.cue_at = entry.cue_to = None
                 entry.annex, entry.x, entry.z, entry.seen_at = annex, data.x, data.z, now
-                if room.house_tables and data.zone != HOUSE:
+                if left != data.zone and tables_in(room.house_tables, left):
                     self.repo.flush()
                     rows = self.repo.party_people(room.id, now - PARTY_VISIBLE)
-                    room.house_tables = self._house(room, rows, now).tables
+                    room.house_tables = self._house(room, left, rows, now).saved()
             else:
                 self.repo.add(PartyPresence(
                     room_id=room.id, user_id=actor.id, annex=annex, x=data.x, z=data.z, seen_at=now,
@@ -1051,17 +1051,18 @@ class RoomService:
                 self.repo.notify_party_change(room.id, room.party_zone, actor.id, others)
 
     def _house(
-        self, room: Room, rows: list[tuple[Member, Profile, PartyPresence]], now: float,
+        self, room: Room, zone: PartyZone, rows: list[tuple[Member, Profile, PartyPresence]],
+        now: float,
     ) -> HouseTables:
-        """The house tables as they stand now, for the people standing in the house."""
+        """One space's tables as they stand now, for the people standing in it."""
         present = {
             member.user_id for member, _, entry in rows
-            if self._standing_in(room, entry) == HOUSE and not held_back(
+            if self._standing_in(room, entry) == zone and not held_back(
                 room.game_id, room.settings, member.adult_confirmed_at, member.is_bot
             )
         }
         blocked = self.repo.circle_blocks(list(present)) if room.house_tables else set()
-        return HouseTables(room.house_tables, present, blocked, now)
+        return HouseTables(zone, room.house_tables, present, blocked, now)
 
     def play_house_table(
         self, actor: Identity, room_id: str, data: HouseAction,
@@ -1069,13 +1070,16 @@ class RoomService:
         """Sit, throw or stand up. The server decides where every shot lands."""
         self._rate(actor, "house-table", 90)
         with self.session.begin():
-            room, _ = self._party_guest(actor, room_id, HOUSE, lock=True)
+            room, _ = self._party_guest(actor, room_id, None, lock=True)
             now = time.time()
-            excluded = self._party_access(actor, room, HOUSE, now)
+            entry = self.repo.party_position(room_id, actor.id)
+            zone = self._standing_in(room, entry) if entry else room.party_zone
+            assert zone
+            excluded = self._party_access(actor, room, zone, now)
             rows = self.repo.party_people(room.id, now - PARTY_VISIBLE)
-            house = self._house(room, rows, now)
+            house = self._house(room, zone, rows, now)
             house.act(actor.id, data)
-            room.house_tables = house.tables
+            room.house_tables = house.saved()
             self.repo.flush()
             table = house.tables.get(data.table)
             at_table = {*table["seats"], *table["queue"]} if table else set()
@@ -1341,8 +1345,8 @@ class RoomService:
             omit_tables = data.tables_revision == room.revision
             visible = {person.id for person in people}
             house = (
-                self._house(room, rows, now)
-                if room.house_tables and data.zone == HOUSE else None
+                self._house(room, data.zone, rows, now)
+                if room.house_tables and data.zone in HOUSES else None
             )
             return PartyView(
                 zone=data.zone, owner_id=room.owner_id, revision=room.revision, people=people,

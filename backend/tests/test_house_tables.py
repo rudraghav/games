@@ -1,4 +1,4 @@
-"""Friends playing each other at the Frat House tables.
+"""Friends playing each other at the tables in the Frat House and the rooms seen from above.
 
 `house_shots.json` is the shared answer sheet: the web app's `house-shots.test.tsx` plays the same
 throws and must reach the same tables. After a deliberate rule change, write it again with
@@ -210,6 +210,50 @@ def test_moving_the_party_out_of_the_house_clears_its_tables(client, night):
     assert configure(client, path, ravi, "frat").status_code == 200
     pulse(client, path, ravi, zone="frat")
     assert pulse(client, path, mira, zone="frat").json()["house"] == []
+
+
+@pytest.mark.parametrize(("zone", "table", "missing"), [
+    ("beach", "pool", "flip"), ("fair", "darts", "pool"), ("lodge", "pool", "pong"),
+])
+def test_the_rooms_seen_from_above_have_tables_of_their_own(client, night, zone, table, missing):
+    path, ravi, mira, *_ = night
+    assert configure(client, path, ravi, zone).status_code == 200
+    for who in (ravi, mira):
+        assert pulse(client, path, who, zone=zone, x=-20).status_code == 200
+    assert play(client, path, ravi, "sit", table).status_code == 200
+    seated = play(client, path, mira, "sit", table).json()
+    assert seated["seats"] == [user_of(ravi), user_of(mira)] and seated["match"]
+    seen = pulse(client, path, mira, zone=zone, table=table).json()
+    assert [entry["table"] for entry in seen["house"]] == [table]
+    assert seen["house_table"]["seats"] == seated["seats"]
+    # Nobody can sit at a table that is not standing there.
+    assert play(client, path, ravi, "sit", missing).status_code == 409
+
+
+def test_two_linked_rooms_never_share_a_table(client, night):
+    path, ravi, mira, tara, _ = night
+    linked = client.put(path + "/party", headers=ravi, json={
+        "zone": "frat", "locked": False, "doors": ["beach"],
+    })
+    assert linked.status_code == 200
+    play(client, path, ravi, "sit", "pool")
+    assert enter(client, path, mira, "beach", 4, 20).status_code == 204
+    there = play(client, path, mira, "sit", "pool").json()
+    assert there["seats"] == [user_of(mira), None] and there["match"] is None
+
+    def at(who, zone):
+        return [e["seats"] for e in pulse(client, path, who, zone=zone).json()["house"]]
+
+    assert at(tara, "frat") == [[user_of(ravi), None]]
+    assert at(mira, "beach") == [[user_of(mira), None]]
+    # Walking back leaves the beach's table and nobody else's.
+    assert enter(client, path, mira, "frat").status_code == 204
+    assert at(tara, "frat") == [[user_of(ravi), None]]
+    joined = play(client, path, mira, "sit", "pool").json()
+    assert joined["seats"] == [user_of(ravi), user_of(mira)] and joined["match"]
+    # Closing the beach's door leaves the game in the house alone.
+    client.put(path + "/party", headers=ravi, json={"zone": "frat", "locked": False, "doors": []})
+    assert at(tara, "frat") == [joined["seats"]]
 
 
 if __name__ == "__main__":

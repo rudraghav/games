@@ -1,5 +1,6 @@
 import type { Point, Rect, Zone } from './layout';
 import { isFree } from './navigation';
+import { carried, rideAt, type Ride } from './surfaces';
 import { isDrink, type Drink } from './drinks';
 
 /**
@@ -153,6 +154,9 @@ export class RemoteTrack {
   private drift: Point | undefined;
   private coast = 0;
   private duration = 1;
+  /** The turning floor they stand on. It carries them until we hear from them again. */
+  private ride: Ride | null = null;
+  private turning = true;
 
   constructor(private readonly maxBlend = 560) {}
 
@@ -166,6 +170,7 @@ export class RemoteTrack {
     this.duration = Math.min(this.maxBlend, Math.max(90, distance * 160));
     this.drift = drift;
     this.coast = 0;
+    this.ride = zone ? rideAt(zone, at) : null;
     if (!drift) return;
     for (let ms = 50; ms <= 1500; ms += 50) {
       if (zone && !isFree(zone, { x: at.x + (drift.x * ms) / 1000, z: at.z + (drift.z * ms) / 1000 })) break;
@@ -177,15 +182,18 @@ export class RemoteTrack {
     return this.target;
   }
 
-  sample(now: number): Point | null {
+  /** Rides stand still for a viewer who asked for less motion: `turning` is false. */
+  sample(now: number, turning = this.turning): Point | null {
+    this.turning = turning;
     if (!this.target || !this.from) return null;
     const age = Math.max(0, now - this.target.t);
     const k = Math.min(1, age / this.duration);
     const seconds = Math.min(age, this.coast) / 1000;
-    return {
+    const at = {
       x: this.from.x + (this.target.x - this.from.x) * k + (this.drift?.x ?? 0) * seconds,
       z: this.from.z + (this.target.z - this.from.z) * k + (this.drift?.z ?? 0) * seconds,
     };
+    return this.ride && turning ? carried(this.ride, at, age / 1000) : at;
   }
 
   velocity(now: number): Point {

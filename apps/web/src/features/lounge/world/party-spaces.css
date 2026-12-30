@@ -16,7 +16,7 @@
     padding: var(--space-3) 0;
     border-bottom: 1px solid var(--color-border);
   }
-  .party-spaces canvas {
+  .party-spaces :is(canvas, img) {
     display: block;
     width: 88px;
     height: 52px;
@@ -140,7 +140,7 @@
     .house-list .party-spaces li {
       grid-template-columns: 72px minmax(0, 1fr) auto;
     }
-    .party-spaces canvas {
+    .party-spaces :is(canvas, img) {
       width: 72px;
     }
     .party-spaces-faces {

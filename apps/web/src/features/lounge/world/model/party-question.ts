@@ -2,6 +2,7 @@ import type { PartyAnswer, PartyQuestion, QuestionRound } from '@games/api-clien
 import { wallBetween } from './hearing';
 import type { Point, Zone } from './layout';
 import { canWalkTo, isFree } from './navigation';
+import { rideAt } from './surfaces';
 
 /**
  * Walk your answer, as one guest sees it. The server holds the question and the clock. This
@@ -58,6 +59,8 @@ export function answerSpot(
         sideAt(point) !== side ||
         Math.abs(point.x - DIVIDE) < 1.4 ||
         !canWalkTo(zone, point) ||
+        // A ride would carry you over to the other answer.
+        rideAt(zone, point) ||
         wallBetween(zone.id, middle, point) ||
         zone.anchors.some((a) => Math.hypot(a.x - point.x, a.z - point.z) < 0.9) ||
         others.some((o) => Math.hypot(o.x - point.x, o.z - point.z) < 1.1)

@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { Map as MapIcon, Minimize2 } from 'lucide-react';
 import { gardenMap } from './model/garden';
 import { roomMaps } from './model/room-plans';
+import { isTopDown, roomMap } from './model/top-down';
 import { isVenue, stops, type Stop } from './model/venues';
 import './spaces.css';
 import type { Point, Zone } from './model/layout';
@@ -93,7 +94,17 @@ export function Minimap({
         }}
       >
         <rect x={box.u} y={box.v} width={box.w} height={box.h} className="lounge-minimap-floor" />
-        {isVenue(zone.id) ? (
+        {isTopDown(zone.id) ? (
+          <image
+            href={roomMap(zone.id)}
+            x={zone.bounds.minX}
+            y={zone.bounds.minZ}
+            width={zone.bounds.maxX - zone.bounds.minX}
+            height={zone.bounds.maxZ - zone.bounds.minZ}
+            preserveAspectRatio="none"
+            transform={rotated ? 'matrix(0 -1 1 0 0 0)' : undefined}
+          />
+        ) : isVenue(zone.id) ? (
           stops[zone.id].map((stop, i) => {
             const { u, v } = toMap(stop.x, stop.z);
             const w = Math.max(3, rotated ? stop.depth : stop.width);
@@ -177,7 +188,7 @@ export function Minimap({
             className="lounge-minimap-runner"
           />
         )}
-        {zone.id !== 'salon' && zone.id !== 'garden' ? (
+        {zone.id !== 'salon' && zone.id !== 'garden' && !isTopDown(zone.id) ? (
           <circle
             cx={toMap(0, 0.5).u}
             cy={toMap(0, 0.5).v}
@@ -243,7 +254,7 @@ export function Minimap({
         </text>
       </svg>
       <p className="lounge-minimap-hint">
-        {isVenue(zone.id) && onStop ? 'Tap to walk, or a number to look.' : 'Tap to walk there.'}
+        {isVenue(zone.id) && !isTopDown(zone.id) && onStop ? 'Tap to walk, or a number to look.' : 'Tap to walk there.'}
       </p>
     </div>
   );

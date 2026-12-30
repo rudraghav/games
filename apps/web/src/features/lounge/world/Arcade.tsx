@@ -10,7 +10,7 @@ import type { SpectatorFrame } from '@/games/last-local/spectator';
 import type { Crew } from '@/games/last-local/duo-crew';
 import { setSounds, soundsOn } from '@/shared/sound';
 import {
-  approach,
+  cabinetOf,
   releaseMotion,
   call,
   challenge,
@@ -398,7 +398,8 @@ export function Arcade({
         )}
       </div>
     );
-  const atCabinet = Math.hypot(world.position.x - approach.x, world.position.z - approach.z) < 1.6;
+  const cabinet = cabinetOf(world);
+  const atCabinet = Math.hypot(world.position.x - cabinet.x, world.position.z - cabinet.z) < 1.6;
   return (
     <>
       <button
@@ -468,7 +469,7 @@ export function Arcade({
               disabled={!live || busy}
               variant="secondary"
               onClick={() => {
-                world.walkTo(approach, instant);
+                world.walkTo(cabinet, instant);
                 close(false);
               }}
             >

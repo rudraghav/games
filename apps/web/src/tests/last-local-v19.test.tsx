@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { arcadeCabinet } from '@/features/lounge/world/arcade-cabinet';
 import {
   approach,
+  cabinetOf,
   call,
   challenge,
   interested,
@@ -174,11 +175,14 @@ describe('Last Local cabinet', () => {
     (id) => {
       const zone = layoutFor(id);
       const world = new LoungeWorld(zone);
-      expect(isFree(zone, approach)).toBe(true);
-      expect(isFree(zone, { x: 17.3, z: approach.z })).toBe(false);
-      expect(world.walkTo(approach, false)).toBe(true);
-      expect(world.walkTo(approach, true)).toBe(true);
-      expect(world.position).toEqual(approach);
+      // Rooms seen from above paint the cabinet somewhere of their own, north of where you stand.
+      const stand = cabinetOf(world);
+      const cabinet = zone.arcade ? { x: stand.x, z: stand.z - 1.7 } : { x: 17.3, z: stand.z };
+      expect(isFree(zone, stand)).toBe(true);
+      expect(isFree(zone, cabinet)).toBe(false);
+      expect(world.walkTo(stand, false)).toBe(true);
+      expect(world.walkTo(stand, true)).toBe(true);
+      expect(Math.hypot(world.position.x - stand.x, world.position.z - stand.z)).toBeLessThan(0.3);
     },
   );
   it('picks the actual cabinet from the approach and removes it when leaving', () => {

@@ -8,6 +8,8 @@ import type { SpectatorFrame } from '@/games/last-local/spectator';
 export const call = 'Last Local at the arcade! Watch my run or try the same horde.';
 export const challenge = 'Last Local at the arcade! Try my Open Field challenge.';
 export const approach = { x: 15.65, z: 6.1 };
+/** Where you stand at the cabinet. Rooms seen from above have it somewhere of their own. */
+export const cabinetOf = ({ zone }: LoungeWorld) => zone.arcade ?? approach;
 export type Offer = { id: string; userId: string; body: string; sentAt: number };
 export type Relay =
   { run: string; watch: true } | { run: string; seq: number; frame: SpectatorFrame };

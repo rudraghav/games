@@ -7,6 +7,8 @@
  * table spots in order; an unused spot is furniture with no label.
  */
 
+import type { Surface } from './surfaces';
+
 export interface Point {
   x: number;
   z: number;
@@ -105,7 +107,11 @@ export interface Zone {
    * The guestbook's stand (B8) against the east wall just south of the door, facing west: its
    * centre `z` and its size. Tapping it opens the guestbook.
    */
-  guestbook: { z: number; width: number; height: number };
+  guestbook: { x?: number; z: number; width: number; height: number };
+  /** Where you stand to play the arcade cabinet, when it is not against the east wall. */
+  arcade?: Point;
+  /** Ice, a bumper car rink or a ride: floors that change how you move. */
+  surfaces?: readonly Surface[];
 }
 
 /** The fireplace painting's width, in world units: it fits between the two north diwans. */
@@ -341,4 +347,14 @@ export function anchorAt(zone: Zone, point: Point, reach = 0.6) {
     }
   }
   return best;
+}
+
+/** Where you stand in front of the door or the guestbook. Most rooms have both in the east wall;
+ * a room seen from above has its gate in the south, and its guestbook on a stand beside it. */
+export function inFrontOf(zone: Zone, thing: 'portal' | 'guestbook', out = 2): Point {
+  const { bounds, portal, guestbook } = zone;
+  if (portal.x === bounds.maxX) return { x: bounds.maxX - out, z: zone[thing].z };
+  return thing === 'portal'
+    ? { x: portal.x, z: portal.z - out }
+    : { x: (guestbook.x ?? portal.x) - 1.3, z: guestbook.z };
 }

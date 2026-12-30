@@ -2050,7 +2050,7 @@ export interface components {
              */
             avatar: number;
             /** Party Zone */
-            party_zone?: ("salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat") | null;
+            party_zone?: ("salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat" | "beach" | "fair" | "lodge") | null;
             /** Party Limit */
             party_limit?: number;
             /**
@@ -2329,7 +2329,7 @@ export interface components {
         };
         /**
          * HouseAction
-         * @description Sit down, throw, or stand up at one of the house tables.
+         * @description Sit down, throw, or stand up at one of the tables in the space this guest is in.
          */
         HouseAction: {
             /**
@@ -2729,7 +2729,7 @@ export interface components {
              * Zone
              * @enum {string}
              */
-            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat" | "beach" | "fair" | "lodge";
             /** X */
             x: number;
             /** Z */
@@ -2741,7 +2741,7 @@ export interface components {
              * Zone
              * @enum {string}
              */
-            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat" | "beach" | "fair" | "lodge";
             /**
              * Action
              * @enum {string}
@@ -2838,7 +2838,7 @@ export interface components {
              * Zone
              * @enum {string}
              */
-            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat" | "beach" | "fair" | "lodge";
             /** Calling */
             calling?: string | null;
         };
@@ -2912,7 +2912,7 @@ export interface components {
              * Zone
              * @enum {string}
              */
-            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat" | "beach" | "fair" | "lodge";
             /** Arrived At */
             arrived_at: number;
             /** Came */
@@ -2923,17 +2923,17 @@ export interface components {
         };
         /** PartyPulse */
         PartyPulse: {
-            /** Tables Revision */
-            tables_revision?: number | null;
             /**
              * Zone
              * @enum {string}
              */
-            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat" | "beach" | "fair" | "lodge";
             /** X */
             x: number;
             /** Z */
             z: number;
+            /** Tables Revision */
+            tables_revision?: number | null;
             /** Held */
             held?: ("chai" | "coffee" | "soda" | "sweet") | null;
             /** Dance */
@@ -2957,7 +2957,7 @@ export interface components {
              * Zone
              * @enum {string}
              */
-            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat" | "beach" | "fair" | "lodge";
             /**
              * Action
              * @enum {string}
@@ -3021,7 +3021,7 @@ export interface components {
              * Zone
              * @enum {string}
              */
-            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat" | "beach" | "fair" | "lodge";
             /** Record */
             record: ("house-warming" | "terrace-gold" | "baraat-bass" | "monsoon-dub" | "night-bus-home" | "courtyard" | "afterglow") | null;
         };
@@ -3046,7 +3046,7 @@ export interface components {
              * Zone
              * @enum {string}
              */
-            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat" | "beach" | "fair" | "lodge";
             /**
              * Action
              * @enum {string}
@@ -3085,7 +3085,7 @@ export interface components {
          */
         PartySettings: {
             /** Zone */
-            zone: ("salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat") | null;
+            zone: ("salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat" | "beach" | "fair" | "lodge") | null;
             /** Locked */
             locked: boolean;
             /** Party Limit */
@@ -3093,7 +3093,7 @@ export interface components {
             /** Party Access */
             party_access?: ("link" | "named" | "approval") | null;
             /** Doors */
-            doors?: ("salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat")[] | null;
+            doors?: ("salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat" | "beach" | "fair" | "lodge")[] | null;
         };
         /** PartyTableOpen */
         PartyTableOpen: {
@@ -3101,7 +3101,7 @@ export interface components {
              * Zone
              * @enum {string}
              */
-            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat" | "beach" | "fair" | "lodge";
             /** Slot */
             slot: number;
             /** Game Id */
@@ -3139,7 +3139,7 @@ export interface components {
              * Zone
              * @enum {string}
              */
-            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat" | "beach" | "fair" | "lodge";
         };
         /** PartyView */
         PartyView: {
@@ -3157,7 +3157,7 @@ export interface components {
             /** Tables */
             tables?: components["schemas"]["PartyTableView"][];
             /** Spaces */
-            spaces?: ("salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat")[];
+            spaces?: ("salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat" | "beach" | "fair" | "lodge")[];
             /** Elsewhere */
             elsewhere?: components["schemas"]["PartyElsewhere"][];
             /** House */
@@ -3171,7 +3171,7 @@ export interface components {
              * Zone
              * @enum {string}
              */
-            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat" | "beach" | "fair" | "lodge";
             /** Owner Id */
             owner_id: string;
             /** Revision */
@@ -3205,7 +3205,7 @@ export interface components {
              * Zone
              * @enum {string}
              */
-            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat" | "beach" | "fair" | "lodge";
             /** Confirmed Adult */
             confirmed_adult: boolean;
         };
@@ -3215,7 +3215,7 @@ export interface components {
              * Zone
              * @enum {string}
              */
-            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat";
+            zone: "salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat" | "beach" | "fair" | "lodge";
             /**
              * Voice Id
              * Format: uuid
@@ -3786,9 +3786,9 @@ export interface components {
             /** Party Slot */
             party_slot?: number | null;
             /** Party Zone */
-            party_zone?: ("salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat") | null;
+            party_zone?: ("salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat" | "beach" | "fair" | "lodge") | null;
             /** Party Doors */
-            party_doors?: ("salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat")[];
+            party_doors?: ("salon" | "terrace" | "garden" | "reef" | "stars" | "dunes" | "frat" | "beach" | "fair" | "lodge")[];
             /** Party Limit */
             party_limit?: number | null;
             /** Party Access */

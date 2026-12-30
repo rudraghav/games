@@ -55,16 +55,23 @@ it to `extra`. The test walks to every name from the door.
 room and its back wall fit. `farEdge(floor)` is where the overview begins, so pass it wherever a
 zoom level is worked out.
 
-**Top-down rooms.** A room seen from straight above is flat data: a `TopDownPlan`
-(`model/top-down.ts`) with areas of ground, painted objects, pools, walls and up to a dozen named
-places. `top-down/room.ts` draws any plan, and `isTopDown` points the camera down. The first one is
-the beach house (`model/beach.ts`). It keeps the six tables and 31 seats of every room and is about
-three times as large. `model/top-down-play.ts` moves its ball and crabs on each viewer's own screen.
-**It is a sample, not a destination:** no route, guide or server zone opens it. To make it one, add
-the zone to `shared/lounge-path.ts`, the API enum and `backend/app/lounge/zones.py`, widen the
-position limits in `backend/app/rooms/schemas.py` (now 18 by 12; the beach needs 32 by 23), and add
-its walls to `party_walls.py`. The art and its origin are in
-[LEDGER.md](../../../public/lounge-top-down/LEDGER.md).
+**Rooms seen from above.** Beach house, Night fair and Snow lodge are flat data. `model/<room>.ts`
+holds what the game needs: floor, solid things, seats, moving floors and up to a dozen named places
+(`spots`). `top-down/scenes/<room>.ts` holds what you see, a `TopDownPlan` (`model/top-down.ts`):
+areas of ground, painted objects, pools, walls, finds and, at night, lamps and strings of lights.
+`top-down/room.ts` draws any plan and `isTopDown` points the camera down. `model/surfaces.ts` has the
+floors that change how you move: ice, bumper cars, carousel, teacups.
+
+- A spot with an `action` gets one button where you stand. A spot without one is a place you step into.
+- The ball, puck, snowball, animals and finds are on each viewer's own screen (`model/top-down-play.ts`).
+- To add a room: the two files above; its id in `topDownRooms`, `shared/lounge-path.ts`, the API enum,
+  `backend/app/lounge/zones.py` and `WIDE` in `backend/app/rooms/party_types.py`; its words in
+  `model/destinations.ts`; its game tables in `HOUSES` in the same file; its record in
+  `destination-audio.ts`. Then run `node scripts/draw_lounge_maps.mjs <room>` for the small map.
+- After you move something, run that script again. The map is a picture of the room itself.
+- `model/top-down-rooms.test.tsx` walks to every place, seat and find of every room, and fails if two
+  places share a button. The art and its origin are in
+  [LEDGER.md](../../../public/lounge-top-down/LEDGER.md). One room may load at most 900 KB of it.
 
 **Guide and maps.** `placeAt` in `model/venues.ts` names where someone stands. `VenueGuide.tsx` and
 `VenuePlan.tsx` only look; walking and starting are separate, named actions.

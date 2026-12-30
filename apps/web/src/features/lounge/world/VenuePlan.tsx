@@ -2,6 +2,7 @@
 import { useId } from 'react';
 import { backyard, houseWalls, loftEdge, stairsFoot, stairsX, stairWidth } from './model/house';
 import type { Point, Zone } from './model/layout';
+import { isTopDown, roomMap, type TopDownRoom } from './model/top-down';
 import { campTents, route, stops, type Stop, type Venue } from './model/venues';
 
 // A second way to explore the same coordinates when a WebGL scene isn't available.
@@ -299,17 +300,79 @@ function HousePlan() {
   );
 }
 
-export default function VenuePlan({
-  zone,
-  layout,
-  self,
-  onStop,
-}: {
-  zone: Venue;
+interface Props<Id extends Venue> {
+  zone: Id;
   layout: Zone;
   self: Point;
   onStop: (s: Stop) => void;
-}) {
+}
+
+/** The numbered places, in words, under a plan that shows them as numbers. */
+function Key({ places, onStop }: { places: Stop[]; onStop: (s: Stop) => void }) {
+  return (
+    <div className="venue-plan-key">
+      {places.map((s, i) => (
+        <button key={s.id} type="button" aria-label={'Look at ' + s.name} onClick={() => onStop(s)}>
+          <b aria-hidden="true">{i + 1}</b>
+          <span>{s.name}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A room seen from above is already a map, so its plan is a picture of it. */
+function RoomPicture({ zone, layout, self, onStop }: Props<TopDownRoom>) {
+  const { minX, minZ, maxX, maxZ } = layout.bounds;
+  const edge = { x: minX, y: minZ, width: maxX - minX, height: maxZ - minZ };
+  const left = self.x > maxX - 8;
+  return (
+    <div className="venue-plan" role="group" aria-label={layout.name + ' map'}>
+      <div className="venue-plan-map">
+        <svg viewBox={[edge.x, edge.y, edge.width, edge.height].join(' ')} aria-hidden="true">
+          <image href={roomMap(zone)} {...edge} preserveAspectRatio="none" />
+          {stops[zone].map((s, i) => (
+            <g key={s.id} transform={'translate(' + s.x + ' ' + s.z + ')'}>
+              <circle r="1.55" fill="#1a1826" stroke="#ffc279" strokeWidth=".2" />
+              <text y=".72" fontSize="2" fontWeight="700" fill="#ffda96" textAnchor="middle">
+                {i + 1}
+              </text>
+            </g>
+          ))}
+          <g transform={'translate(' + self.x + ' ' + self.z + ')'}>
+            <circle r="1.5" fill="#77ffcd50" />
+            <circle r=".72" fill="#52edc0" stroke="white" strokeWidth=".24" />
+            <text
+              x={left ? -1.3 : 1.3}
+              y=".68"
+              fontSize="1.9"
+              fontWeight="700"
+              textAnchor={left ? 'end' : 'start'}
+              fill="#d9fff0"
+              stroke="#14121c"
+              strokeWidth=".45"
+              paintOrder="stroke"
+            >
+              You
+            </text>
+          </g>
+        </svg>
+      </div>
+      <Key places={stops[zone]} onStop={onStop} />
+      <p>Pick a place to look at it first. You stay where you are.</p>
+    </div>
+  );
+}
+
+export default function VenuePlan({ zone, ...props }: Props<Venue>) {
+  return isTopDown(zone) ? (
+    <RoomPicture zone={zone} {...props} />
+  ) : (
+    <FestivalPlan zone={zone} {...props} />
+  );
+}
+
+function FestivalPlan({ zone, layout, self, onStop }: Props<Exclude<Venue, TopDownRoom>>) {
   const uid = useId(),
     dunes = zone === 'dunes';
   return (
@@ -480,21 +543,7 @@ export default function VenuePlan({
             </button>
           ))}
       </div>
-      {!dunes && (
-        <div className="venue-plan-key">
-          {stops.frat.map((s, i) => (
-            <button
-              key={s.id}
-              type="button"
-              aria-label={'Look at ' + s.name}
-              onClick={() => onStop(s)}
-            >
-              <b aria-hidden="true">{i + 1}</b>
-              <span>{s.name}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      {!dunes && <Key places={stops.frat} onStop={onStop} />}
       <p>Pick a place to look at it first. You stay where you are.</p>
     </div>
   );

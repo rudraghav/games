@@ -7059,7 +7059,10 @@
                   "reef",
                   "stars",
                   "dunes",
-                  "frat"
+                  "frat",
+                  "beach",
+                  "fair",
+                  "lodge"
                 ]
               },
               {
@@ -7819,7 +7822,7 @@
           "action"
         ],
         "title": "HouseAction",
-        "description": "Sit down, throw, or stand up at one of the house tables."
+        "description": "Sit down, throw, or stand up at one of the tables in the space this guest is in."
       },
       "HouseBall": {
         "properties": {
@@ -8870,20 +8873,23 @@
               "reef",
               "stars",
               "dunes",
-              "frat"
+              "frat",
+              "beach",
+              "fair",
+              "lodge"
             ],
             "title": "Zone"
           },
           "x": {
             "type": "number",
-            "maximum": 18.0,
-            "minimum": -18.0,
+            "maximum": 32.0,
+            "minimum": -32.0,
             "title": "X"
           },
           "z": {
             "type": "number",
-            "maximum": 12.0,
-            "minimum": -12.0,
+            "maximum": 23.0,
+            "minimum": -23.0,
             "title": "Z"
           }
         },
@@ -8908,7 +8914,10 @@
               "reef",
               "stars",
               "dunes",
-              "frat"
+              "frat",
+              "beach",
+              "fair",
+              "lodge"
             ],
             "title": "Zone"
           },
@@ -9236,7 +9245,10 @@
               "reef",
               "stars",
               "dunes",
-              "frat"
+              "frat",
+              "beach",
+              "fair",
+              "lodge"
             ],
             "title": "Zone"
           },
@@ -9460,7 +9472,10 @@
               "reef",
               "stars",
               "dunes",
-              "frat"
+              "frat",
+              "beach",
+              "fair",
+              "lodge"
             ],
             "title": "Zone"
           },
@@ -9502,6 +9517,34 @@
       },
       "PartyPulse": {
         "properties": {
+          "zone": {
+            "type": "string",
+            "enum": [
+              "salon",
+              "terrace",
+              "garden",
+              "reef",
+              "stars",
+              "dunes",
+              "frat",
+              "beach",
+              "fair",
+              "lodge"
+            ],
+            "title": "Zone"
+          },
+          "x": {
+            "type": "number",
+            "maximum": 32.0,
+            "minimum": -32.0,
+            "title": "X"
+          },
+          "z": {
+            "type": "number",
+            "maximum": 23.0,
+            "minimum": -23.0,
+            "title": "Z"
+          },
           "tables_revision": {
             "anyOf": [
               {
@@ -9513,31 +9556,6 @@
               }
             ],
             "title": "Tables Revision"
-          },
-          "zone": {
-            "type": "string",
-            "enum": [
-              "salon",
-              "terrace",
-              "garden",
-              "reef",
-              "stars",
-              "dunes",
-              "frat"
-            ],
-            "title": "Zone"
-          },
-          "x": {
-            "type": "number",
-            "maximum": 18.0,
-            "minimum": -18.0,
-            "title": "X"
-          },
-          "z": {
-            "type": "number",
-            "maximum": 12.0,
-            "minimum": -12.0,
-            "title": "Z"
           },
           "held": {
             "anyOf": [
@@ -9661,7 +9679,10 @@
               "reef",
               "stars",
               "dunes",
-              "frat"
+              "frat",
+              "beach",
+              "fair",
+              "lodge"
             ],
             "title": "Zone"
           },
@@ -9839,7 +9860,10 @@
               "reef",
               "stars",
               "dunes",
-              "frat"
+              "frat",
+              "beach",
+              "fair",
+              "lodge"
             ],
             "title": "Zone"
           },
@@ -9913,7 +9937,10 @@
               "reef",
               "stars",
               "dunes",
-              "frat"
+              "frat",
+              "beach",
+              "fair",
+              "lodge"
             ],
             "title": "Zone"
           },
@@ -10033,7 +10060,10 @@
                   "reef",
                   "stars",
                   "dunes",
-                  "frat"
+                  "frat",
+                  "beach",
+                  "fair",
+                  "lodge"
                 ]
               },
               {
@@ -10087,7 +10117,10 @@
                     "reef",
                     "stars",
                     "dunes",
-                    "frat"
+                    "frat",
+                    "beach",
+                    "fair",
+                    "lodge"
                   ]
                 },
                 "type": "array",
@@ -10120,7 +10153,10 @@
               "reef",
               "stars",
               "dunes",
-              "frat"
+              "frat",
+              "beach",
+              "fair",
+              "lodge"
             ],
             "title": "Zone"
           },
@@ -10224,7 +10260,10 @@
               "reef",
               "stars",
               "dunes",
-              "frat"
+              "frat",
+              "beach",
+              "fair",
+              "lodge"
             ],
             "title": "Zone"
           }
@@ -10315,7 +10354,10 @@
                 "reef",
                 "stars",
                 "dunes",
-                "frat"
+                "frat",
+                "beach",
+                "fair",
+                "lodge"
               ]
             },
             "type": "array",
@@ -10369,7 +10411,10 @@
               "reef",
               "stars",
               "dunes",
-              "frat"
+              "frat",
+              "beach",
+              "fair",
+              "lodge"
             ],
             "title": "Zone"
           },
@@ -10471,7 +10516,10 @@
               "reef",
               "stars",
               "dunes",
-              "frat"
+              "frat",
+              "beach",
+              "fair",
+              "lodge"
             ],
             "title": "Zone"
           },
@@ -10499,7 +10547,10 @@
               "reef",
               "stars",
               "dunes",
-              "frat"
+              "frat",
+              "beach",
+              "fair",
+              "lodge"
             ],
             "title": "Zone"
           },
@@ -12086,7 +12137,10 @@
                   "reef",
                   "stars",
                   "dunes",
-                  "frat"
+                  "frat",
+                  "beach",
+                  "fair",
+                  "lodge"
                 ]
               },
               {
@@ -12105,7 +12159,10 @@
                 "reef",
                 "stars",
                 "dunes",
-                "frat"
+                "frat",
+                "beach",
+                "fair",
+                "lodge"
               ]
             },
             "type": "array",

@@ -28,7 +28,7 @@
     font-size: 13px;
     color: var(--color-ink-muted);
   }
-  .lounge-places canvas {
+  .lounge-places :is(canvas, img) {
     width: clamp(68px, 22vw, 112px);
     aspect-ratio: 2;
     border-radius: 8px;
@@ -45,7 +45,7 @@
   }
   .party-destinations > div {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: var(--space-2);
     margin-block: var(--space-2);
   }
@@ -61,9 +61,6 @@
     font-size: 12px;
     font-weight: 600;
   }
-  .party-destinations label:nth-last-child(3) {
-    grid-column: span 2;
-  }
   .party-destinations input {
     position: absolute;
     inset: 0;
@@ -73,17 +70,17 @@
     cursor: pointer;
     margin: 0;
   }
-  .party-destinations canvas {
+  .party-destinations :is(canvas, img) {
     width: 100%;
     height: clamp(48px, 12vw, 72px);
     object-fit: cover;
     border-radius: 12px;
   }
-  .party-destinations input:checked + canvas {
+  .party-destinations input:checked + :is(canvas, img) {
     outline: 2px solid var(--color-pine);
     outline-offset: 2px;
   }
-  .party-destinations input:focus-visible + canvas {
+  .party-destinations input:focus-visible + :is(canvas, img) {
     outline: 3px solid var(--color-ink);
     outline-offset: 3px;
   }
@@ -100,13 +97,9 @@
   .party-destinations p {
     margin: 0;
   }
-  @media (max-width: 400px) {
+  @media (max-width: 480px) {
     .party-destinations > div {
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-    }
-    .party-destinations label:nth-last-child(3) {
-      grid-column: auto;
     }
     .party-destinations label:last-child {
       grid-column: 2;

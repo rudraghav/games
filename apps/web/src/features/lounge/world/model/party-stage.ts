@@ -5,7 +5,7 @@ import type { ScenePick } from '../SalonScene';
 import type { OverlayPerson } from '../overlay';
 import { defaultZoom, FAR_BELOW, farFloor, fitToInsets, tiltFor, yawFor, type Insets } from './camera';
 import { centre, landmarkRadius, nearLandmark } from './destinations';
-import { nearestSpot, type Point } from './layout';
+import { inFrontOf, nearestSpot, type Point } from './layout';
 import { firePoint } from './fireside';
 import { pose } from './motion';
 import { gatherings } from './party-groups';
@@ -60,7 +60,12 @@ export function partyFrame(
       }
     : { minX: x - 1, maxX: x + 1, minZ: z - 1, maxZ: z + 1 };
   // Just inside the door you look into the room, not back at the wall you came through.
-  if (!mates.length && !together && world.zone.portal.x - x < 5) focus.minX = x - 9;
+  const { portal } = world.zone;
+  if (!mates.length && !together) {
+    if (portal.x === world.zone.bounds.maxX) {
+      if (portal.x - x < 5) focus.minX = x - 9;
+    } else if (portal.z - z < 5) focus.minZ = z - 6;
+  }
   for (const mate of mates) {
     focus.minX = Math.min(focus.minX, mate.x - 1);
     focus.maxX = Math.max(focus.maxX, mate.x + 1);
@@ -90,7 +95,8 @@ export function questionFrame(
 ) {
   const yaw = yawFor(size.width, size.height);
   const { bounds } = world.zone;
-  const floor = farFloor(size, insets, bounds, yaw);
+  const above = isTopDown(world.zone.id);
+  const floor = farFloor(size, insets, bounds, yaw, tiltFor(0, false, above));
   const turned = Math.abs(Math.sin(yaw)) > 0.7;
   const [a, b] = wordSpots(world.zone, turned);
   const across = (turned ? WORDS.depth : WORDS.width) / 2 + 0.6;
@@ -108,7 +114,7 @@ export function questionFrame(
     minimum: floor,
     maximum: 60,
     margin: 0.98,
-    view: { yaw, tilt: tiltFor(40) },
+    view: { yaw, tilt: tiltFor(40, false, above) },
   });
   return {
     floor,
@@ -273,7 +279,7 @@ export function partyPick(
       break;
     case 'portal':
     case 'guestbook':
-      world.walkTo({ x: zone.bounds.maxX - 2, z: zone[pick.kind].z }, instant);
+      world.walkTo(inFrontOf(zone, pick.kind), instant);
       if (pick.kind === 'portal') actions.onDoor?.();
       break;
   }

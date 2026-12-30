@@ -11,12 +11,13 @@ ready → play → results → rematch/change game. The catalogue now contains 3
 ## Lounge destinations
 
 **Explore lounges** shows the Persian salon, Monsoon terrace, Moonlit garden,
-Coral club, Starlight observatory, Dune Palace and Frat House. Public links
+Coral club, Starlight observatory, Dune Palace, Frat House, Beach house, Night fair and
+Snow lodge. The last three are seen from straight above. Public links
 identify a destination. Admission still depends on lounge access and available
 space. Each venue supports private parties, map controls and a list view.
 
-Show articulated guests in all seven WebGL lounges, retaining identity cues,
-accessible lists, reduced motion, blocked guest filtering and the overview.
+Show each guest as one round picture in every WebGL lounge, or as live video in a private
+party when their camera is on. Keep identity cues, accessible lists, reduced motion, blocked guest filtering and the overview.
 
 Frat House uses a ground floor, a connected gallery and a backyard. The two stairs and cutaway walls determine movement. Walk to the drinks bar, DJ, illuminated floor, games, upstairs vinyl and darts or the firepit. Visitors can make a drink or a s’more, including an untimed option. Each listener chooses their records. Party guests can see held items and supported dances. Public visitors dance locally.
 
@@ -86,7 +87,7 @@ Preserve camera coverage and the full HUD resolution during adaptive scaling.
 ## House parties
 
 A linked host with lounge access can start a named gathering before choosing
-a game or bring an unlisted multiplayer room into one of the seven venues.
+a game or bring an unlisted multiplayer room into one of the ten venues.
 **Just hang out** starts with four empty tables. Only the host can open
 Table 1. Other members can open side tables while the first stays empty.
 
@@ -135,8 +136,8 @@ Hiding the tab or opening a separate game page ends the session.
 
 The [earlier integrated preview](PARTY_INTEGRATION.md) checked one
 uninterrupted party across the five spaces available then. The current
-[seven destinations](handoff/LOUNGES.md) also include Dune Palace and
-Frat House. Changing the space preserves game seats and in-progress matches.
+destinations also include Dune Palace, Frat House and
+[three rooms seen from above](LOUNGE.md#three-rooms-seen-from-above). Changing the space preserves game seats and in-progress matches.
 A new audience requires fresh consent. The earlier local walkthrough used
 shared lobby puzzles and simulated audio.
 

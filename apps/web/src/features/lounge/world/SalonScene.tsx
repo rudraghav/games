@@ -61,10 +61,12 @@ import {
   type Insets,
   type View,
 } from './model/camera';
+import { centre, landmarkRadius } from './model/destinations';
 import {
   PERSON_DIAMETER,
   TABLE_RADIUS,
   anchorAt,
+  inFrontOf,
   spotAt,
   type Point,
 } from './model/layout';
@@ -82,7 +84,7 @@ import { TableDressing } from './table-dressing';
 import { SalonWalls } from './salon-walls';
 import { paintedColour } from './salon-colour';
 import { isVenue, atStop, type Stop } from './model/venues';
-import { isTopDown } from './model/top-down';
+import { around, isTopDown } from './model/top-down';
 import { Landmark } from './landmarks';
 import { houseHeight, houseFloorRay } from './model/house';
 import { arcadeCabinet } from './arcade-cabinet';
@@ -616,7 +618,7 @@ class SalonRenderer {
     host.prepend(this.renderer.domElement);
     const id = props.world.zone.id;
     const above = isTopDown(id);
-    this.scene.background = above ? paintedColour('#2f9fae') : backdrop(id);
+    this.scene.background = isTopDown(id) ? paintedColour(around[id]) : backdrop(id);
     this.landmark = id === 'salon' || above ? null : new Landmark(this.scene, id);
     this.camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.5, 600);
     this.ppu = props.controls.zoom.current;
@@ -675,7 +677,7 @@ class SalonRenderer {
       if (this.disposed) return room.dispose();
       this.room = room;
       this.scene.add(room.room);
-      this.names = new RoomNames(this.props.world, 'flat' in room ? room.plan : null, this.scene);
+      this.names = new RoomNames(this.props.world, this.scene);
     }).catch(() => {
       if (!this.disposed) (this.props.onUnavailable ?? this.props.onSlow)();
     });
@@ -852,7 +854,8 @@ class SalonRenderer {
 
   private frame(now: number, dt: number) {
     const { world, reducedMotion, controls, onArcade } = this.props;
-    if (onArcade && !this.arcade) {
+    // A room seen from above has its cabinet painted into the scene.
+    if (onArcade && !this.arcade && !world.zone.arcade) {
       this.arcade = arcadeCabinet();
       this.scene.add(this.arcade.group);
     } else if (!onArcade && this.arcade) {
@@ -901,7 +904,8 @@ class SalonRenderer {
     const you = this.bodies.get(world.selfId);
     // Your picture and the label under it.
     const self = you && { x: you.x, y: (you.top + you.foot + 29) / 2, w: Math.max(you.width, 44), h: you.foot + 29 - you.top };
-    this.names?.update(this.camera, this.size, { ppu: this.ppu, yaw: controls.yaw.current, room: spec.blend.room, self });
+    const pictures = () => [...this.bodies.values()].map(({ x, top, foot, width }) => ({ x, y: (top + foot) / 2, w: width, h: foot - top }));
+    this.names?.update(this.camera, this.size, { ppu: this.ppu, yaw: controls.yaw.current, room: spec.blend.room, self, pictures });
     this.renderer.render(this.scene, this.camera);
     this.drawOverlay(spec, now);
   }
@@ -1304,12 +1308,12 @@ class SalonRenderer {
       boxes.push({ id: `name:${name}`, x, y, width: w, height: h, priority: -100, fixed: true });
     const door = overlay.tables.get('door');
     if (door) {
-      const { portal } = world.zone;
       const width = door.offsetWidth || 130;
       const { top } = this.props.controls.insets.current;
       // Over the doorway, or on the floor in front of it. Behind the zoom buttons it hangs below them.
       const [first, ...alternatives] = [[0.6, 1.2], [1.8, 0]].flatMap(([out, up]) => {
-        const at = this.project(portal.x - out, up, portal.z);
+        const step = inFrontOf(world.zone, 'portal', out);
+        const at = this.project(step.x, up, step.z);
         const low = at.y > 0 ? Math.max(at.y, top + TABLE_TARGET / 2) : at.y;
         const safe = at.visible ? fitTableButton({ x: at.x, y: low }, width, this.size, this.props.controls.insets.current) : null;
         return safe ? [safe] : [];
@@ -1488,10 +1492,26 @@ class SalonRenderer {
     if (anchor) return { kind: 'anchor', anchor: anchor.id };
     const spot = spotAt(zone, point);
     if (spot && Math.hypot(point.x - spot.x, point.z - spot.z) < TABLE_RADIUS + 0.3) return { kind: 'table', spot: spot.id };
+    if (isTopDown(zone.id)) return this.pickAbove(point);
     // The guestbook's stand, just south of the door; a tap on its painting lands behind it.
     if (point.x > zone.bounds.maxX - 1.4 && Math.abs(point.z - zone.guestbook.z) < 0.9) return { kind: 'guestbook' };
     const { portal } = zone;
     if (point.x > portal.x - 2.2 && Math.abs(point.z - portal.z) < portal.width / 2) return { kind: 'portal' };
+    return { kind: 'floor', point };
+  }
+
+  /** Seen from above, the gate, the guestbook and the arcade cabinet are where they are painted. */
+  private pickAbove(point: Point): ScenePick | null {
+    const { zone } = this.props.world;
+    const { portal, guestbook, arcade } = zone;
+    const by = (at: Point, reach: number) => Math.hypot(point.x - at.x, point.z - at.z) < reach;
+    if (by({ x: guestbook.x ?? portal.x, z: guestbook.z }, 1.1)) return { kind: 'guestbook' };
+    if (Math.abs(point.x - portal.x) < portal.width / 2 && point.z > portal.z - 1.6) return { kind: 'portal' };
+    if (by(centre, landmarkRadius)) return { kind: 'landmark' };
+    if (arcade && this.props.onArcade && by({ x: arcade.x, z: arcade.z - 1.7 }, 1.1)) {
+      this.props.onArcade();
+      return null;
+    }
     return { kind: 'floor', point };
   }
 

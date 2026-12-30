@@ -2,8 +2,18 @@
 
 Private parties · Local implementation · 29 December 2026
 
-Friends in the Frat House can play each other at beer pong, flip cup, pool and darts. Others watch
-and queue.
+Friends at a private party can play each other at beer pong, flip cup, pool and darts. Others watch
+and queue. A game can be played where its table stands:
+
+| Room | Tables |
+| --- | --- |
+| Frat House | Beer pong, flip cup, pool, darts |
+| Beach house | Pool, beer pong |
+| Night fair | Darts, beer pong, flip cup |
+| Snow lodge | Pool, darts |
+
+`HOUSES` in `backend/app/rooms/party_types.py` holds that list, and `stops` in
+`model/venues.ts` places the tables. People in different rooms never share a match.
 
 - Open a table and choose **Play a friend**. Everyone in the house hears "Mira wants a game of flip
   cup" with a **Play** button. Until someone sits down you play the house, as before.

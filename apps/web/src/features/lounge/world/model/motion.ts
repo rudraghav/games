@@ -41,9 +41,9 @@ function angleGap(from: number, to: number) {
 /**
  * One step of walking. `input` is the wanted direction and strength (length 0 to 1, from keys,
  * the joystick or a path). Returns the new motion; the caller moves by `velocity * dt` and then
- * resolves collisions.
+ * resolves collisions. `grip` is how much of that start and stop the floor allows: 1, or less on ice.
  */
-export function step(motion: Motion, input: Point, dt: number, speed = WALK_SPEED): Motion {
+export function step(motion: Motion, input: Point, dt: number, speed = WALK_SPEED, grip = 1): Motion {
   const strength = Math.min(1, Math.hypot(input.x, input.z));
   const target = strength > 0.001
     ? { x: (input.x / Math.hypot(input.x, input.z)) * speed * strength, z: (input.z / Math.hypot(input.x, input.z)) * speed * strength }
@@ -54,7 +54,7 @@ export function step(motion: Motion, input: Point, dt: number, speed = WALK_SPEE
   // A soft first frame, then catch up quickly. Brake on reversal as well as release.
   const braking = strength <= 0.001 || target.x * motion.velocity.x + target.z * motion.velocity.z < 0;
   const rate = braking ? DECELERATION : Math.min(30, ACCELERATION + Math.hypot(motion.velocity.x, motion.velocity.z) * 14);
-  const change = Math.min(gap, rate * dt);
+  const change = Math.min(gap, rate * grip * dt);
   const velocity = gap > 1e-9
     ? { x: motion.velocity.x + (dx / gap) * change, z: motion.velocity.z + (dz / gap) * change }
     : target;
@@ -100,9 +100,10 @@ export function idle(seed: string, seconds: number, seated: boolean, reducedMoti
 /**
  * A soft push away from anyone inside your personal space, as a direction to add to your
  * input. Strongest when overlapping, nothing at the edge, so you steer round people rather
- * than bumping and stopping.
+ * than bumping and stopping. On the very same point there is no direction away, so each person
+ * brings their own: `apart`, an angle.
  */
-export function repulsion(self: Point, others: readonly Point[], space = PERSONAL_SPACE): Point {
+export function repulsion(self: Point, others: readonly Point[], space = PERSONAL_SPACE, apart = 0): Point {
   let x = 0;
   let z = 0;
   for (const other of others) {
@@ -112,7 +113,8 @@ export function repulsion(self: Point, others: readonly Point[], space = PERSONA
     if (distance >= space) continue;
     const push = ((space - distance) / space) * REPULSION;
     if (distance < 1e-4) {
-      x += push;
+      x += Math.cos(apart) * push;
+      z += Math.sin(apart) * push;
       continue;
     }
     x += (dx / distance) * push;

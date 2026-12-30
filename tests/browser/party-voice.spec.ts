@@ -58,6 +58,8 @@ test('voice rehearsal gates playback, follows the guest, and releases on blur', 
   await expect(button('Unmute Mira')).toHaveCount(0);
   await button('Test simulated mic').click();
   await button('Enable push to talk').click();
+  // The closing dialog hands the focus back. A key pressed before that would miss the button.
+  await expect(menu).toBeFocused();
   const hold = button('Hold to talk');
   await expect(hold).toBeEnabled();
   await hold.focus();

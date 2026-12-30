@@ -1,5 +1,6 @@
 import { resolveMove } from './navigation';
 import type { Point, Zone } from './layout';
+import { within, type Line } from './top-down';
 
 /** The small things that move by themselves in a top-down room. Plain numbers, no drawing. */
 
@@ -8,31 +9,46 @@ export interface Ball extends Point {
   vz: number;
   roll: number;
 }
-const BALL_RADIUS = 0.5;
-const KICK = 0.95;
-const DRAG = 1.15;
+/** What a thing is like to push. The usual one is a beach ball. */
+export interface Pushed {
+  radius?: number;
+  /** How quickly it slows down. A puck hardly does. */
+  drag?: number;
+  /** How fast a push sends it off, in units a second. */
+  kick?: number;
+  /** It never leaves this shape, as a puck never leaves the ice. */
+  inside?: Line;
+}
+const REACH = 0.45;
 
 /** Whoever walks into the ball sends it on. It rolls to a stop and bounces off what is solid. */
-export function rollBall(ball: Ball, people: readonly Point[], zone: Zone, dt: number): Ball {
+export function rollBall(
+  ball: Ball,
+  people: readonly Point[],
+  zone: Zone,
+  dt: number,
+  { radius = 0.5, drag = 1.15, kick = 7.5, inside }: Pushed = {},
+): Ball {
   let { vx, vz } = ball;
   for (const person of people) {
     const dx = ball.x - person.x;
     const dz = ball.z - person.z;
     const distance = Math.hypot(dx, dz);
-    if (distance >= KICK) continue;
+    if (distance >= radius + REACH) continue;
     const [nx, nz] = distance < 1e-4 ? [1, 0] : [dx / distance, dz / distance];
-    const push = 7.5 - (vx * nx + vz * nz);
+    const push = kick - (vx * nx + vz * nz);
     if (push > 0) {
       vx += nx * push;
       vz += nz * push;
     }
   }
-  const slow = Math.exp(-DRAG * dt);
+  const slow = Math.exp(-drag * dt);
   vx *= slow;
   vz *= slow;
   if (Math.hypot(vx, vz) < 0.06) return { ...ball, vx: 0, vz: 0 };
   const wanted = { x: ball.x + vx * dt, z: ball.z + vz * dt };
-  const at = resolveMove(zone, wanted, BALL_RADIUS);
+  let at = resolveMove(zone, wanted, radius);
+  if (inside && !within(inside, at.x, at.z)) at = within(inside, ball.x, ball.z) ? { x: ball.x, z: ball.z } : at;
   const ox = at.x - wanted.x;
   const oz = at.z - wanted.z;
   const off = Math.hypot(ox, oz);

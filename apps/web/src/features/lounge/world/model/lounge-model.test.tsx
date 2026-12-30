@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { wayOut } from '../lounge-world';
 import {
   CAMERA_TILT,
   CLOSE_AT,
@@ -261,6 +262,16 @@ describe('movement feel', () => {
     expect(push.x).toBeLessThan(0);
     const closer = repulsion({ x: 0, z: 0 }, [{ x: 0.2, z: 0 }]);
     expect(Math.abs(closer.x)).toBeGreaterThan(Math.abs(push.x));
+  });
+
+  it('parts two people who stand on exactly the same point', () => {
+    for (const [a, b] of [['guest-1', 'guest-2'], ['3f2a', '9c41'], ['mira', 'ravi']]) {
+      const here = { x: 4, z: -2 };
+      const [one, two] = [a, b].map((id) => repulsion(here, [here], undefined, wayOut(id)));
+      // Both leave, and not side by side in the same direction.
+      expect(Math.hypot(one.x, one.z)).toBeCloseTo(Math.hypot(two.x, two.z));
+      expect(Math.hypot(one.x - two.x, one.z - two.z), a + ' ' + b).toBeGreaterThan(Math.hypot(one.x, one.z) * 0.3);
+    }
   });
 
   it('maps the joystick: a dead zone, full speed at the rim, the knob kept inside', () => {

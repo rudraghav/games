@@ -284,6 +284,16 @@ export default function PartyStage(props: PartyStageProps) {
     scene.current?.zoomAt(factor);
     syncZoom();
   };
+  const wholeRoom = useCallback(() => {
+    pan.current = { x: 0, z: 0 };
+    zoom.current = floor.current;
+    syncZoom();
+  }, [syncZoom]);
+  // The telescope is part of the room, and the party's own buttons are outside this map.
+  useEffect(() => {
+    window.addEventListener('games:overview', wholeRoom);
+    return () => window.removeEventListener('games:overview', wholeRoom);
+  }, [wholeRoom]);
   const keydown = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.target !== document.body && event.target !== host.current) return;
@@ -448,12 +458,7 @@ export default function PartyStage(props: PartyStageProps) {
           variant="secondary"
           className="map-whole"
           aria-label={limit === 'out' ? 'Back to you' : 'See the whole room'}
-          onClick={() => {
-            if (limit === 'out') return measure(true);
-            pan.current = { x: 0, z: 0 };
-            zoom.current = floor.current;
-            syncZoom();
-          }}
+          onClick={() => (limit === 'out' ? measure(true) : wholeRoom())}
         >
           {limit === 'out' ? <LocateFixed size={18} aria-hidden /> : <Scan size={18} aria-hidden />}
         </Button>
