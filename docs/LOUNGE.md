@@ -12,6 +12,9 @@ their circle keeps their colour, initials and earned frame.
 **Who sees a photo.** People in the player's own rooms and parties. Strangers in a public lounge, or
 in a room its host listed there, see it only when the player is linked to Google, confirms they are
 18 or older and turns it on. A block hides photos both ways, and a moderator can take one down.
+A room remembers that it was listed (`rooms.was_listed`). Ending the listing does not ask the people
+who came in to leave, so private photos stay hidden in that room, in a party made from it and at
+that party's tables. A new room starts private.
 **Shared music.** A private party has [one DJ](PARTY_MUSIC.md). Everyone hears the same record at
 the same moment, any guest can change it, and it leans back while people talk.
 

@@ -7,11 +7,12 @@ while a transaction is open, and nothing here can fail the action that caused it
 
 import base64
 import json
+import logging
 import os
 import re
 import time
 from collections.abc import Iterator
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import lru_cache
@@ -36,6 +37,10 @@ SERVICES = re.compile(
 )
 # An invitation to a party is stale news after an hour.
 KEEP_SECONDS = 60 * 60
+# The invitation is already saved. The person who sent it never waits longer than this.
+PATIENCE = 5.0
+# An address is all it takes to reach a browser, and this client logs every address it calls.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 @dataclass(frozen=True)
@@ -142,7 +147,7 @@ def _send(alert: Alert) -> int:
             },
             timeout=2.5, follow_redirects=False, trust_env=False,
         ).status_code
-    except (httpx.HTTPError, ValueError):
+    except (httpx.HTTPError, httpx.InvalidURL, ValueError):
         return 0
 
 
@@ -157,12 +162,12 @@ def alerts() -> Iterator[tuple[list[Alert], list[str]]]:
     yield pending, gone
     if not pending or public_key() is None:
         return
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        answers = list(pool.map(_send, pending))
-    gone.extend(
-        alert.endpoint for alert, status in zip(pending, answers, strict=True)
-        if status in (404, 410)
-    )
-    failed = sum(status not in (200, 201, 202, 404, 410) for status in answers)
+    pool = ThreadPoolExecutor(max_workers=8)
+    jobs = {pool.submit(_send, alert): alert for alert in pending}
+    done, _ = wait(jobs, timeout=PATIENCE)
+    pool.shutdown(wait=False, cancel_futures=True)
+    answers = {job: 0 if job.exception() else job.result() for job in done}
+    gone.extend(jobs[job].endpoint for job in jobs if answers.get(job) in (404, 410))
+    failed = sum(answers.get(job) not in (200, 201, 202, 404, 410) for job in jobs)
     if failed:
         event_logger().warning("games.friends.alert_failed count=%d", failed)

@@ -18,7 +18,8 @@ friends over with one tap, and a friend can hear about it with Games closed.
   have a friend. The browser asks only after that tap. An alert says who invited you and which space.
   It comes only from a friend's invitation, at most once in ten minutes from the same friend.
 - **Stop.** Remove a friend on your profile; it ends for both and they are not told. Blocking someone
-  also ends it. Turning alerts off, or someone else signing in on that browser, stops them there.
+  also ends it. Turning alerts off stops them on that browser. When someone else signs in there, they
+  stop once that person's home or profile page shows the alert switch.
 
 Friends see a name and a picture. They never see where you are, whether you are online, or that you
 are hosting. A party stays private until its host invites someone.
@@ -48,7 +49,8 @@ browser's push service issued. Both have RLS on, no policy and no grants.
 alerts nobody and a slow alert service holds no lock. Each message is encrypted for one browser
 (RFC 8291) and signed with this server's key (RFC 8292); a test checks the published example. Only
 Google's, Apple's, Mozilla's and Microsoft's alert services are ever called. An address they report as
-gone is deleted. Nothing about people or addresses is logged.
+gone is deleted. Nothing about people or addresses is logged. The person who invites waits at most five
+seconds for the alert services; a broken or slow one never fails the invitation.
 
 `public/alerts-worker.js` is installed only when someone turns alerts on. It shows the message and
 opens the home page. It does not touch page requests or keep anything.

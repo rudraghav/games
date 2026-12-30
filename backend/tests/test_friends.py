@@ -2,6 +2,9 @@
 
 import base64
 import json
+import logging
+import time
+from threading import Event
 
 import httpx
 import jwt
@@ -22,6 +25,7 @@ from app.rooms import service as room_service
 from app.settings import settings
 
 SITE = "https://games.example"
+REAL_POST = httpx.post
 
 
 def b64(value: bytes) -> str:
@@ -285,6 +289,47 @@ def test_a_browser_that_unsubscribed_is_forgotten(client, pals, pushes, database
     assert kept == [Browser("here").endpoint]
 
 
+def test_a_broken_address_never_fails_the_invitation(client, pals, pushes, database, monkeypatch):
+    host, friend, path = pals
+    client.put("/v1/alerts", headers=friend, json=Browser().body())
+    with database() as session:
+        session.scalars(select(PushDevice)).one().endpoint = "https://fcm.googleapis.com/a\tb"
+        session.commit()
+    # The real client refuses this address before anything leaves this computer.
+    monkeypatch.setattr(push.httpx, "post", REAL_POST)
+    asked = client.post(
+        path + "/party/friends", headers=host, json={"user_ids": [user_of(friend)]},
+    )
+    assert asked.status_code == 200, asked.text
+
+
+def test_a_slow_push_service_does_not_hold_up_the_invitation(pushes, monkeypatch):
+    waiting = Event()
+
+    def stuck(url, **request):
+        if "slow" in url:
+            waiting.wait(20)
+        return httpx.Response(410 if "gone" in url else 201)
+
+    monkeypatch.setattr(push.httpx, "post", stuck)
+    monkeypatch.setattr(push, "PATIENCE", 0.3)
+    began = time.monotonic()
+    with push.alerts() as (pending, gone):
+        for name in ["gone", *(f"slow{n}" for n in range(30))]:
+            body = Browser(name).body()
+            pending.append(push.Alert(body["endpoint"], body["p256dh"], body["auth"], "Hi", "There"))
+    took = time.monotonic() - began
+    waiting.set()
+    assert took < 5
+    # What did answer in time still counts.
+    assert gone == [Browser("gone").endpoint]
+
+
+def test_an_alert_address_never_reaches_the_log():
+    # The HTTP client writes every address it calls to the log at INFO, and the host may ask for INFO.
+    assert logging.getLogger("httpx").level >= logging.WARNING
+
+
 def test_a_shared_browser_alerts_only_the_last_person_to_ask(client, pals, pushes, database):
     host, friend, _ = pals
     browser = Browser()
@@ -313,6 +358,9 @@ def test_bad_subscriptions_are_refused(client, house, pushes):
     browser = Browser()
     for body in (
         browser.body(endpoint="https://127.0.0.1/fcm/send/0123456789"),
+        browser.body(endpoint="https://fcm.googleapis.com/fcm/send/a\tb"),
+        browser.body(endpoint="https://fcm.googleapis.com/fcm/send/a b"),
+        browser.body(endpoint="https://fcm.googleapis.com/fcm/send/\u00e9"),
         browser.body(p256dh="A" * 87),
         browser.body(auth="!" * 22),
         browser.body(p256dh="B"),

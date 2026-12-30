@@ -107,11 +107,14 @@ class Repository:
 
     def photos(self, ids: list[str], viewer: str) -> list[ProfilePhoto]:
         """Your own, ones made public, your friends', and those of people in a room with you now.
-        Never between two people when either has blocked the other."""
+        A room strangers could join does not count. Never between two people when either has
+        blocked the other."""
         mine, theirs = aliased(Member), aliased(Member)
         together = (
             select(mine.room_id).join(theirs, theirs.room_id == mine.room_id)
+            .join(Room, Room.id == mine.room_id)
             .where(
+                Room.listed_at.is_(None), Room.was_listed.is_(False),
                 mine.user_id == viewer, mine.active.is_(True),
                 theirs.user_id == Profile.id, theirs.active.is_(True),
             ).correlate(Profile).exists()
@@ -345,7 +348,7 @@ class Repository:
                 Room.game_id, Room.settings, Room.party_hangout, Room.party_record,
                 Room.party_record_at, Room.party_record_by, Room.party_doors, Room.created_at,
                 Room.house_tables, Room.arcade_runs, Room.party_question,
-                raiseload=True,
+                Room.was_listed, Room.listed_at, raiseload=True,
             ))
             .where(Room.id == room_id).with_for_update(read=True)
         )

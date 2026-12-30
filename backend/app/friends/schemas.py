@@ -40,16 +40,18 @@ class FriendList(BaseModel):
 
 
 Base64Url = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]+$")]
+# Plain printable letters only, as in every real address of a push service.
+Endpoint = Annotated[str, Field(min_length=20, max_length=1024, pattern=r"^https://[!-~]+$")]
 
 
 class DeviceInput(Request):
     """One browser's push subscription, as the browser's own push service issued it."""
 
-    endpoint: str = Field(min_length=20, max_length=1024, pattern=r"^https://")
+    endpoint: Endpoint
     p256dh: Base64Url = Field(min_length=87, max_length=87)
     auth: Base64Url = Field(min_length=22, max_length=22)
 
 
 class DeviceRemoval(Request):
-    endpoint: str = Field(min_length=20, max_length=1024, pattern=r"^https://")
+    endpoint: Endpoint
 

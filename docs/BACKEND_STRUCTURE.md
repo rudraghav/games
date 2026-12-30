@@ -147,6 +147,10 @@ Migration `3f7c2b9e60da` adds `profiles.photo`, `profiles.photo_public` and the 
 rebuilds each upload from its drawing segments only. A person view carries the photo's id; the bytes
 are read through `POST /v1/photos`, which checks the reader every time. Not applied to production.
 
+Migration `c3e7a51d9b46` adds `rooms.was_listed`, set for good when a room is listed. Private photos
+stay hidden there, because strangers may still be seated. Every room from before the migration counts
+as listed once. Not applied to production.
+
 Migration `5b1d8e40c7f3` adds `rooms.party_record`, `party_record_at` and `party_record_by`: the one
 record a private party is playing. Empty means the space's opening record. Not applied to production.
 
@@ -177,7 +181,7 @@ streaks and badges are not stored: they are recomputed from saved match results.
 | `POST /v1/rooms/{id}/bots`, `{count}` | Human host; adds 1–19 bots to available lobby seats |
 | `PUT`/`DELETE /v1/profile/photo`, `{image, public, confirmed_adult}` | Own photo. `image` is a square 256 px JPEG up to 48 KB in base64; without it only the audience changes. `public` needs a Google-linked account and `confirmed_adult` |
 | `PUT /v1/rooms/{id}/party/record`, `{zone, record}` | Any guest puts one of seven records on for the whole party; null stops it. Returns the deck with `elapsed_ms`. 409 while another guest's pick is under 20 seconds old |
-| `POST /v1/photos`, `{ids}` | Up to 12 photos the caller may see: their own, public ones, and those of people active in the same room. Blocked and unknown ids are left out |
+| `POST /v1/photos`, `{ids}` | Up to 12 photos the caller may see: their own, public ones, their friends', and those of people active in the same room, unless that room was ever listed. Blocked and unknown ids are left out |
 | `DELETE /v1/lounge/photos/{user_id}` | A lounge moderator takes a photo down everywhere |
 | `DELETE /v1/rooms/{id}/members/{bot_id}` | Existing human-host removal between matches; preserves the retired profile/history |
 | `POST /v1/rooms/{id}/bots/drive`, `{match_id, expected_version}` | Human member; one due bot move, or several simultaneous bot choices due together (Most Likely votes, Hot Seat picks, Would you rather picks, Quiz night answers, Two truths and a lie writing and votes); stale/concurrent calls are safe no-ops |

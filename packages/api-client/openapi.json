@@ -7151,7 +7151,7 @@
             "type": "string",
             "maxLength": 1024,
             "minLength": 20,
-            "pattern": "^https://",
+            "pattern": "^https://[!-~]+$",
             "title": "Endpoint"
           },
           "p256dh": {
@@ -7185,7 +7185,7 @@
             "type": "string",
             "maxLength": 1024,
             "minLength": 20,
-            "pattern": "^https://",
+            "pattern": "^https://[!-~]+$",
             "title": "Endpoint"
           }
         },

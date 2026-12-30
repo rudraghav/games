@@ -12,7 +12,7 @@ from sqlalchemy import delete, func, select
 from app.db import sessions
 from app.lounge.service import LoungeService
 from app.main import app
-from app.models import LoungeBan, LoungeBlock, LoungeTicket, Profile, ProfilePhoto
+from app.models import LoungeBan, LoungeBlock, LoungeTicket, Member, Profile, ProfilePhoto, Room
 from app.rooms.photos import PHOTO_BYTES, BadPhoto, clean_jpeg
 from app.rooms.service import RoomService
 from app.settings import settings
@@ -176,6 +176,70 @@ def test_a_listed_room_shows_strangers_only_public_photos(client):
     listed = client.post(path + "/listing", headers=host, json={"listed": True})
     assert listed.status_code == 200, listed.text
     assert client.get(path, headers=host).json()["members"][0]["photo"] is None
+
+
+def test_a_room_strangers_could_join_never_shows_a_private_photo_again(client):
+    """Ending the listing does not ask the strangers at the table to leave."""
+    host, visitor = someone(client, linked=True), someone(client, "Nila", linked=True)
+    photo = save(client, host).json()["photo"]
+    room = create(client, host)
+    path = f"/v1/rooms/{room['id']}"
+
+    def shown(where=path):
+        members = client.get(where, headers=visitor).json()["members"]
+        return next(m["photo"] for m in members if m["id"] == user_of(host))
+
+    client.post(path + "/listing", headers=host, json={"listed": True})
+    client.post("/v1/rooms/join", headers=visitor, json={"invite": room["code"], "name": "Nila"})
+    assert shown() is None and seen(client, visitor, photo) == []
+    # The host closes the listing, and the visitor is still at the table.
+    client.post(path + "/listing", headers=host, json={"listed": False})
+    assert shown() is None and seen(client, visitor, photo) == []
+    # The room becomes a private party, with an extra table for a second game.
+    party = client.put(path + "/party", headers=host, json={"zone": "garden", "locked": False})
+    assert party.status_code == 200, party.text
+    for guest in (host, visitor):
+        floor = client.post(
+            path + "/party/pulse", headers=guest, json={"zone": "garden", "x": 0, "z": 0},
+        )
+        assert floor.status_code == 200, floor.text
+    assert [guest["photo"] for guest in floor.json()["people"]] == [None, None]
+    table = client.post(path + "/party/tables", headers=host, json={
+        "zone": "garden", "slot": 1, "game_id": "uno", "capacity": 4,
+    })
+    assert table.status_code == 201, table.text
+    assert [member["photo"] for member in table.json()["members"]] == [None]
+    assert seen(client, visitor, photo) == []
+    # Friends still find each other's photos in a room that was always private.
+    private = create(client, host)
+    client.post("/v1/rooms/join", headers=visitor, json={"invite": private["code"], "name": "Nila"})
+    assert shown(f"/v1/rooms/{private['id']}") == photo and seen(client, visitor, photo) == [photo]
+
+
+@pytest.mark.parametrize("end", ["claim", "leave", "game"])
+def test_a_listing_that_ends_by_itself_leaves_photos_hidden(client, end):
+    host, visitor = someone(client, linked=True), someone(client, "Nila", linked=True)
+    photo = save(client, visitor).json()["photo"]
+    room = create(client, host)
+    path = f"/v1/rooms/{room['id']}"
+    client.post(path + "/listing", headers=host, json={"listed": True})
+    client.post("/v1/rooms/join", headers=visitor, json={"invite": room["code"], "name": "Nila"})
+    if end == "game":
+        moved = client.put(path + "/settings", headers=host, json={
+            "game_id": "checkers", "capacity": 2, "settings": {},
+        })
+        assert moved.status_code == 200, moved.text
+    elif end == "leave":
+        assert client.post(path + "/leave", headers=host).status_code == 200
+    else:
+        with sessions()() as db, db.begin():
+            db.get(Member, (room["id"], user_of(host))).seen_at = 0
+        assert client.post(path + "/claim-host", headers=visitor).status_code == 200
+    with sessions()() as db:
+        ended = db.get(Room, room["id"])
+        assert ended.listed_at is None and ended.met_strangers
+    members = client.get(path, headers=visitor).json()["members"]
+    assert photo not in [member["photo"] for member in members]
 
 
 def test_only_a_moderator_can_take_down_a_photo(client, monkeypatch):

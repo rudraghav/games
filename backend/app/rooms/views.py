@@ -151,7 +151,7 @@ def room_view(repo: Repository, room: Room, user_id: str, cipher: Fernet) -> Roo
         revision=room.revision,
         match_id=room.match_id,
         match_version=match.version if match else None,
-        members=_members(members, now, strangers=room.listed_at is not None),
+        members=_members(members, now, strangers=room.met_strangers),
         messages=[
             MessageView(
                 id=m.id, user_id=m.user_id, body=m.body, kind=m.kind, created_at=m.created_at
@@ -248,7 +248,7 @@ def screen_view(repo: Repository, room: Room, user_id: str) -> ScreenView:
         revision=room.revision,
         match_id=room.match_id,
         match_version=match.version if match else None,
-        members=_members(members, now, strangers=room.listed_at is not None),
+        members=_members(members, now, strangers=room.met_strangers),
         game=game,
         paused=bool(missing),
         missing_players=missing,

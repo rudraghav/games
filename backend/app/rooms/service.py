@@ -608,6 +608,9 @@ class RoomService:
             invite_hash=hashed,
             invite_ciphertext=self.cipher.encrypt(token.encode()).decode(),
         )
+        if parent_id is not None and (party := self.repo.room(parent_id)):
+            # The same people sit down here.
+            room.was_listed = party.met_strangers
         self.repo.add(room)
         self.repo.flush()
         # Choosing an adult edition is the host's own 18+ confirmation (the
@@ -1284,7 +1287,7 @@ class RoomService:
                 if entry.annex != annex:
                     elsewhere.append(PartyElsewhere(
                         id=profile.id, name=profile.name, avatar=profile.avatar,
-                        frame=worn_frame(profile.cosmetics), photo=photo_for(profile, strangers=False),
+                        frame=worn_frame(profile.cosmetics), photo=photo_for(profile, room.met_strangers),
                         zone=self._standing_in(room, entry),
                         calling=entry.cue_id if active and entry.cue == "gather" else None,
                     ))
@@ -1314,7 +1317,7 @@ class RoomService:
                         nearby.append(PartyVoicePeer(user_id=guest.user_id, voice_id=entry.voice_id))
                 people.append(PartyGuest(
                     id=profile.id, name=profile.name, avatar=profile.avatar,
-                    frame=worn_frame(profile.cosmetics), photo=photo_for(profile, strangers=False),
+                    frame=worn_frame(profile.cosmetics), photo=photo_for(profile, room.met_strangers),
                     x=entry.x, z=entry.z, held=entry.held,
                     dance=entry.dance, cue=entry.cue if active else None,
                     cue_id=entry.cue_id if active else None,

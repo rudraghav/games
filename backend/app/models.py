@@ -19,7 +19,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, validates
 
 from app.rooms.party_types import (
     PartyAccess,
@@ -111,6 +111,9 @@ class Room(Base):
     # When the host listed this room in the lounge; NULL means private (the default).
     # Only listed rooms appear in a zone's table directory.
     listed_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Set for good the first time a room is listed. Ending the listing does not ask the people who
+    # came in to leave, so a private photo stays hidden in this room from then on.
+    was_listed: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     # Zone and table (e.g. "gard:t3"); prefix alone takes any free table. Salon: "t3"/NULL.
     lounge_spot: Mapped[str | None] = mapped_column(String(8), nullable=True)
     # The host's "Allow watching": people in the lounge zone may read the public view.
@@ -145,6 +148,17 @@ class Room(Base):
     party_slot: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # When the host's shared start countdown ends (server seconds); NULL when none runs.
     starting_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+    @validates("listed_at")
+    def _remember_listing(self, _: str, value: float | None) -> float | None:
+        if value is not None or self.listed_at is not None:
+            self.was_listed = True
+        return value
+
+    @property
+    def met_strangers(self) -> bool:
+        """Whether people nobody here invited may be, or have been, in this room."""
+        return bool(self.was_listed) or self.listed_at is not None
 
 
 class Member(Base):

@@ -19,7 +19,7 @@ test.beforeEach(({ baseURL }) => {
   if (!baseURL || new URL(baseURL).hostname !== '127.0.0.1') throw Error('Local preview required.');
 });
 
-test('first-time visitors discover all seven spaces without an account', async ({ page }) => {
+test('first-time visitors discover every space without an account', async ({ page }) => {
   const asked: string[] = [];
   page.on('request', (r) => {
     const path = new URL(r.url()).pathname;
@@ -28,7 +28,7 @@ test('first-time visitors discover all seven spaces without an account', async (
   await page.goto('/');
   await button(page, 'Explore lounges').click();
   const choices = page.getByRole('navigation', { name: 'Public lounges' });
-  await expect(choices.getByRole('link')).toHaveCount(7);
+  await expect(choices.getByRole('link')).toHaveCount(10);
   await expect(choices.getByRole('link', { name: /Dune Palace/ })).toHaveAttribute(
     'href',
     '/lounge?zone=dunes',

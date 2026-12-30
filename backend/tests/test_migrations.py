@@ -171,7 +171,7 @@ def test_guestbook_migration_downgrades_and_upgrades():
 # The shared record and the doors came later (5b1d8e40c7f3, 8c42a7f1d06e).
 RECORD_COLUMNS = {
     "party_record", "party_record_at", "party_record_by", "party_doors", "house_tables", "arcade_runs",
-    "party_question",
+    "party_question", "was_listed",
 }
 SOCIAL_COLUMNS = {"party_hangout", "party_access", "party_limit", "party_requests"}
 
@@ -463,3 +463,39 @@ def test_party_people_columns_start_empty_carry_a_live_voice_over_and_can_be_und
         with sessions().begin() as session:
             session.execute(text("DELETE FROM games.rooms WHERE id=:r"), {"r": room})
             session.execute(text("DELETE FROM games.profiles WHERE id=:p"), {"p": person})
+
+
+def test_every_room_from_before_the_listing_memory_counts_as_once_listed():
+    require_isolated()
+    backend = Path(__file__).resolve().parents[1]
+
+    def alembic(*args: str) -> None:
+        subprocess.run([sys.executable, "-m", "alembic", *args], cwd=backend, check=True)
+
+    def add_room(session, person: str) -> str:
+        room = str(uuid4())
+        session.execute(text("""INSERT INTO games.rooms (id, code, name, owner_id, game_id,
+            settings, capacity, status, revision, round_number, invite_hash, invite_ciphertext,
+            created_at) VALUES (:r, :c, 'Room', :p, 'uno', '{}', 2, 'lobby', 1, 0, :r, 'x', 0)
+            """), {"r": room, "c": room[:8], "p": person})
+        return room
+
+    person = str(uuid4())
+    alembic("downgrade", "a4c81f0e6d27")
+    try:
+        with sessions().begin() as session:
+            session.execute(text("""INSERT INTO games.profiles (id, name, avatar,
+                created_at) VALUES (:p, 'Host', 0, 0)"""), {"p": person})
+            old = add_room(session, person)
+    finally:
+        alembic("upgrade", "head")
+    with sessions().begin() as session:
+        # Written the way the version before this one writes a room.
+        new = add_room(session, person)
+    with sessions().begin() as session:
+        flags = dict(session.execute(text(
+            "SELECT id, was_listed FROM games.rooms WHERE owner_id = :p"
+        ), {"p": person}).all())
+        assert flags == {old: True, new: False}
+        session.execute(text("DELETE FROM games.rooms WHERE owner_id = :p"), {"p": person})
+        session.execute(text("DELETE FROM games.profiles WHERE id = :p"), {"p": person})
