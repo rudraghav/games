@@ -37,7 +37,8 @@ import {
 } from 'three';
 import { personPhoto } from '@/shared/person-photos';
 import { LiveFaces } from './live-faces';
-import { ATLAS_CELL, ATLAS_CELLS, ATLAS_COLUMNS, AvatarAtlas, CENTRE_Y, DIAMETER, palette } from './avatar-atlas';
+import { RoomNames } from './room-names';
+import { ATLAS_CELL, ATLAS_CELLS, ATLAS_COLUMNS, AvatarAtlas, CENTRE_Y, DIAMETER } from './avatar-atlas';
 import { fitTableButton, place, TABLE_TARGET, type Placement } from './model/declutter';
 import { FrameGovernor, venueRatio } from './model/frame-governor';
 import {
@@ -47,6 +48,7 @@ import {
   clampZoom,
   defaultZoom,
   distanceFor,
+  farEdge,
   keepInRoom,
   keepInSafeArea,
   levelBlend,
@@ -54,6 +56,7 @@ import {
   safeCentreTarget,
   screenAxes,
   tiltFor,
+  wholeRoom,
   zoomAround,
   type Insets,
   type View,
@@ -79,6 +82,7 @@ import { TableDressing } from './table-dressing';
 import { SalonWalls } from './salon-walls';
 import { paintedColour } from './salon-colour';
 import { isVenue, atStop, type Stop } from './model/venues';
+import { isTopDown } from './model/top-down';
 import { Landmark } from './landmarks';
 import { houseHeight, houseFloorRay } from './model/house';
 import { arcadeCabinet } from './arcade-cabinet';
@@ -102,6 +106,8 @@ const DISC = PERSON_DIAMETER * 1.14;
 const DISC_PLANE = (DISC * ATLAS_CELL) / (DIAMETER + 8);
 /** The circle sits a little below the middle of its cell. */
 const DISC_RISE = (CENTRE_Y - ATLAS_CELL / 2) / ATLAS_CELL;
+/** The smallest a face gets on screen, in pixels across, however far out the view is. */
+const facePixels = (ppu: number) => Math.max(20, Math.min(27, 14 + ppu * 0.75));
 const TABLE_HEIGHT = 0.36;
 /** The house cat's 128 px cell in world units: curled up, a little wider than a cushion. */
 const CAT_SIZE = 1.5;
@@ -115,6 +121,8 @@ export type ScenePick =
   | { kind: 'portal' }
   | { kind: 'guestbook' }
   | { kind: 'landmark' }
+  /** A named place in a room seen from above. */
+  | { kind: 'spot'; id: string; at: Point }
   /** Someone else's conversation at a private party, by its host. */
   | { kind: 'circle'; host: string }
   | { kind: 'floor'; point: Point };
@@ -126,6 +134,8 @@ export interface SceneControls {
   pan: { current: Point };
   /** Screen-edge UI the camera keeps your circle clear of. */
   insets: { current: Insets };
+  /** The free area of the whole-room view, where it differs. */
+  overview?: { current: Insets };
   /** Buttons that float over the map. Labels keep clear of each one. */
   corner?: { current: HTMLElement | null };
   /** The view's turn around the vertical: a quarter turn on portrait phones. */
@@ -336,7 +346,12 @@ function loadTexture(loader: TextureLoader, name: string) {
 }
 
 /** Everything static: floor, walls, doorway, rugs, tables, diwans, cushions, props, lamps. */
-async function buildRoom(world: LoungeWorld, anisotropy: number) {
+async function buildRoom(world: LoungeWorld, anisotropy: number, facing: () => number) {
+  if (isTopDown(world.zone.id)) return (await import('./top-down')).buildFlatRoom(world, anisotropy, facing);
+  return buildUprightRoom(world, anisotropy);
+}
+
+async function buildUprightRoom(world: LoungeWorld, anisotropy: number) {
   const loader = new TextureLoader();
   // Venue furniture and ground are baked separately. Skip the salon-only atlases.
   const id = destinationOf(world.zone.id);
@@ -508,7 +523,7 @@ interface TagState {
 /**
  * The salon drawn with three.js from the scene descriptor: a perspective camera tilted 55°
  * with projected guest labels and warm lamps. People are round pictures on small brass stands:
- * pictures, stands and shadows each share one instanced draw. The overview uses dots. The
+ * pictures, stands and shadows each share one instanced draw, and the overview keeps the faces. The
  * frame loop runs outside React.
  */
 class SalonRenderer {
@@ -520,9 +535,6 @@ class SalonRenderer {
   private glints?: ReturnType<typeof danceGlints>;
   private readonly bases: InstancedMesh;
   private readonly shadows: InstancedMesh;
-  private readonly dots: InstancedMesh;
-  /** A dark rim under each far-zoom dot, so people never read as cushions. */
-  private readonly dotRims: InstancedMesh;
   private readonly rings: InstancedMesh;
   private readonly pathDots: InstancedMesh;
   /** Codex's painted cushion fronts, drawn over the lower edge of each sitter's circle. */
@@ -549,6 +561,7 @@ class SalonRenderer {
   /** A private party's rings and halves; the lounge itself never makes one. */
   private lights: PartyLights | null = null;
   private room: Awaited<ReturnType<typeof buildRoom>> | null = null;
+  private names: RoomNames | null = null;
   private readonly governor: FrameGovernor;
   private last = 0;
   private frameId = 0;
@@ -559,7 +572,7 @@ class SalonRenderer {
   private inspecting: { centre: Point; walkRevision: number } | null = null;
   private readonly bodies = new Map<string, {
     x: number; top: number; foot: number; width: number; self: boolean; seated: boolean;
-    /** The picture's centre, once it is drawn (the overview shows dots). */
+    /** The picture's centre, once it is drawn. */
     head?: { x: number; y: number };
   }>();
   private lastSpec: SceneSpec | null = null;
@@ -602,8 +615,9 @@ class SalonRenderer {
     this.renderer.domElement.className = 'lounge-canvas';
     host.prepend(this.renderer.domElement);
     const id = props.world.zone.id;
-    this.scene.background = backdrop(id);
-    this.landmark = id === 'salon' ? null : new Landmark(this.scene, id);
+    const above = isTopDown(id);
+    this.scene.background = above ? paintedColour('#2f9fae') : backdrop(id);
+    this.landmark = id === 'salon' || above ? null : new Landmark(this.scene, id);
     this.camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.5, 600);
     this.ppu = props.controls.zoom.current;
     // three's lights are physical: a Lambert surface under intensity π shows its texture as painted.
@@ -619,20 +633,18 @@ class SalonRenderer {
     this.bases = new InstancedMesh(new CylinderGeometry(0.27, 0.32, STAND, 20), new MeshLambertMaterial({ color: paintedColour('#8a6a3c') }), ATLAS_CELLS);
     const shadowTexture = gradient(64, [[0, 'rgba(20,10,4,0.6)'], [1, 'rgba(20,10,4,0)']]);
     this.shadows = new InstancedMesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false }), ATLAS_CELLS);
-    this.dots = new InstancedMesh(new CircleGeometry(0.42, 20), new MeshBasicMaterial({ transparent: true }), ATLAS_CELLS);
-    this.dotRims = new InstancedMesh(new CircleGeometry(0.52, 20), new MeshBasicMaterial({ transparent: true }), ATLAS_CELLS);
     this.rings = new InstancedMesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: ringTexture('#e7c27a'), transparent: true, depthWrite: false }), 96);
     this.pathDots = new InstancedMesh(new CircleGeometry(0.07, 10), new MeshBasicMaterial({ color: paintedColour('#fffcf7'), transparent: true, opacity: 0.85, depthWrite: false }), 120);
     this.selfRing = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: ringTexture('#4d6550'), transparent: true, depthWrite: false }));
     this.selfRing.rotation.x = -Math.PI / 2;
-    this.selfRing.scale.set(1.2, 1.2, 1);
+    this.selfRing.scale.setScalar(above ? 1.62 : 1.2);
     this.lipTexture = id === 'salon' ? new TextureLoader().load(`${ART}/cushion-lips.webp`) : null;
     this.lips = this.lipTexture && new InstancedMesh(atlasGeometry(ATLAS_CELLS), atlasMaterial(this.lipTexture, 4, 1, true), ATLAS_CELLS);
     this.catTexture = id === 'salon' ? new TextureLoader().load(`${ART}/cat.webp`) : null;
     this.cat = this.catTexture && new InstancedMesh(atlasGeometry(1), atlasMaterial(this.catTexture, 3, 2, true), 1);
     this.drinksTexture = new TextureLoader().load(`${ART}/drinks.webp`);
     this.drinks = new InstancedMesh(atlasGeometry(ATLAS_CELLS), atlasMaterial(this.drinksTexture, 4, 1, true), ATLAS_CELLS);
-    for (const mesh of [this.people, this.bases, this.shadows, this.dots, this.dotRims, this.rings, this.pathDots, this.lips, this.cat, this.drinks]) {
+    for (const mesh of [this.people, this.bases, this.shadows, this.rings, this.pathDots, this.lips, this.cat, this.drinks]) {
       if (!mesh) continue;
       mesh.frustumCulled = false;
       mesh.count = 0;
@@ -646,9 +658,7 @@ class SalonRenderer {
     this.rings.renderOrder = 5;
     this.pathDots.renderOrder = 5;
     this.selfRing.renderOrder = 5;
-    this.dotRims.renderOrder = 6;
-    this.dots.renderOrder = 7;
-    this.scene.add(this.shadows, this.rings, this.pathDots, this.selfRing, this.bases, this.people, this.dotRims, this.dots);
+    this.scene.add(this.shadows, this.rings, this.pathDots, this.selfRing, this.bases, this.people);
 
     const live = new Group();
     live.renderOrder = 2;
@@ -661,10 +671,11 @@ class SalonRenderer {
     this.frameCamera();
     // The user can retire this context while room textures are still loading.
     const anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
-    void buildRoom(props.world, anisotropy).then((room) => {
+    void buildRoom(props.world, anisotropy, () => this.view().yaw).then((room) => {
       if (this.disposed) return room.dispose();
       this.room = room;
       this.scene.add(room.room);
+      this.names = new RoomNames(this.props.world, 'flat' in room ? room.plan : null, this.scene);
     }).catch(() => {
       if (!this.disposed) (this.props.onUnavailable ?? this.props.onSlow)();
     });
@@ -697,7 +708,17 @@ class SalonRenderer {
   /** The camera target that keeps you in the safe area above the chips, plus pan and look-ahead. */
   /** How the camera looks now: tilting down as you zoom out, turned a quarter on portrait phones. */
   view(): View {
-    return { tilt: tiltFor(this.ppu, this.props.reducedMotion), yaw: this.props.controls.yaw.current };
+    return { tilt: tiltFor(this.ppu, this.props.reducedMotion, isTopDown(this.props.world.zone.id), this.edge), yaw: this.props.controls.yaw.current };
+  }
+
+  /** Where the overview begins on this screen. */
+  private get edge() {
+    return farEdge(this.props.controls.floor.current);
+  }
+
+  /** The room, when it is one seen from above. */
+  private get flat() {
+    return this.room && 'flat' in this.room ? this.room : null;
   }
 
   private elevation(x: number, z: number) {
@@ -712,7 +733,7 @@ class SalonRenderer {
     if (this.inspecting) {
       const { centre, walkRevision } = this.inspecting;
       const steering = world.keys.size > 0 || Math.hypot(world.joystick.x, world.joystick.z) > 0.05;
-      if (world.walkRevision === walkRevision && !steering && levelOf(controls.zoom.current) !== 'far') {
+      if (world.walkRevision === walkRevision && !steering && levelOf(controls.zoom.current, this.edge) !== 'far') {
         const aim = safeCentreTarget(this.size, controls.insets.current, centre, this.ppu, view);
         return new Vector3(aim.x, this.elevation(centre.x, centre.z) + 0.8, aim.z);
       }
@@ -748,19 +769,20 @@ class SalonRenderer {
       this.ppu * 0.75 + 16,
       view,
     );
-    // Zoomed out the view is the map: the whole zone, centred in the safe area.
+    // Zoomed out the view is the map: the whole zone and its back wall, centred in the safe area.
+    const room = wholeRoom(bounds, view.yaw, view.tilt);
+    const inset = (controls.overview ?? controls.insets).current;
     const whole = safeCentreTarget(
       this.size,
-      controls.insets.current,
-      { x: (bounds.minX + bounds.maxX) / 2, z: (bounds.minZ + bounds.maxZ) / 2 },
+      inset,
+      { x: (room.minX + room.maxX) / 2, z: (room.minZ + room.maxZ) / 2 },
       this.ppu,
       view,
     );
     // Only when the whole zone fits; otherwise you stay in view, as at the other levels.
-    const inset = controls.insets.current;
     const across = Math.abs(Math.sin(view.yaw)) > 0.5 ? bounds.maxZ - bounds.minZ : bounds.maxX - bounds.minX;
     const fits = across * this.ppu <= this.size.width - inset.left - inset.right;
-    const k = !fits ? 1 : this.props.reducedMotion ? (levelOf(this.ppu) === 'far' ? 0 : 1) : levelBlend(this.ppu).room;
+    const k = !fits ? 1 : this.props.reducedMotion ? (levelOf(this.ppu, this.edge) === 'far' ? 0 : 1) : levelBlend(this.ppu, this.edge).room;
     return new Vector3(whole.x + (near.x - whole.x) * k, this.elevation(world.position.x, world.position.z) * k, whole.z + (near.z - whole.z) * k);
   }
 
@@ -782,6 +804,8 @@ class SalonRenderer {
       this.room.setNearSide(near);
       this.nearSide = near;
     }
+    // Which way is up the screen: needed when the camera looks straight down.
+    this.camera.up.set(-Math.sin(yaw), 0, -Math.cos(yaw));
     this.camera.lookAt(this.target);
     this.camera.updateMatrixWorld();
   }
@@ -838,9 +862,9 @@ class SalonRenderer {
     world.tick(now, dt, reducedMotion);
     // Zoom eases (none with reduced motion); the level readout follows.
     const wanted = controls.zoom.current;
-    const before = levelOf(this.ppu);
+    const before = levelOf(this.ppu, this.edge);
     this.ppu = reducedMotion || Math.abs(wanted - this.ppu) < 0.05 ? wanted : this.ppu + (wanted - this.ppu) * (1 - Math.exp(-dt * 10));
-    if (levelOf(this.ppu) !== before) this.props.onZoom();
+    if (levelOf(this.ppu, this.edge) !== before) this.props.onZoom();
     const goal = this.follow();
     if (reducedMotion) this.target.copy(goal);
     else this.target.lerp(goal, 1 - Math.exp(-dt * 6));
@@ -874,6 +898,10 @@ class SalonRenderer {
       this.light(now, reducedMotion, spec.landmarkActive);
     }
     this.drawPath(spec, now);
+    const you = this.bodies.get(world.selfId);
+    // Your picture and the label under it.
+    const self = you && { x: you.x, y: (you.top + you.foot + 29) / 2, w: Math.max(you.width, 44), h: you.foot + 29 - you.top };
+    this.names?.update(this.camera, this.size, { ppu: this.ppu, yaw: controls.yaw.current, room: spec.blend.room, self });
     this.renderer.render(this.scene, this.camera);
     this.drawOverlay(spec, now);
   }
@@ -965,7 +993,6 @@ class SalonRenderer {
     const drinkFades = (this.drinks.geometry.getAttribute('fade') as InstancedBufferAttribute).array as Float32Array;
     const seen = new Set<string>();
     let count = 0;
-    let dots = 0;
     let lips = 0;
     let drinks = 0;
     let glints = 0;
@@ -1000,19 +1027,18 @@ class SalonRenderer {
       }
       const lift = floor + seat + person.bob + hop + (dance?.rise ?? 0) + (settle < 1 ? (1 - settle) * 0.08 : 0);
       const life = idle(person.id, now / 1000, seated, reducedMotion);
-      const scale = (1 + (closeScale - 1) * 0.45) * life.breath * (0.52 + 0.48 * far);
+      // Zoomed out, a face stops shrinking while it can still be told from the next one.
+      const scale = Math.max((1 + (closeScale - 1) * 0.45) * life.breath * (this.flat?.flat.bounce(person, now / 1000, reducedMotion) ?? 1), facePixels(this.ppu) / (this.ppu * DISC));
       const foot = this.projectAtHeight(x, floor + seat, z);
-      const dot = far < 0.5;
-      const radius = this.ppu * 0.45;
+      const radius = this.ppu * 0.45 * scale;
       // Skip off-screen detail, keeping a margin for guests partly in frame.
       const visible = !person.clustered && foot.x > -2 * radius && foot.x < this.size.width + 2 * radius &&
         foot.y > -2 * radius && foot.y < this.size.height + 5 * radius;
-      const pictured = visible && !dot;
       const disc = discPlacement({ x, y: lift, z }, pose, (DISC / 2) * scale, tilt, yaw);
       let top = foot.y - radius;
       let bottom = foot.y + radius;
       let head;
-      if (pictured) {
+      if (visible) {
         const rise = DISC_RISE * DISC_PLANE * scale;
         helper.position.set(disc.x + disc.up.x * rise, disc.y + disc.up.y * rise, disc.z + disc.up.z * rise);
         // Face the camera, turned with the view, then lean into turns and steps.
@@ -1020,10 +1046,10 @@ class SalonRenderer {
         helper.scale.setScalar(DISC_PLANE * scale);
         helper.updateMatrix();
         const circle = { name: person.name, avatar: person.avatar, picture: null, frame: person.frame };
-        if (!this.faces.place(person.id, circle, helper.matrix, far, now, person.self, this.atlas.art)) {
+        if (!this.faces.place(person.id, circle, helper.matrix, 1, now, person.self, this.atlas.art)) {
           this.people.setMatrixAt(pictures, helper.matrix);
           cellArray[pictures] = cell;
-          fadeArray[pictures++] = far;
+          fadeArray[pictures++] = 1;
         }
         head = this.projectAtHeight(disc.x, disc.y, disc.z);
         const reach = (DISC / 2) * scale;
@@ -1039,17 +1065,16 @@ class SalonRenderer {
       }
       if (visible) this.bodies.set(person.id, {
         x: head?.x ?? foot.x, top, head, foot: bottom,
-        width: this.ppu * (dot ? 0.84 : DISC * scale), self: person.self, seated,
+        width: this.ppu * DISC * scale, self: person.self, seated,
       });
       if (dance && visible) {
         if (!this.glints) {
           this.glints = danceGlints();
           this.scene.add(this.glints);
         }
-        if (dot) helper.position.set(x, floor + seat + 0.065, z);
-        else helper.position.set(disc.x, disc.y, disc.z);
-        helper.rotation.set(dot ? -Math.PI / 2 : -disc.lean, yaw, dance.ornament, 'YXZ');
-        helper.scale.setScalar((dot ? 1 : DISC * scale * (person.frame ? 1.12 : 1)) * dance.size);
+        helper.position.set(disc.x, disc.y, disc.z);
+        helper.rotation.set(-disc.lean, yaw, dance.ornament, 'YXZ');
+        helper.scale.setScalar(DISC * scale * (person.frame ? 1.12 : 1) * dance.size);
         helper.updateMatrix();
         this.glints.setMatrixAt(glints++, helper.matrix);
       }
@@ -1069,7 +1094,7 @@ class SalonRenderer {
         lips += 1;
       }
       // Something from the tray in hand: low at the picture's right, just in front of it.
-      if (person.held && pictured) {
+      if (person.held && visible) {
         const size = DRINK_SIZE * scale;
         helper.position.set(
           disc.x + right.x * 0.6 * scale + down.x * 0.12,
@@ -1084,17 +1109,10 @@ class SalonRenderer {
         drinkFades[drinks] = far;
         drinks += 1;
       }
-      const shadow = 1 - (dance?.rise ?? 0) * 0.8;
-      placeFlat(this.shadows, count, x, floor + seat + 0.036, z + 0.045, 1.15 * shadow, 0.77 * shadow, 0);
-      if (far < 1 && !person.clustered) {
-        // A light disc with a dark rim: the reverse of a cushion (dark, saturated), so people
-        // read as people at a glance. Yours has a sage rim and a white middle.
-        placeFlat(this.dotRims, dots, x, floor + seat + 0.051, z, 1, 1, 0);
-        this.dotRims.setColorAt(dots, paintedColour(person.self ? '#4d6550' : '#2a1a10'));
-        placeFlat(this.dots, dots, x, floor + seat + 0.055, z, 1, 1, 0);
-        this.dots.setColorAt(dots, paintedColour(person.self ? '#fffcf7' : palette[person.avatar % 4][0]));
-        dots += 1;
-      }
+      const shadow = (1 - (dance?.rise ?? 0) * 0.8) * Math.max(1, scale);
+      // From above, a picture's shadow falls beside it like every other shadow on the map.
+      if (this.flat) placeFlat(this.shadows, count, x + (right.x * 0.14 + down.x * 0.2) * scale, floor + seat + 0.036, z + (right.z * 0.14 + down.z * 0.2) * scale, 1.7 * shadow, 1.7 * shadow, 0);
+      else placeFlat(this.shadows, count, x, floor + seat + 0.036, z + 0.045, 1.15 * shadow, 0.77 * shadow, 0);
       count += 1;
     }
     for (const id of [...this.cells.keys()]) if (!seen.has(id)) {
@@ -1116,13 +1134,7 @@ class SalonRenderer {
       mesh.geometry.getAttribute('fade').needsUpdate = true;
     }
     this.shadows.count = count;
-    this.dots.count = dots;
-    this.dotRims.count = dots;
-    (this.dots.material as MeshBasicMaterial).opacity = Math.min(1, 2 - 2 * far);
-    (this.dotRims.material as MeshBasicMaterial).opacity = Math.min(1, 2 - 2 * far);
-    for (const mesh of [this.bases, this.shadows, this.dots, this.dotRims]) if (mesh.count) mesh.instanceMatrix.needsUpdate = true;
-    if (dots && this.dots.instanceColor) this.dots.instanceColor.needsUpdate = true;
-    if (dots && this.dotRims.instanceColor) this.dotRims.instanceColor.needsUpdate = true;
+    for (const mesh of [this.bases, this.shadows]) if (mesh.count) mesh.instanceMatrix.needsUpdate = true;
   }
 
   /** Rings on anchors: yours glows when you settle; open seats at listed tables show faintly. */
@@ -1288,6 +1300,8 @@ class SalonRenderer {
       const { offsetLeft, offsetTop, offsetWidth: width, offsetHeight: height } = chip as HTMLElement;
       if (width) boxes.push({ id: `chip:${index}`, x: offsetLeft + width / 2, y: offsetTop + height / 2, width, height, priority: -100, fixed: true });
     }
+    for (const { name, x, y, w, h } of this.names?.boxes ?? [])
+      boxes.push({ id: `name:${name}`, x, y, width: w, height: h, priority: -100, fixed: true });
     const door = overlay.tables.get('door');
     if (door) {
       const { portal } = world.zone;
@@ -1322,7 +1336,8 @@ class SalonRenderer {
       const at = this.project(entry.x, 0, entry.z);
       if (!at.visible) return;
       clusterAt.set(entry.id, at);
-      boxes.push({ id: entry.id, x: at.x, y: at.y, width: 48, height: 48, priority: 20, ignore: 'none' });
+      // The count stands for people who are not drawn, so it always shows. Labels go round it.
+      boxes.push({ id: entry.id, x: at.x, y: at.y, width: 48, height: 48, priority: -100, fixed: true });
     });
     // Bubbles first (at most six); everything else keeps clear of them.
     const bubbleBoxes: Placement[] = [];
@@ -1363,7 +1378,7 @@ class SalonRenderer {
     overlay.clusters.forEach((element, index) => {
       const entry = spec.clusters[index];
       const at = entry ? clusterAt.get(entry.id) : undefined;
-      const show = Boolean(entry && at && chosen.has(entry.id));
+      const show = Boolean(entry && at);
       if (show && at && entry) this.crowdTargets.push({ x: at.x, y: at.y, centre: { x: entry.x, z: entry.z } });
       if (show && element.textContent !== String(entry!.count)) element.textContent = String(entry!.count);
       this.positionLabel(element, at?.x ?? 0, (at?.y ?? 0) - 24, show, 60);
@@ -1405,11 +1420,21 @@ class SalonRenderer {
   }
 
   /** What a tap at this point in the canvas means. */
+  private openName(tap: NonNullable<ReturnType<RoomNames['pick']>>): ScenePick | null {
+    if ('kind' in tap) return tap;
+    if (!this.props.onStop) return { kind: 'floor', point: tap.stop.approach };
+    this.props.onStop(tap.stop);
+    return null;
+  }
+
   pick(clientX: number, clientY: number): ScenePick | null {
     const rect = this.renderer.domElement.getBoundingClientRect();
     const x = clientX - rect.left;
     const y = clientY - rect.top;
     let best: { id: string; distance: number } | null = null;
+    // A name lies over everything, so a tap right on it means that place.
+    const named = this.names?.pick(x, y);
+    if (named) return this.openName(named);
     // A visible count opens the group at room zoom. Never select an
     // arbitrary hidden member or walk to the floor beneath the count.
     const crowd = this.crowdTargets.find((at) => Math.hypot(x - at.x, y - at.y) <= 24);
@@ -1433,6 +1458,8 @@ class SalonRenderer {
     }
     // A tap on your own seated picture must not reach the table or floor behind it.
     if (best) return this.bodies.get(best.id)?.self ? null : { kind: 'person', id: best.id };
+    const beside = this.names?.pick(x, y, 10);
+    if (beside) return this.openName(beside);
     if (this.landmark || this.arcade) {
       const ray = new Raycaster();
       ray.setFromCamera(new Vector2((x / this.size.width) * 2 - 1, 1 - (y / this.size.height) * 2), this.camera);
@@ -1502,9 +1529,10 @@ class SalonRenderer {
     this.arcade?.dispose();
     this.lights?.dispose();
     this.landmark?.dispose();
+    this.names?.dispose();
     this.room?.dispose();
     if (this.scene.background instanceof CanvasTexture) this.scene.background.dispose();
-    for (const mesh of [this.people, this.bases, this.shadows, this.dots, this.dotRims, this.rings, this.pathDots, this.selfRing, this.lips, this.cat, this.drinks]) {
+    for (const mesh of [this.people, this.bases, this.shadows, this.rings, this.pathDots, this.selfRing, this.lips, this.cat, this.drinks]) {
       if (!mesh) continue;
       if (mesh instanceof InstancedMesh) mesh.dispose();
       mesh.geometry.dispose();

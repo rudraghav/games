@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page, type Route } from '@playwright/test';
+import { resetView, zoomStep } from './helpers';
 
 /**
  * The live lounge, locally: two or more signed-in people in separate browser contexts, the
@@ -113,7 +114,7 @@ async function tapWorld(who: Person, point: Point) {
   let at = await project(who, point, 0.15);
   // Zoom out a step or two if the spot is off screen or near an edge's controls.
   for (let step = 0; step < 2 && !(at.visible && at.y > 90 && at.y < map!.height - 200 && at.x > 70 && at.x < map!.width - 80); step += 1) {
-    await who.page.getByRole('button', { name: 'Zoom out' }).click();
+    await zoomStep(who.page, 'out');
     await who.page.waitForTimeout(600);
     at = await project(who, point, 0.15);
   }
@@ -716,18 +717,24 @@ test('zoom levels: buttons and keys change the level and its words; far shows co
     const demo = (window as unknown as { __lounge: { world: { demo: { walkers: { x: number; z: number; state: string; path: unknown[]; timer: number }[] } } } }).__lounge.world.demo;
     for (const walker of demo.walkers.slice(0, 5)) Object.assign(walker, { x: -2 + Math.random() * 0.4, z: 0.5, state: 'idle', path: [], timer: 600 });
   });
-  for (let press = 0; press < 10; press += 1) await ada.page.getByRole('button', { name: 'Zoom out' }).click();
+  for (let press = 0; press < 10; press += 1) await zoomStep(ada.page, 'out');
   await expect(level).toHaveText('Zoomed out: whole salon');
-  // Far: no names, crowds as counts, no minimap.
+  // Far: nobody named but you, crowds as counts, no minimap.
   await ada.page.waitForTimeout(600);
-  await expect(ada.page.locator('.lounge-tag[data-shown="true"]')).toHaveCount(0);
+  await expect(ada.page.locator('.lounge-tag[data-shown="true"] .lounge-tag-name')).toHaveText(['You']);
   await expect(ada.page.locator('.lounge-minimap, .lounge-minimap-toggle')).toHaveCount(0);
   const counts = await ada.page.locator('.lounge-cluster[data-shown="true"]').allTextContents();
   expect(counts.length).toBeGreaterThan(0);
   for (const count of counts) expect(Number(count)).toBeGreaterThanOrEqual(4);
   // Fit (and the 0 key) come back to the default.
-  await ada.page.getByRole('button', { name: 'Fit: back to the default view' }).click();
+  await resetView(ada.page);
   await expect(level).toHaveText('Room view');
+  // Two people beside you, so that there are names to read close up on a narrow screen too.
+  const here = await selfAt(ada);
+  await ada.page.evaluate(({ x, z }) => {
+    const demo = (window as unknown as { __lounge: { world: { demo: { walkers: { x: number; z: number; state: string; path: unknown[]; timer: number }[] } } } }).__lounge.world.demo;
+    for (const [index, side] of [-1, 1].entries()) Object.assign(demo.walkers[index + 5], { x: x - 0.6, z: z + side, state: 'idle', path: [], timer: 600 });
+  }, here);
   await ada.page.locator('.lounge-map').focus();
   for (let press = 0; press < 4; press += 1) await ada.page.keyboard.press('+');
   await expect(level).toHaveText('Zoomed in: close up');
@@ -805,7 +812,9 @@ test('the default view keeps you clear of every control, at every size, with med
       }
     }
     // The zoom controls are 44px and keep 16px from the edge.
-    const zoom = (await page.getByRole('button', { name: 'Zoom in' }).boundingBox())!;
+    const zoom = (await page
+      .getByRole('button', { name: size.phone && size.height > size.width ? 'See the whole room' : 'Zoom in' })
+      .boundingBox())!;
     expect(zoom.width, label).toBeGreaterThanOrEqual(44);
     expect(size.width - (zoom.x + zoom.width), label).toBeGreaterThanOrEqual(16);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), label).toBe(true);
@@ -849,10 +858,10 @@ async function level(page: Page) {
 
 /** Zoom out to the floor (the whole salon), or in to the close level. */
 async function zoomTo(page: Page, where: 'far' | 'close') {
-  const name = where === 'far' ? 'Zoom out' : 'Zoom in';
+  const way = where === 'far' ? 'out' : 'in';
   const words = where === 'far' ? 'Zoomed out: whole salon' : 'Zoomed in: close up';
-  for (let press = 0; press < 12 && (await level(page)) !== words; press += 1) await page.getByRole('button', { name }).click();
-  if (where === 'far') for (let press = 0; press < 4; press += 1) await page.getByRole('button', { name }).click();
+  for (let press = 0; press < 12 && (await level(page)) !== words; press += 1) await zoomStep(page, way);
+  if (where === 'far') for (let press = 0; press < 4; press += 1) await zoomStep(page, way);
   await expect(page.locator('#lounge-zoom-level')).toHaveText(words);
   await page.waitForTimeout(1300);
 }
@@ -874,7 +883,7 @@ test('your circle stays inside the safe area at every level, after zooming and F
   await check('room, after entering');
   await zoomTo(ada.page, 'far');
   await check('far');
-  await ada.page.getByRole('button', { name: 'Fit: back to the default view' }).click();
+  await resetView(ada.page);
   await ada.page.waitForTimeout(1300);
   await check('room, after Fit');
   await zoomTo(ada.page, 'close');
@@ -886,7 +895,7 @@ test('toasts and the edge chip never overlap', async ({ browser }) => {
   const ada = await person(browser, 'Ada');
   await enter(ada, `${MAP}&demo=40`);
   for (let press = 0; press < 5; press += 1) {
-    await ada.page.getByRole('button', { name: 'Zoom in' }).click();
+    await zoomStep(ada.page, 'in');
     const both = await ada.page.evaluate(() => {
       const toast = document.querySelector('.lounge-toast');
       const edge = document.querySelector('.lounge-edge');

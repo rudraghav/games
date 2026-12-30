@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import type { components } from '../../packages/api-client/src/generated/schema';
-import { requestAs, roomAs, type RoomView } from './helpers';
+import { requestAs, roomAs, showActions, type RoomView } from './helpers';
 
 // Local API with LOUNGE_ACCESS=everyone. The lobby and its responses contain
 // live invitation credentials, so keep them out of screenshots and traces.
@@ -100,6 +100,8 @@ test('friends can gather, visit the game and return through a locked door', asyn
     expect(await join(guest, room, 'Ravi')).toBe(200);
 
     await Promise.all([host, guest].map((page) => page.goto(party + '?view=list')));
+    await showActions(host);
+    await showActions(guest);
     const gather = host.getByRole('button', { name: 'Gather everyone', exact: true });
     const walk = guest.getByRole('button', { name: 'Walk to host', exact: true });
     await expect(gather).toBeVisible();
@@ -316,9 +318,11 @@ test('friends meet at the door, walk their answers and take a picture home', asy
     );
     const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
     await host.goto('/party/' + room.id + '?view=list');
+    await showActions(host);
     await expect(button(host, 'Walk your answer')).toBeEnabled();
     expect(await join(guest, room, 'Ravi')).toBe(200);
     await guest.goto('/party/' + room.id + '?view=list');
+    await showActions(guest);
     await button(host, 'Welcome them').click();
     await button(guest, 'Wave back').click();
     await expect(host.locator('.house-announcement')).toContainText('Ravi waves back');

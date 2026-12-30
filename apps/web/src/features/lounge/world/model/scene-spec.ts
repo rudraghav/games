@@ -132,6 +132,8 @@ export interface SpecInput {
   signs?: readonly TableSign[];
   claims: ReadonlyMap<string, Claim>;
   ppu: number;
+  /** Below this zoom the view is the whole room (see `farEdge`). */
+  edge: number;
   selectedId: string | null;
   hoverId: string | null;
   path: readonly Point[];
@@ -174,6 +176,62 @@ export function cluster(points: readonly { id: string; x: number; z: number }[],
     }));
 }
 
+/** Half a count's width on screen, and that plus a face and a little air, in pixels. */
+const COUNT_HALF = 24;
+const COUNT_CLEAR = COUNT_HALF + 25;
+
+type Placed = { id: string; x: number; z: number };
+
+/**
+ * The crowds of the whole-room view, laid out so that no count hides anyone. A count includes
+ * everybody it would cover, two counts that would touch become one, and a count moves off the
+ * people in `keep`: you, and those in a conversation with a ring of its own.
+ */
+export function crowds(points: readonly Placed[], keep: readonly Point[], ppu: number) {
+  const scale = Math.max(1, ppu);
+  const covers = (at: Point, other: Point, pixels: number) =>
+    Math.abs(at.x - other.x) * scale < pixels && Math.abs(at.z - other.z) * scale < pixels;
+  const at = new Map(points.map((point) => [point.id, point]));
+  let found = cluster(points, CLUSTER_PIXELS / scale);
+  /** The nearest place for a count that is clear of everyone in `keep`. */
+  const aside = (from: Point) => {
+    const near = keep.filter((one) => covers(from, one, COUNT_CLEAR * 2));
+    const step = COUNT_CLEAR / scale + 0.001;
+    const tries = [from, ...near.flatMap((one) => [
+      { x: from.x, z: one.z - step },
+      { x: from.x, z: one.z + step },
+      { x: one.x - step, z: from.z },
+      { x: one.x + step, z: from.z },
+    ])];
+    return tries
+      .filter((one) => !near.some((other) => covers(one, other, COUNT_CLEAR)))
+      .sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z))[0] ?? from;
+  };
+  const settle = (members: readonly string[]) => {
+    const all = members.map((id) => at.get(id)!);
+    const middle = (axis: 'x' | 'z') => all.reduce((sum, one) => sum + one[axis], 0) / all.length;
+    return { id: `cluster:${members[0]}`, ...aside({ x: middle('x'), z: middle('z') }), count: members.length, members: [...members] };
+  };
+  found = found.map((entry) => settle(entry.members));
+  for (let i = 0; i < found.length; i += 1)
+    for (let j = i + 1; j < found.length; j += 1)
+      if (covers(found[i], found[j], COUNT_HALF * 2 + 8)) {
+        found[i] = settle([...found[i].members, ...found[j].members]);
+        found.splice(j, 1);
+        // It has moved, so look at every pair again.
+        i = -1;
+        break;
+      }
+  const taken = new Set(found.flatMap((entry) => entry.members));
+  for (const point of points) {
+    const entry = taken.has(point.id) ? null : found.find((one) => covers(one, point, COUNT_CLEAR));
+    if (!entry) continue;
+    entry.members.push(point.id);
+    entry.count += 1;
+  }
+  return found;
+}
+
 export function groupLabel(names: readonly string[]) {
   if (names.length <= 1) return names[0] ?? null;
   if (names.length === 2) return `${names[0]} and ${names[1]}`;
@@ -208,8 +266,8 @@ export function assignRooms<T extends { spot?: string | null }>(spots: readonly 
 export function buildSceneSpec(input: SpecInput): SceneSpec {
   // While everyone walks their answer the camera stands back, but who stands where is the whole
   // point: people keep their faces and are never counted into a crowd.
-  const faces = Boolean(input.party?.halves) && levelOf(input.ppu) === 'far';
-  const level = faces ? 'room' : levelOf(input.ppu);
+  const faces = Boolean(input.party?.halves) && levelOf(input.ppu, input.edge) === 'far';
+  const level = faces ? 'room' : levelOf(input.ppu, input.edge);
   const self = input.people.find((person) => person.id === input.selfId);
   const anchorOf = new Map(input.zone.anchors.map((anchor) => [anchor.id, anchor]));
   const seatedAt = new Map<string, string[]>();
@@ -246,10 +304,13 @@ export function buildSceneSpec(input: SpecInput): SceneSpec {
       open: !claim && anchor.kind === 'seat' && listedSpots.has(anchor.spot ?? ''),
     };
   });
-  const radius = CLUSTER_PIXELS / Math.max(1, input.ppu);
   // A conversation has a ring and a count of its own, so it is never folded into a crowd.
   const talking = new Set(input.party?.gatherings.flatMap((group) => group.members.map((member) => member.id)));
-  const clusters = level === 'far' ? cluster(input.people.filter((person) => !person.self && !talking.has(person.id)), radius) : [];
+  const apart = (person: { self: boolean; id: string }) => person.self || talking.has(person.id);
+  const clusters =
+    level === 'far'
+      ? crowds(input.people.filter((person) => !apart(person)), input.people.filter(apart), input.ppu)
+      : [];
   const clustered = new Set(clusters.flatMap((entry) => entry.members));
   const people = depthOrder(input.people.map((person) => ({ ...person, clustered: clustered.has(person.id) })));
   // Busy tables carry one group label; their sitters' own tags give way to it.
@@ -262,7 +323,10 @@ export function buildSceneSpec(input: SpecInput): SceneSpec {
     }),
   );
   const tags: SpecTag[] = [];
-  if (level !== 'far') {
+  // On the whole-room view only you are named, like the mark on a map that says you are here.
+  if (level === 'far') {
+    if (self) tags.push({ id: self.id, kind: 'person', priority: 0, always: true });
+  } else {
     for (const person of people) {
       const distance = self ? Math.hypot(person.x - self.x, person.z - self.z) : 99;
       const picked = person.id === input.selectedId || person.id === input.hoverId;
@@ -284,7 +348,7 @@ export function buildSceneSpec(input: SpecInput): SceneSpec {
   for (const entry of clusters) tags.push({ id: entry.id, kind: 'cluster', priority: 20, always: true });
   return {
     level,
-    blend: faces ? { room: 1, close: 0 } : levelBlend(input.ppu),
+    blend: faces ? { room: 1, close: 0 } : levelBlend(input.ppu, input.edge),
     people,
     tables,
     anchors,

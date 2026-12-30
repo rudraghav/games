@@ -252,28 +252,6 @@
   .house-actions .house-circle-trigger:not(:disabled):hover {
     background: var(--color-surface-muted);
   }
-  @media (max-width: 760px) and (min-height: 501px), (max-width: 529px) {
-    .house-actions[data-circle][data-dance] {
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-    }
-    .house-actions[data-circle][data-dance] > .button:nth-child(n) {
-      grid-column: span 4;
-      overflow-wrap: anywhere;
-    }
-    /* Seven or eight buttons still make two full rows. */
-    .house-actions[data-circle][data-dance]
-      > .button:first-of-type:nth-last-of-type(7)
-      ~ .button:nth-of-type(n + 4),
-    .house-actions[data-circle][data-dance] > .button:first-of-type:nth-last-of-type(8),
-    .house-actions[data-circle][data-dance]
-      > .button:first-of-type:nth-last-of-type(8)
-      ~ .button:nth-of-type(n) {
-      grid-column: span 3;
-    }
-    .house-actions[data-circle][data-dance] > .button svg {
-      display: none;
-    }
-  }
 }
 
 /* A conversation's place on the map: how many are talking, and the way in when it is open. */

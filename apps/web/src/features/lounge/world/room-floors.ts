@@ -62,25 +62,25 @@ function terrace(c: Brush, r: () => number) {
   for (let z = deckEdgeZ, row = 0; z < 12; z += 1.05, row++)
     for (let x = -18 - (row % 3) * 0.7; x < 18; x += 2.1)
       board(x, z, 2.1, 1.05, ['#474a62', '#4f5169', '#41445c', '#565468']);
-  // Puddles hold the lantern light and the pink sky. Rain lands in some of them.
+  // A few puddles hold the evening sky. Rain lands in some of them.
   const dry = Object.values(roomPlans.terrace.tables);
   const puddles: [number, number, number][] = [];
-  for (let i = 0; i < 400 && puddles.length < 20; i++) {
+  for (let i = 0; i < 400 && puddles.length < 7; i++) {
     const x = range(-8, 16.6),
       z = range(-2.6, 11),
-      long = range(0.7, 1.7);
+      long = range(0.8, 1.5);
     if (Math.abs(z - 0.5) < 1.1 + long * 0.5) continue;
     if (dry.some((t) => Math.hypot(t.x - x, t.z - z) < 2.7 + long * 0.7)) continue;
-    if (puddles.some(([px, pz, size]) => Math.hypot(px - x, (pz - z) * 1.7) < (size + long) * 1.15))
+    if (puddles.some(([px, pz, size]) => Math.hypot(px - x, (pz - z) * 1.7) < size + long + 2))
       continue;
     puddles.push([x, z, long]);
   }
   for (const [i, [x, z, long]] of puddles.entries()) {
-    const wave = [range(0.1, 0.24), range(0.05, 0.14), r() * tau, r() * tau];
+    const wave = [range(0.08, 0.18), range(0.04, 0.1), r() * tau, r() * tau];
     const outline = (grow: number) => {
       c.beginPath();
-      for (let k = 0; k < 40; k++) {
-        const a = (k * tau) / 40;
+      for (let k = 0; k < 48; k++) {
+        const a = (k * tau) / 48;
         const far =
           long *
           grow *
@@ -89,27 +89,30 @@ function terrace(c: Brush, r: () => number) {
       }
       c.closePath();
     };
-    for (const [grow, ink] of [
-      [1.14, '#23263b38'],
-      [1.06, '#23263b66'],
-      [1, '#282b42'],
-    ] as const) {
-      outline(grow);
-      c.fillStyle = ink;
-      c.fill();
-    }
+    outline(1.05);
+    c.fillStyle = '#343750';
+    c.fill();
     c.save();
-    outline(0.97);
+    outline(1);
     c.clip();
-    halo(c, x - long * 0.35, z, long * 1.1, ['#ff9b5988', '#e8739a6b', '#6fa0d86b'][i % 3]);
-    halo(c, x + long * 0.5, z + 0.1, long * 0.7, '#c9d8ff33');
+    // The sky lies across the water from light to dark, so it reads as water and not as a stain.
+    const sky = c.createLinearGradient(x, z - long * 0.5, x, z + long * 0.5);
+    sky.addColorStop(0, '#7f8cb4');
+    sky.addColorStop(0.45, '#59658f');
+    sky.addColorStop(1, '#474e74');
+    c.fillStyle = sky;
+    c.fillRect(x - 2 * long, z - long, 4 * long, 2 * long);
     c.restore();
+    outline(0.99);
+    c.strokeStyle = '#c4d5f84d';
+    c.lineWidth = 0.03;
+    c.stroke();
     if (i % 2) continue;
-    for (const ring of [0.1, 0.21, 0.34]) {
+    for (const ring of [0.12, 0.25]) {
       c.save();
       c.translate(x + 0.2 * long, z);
       c.scale(1, 0.6);
-      circle(c, 0, 0, ring, '#d8e6ff5c', 0.02);
+      circle(c, 0, 0, ring, '#e6efff8c', 0.025);
       c.restore();
     }
   }
@@ -172,67 +175,80 @@ function terrace(c: Brush, r: () => number) {
 function reef(c: Brush, r: () => number) {
   const range = (a: number, b: number) => between(r, a, b);
   const { tables, lamps } = roomPlans.reef;
-  c.fillStyle = '#1f6f82';
+  // Clear, even water. Everything you walk on is pale sand with one clean edge.
+  c.fillStyle = '#1d7288';
   c.fillRect(-18, -12, 36, 24);
-  for (let i = 0; i < 70; i++)
-    halo(c, range(-18, 18), range(-12, 12), range(1.5, 4.5), i % 2 ? '#2f94a044' : '#13506f55');
-  // Sand on every route and in every alcove, laid as many soft patches.
-  for (const line of reefPaths)
-    for (let i = 1; i < line.length; i++) {
-      const [ax, az] = line[i - 1],
-        [bx, bz] = line[i];
-      const parts = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.4);
-      for (let k = 0; k < parts; k++)
-        halo(
-          c,
-          ax + ((bx - ax) * k) / parts + range(-0.15, 0.15),
-          az + ((bz - az) * k) / parts + range(-0.15, 0.15),
-          range(1.3, 1.7),
-          '#a9d8bd47',
-          0.3,
-        );
+  halo(c, 0, 0.5, 19, '#2f97a8b8');
+  c.lineCap = c.lineJoin = 'round';
+  const beds = Object.values(tables);
+  /** Every route and alcove as one shape, grown by `more`, so no edge shows where two meet. */
+  const sand = (ink: string, more: number) => {
+    c.fillStyle = c.strokeStyle = ink;
+    c.lineWidth = 2 * (1 + more);
+    for (const line of reefPaths) {
+      c.beginPath();
+      for (const [x, z] of line) c.lineTo(x, z);
+      c.stroke();
     }
-  halo(c, 0, 0.5, 4.6, '#b8e3c8b8', 0.35);
-  for (const [i, { x, z }] of Object.values(tables).entries()) {
-    halo(c, x, z, 4.7, alcoveInks[i] + '66', 0.45);
-    halo(c, x, z, 3.5, '#b6dcc4d0', 0.6);
-  }
-  // Ripples in the sand, then light through the surface: a net of bright bent cells.
-  for (let i = 0; i < 620; i++) {
-    const x = range(-18, 18),
-      z = range(-12, 12),
-      long = range(0.4, 1.1);
-    c.strokeStyle = i % 2 ? '#0f4b6030' : '#e6fff022';
-    c.lineWidth = 0.05;
+    const round = (x: number, z: number, far: number, turn: number) => {
+      c.beginPath();
+      for (let k = 0; k < 72; k++) {
+        const a = (k * tau) / 72;
+        const wide = far + more + 0.1 * Math.sin(5 * a + turn) + 0.06 * Math.sin(8 * a - turn);
+        c.lineTo(x + wide * Math.cos(a), z + wide * Math.sin(a));
+      }
+      c.closePath();
+      c.fill();
+    };
+    for (const [i, { x, z }] of beds.entries()) round(x, z, 2.75, i);
+    round(0, 0.5, 3.1, 2);
+  };
+  // Each alcove glows in its own coral's colour, just outside its sand.
+  for (const [i, { x, z }] of beds.entries()) halo(c, x, z, 4.9, alcoveInks[i] + '80', 0.5);
+  sand('#155f76', 0.24);
+  sand('#8fd3c4', 0.1);
+  sand('#d9e6c6', 0);
+  // Long, quiet ripples in the open water only.
+  const beside = (x: number, z: number, [ax, az]: number[], [bx, bz]: number[]) => {
+    const [dx, dz] = [bx - ax, bz - az];
+    const k = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(ax + dx * k - x, az + dz * k - z);
+  };
+  const wet = (x: number, z: number) =>
+    beds.every((bed) => Math.hypot(bed.x - x, bed.z - z) > 3.4) &&
+    Math.hypot(x, z - 0.5) > 3.8 &&
+    reefPaths.every((line) => line.every((p, i) => !i || beside(x, z, line[i - 1], p) > 1.4));
+  const dry = (x: number, z: number) =>
+    beds.some((bed) => Math.hypot(bed.x - x, bed.z - z) < 2.5) ||
+    Math.hypot(x, z - 0.5) < 2.9 ||
+    reefPaths.some((line) => line.some((p, i) => i > 0 && beside(x, z, line[i - 1], p) < 0.8));
+  for (let i = 0; i < 90; i++) {
+    const x = range(-17.5, 16),
+      z = range(-11.6, 11.6),
+      long = range(0.8, 1.7);
+    if (!wet(x, z) || !wet(x + long, z)) continue;
+    c.strokeStyle = i % 3 ? '#7fd3d63d' : '#0f546b66';
+    c.lineWidth = 0.06;
     c.beginPath();
     c.moveTo(x, z);
-    c.quadraticCurveTo(x + long / 2, z - 0.14, x + long, z + 0.04);
+    c.bezierCurveTo(x + long * 0.3, z - 0.2, x + long * 0.6, z + 0.18, x + long, z);
     c.stroke();
   }
-  c.lineCap = 'round';
-  for (const [cell, ink, width] of [
-    [2.5, '#d5fff21a', 0.16],
-    [1.7, '#e6fff52b', 0.05],
-  ] as const)
-    for (let row = 0, z = -12.5; z < 13; z += cell * 0.62, row++)
-      for (let x = -19 + (row % 2) * cell * 0.5; x < 19; x += cell) {
-        // Each cell is a wobbly ring. Neighbours nearly touch, as light does on a sea floor.
-        const [px, pz] = [x + range(-0.2, 0.2) * cell, z + range(-0.12, 0.12) * cell];
-        const [a1, a2] = [r() * tau, r() * tau];
-        const from = r() * tau;
-        const length = range(0.62, 0.95) * tau;
-        c.strokeStyle = ink;
-        c.lineWidth = width;
-        c.beginPath();
-        for (let k = 0; k <= 26; k++) {
-          const a = from + (k * length) / 26;
-          const far = cell * (0.47 + 0.07 * Math.sin(2 * a + a1) + 0.05 * Math.sin(3 * a + a2));
-          c.lineTo(px + far * Math.cos(a), pz + far * 0.68 * Math.sin(a));
-        }
-        c.stroke();
-      }
+  // Fine wind lines in the sand itself.
+  for (let i = 0; i < 260; i++) {
+    const x = range(-17, 17),
+      z = range(-11.5, 11.5),
+      long = range(0.35, 0.9);
+    if (!dry(x, z) || !dry(x + long, z)) continue;
+    c.strokeStyle = i % 2 ? '#b3c5a666' : '#f1f7dd80';
+    c.lineWidth = 0.045;
+    c.beginPath();
+    c.moveTo(x, z);
+    c.quadraticCurveTo(x + long / 2, z - 0.13, x + long, z + 0.02);
+    c.stroke();
+  }
   // Shells, pebbles and starfish, thicker near the coral.
-  for (let i = 0; i < 420; i++) {
+  for (let i = 0; i < 190; i++) {
     const near = Object.values(tables)[i % 6];
     const a = r() * tau;
     const [x, z] =

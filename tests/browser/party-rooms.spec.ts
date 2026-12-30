@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { requestAs, type RoomView } from './helpers';
+import { requestAs, showActions, type RoomView } from './helpers';
 
 // Run against the unseeded local app. Who can hear whom is checked in party-spaces.test.tsx.
 test.use({
@@ -66,6 +66,7 @@ test('friends walk between two rooms of one party', async ({ browser, baseURL })
     ).toBe(true);
 
     // The host's call crosses the door. Closing it brings everyone back.
+    await showActions(host);
     await button(host, 'Gather everyone').click();
     await expect(guest.getByText('Mira is calling everyone to the Moonlit garden.')).toBeVisible();
     await button(host, 'Party controls').click();

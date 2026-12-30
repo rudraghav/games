@@ -6,7 +6,9 @@
  * - no other route's first-load JavaScript contains lounge or three.js code, and none grows
  *   past `scripts/lounge-budget-baseline.json` by more than its allowance (the home page and
  *   the room carry the small entry points: a link and a shared flag query);
- * - the lounge's textures in `apps/web/public/lounge` are at most 768 KiB delivered.
+ * - the lounge's textures in `apps/web/public/lounge` are at most 768 KiB delivered;
+ * - the painted art of the top-down rooms in `apps/web/public/lounge-top-down`, which only those
+ *   rooms load, is at most 900 KiB.
  *
  * Usage: node scripts/check_lounge_budget.mjs [--update]  (--update rewrites the baseline from
  * the current Turbopack build; do that only for an intended change, and say so in progress.txt).
@@ -22,7 +24,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const next = path.join(root, 'apps/web/.next');
 const baselineFile = path.join(root, 'scripts/lounge-budget-baseline.json');
 const LOUNGE_LIMIT = 260 * 1024;
-const TEXTURE_LIMIT = 768 * 1024;
+const TEXTURE_LIMITS = { lounge: 768 * 1024, 'lounge-top-down': 900 * 1024 };
 /**
  * Growth allowed over the baseline (main at ee28ca4), in gzip bytes: 2 KB for any route. That
  * covers Turbopack re-splitting shared chunks when routes change (measured up to 0.9 KB) and
@@ -164,9 +166,12 @@ function run() {
   if (!loungeFiles.length) failures.push('Found no lounge chunk: has /lounge moved or been renamed?');
   if (lounge > LOUNGE_LIMIT) failures.push(`The lounge's lazy JavaScript is ${kb(lounge)} gzip; the budget is ${kb(LOUNGE_LIMIT)}.`);
 
-  const textureDir = path.join(root, 'apps/web/public/lounge');
-  const textures = (existsSync(textureDir) ? readdirSync(textureDir) : []).reduce((sum, entry) => sum + statSync(path.join(textureDir, entry)).size, 0);
-  if (textures > TEXTURE_LIMIT) failures.push(`Lounge textures are ${kb(textures)}; the budget is ${kb(TEXTURE_LIMIT)}.`);
+  const textures = Object.entries(TEXTURE_LIMITS).map(([name, limit]) => {
+    const dir = path.join(root, 'apps/web/public', name);
+    const size = (existsSync(dir) ? readdirSync(dir) : []).reduce((sum, entry) => sum + statSync(path.join(dir, entry)).size, 0);
+    if (size > limit) failures.push(`Textures in ${name} are ${kb(size)}; the budget is ${kb(limit)}.`);
+    return `Textures in ${name}: ${kb(size)} (budget ${kb(limit)})`;
+  });
 
   if (update) {
     const { [loungeRoute]: _ignored, ...others } = sizes;
@@ -190,7 +195,7 @@ function run() {
     const note = webpack ? 'estimate' : `baseline ${prior}`;
     console.log(`${route} first load: ${kb(sizes[route])} gzip (${note})`);
   }
-  console.log(`Lounge textures: ${kb(textures)} (budget ${kb(TEXTURE_LIMIT)})`);
+  for (const line of textures) console.log(line);
   if (failures.length) {
     console.error(failures.join('\n'));
     return 1;

@@ -122,8 +122,7 @@
       display: none;
     }
     .party-corner[data-linked] {
-      flex-direction: column;
-      right: 172px;
+      right: 72px;
     }
     .party-corner[data-linked] .house-count {
       gap: var(--space-1);
@@ -136,17 +135,6 @@
       display: inline;
       overflow: hidden;
       text-overflow: ellipsis;
-    }
-    /* The record keeps its place as a disc. Its name is in the panel. */
-    .party-corner[data-linked] .party-playing {
-      width: 44px;
-      padding: 0 7px;
-      overflow: hidden;
-      font-size: 0;
-      gap: 0;
-    }
-    .party-corner[data-linked] .party-playing svg {
-      display: none;
     }
     .party-spaces li,
     .house-list .party-spaces li {

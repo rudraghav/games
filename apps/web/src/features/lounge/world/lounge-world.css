@@ -304,6 +304,19 @@
     background: var(--color-surface);
     box-shadow: var(--shadow-soft);
   }
+  /* One button for the whole room on a phone, the steps everywhere else. */
+  .map-whole.map-whole {
+    display: none;
+  }
+  @media (max-width: 699px) and (orientation: portrait) {
+    .map-step.map-step {
+      display: none;
+    }
+    .map-whole.map-whole {
+      display: inline-flex;
+    }
+  }
+
   /* Someone arrived: a small card at the top with a one-tap wave. */
   .lounge-arrival {
     position: absolute;

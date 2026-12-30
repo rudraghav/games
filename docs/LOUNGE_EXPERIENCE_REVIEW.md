@@ -147,3 +147,25 @@ and more each), screen shake (wrong for a social room).
 
 What could not be verified: anything that needs a real phone (keyboard behaviour, haptics,
 pinch), and the X claims about iOS versions, which come from posts and READMEs, not Apple.
+
+## Two versions compared (30 December 2026)
+
+Codex's lounges (commit 9dc43de) beside this branch, all seven rooms, 24 simulated guests, at
+1440 by 900 and on an emulated 390 by 844 phone.
+
+| Question | Codex's version | This branch before | Now |
+| --- | --- | --- | --- |
+| Do people and tables stand out? | Better: plain floors | Busy floors in Coral club and on the terrace | Plain paths, 7 puddles instead of 20 |
+| Is each room its own place? | Much the same room in other colours | Better: seven different plans | Kept |
+| Can you read who is who? | Small whole bodies | Larger faces, pale colours | Larger faces, strong colours |
+| Whole-room view | A third of the screen empty, people as dots | The same | Fills a desktop screen (a phone's width already limited it), faces stay, you are marked |
+| Does it say what is where? | Large painted boards in two rooms | Small painted boards in two rooms | Names in every room that can be tapped |
+| Buttons, party on a phone | 18, covering 30% | 21, covering 36% | 16, covering 27% |
+| Buttons, Frat House on a phone | 18, covering 28% | 18, covering 28% | 14, covering 21% |
+| Triangles drawn, close up | 90,000 to 129,000 | 26,000 to 58,000 | 26,000 to 58,000 |
+
+The Persian salon is the same room in both versions and is still the plainest of the seven.
+
+What makes a roomy social map easy, from Gather, Kumospace and Club Penguin: small corners to talk
+in, a few landmarks, one clear path, it is obvious what can be touched, and a few hidden things.
+The beach house sample follows that list.

@@ -12,14 +12,14 @@ import {
 } from 'react';
 import type { PartyCircleGroup, PartyTable } from '@games/api-client';
 import { Button } from '@games/ui';
-import { ArrowRight, Lock, Maximize, Minus, Plus, Users } from 'lucide-react';
+import { ArrowRight, LocateFixed, Lock, Maximize, Minus, Plus, Scan, Users } from 'lucide-react';
 import type { Destination } from '@/shared/lounge-path';
 import { playSound, setFireLevel } from '@/shared/sound';
 import SalonScene, { type SceneControls, type SceneHandle, type ScenePick } from './SalonScene';
 import { createDestinationAudio } from './destination-audio';
 import type { LoungeWorld } from './lounge-world';
 import { createOverlayRegistry, JoystickLayer, WorldOverlay } from './overlay';
-import { EDGE_GAP, GROUP_GAP, ZOOM_MAX, ZOOM_MIN, defaultZoom } from './model/camera';
+import { EDGE_GAP, GROUP_GAP, ZOOM_MAX, ZOOM_MIN, defaultZoom, farEdge } from './model/camera';
 import { places } from './model/destinations';
 import { crackleAt } from './model/fireside';
 import {
@@ -159,7 +159,7 @@ export default function PartyStage(props: PartyStageProps) {
       const box = host.current?.getBoundingClientRect();
       const toolBox = tools.current?.getBoundingClientRect();
       if (!box || !toolBox || !box.width || !box.height) return;
-      const horizontal = toolBox.width > toolBox.height;
+      const horizontal = toolBox.width >= toolBox.height;
       insets.current = {
         top: horizontal ? toolBox.bottom - box.top + GROUP_GAP : EDGE_GAP,
         right: horizontal ? EDGE_GAP : box.right - toolBox.left + GROUP_GAP,
@@ -172,6 +172,7 @@ export default function PartyStage(props: PartyStageProps) {
       if (wide) return aim();
       const mates = ringMates(world, circles.current, performance.now());
       const frame = partyFrame(world, box, insets.current, mates);
+      const whole = zoom.current <= floor.current;
       floor.current = frame.floor;
       if (reset || yaw.current !== frame.yaw) {
         yaw.current = frame.yaw;
@@ -180,7 +181,7 @@ export default function PartyStage(props: PartyStageProps) {
         world.setYaw(frame.yaw);
         world.resetLook();
         scene.current?.frameCamera();
-      } else zoom.current = Math.max(frame.floor, zoom.current);
+      } else zoom.current = whole ? frame.floor : Math.max(frame.floor, zoom.current);
     },
     [world, wide, foot, aim],
   );
@@ -346,6 +347,7 @@ export default function PartyStage(props: PartyStageProps) {
               props.speaking,
               signs,
               props.talk(),
+              farEdge(floor.current),
             )
           }
           faces={props.faces}
@@ -439,10 +441,27 @@ export default function PartyStage(props: PartyStageProps) {
       ) : null}
       <div className="lounge-vignette" aria-hidden="true" />
       <div className="party-stage-zoom" ref={tools} role="group" aria-label="Map zoom">
+        {/* A phone has two fingers for zooming. It gets one button: the whole room, and back. */}
         <Button
           type="button"
           size="icon"
           variant="secondary"
+          className="map-whole"
+          aria-label={limit === 'out' ? 'Back to you' : 'See the whole room'}
+          onClick={() => {
+            if (limit === 'out') return measure(true);
+            pan.current = { x: 0, z: 0 };
+            zoom.current = floor.current;
+            syncZoom();
+          }}
+        >
+          {limit === 'out' ? <LocateFixed size={18} aria-hidden /> : <Scan size={18} aria-hidden />}
+        </Button>
+        <Button
+          type="button"
+          size="icon"
+          variant="secondary"
+          className="map-step"
           aria-label="Zoom in"
           disabled={limit === 'in'}
           onClick={() => changeZoom(1.25)}
@@ -453,6 +472,7 @@ export default function PartyStage(props: PartyStageProps) {
           type="button"
           size="icon"
           variant="secondary"
+          className="map-step"
           aria-label="Reset view"
           onClick={() => measure(true)}
         >
@@ -462,6 +482,7 @@ export default function PartyStage(props: PartyStageProps) {
           type="button"
           size="icon"
           variant="secondary"
+          className="map-step"
           aria-label="Zoom out"
           disabled={limit === 'out'}
           onClick={() => changeZoom(0.8)}

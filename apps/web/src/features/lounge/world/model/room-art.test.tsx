@@ -129,17 +129,20 @@ describe('the room’s quiet life', () => {
     }
   });
 
-  it('follows the local hour: as painted in the afternoon, amber in the evening, deeper at night with brighter lamps', () => {
+  it('follows the local hour: brightest in the afternoon, amber in the evening, deeper at night with brighter lamps', () => {
     const afternoon = moodAt(15);
-    expect(afternoon.ambient).toBeCloseTo(0.72, 5);
+    expect(afternoon.ambient).toBeCloseTo(0.8, 5);
     expect(afternoon.sun).toBeCloseTo(0.42, 5);
-    expect(afternoon.shade).toBeCloseTo(1, 5);
+    expect(afternoon.shade).toBeCloseTo(0.85, 5);
     const evening = moodAt(19);
     expect(evening.ambientColour[2]).toBeLessThan(afternoon.ambientColour[2]);
     const night = moodAt(23);
     expect(night.ambient).toBeLessThan(afternoon.ambient);
     expect(night.lamps).toBeGreaterThan(afternoon.lamps);
     expect(night.shade).toBeGreaterThan(afternoon.shade);
+    // Parties happen at night: the room must stay light enough to find people and tables.
+    expect(night.ambient).toBeGreaterThanOrEqual(0.74);
+    expect(night.shade).toBeLessThanOrEqual(1);
     // Midnight wraps round smoothly, and every hour has a mood between the keys.
     expect(moodAt(24)).toEqual(moodAt(0));
     expect(moodAt(-1)).toEqual(moodAt(23));

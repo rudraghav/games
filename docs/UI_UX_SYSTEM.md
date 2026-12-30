@@ -821,18 +821,23 @@ Code: `apps/web/src/features/lounge/world/`; design and measurements: `docs/LOUN
   Map/List, Settings); below 600px the back, Quick join and view toggle are icons with names.
   On the map, screen-edge UI keeps 16px from the edges and 8px between groups, inside
   `env(safe-area-inset-*)`. Zoom is a vertical group on the right edge with **Fit** between
-  (44px each); on portrait phones it is a row along the top, and the view turns a quarter so
+  (44px each); on portrait phones people pinch, and one button at the top right switches between
+  **See the whole room** and **Back to you**. There the view turns a quarter so
   the salon's long side runs up the screen. The minimap sits top-left, open on wide screens and a 44px button on phones,
   and is hidden at the far zoom level. Normally the camera keeps you above the dock and
   clear of the controls. Inspecting a distant group holds that view even if a walk
   finishes. New steering, a route, Fit or overview ends inspection.
-- **Contextual chips.** One row above the chat box, the likeliest action filled: seated at
+- **Place names.** Small dark labels say what each place is. An activity (Beer pong, Drinks bar)
+  keeps its name at every zoom; quieter places (Koi pond, Fire shelter, Guestbook) are named on
+  the overview only. A tap on a name opens the activity or walks you there. Names keep one size
+  on screen and never overlap each other or a table label. `model/place-names.ts` holds the list.
+- **Contextual chips.** At most three in one row above the chat box, the likeliest action filled: seated at
   a listed table, "Join this table · 2 of 6" and Stand up; near a listed table, Join and Sit;
   near a person, Say hi, View, Mute and Block. Joining is always an explicit tap.
 - **Panels.** A person's or table's panel is a bottom sheet on phones and a side panel
   (360px, top right) from 900px. Report and ban are dialogs (the shared `Modal`); a report
   needs a Google-linked account and says why otherwise.
-- **Zoom levels.** Far (the zone as a map: dots, crowd counts, table blocks with "3 of 6"
+- **Zoom levels.** Far (the whole room, filling the screen: faces, place names, crowd counts, table blocks with "3 of 6"
   and a busy dot), Room (the default, with articulated guests, avatar badges, tags for you,
   the selected person, whoever is speaking and people within 4 units, table labels
   and chips) and Close (larger figures and badges,

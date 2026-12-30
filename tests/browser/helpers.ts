@@ -248,3 +248,24 @@ export async function roomTool(
   await expect(tool).toBeVisible();
   return tool;
 }
+
+/** A phone keeps the less used party actions behind one button. */
+export async function showActions(page: Page) {
+  await expect(page.locator('.house-actions')).toBeVisible();
+  const more = page.getByRole('button', { name: 'More', exact: true });
+  if (await more.isVisible()) await more.click();
+}
+
+/** One zoom step. A phone has no buttons for it: people pinch, and the keys do the same. */
+export async function zoomStep(page: Page, way: 'in' | 'out') {
+  const button = page.getByRole('button', { name: way === 'in' ? 'Zoom in' : 'Zoom out' });
+  if (await button.isVisible()) await button.click();
+  else await page.keyboard.press(way === 'in' ? '+' : '-');
+}
+
+/** Back to the default view, by the button this screen has. */
+export async function resetView(page: Page) {
+  const button = page.getByRole('button', { name: 'Fit: back to the default view' });
+  if (await button.isVisible()) await button.click();
+  else await page.keyboard.press('0');
+}

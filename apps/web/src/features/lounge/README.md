@@ -45,6 +45,27 @@ counts. `model/room-plans.test.tsx`, `model/garden.test.tsx` and `model/destinat
 to every seat, bench, door, cabinet and landmark side. The garden's moonlight is one small picture
 baked in Blender: [how to bake it again](../../../../../docs/evidence/lounge-spaces-2026-12-29/bake/README.md).
 
+**Names on the map.** `model/place-names.ts` lists what is named in each room and where a tap on
+the name takes you. `place-signs.ts` draws any set of names as pills of a constant size on screen;
+`room-names.ts` joins the two for `SalonScene`. A tap right on a name means that place, even with
+someone standing behind it, and table labels move out of a name's way. To name something new, add
+it to `extra`. The test walks to every name from the door.
+
+**The overview fits the screen.** `farFloor` in `model/camera.ts` finds the zoom at which the whole
+room and its back wall fit. `farEdge(floor)` is where the overview begins, so pass it wherever a
+zoom level is worked out.
+
+**Top-down rooms.** A room seen from straight above is flat data: a `TopDownPlan`
+(`model/top-down.ts`) with areas of ground, painted objects, pools, walls and up to a dozen named
+places. `top-down/room.ts` draws any plan, and `isTopDown` points the camera down. The first one is
+the beach house (`model/beach.ts`). It keeps the six tables and 31 seats of every room and is about
+three times as large. `model/top-down-play.ts` moves its ball and crabs on each viewer's own screen.
+**It is a sample, not a destination:** no route, guide or server zone opens it. To make it one, add
+the zone to `shared/lounge-path.ts`, the API enum and `backend/app/lounge/zones.py`, widen the
+position limits in `backend/app/rooms/schemas.py` (now 18 by 12; the beach needs 32 by 23), and add
+its walls to `party_walls.py`. The art and its origin are in
+[LEDGER.md](../../../public/lounge-top-down/LEDGER.md).
+
 **Guide and maps.** `placeAt` in `model/venues.ts` names where someone stands. `VenueGuide.tsx` and
 `VenuePlan.tsx` only look; walking and starting are separate, named actions.
 `tests/browser/destinations.spec.ts` checks that looking moves nobody and starts nothing.

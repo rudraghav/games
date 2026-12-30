@@ -1,6 +1,6 @@
 import { stageMix } from '../venue-audio';
 import { it, expect } from 'vitest';
-import { stops, nearStop, atStop, signZ } from './venues';
+import { stops, nearStop, atStop } from './venues';
 import { layoutFor } from './destinations';
 import { isFree, buildGrid, findPath } from './navigation';
 import { salon } from './layout';
@@ -25,9 +25,6 @@ it.each(['dunes', 'frat'] as const)(
       expect(isFree(venue, s)).toBe(false);
       expect(nearStop(s.approach, s)).toBe(true);
       expect(atStop(id, s)?.name).toBe(s.name);
-      expect(atStop(id, { x: s.x, z: signZ(s) })?.id).toBe(s.id);
-      expect(Math.abs(signZ(s))).toBeLessThan(11.6);
-      expect(Math.abs(signZ(s) - s.z)).toBeGreaterThan(s.depth / 2 + 0.4);
     }
   },
 );

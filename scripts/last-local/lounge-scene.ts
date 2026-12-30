@@ -13,7 +13,7 @@ import { layoutFor } from '../../apps/web/src/features/lounge/world/model/destin
 import { partyFrame, partyScene } from '../../apps/web/src/features/lounge/world/model/party-stage';
 import { isVenue, stops } from '../../apps/web/src/features/lounge/world/model/venues';
 import { isDrink } from '../../apps/web/src/features/lounge/world/model/drinks';
-import { clampZoom } from '../../apps/web/src/features/lounge/world/model/camera';
+import { clampZoom, farEdge } from '../../apps/web/src/features/lounge/world/model/camera';
 import { destinations } from '../../apps/web/src/shared/lounge-path';
 import { DefaultLoadingManager, type WebGLRenderer } from 'three';
 
@@ -110,7 +110,17 @@ async function check() {
       insets: { current: insets },
     },
     overlay: createOverlayRegistry(),
-    spec: () => partyScene(world, now, props.controls.zoom.current, reduced),
+    spec: () =>
+      partyScene(
+        world,
+        now,
+        props.controls.zoom.current,
+        reduced,
+        undefined,
+        undefined,
+        undefined,
+        farEdge(frame.floor),
+      ),
     maxDpr: 2,
     adaptive: false,
     reducedMotion: reduced,
@@ -233,7 +243,7 @@ async function check() {
     const walking = params.has('walking');
     if (walking && !world.approach(world.zone.spots[0].id, false))
       throw new Error('Could not start a walk');
-    if (scene.pick(rect.left + at.x, rect.top + at.y) || props.controls.zoom.current < 28)
+    if (scene.pick(rect.left + at.x, rect.top + at.y) || props.controls.zoom.current < farEdge(props.controls.floor.current))
       throw new Error('Group tap did not zoom');
     const origin = { ...world.position };
     for (let step = 1; step <= (reduced ? 1 : 22); step++) scene.frame(now + step * 50, 0.05);

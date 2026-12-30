@@ -298,42 +298,12 @@ export function placeAt(zone: Venue, at: Point) {
   if (Math.hypot(at.x, at.z - 0.5) < 3.4) return 'Fountain court';
   return at.x > 14 && Math.abs(at.z - 0.5) < 2.5 ? 'Palace gate' : 'Open sand';
 }
-// Paint on the camera-facing apron to keep the sign visible below the roof
-// or table.
-export const signHalfWidth = (s: Stop) => (s.id === 'dj' || s.id === 'dancefloor' ? 1.76 : 2.35);
-/** The two cup games push their names outward, clear of the trophy's ring. */
-export const signX = (s: Stop) => s.x + (s.id === 'pong' ? -0.85 : s.id === 'flip' ? 0.85 : 0);
-export function signZ(s: Stop) {
-  switch (s.id) {
-    case 'camp':
-      return s.z + 2.05;
-    case 'chai':
-    case 'canopy':
-      return s.approach.z + 0.78;
-    case 'firepit':
-      return s.z + 3.18;
-    case 'dj':
-    case 'dancefloor':
-      return 0.52;
-    // In front of the place people stop, so nobody at the station covers its name.
-    case 'pong':
-    case 'flip':
-    case 'darts':
-    case 'bar':
-    case 'loft':
-      return s.approach.z + 0.8;
-    default:
-      return s.z + s.depth / 2 + 0.6;
-  }
-}
-
 export function atStop(zone: Venue, p: Point) {
   // The luminous tiles are part of the dance-floor stop, just like its speaker.
   if (zone === 'frat' && p.x >= 9.76 && p.x <= 14.8 && p.z >= -3.02 && p.z <= -0.14)
     return stops.frat.find((s) => s.id === 'dancefloor');
   return stops[zone].find(
     (s) =>
-      (Math.abs(p.x - s.x) <= s.width / 2 + 0.1 && Math.abs(p.z - s.z) <= s.depth / 2 + 0.2) ||
-      (Math.abs(p.x - signX(s)) <= signHalfWidth(s) && Math.abs(p.z - signZ(s)) <= 0.4),
+      Math.abs(p.x - s.x) <= s.width / 2 + 0.1 && Math.abs(p.z - s.z) <= s.depth / 2 + 0.2,
   );
 }

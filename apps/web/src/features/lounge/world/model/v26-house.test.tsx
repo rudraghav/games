@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { layoutFor } from './destinations';
 import { houseHeight, loftEdge, loftRise, stairsFoot, stairsX, houseFloorRay } from './house';
 import { buildGrid, clearLine, findPath } from './navigation';
-import { stops, signZ, signHalfWidth, atStop } from './venues';
+import { stops, atStop } from './venues';
 
 it('keeps both stair flights open, with the rest of the balcony guarded', () => {
   const venue = layoutFor('frat'),
@@ -37,14 +37,10 @@ it('resolves pointer targets against the loft, stairs and garden', () => {
   expect(houseFloorRay({ x: 0, y: 4, z: 0 }, { x: 0, y: 1, z: 0 })).toBeNull();
 });
 
-it('separates speaker, booth and bonfire signs and makes the illuminated tiles tappable', () => {
+it('makes the illuminated tiles part of the dance floor, apart from the booth', () => {
   const get = (id: string) => stops.frat.find((s) => s.id === id)!;
   const dj = get('dj'),
-    dance = get('dancefloor'),
-    fire = get('firepit');
-  expect(dj.x + signHalfWidth(dj)).toBeLessThan(dance.x - signHalfWidth(dance));
-  expect(signZ(dance)).toBeGreaterThan(0.3);
-  expect(signZ(fire) - fire.z).toBeGreaterThan(2.9);
+    dance = get('dancefloor');
   expect(atStop('frat', { x: 12, z: -2 })).toBe(dance);
   expect(atStop('frat', dj)).toBe(dj);
 });

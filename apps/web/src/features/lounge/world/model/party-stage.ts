@@ -3,12 +3,13 @@ import { gameById } from '@games/api-client/catalog';
 import type { Direction, LoungeWorld } from '../lounge-world';
 import type { ScenePick } from '../SalonScene';
 import type { OverlayPerson } from '../overlay';
-import { defaultZoom, farFloor, fitToInsets, tiltFor, yawFor, type Insets } from './camera';
+import { defaultZoom, FAR_BELOW, farFloor, fitToInsets, tiltFor, yawFor, type Insets } from './camera';
 import { centre, landmarkRadius, nearLandmark } from './destinations';
 import { nearestSpot, type Point } from './layout';
 import { firePoint } from './fireside';
 import { pose } from './motion';
 import { gatherings } from './party-groups';
+import { isTopDown } from './top-down';
 import { WORDS, answerHalves, wordSpots, type LiveRound, type Side } from './party-question';
 import { buildSceneSpec, type TableSign } from './scene-spec';
 
@@ -45,7 +46,8 @@ export function partyFrame(
   mates: readonly Point[] = [],
 ) {
   const yaw = yawFor(size.width, size.height);
-  const floor = farFloor(size, insets, world.zone.bounds, yaw);
+  const above = isTopDown(world.zone.id);
+  const floor = farFloor(size, insets, world.zone.bounds, yaw, tiltFor(0, false, above));
   const { x, z } = world.position;
   const together = world.zone.id !== 'salon' && nearLandmark(world.position);
   const radius = landmarkRadius + 0.35;
@@ -57,17 +59,20 @@ export function partyFrame(
         maxZ: Math.max(z + 1, centre.z + radius),
       }
     : { minX: x - 1, maxX: x + 1, minZ: z - 1, maxZ: z + 1 };
+  // Just inside the door you look into the room, not back at the wall you came through.
+  if (!mates.length && !together && world.zone.portal.x - x < 5) focus.minX = x - 9;
   for (const mate of mates) {
     focus.minX = Math.min(focus.minX, mate.x - 1);
     focus.maxX = Math.max(focus.maxX, mate.x + 1);
     focus.minZ = Math.min(focus.minZ, mate.z - 1);
     focus.maxZ = Math.max(focus.maxZ, mate.z + 1);
   }
-  const maximum = Math.min(76, defaultZoom(size.width) * 1.22);
+  // A phone shows less of the room, so it starts a step further back than a desktop.
+  const maximum = size.width < 700 ? defaultZoom(size.width) : Math.min(76, defaultZoom(size.width) * 1.22);
   const { ppu } = fitToInsets(size, insets, focus, {
     minimum: Math.max(floor, 32),
     maximum,
-    view: { yaw, tilt: tiltFor(maximum) },
+    view: { yaw, tilt: tiltFor(maximum, false, above) },
   });
   return {
     floor,
@@ -185,6 +190,7 @@ export function partyScene(
   speaking?: ReadonlySet<string>,
   signs?: readonly TableSign[],
   talk?: FloorTalk,
+  edge = FAR_BELOW,
 ) {
   const here = world.people(now).filter((p) => p.kind !== 'demo');
   const at = new Map(here.map((p) => [p.id, p]));
@@ -213,6 +219,7 @@ export function partyScene(
     signs,
     claims: world.claims(),
     ppu,
+    edge,
     selectedId: null,
     hoverId: null,
     path: world.path,
@@ -260,6 +267,9 @@ export function partyPick(
     }
     case 'floor':
       world.walkTo(pick.point, instant);
+      break;
+    case 'spot':
+      world.walkTo(pick.at, instant);
       break;
     case 'portal':
     case 'guestbook':

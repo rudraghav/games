@@ -199,17 +199,6 @@
   .house-console:has([data-dance]) {
     justify-content: safe center;
   }
-  @media (max-width: 760px) and (min-height: 501px), (max-width: 529px) {
-    .house-actions[data-dance] {
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-    }
-    .house-actions[data-dance] > .button {
-      grid-column: span 2;
-    }
-    .house-actions[data-dance] > .button:nth-child(-n + 2) {
-      grid-column: span 3;
-    }
-  }
   @media (max-width: 440px) {
     .dance-choices .button {
       padding: var(--space-1);
@@ -218,9 +207,6 @@
     }
     .dance-sound .button {
       width: 100%;
-    }
-    .house-actions[data-dance] .button svg {
-      display: none;
     }
   }
   @media (prefers-reduced-motion: reduce) {

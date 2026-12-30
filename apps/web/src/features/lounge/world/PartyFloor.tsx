@@ -267,6 +267,8 @@ export default function PartyFloor({
   const [dance] = useState(() => new DanceSession(world));
   const dancing = useSyncExternalStore(dance.subscribe, dance.snapshot, dance.snapshot);
   const [danceOpen, openDance] = useState(false);
+  /** On a phone the less used party actions wait behind one button. */
+  const [more, showMore] = useState(false);
   const [tunes] = useState(() => new PartyMusic());
   const deck = useSyncExternalStore(tunes.subscribe, tunes.snapshot, tunes.snapshot);
   const record = deck?.record ? records[deck.record] : undefined;
@@ -1098,7 +1100,7 @@ export default function PartyFloor({
         onClick={() => openMusic(true)}
       >
         <Disc record={deck.record} turning={Boolean(record && sound)} />
-        {record ? record.name : 'No music'}
+        <span>{record ? record.name : 'No music'}</span>
         {record && !sound ? <VolumeX size={16} /> : null}
       </button>
     ) : null;
@@ -1507,6 +1509,12 @@ export default function PartyFloor({
                 </div>
               ) : null}
               <div ref={foot} className="house-foot">
+                {/* On a phone the thing to do where you stand floats over it (CSS hides it elsewhere). */}
+                {near && live && !list && !round ? (
+                  <Button className="house-near" disabled={pending} onClick={activate}>
+                    {place.act}
+                  </Button>
+                ) : null}
                 <div className="house-announcement" role="status">
                   {/* A person's question comes before the tip about sound, which waits behind it. */}
                   {live && (!announcement || notice?.offerSound)
@@ -1634,6 +1642,8 @@ export default function PartyFloor({
                 data-dance={dancing.available || undefined}
                 data-circle={circle ? true : undefined}
                 data-ask={mayAsk || undefined}
+                data-more={more || undefined}
+                data-near={(near && !round && !list) || undefined}
               >
                 {isVenue(zone) && (
                   <Button disabled={!live} onClick={() => setActivity('guide')}>
@@ -1642,6 +1652,7 @@ export default function PartyFloor({
                 )}
                 <Button
                   variant="secondary"
+                  className="house-extra house-landmark"
                   disabled={!live || (near && pending)}
                   onClick={activate}
                 >
@@ -1650,6 +1661,7 @@ export default function PartyFloor({
                 {host ? (
                   <Button
                     variant="secondary"
+                    className="house-extra"
                     disabled={!live || pending}
                     onClick={() => send('gather')}
                   >
@@ -1659,6 +1671,7 @@ export default function PartyFloor({
                 ) : (
                   <Button
                     variant="secondary"
+                    className="house-extra"
                     disabled={!hostGuest || !live}
                     onClick={() => walk(ownerId)}
                   >
@@ -1727,6 +1740,7 @@ export default function PartyFloor({
                 {mayAsk && (
                   <Button
                     variant="secondary"
+                    className="house-extra"
                     disabled={!live || Boolean(round)}
                     onClick={() => void runQuestion({ action: 'start' })}
                   >
@@ -1747,6 +1761,7 @@ export default function PartyFloor({
                 ) : (
                   <Button
                     variant="secondary"
+                    className="house-extra"
                     disabled={!live}
                     aria-pressed={!!held}
                     onClick={() => {
@@ -1759,6 +1774,14 @@ export default function PartyFloor({
                     {held ? 'Put down ' + held : 'Hold chai'}
                   </Button>
                 )}
+                <Button
+                  variant="secondary"
+                  className="house-more"
+                  aria-expanded={more}
+                  onClick={() => showMore(!more)}
+                >
+                  {more ? 'Less' : 'More'}
+                </Button>
               </div>
               <div className="house-table">
                 <div>

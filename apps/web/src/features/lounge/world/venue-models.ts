@@ -45,9 +45,6 @@ import { addArchitecture, paintArchitecture, routeLamps } from './venue-architec
 import {
   campTents,
   fireSeats,
-  signHalfWidth,
-  signX,
-  signZ,
   stops,
   type Stop,
   type Venue,
@@ -569,19 +566,6 @@ function grounds(id: Venue, tables: TableSpot[]) {
       c.fill();
     } else c.fillRect(-s.width / 2 + 0.16, -s.depth / 2 + 0.12, s.width, s.depth);
     c.shadowBlur = 0;
-    c.translate(signX(s) - s.x, signZ(s) - s.z);
-    // A brass name plate let into the floor, no wider than its words.
-    const half = Math.min(signHalfWidth(s), s.name.length * 0.132 + 0.34);
-    c.fillStyle = '#21142be0';
-    c.fillRect(-half, -0.29, 2 * half, 0.58);
-    c.strokeStyle = '#d9a25c';
-    c.lineWidth = 0.035;
-    c.strokeRect(-half + 0.06, -0.23, 2 * half - 0.12, 0.46);
-    c.fillStyle = '#ffdf9f';
-    c.textAlign = 'center';
-    c.font = 'bold 14px Georgia';
-    c.scale(0.025, 0.025);
-    c.fillText(s.name.toUpperCase(), 0, 5, 80 * half - 17);
     c.restore();
   }
   const texture = new CanvasTexture(canvas);

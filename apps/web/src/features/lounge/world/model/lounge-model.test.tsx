@@ -16,7 +16,9 @@ import {
   zoomAround,
   FAR_TILT,
   PORTRAIT_YAW,
+  farEdge,
   farFloor,
+  levelBlend,
   fromScreen,
   keepInSafeArea,
   screenToWorld,
@@ -57,7 +59,8 @@ import {
 } from './motion';
 import { BODY_RADIUS, buildGrid, findPath, isFree, resolveMove } from './navigation';
 import { PresenceThrottle, RemoteTrack, admitPosition, parseState, withinEarshot } from './presence';
-import { buildSceneSpec, cluster, depthOrder, groupLabel, resultLine, tableLabel, type ListedRoom } from './scene-spec';
+import { seeded } from './random';
+import { buildSceneSpec, cluster, crowds, depthOrder, groupLabel, resultLine, tableLabel, type ListedRoom } from './scene-spec';
 import { callsForPlayers, clothFor, poolOpacity, tableLook } from './table-look';
 import { quickSeat } from './quick-seat';
 import { arrivalsBetween } from './arrivals';
@@ -378,6 +381,28 @@ describe('labels and the scene descriptor', () => {
     expect(found[0].members.sort()).toEqual(['p0', 'p1', 'p2', 'p3']);
   });
 
+  it('never lets a count hide someone: it takes in who it covers, and steps off you', () => {
+    const random = seeded(7);
+    for (const ppu of [13.5, 24, 34]) {
+      const touches = (a: { x: number; z: number }, b: { x: number; z: number }, pixels: number) =>
+        Math.abs(a.x - b.x) * ppu < pixels && Math.abs(a.z - b.z) * ppu < pixels;
+      for (let round = 0; round < 60; round += 1) {
+        const people = Array.from({ length: 40 }, (_, i) => ({ id: `p${i}`, x: random() * 34 - 17, z: random() * 22 - 11 }));
+        const you = { x: random() * 34 - 17, z: random() * 22 - 11 };
+        const found = crowds(people, [you], ppu);
+        const counted = found.flatMap((entry) => entry.members);
+        expect(new Set(counted).size).toBe(counted.length);
+        for (const [i, entry] of found.entries()) {
+          expect(entry.count).toBe(entry.members.length);
+          expect(touches(entry, you, 24 + 14)).toBe(false);
+          for (const other of found.slice(i + 1)) expect(touches(entry, other, 48)).toBe(false);
+          for (const person of people)
+            if (!counted.includes(person.id)) expect(touches(entry, person, 24 + 14)).toBe(false);
+        }
+      }
+    }
+  });
+
   it('draws people back to front, labels busy tables once, and shows names by level', () => {
     expect(depthOrder([{ id: 'b', z: 1 }, { id: 'a', z: 1 }, { id: 'c', z: -2 }]).map((p) => p.id)).toEqual(['c', 'a', 'b']);
     expect(groupLabel(['Kofi', 'Nia', 'Ada', 'Ben', 'Cy'])).toBe('Kofi, Nia and 3 more');
@@ -397,7 +422,7 @@ describe('labels and the scene descriptor', () => {
       { id: 'far-away', name: 'Faraway', x: -16, z: 10, self: false },
     ].map((person) => ({ ...person, avatar: 0, frame: null, seated: !person.self && person.id !== 'far-away', lean: 0, bob: 0, speaking: false, held: null }));
     const taken = new Map(['Kofi', 'Nia', 'Ada'].map((id, index) => [seats[index].id, { id, anchor: seats[index].id, since: index }]));
-    const input = { zone: salon, selfId: 'me', people, rooms: [uno], claims: taken, selectedId: null, hoverId: null, path: [] };
+    const input = { zone: salon, selfId: 'me', people, rooms: [uno], claims: taken, edge: FAR_BELOW, selectedId: null, hoverId: null, path: [] };
     const room = buildSceneSpec({ ...input, ppu: 50 });
     expect(room.level).toBe('room');
     expect(room.people.map((person) => person.id)).toEqual(depthOrder(people).map((person) => person.id));
@@ -412,7 +437,11 @@ describe('labels and the scene descriptor', () => {
     const close = buildSceneSpec({ ...input, ppu: 95 });
     expect(close.tags.filter((tag) => tag.kind === 'person')).toHaveLength(people.length);
     const far = buildSceneSpec({ ...input, ppu: 12 });
-    expect(far.tags.filter((tag) => tag.kind === 'person')).toHaveLength(0);
+    // The whole-room view names nobody but you.
+    expect(far.tags.filter((tag) => tag.kind === 'person').map((tag) => tag.id)).toEqual(['me']);
+    // On a big screen the whole room fits at a closer zoom, and that is still the whole-room view.
+    expect(buildSceneSpec({ ...input, ppu: 34 }).level).toBe('room');
+    expect(buildSceneSpec({ ...input, ppu: 34, edge: 37 }).level).toBe('far');
     expect(far.tables.find((table) => table.spot.id === 't3')?.label).toBe('2 of 6');
   });
 });
@@ -599,6 +628,17 @@ describe('layout faults: views, labels and the far level', () => {
         expect(at.y + 390 - radius).toBeGreaterThanOrEqual(insets.top - 1e-6);
         expect(at.y + 390 + radius).toBeLessThanOrEqual(780 - insets.bottom + 1e-6);
       }
+  });
+
+  it('starts the overview just above the zoom at which this room fits this screen', () => {
+    for (const viewport of [{ width: 390, height: 784 }, { width: 1440, height: 840 }, { width: 2560, height: 1300 }]) {
+      const yaw = yawFor(viewport.width, viewport.height);
+      const floor = farFloor(viewport, { top: 68, right: 16, bottom: 84, left: 16 }, salon.bounds, yaw);
+      const edge = farEdge(floor);
+      expect(levelOf(floor, edge)).toBe('far');
+      expect(levelOf(defaultZoom(viewport.width), edge)).toBe('room');
+      expect(levelBlend(floor, edge).room).toBe(0);
+    }
   });
 
   it('zooms out only as far as the whole zone fits, filling a portrait phone’s height', () => {

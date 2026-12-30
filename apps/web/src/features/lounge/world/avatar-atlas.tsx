@@ -11,13 +11,15 @@ export const ATLAS_CELLS = ATLAS_COLUMNS * ATLAS_COLUMNS;
 export const DIAMETER = 152;
 export const CENTRE_Y = 140;
 
-// The avatar colours from theme.css (`.avatar[data-avatar]`): ground, then ink.
-export const palette: Record<number, [string, string]> = {
-  0: ['#e3e9dd', '#4d6550'],
-  1: ['#f3ded4', '#a93835'],
-  2: ['#eee5d2', '#a78442'],
-  3: ['#e9deea', '#69506d'],
+// On the map a guest without a photo is a solid colour with light letters, so people stand out
+// from pale stone and from each other. Two shades of each avatar colour, picked by name.
+const solid: Record<number, [string, string]> = {
+  0: ['#4d6550', '#2b7672'],
+  1: ['#a93835', '#c75b3c'],
+  2: ['#94712f', '#b06d17'],
+  3: ['#69506d', '#40608f'],
 };
+const shadeOf = (name: string) => [...name].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % 2;
 
 export interface AtlasPerson {
   name: string;
@@ -116,7 +118,7 @@ export function paintCircle(
   // The edge and letters were drawn for a 76 px circle; everything grows from that.
   const k = diameter / 76;
   const radius = diameter / 2;
-  const [ground, ink] = palette[person.avatar % 4] ?? palette[0];
+  const ground = (solid[person.avatar % 4] ?? solid[0])[shadeOf(person.name)];
   // The ivory edge keeps a circle readable on red carpet and dark teak alike.
   context.beginPath();
   context.arc(cx, cy, radius + 4 * k, 0, Math.PI * 2);
@@ -143,7 +145,7 @@ export function paintCircle(
   } else if (person.picture !== null && art.portraits) {
     context.drawImage(art.portraits, person.picture * 128, 0, 128, 128, cx - radius - 2 * k, cy - radius, diameter + 4 * k, diameter + 4 * k);
   } else {
-    context.fillStyle = ink;
+    context.fillStyle = '#fffcf7';
     context.font = `600 ${30 * k}px ${art.font}`;
     context.textAlign = 'center';
     context.textBaseline = 'middle';

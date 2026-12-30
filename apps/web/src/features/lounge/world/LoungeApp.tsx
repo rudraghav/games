@@ -13,10 +13,12 @@ import {
   DoorOpen,
   Hand,
   LayoutList,
+  LocateFixed,
   Map as MapIcon,
   Maximize,
   Minus,
   Plus,
+  Scan,
   Send,
   Settings,
   Shuffle,
@@ -38,6 +40,7 @@ import { RoomDialog } from '@/shared/RoomDialog';
 import { useMediaQuery } from '@/shared/use-media-query';
 import { GameLibrary } from '../GameLibrary';
 import {
+  CHIP_ROW,
   EDGE_GAP,
   GROUP_GAP,
   clampZoom,
@@ -45,6 +48,7 @@ import {
   fitToInsets,
   levelOf,
   levelWords,
+  farEdge,
   farFloor,
   tiltFor,
   ZOOM_MIN,
@@ -336,7 +340,9 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
   const yaw = useRef(yawFor(window.innerWidth, window.innerHeight));
   const [turned, setTurned] = useState(() => yawFor(window.innerWidth, window.innerHeight) !== 0);
   const floor = useRef(ZOOM_MIN);
-  const controls = useMemo(() => ({ zoom, pan, insets, yaw, floor }), []);
+  // The same, for the whole-room view: it never changes size as buttons come and go.
+  const overview = useRef<Insets>({ top: EDGE_GAP, right: EDGE_GAP, bottom: EDGE_GAP, left: EDGE_GAP });
+  const controls = useMemo(() => ({ zoom, pan, insets, overview, yaw, floor }), []);
   const zoomRef = useRef<HTMLDivElement>(null);
   const scene = useRef<SceneHandle | null>(null);
   const mapRef = useRef<HTMLDivElement>(null);
@@ -629,13 +635,23 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
       let right = EDGE_GAP;
       // The zoom controls are a row along the top on portrait phones, a column on the right
       // elsewhere; the minimap (when open) takes the top-left corner.
-      if (controlsBox && controlsBox.width > controlsBox.height) top = Math.max(top, controlsBox.bottom - map.top + GROUP_GAP);
+      const above = controlsBox && controlsBox.width >= controlsBox.height;
+      if (above) top = Math.max(top, controlsBox.bottom - map.top + GROUP_GAP);
       else if (controlsBox) right = Math.max(right, map.right - controlsBox.left + GROUP_GAP);
       if (minimap && minimap.height > 50 && minimap.width < map.width * 0.6) top = Math.max(top, minimap.bottom - map.top + GROUP_GAP);
       insets.current = { top, right, bottom, left: EDGE_GAP };
-      // Zoomed out the minimap is hidden, so the whole zone may use the top too.
-      const farTop = controlsBox && controlsBox.width > controlsBox.height ? controlsBox.bottom - map.top + GROUP_GAP : EDGE_GAP;
-      floor.current = farFloor({ width: map.width, height: map.height }, { top: farTop, right, bottom, left: EDGE_GAP }, world.zone.bounds, nextYaw);
+      // Zoomed out the minimap is hidden, so the whole zone may use the top too. Below, the chat box
+      // and one row of buttons always have their room, whether the buttons are there or not.
+      const chat = dockRef.current?.querySelector('.lounge-chat')?.getBoundingClientRect();
+      overview.current = {
+        top: above ? controlsBox.bottom - map.top + GROUP_GAP : EDGE_GAP,
+        right,
+        bottom: chat ? map.bottom - chat.top + CHIP_ROW + GROUP_GAP : bottom,
+        left: EDGE_GAP,
+      };
+      const whole = zoom.current <= floor.current;
+      floor.current = farFloor({ width: map.width, height: map.height }, overview.current, world.zone.bounds, nextYaw);
+      if (whole) zoom.current = floor.current;
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -677,11 +693,11 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
     zoom.current = framing.ppu;
     world.resetLook();
     scene.current?.frameCamera();
-    setLevel(levelOf(framing.ppu));
+    setLevel(levelOf(framing.ppu, farEdge(floor.current)));
   }, [world]);
 
   const announceZoom = useCallback(() => {
-    const next = levelOf(zoom.current);
+    const next = levelOf(zoom.current, farEdge(floor.current));
     setLevel((previous) => {
       if (previous !== next) setToast(!salon && next === 'far' ? 'Zoomed out: whole space' : levelWords[next]);
       return next;
@@ -779,6 +795,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
       rooms: world.rooms,
       claims,
       ppu: zoom.current,
+      edge: farEdge(floor.current),
       selectedId: selectionRef.current.id,
       hoverId: selectionRef.current.hover,
       guestbookLit: guestbookLitRef.current,
@@ -835,6 +852,11 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
       }
       if (pick.kind === 'guestbook') {
         setSelection({ kind: 'guestbook' });
+        return;
+      }
+      if (pick.kind === 'spot') {
+        setSelection(null);
+        world.walkTo(pick.at, reducedMotion);
         return;
       }
       // Conversation circles belong to private parties.
@@ -1216,6 +1238,12 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
     chips.unshift({ label: guideTitle(zone), action: 'venue', primary: !byLandmark && !atVenue });
     if (atVenue) chips.unshift({ label: atVenue.name, action: 'station', primary: true });
   }
+  // Three choices are enough at once. A walk to the landmark, a wave and a quick seat are all
+  // one tap away elsewhere, so they give way first.
+  for (const action of ['landmark', 'wave', 'quick-seat'] as const) {
+    const at = chips.length > 3 ? chips.findIndex((chip) => chip.action === action && !chip.primary) : -1;
+    if (at >= 0) chips.splice(at, 1);
+  }
   // A toast near you: clinking back comes first while it lasts.
   const clinkPerson = clink && !selection ? panelPerson(clink.id) : null;
   if (clinkPerson) {
@@ -1432,12 +1460,28 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
             </div>
           ) : null}
           <div ref={zoomRef} className="lounge-zoom" role="group" aria-label="Zoom">
-            <button type="button" className="icon-button" aria-label="Zoom in" onClick={() => changeZoom(1.25)}>
+            {/* A phone has two fingers for zooming. It gets one button: the whole room, and back. */}
+            <button
+              type="button"
+              className="icon-button map-whole"
+              aria-label={level === 'far' ? 'Back to you' : 'See the whole room'}
+              onClick={() => {
+                if (level === 'far') fit();
+                else {
+                  pan.current = { x: 0, z: 0 };
+                  zoom.current = floor.current;
+                }
+                announceZoom();
+              }}
+            >
+              {level === 'far' ? <LocateFixed size={18} aria-hidden="true" /> : <Scan size={18} aria-hidden="true" />}
+            </button>
+            <button type="button" className="icon-button map-step" aria-label="Zoom in" onClick={() => changeZoom(1.25)}>
               <Plus size={18} aria-hidden="true" />
             </button>
             <button
               type="button"
-              className="icon-button"
+              className="icon-button map-step"
               aria-label="Fit: back to the default view"
               onClick={() => {
                 fit();
@@ -1446,7 +1490,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
             >
               <Maximize size={17} aria-hidden="true" />
             </button>
-            <button type="button" className="icon-button" aria-label="Zoom out" onClick={() => changeZoom(0.8)}>
+            <button type="button" className="icon-button map-step" aria-label="Zoom out" onClick={() => changeZoom(0.8)}>
               <Minus size={18} aria-hidden="true" />
             </button>
           </div>

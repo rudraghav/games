@@ -67,17 +67,18 @@ export interface Mood {
 }
 
 /**
- * The salon through a day, by the viewer's local hour: as painted in the afternoon, amber in
- * the evening, deeper at night with brighter lamps. Between these hours the values blend.
+ * The salon through a day, by the viewer's local hour: brightest in the afternoon, amber in the
+ * evening, a little deeper at night with brighter lamps. Most parties are at night, so the night
+ * stays light enough to find people and tables. Between these hours the values blend.
  */
 export const MOOD_HOURS: { hour: number; mood: Mood }[] = [
-  { hour: 0, mood: { ambient: 0.6, sun: 0.24, ambientColour: [0.92, 0.88, 0.98], lamps: 0.78, shade: 1.35 } },
-  { hour: 6, mood: { ambient: 0.66, sun: 0.32, ambientColour: [1, 0.93, 0.88], lamps: 0.6, shade: 1.15 } },
-  { hour: 10, mood: { ambient: 0.72, sun: 0.42, ambientColour: [1, 0.945, 0.863], lamps: 0.5, shade: 1 } },
-  { hour: 16, mood: { ambient: 0.72, sun: 0.42, ambientColour: [1, 0.945, 0.863], lamps: 0.55, shade: 1 } },
-  { hour: 19, mood: { ambient: 0.66, sun: 0.36, ambientColour: [1, 0.86, 0.7], lamps: 0.68, shade: 1.2 } },
-  { hour: 22, mood: { ambient: 0.6, sun: 0.26, ambientColour: [0.94, 0.88, 0.96], lamps: 0.78, shade: 1.35 } },
-  { hour: 24, mood: { ambient: 0.6, sun: 0.24, ambientColour: [0.92, 0.88, 0.98], lamps: 0.78, shade: 1.35 } },
+  { hour: 0, mood: { ambient: 0.74, sun: 0.32, ambientColour: [0.96, 0.9, 0.95], lamps: 0.78, shade: 1 } },
+  { hour: 6, mood: { ambient: 0.76, sun: 0.36, ambientColour: [1, 0.93, 0.88], lamps: 0.6, shade: 0.95 } },
+  { hour: 10, mood: { ambient: 0.8, sun: 0.42, ambientColour: [1, 0.945, 0.863], lamps: 0.5, shade: 0.85 } },
+  { hour: 16, mood: { ambient: 0.8, sun: 0.42, ambientColour: [1, 0.945, 0.863], lamps: 0.55, shade: 0.85 } },
+  { hour: 19, mood: { ambient: 0.77, sun: 0.38, ambientColour: [1, 0.88, 0.76], lamps: 0.68, shade: 0.95 } },
+  { hour: 22, mood: { ambient: 0.74, sun: 0.33, ambientColour: [0.97, 0.9, 0.94], lamps: 0.78, shade: 1 } },
+  { hour: 24, mood: { ambient: 0.74, sun: 0.32, ambientColour: [0.96, 0.9, 0.95], lamps: 0.78, shade: 1 } },
 ];
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;

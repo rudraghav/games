@@ -151,9 +151,9 @@ Code: `apps/web/src/features/lounge/world/` (see its README section). Route `app
 
 | | |
 | --- | --- |
-| Camera | perspective, 32° field of view, tilted 55° in the room and easing to 70° at the far level; on portrait phones the view turns a quarter (east up), so the salon's long side runs up the screen, and the minimap turns with it. Zooming out stops where the whole salon fits the safe area (at most 26 pixels per unit, at least 8); zooming in stops at 110. At every level the camera keeps your circle inside the safe area |
+| Camera | perspective, 32° field of view, tilted 55° in the room and easing to 70° at the far level; on portrait phones the view turns a quarter (east up), so the salon's long side runs up the screen, and the minimap turns with it. Zooming out stops where the whole room and its back wall just fit the safe area, so the overview fills the screen (at most 46 pixels per unit, at least 8; about 32 on a 1440 px desktop, 14 on a 390 px phone); zooming in stops at 110. At every level the camera keeps your circle inside the safe area |
 | Default zoom | 60 on screens from 900px; width / 8 (42–54) on phones: a medallion is 49px on a 390px phone, 60px on a desktop |
-| Zoom levels | far below 28 (dots, crowd counts from 4 people within 34px, "3 of 6" table blocks, no minimap), room 28–80, close from 80 (larger medallions, every name, Seated badges, host and game) |
+| Zoom levels | far is the overview: 28, or 3 above the room's own overview zoom when that is higher (`farEdge`). It shows faces, place names, crowd counts from 4 people within 34px (a count takes in anyone it would cover, and moves off you: `crowds`), "3 of 6" table blocks and no minimap. Room runs from there to 80, close from 80 (larger medallions, every name, Seated badges, host and game) |
 | People | medallions 1 unit across, leaning back 33° on a 0.08-unit base, contact shadow |
 | Walking | 3.2 units a second; acceleration 11, deceleration 16; turn damping 10; lean up to 6°, a 0.06-unit bob; personal space 1.1 units |
 | Seats (magnet) | capture within 1.2 units below 1.1 units a second; pull closes the gap at rate 7; release after 150 ms of input over 0.35 pushing away; release radius 1.7, and the anchor just left can't recapture until you are past it |

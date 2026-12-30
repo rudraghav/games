@@ -165,6 +165,10 @@
     gap: var(--space-2);
     grid-template-columns: minmax(0, 1fr);
   }
+  .house-near,
+  .house-more {
+    display: none;
+  }
   .house-actions .button:first-child {
     background: var(--color-sage-light);
     color: var(--color-pine);
@@ -348,15 +352,37 @@
       text-overflow: ellipsis;
       overflow: hidden;
     }
+    /* One row: talk, wave, dance, and the rest behind More. */
     .house-actions {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      display: flex;
+      flex-wrap: wrap;
     }
     .house-actions .button {
+      flex: 1 1 auto;
       font-size: 13px;
       white-space: normal;
       line-height: 1.1;
-      padding: var(--space-1);
+      padding: var(--space-1) var(--space-2);
       min-height: 44px;
+    }
+    .house-actions[data-more] .button {
+      flex-basis: 30%;
+    }
+    .house-actions .button svg {
+      display: none;
+    }
+    /* Beside the landmark its button is already over the floor. */
+    .house-actions:not([data-more]) .house-extra,
+    .house-actions[data-near] .house-landmark {
+      display: none;
+    }
+    .house-more {
+      display: inline-flex;
+    }
+    .house-near {
+      display: inline-flex;
+      pointer-events: auto;
+      box-shadow: var(--shadow-card);
     }
     .house-announcement > div {
       font-size: 13px;
@@ -370,8 +396,7 @@
     .house-switches {
       gap: var(--space-2);
     }
-    .house-heading p svg,
-    .house-actions .button svg {
+    .house-heading p svg {
       display: none;
     }
     .house-announcement > div {

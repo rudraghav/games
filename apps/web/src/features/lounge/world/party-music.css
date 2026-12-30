@@ -144,9 +144,14 @@
   .party-crate button:disabled {
     cursor: default;
   }
+  /* On a phone the record keeps its place as a disc. Its name is in the panel. */
   @media (max-width: 760px) {
-    .party-corner {
-      flex-direction: column;
+    .party-corner .party-playing {
+      width: 44px;
+      padding: 0 7px;
+    }
+    .party-corner .party-playing > :not(.party-disc) {
+      display: none;
     }
   }
   @media (prefers-reduced-motion: no-preference) {

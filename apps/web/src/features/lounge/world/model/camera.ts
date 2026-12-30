@@ -15,11 +15,19 @@ export const ZOOM_MAX = 110;
 /** Below this the view is "far" (the zone as a map); above `CLOSE_AT`, "close". */
 export const FAR_BELOW = 28;
 export const CLOSE_AT = 80;
+/** The closest a whole-room view may be, so that it still differs from standing in the room. */
+export const FAR_MOST = 46;
+
+/**
+ * Where "far" begins on this screen. On a large one the whole room fits at a closer zoom, and
+ * that view is still the map.
+ */
+export const farEdge = (floor: number) => Math.max(FAR_BELOW, floor + 3);
 
 export type ZoomLevel = 'far' | 'room' | 'close';
 
-export function levelOf(ppu: number): ZoomLevel {
-  return ppu < FAR_BELOW ? 'far' : ppu >= CLOSE_AT ? 'close' : 'room';
+export function levelOf(ppu: number, edge = FAR_BELOW): ZoomLevel {
+  return ppu < edge ? 'far' : ppu >= CLOSE_AT ? 'close' : 'room';
 }
 
 /** How each level is announced to screen readers and shown in the toast. */
@@ -33,9 +41,9 @@ export const levelWords: Record<ZoomLevel, string> = {
  * A 0..1 blend for each level's details, so moving between levels fades rather than pops
  * (instant under reduced motion, where the caller uses `levelOf` alone).
  */
-export function levelBlend(ppu: number) {
+export function levelBlend(ppu: number, edge = FAR_BELOW) {
   const fade = (edge: number, width: number) => Math.max(0, Math.min(1, (ppu - edge) / width + 0.5));
-  return { room: fade(FAR_BELOW, 6), close: fade(CLOSE_AT, 10) };
+  return { room: fade(edge, 6), close: fade(CLOSE_AT, 10) };
 }
 
 export function clampZoom(ppu: number) {
@@ -57,6 +65,8 @@ export interface Insets {
 /** Screen-edge UI keeps at least this far from the edges, and groups this far apart. */
 export const EDGE_GAP = 16;
 export const GROUP_GAP = 8;
+/** A row of buttons over the chat box, with the gap under it. */
+export const CHIP_ROW = 44 + GROUP_GAP;
 
 /**
  * The default zoom for a viewport: a medallion at least 48px across on a 390px phone and
@@ -98,8 +108,9 @@ export function yawFor(width: number, height: number) {
  * The camera tilts a little further down as you zoom out, so the far level reads as a map
  * (and the whole salon fills more of a tall phone): 55° in the room, 70° at the far level.
  */
-export function tiltFor(ppu: number, reducedMotion = false) {
-  const far = reducedMotion ? (levelOf(ppu) === 'far' ? 1 : 0) : 1 - levelBlend(ppu).room;
+export function tiltFor(ppu: number, reducedMotion = false, straightDown = false, edge = FAR_BELOW) {
+  if (straightDown) return Math.PI / 2;
+  const far = reducedMotion ? (levelOf(ppu, edge) === 'far' ? 1 : 0) : 1 - levelBlend(ppu, edge).room;
   return CAMERA_TILT + far * (FAR_TILT - CAMERA_TILT);
 }
 
@@ -190,12 +201,28 @@ export const FAR_TILT = (70 * Math.PI) / 180;
 
 /**
  * How far out zooming goes: where the whole zone just fits the safe area (so on a portrait
- * phone, turned a quarter, it fills most of the height), never below `ZOOM_MIN` and always
- * inside the far level.
+ * phone, turned a quarter, it fills most of the height), never below `ZOOM_MIN` and never
+ * closer than `FAR_MOST`.
  */
-export function farFloor(viewport: { width: number; height: number }, insets: Insets, zone: Rect, yaw: number) {
-  const fit = fitToInsets(viewport, insets, zone, { minimum: ZOOM_MIN, maximum: ZOOM_MAX, margin: 0.96, view: { tilt: FAR_TILT, yaw } });
-  return Math.max(ZOOM_MIN, Math.min(FAR_BELOW - 2, fit.ppu));
+export function farFloor(viewport: { width: number; height: number }, insets: Insets, zone: Rect, yaw: number, tilt = FAR_TILT) {
+  const whole = wholeRoom(zone, yaw, tilt);
+  const { ppu } = fitToInsets(viewport, insets, whole, { minimum: ZOOM_MIN, maximum: ZOOM_MAX, margin: 0.97, view: { tilt, yaw } });
+  // The near edge of the floor is closer to the camera, so it looks wider than the middle.
+  const near = (screenExtent(whole, yaw).down / 2) * Math.cos(tilt);
+  return Math.max(ZOOM_MIN, Math.min(FAR_MOST, ppu * (1 - near / distanceFor(ppu, viewport.height))));
+}
+
+/** The painted walls stand about this tall. */
+const WALL_TALL = 4.4;
+/** The floor, and the wall that shows above its far edge: what the overview has to fit. */
+export function wholeRoom(bounds: Rect, yaw: number, tilt: number): Rect {
+  const wall = (WALL_TALL * Math.cos(tilt)) / Math.sin(tilt);
+  return {
+    minX: bounds.minX + Math.min(0, -Math.sin(yaw)) * wall,
+    maxX: bounds.maxX + Math.max(0, -Math.sin(yaw)) * wall,
+    minZ: bounds.minZ - Math.max(0, Math.cos(yaw)) * wall,
+    maxZ: bounds.maxZ,
+  };
 }
 
 /**

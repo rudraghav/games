@@ -1,5 +1,6 @@
 import { anchorAt, type Zone } from './layout';
 import { screenAxes } from './camera';
+import { isTopDown } from './top-down';
 
 /** The picture and the painted cushion lip use different origins. The walking
  * anchor never moves when a seated guest is aligned with the furniture. */
@@ -43,10 +44,15 @@ const standing: SeatPose = { sitting: 'standing', surface: 0, bottom: STAND, sta
 
 /** The pose for someone at `point`, seated (on an anchor) or not, for a view turned by `yaw`. */
 export function seatPose(zone: Zone, point: { x: number; z: number; seated: boolean }, yaw: number): SeatPose {
-  if (!point.seated) return standing;
+  if (!point.seated) return isTopDown(zone.id) ? { ...standing, stand: false } : standing;
   const anchor = anchorAt(zone, point, 0.3);
-  if (!anchor || anchor.kind === 'stand') return standing;
+  if (!anchor || anchor.kind === 'stand') return isTopDown(zone.id) ? { ...standing, stand: false } : standing;
   if (anchor.kind === 'hearth') return { ...standing, sitting: 'diwan', surface: 0.25, bottom: 0.02, stand: false };
+  // Seen from above there is no seat height, only a place to be.
+  if (isTopDown(zone.id)) {
+    const shift = { x: 0, z: anchor.kind === 'diwan' ? -0.79 * Math.sin(anchor.facing) : 0 };
+    return { ...standing, sitting: anchor.kind === 'diwan' ? 'diwan' : 'cushion', surface: 0.04, stand: false, shift };
+  }
   if (anchor.kind === 'diwan') {
     // Bench anchors are 0.45 outside the seat so walkers can reach them. Move
     // the hips just inside the cushion, leaving movement and audio untouched.
@@ -112,10 +118,11 @@ export function discPlacement(
   tilt: number,
   yaw: number,
 ) {
-  const lean = tilt * 0.75;
+  // Looking straight down, a picture lies flat and faces you.
+  const lean = tilt > 1.5 ? Math.PI / 2 : tilt * 0.75;
   const up = { x: -Math.sin(yaw) * Math.sin(lean), y: Math.cos(lean), z: -Math.cos(yaw) * Math.sin(lean) };
   // The salon's painted cushion front covers a little more of the picture than a plain seat does.
-  const lower = pose.stand ? STAND : pose.lip === null ? -0.03 : -0.12;
+  const lower = pose.stand || lean === Math.PI / 2 ? STAND : pose.lip === null ? -0.03 : -0.12;
   // Centre the leaning picture over the feet, so a wall just behind someone never cuts it.
   const back = radius * Math.sin(lean);
   return {
