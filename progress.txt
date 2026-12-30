@@ -1,3 +1,36 @@
+## 30 December 2026 · House party 17 is prepared, not live (branch claude/last-train)
+
+Start from 600bbdd. The owner answered "Prepare the release": check everything that waits, rehearse the database updates, fix what turns up, write how to go live and how to go back, and ask again before anything goes live.
+
+Found by a separate review of the server and fixed in 0808505. New tests cover 1 and 2; 3 was rehearsed as described below:
+1. Private photos. They are hidden while a room is listed in a public lounge. Ending the listing showed them to the strangers still seated, also in a party made from that room and at its tables. A room now remembers that it was listed (rooms.was_listed, update c3e7a51d9b46). Every room from before the update counts as listed once; new rooms start private.
+2. Alerts, which are off on the live site. An alert address that cannot be called made the invitation answer 500, a stalled service could hold the inviter for longer than the web server waits, and the HTTP client could write addresses to the log. All three are closed.
+3. Going back. The live code cannot read rooms in the three new spaces or leave a circle made by the new code. scripts/release/undo_house_party.sql repairs both.
+
+Rehearsed on a throwaway PostgreSQL 17:
+- The live code built its schema and filled it (132 rooms, 516 people, 122 matches). Eight updates took half a second, no old column changed, the schema matches the code, and the three new tables are closed to browsers. The live code then passed the same 264 tests on the new schema. All eight can be undone and applied again.
+- Going back with parties in all ten spaces: 15 of 60 reads and 50 of 50 departures failed in the live code before the script, none after it.
+- Read from the live database, totals only: version b6f841cd209e, 27 open rooms, one with two or more people, no open party.
+
+Checks on 0808505, which holds all the code (the commit after it changes documents only):
+- backend: ruff, mypy (147 files), 9,648 tests. Database groups: migrations, party access rules, multiplayer 582, load. Frontend: types, lint, 2,550 tests in 218 files, production build, size limits. Contracts and tooling. Reports are in the shared workflow folder.
+- Browser, Chromium on this Mac: 434 tests at desktop and at phone size. 422 of them passed at one or both sizes, 789 passes in all. They ran on five local servers with a production build whose only difference was the opened /design review page. Three long tests ran beside those and passed. Complete matches, game by game: 37 games to the end at their smallest and largest table, and 34 games with one person against bots. The Salon with 50 people on this Mac: 60 frames a second, no gap over 50 ms.
+- One browser test fails: card-inventory, on the cut card name under Follow-ups. It is off by default and its styles are the same on the live site.
+- First results that were wrong and why: Tarot archive tests wrote to an empty database of mine, and /design pages do not exist in a production build. Both were the test setup; the tests pass with it corrected.
+- Not checked: a physical phone, Safari, Firefox or Edge, real people, real voice, camera or alerts between people. The hosted, realtime and tarot-art-hosted specs need the live site. Tests that call paid AI (Tarot readings) and the capture-only design specs were not run.
+
+Things the go-live steps depend on, all in docs/DEPLOYMENT.md "Prepared release: house party 17":
+- The voice files are not in Git. Only the staged copy may be deployed.
+- The last commit is under the owner's release address; Vercel refuses others.
+- Camera, playing Last Local together and alerts stay off until their settings are given.
+
+Follow-ups, none of which block the release:
+- The name "Mediterranean Avenue" on a brown Deal card is cut a little in the small phone hand (card-inventory.spec, found when its gallery was built for this check). The card styles are the same as on the live site.
+- A photo a moderator removed can be added again by its owner.
+- Someone else signing in on a shared browser stops the previous person's alerts only when the alert switch is next shown.
+
+Cleanup: test servers, the throwaway database, test builds, component gallery build, browser output and per-game match reports are deleted. Kept: .vercel/golive.py (ignored by Git and by the upload) until the release is done or refused.
+
 ## 30 December 2026 · Three rooms seen from above, in the app (branch claude/last-train)
 
 Start from fa96753. The owner answered "Yes, build them" to: add the beach house to the app and build two more lounges in this look. Outcome: Beach house, Night fair and Snow lodge can be opened from Spaces, visited in public, and picked for a private party.

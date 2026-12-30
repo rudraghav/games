@@ -15,6 +15,11 @@
 | Live interface | Opened the home tile and started Indian Wedding with First Light, Modern 3D, Classic. Toggled auto fire with G, restored manual fire and inspected pause. WebGL 2 was reported. The timer stayed at 0:00 and the remaining-enemy counter stayed at nine. **Unresolved.** |
 | Data | No database migration, server edit, credential change, account transfer or provider configuration change in this deployment. |
 
+**Next release, prepared but not live (30 December 2026):** [house party 17](../DEPLOYMENT.md#prepared-release-house-party-17).
+It has eight database updates and its own steps for going live and going back. Local
+results are in the top entry of `progress.txt`. The table above still
+describes the live site.
+
 ## Earlier checks that still inform this release
 
 These measurements come from the linked builds. They were not repeated as part of writing this documentation.

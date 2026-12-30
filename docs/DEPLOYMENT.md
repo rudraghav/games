@@ -6,6 +6,49 @@ FastAPI together, with the dedicated personal Supabase project `games-preview`.
 `games-rudraghavs-projects.vercel.app` is a protected team alias; share the public
 address. Local development uses its own database and never touches either.
 
+## Prepared release: house party 17
+
+**State: prepared on 30 December 2026. Not pushed, not migrated, not deployed.** Each step below needs the
+owner's yes. It carries everything on `claude/last-train` since live version `ef4b2aa`: the ten lounges
+(three seen from above), photos, friends and invitations, the shared DJ, doors between party spaces, house
+tables, Walk your answer, and the new Last Local modes and maps.
+
+| Step | What happens | Check before the next step |
+| --- | --- | --- |
+| 1. Look | Live deployment, settings and database version are read. Nobody is at a party | Live is still `dpl_DBvc1RpvynRatQwaoGrZsFspHt8D`, database at `b6f841cd209e` |
+| 2. Stage | A clean copy of the release commit gets the signed voice files (`scripts/install_party_voice.mjs`: `livekit-client` 2.26.3 from the npm registry). The upload is listed, not sent | The voice files equal the live ones and are in the list. No `.env`, `output` or `.claude` path is |
+| 3. Database | Eight updates, `3f7c2b9e60da` to `c3e7a51d9b46`, in one transaction | Version `c3e7a51d9b46`, row security and grants as reviewed. The live site keeps working |
+| 4. GitHub | `main` moves forward to the release commit. No history is rewritten | `origin/main` is that commit |
+| 5. Deploy | One production deployment of the staged copy | Ready, in `bom1`, serving that commit, settings unchanged |
+| 6. Verify | Pages, the HTTP checks, `hosted.spec.ts`, one friend party in a new room, voice files, logs | Everything passes, or go back |
+
+**Voice files are not in Git.** Deploying a plain checkout would remove voice from every party. Always
+deploy the staged copy.
+
+**Run the database step while nobody is at a party.** The updates lock `profiles` and then `rooms`; a party
+does it the other way round. PostgreSQL would stop one of the two. If it stops the updates, nothing has
+changed and they can simply run again.
+
+### Going back
+
+1. Put the previous deployment back: `vercel rollback dpl_DBvc1RpvynRatQwaoGrZsFspHt8D` with the personal login.
+   Vercel then stops giving new deployments the public address until one is promoted by hand.
+2. Run `scripts/release/undo_house_party.sql` on the Games database. The older code cannot read a room in
+   one of the three new spaces, or leave a talking circle made by the new code. The script moves those
+   rooms to the Salon and clears where guests stand, which is written again within seconds.
+3. Leave the new columns and tables. The older code ignores them, and photos and friendships survive.
+
+Rehearsed on PostgreSQL 17 with parties in all ten spaces: without step 2 the older code failed 15 of 60
+reads and 50 of 50 departures; after it, none.
+
+### Switched off until the owner sets them
+
+| Setting | What it turns on | Before turning it on |
+| --- | --- | --- |
+| `PARTY_CAMERA_ENABLED=true` | Live faces at a private party | Two phones and a laptop, as in [PARTY_VOICE.md](PARTY_VOICE.md#pilot-setup) |
+| `PARTY_COOP_ENABLED=true` | Up to four friends in one Last Local run | One run on two networks, as in [TEAM_RUNS.md](TEAM_RUNS.md) |
+| `PUSH_PRIVATE_KEY`, `PUSH_CONTACT` | Alerts when a friend invites you | A new key, as in [FRIENDS.md](FRIENDS.md#turning-alerts-on-for-the-site) |
+
 ## Release runbook
 
 Rules:
