@@ -1,3 +1,14 @@
+## 31 December 2026 · House party 17 is live
+
+Start from 7ef17e3. The owner answered "Yes, go live" to one release of the 31 waiting commits.
+- Pushed: main 9dc43de to 7ef17e3. Migrated: production b6f841cd209e to c3e7a51d9b46, all 30,174 old rows unchanged. Deployed: dpl_9XYJLK6wjtX43e4JZ71KovnyqsRs, one deployment, settings unchanged. Live-verified: pages, 123 web checks, all 38 games, Last Local at desktop and phone size, friends and photos, two guests meeting in the three new lounges and the Salon, empty error logs, the owner's records unchanged.
+- Found, older than this release: a guest who has just arrived can vanish for someone else until they next move, when an older presence list lands after their position (lounge-world.ts setPresenceKeys, transport.ts). Reproduced in a small test, not fixed. It needs its own release.
+- Corrected: the lounges are open to every guest on the live site. Older records say owner only.
+- Not checked: a physical phone, Safari, Firefox or Edge, real voice, hosting a party on the live site (needs a linked account).
+- This record is committed on this Mac and is not pushed.
+- Kept: .vercel/goback.py and .vercel/golive.py with their private records, for going back until the next release. The original artwork of the three new lounges stays in the session scratch folder. Deleted: the staged copy, test output, screenshots and most scratch scripts. No test browser or server of mine is left running.
+Record: docs/evidence/houseparty17-release-2026-12-31/README.md
+
 ## 30 December 2026 · House party 17 is prepared, not live (branch claude/last-train)
 
 Start from 600bbdd. The owner answered "Prepare the release": check everything that waits, rehearse the database updates, fix what turns up, write how to go live and how to go back, and ask again before anything goes live.

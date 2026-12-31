@@ -1,8 +1,15 @@
 # Release evidence, open risks and next assignments
 
-[Handover](README.md) · [Test workflow](../WORKFLOW_VERIFICATION.md) · [Deployment procedure](../DEPLOYMENT.md) · **Snapshot on 29 December 2026**
+[Handover](README.md) · [Test workflow](../WORKFLOW_VERIFICATION.md) · [Deployment procedure](../DEPLOYMENT.md) · **Snapshot on 29 December 2026, live version updated 31 December**
 
 ## What is live
+
+**House party 17**, since 31 December 2026: `dpl_9XYJLK6wjtX43e4JZ71KovnyqsRs` at `7ef17e3`, database
+`c3e7a51d9b46`. Results, limits and one open fault are in its
+[release record](../evidence/houseparty17-release-2026-12-31/README.md). The way back is in
+[Deployment](../DEPLOYMENT.md#house-party-17).
+
+### The release before it, V29.1
 
 | Item | Result checked on 29 December |
 | --- | --- |
@@ -14,11 +21,6 @@
 | Provider logs | No warning, error, fatal or HTTP 5xx records returned for 05:32:05–05:35:59 UTC. This window covers release checks only. |
 | Live interface | Opened the home tile and started Indian Wedding with First Light, Modern 3D, Classic. Toggled auto fire with G, restored manual fire and inspected pause. WebGL 2 was reported. The timer stayed at 0:00 and the remaining-enemy counter stayed at nine. **Unresolved.** |
 | Data | No database migration, server edit, credential change, account transfer or provider configuration change in this deployment. |
-
-**Next release, prepared but not live (30 December 2026):** [house party 17](../DEPLOYMENT.md#prepared-release-house-party-17).
-It has eight database updates and its own steps for going live and going back. Local
-results are in the top entry of `progress.txt`. The table above still
-describes the live site.
 
 ## Earlier checks that still inform this release
 

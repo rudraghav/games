@@ -6,10 +6,11 @@ FastAPI together, with the dedicated personal Supabase project `games-preview`.
 `games-rudraghavs-projects.vercel.app` is a protected team alias; share the public
 address. Local development uses its own database and never touches either.
 
-## Prepared release: house party 17
+## House party 17
 
-**State: prepared on 30 December 2026. Not pushed, not migrated, not deployed.** Each step below needs the
-owner's yes. It carries everything on `claude/last-train` since live version `ef4b2aa`: the ten lounges
+**State: live since 31 December 2026** as `dpl_9XYJLK6wjtX43e4JZ71KovnyqsRs` at `7ef17e3`; see the
+[release record](evidence/houseparty17-release-2026-12-31/README.md). The steps are kept because the way
+back below still applies until the next release. It carries everything on `claude/last-train` since live version `ef4b2aa`: the ten lounges
 (three seen from above), photos, friends and invitations, the shared DJ, doors between party spaces, house
 tables, Walk your answer, and the new Last Local modes and maps.
 
