@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1 --port 3217",
-    "build": "next build",
+    "build": "pnpm --filter @games/bay06 build && next build",
     "start": "next start --port 3217",
     "type-check": "tsc --noEmit",
     "lint": "eslint src",

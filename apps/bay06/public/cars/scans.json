@@ -1,0 +1,29 @@
+{
+  "cars": [
+    {
+      "id": "scsmart16",
+      "title": "Smart Fortwo · Artec scan",
+      "artist": "Artec Group Inc. (Artec 3D)",
+      "source": "https://www.artec3d.com/3d-models/smart-car",
+      "license": "CC BY 3.0 Unported in the original scan archive. Retain attribution and indicate modifications.",
+      "sha256": "17e72123454197900f89780cbad3977f2e3b3d417b0bce37aa59df1c1ce28688",
+      "terms": [
+        "https://creativecommons.org/licenses/by/3.0/"
+      ],
+      "changes": "Aligned and simplified the Smart car STL. Fitted new materials, panel divisions, glass, lamps and independently mounted running gear for Bay 06. Illustrative trim and year."
+    },
+    {
+      "id": "fuelprius",
+      "title": "Toyota Prius Hybrid · Open Robotics Fuel v3",
+      "artist": "Open Robotics · Ian Chen (model.config)",
+      "source": "https://fuel.gazebosim.org/1.0/OpenRobotics/models/Prius%20Hybrid",
+      "license": "CC0 1.0 Universal, as listed by Open Robotics on Gazebo Fuel.",
+      "sha256": "ea5d10f1a2c4e89f8a0441f2c9e623575ecd9a7670c81c3f23bb9204ca32b1ab",
+      "terms": [
+        "https://creativecommons.org/publicdomain/zero/1.0/"
+      ],
+      "changes": "Aligned the centimetre OBJ, refined the low-poly body and cabin, fitted paint, windows, panel seams, lamps, grille, mirrors and separate wheels. Original textures omitted. Illustrative year and trim. Uses the simulation wheelbase."
+    }
+  ],
+  "database_license": "https://opendatacommons.org/licenses/by/1-0/"
+}

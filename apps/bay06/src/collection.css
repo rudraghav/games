@@ -1,0 +1,142 @@
+.cl-root {
+  --cl-muted: var(--muted, #9ba4b0);
+  color: #eff0f3;
+  font-size: 14px;
+}
+.cl-root button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.cl-root button:focus-visible,
+.cl-root input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.cl-root button:not(.primary):hover,
+.cl-root button[aria-pressed='true'] {
+  color: var(--accent);
+}
+.cl-bar,
+.cl-bar .choice-group,
+.cl-bar label,
+.cl-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cl-bar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.cl-bar .choice-group button {
+  padding: 0 8px;
+  border-bottom: 2px solid transparent;
+}
+.cl-bar .choice-group button[aria-pressed='true'] {
+  border-color: currentColor;
+}
+.cl-bar label {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 10px;
+  color: var(--cl-muted);
+  min-width: 0;
+}
+.cl-bar input {
+  font-size: 16px;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  height: 42px;
+}
+.cl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(226px, 100%), 1fr));
+  gap: 22px 14px;
+}
+.cl-grid article {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.cl-label {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+  margin: 12px 0;
+  flex-grow: 1;
+}
+.cl-label strong {
+  font-size: 16px;
+}
+.cl-label small {
+  color: var(--cl-muted);
+  font-size: 13px;
+}
+.cl-art {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  height: 144px;
+  background: linear-gradient(158deg, #313842, #1a1e23);
+  overflow: hidden;
+}
+.cl-art img {
+  object-fit: contain;
+  width: 94%;
+  height: 94%;
+  min-width: 0;
+  filter: drop-shadow(0 8px 5px #0b0d1188);
+}
+.cl-swatch {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #f2eee8;
+}
+.cl-garage img {
+  max-width: 72%;
+  height: 86%;
+  margin-top: 22px;
+}
+.cl-fixture {
+  position: absolute;
+  top: 12%;
+  left: 25%;
+  right: 25%;
+  height: 3px;
+}
+.cl-garage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #15181e80, transparent 50%, #15181e80);
+  z-index: -1;
+}
+.cl-tools {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cl-tools button {
+  font-size: 13px;
+}
+.cl-tools button:not(.primary) {
+  min-width: 44px;
+  color: #c3c9d3;
+}
+.cl-tools .primary {
+  padding: 0 14px;
+}

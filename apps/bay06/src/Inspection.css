@@ -1,0 +1,134 @@
+.scene .compare-toggle {
+  position: absolute;
+  right: clamp(14px, 2.8vw, 50px);
+  top: clamp(20px, 4vh, 53px);
+  background: #111318ed;
+  color: #fff;
+  border: 1px solid #ffffff30;
+  box-shadow: 0 5px 20px #0002;
+  min-height: 40px;
+  border-radius: 9px;
+  padding: 0 15px;
+  font-weight: 600;
+  font-size: 13px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  z-index: 4;
+}
+.scene .compare-toggle:hover {
+  background: #292d33;
+}
+.scene .compare-toggle:is([aria-pressed='true'], [aria-expanded='true']) {
+  color: #201207;
+  background: var(--accent);
+}
+.wipe {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  pointer-events: none;
+  width: 2px;
+  transform: translateX(-1px);
+  background: linear-gradient(transparent, #fff9 24%, #fff 65%, #fff7 88%, transparent);
+  filter: drop-shadow(0 1px 3px #0006);
+}
+.wipe-thumb {
+  position: absolute;
+  left: 50%;
+  top: 74%;
+  transform: translate(-50%, -50%);
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  cursor: ew-resize;
+  touch-action: none;
+  border-radius: 100%;
+  user-select: none;
+}
+.wipe-thumb i {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 100%;
+  background: #fff;
+  color: #17181c;
+}
+.wipe-thumb svg {
+  width: 17px;
+  stroke-width: 2.5px;
+}
+.wipe-thumb span {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 12px;
+  font-weight: 600;
+  color: white;
+  background: #10131de0;
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+.wipe-thumb span:first-child {
+  right: calc(100% + 5px);
+}
+.wipe-thumb span:last-child {
+  left: calc(100% + 5px);
+}
+.scene:has(> .compare-toggle) .caption {
+  max-width: calc(100% - 180px);
+}
+.photo-adjust {
+  position: absolute;
+  z-index: 4;
+  top: 18px;
+  right: 20px;
+  max-width: calc(100% - 40px);
+  max-height: calc(100% - 100px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.photo-adjust .compare-toggle {
+  position: static;
+}
+.photo-controls {
+  width: min(300px, 100%);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  background: #12151bf5;
+  border: 1px solid #ffffff24;
+  box-shadow: 0 14px 36px #0003;
+  border-radius: 12px;
+}
+@media (max-width: 760px) {
+  .scene .compare-toggle {
+    font-size: 12px;
+    top: 12px;
+    padding: 0 10px;
+    gap: 5px;
+    min-height: 34px;
+  }
+  .scene:has(.compare-toggle) .caption {
+    max-width: calc(100% - 136px);
+  }
+  .wipe-thumb {
+    top: 67%;
+  }
+  .wipe-thumb i {
+    width: 32px;
+    height: 32px;
+  }
+  .wipe-thumb span {
+    padding: 4px 7px;
+  }
+}

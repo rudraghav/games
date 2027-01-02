@@ -1,0 +1,26 @@
+dist/
+*.local
+
+# The release asset pack lives at its pinned revision, separate from main.
+/public/cars/*.glb
+/public/cars/*.png
+
+# Private Wire Wheels Club conversion, local research builds only.
+/public/cars/xkss.glb
+/public/cars/xkss.png
+/public/cars/alfa33.glb
+/public/cars/alfa33.png
+/public/cars/eld73.glb
+/public/cars/eld73.png
+/public/cars/duessj.glb
+/public/cars/duessj.png
+/public/cars/must65.glb
+/public/cars/must65.png
+/public/cars/fer550.glb
+/public/cars/fer550.png
+/public/cars/wrangleryj.glb
+/public/cars/wrangleryj.png
+
+# DMI Free Collection. Keep local study models and derivatives private.
+/public/cars/dmi*.glb
+/public/cars/dmi*.png

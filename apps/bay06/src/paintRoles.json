@@ -1,0 +1,64 @@
+{
+  "auda8": [
+    "trim_0",
+    "trim_8",
+    "trim_16",
+    "trim_24"
+  ],
+  "bmwi8vision": [
+    "trim_4"
+  ],
+  "buicrivieracustom": [
+    "trim_0"
+  ],
+  "cadxt4": [
+    "trim_22"
+  ],
+  "cheblazerk5": [
+    "trim_25",
+    "trim_28",
+    "trim_29",
+    "trim_35",
+    "trim_36",
+    "trim_40"
+  ],
+  "fer375f1": [
+    "trim_8"
+  ],
+  "fiapanda": [
+    "trim_103"
+  ],
+  "fordf-150raptor": [
+    "trim_40"
+  ],
+  "hondcivicsiem1": [
+    "trim_9"
+  ],
+  "lambcentenariostandard": [
+    "trim_13"
+  ],
+  "mazrx-7": [
+    "trim_2"
+  ],
+  "mclamcl36gulf": [
+    "trim_0"
+  ],
+  "nissylphyev": [
+    "trim_18"
+  ],
+  "opespeedster": [
+    "trim_4"
+  ],
+  "peug208standard": [
+    "trim_0"
+  ],
+  "por911gt3r": [
+    "trim_0"
+  ],
+  "renar26f1": [
+    "trim_20"
+  ],
+  "willfw16f1": [
+    "trim_10"
+  ]
+}

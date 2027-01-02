@@ -1,0 +1,15 @@
+{
+  "title": "Bay 06 engine and generation data",
+  "attribution": "Adapted from vehicle-makes-models by gor3a and its contributors, compiled from autoevolution.com.",
+  "project": "https://github.com/gor3a/vehicle-makes-models",
+  "upstream": "https://www.autoevolution.com/",
+  "revision": "91d1a6a49ed15a02488e4115800c2eca891c5701",
+  "source": "https://raw.githubusercontent.com/gor3a/vehicle-makes-models/91d1a6a49ed15a02488e4115800c2eca891c5701/data/csv/engines.csv",
+  "sha256": "35c649175d12bbccf205f0f0feab21f91a48b301c3958faf3839151cefc81c9d",
+  "source_license": "https://github.com/gor3a/vehicle-makes-models/blob/91d1a6a49ed15a02488e4115800c2eca891c5701/LICENSE-DATA",
+  "license": "ODbL-1.0",
+  "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "offer": "The complete adapted public database is available in derivatives.json beside this notice under the Open Database License v1.0. Keep the attribution and offer publicly used adapted databases under the same licence. Vehicle artwork is separate.",
+  "changes": "Selected engines by reviewed generation, body and installed mesh ID. Excluded conflicting rows and duplicate specifications. Compacted labels, normalized units and drivetrain names, rounded horsepower and dimensions, and assigned stable IDs. Zero denotes an unavailable measurement. Limited this edition to vehicles in the public catalogue.",
+  "interpretation": "The representative year is within the source generation. Engine availability may vary by year and market. Bodies are shared visual approximations. Data is community-compiled and is not manufacturer certification."
+}

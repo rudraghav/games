@@ -289,3 +289,9 @@ V27 applied the Games party revision `b6f841cd209e` in production.
 V28 has no migration. The temporary builder, its test and its PostgreSQL
 client were removed. Ordinary web builds use Next.js alone again.
 Use the normal Alembic procedure for future schema changes.
+
+## Bay 06 release procedure
+
+The home page links to `/bay06`. The web build also builds the workspace garage with Vite. Keep `apps/bay06`, its five model manifests and `prepare-assets.mjs` in the deployment source. The public GLBs and previews are fetched at build time from the revision pinned in that script. Before changing artwork, review the selection and credits, verify the SHA-256 and run the [garage checks](../apps/bay06/README.md). Keep the heavy models and the built studio out of the source upload. Do not include the experimental account server or its database.
+
+Use the existing personal Games staging process including voice. Check the garage source tree against the release commit separately from the web runtime fingerprint. After rollout verify the home link, account gate, studio entry, GLB and preview checksums, credits, and existing Games checks. No database migration or new provider configuration. The prior deployment at launch was `dpl_HNFXqqFS4f3bvoV5LtHuqUZpehNy` (House party 19 at `3dc825a`).
