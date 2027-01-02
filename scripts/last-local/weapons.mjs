@@ -3,8 +3,8 @@
 // node scripts/last-local/weapons.mjs [--mode classic|swarm] [--guns] [--source DIR] [--check]
 //   --guns    one row for each gun instead of each family
 //   --check   fail unless every family is among the quickest at the job it claims
-import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
+import { exportAll, loadGameModules } from '../lib/game-bundle.mjs';
 
 const option = (name, fallback) => {
   const at = process.argv.indexOf('--' + name);
@@ -12,24 +12,17 @@ const option = (name, fallback) => {
 };
 const swarm = option('mode', 'classic') === 'swarm';
 const source = resolve(option('source', 'apps/web/src/games/last-local'));
-const require = createRequire(import.meta.url);
-const { buildSync } = require(
-  require.resolve('esbuild', { paths: [require.resolve('vitest'), process.cwd()] }),
-);
-const code = buildSync({
-  stdin: {
-    resolveDir: source,
-    contents: ['maps', 'simulation', 'sim-geometry', 'sim-horde', 'weapons']
-      .concat(process.argv.includes('--check') ? 'weapon-jobs' : [])
-      .map((f) => `export * from './${f}'`)
-      .join(';'),
-  },
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  write: false,
-}).outputFiles[0].text;
-const game = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
+const game = await loadGameModules({
+  dir: source,
+  contents: exportAll([
+    'maps',
+    'simulation',
+    'sim-geometry',
+    'sim-horde',
+    'weapons',
+    ...(process.argv.includes('--check') ? ['weapon-jobs'] : []),
+  ]),
+});
 const { maps, guns, createState, step, spawn, buildNav } = game;
 
 /** Each scene lists its enemies and how far away they start. The player walks backwards. */

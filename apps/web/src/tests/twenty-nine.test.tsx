@@ -24,13 +24,10 @@ import {
   sortHand,
 } from '@/games/twenty-nine/twenty-nine-view';
 import type { TableProps } from '@/games/types';
+import { tableProps } from './support/table-props';
 
-type Wire = Parameters<typeof mapRoom>[0];
+type Wire = Parameters<typeof tableProps>[0];
 const scenario = (id: string) => midgameScenarios.find((item) => item.id === id)!;
-function props(wire: Wire, selfId: string): TableProps {
-  const room = mapRoom(wire);
-  return { room, match: room.game!, selfId, pending: false, onAction: () => undefined };
-}
 const render = (table: TableProps) => renderToStaticMarkup(<TwentyNineTable {...table} />);
 const card = (id: string): Card => {
   const [face] = id.split(':');
@@ -147,7 +144,7 @@ describe('29 view helpers', () => {
   });
 
   it('offers only the legal bid range and keeps a chosen amount inside it', () => {
-    const { match } = props(
+    const { match } = tableProps(
       scenario('twenty-nine-4-17-2').room,
       scenario('twenty-nine-4-17-2').selfId,
     );
@@ -222,7 +219,7 @@ describe('29 table', () => {
 
   it('bids within the offered range, with Pass beside it', () => {
     const item = scenario('twenty-nine-4-17-2');
-    const html = render(props(item.room, item.selfId));
+    const html = render(tableProps(item.room, item.selfId));
     expect(html).toContain('>Bid 17</button>');
     expect(html).toContain('>Pass</button>');
     expect(html).toContain('17 to 28');
@@ -232,7 +229,7 @@ describe('29 table', () => {
 
   it('asks the bidder to tap a card, then confirm it as trump', () => {
     const item = scenario('twenty-nine-4-17-5');
-    const table = props(item.room, item.selfId);
+    const table = tableProps(item.room, item.selfId);
     const before = render(table);
     expect(before).toContain('Tap a card in your hand to set it aside as trump.');
     expect(before).not.toMatch(/Make \w+ trump with/);
@@ -268,7 +265,7 @@ describe('29 table', () => {
         option.action.card.endsWith('C:0'),
       );
     });
-    const html = render(props(wire, item.selfId));
+    const html = render(tableProps(wire, item.selfId));
     expect(html).toContain(
       'Follow clubs.<span class="trick-rule__more"> Dimmed cards can’t be played now.</span>',
     );
@@ -279,7 +276,7 @@ describe('29 table', () => {
 
   it('shows the concealed trump only to the bidder and never another hand', () => {
     const bidder = scenario('twenty-nine-4-17-6');
-    const own = props(bidder.room, bidder.selfId);
+    const own = tableProps(bidder.room, bidder.selfId);
     const concealed = twentyNineDetails(own.match.detail).concealedTrump!;
     const html = render(own);
     expect(html).toContain('Your trump (hidden)');
@@ -287,7 +284,7 @@ describe('29 table', () => {
     expect(html).toContain('>Hidden</strong>');
 
     const other = scenario('twenty-nine-4-31-6');
-    const theirs = props(other.room, other.selfId);
+    const theirs = tableProps(other.room, other.selfId);
     const view = twentyNineDetails(theirs.match.detail);
     expect(view.concealedTrump).toBeNull();
     const page = render(theirs);
@@ -316,7 +313,7 @@ describe('29 table', () => {
 
   it('summarises a scored deal with the next hand button for the next dealer', () => {
     const item = scenario('twenty-nine-4-17-39');
-    const html = render(props(item.room, item.selfId));
+    const html = render(tableProps(item.room, item.selfId));
     expect(html).toMatch(/made the bid|missed the bid/);
     expect(html).toContain('>Deal the next hand</button>');
     expect(html).toMatch(/<\/span>(Spades|Hearts|Diamonds|Clubs)<\/strong>/);

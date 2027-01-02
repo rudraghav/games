@@ -1,47 +1,30 @@
 'use client';
 
-import { Flame, MessageCircle, Repeat2, Zap } from 'lucide-react';
-import { Button, DecisionDock } from '@games/ui';
+import { Flame, MessageCircle, Repeat2 } from 'lucide-react';
+import { Button, DecisionDock, RadioPill } from '@games/ui';
 import {
   truthOrDareDetails,
   type TruthOrDareCandidate,
   type TruthOrDareDetails,
   type TruthOrDareKind,
 } from '@games/api-client';
+import { AdultsBadge } from '@/shared/AdultsBadge';
+import { plural } from '@/shared/words';
 import type { TableProps } from '../types';
 import { PlayerStrip } from '../shared/PlayerStrip';
 import { useTableDraft } from '../shared/table-draft';
-import { seatName } from '../shared/seat-names';
+import { seatNameOf, viewerNames } from '../shared/seat-names';
 import { assignOption, chooseFate, emptyFates, type FateDraft } from './fate-assignment';
-
-const plural = (count: number, one: string, many = `${one}s`) =>
-  `${count} ${count === 1 ? one : many}`;
-
-/** Each kind is named in words and drawn with its own icon, never by colour alone. */
-const kinds: Record<TruthOrDareKind, { label: string; Icon: typeof Flame }> = {
-  truth: { label: 'Truth', Icon: MessageCircle },
-  dare: { label: 'Dare', Icon: Zap },
-  burning: { label: 'Burning building', Icon: Flame },
-};
-
-/** The badge a room with the 18+ edition carries on its table and in its lobby. */
-export function AdultsBadge() {
-  return (
-    <span className="adults-badge" title="Naughty edition (18+)">
-      18+
-    </span>
-  );
-}
+import { promptKinds, resultLine } from './truth-or-dare-view';
 
 export function TruthOrDareTable(props: TableProps) {
   const { match, room, selfId, pending, onAction } = props;
   const data = truthOrDareDetails(match.detail);
   const blocked = pending || room.paused;
-  const member = (id: string) => room.members.find((item) => item.id === id);
   // One name per seat: bots drop "Bot" (the seat badge marks them); the viewer is "You".
-  const display = (id: string) => (id === selfId ? 'You' : seatName(member(id)));
+  const { name: display } = viewerNames(room, selfId, seatNameOf);
   const candidateName = (candidate: TruthOrDareCandidate) =>
-    candidate.player ? seatName(member(candidate.player)) : (candidate.label ?? '');
+    candidate.player ? seatNameOf(room, candidate.player) : (candidate.label ?? '');
   const of = (type: string) => match.actions.filter((option) => option.value.type === type);
   const picks = of('pick');
   const done = of('done')[0];
@@ -120,7 +103,7 @@ export function TruthOrDareTable(props: TableProps) {
             {picks.length ? (
               <div className="tod-picks" data-decision-actions="">
                 {picks.map((option, index) => {
-                  const kind = kinds[option.value.choice as TruthOrDareKind];
+                  const kind = promptKinds[option.value.choice as TruthOrDareKind];
                   const Icon = kind?.Icon ?? MessageCircle;
                   return (
                     <Button
@@ -203,7 +186,7 @@ function PromptCard({
   selfTurn: boolean;
 }) {
   const prompt = data.prompt!;
-  const { label, Icon } = kinds[prompt.kind];
+  const { label, Icon } = promptKinds[prompt.kind];
   return (
     <article className="tod-card" data-kind={prompt.kind} aria-label={`${label} prompt`}>
       <header className="tod-card__head">
@@ -264,17 +247,8 @@ function ResultPanel({
   latest: boolean;
 }) {
   const result = data.lastResult!;
-  const kind = kinds[result.kind].label.toLowerCase();
-  const Icon = kinds[result.kind].Icon;
-  const points = `(${result.points ? `+${result.points}` : '0'})`;
-  const headline =
-    result.outcome === 'passed'
-      ? `${name} passed on the ${kind} ${points}`
-      : result.outcome === 'assigned'
-        ? `${name} chose three fates ${points}`
-        : result.kind === 'truth'
-          ? `${name} answered the truth ${points}`
-          : `${name} did the dare ${points}`;
+  const { label, Icon } = promptKinds[result.kind];
+  const points = result.points ? `+${result.points}` : '0';
   return (
     <section
       className={latest ? 'tod-card tod-result tod-result--latest' : 'tod-result'}
@@ -285,12 +259,12 @@ function ResultPanel({
       {latest ? (
         <span className="tod-kind">
           <Icon size={18} aria-hidden="true" />
-          {kinds[result.kind].label}
+          {label}
         </span>
       ) : (
         <p className="small muted">Last turn</p>
       )}
-      <h3>{headline}</h3>
+      <h3>{`${resultLine(result, name)} (${points})`}</h3>
       {result.text ? <p className="small tod-result__text">{result.text}</p> : null}
       {result.candidates && result.fates ? (
         <ul className="tod-fates" aria-label="Fates chosen">
@@ -338,16 +312,16 @@ function FateAssignment({
             <legend>{name}</legend>
             <div className="tod-fate-options">
               {(data.fates ?? []).map((fate, index) => (
-                <label key={fate} className="tod-fate">
-                  <input
-                    type="radio"
-                    name={`tod-fate-${row}`}
-                    value={index}
-                    checked={draft[row] === index}
-                    onChange={() => setDraft((old) => chooseFate(old, row, index))}
-                  />
+                <RadioPill
+                  key={fate}
+                  className="tod-fate"
+                  name={`tod-fate-${row}`}
+                  value={index}
+                  checked={draft[row] === index}
+                  onChange={() => setDraft((old) => chooseFate(old, row, index))}
+                >
                   <span>{fate}</span>
-                </label>
+                </RadioPill>
               ))}
             </div>
           </fieldset>

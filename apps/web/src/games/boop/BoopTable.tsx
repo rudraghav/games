@@ -3,8 +3,10 @@ import { useState } from 'react';
 import { BoopPiece, Button, DecisionDock, HorizontalRail } from '@games/ui';
 import { boopDetails } from '@games/api-client';
 import { PlayerStrip } from '../shared/PlayerStrip';
+import { viewerNames } from '../shared/seat-names';
 import { useTableDraft } from '../shared/table-draft';
 import { playerName, type TableProps } from '../types';
+import { plural } from '@/shared/words';
 
 const square = (slot: number) =>
   `${String.fromCharCode(65 + (slot % 6))}${Math.floor(slot / 6) + 1}`;
@@ -70,8 +72,7 @@ function Bed({ match, room, selfId, pending, onAction }: TableProps) {
     match.actions.find((option) => `${option.value.type}:${option.value.choice}` === selected);
   const focusSlots = new Set((highlight || selectedChoice?.value.choice || '').split(','));
   const myColor = COLOURS[selfSeat === 1 ? 1 : 0];
-  const name = (id: string) => (id === selfId ? 'You' : playerName(room, id));
-  const whose = (id: string) => (id === selfId ? 'your' : `${playerName(room, id)}’s`);
+  const { name, ownInline } = viewerNames(room, selfId);
   // Pushes from the latest placement: where each booped piece went.
   const pushedTo = new Map(
     data.last_pushes.filter((push) => push.to >= 0).map((push) => [push.to, push]),
@@ -113,7 +114,7 @@ function Bed({ match, room, selfId, pending, onAction }: TableProps) {
     const owners = [...new Set(data.last_pushes.map((push) => push.owner))];
     const groups = owners.map(
       (id) =>
-        `${whose(id)} ${data.last_pushes
+        `${ownInline(id)} ${data.last_pushes
           .filter((push) => push.owner === id)
           .map((push) =>
             push.to < 0
@@ -131,7 +132,7 @@ function Bed({ match, room, selfId, pending, onAction }: TableProps) {
     events.push(
       graduation.kind === 'return_piece'
         ? `${name(graduation.owner)} brought ${graduation.cells.map(square).join(', ')} back as a cat.`
-        : `${name(graduation.owner)} graduated ${graduation.cells.map(square).join(', ')}${graduation.kittens ? ` (${graduation.kittens} ${graduation.kittens === 1 ? 'kitten' : 'kittens'} became cats)` : ''}.`,
+        : `${name(graduation.owner)} graduated ${graduation.cells.map(square).join(', ')}${graduation.kittens ? ` (${plural(graduation.kittens, 'kitten')} became cats)` : ''}.`,
     );
 
   return (
@@ -276,7 +277,7 @@ function Bed({ match, room, selfId, pending, onAction }: TableProps) {
             ) : null}
             <p className="small boop-selection" aria-live="polite">
               {selectedChoice
-                ? `${selectedChoice.label}. Return ${selectedChoice.value.choice.split(',').length} adult ${selectedChoice.value.choice.split(',').length === 1 ? 'cat' : 'cats'} to your pool.`
+                ? `${selectedChoice.label}. Return ${plural(selectedChoice.value.choice.split(',').length, 'adult cat')} to your pool.`
                 : 'No graduation selected.'}
             </p>
             <div className="boop-commit" data-decision-actions>

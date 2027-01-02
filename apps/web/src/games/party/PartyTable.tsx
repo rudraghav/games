@@ -3,18 +3,18 @@
 import { useState, type CSSProperties } from 'react';
 import { Check, Coffee, MessageCircle, Sparkles } from 'lucide-react';
 import { partyDetails } from '@games/api-client';
-import { Avatar, Button, DecisionDock } from '@games/ui';
+import { Button, DecisionDock } from '@games/ui';
 import type { ActionOption } from '@games/api-client';
+import { nameList, plural } from '@/shared/words';
 import type { TableProps } from '../types';
 import { playerName } from '../types';
 import { PlayerStrip } from '../shared/PlayerStrip';
 import { useTableDraft } from '../shared/table-draft';
-import { nameList } from '../shared/turn-state';
-import { seatName } from '../shared/seat-names';
+import { MemberAvatar } from '../shared/MemberAvatar';
+import { memberOf } from '../shared/members';
+import { seatName, seatNameOf, viewerNames } from '../shared/seat-names';
+import { partyHeadline, partyTitles } from './party-view';
 import { WouldYouRatherTable } from './WouldYouRather';
-
-const plural = (count: number, one: string, many = `${one}s`) =>
-  `${count} ${count === 1 ? one : many}`;
 
 /** The party family: Would you rather has its own two-step pick; the other modes share one flow. */
 export function PartyTable(props: TableProps) {
@@ -41,22 +41,16 @@ function PromptPartyTable(props: TableProps) {
     lockAttempt?.round === data.round &&
     lockAttempt.version !== room.matchVersion &&
     !pending;
-  const member = (id: string) => room.members.find((item) => item.id === id);
   // One name per seat everywhere on this table: bots drop "Bot" and get a badge.
-  const display = (id: string) => (id === selfId ? 'You' : seatName(member(id)));
-  const spotlight = member(data.spotlight);
+  const { name: display } = viewerNames(room, selfId, seatNameOf);
+  const spotlight = memberOf(room, data.spotlight);
   const spotlightName = seatName(spotlight);
   const next = match.actions.find((option) => option.value.type === 'next_prompt');
   const decisions = match.actions.filter((option) => option.value.type !== 'next_prompt');
   const blocked = pending || room.paused;
   const isSpotlight = selfId === data.spotlight;
   const mode = data.mode;
-  const title =
-    mode === 'spill-or-chill'
-      ? 'Spill or Chill'
-      : mode === 'most-likely'
-        ? 'Most Likely'
-        : 'Hot Seat';
+  const title = partyTitles[mode];
   const instruction =
     mode === 'spill-or-chill'
       ? isSpotlight
@@ -107,24 +101,7 @@ function PromptPartyTable(props: TableProps) {
     revealed.sort((a, b) => (result.tallies[b.id] || 0) - (result.tallies[a.id] || 0));
   if (result && mode === 'hot-seat')
     revealed.sort((a, b) => Number(b.id === data.spotlight) - Number(a.id === data.spotlight));
-  const headline = (() => {
-    if (!result) return '';
-    if (mode === 'most-likely') {
-      const top = Math.max(0, ...Object.values(result.tallies));
-      if (!top) return 'Everyone passed. No points this round.';
-      const leaders = match.players.filter((p) => result.tallies[p.id] === top).map((p) => p.id);
-      return `Most likely: ${nameList(leaders.map(display), 4)} · ${plural(top, 'vote')}${leaders.length > 1 ? ' each' : ''} (+1)`;
-    }
-    if (mode === 'hot-seat') {
-      if (result.answer === 'pass')
-        return `${display(data.spotlight)} passed. No points this round.`;
-      const option = result.answer === 'a' ? data.options[0] : data.options[1];
-      const right = Object.entries(result.points).filter(([, points]) => points > 0).length;
-      return `${display(data.spotlight)} chose ${result.answer?.toUpperCase()} · ${option}. ${plural(right, 'correct prediction')}.`;
-    }
-    const answer = result.choices[data.spotlight];
-    return `${display(data.spotlight)} ${answer === 'share' ? 'spilled (+1)' : answer === 'chill' ? 'chilled (+1)' : 'passed (no point)'}.`;
-  })();
+  const headline = partyHeadline(data, match.players, display, { showPoints: true });
 
   return (
     <div className="table-layout stable-game-table">
@@ -145,12 +122,7 @@ function PromptPartyTable(props: TableProps) {
           </span>
         </div>
         <div className="party-spotlight">
-          <Avatar
-            name={spotlightName}
-            seed={spotlight?.avatar}
-            frame={spotlight?.frame}
-            photo={spotlight?.photo}
-          />
+          <MemberAvatar member={spotlight} name={spotlightName} />
           <span>
             {/* In Most Likely the spotlight seat only paces the round; the question is about everyone. */}
             <small>
@@ -202,7 +174,7 @@ function PromptPartyTable(props: TableProps) {
               {mode !== 'spill-or-chill' ? (
                 <div className="party-reveal__list mt-2">
                   {revealed.map((player, row) => {
-                    const seat = member(player.id);
+                    const seat = memberOf(room, player.id);
                     // Public tallies only: the bar is this player's share of the votes cast.
                     const cast = Object.values(result.tallies).reduce((sum, n) => sum + n, 0);
                     const share =
@@ -220,13 +192,7 @@ function PromptPartyTable(props: TableProps) {
                         data-share={share === undefined ? undefined : ''}
                         style={{ '--row': row, '--share': share ?? 0 } as CSSProperties}
                       >
-                        <Avatar
-                          name={seatName(seat)}
-                          seed={seat?.avatar}
-                          size="sm"
-                          frame={seat?.frame}
-                          photo={seat?.photo}
-                        />
+                        <MemberAvatar member={seat} name={seatName(seat)} size="sm" />
                         <span className="party-reveal__identity">
                           <strong>{display(player.id)}</strong>
                           <small>
@@ -281,36 +247,31 @@ function PromptPartyTable(props: TableProps) {
               {decisions.length ? (
                 <>
                   <div className="party-choice-grid" aria-label="Your choice">
-                    {decisions.map((option) => (
-                      <Button
-                        key={key(option)}
-                        variant="secondary"
-                        className="party-choice"
-                        aria-pressed={selected === key(option)}
-                        title={
-                          option.value.target ? playerName(room, option.value.target) : undefined
-                        }
-                        disabled={blocked}
-                        onClick={() => {
-                          setLockAttempt(null);
-                          setSelected(key(option));
-                        }}
-                      >
-                        {option.value.target ? (
-                          <Avatar
-                            name={seatName(member(option.value.target))}
-                            seed={member(option.value.target)?.avatar}
-                            size="sm"
-                            frame={member(option.value.target)?.frame}
-                            photo={member(option.value.target)?.photo}
-                          />
-                        ) : null}
-                        <span className="party-choice__label">{label(option)}</span>
-                        {option.value.target && member(option.value.target)?.isBot ? (
-                          <span className="party-choice__badge">Bot</span>
-                        ) : null}
-                      </Button>
-                    ))}
+                    {decisions.map((option) => {
+                      const target = memberOf(room, option.value.target);
+                      return (
+                        <Button
+                          key={key(option)}
+                          variant="secondary"
+                          className="party-choice"
+                          aria-pressed={selected === key(option)}
+                          title={
+                            option.value.target ? playerName(room, option.value.target) : undefined
+                          }
+                          disabled={blocked}
+                          onClick={() => {
+                            setLockAttempt(null);
+                            setSelected(key(option));
+                          }}
+                        >
+                          {option.value.target ? (
+                            <MemberAvatar member={target} name={seatName(target)} size="sm" />
+                          ) : null}
+                          <span className="party-choice__label">{label(option)}</span>
+                          {target?.isBot ? <span className="party-choice__badge">Bot</span> : null}
+                        </Button>
+                      );
+                    })}
                   </div>
                   <div className="party-commit-bar" data-decision-actions>
                     <p className="small party-commit-note" aria-live="polite">

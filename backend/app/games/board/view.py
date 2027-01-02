@@ -4,8 +4,7 @@ from app.core.contracts import CardView, GameView, LegalAction, PlayerView, Stat
 
 
 def board_view(game_id: str, s: State, actions: list[LegalAction],
-               extra: dict[str, Any] | None = None) -> GameView:
-    colors = ["coral", "gold"] if game_id == "four-in-a-row" else ["ink", "ivory"]
+               colors: tuple[str, str], extra: dict[str, Any] | None = None) -> GameView:
     return GameView(
         game_id=game_id, phase=s["phase"],
         current_player=s["order"][s["turn"]] if s["phase"] != "finished" else None,

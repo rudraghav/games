@@ -10,7 +10,7 @@ import {
   shade,
   sides,
   teak,
-} from './scenery-kit';
+} from '../arcade-kit/scenery-kit';
 import type { Street } from './street-kit';
 
 const lacquer = 0x8a2635,

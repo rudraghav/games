@@ -4,11 +4,12 @@ from collections import Counter
 from functools import lru_cache
 from typing import Any
 
-from app.bots.context import Context
+from app.bots.context import BotPolicy, Context
 from app.core.contracts import Action, CardView
 from app.games.deal.deck import RENTS
 from app.games.deal.payments import combine_payment_bundles
 from app.games.rummy.melds import is_joker, meld_options, points
+from app.games.uno.deck import penalty as draw_penalty
 
 
 def _number(card: CardView | None, default: float = 5.0) -> float:
@@ -16,10 +17,6 @@ def _number(card: CardView | None, default: float = 5.0) -> float:
         return float(card.value.rstrip("M")) if card else default
     except ValueError:
         return default
-
-
-# Printed draw values by card kind (the id's middle part), as on the public faces.
-_UNO_DRAWS = {"draw2": 2, "draw4": 4, "wild4": 4, "reverse4": 4, "wild6": 6, "wild10": 10}
 
 
 def _uno(ctx: Context) -> Action:
@@ -40,7 +37,7 @@ def _uno(ctx: Context) -> Action:
             card = next(c for c in ctx.view.hand if c.id == o.action.card)
             color = o.action.color or card.color
             kind = card.id.split(":")[1]
-            draws = _UNO_DRAWS.get(kind, 0)
+            draws = draw_penalty(card.id)
             if kind == "reverse4" and len(others) == 1 and not last:
                 # With two players the reverse sends the whole penalty back to its player.
                 return -1000 - penalty
@@ -127,7 +124,7 @@ def _deal(ctx: Context) -> Action:
         return (
             _number(card, 0)
             + (40 if card.suit == "property" else 0)
-            + (15 if card.label.lower() in {"deal breaker", "just say no"} else 0)
+            + (15 if card.effect in {"breaker", "no"} else 0)
         )
 
     if options := ctx.of("discard", "settle_debt"):
@@ -162,20 +159,19 @@ def _deal(ctx: Context) -> Action:
                 return (
                     (18 if card.subtitle == "MONEY" else -5)
                     + _number(card, 0)
-                    - (40 if card.label.lower() == "just say no" else 0)
+                    - (40 if card.effect == "no" else 0)
                 )
-            label = card.label.lower()
             priorities = {
-                "pass go": 60,
-                "deal breaker": 95,
-                "sly deal": 75,
-                "forced deal": 65,
-                "go again": 35,
-                "double the rent": 45,
+                "pass_go": 60,
+                "breaker": 95,
+                "sly": 75,
+                "forced": 65,
+                "go_again": 35,
+                "double": 45,
             }
             target = next((p for p in ctx.view.players if p.id == action.target), None)
             threat = max((len(g) for g in target.properties.values()), default=0) if target else 0
-            return priorities.get(label, 40) + threat * 2
+            return priorities.get(card.effect, 40) + threat * 2
 
         return ctx.action(ctx.best(playable, value))
     # Rearrangements do not spend a play and must never form an endless bot loop.
@@ -344,11 +340,12 @@ def _gems(ctx: Context) -> Action:
     return ctx.action(ctx.options[0])
 
 
-def card_action(ctx: Context) -> Action | None:
-    game = ctx.view.game_id
-    if game.startswith("uno"):
-        return _uno(ctx)
-    if game.startswith("deal"):
-        return _deal(ctx)
-    policy = {"skyjo": _skyjo, "rummy": _rummy, "gem-market": _gems}.get(game)
-    return policy(ctx) if policy else None
+CARD_POLICIES = {
+    "uno": BotPolicy(_uno),
+    "uno-no-mercy": BotPolicy(_uno),
+    "deal": BotPolicy(_deal),
+    "deal-no-mercy": BotPolicy(_deal),
+    "skyjo": BotPolicy(_skyjo),
+    "rummy": BotPolicy(_rummy),
+    "gem-market": BotPolicy(_gems),
+}

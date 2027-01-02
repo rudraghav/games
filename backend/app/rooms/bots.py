@@ -4,7 +4,7 @@ from collections.abc import Iterable
 from hashlib import sha256
 
 from app.core.contracts import Engine, GameView, State
-from app.models import Member
+from app.models import Match, Member, Profile
 
 BOT_DELAY_SECONDS = 0.8
 # A bot never closes a review or reveal before people can read it. These pauses
@@ -56,6 +56,14 @@ SIMULTANEOUS = {
     "would-you-rather": frozenset({"pick"}),
     "two-truths": frozenset({"write", "mark_lie", "lock", "vote"}),
 }
+
+
+def seated_bots(members: Iterable[tuple[Member, Profile]], match: Match) -> list[Member]:
+    """The bots playing this match, in the members' order."""
+    return [
+        member for member, _ in members
+        if member.is_bot and member.seated and member.user_id in match.participants
+    ]
 
 
 def joins_batch(

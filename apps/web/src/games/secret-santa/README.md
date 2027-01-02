@@ -29,6 +29,8 @@ says so in one line: "Only each person can see who they drew."
   time), the counter, rename, remove, and the "Can’t draw" checklist. Chips show
   each person's exclusions and groups.
 - `SantaGroups.tsx`: add, rename, remove a group and tick its members.
+- `SantaRename.tsx`: renaming in place, shared by the person and group rows. Enter
+  saves a changed name, Escape closes, and focus returns to the row's Rename button.
 - `SantaChecklist.tsx`, `SantaConfirm.tsx`: the shared `Modal` with a tick list,
   or with one question.
 - `SantaLinks.tsx`: after the draw, one row per person with Opened / Not opened

@@ -43,15 +43,17 @@ def _ordered(cards: list[str], rank: tuple[int, ...], straight: bool) -> list[st
     return sorted(cards, key=key)
 
 
+def poker_category(rank: tuple[int, ...]) -> str:
+    return "Royal flush" if rank == (8, 14) else NAMES[rank[0]]
+
+
 def short_poker_name(rank: tuple[int, ...]) -> str:
     """A seat-sized name: 'Flush', 'Pair of 3s', 'Ace high'."""
-    if rank == (8, 14):
-        return "Royal flush"
     if rank[0] == 0:
         return f"{_title(RANKS[rank[1]])} high"
     if rank[0] == 1:
         return f"Pair of {_plural(rank[1])}"
-    return NAMES[rank[0]]
+    return poker_category(rank)
 
 
 def explain_poker_hand(cards: list[str]) -> dict[str, Any]:
@@ -59,7 +61,7 @@ def explain_poker_hand(cards: list[str]) -> dict[str, Any]:
     best = max(combinations(cards, 5), key=lambda five: poker_five(list(five)))
     rank = poker_five(list(best))
     values = [RANKS[value] for value in rank[1:]]
-    category = "Royal flush" if rank == (8, 14) else NAMES[rank[0]]
+    category = poker_category(rank)
     descriptions = {
         0: lambda: f"{_title(values[0])} high; then {', '.join(values[1:])}",
         1: lambda: f"Pair of {values[0]}s; kickers {', '.join(values[1:])}",

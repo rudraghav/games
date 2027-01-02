@@ -61,15 +61,15 @@ const familyTables: Record<string, ComponentType<TableProps>> = {
   quiz: QuizTable,
   trick: TwentyNineTable,
 };
+/** Games that share a family but draw their own table. */
+const gameTables: Partial<Record<string, ComponentType<TableProps>>> = {
+  roulette: ChanceTable,
+  slots: ChanceTable,
+  'two-truths': TwoTruthsTable,
+};
 export const tableRegistry = Object.fromEntries(
   games.map((game) => {
-    const table =
-      game.id === 'roulette' || game.id === 'slots'
-        ? ChanceTable
-        : // Family `party`, but its own engine and table.
-          game.id === 'two-truths'
-          ? TwoTruthsTable
-          : familyTables[game.family];
+    const table = gameTables[game.id] ?? familyTables[game.family];
     if (!table) throw new Error(`No table renderer is registered for ${game.family}.`);
     return [game.id, table];
   }),

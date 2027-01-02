@@ -1,0 +1,9 @@
+/* Cinder Cross. Needs first-person.css before it: the town keeps the shared colours. */
+.cc h1 {
+  letter-spacing: -0.055em;
+  margin-left: -3px;
+  text-transform: uppercase;
+}
+.cc :is(.fp-wave, .fp-gun, .fp-life) b {
+  letter-spacing: -0.03em;
+}

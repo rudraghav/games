@@ -5,6 +5,7 @@ import type {
   HouseTableView,
   Party,
 } from '@games/api-client';
+import { Store } from './store';
 
 export type HouseDoor = (
   table: HouseTableId,
@@ -49,9 +50,7 @@ const empty: HouseState = {
 };
 
 /** One guest's view of the four house tables. The server's answer always replaces what is here. */
-export class HouseSession {
-  private state = empty;
-  private listeners = new Set<() => void>();
+export class HouseSession extends Store<HouseState> {
   private settledAt = -Infinity;
   private known: HouseSeating[] = [];
   private answer: Promise<void> = Promise.resolve();
@@ -61,7 +60,9 @@ export class HouseSession {
   constructor(
     readonly self: string,
     private readonly door: HouseDoor,
-  ) {}
+  ) {
+    super(empty);
+  }
 
   /** Ask the party for a fresh look after a change here. */
   onChange(refresh: () => void) {
@@ -69,16 +70,6 @@ export class HouseSession {
     return () => {
       this.refresh = () => undefined;
     };
-  }
-
-  subscribe = (notify: () => void) => {
-    this.listeners.add(notify);
-    return () => void this.listeners.delete(notify);
-  };
-  snapshot = () => this.state;
-  private set(next: Partial<HouseState>) {
-    this.state = { ...this.state, ...next };
-    for (const notify of this.listeners) notify();
   }
 
   at = (table: HouseTableId) => this.state.tables.find((t) => t.table === table);
@@ -91,8 +82,8 @@ export class HouseSession {
     const table = party.houseTable?.table === this.state.open ? party.houseTable : null;
     const rival = this.state.table?.match && this.seated(this.state.table) && table && !table.match;
     if (party.house.length || this.state.tables.length || table !== this.state.table)
-      this.set({ tables: party.house, table });
-    if (rival) this.set({ problem: 'Your friend left. You still have the table.' });
+      this.patch({ tables: party.house, table });
+    if (rival) this.patch({ problem: 'Your friend left. You still have the table.' });
     const mine = party.house.find((t) => this.seated(t) && t.seats.every(Boolean));
     const before = this.known.find((t) => t.table === mine?.table);
     this.known = party.house;
@@ -126,7 +117,7 @@ export class HouseSession {
 
   look(open: HouseTableId) {
     if (this.state.open === open) return;
-    this.set({ open, table: null, problem: '', leaving: false });
+    this.patch({ open, table: null, problem: '', leaving: false });
     this.refresh();
   }
 
@@ -136,17 +127,17 @@ export class HouseSession {
     if (!open) return true;
     const seated = this.seated(table);
     if (seated && table?.match && !table.over && !sure) {
-      this.set({ leaving: true });
+      this.patch({ leaving: true });
       return false;
     }
-    this.set({ open: null, table: null, leaving: false, problem: '' });
+    this.patch({ open: null, table: null, leaving: false, problem: '' });
     // Someone in the line may walk around and chat. A seat needs a person in it.
     if (seated) void this.act(open, { action: 'leave' });
     else this.refresh();
     return true;
   }
   stay() {
-    this.set({ leaving: false });
+    this.patch({ leaving: false });
   }
 
   act(table: HouseTableId, command: HouseCommand) {
@@ -158,11 +149,11 @@ export class HouseSession {
     return this.answer;
   }
   private async send(table: HouseTableId, command: HouseCommand) {
-    this.set({ pending: true, problem: '' });
+    this.patch({ pending: true, problem: '' });
     try {
       const view = await this.door(table, command);
       const others = this.state.tables.filter((t) => t.table !== table);
-      this.set({
+      this.patch({
         tables: view ? [...others, view] : others,
         table: this.state.open === table ? view : this.state.table,
       });
@@ -172,7 +163,7 @@ export class HouseSession {
         error && typeof error === 'object' && 'status' in error && Number(error.status) === 409
           ? (error as { message?: string }).message
           : undefined;
-      this.set({
+      this.patch({
         problem:
           command.action === 'shoot'
             ? 'That one didn’t count. Try again.'
@@ -180,7 +171,7 @@ export class HouseSession {
       });
     } finally {
       this.settledAt = performance.now();
-      this.set({ pending: false });
+      this.patch({ pending: false });
       this.refresh();
     }
   }

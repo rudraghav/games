@@ -1,8 +1,6 @@
 import { z } from 'zod';
-import type { components } from './generated/schema';
+import { count as chips, type GameDetail } from './detail-schema';
 
-type Detail = components['schemas']['GameView']['detail'];
-const chips = z.number().int().nonnegative();
 const positive = z.number().int().positive();
 const ledger = z.object({
   spin: positive,
@@ -50,5 +48,5 @@ const slots = session.extend({
 export type RouletteSpin = z.infer<typeof roulette>['history'][number];
 export type SlotSpin = z.infer<typeof slots>['history'][number];
 export type SlotSymbol = z.infer<typeof symbol>;
-export const rouletteDetails = (detail: Detail) => roulette.parse(detail);
-export const slotsDetails = (detail: Detail) => slots.parse(detail);
+export const rouletteDetails = (detail: GameDetail) => roulette.parse(detail);
+export const slotsDetails = (detail: GameDetail) => slots.parse(detail);

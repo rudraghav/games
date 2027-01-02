@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openGameSetup, requestAs, roomAs } from './helpers';
+import { joinRoom } from './rooms';
 
 test('paper and cat tables render both limits with decoded artwork and phone-sized controls', async ({
   page,
@@ -77,12 +78,7 @@ test('paper choices stay private through refresh and boop pieces move with mouse
     await expect(page).toHaveURL(/\/rooms\/[\da-f-]+$/);
     roomId = new URL(page.url()).pathname.split('/').at(-1)!;
     const code = await page.locator('.room-code').innerText();
-    await friend.goto('/');
-    await friend.getByRole('button', { name: 'Join a room', exact: true }).click();
-    await friend.getByRole('textbox', { name: 'Your name', exact: true }).fill('Paper Friend');
-    await friend.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
-    await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
-    await expect(friend).toHaveURL(page.url());
+    await joinRoom(friend, code, 'Paper Friend', page.url());
     for (const actor of [page, friend])
       await checked(actor, `rooms/${roomId}/ready`, 'PUT', { ready: true });
     await checked(page, `rooms/${roomId}/start`);

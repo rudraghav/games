@@ -70,5 +70,3 @@ export function mancalaExtras(detail: Detail) {
     sweep: sweep.length === 2 ? sweep : null,
   };
 }
-
-export const plural = (count: number, unit: string) => `${count} ${unit}${count === 1 ? '' : 's'}`;

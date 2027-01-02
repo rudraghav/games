@@ -1,4 +1,4 @@
-import { gaits } from './actor-gait';
+import { gaits } from '../arcade-kit/actor-gait';
 import { fallenCast } from './actors-fall';
 import { lootCast } from './actor-loot';
 import type { splatter } from './splatter';
@@ -10,7 +10,8 @@ import { Matrix4, Vector3, type Scene } from 'three';
 import { carriedGun, brassCast } from './actors-gun';
 import { headwear, appearanceCode, jacket as coat, locks, pallor } from './actors-wardrobe';
 import type { View } from './world';
-import { Rig } from './actors-rig';
+import { Rig } from '../arcade-kit/actors-rig';
+import { inHand } from './loadout';
 import { bossFor, bossPhase, bossRushing, bossWarnings } from './bosses';
 import type { Arena, Body, Enemy, EnemyKind, Player, State } from './types';
 
@@ -256,7 +257,7 @@ class Cast extends Rig {
   hero(player: Player, time: number, still: boolean) {
     this.still = still;
     this.compact = false;
-    const slot = player.sidearm || !player.primary ? player.backup : player.primary;
+    const slot = inHand(player);
     const pistol = slot.gun.family === 'Pistol' || slot.gun.family === 'Revolver';
     const dead = player.hp <= 0;
     const hit = still ? 0 : Math.min(1, player.hit / 0.21);

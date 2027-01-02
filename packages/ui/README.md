@@ -14,6 +14,11 @@ belong here. Application services, game outcomes and API dependencies do not.
 Face-down card names/colours stay hidden, and interactive cards use real buttons.
 Motion respects the player's reduced-motion preference. Phone hand rails place navigation outside the card row. Uno prints the rank or action and its colour initial in the exposed corner. Deal's text-heavy hand uses separate full-width faces and offers the larger Card info view.
 
+Each card family's face, frame attributes and accessible name live in
+`components/card-faces`. A new family adds an entry there, never a check in
+`PlayingCard`. Shared interface pieces include `ErrorNote`, `RadioPill`, `Scoreboard`,
+`buttonClass` (a link drawn as a button) and the `.table-section-heading` class.
+
 The interface around the art keeps to short scales (`docs/UI_CRAFT.md`):
 corners `--radius-small` 8px, `--radius-control` 12px, `--radius-card` 20px,
 `--radius-panel` 28px, pills `999px`; weights 400, 500, 600 and 700; space

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { midgameScenarios } from '../../apps/web/src/stories/generated/midgame-scenarios';
+import { openMidgame, showScenario } from './midgame';
 
 test.skip(Boolean(process.env.GAMES_TEST_URL), 'Local-only legal engine scenario review.');
 test.use({ reducedMotion: 'reduce' });
@@ -40,9 +41,8 @@ async function midgame(page: Page, game: string, phase: string) {
     (item) => item.game === game && item.room.game!.phase === phase,
   )!;
   expect(fixture, `Engine reached ${game}/${phase}`).toBeTruthy();
-  await page.goto('/design/midgame');
-  await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption(game);
-  await page.getByLabel('Mid-game scenario').selectOption(fixture.id);
+  await openMidgame(page);
+  await showScenario(page, fixture);
   await page.evaluate(() => document.fonts.ready);
   return fixture;
 }
@@ -193,15 +193,14 @@ test('Azul board and supply retain their places after the recorded draft is comm
 test('casino decisions size the dock to their controls and every legal control can be reached', async ({
   page,
 }) => {
-  await page.goto('/design/midgame');
+  await openMidgame(page);
   const scenarios = midgameScenarios.filter((item) =>
     ['holdem', 'teen-patti', 'blackjack'].includes(item.game),
   );
   expect(scenarios.some((item) => item.next.action.type === 'split')).toBe(true);
   expect(scenarios.some((item) => item.next.action.type === 'double')).toBe(true);
   for (const item of scenarios) {
-    await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption(item.game);
-    await page.getByLabel('Mid-game scenario').selectOption(item.id);
+    await showScenario(page, item);
     const dock = page.locator('.casino-decision-shell .action-panel');
     expect(
       await dock.evaluate(
@@ -249,9 +248,8 @@ test('casino decisions size the dock to their controls and every legal control c
 test('split blackjack hands have explicit navigation while the table and controls stay fixed', async ({
   page,
 }) => {
-  await page.goto('/design/midgame');
-  await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption('blackjack');
-  await page.getByLabel('Mid-game scenario').selectOption('blackjack-7-31-11');
+  await openMidgame(page);
+  await showScenario(page, { id: 'blackjack-7-31-11', game: 'blackjack' });
   await page.getByText('Recorded legal continuation', { exact: true }).click();
   // The row reserved for the arrows must arrive in the same frame as the arrows,
   // also under reduced motion; a frame later it would move the cards and the dock.

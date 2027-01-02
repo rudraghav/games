@@ -1,9 +1,7 @@
 import { z } from 'zod';
 import { cardSchema as card } from './card-schema';
-import type { components } from './generated/schema';
+import { counts, type GameDetail } from './detail-schema';
 
-type Detail = components['schemas']['GameView']['detail'];
-const counts = z.record(z.string(), z.number().int().nonnegative());
 const colors = z.enum(['blue', 'yellow', 'red', 'black', 'white']);
 
 const trio = z.object({
@@ -38,6 +36,6 @@ const azul = z.object({
   ),
 });
 
-export const trioDetails = (detail: Detail) => trio.parse(detail);
-export const flipSevenDetails = (detail: Detail) => flip.parse(detail);
-export const azulDetails = (detail: Detail) => azul.parse(detail);
+export const trioDetails = (detail: GameDetail) => trio.parse(detail);
+export const flipSevenDetails = (detail: GameDetail) => flip.parse(detail);
+export const azulDetails = (detail: GameDetail) => azul.parse(detail);

@@ -3,10 +3,11 @@ import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Award } from 'lucide-react';
-import { Avatar, Button } from '@games/ui';
+import { Avatar, Button, ErrorNote } from '@games/ui';
 import { gameById } from '@games/api-client/catalog';
 import { api } from '@/lib/session';
 import type { AccountNotice } from '@/lib/account-auth';
+import { ButtonLink } from '@/shared/ButtonLink';
 import { SiteHeader } from '@/shared/SiteHeader';
 import { keys } from '@/shared/query-keys';
 import { rememberPlayer } from '@/shared/player-preferences';
@@ -15,7 +16,7 @@ import { AlertSwitch, FriendList } from '@/shared/Friends';
 import { UsernameField } from '@/shared/UsernameField';
 import { AccountSection } from './AccountSection';
 import { historyResult } from './history-result';
-import { gamePath, readingPath, roomPath } from '@/shared/game-paths';
+import { savedMatchPath } from '@/shared/game-paths';
 
 export function ProfileScreen({ confirmation }: { confirmation?: AccountNotice }) {
   const cache = useQueryClient();
@@ -45,20 +46,15 @@ export function ProfileScreen({ confirmation }: { confirmation?: AccountNotice }
         <div className="profile-intro">
           <h1 className="hero-title">Your profile</h1>
           <p className="muted">Manage your name and account.</p>
-          <Link
-            href="/rewards"
-            className="button button--secondary button--md profile-rewards-link"
-          >
+          <ButtonLink href="/rewards" variant="secondary" className="profile-rewards-link">
             <Award size={17} aria-hidden="true" />
             Progress and rewards
-          </Link>
+          </ButtonLink>
         </div>
         {me.isPending ? (
           <p className="muted">Loading profile…</p>
         ) : me.error ? (
-          <p className="error-note" role="alert">
-            {me.error.message}
-          </p>
+          <ErrorNote>{me.error.message}</ErrorNote>
         ) : (
           <div className="profile-grid">
             <section className="profile-card">
@@ -127,28 +123,14 @@ export function ProfileScreen({ confirmation }: { confirmation?: AccountNotice }
                   {notice}
                 </p>
               ) : null}
-              {save.error ? (
-                <p className="error-note" role="alert">
-                  {save.error.message}
-                </p>
-              ) : null}
+              <ErrorNote>{save.error?.message}</ErrorNote>
             </section>
             <section className="profile-card">
               <h2 className="heading-md">Your history</h2>
               <div className="match-history">
                 {me.data?.history.length ? (
                   me.data.history.map((match) => (
-                    <Link
-                      className="history-row"
-                      key={match.id}
-                      href={
-                        match.gameId === 'tarot'
-                          ? readingPath(match.id)
-                          : ['roulette', 'slots'].includes(match.gameId)
-                            ? `${gamePath(match.gameId)}/results/${encodeURIComponent(match.id)}`
-                            : roomPath({ id: match.roomId, gameId: match.gameId })
-                      }
-                    >
+                    <Link className="history-row" key={match.id} href={savedMatchPath(match)}>
                       <div>
                         <strong>{gameById(match.gameId).name}</strong>
                         <span className="small muted">
@@ -173,9 +155,9 @@ export function ProfileScreen({ confirmation }: { confirmation?: AccountNotice }
                     <span>✳</span>
                     <h3>No matches yet.</h3>
                     <p className="small muted">Completed games and readings appear here.</p>
-                    <Link href="/" className="button button--secondary button--md">
+                    <ButtonLink href="/" variant="secondary">
                       Find your game
-                    </Link>
+                    </ButtonLink>
                   </div>
                 )}
               </div>

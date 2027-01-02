@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { mapRoom } from '@games/api-client/mappers';
 import type { Action } from '@games/api-client';
 import type { components } from '@games/api-client/wire';
+import { Button } from '@games/ui';
 import { DealTable } from '@/games/deal/DealTable';
 import { dealScenarios } from '@/stories/generated/deal-scenarios';
 
@@ -59,9 +60,9 @@ export function DealWorkspaceReview() {
             ))}
           </select>
         </label>
-        <button type="button" className="button button-secondary" onClick={reset}>
+        <Button type="button" variant="secondary" onClick={reset}>
           Reset scenario
-        </button>
+        </Button>
         <label>
           <input
             type="checkbox"

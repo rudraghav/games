@@ -2,14 +2,12 @@
 
 from hashlib import sha256
 
-from app.bots.context import Context
+from app.bots.context import BotPolicy, Context
 from app.core.cards import RANKS
 from app.core.contracts import Action, LegalAction
 
 
-def palace_action(ctx: Context) -> Action | None:
-    if ctx.view.game_id != "shithead":
-        return None
+def _palace(ctx: Context) -> Action | None:
     settings = ctx.detail.get("settings", {})
 
     def keep_value(card: str) -> int:
@@ -71,3 +69,6 @@ def palace_action(ctx: Context) -> Action | None:
             )
         )
     return None
+
+
+PALACE_POLICIES = {"shithead": BotPolicy(_palace)}

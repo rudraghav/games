@@ -1,5 +1,5 @@
 import { unavailable, type Graphics } from './graphics';
-import type { Interruption } from './play-clock';
+import type { Interruption } from '../arcade-kit/play-clock';
 import { eliteFor } from './elites';
 import { formation } from './siege';
 import { itinerary, tourStops } from './tour';
@@ -7,7 +7,7 @@ import { maps } from './maps';
 import atlas from './atlas.json';
 import { powerFor, needed } from './special';
 import { bossFor } from './bosses';
-import icons from './icons.json';
+import icons from '../arcade-kit/icons.json';
 import { eventClock, radar } from './radar';
 import { decision, skipScrap } from './survival';
 import { gainOf, MODS } from './upgrades';
@@ -15,6 +15,7 @@ import type { SimState } from './sim-model';
 import { gunArt } from './weapon-art';
 import { jobOf } from './weapon-jobs';
 import { empty, gunName } from './inventory';
+import { inHand } from './loadout';
 import { clock, points } from './score-run';
 
 function report(s: SimState) {
@@ -61,7 +62,7 @@ export function carriedGuns(s: SimState) {
       <button data-action="close">${icons.ArrowLeft} Back</button></div>
     <div class="ll-pack-list" role="group" aria-label="Equip on resume">${cards}</div>
     <div class="ll-pack-actions">
-      <span aria-live="polite"><small>On resume</small><b data-picked>${gunName(p.sidearm ? p.backup : p.primary)}</b></span>
+      <span aria-live="polite"><small>On resume</small><b data-picked>${gunName(inHand(p))}</b></span>
       <button class="ll-start" data-action="resume">${icons.Play} Resume</button>
     </div>
   </div>`;
@@ -167,7 +168,7 @@ export function runMenu(
     <h2 id="ll-heading">${won ? (s.tour?.stage === tourStops ? 'Tour complete' : 'Extracted') : 'Run over'}</h2>
     ${report(s)}
     ${record ? '<p class="ll-personal-best">' + record + '</p>' : ''}
-    ${slot ? `<div class="ll-loadout">${gunArt(slot.gun, slot.upgraded)}<div><small>${slot.upgraded ? 'Forged' : slot.gun.family}</small><strong>${slot.upgraded ? slot.gun.evo : slot.gun.name}</strong></div></div>` : ''}
+    ${slot ? `<div class="ll-loadout">${gunArt(slot.gun, slot.upgraded)}<div><small>${slot.upgraded ? 'Forged' : slot.gun.family}</small><strong>${gunName(slot)}</strong></div></div>` : ''}
     <p>${field ? s.run.hits + ' hits' : `${s.run.bosses} bosses defeated · ${s.run.elites ?? 0} elites · ${s.run.hits} hits · ${s.run.forged} forged`}${s.run.quickLoads ? ' · ' + s.run.quickLoads + (s.run.quickLoads === 1 ? ' quick reload' : ' quick reloads') : ''}</p>
     ${s.run.shatters ? '<p>Ice shatters · ' + s.run.shatters + '</p>' : ''}
     ${objectives}

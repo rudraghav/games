@@ -51,15 +51,7 @@
   }
   .modern-game-heading {
     display: flex;
-    align-items: start;
     justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 24px;
-  }
-  .modern-game-heading h2 {
-    font-family: var(--font-display);
-    font-size: clamp(25px, 3vw, 36px);
-    margin-top: 6px;
   }
   .flip-seven-table,
   .trio-table,
@@ -67,7 +59,6 @@
     padding: 24px;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-panel);
-    background: var(--color-surface);
     min-width: 0;
   }
   .flip-seven-table {
@@ -121,30 +112,6 @@
   .flip-number-card[data-color='coral'] {
     background: #c75f4d;
   }
-  .flip-number-card .card-center {
-    font-size: 26px;
-  }
-  .flip-number-card .card-center[data-small='true'] {
-    font-size: 12px;
-    line-height: 1.15;
-    text-align: center;
-    padding: 8px;
-  }
-  .flip-number-card .card-corner {
-    font-size: 9px;
-    left: 5px;
-    top: 5px;
-  }
-  .flip-number-card .card-corner--bottom {
-    left: auto;
-    top: auto;
-    right: 5px;
-    bottom: 5px;
-  }
-  .flip-number-card .card-corner span,
-  .flip-number-card .card-action-name {
-    display: none;
-  }
   .flip-round-score {
     margin-top: 12px;
     color: var(--color-ink-muted);
@@ -176,12 +143,8 @@
     border-radius: 10px;
   }
   .trio-reveals {
-    display: flex;
-    min-height: 150px;
     align-items: center;
     justify-content: center;
-    gap: 16px;
-    padding: 18px 0;
   }
   .trio-reveals > div {
     display: grid;
@@ -196,13 +159,10 @@
   }
   .trio-hands {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
   }
   .trio-player {
     border: 1px solid #d9cbdc;
     background: #fffcf7;
-    padding: 14px;
     border-radius: var(--radius-control);
     min-width: 0;
   }
@@ -237,12 +197,7 @@
     font-size: 22px;
     font-weight: 700;
   }
-  .trio-collections small {
-    font-size: 12px;
-  }
   .trio-own-hand {
-    margin-top: 22px;
-    padding-top: 18px;
     border-top: 1px solid #dacbdc;
   }
   .trio-own-hand .flip-card-row {
@@ -267,7 +222,6 @@
     gap: 10px;
   }
   .azul-factory {
-    background: #fffdf7;
     border: 1px solid #d8dce0;
     border-radius: 18px;
     padding: 11px;
@@ -345,9 +299,7 @@
     box-shadow: none;
   }
   .azul-tile--empty {
-    background: #c5d1d84d;
     border: 1px dashed #a8b8c0;
-    box-shadow: none;
   }
   .azul-empty-offer {
     color: #c9c7bd;
@@ -372,7 +324,6 @@
   }
   .azul-player-boards {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
     margin-top: 24px;
   }
@@ -428,7 +379,6 @@
   }
   .azul-pattern-line > small {
     color: #79909a;
-    font-size: 10px;
   }
   .azul-pattern-line > .azul-pattern-choice {
     display: grid;
@@ -442,7 +392,6 @@
   }
   .azul-pattern-consequence {
     color: var(--color-ink-muted);
-    font-size: 10px;
     line-height: 1.3;
   }
   .azul-pattern-consequence[data-overflow='true'] {
@@ -492,10 +441,6 @@
     border-radius: 5px;
     background: #eaded64d;
   }
-  .azul-floor-cell > small {
-    color: #a38b7b;
-    font-size: 10px;
-  }
   .azul-floor-empty {
     height: 25px;
   }
@@ -531,19 +476,8 @@
       padding: 16px 12px;
       border-radius: var(--radius-card);
     }
-    .modern-game-heading {
-      display: grid;
-      gap: 8px;
-      margin-bottom: 18px;
-    }
     .flip-player-grid {
       grid-template-columns: 1fr;
-    }
-    .flip-player {
-      padding: 13px;
-    }
-    .trio-hands {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .trio-table-cards {
       grid-template-columns: repeat(3, 62px);
@@ -553,12 +487,10 @@
       padding: 11px;
     }
     .trio-end-actions .button {
-      padding-inline: 10px;
       flex: 1;
     }
     .azul-factories {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
     }
     .azul-factory {
       padding: 10px;
@@ -667,7 +599,6 @@
   }
   .azul-table[data-phase='placing'] .azul-factories {
     order: 2;
-    margin-top: 18px;
   }
   .azul-table[data-phase='placing'] .azul-player-boards {
     order: 1;
@@ -720,9 +651,6 @@
     .azul-factory {
       flex: 0 0 144px;
       scroll-snap-align: start;
-    }
-    .azul-factory-colors {
-      min-height: 88px;
     }
     .azul-player-boards {
       gap: 8px;
@@ -827,7 +755,6 @@
     gap: 5px;
   }
   .trio-table-slot > small {
-    font-size: 12px;
     color: var(--color-ink-muted);
     font-variant-numeric: tabular-nums;
   }

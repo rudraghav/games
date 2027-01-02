@@ -68,3 +68,19 @@ server's `room.adultConfirmationRequired`; nothing is stored in the browser.
 one on cannot be turned off. `quizSummary` gives the lobby its one line.
 `ParlourArtwork` also draws Quiz night's cover. `bot-seats.ts` holds
 `ROOM_SEATS` (20) and `MAX_BOTS` (19) with 19 default bot names in the server's order.
+
+Small helpers to use instead of writing the expression again:
+
+- `words.ts`: `plural`, `playerCount`, `ordinal`, `nameList` and `signed`.
+- `error-words.ts`: `errorWords` (any error's sentence) and `serverWords` (only the
+  server's, where a raw network message would mean nothing). Show it with `ErrorNote`.
+- `use-browser-value.ts`: `useOrigin`, `useCanShare`, `useOnline` and the
+  `useBrowserValue` they are built on.
+- `use-copy-share.ts`: copying and sharing an invite link, with its status line.
+- `game-paths.ts`: every game, room and result address. `savedMatchPath` picks where a
+  finished match opens; `isChanceGame` says whether it is played alone against the house.
+- `ButtonLink.tsx`: a link that looks like a `Button`. A plain `<a>` uses `buttonClass`.
+
+Helpers that know a room's members live in `games/shared`: `members.ts`,
+`MemberAvatar`, `seat-names.ts` (`viewerNames`, `seatNameOf`), `seat-order.ts` and
+`ranking.ts`.

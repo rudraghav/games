@@ -3,11 +3,9 @@ import logging
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from uuid import uuid4
 
 import pytest
-from fastapi.testclient import TestClient
-from room_helpers import player, require_isolated, seated_room
+from room_helpers import draw_spread, player
 from test_astrology_reading import interpretation
 from test_tarot import example_reading
 
@@ -23,13 +21,6 @@ from app.settings import settings
 ASTRO = {"system": "both", "birth_date": "1999-06-24", "birth_time": "06:17", "place_id": "geo:2643743"}
 CITY = AstrologyPlace(id="geo:2643743", label="PrivateBirthplaceCanary", country_code="GB",
                       latitude=51.50853, longitude=-0.12574, timezone="Europe/London")
-
-
-@pytest.fixture
-def client():
-    require_isolated()
-    with TestClient(app) as client:
-        yield client
 
 
 @pytest.fixture
@@ -55,16 +46,8 @@ def private_services(monkeypatch):
 
 
 def spread(client):
-    room, headers = seated_room(client, "tarot", 1)
-    path = f"/v1/rooms/{room['id']}"
-    for index in range(3):
-        response = client.post(path + "/actions", headers=headers[0], json={
-            "match_id": room["match_id"], "expected_version": room["match_version"],
-            "action_id": str(uuid4()), "action": {"type": "pick", "choice": str(index)},
-        })
-        assert response.status_code == 200
-        room = response.json()
-    return room, headers[0], path
+    room, owner = draw_spread(client)
+    return room, owner, f"/v1/rooms/{room['id']}"
 
 
 def completed(cards, chart=None):

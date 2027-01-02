@@ -1,6 +1,8 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { dealScenarios } from '../../apps/web/src/stories/generated/deal-scenarios';
 import { midgameScenarios } from '../../apps/web/src/stories/generated/midgame-scenarios';
+import { exposedAction } from './deal-panel';
+import { openMidgame, showScenario } from './midgame';
 
 // These are public projections from real engines. No room/account/data writes.
 test.skip(Boolean(process.env.GAMES_TEST_URL), 'The review route is local-only.');
@@ -24,28 +26,6 @@ async function capture(page: Page, id: string) {
   await page.screenshot({
     path: test.info().outputPath(`${id.replaceAll(':', '-')}.png`),
   });
-}
-
-async function exposedAction(action: Locator) {
-  // Scroll boundaries can round by a fraction of a pixel; hit tests below still
-  // require the top and bottom of the actual control to be unobscured.
-  await expect(action).toBeInViewport({ ratio: 0.99 });
-  expect(
-    await action.evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      const panel = element.closest('.table-decision-panel')!.getBoundingClientRect();
-      return (
-        box.top >= panel.top &&
-        box.bottom <= panel.bottom &&
-        box.left >= panel.left &&
-        box.right <= panel.right &&
-        [box.top + 2, box.bottom - 2].every((y) =>
-          element.contains(document.elementFromPoint(box.left + box.width / 2, y)),
-        )
-      );
-    }),
-    'The complete action is inside the panel and unobscured',
-  ).toBe(true);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -254,9 +234,8 @@ test('No Mercy take, keep and give stages expose direct exact actions and block 
   await page.setViewportSize({ width: 320, height: 740 });
   for (const id of ['deal-no-mercy-2-17-24', 'deal-no-mercy-2-17-17', 'deal-no-mercy-2-17-18']) {
     const base = midgameScenarios.find((item) => item.id === id)!;
-    await page.goto('/design/midgame');
-    await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption(base.game);
-    await page.getByRole('combobox', { name: 'Mid-game scenario', exact: true }).selectOption(id);
+    await openMidgame(page);
+    await showScenario(page, base);
     const expected = base.next.action;
     const options = (base.room.game!.actions || []).filter(
       (option) => option.action.type === expected.type,
@@ -402,11 +381,8 @@ test('expanded Forced Deal properties collapse on changing the take and preserve
 }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   const base = midgameScenarios.find((item) => item.id === 'deal-5-31-17')!;
-  await page.goto('/design/midgame');
-  await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption(base.game);
-  await page
-    .getByRole('combobox', { name: 'Mid-game scenario', exact: true })
-    .selectOption(base.id);
+  await openMidgame(page);
+  await showScenario(page, base);
   const card = base.room.game!.hand.find((item) => item.effect === 'forced')!;
   const options = (base.room.game!.actions || []).filter(
     (option) => option.action.card === card.id && option.action.type === 'play',
@@ -452,9 +428,8 @@ test('action targets and No Mercy debt gifts are exposed without a separate play
   await page.setViewportSize({ width: 320, height: 740 });
   for (const id of ['deal-5-31-7', 'deal-no-mercy-5-31-18']) {
     const base = midgameScenarios.find((item) => item.id === id)!;
-    await page.goto('/design/midgame');
-    await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption(base.game);
-    await page.getByRole('combobox', { name: 'Mid-game scenario', exact: true }).selectOption(id);
+    await openMidgame(page);
+    await showScenario(page, base);
     const type = id === 'deal-5-31-7' ? 'play' : 'settle_debt';
     const card = base.room.game!.hand.find(
       (item) => item.effect === (type === 'play' ? 'debt' : 'tough'),

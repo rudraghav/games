@@ -1,9 +1,8 @@
 import { z } from 'zod';
-import type { components } from './generated/schema';
+import { count, counts as tally, type GameDetail } from './detail-schema';
 
 const kind = z.enum(['truth', 'dare', 'burning']);
 const fateIndex = z.number().int().min(0).max(2);
-const tally = z.record(z.string(), z.number().int().nonnegative());
 // Exactly one of the two is set: a written archetype, or another player's id.
 const candidate = z
   .object({ label: z.string().min(1).nullable(), player: z.string().min(1).nullable() })
@@ -46,7 +45,7 @@ const truthOrDareSchema = z
         candidates,
         fates: z.array(fateIndex).length(3).nullable(),
         outcome: z.enum(['done', 'passed', 'assigned']),
-        points: z.number().int().nonnegative(),
+        points: count,
       })
       .strict()
       .nullable(),
@@ -58,7 +57,7 @@ export type TruthOrDareKind = z.infer<typeof kind>;
 export type TruthOrDareCandidate = z.infer<typeof candidate>;
 export type TruthOrDareDetails = ReturnType<typeof truthOrDareDetails>;
 
-export function truthOrDareDetails(detail: components['schemas']['GameView']['detail']) {
+export function truthOrDareDetails(detail: GameDetail) {
   const data = truthOrDareSchema.parse(detail);
   return {
     edition: data.edition,

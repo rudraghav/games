@@ -1,5 +1,8 @@
 import type { AstrologyPoint, AstrologySystemChart } from '@games/api-client';
 
+export const systemLabel = (system: AstrologySystemChart['system']) =>
+  system === 'western' ? 'Western' : 'Vedic';
+
 export const planetSymbols: Record<string, string> = {
   sun: '☉',
   moon: '☽',

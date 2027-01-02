@@ -8,14 +8,11 @@ drive so a 16- or 20-seat table does not wait on its bots one by one.
 from uuid import uuid4
 
 import pytest
-from fastapi.testclient import TestClient
-from room_helpers import ROOM_SEATS, player, require_isolated
-from test_bots_rooms import begin, drive, move, unpaced
+from room_helpers import ROOM_SEATS, begin, drive, move, player, unpaced
 
 from app.core.contracts import GameView
 from app.db import sessions
 from app.games.registry import ENGINES
-from app.main import app
 from app.models import Match, Receipt
 from app.rooms.bots import BOT_NAMES, joins_batch
 from app.rooms.schemas import ROOM_BOTS, ROOM_MEMBERS
@@ -24,13 +21,6 @@ from app.rooms.service import RoomService
 # The games this change opened past ten seats, and how far.
 RAISED = {"housie": 20, "quiz-night": 20, "most-likely": 16, "hot-seat": 16,
           "spill-or-chill": 16, "truth-or-dare": 16, "would-you-rather": 16, "two-truths": 12}
-
-
-@pytest.fixture
-def client():
-    require_isolated()
-    with TestClient(app) as value:
-        yield value
 
 
 def create(client, game, capacity, bots=0, headers=None, **extra):

@@ -1,8 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/session';
+import { ButtonLink } from '@/shared/ButtonLink';
 import { SiteHeader } from '@/shared/SiteHeader';
 import styles from './garage.module.css';
 
@@ -104,9 +104,7 @@ export function GarageEntry() {
                     ? 'We couldn’t verify your Games account. Please sign in again.'
                     : 'Sign in to customise cars and save your builds in this browser.'}
                 </p>
-                <Link href="/sign-in?next=%2Fbay06" className="button button--primary button--md">
-                  Sign in to enter
-                </Link>
+                <ButtonLink href="/sign-in?next=%2Fbay06">Sign in to enter</ButtonLink>
               </>
             )}
           </div>

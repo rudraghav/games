@@ -1,4 +1,4 @@
-import { gaits } from './actor-gait';
+import { gaits } from '../arcade-kit/actor-gait';
 import { recoil, footwork, actionTravel } from './combat-motion';
 import { falls, type splatter } from './splatter';
 import type { Cue, Player, Point } from './types';
@@ -6,6 +6,7 @@ import { carried, fittings, flare } from './carried-art';
 import { infected } from './threat-art';
 import { suit, helmet, forearm, trail, glove, contact, boot, aqua, crew } from './operator-art';
 import { brushes, type Brush, type Canvas } from './actor-paint';
+import { inHand } from './loadout';
 import { bossFor, bossPhase } from './bosses';
 import type { Mob, SimState } from './sim-model';
 import type { View } from './world';
@@ -241,7 +242,7 @@ export function overheadActors(stains?: ReturnType<typeof splatter>) {
   function operator(c: Canvas, s: SimState, p: Player, at: Point, u: number, still: boolean) {
     const buddy = p !== s.player;
     const down = !!s.team && p.hp <= 0;
-    const { gun, upgraded } = p.sidearm || !p.primary ? p.backup : p.primary;
+    const { gun, upgraded } = inHand(p);
     const age = gun.id === p.lastShotGun ? s.time - (p.lastShotAt ?? -Infinity) : Infinity;
     const kick = recoil(gun, age, still || down);
     const swap = still || down ? 0 : Math.min(1, p.reload / (p.reloadTotal || gun.reload));

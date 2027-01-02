@@ -1,11 +1,10 @@
 // Bundle a local, fixed workload for browser comparisons. No game bundle
 // imports this file. Usage: node scripts/last-local/render-check.mjs OUT.html
-import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { findEsbuild, inlineScript } from '../lib/game-bundle.mjs';
 
-const require = createRequire(import.meta.url);
-const { buildSync } = require(require.resolve('esbuild', { paths: [require.resolve('vitest')] }));
+const { buildSync } = findEsbuild();
 const path = process.argv[2];
 if (!path?.endsWith('.html')) throw new Error('Specify a new local .html file');
 const source = resolve(process.argv[3] ?? '.', 'scripts/last-local');
@@ -44,7 +43,7 @@ if (!window.__graphicsGuardInstalled) {
   document.title = 'Render blocked';
   document.querySelector('output').textContent = 'Use node scripts/graphics-browser.cjs with this local URL.';
 } else {
-${outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}
+${inlineScript(outputFiles[0].text)}
 }
 </script>`,
   { flag: 'wx' },

@@ -47,12 +47,14 @@ class FourEngine(BaseEngine):
         validate_action(self.legal_actions(state, player), action)
         s = self.copy(state)
         column = int(action.choice)
-        row = max(r for r in range(6) if s["board"][r * 7 + column] is None)
+        cell = landing(s["board"], column)
+        assert cell is not None
+        row = cell // 7
         seat = s["turn"]
-        s["board"][row * 7 + column] = seat
-        s["last_move"] = row * 7 + column
+        s["board"][cell] = seat
+        s["last_move"] = cell
         for dr, dc in ((1, 0), (0, 1), (1, 1), (1, -1)):
-            line = [row * 7 + column]
+            line = [cell]
             for direction in (-1, 1):
                 r, c = row + dr * direction, column + dc * direction
                 while 0 <= r < 6 and 0 <= c < 7 and s["board"][r * 7 + c] == seat:
@@ -67,7 +69,7 @@ class FourEngine(BaseEngine):
                          outcome_reason="four-in-a-row", winning_cells=line[:4])
                 s["scores"][player] = 1
                 return s
-        if all(cell is not None for cell in s["board"]):
+        if None not in s["board"]:
             s.update(phase="finished", draw=True, outcome_reason="board-full",
                      message="The board is full without a line of four. It’s a draw.")
         else:
@@ -80,4 +82,5 @@ class FourEngine(BaseEngine):
         # where a column choice will land before it is made.
         drops = {} if s["phase"] == "finished" else {
             str(c): cell for c in range(7) if (cell := landing(s["board"], c)) is not None}
-        return board_view(self.manifest.id, s, self.legal_actions(s, player), {"landing": drops})
+        return board_view(self.manifest.id, s, self.legal_actions(s, player),
+                          ("coral", "gold"), {"landing": drops})

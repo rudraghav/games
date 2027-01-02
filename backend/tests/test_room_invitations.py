@@ -4,22 +4,13 @@ import json
 import secrets
 
 import pytest
-from fastapi.testclient import TestClient
-from room_helpers import create, player, require_isolated
+from room_helpers import create, player
 from sqlalchemy import select
 
 from app.db import sessions
-from app.main import app
 from app.models import Member, Profile, Room, RoomInvite
 from app.rooms.schemas import ROOM_MEMBERS
 from app.rooms.service import RoomService
-
-
-@pytest.fixture
-def client():
-    require_isolated()
-    with TestClient(app) as client:
-        yield client
 
 
 @pytest.fixture

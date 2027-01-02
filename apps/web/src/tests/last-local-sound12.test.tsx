@@ -3,7 +3,7 @@ import { sampleRate, soundPreview } from '@/games/last-local/audio';
 import { classicMaps } from '@/games/last-local/classic-maps';
 import { powerFor } from '@/games/last-local/special';
 import { soundscape } from '@/games/last-local/sound-scene';
-import { render } from '@/games/last-local/sound-synthesis';
+import { render } from '@/games/arcade-kit/sound-synthesis';
 import { reload, shot } from '@/games/last-local/sound-weapons';
 import type { Cue } from '@/games/last-local/types';
 import { guns, pistol } from '@/games/last-local/weapons';

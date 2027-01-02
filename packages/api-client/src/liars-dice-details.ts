@@ -1,8 +1,7 @@
 import { z } from 'zod';
-import type { components } from './generated/schema';
+import { count, type GameDetail } from './detail-schema';
 
 const face = z.number().int().min(1).max(6);
-const count = z.number().int().nonnegative();
 const bid = z.object({ player: z.string(), quantity: z.number().int().positive(), face }).strict();
 
 /**
@@ -40,7 +39,7 @@ const liarsDiceSchema = z
 export type LiarsDiceBid = z.infer<typeof bid>;
 export type LiarsDiceDetails = ReturnType<typeof liarsDiceDetails>;
 
-export function liarsDiceDetails(detail: components['schemas']['GameView']['detail']) {
+export function liarsDiceDetails(detail: GameDetail) {
   const data = liarsDiceSchema.parse(detail);
   return {
     round: data.round,

@@ -18,7 +18,6 @@
     display: flex;
     flex-direction: column;
     flex: none;
-    box-shadow: var(--shadow-card);
     color: var(--color-ink);
   }
   .tarot-art {
@@ -28,11 +27,6 @@
     overflow: hidden;
     background: var(--color-coral);
     border-radius: 6px;
-  }
-  .tarot-art--illustrated {
-    background-image: var(--tarot-image);
-    background-size: 300% 200%;
-    background-position: var(--tarot-x) var(--tarot-y);
   }
   .tarot-illustration {
     position: absolute;
@@ -96,55 +90,6 @@
   .tarot-art[data-suit='pentacles'] {
     background-color: var(--color-sage);
   }
-  .tarot-orbit {
-    position: absolute;
-    width: 80%;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    border: 1px solid var(--color-ochre-light);
-    background: var(--color-card-yellow);
-    left: 10%;
-    top: 12%;
-    box-shadow: 12px 12px 0 var(--color-ink);
-  }
-  .tarot-suit {
-    position: absolute;
-    color: var(--color-ink);
-    z-index: 1;
-    top: 15%;
-    left: 0;
-    width: 100%;
-    text-align: center;
-    font-size: 96px;
-    text-shadow: 4px 4px var(--color-white);
-  }
-  .tarot-rank {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 20%;
-    text-align: center;
-    font-family: var(--font-display);
-    font-size: 25px;
-    font-weight: 600;
-    color: var(--color-white);
-    text-shadow: 2px 2px var(--color-ink);
-  }
-  .tarot-pips {
-    display: flex;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 2px;
-    position: absolute;
-    bottom: 8%;
-    left: 10%;
-    right: 10%;
-    color: var(--color-ochre-light);
-  }
-  .tarot-pips i {
-    font-style: normal;
-    font-size: 14px;
-  }
   .game-art--tarot {
     display: flex;
     align-items: center;
@@ -172,24 +117,9 @@
     margin: auto;
     padding: 0 12px 24px;
   }
-  .tarot-intro {
-    text-align: center;
-    margin: 12px auto 40px;
-    max-width: 650px;
-  }
-  .tarot-little-star {
-    color: var(--color-coral);
-    font-size: 36px;
-    display: block;
-    margin-bottom: 15px;
-  }
   .tarot-intro h2 {
     font-family: var(--font-display);
-    font-weight: 500;
-    font-size: 44px;
     line-height: 1.08;
-    letter-spacing: -0.04em;
-    margin: 12px 0 18px;
   }
   .tarot-intro > p:last-child {
     color: var(--color-ink-muted);
@@ -227,10 +157,7 @@
     min-height: 60px;
   }
   .tarot-pick-area {
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
     border-radius: var(--radius-card);
-    padding: 24px;
   }
   .tarot-pick-area .section-heading {
     margin: 0 0 15px;
@@ -361,19 +288,15 @@
     }
   }
   .tarot-reading {
-    max-width: 700px;
     margin: 20px auto;
   }
   .tarot-reading article {
-    padding: 28px 0;
     border-top: 1px solid var(--color-border);
   }
   .tarot-reading article > h3,
   .tarot-reading-card-heading h3 {
     font-family: var(--font-display);
-    font-size: 29px;
     font-weight: 500;
-    margin: 12px 0;
   }
   .tarot-reading article > p {
     font-size: 15px;
@@ -470,19 +393,6 @@
     .tarot-next-step {
       padding: 16px;
     }
-    .tarot-art .tarot-suit {
-      font-size: 53px;
-    }
-    .tarot-art .tarot-rank {
-      font-size: 15px;
-    }
-    .tarot-art .tarot-pips i {
-      font-size: 9px;
-    }
-    .tarot-reading article > h3,
-    .tarot-reading-card-heading h3 {
-      font-size: 26px;
-    }
     .tarot-reading article > p {
       font-size: 14px;
     }
@@ -517,11 +427,6 @@
   .tarot-intro > p {
     font-size: 13px;
     line-height: 1.5;
-  }
-  .tarot-intro > .tarot-reading-introduction {
-    font-size: 16px;
-    line-height: 1.65;
-    margin-top: 14px;
   }
   .tarot-table[data-phase='choosing'] .tarot-intro {
     margin-bottom: 12px;
@@ -981,16 +886,8 @@
     outline-offset: 3px;
   }
   @media (prefers-reduced-motion: no-preference) {
-    button.tarot-card:not(.tarot-fan-hit) {
-      transition:
-        translate 0.2s ease-out,
-        scale 0.12s ease-out;
-    }
     button.tarot-card:not(.tarot-fan-hit):enabled:active {
       scale: 0.97;
-    }
-    .tarot-spread-slot[data-fresh] .tarot-card {
-      animation: tarot-reveal 0.36s ease-out;
     }
     .tarot-reading > article {
       animation: tarot-reading-arrive 0.3s ease-out both;
@@ -1020,16 +917,6 @@
       transform: none;
     }
   }
-  @keyframes tarot-reveal {
-    from {
-      transform: perspective(650px) translateY(8px) rotateY(-64deg) scale(0.96);
-      opacity: 0.5;
-    }
-    to {
-      transform: none;
-      opacity: 1;
-    }
-  }
   .tarot-deck-cards {
     display: contents;
   }
@@ -1042,15 +929,11 @@
   .tarot-intro-actions {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px 12px;
-    margin-top: 14px;
   }
   .tarot-again {
     display: grid;
     justify-items: center;
     gap: 10px;
-    max-width: 700px;
     width: 100%;
     margin: 8px auto 0;
     padding: 24px 0 0;
@@ -1227,13 +1110,6 @@
     max-width: 560px;
     font-style: italic;
     overflow-wrap: anywhere;
-  }
-  .tarot-load-state {
-    width: 100%;
-    max-width: 560px;
-    margin: 0 auto 16px;
-    display: grid;
-    gap: 10px;
   }
   /* The lobby tile is 76×62: a small fan that fits, names hidden. */
   .lobby-summary .lobby-game .game-art.game-art--tarot {

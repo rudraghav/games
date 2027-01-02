@@ -2,6 +2,7 @@ import type { PartyAnswer, PartyQuestion, QuestionRound } from '@games/api-clien
 import { wallBetween } from './hearing';
 import type { Point, Zone } from './layout';
 import { canWalkTo, isFree } from './navigation';
+import { Store } from './store';
 import { rideAt } from './surfaces';
 
 /**
@@ -89,19 +90,15 @@ type Snapshot = { guestsMayStart: boolean; round: LiveRound | null };
 const nothing: Snapshot = { guestsMayStart: false, round: null };
 const keyOf = (round: QuestionRound) => [round.id, round.phase, round.index].join('/');
 
-export class QuestionSession {
-  private state = nothing;
-  private listeners = new Set<() => void>();
+export class QuestionSession extends Store<Snapshot> {
   private pressed: { key: string; side: Side } | null = null;
   private touchedAt = -Infinity;
   private settledAt = -Infinity;
   private closed = '';
 
-  subscribe = (listener: () => void) => {
-    this.listeners.add(listener);
-    return () => void this.listeners.delete(listener);
-  };
-  snapshot = () => this.state;
+  constructor() {
+    super(nothing);
+  }
 
   /** Any tap, key or step. */
   touch(now: number) {
@@ -129,15 +126,13 @@ export class QuestionSession {
     }
     const guestsMayStart = next?.guestsMayStart ?? false;
     if (!round && !before && guestsMayStart === this.state.guestsMayStart) return;
-    this.state = { guestsMayStart, round };
-    for (const listener of this.listeners) listener();
+    this.replace({ guestsMayStart, round });
   }
 
   clear = () => {
     this.pressed = null;
     if (this.state === nothing) return;
-    this.state = nothing;
-    for (const listener of this.listeners) listener();
+    this.replace(nothing);
   };
 
   /** The round is over: who agreed with you most, handed over once. */

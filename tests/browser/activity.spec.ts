@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { openGameSetup, attachPreviewAccess, requestAs, roomAs, roomTool } from './helpers';
+import { joinRoom } from './rooms';
 
 async function openActivity(page: Page) {
   await (await roomTool(page, 'Open game activity')).click();
@@ -27,12 +28,7 @@ test('public moves persist once across retries and refresh, with cards visible t
     await expect(page).toHaveURL(/\/rooms\/[\da-f-]+$/);
     id = new URL(page.url()).pathname.split('/').at(-1)!;
     const code = await page.locator('.room-code').innerText();
-    await other.goto('/');
-    await other.getByRole('button', { name: 'Join a room', exact: true }).click();
-    await other.getByRole('textbox', { name: 'Your name', exact: true }).fill('Activity Friend');
-    await other.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
-    await other.getByRole('button', { name: 'Join the room', exact: true }).click();
-    await expect(other).toHaveURL(page.url());
+    await joinRoom(other, code, 'Activity Friend', page.url());
     joined = true;
     await expect(page.getByRole('button', { name: /You’re ready/ })).toBeVisible();
     await expect(other.getByRole('button', { name: /You’re ready/ })).toBeVisible();

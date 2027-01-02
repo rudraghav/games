@@ -1,4 +1,5 @@
-import type { EnemyKind, Gun, Player } from './types';
+import { inHand } from './loadout';
+import type { EnemyKind, Player } from './types';
 
 /**
  * What each weapon family is for. A family beats some enemy types, is poor against others and has
@@ -188,7 +189,7 @@ export function suited(family: string | undefined, kind: EnemyKind, gap: number)
 
 /** The gun in hand decides how fast you walk and how soon you can dodge. */
 export function handling(p: Player, firing: boolean) {
-  const gun: Gun = (p.sidearm || !p.primary ? p.backup : p.primary).gun;
+  const { gun } = inHand(p);
   const job = jobOf(gun.family);
   return { walk: firing ? (job.brace ?? job.carry ?? 1) : (job.carry ?? 1), dodge: job.dodge ?? 1 };
 }

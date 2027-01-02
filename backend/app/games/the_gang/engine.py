@@ -20,13 +20,10 @@ STREETS = ("Preflop", "Flop", "Turn", "River")
 CHIP_COLORS = ("white", "yellow", "orange", "red")
 CHIP_MESSAGE = "Take, swap or return chips until everyone holds one."
 REVEAL_MESSAGE = "Reveal your pocket cards. Hands are revealed from the weakest red chip up."
-HAND_NAMES = ("High card", "Pair", "Two pair", "Three of a kind", "Straight", "Flush",
-              "Full house", "Four of a kind", "Straight flush")
 
 
 def hand_name(cards: list[str]) -> str:
-    rank = poker_rank(cards)
-    return "Royal flush" if rank == (8, 14) else HAND_NAMES[rank[0]]
+    return str(explain_poker_hand(cards)["category"])
 
 
 class GangEngine(BaseEngine):

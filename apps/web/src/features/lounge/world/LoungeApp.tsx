@@ -29,8 +29,10 @@ import { Arcade } from './Arcade';
 import { cabinetOf } from './arcade-relay';
 import { loungeApi } from './lounge-api';
 import { games as catalogue } from '@games/api-client/catalog';
-import { Avatar, Button, Modal } from '@games/ui';
+import { Avatar, Button, ErrorNote, Modal } from '@games/ui';
 import { api } from '@/lib/session';
+import { ButtonLink } from '@/shared/ButtonLink';
+import { errorWords } from '@/shared/error-words';
 import { roomInvite } from '@/shared/room-invite';
 import { gamePath, roomPath } from '@/shared/game-paths';
 import { loungeAccess } from '@/shared/lounge-access';
@@ -61,29 +63,30 @@ import { QUICK_LINES, TRAY_EMOTES, clinkWith, clinksForYou, emoteOf } from './mo
 import { TOYS, TOY_REVEAL_MS, duelLine, duelResult, duelWith, toyCommand, toyPendingText } from './model/toys';
 import { DRINKS, holdingLine, type Drink } from './model/drinks';
 import { HapticTrigger, canVibrate, defaultSettings, readSettings, saveSettings, type HapticSettings } from './model/haptics';
-import { playSound, setFireLevel, setSounds, useSoundsOn } from '@/shared/sound';
+import { playSound, setSounds, useSoundsOn } from '@/shared/sound';
 import { nearestSpot, PERSON_DIAMETER, type Point } from './model/layout';
+import { walkDirection } from './model/map-keys';
 import { banEnds, banMinutes, reportRequest } from './model/moderation';
-import { pose } from './model/motion';
+import { scenePeople } from './model/scene-people';
 import { assignRooms, buildSceneSpec, resultLine, type ListedRoom } from './model/scene-spec';
 import { TABLES_HURRY_MS, tablesChangingSoon, visiblePeople } from './model/session-rules';
 import { besideOf, placeLine, whosHere } from './model/whos-here';
 import { funName } from './model/fun-names';
 import { deviceStorage, localDay, markOffered, offeredToday } from './model/guestbook';
-import { crackleAt } from './model/fireside';
 import type { Guestbook } from '@games/api-client/lounge';
 import { hourParam } from './model/room-life';
 import type { LoungeSession, SessionStatus } from './lounge-session';
 import { leaveDock, openDock } from './lounge-dock';
-import { LoungeWorld, type Direction, type Person } from './lounge-world';
+import { LoungeWorld, type Person } from './lounge-world';
 import { Minimap } from './Minimap';
 import { PhotoDialog, PhotoListLine, PhotoStatus, usePhotoBooth, type SentMessage } from './PhotoBooth';
 import { createOverlayRegistry, JoystickLayer, WorldOverlay } from './overlay';
 import { BanDialog, BlockedPeople, GuestbookSection, LeaveGuestbookDialog, ModerationSection, Panel, PersonPanel, ReportDialog, SettingsDialog, StartTableDialog, TablePanel, WhosHerePanel, type HerePerson, type PanelPerson } from './panels';
 import type { SceneHandle, ScenePick } from './SalonScene';
-import { loungePath, type Destination } from '@/shared/lounge-path';
+import { loungePath, signInPath, type Destination } from '@/shared/lounge-path';
 import { nearbyMix } from './model/destination-audio';
 import { createDestinationAudio } from './destination-audio';
+import { followFire } from './fire-sound';
 import { besideLandmark, centre, layoutFor, nearLandmark, places } from './model/destinations';
 import { isTopDown } from './model/top-down';
 import { Spaces, SpaceTools } from './Spaces';
@@ -146,21 +149,6 @@ function GuestbookHere({
 const CHAT_LIMIT = 140;
 
 type Selection = { kind: 'table'; spot: string } | { kind: 'person'; id: string } | { kind: 'portal' } | { kind: 'guestbook' } | { kind: 'here' } | null;
-
-const keyDirections: Record<string, Direction> = {
-  ArrowUp: 'up',
-  ArrowDown: 'down',
-  ArrowLeft: 'left',
-  ArrowRight: 'right',
-  w: 'up',
-  s: 'down',
-  a: 'left',
-  d: 'right',
-  W: 'up',
-  S: 'down',
-  A: 'left',
-  D: 'right',
-};
 
 function typingInto(target: EventTarget | null) {
   return (
@@ -332,6 +320,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
   // Arrivals: "Asha arrived" with a one-tap wave, one card at a time.
   const [arrivals, setArrivals] = useState<Arrival[]>([]);
   const [pending, setPending] = useState(false);
+  const [personError, setPersonError] = useState<{ id: string; message: string } | null>(null);
   const [level, setLevel] = useState<ZoomLevel>('room');
   const [toast, setToast] = useState<string | null>(null);
   const [anonymous, setAnonymous] = useState(true);
@@ -358,29 +347,10 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
   useEffect(() => {
     guestbookLitRef.current = guestbookLit;
   }, [guestbookLit]);
-  // The fire's crackle (B5): only while sounds are on and you are in the salon, as loud as you
-  // are close to the hearth (`model/fireside.ts`); silent when the tab is hidden, stopped on leaving.
+  // The fire's crackle (B5): only while sounds are on and you are in the salon.
   useEffect(() => {
-    if (!salon) return;
-    if (!soundOn || status !== 'live') {
-      setFireLevel(0);
-      return;
-    }
-    let sent = -1;
-    const listen = () => {
-      const level = crackleAt(world.zone, world.position, document.hidden);
-      if (Math.abs(level - sent) < 0.02 && !(level === 0 && sent > 0)) return;
-      sent = level;
-      setFireLevel(level);
-    };
-    listen();
-    const unsubscribe = world.onSpatialChange(listen);
-    document.addEventListener('visibilitychange', listen);
-    return () => {
-      unsubscribe();
-      document.removeEventListener('visibilitychange', listen);
-      setFireLevel(0);
-    };
+    if (!salon || !soundOn || status !== 'live') return;
+    return followFire(world);
   }, [salon, soundOn, status, world]);
   useEffect(() => {
     if (salon || !soundOn || status !== 'live') return;
@@ -568,7 +538,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
       return message;
     } catch (error) {
       if (emote || toy) world.unsay();
-      setChatError(error instanceof Error ? error.message : 'That didn’t send. Try again.');
+      setChatError(errorWords(error, 'That didn’t send. Try again.'));
       return null;
     }
   }, [world]);
@@ -739,7 +709,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
       const typing = typingInto(event.target);
       const onMap = event.target === mapRef.current;
       if (typing && !onMap) return;
-      const direction = keyDirections[event.key];
+      const direction = walkDirection(event.key);
       if (direction) {
         event.preventDefault();
         world.press(direction, true);
@@ -758,7 +728,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
       }
     };
     const up = (event: KeyboardEvent) => {
-      const direction = keyDirections[event.key];
+      const direction = walkDirection(event.key);
       if (direction) world.press(direction, false);
     };
     const blur = () => world.releaseKeys();
@@ -779,24 +749,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
     return buildSceneSpec({
       zone: world.zone,
       selfId: world.selfId || 'self',
-      people: world.people(now).map((person) => {
-        const body = person.kind === 'self' ? pose(world.motion, reducedMotion) : { lean: 0, bob: 0 };
-        return {
-          id: person.id,
-          name: person.name,
-          avatar: person.avatar,
-          frame: person.frame,
-          photo: person.photo,
-          x: person.x,
-          z: person.z,
-          seated: person.seated,
-          self: person.kind === 'self',
-          lean: body.lean,
-          bob: body.bob,
-          speaking: world.bubbles.has(person.id),
-          held: person.held,
-        };
-      }),
+      people: scenePeople(world, world.people(now), reducedMotion),
       rooms: world.rooms,
       claims,
       ppu: zoom.current,
@@ -922,7 +875,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
       dock.gameCode = started.room.code;
       router.push(roomPath(started.room));
     } catch (error) {
-      setStartState({ pending: false, error: error instanceof Error ? error.message : 'The game could not start. Please try again.' });
+      setStartState({ pending: false, error: errorWords(error, 'The game could not start. Please try again.') });
       // Someone may have taken the table: show what is there now.
       void dock.session.refreshTables();
     }
@@ -936,7 +889,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
       setBookState({ pending: false, error: null });
       return true;
     } catch (error) {
-      setBookState({ pending: false, error: error instanceof Error ? error.message : 'That line didn’t save. Try again.' });
+      setBookState({ pending: false, error: errorWords(error, 'That line didn’t save. Try again.') });
       return false;
     }
   }
@@ -948,7 +901,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
       await cache.invalidateQueries({ queryKey: guestbookKey(zone) });
       setBookState({ pending: false, error: null });
     } catch (error) {
-      setBookState({ pending: false, error: error instanceof Error ? error.message : 'That line wasn’t removed. Try again.' });
+      setBookState({ pending: false, error: errorWords(error, 'That line wasn’t removed. Try again.') });
     }
   }
 
@@ -969,16 +922,19 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
       await loungeApi.report(built.request);
       setReportState({ pending: false, error: null, sent: true });
     } catch (error) {
-      setReportState({ pending: false, error: error instanceof Error ? error.message : 'That didn’t send. Try again.', sent: false });
+      setReportState({ pending: false, error: errorWords(error, 'That didn’t send. Try again.'), sent: false });
     }
   }
 
   async function removeFromZone(id: string) {
     setPending(true);
+    setPersonError(null);
     try {
       await loungeApi.kickFromZone(zone, id);
       world.forget(id);
       setSelection(null);
+    } catch (error) {
+      setPersonError({ id, message: errorWords(error, 'They weren’t removed. Try again.') });
     } finally {
       setPending(false);
     }
@@ -986,11 +942,14 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
 
   async function removePhotoOf(id: string) {
     setPending(true);
+    setPersonError(null);
     try {
       await loungeApi.removePhotoOf(id);
       const known = world.server.get(id);
       if (known) world.server.set(id, { ...known, photo: null });
       world.version += 1;
+    } catch (error) {
+      setPersonError({ id, message: errorWords(error, 'The photo wasn’t taken down. Try again.') });
     } finally {
       setPending(false);
     }
@@ -1005,11 +964,11 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
       setSelection(null);
       setBanState({ pending: false, error: null });
     } catch (error) {
-      setBanState({ pending: false, error: error instanceof Error ? error.message : 'That didn’t work. Try again.' });
+      setBanState({ pending: false, error: errorWords(error, 'That didn’t work. Try again.') });
     }
   }
 
-  const failed = (error: unknown) => (error instanceof Error ? error.message : 'That didn’t load. Try again.');
+  const failed = (error: unknown) => errorWords(error, 'That didn’t load. Try again.');
 
   async function loadLists(moderator: boolean) {
     setLists((current) => ({ ...current, blockedError: null, moderationError: null }));
@@ -1252,28 +1211,21 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
     const at = chips.length > 3 ? chips.findIndex((chip) => chip.action === action && !chip.primary) : -1;
     if (at >= 0) chips.splice(at, 1);
   }
+  // A moment leads, with one other choice beside it: never two rows of chips on a phone.
+  const lead = (label: string, action: ChipAction) => {
+    chips.splice(1);
+    for (const chip of chips) chip.primary = false;
+    chips.unshift({ label, action, primary: true });
+  };
   // A toast near you: clinking back comes first while it lasts.
   const clinkPerson = clink && !selection ? panelPerson(clink.id) : null;
-  if (clinkPerson) {
-    // The moment leads, with one other choice beside it: never two rows of chips on a phone.
-    chips.splice(1);
-    chips.forEach((chip) => (chip.primary = false));
-    chips.unshift({ label: `Clink with ${clinkPerson.name}`, action: 'clink', primary: true });
-  }
+  if (clinkPerson) lead(`Clink with ${clinkPerson.name}`, 'clink');
   // A card drawn near you: drawing against it comes first while it lasts (a toast still wins).
   const duelPerson = duel && !selection && !clinkPerson ? panelPerson(duel.id) : null;
-  if (duelPerson) {
-    chips.splice(1);
-    chips.forEach((chip) => (chip.primary = false));
-    chips.unshift({ label: `Draw against ${duelPerson.name}`, action: 'duel', primary: true });
-  }
+  if (duelPerson) lead(`Draw against ${duelPerson.name}`, 'duel');
   // A group photo called near you: getting in leads while it counts down (B9).
   const photoHost = photo.offer && !selection ? photo.offer.name : null;
-  if (photoHost) {
-    chips.splice(1);
-    chips.forEach((chip) => (chip.primary = false));
-    chips.unshift({ label: `Get in ${photoHost}’s photo`, action: 'photo', primary: true });
-  }
+  if (photoHost) lead(`Get in ${photoHost}’s photo`, 'photo');
   function wholeRoom() {
     pan.current = { x: 0, z: 0 };
     zoom.current = floor.current;
@@ -1295,7 +1247,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
     else if (action === 'start' && emptySpot) {
       setStartState({ pending: false, error: null });
       setStartAt(emptySpot);
-    } else if (action === 'sign-in') router.push(`/sign-in?next=${encodeURIComponent(loungePath(zone))}`);
+    } else if (action === 'sign-in') router.push(signInPath(loungePath(zone)));
     else if (action === 'watch' && (state.nearSpot ?? state.seatedSpot)) router.push(loungePath(zone, (state.nearSpot ?? state.seatedSpot)!));
     else if (action === 'sit' && state.nearSpot) world.approach(state.nearSpot, reducedMotion);
     else if (action === 'quick-seat' && quick) world.approach(quick.spot, reducedMotion);
@@ -1411,9 +1363,9 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
         <main className="lounge-ended">
           <h2>You’ve left {title}</h2>
           <p role="alert">{ended}</p>
-          <Link className="button button--primary button--md" href="/">
+          <ButtonLink variant="primary" href="/">
             Back to games
-          </Link>
+          </ButtonLink>
         </main>
       ) : view === 'map' ? (
         <div
@@ -1563,9 +1515,9 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
                 {byLandmark ? place.act : place.walk}
               </Button>
             ) : null}
-            {zone === 'stars' ? <Link className="button button--ghost button--md" href={gamePath('tarot')}>Private Tarot</Link> : null}
+            {zone === 'stars' ? <ButtonLink variant="ghost" href={gamePath('tarot')}>Private Tarot</ButtonLink> : null}
             {free && status === 'live' ? (
-              anonymous ? <Link className="button button--secondary button--md" href={`/sign-in?next=${encodeURIComponent(loungePath(zone))}`}>Sign in to host a game</Link> :
+              anonymous ? <ButtonLink variant="secondary" href={signInPath(loungePath(zone))}>Sign in to host a game</ButtonLink> :
               <Button variant="secondary" onClick={() => {
                 setStartState({ pending: false, error: null });
                 setStartAt(free.spot);
@@ -1620,9 +1572,9 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
                           Sit
                         </Button>
                       ) : null}
-                      <Link className="button button--ghost button--md" href={`${gamePath(room.gameId)}?mode=bots`} aria-label={`Play ${room.gameName} now with bots`}>
+                      <ButtonLink variant="ghost" href={`${gamePath(room.gameId)}?mode=bots`} aria-label={`Play ${room.gameName} now with bots`}>
                         Play now
-                      </Link>
+                      </ButtonLink>
                     </div>
                   </li>
                 ))}
@@ -1692,6 +1644,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
               blocked={world.blocked.has(selectedPerson.id)}
               moderator={world.moderator}
               pending={pending}
+              error={personError?.id === selectedPerson.id ? personError.message : null}
               onClose={() => setSelection(null)}
               onMute={() => {
                 world.mute(selectedPerson.id, !world.muted.has(selectedPerson.id));
@@ -1997,7 +1950,7 @@ function NamePrompt({ title, onDone }: { title: string; onDone: () => void }) {
             await api.profile(name.trim(), 0);
             onDone();
           } catch (caught) {
-            setError(caught instanceof Error ? caught.message : 'That name didn’t save.');
+            setError(errorWords(caught, 'That name didn’t save.'));
             setPending(false);
           }
         }}
@@ -2012,11 +1965,7 @@ function NamePrompt({ title, onDone }: { title: string; onDone: () => void }) {
             Another
           </Button>
         </div>
-        {error ? (
-          <p className="error-note" role="alert">
-            {error}
-          </p>
-        ) : null}
+        <ErrorNote>{error}</ErrorNote>
         <Button type="submit" pending={pending} disabled={!name.trim()}>
           Enter {title}
         </Button>

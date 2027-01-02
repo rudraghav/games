@@ -94,7 +94,11 @@ def transfer(s: State, source: str, target: str, ident: str, cards: dict[str, De
 
 
 def take_candidates(s: State, target: str, kind: str, cards: dict[str, DealCard]) -> list[str]:
-    if kind == "heist":
+    """Cards an effect may move from its target: the bank for Heist and Tax, properties otherwise.
+
+    The bank is the saved list itself, so callers only read the result.
+    """
+    if kind in ("heist", "tax"):
         return s["banks"][target]
     return [card for group in s["properties"][target].values() for card in group
             if cards[card].kind == "property"]

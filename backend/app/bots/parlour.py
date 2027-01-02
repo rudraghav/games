@@ -7,13 +7,15 @@ from hashlib import sha256
 from itertools import count
 from math import comb, gcd
 
-from app.bots.context import Context
+from app.bots.context import BotPolicy, Context
 from app.core.contracts import Action, LegalAction
+from app.games.housie.engine import PRIZES
+from app.games.liars_dice.engine import matching
 from app.games.quiz_night.questions import BY_ID
 from app.games.two_truths.bot_sets import BOT_SETS
 
-# Smaller prizes first: Full house ends the match, so it is always claimed last.
-HOUSIE_CLAIM_ORDER = ["early_five", "top_line", "middle_line", "bottom_line", "full_house"]
+# Smaller prizes first: Full house ends the match, so it must stay last in PRIZES.
+HOUSIE_CLAIM_ORDER = [key for key, _, _ in PRIZES]
 # How sure a bot wants to be of its own opening bid.
 OPENING_CONFIDENCE = 0.62
 KIND_WEIGHTS = {"truth": 0.45, "dare": 0.35, "burning": 0.2}
@@ -60,7 +62,7 @@ def _liars_dice(ctx: Context) -> Action:
 
     def holds(quantity: int, face: int) -> float:
         counts_one = wild and face != 1
-        have = sum(die == face or (counts_one and die == 1) for die in own)
+        have = matching(own, face, wild)
         return at_least(unknown, 1 / 3 if counts_one else 1 / 6, quantity - have)
 
     bids = ctx.of("bid")
@@ -218,13 +220,11 @@ def _two_truths(ctx: Context) -> Action:
     return ctx.action(ctx.pick(votes))
 
 
-def parlour_action(ctx: Context) -> Action | None:
-    policy = {
-        "housie": _housie,
-        "liars-dice": _liars_dice,
-        "bluff": _bluff,
-        "truth-or-dare": _truth_or_dare,
-        "quiz-night": _quiz_night,
-        "two-truths": _two_truths,
-    }.get(ctx.view.game_id)
-    return policy(ctx) if policy else None
+PARLOUR_POLICIES = {
+    "housie": BotPolicy(_housie),
+    "liars-dice": BotPolicy(_liars_dice),
+    "bluff": BotPolicy(_bluff),
+    "truth-or-dare": BotPolicy(_truth_or_dare),
+    "quiz-night": BotPolicy(_quiz_night, own_level=True),
+    "two-truths": BotPolicy(_two_truths, own_level=True),
+}

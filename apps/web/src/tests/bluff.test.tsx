@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { mapRoom } from '@games/api-client/mappers';
 import { bluffDetails, bluffRanks } from '@games/api-client';
 import { fixtures } from '@/stories/generated/rooms';
 import { midgameScenarios } from '@/stories/generated/midgame-scenarios';
@@ -13,19 +12,15 @@ import {
   suggestedRank,
   toggleCard,
 } from '@/games/bluff/bluff-view';
-import type { TableProps } from '@/games/types';
+import { tableProps } from './support/table-props';
 
-function fromRoom(wire: Parameters<typeof mapRoom>[0], selfId: string): TableProps {
-  const room = mapRoom(wire);
-  return { room, match: room.game!, selfId, pending: false, onAction: () => undefined };
-}
 const opening = () => {
   const fixture = fixtures.find((f) => f.label === 'Bluff · minimum seats')!;
-  return fromRoom(fixture.room, fixture.selfId);
+  return tableProps(fixture.room, fixture.selfId);
 };
 const scenario = (id: string) => {
   const found = midgameScenarios.find((s) => s.id === id)!;
-  return fromRoom(found.room, found.selfId);
+  return tableProps(found.room, found.selfId);
 };
 const sample = {
   rank: 'Q',

@@ -6,11 +6,11 @@ import { levelOf, PORTRAIT_YAW, safeCentreTarget, tiltFor, toScreenOffset } from
 import { fitTableButton } from './declutter';
 import { centre, layoutFor } from './destinations';
 import { inFrontOf } from './layout';
+import { walkDirection } from './map-keys';
 import { isFree } from './navigation';
 import { formation } from './party-groups';
 import {
   approachPartyTable,
-  partyDirection,
   partyEnter,
   partyFrame,
   partyLabels,
@@ -145,9 +145,16 @@ describe('private party map', () => {
     const world = new LoungeWorld(layoutFor('garden'));
     world.setYaw(PORTRAIT_YAW);
     const { x } = world.position;
-    expect(partyDirection('ArrowUp')).toBe(partyDirection('W'));
-    expect(partyDirection('Enter')).toBeUndefined();
-    world.press(partyDirection('ArrowDown')!, true);
+    for (const [arrow, letter, way] of [
+      ['ArrowUp', 'w', 'up'],
+      ['ArrowDown', 's', 'down'],
+      ['ArrowLeft', 'a', 'left'],
+      ['ArrowRight', 'd', 'right'],
+    ])
+      for (const key of [arrow, letter, letter.toUpperCase()]) expect(walkDirection(key)).toBe(way);
+    expect(walkDirection('Enter')).toBeUndefined();
+    expect(walkDirection(undefined)).toBeUndefined();
+    world.press(walkDirection('ArrowDown')!, true);
     for (let frame = 0; frame < 100; frame++) {
       world.tick(frame * 20, 0.02, false);
       expect(isFree(world.zone, world.position)).toBe(true);

@@ -32,7 +32,7 @@ generated check in an ordinary browser leaves the workload blocked.
   deliberately reports one failure. Verify the WebGL stop message, nonzero exit,
   one unstarted case and no leftover test browser or profile.
 
-The Last Local spec checks the home link, Solo filter, search, both renderers, controls and return to Games. The 39 home entries include the local shooter alongside 38 server entries.
+The Last Local spec checks the home link, Solo filter, search, both renderers, controls and return to Games. The 42 home entries are 38 server games and the four in `browser-games.ts`; `home-catalogue.ts` counts them. `first-person-games.spec.ts` opens Cinder Cross and Tanker Yard from the home, fires, pauses, resumes and goes back, with keys on desktop and taps on a phone.
 
 Routine `pnpm test:browser` checks independent sessions and responsive controls.
 
@@ -268,6 +268,12 @@ states a real run cannot reach on demand: the share sheet payload, the copies
 without one, search that is empty, failing or rate-limited, and a non-host's
 read-only view. Room codes read from `.room-code` are grouped ("482 913"); the
 join field accepts them as they are.
+
+`rooms.ts` has the room steps: `ownRooms()` at the top of a spec closes each test's
+room and contexts afterwards, `closeRoom(id, actors)` closes one room, and `joinRoom`
+and `seatFriend` bring a friend in by code. `midgame.ts` opens a saved table on the
+local review page, `question-table.ts` checks the question tables, and `party.ts`
+signs in test players, opens a party and serves the offline previews.
 
 `secret-santa.spec.ts` covers Secret Santa on both device projects. Mocked
 tests render states a real run cannot reach on demand: the private link page

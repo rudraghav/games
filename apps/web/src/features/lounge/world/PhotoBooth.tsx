@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { Camera, Download, Share2 } from 'lucide-react';
-import { Button, Modal } from '@games/ui';
+import { Button, Modal, buttonClass } from '@games/ui';
+import { errorWords } from '@/shared/error-words';
 import type { AtlasPerson } from './avatar-atlas';
 import type { LoungeWorld } from './lounge-world';
 import {
@@ -129,7 +130,7 @@ export function usePhotoBooth(
             return taken;
           }),
         )
-        .catch((error: unknown) => setNote(error instanceof Error ? error.message : 'The picture couldn’t be drawn.'))
+        .catch((error: unknown) => setNote(errorWords(error, 'The picture couldn’t be drawn.')))
         .finally(() => setDeveloping(false));
     }, Math.max(0, takeAt - performance.now()));
     return () => window.clearTimeout(timer);
@@ -304,7 +305,7 @@ export function PhotoDialog({ booth }: { booth: PhotoBooth }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="lounge-photo-picture" src={picture.url} alt={picture.alt} width={1080} height={1080} />
           <div className="lounge-photo-actions">
-            <a className="button button--primary button--md" href={picture.url} download={picture.fileName}>
+            <a className={buttonClass({ variant: 'primary' })} href={picture.url} download={picture.fileName}>
               <Download size={16} aria-hidden="true" />
               Save picture
             </a>

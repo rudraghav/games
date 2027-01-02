@@ -1,8 +1,7 @@
 import { z } from 'zod';
-import type { components } from './generated/schema';
+import { count, counts as points, type GameDetail } from './detail-schema';
 
 const side = z.enum(['a', 'b']);
-const points = z.record(z.string(), z.number().int().nonnegative());
 
 /** The five decisions a seat can lock in: its side, then its guess of the majority. */
 export const wouldRatherChoices = ['a:a', 'a:b', 'b:a', 'b:b', 'pass'] as const;
@@ -33,9 +32,9 @@ const wouldRatherSchema = z
         predictions: z.record(z.string(), side.nullable()),
         tallies: z
           .object({
-            a: z.number().int().nonnegative(),
-            b: z.number().int().nonnegative(),
-            pass: z.number().int().nonnegative(),
+            a: count,
+            b: count,
+            pass: count,
           })
           .strict(),
         answer: side.nullable(),
@@ -49,7 +48,7 @@ const wouldRatherSchema = z
 export type WouldRatherDetails = ReturnType<typeof wouldRatherDetails>;
 export type WouldRatherResult = NonNullable<WouldRatherDetails['result']>;
 
-export function wouldRatherDetails(detail: components['schemas']['GameView']['detail']) {
+export function wouldRatherDetails(detail: GameDetail) {
   const data = wouldRatherSchema.parse(detail);
   return {
     mode: data.mode,

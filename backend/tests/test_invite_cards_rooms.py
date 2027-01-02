@@ -1,19 +1,8 @@
 """A host's secret invite link previews a card; codes, closed, rotated and 18+ rooms never do (C11)."""
 
-import pytest
-from fastapi.testclient import TestClient
-from room_helpers import create, player, require_isolated
-
-from app.main import app
+from room_helpers import create, player
 
 NO_CARD = {"detail": "No preview for that link."}
-
-
-@pytest.fixture
-def client():
-    require_isolated()
-    with TestClient(app) as client:
-        yield client
 
 
 def card(client, invite):

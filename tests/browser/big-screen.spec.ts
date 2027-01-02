@@ -1,5 +1,6 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { openGameSetup, requestAs, roomAs, type RoomView, roomTool } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { openGameSetup, requestAs, roomAs, roomTool } from './helpers';
+import { joinRoom, ownRooms, type OwnedRun } from './rooms';
 
 /**
  * Big-screen host mode: a host opens the room's big screen in a second tab
@@ -7,31 +8,9 @@ import { openGameSetup, requestAs, roomAs, type RoomView, roomTool } from './hel
  * live with no controls and none of the host's own answer. Also: a 20-seat
  * lobby stays a compact list on a 320px phone. Every room is closed again.
  */
-type Owned = { id?: string; players: Page[]; contexts: BrowserContext[] };
-const owned = new WeakMap<Page, Owned>();
+const own = ownRooms();
 
 test.use({ trace: 'off', screenshot: 'off' });
-
-test.afterEach(async ({ page }) => {
-  test.setTimeout(60000);
-  const run = owned.get(page);
-  if (!run) return;
-  try {
-    if (run.id) {
-      const response = await requestAs(page, `rooms/${run.id}`);
-      if (response.status() !== 404) {
-        if (((await response.json()) as RoomView).status === 'playing')
-          expect((await requestAs(page, `rooms/${run.id}/abandon`, 'POST')).status()).toBe(200);
-        for (const actor of run.players)
-          expect([200, 404]).toContain(
-            (await requestAs(actor, `rooms/${run.id}/leave`, 'POST')).status(),
-          );
-      }
-    }
-  } finally {
-    for (const context of run.contexts) await context.close();
-  }
-});
 
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: test.info().outputPath(`${name}.png`), fullPage: true });
@@ -75,7 +54,7 @@ async function createQuiz(
   return new URL(page.url()).pathname.split('/').at(-1)!;
 }
 
-async function joinFriend(page: Page, run: Owned, name: string) {
+async function joinFriend(page: Page, run: OwnedRun, name: string) {
   const code = await page.locator('.room-code').innerText();
   const context = await page
     .context()
@@ -87,12 +66,7 @@ async function joinFriend(page: Page, run: Owned, name: string) {
   run.contexts.push(context);
   const friend = await context.newPage();
   run.players.push(friend);
-  await friend.goto('/');
-  await friend.getByRole('button', { name: 'Join a room', exact: true }).click();
-  await friend.getByRole('textbox', { name: 'Your name', exact: true }).fill(name);
-  await friend.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
-  await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
-  await expect(friend).toHaveURL(page.url());
+  await joinRoom(friend, code, name, page.url());
   return friend;
 }
 
@@ -110,8 +84,7 @@ test('the big screen follows a Quiz night table live and shows no private answer
   page,
 }) => {
   test.setTimeout(240000);
-  const run: Owned = { players: [page], contexts: [] };
-  owned.set(page, run);
+  const run = own(page);
   const roomId = await createQuiz(page, 'Host Asha', 3, 1);
   run.id = roomId;
   const friend = await joinFriend(page, run, 'Friend Ben');
@@ -218,8 +191,7 @@ test('the big screen follows a Quiz night table live and shows no private answer
 
 test('a 20-seat lobby is a compact list on a 320px phone', async ({ page }) => {
   test.setTimeout(240000);
-  const run: Owned = { players: [page], contexts: [] };
-  owned.set(page, run);
+  const run = own(page);
   await page.setViewportSize({ width: 320, height: 720 });
   run.id = await createQuiz(page, 'Host Priya', 20, 18);
   const seats = page.locator('.lobby-seats');
@@ -281,8 +253,7 @@ const layouts = [
 
 test('each layout draws a live table with no controls and no sideways scroll', async ({ page }) => {
   test.setTimeout(300000);
-  const run: Owned = { players: [page], contexts: [] };
-  owned.set(page, run);
+  const run = own(page);
   const screen = await page.context().newPage();
   for (const { game, seats, layout, marker } of layouts) {
     const roomId = await createQuiz(page, 'Host Mira', seats, seats - 1, game);

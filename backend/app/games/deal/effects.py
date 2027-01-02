@@ -1,7 +1,14 @@
 from app.core.contracts import Action, RuleError, State
 from app.games.deal.deck import DealCard
 from app.games.deal.payments import combine_payment_bundles, payment_bundles
-from app.games.deal.table import assets, groups_for, locate, transfer, transfer_cards
+from app.games.deal.table import (
+    assets,
+    groups_for,
+    locate,
+    take_candidates,
+    transfer,
+    transfer_cards,
+)
 
 
 def public_transfers(s: State, effect: dict, cards: dict[str, DealCard]) -> list[dict]:
@@ -140,17 +147,7 @@ def act(s: State, player: str, action: Action, cards: dict[str, DealCard], mercy
                     if cards[card].action == "shack":
                         s["links"][card] = action.card
         transfer(s, target, action.target, action.card, cards)
-        remaining = (
-            s["banks"][target]
-            if effect["kind"] == "tax"
-            else [
-                c
-                for g in s["properties"][target].values()
-                for c in g
-                if cards[c].kind == "property"
-            ]
-        )
-        if len(remaining) <= 1:
+        if len(take_candidates(s, target, effect["kind"], cards)) <= 1:
             s["queue"].pop(0)
         return
     if effect["blocked"] or resolve(s, effect, cards, mercy):

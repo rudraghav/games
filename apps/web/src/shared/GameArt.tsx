@@ -229,26 +229,3 @@ export function GameArt({ game }: { game: Game }) {
     </div>
   );
 }
-
-export function HeroScene() {
-  return (
-    <div className="hero-scene" aria-hidden="true">
-      <div className="scene-oval" />
-      <div className="hero-card">
-        <PlayingCard card={card('A', 'ink', '♠')} />
-      </div>
-      <div className="hero-card">
-        <PlayingCard card={card('7', 'red')} family="shedding" />
-      </div>
-      <div className="hero-card">
-        <PlayingCard card={card('K', 'red', '♥')} />
-      </div>
-      <div className="hero-card">
-        <PlayingCard card={card('-2', 'blue')} family="grid" />
-      </div>
-      <span className="scene-star">✳</span>
-      <span className="scene-chip" />
-      <span className="scene-caption">Pull up a chair.</span>
-    </div>
-  );
-}

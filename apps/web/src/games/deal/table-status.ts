@@ -1,22 +1,9 @@
 import type { Card, DealDetails, Match, Room } from '@games/api-client';
 import { playerName } from '../types';
 import { distinctNames } from '../shared/seat-names';
+import { nameList, plural } from '@/shared/words';
+import { EFFECT_TITLES } from './decisions';
 import { bankValue, groupName } from './presentation';
-
-/** Printed card names for the pending effects a table can be waiting on. */
-const EFFECT_NAMES: Record<string, string> = {
-  sly: 'Sly deal',
-  forced: 'Forced deal',
-  breaker: 'Deal breaker',
-  heist: 'Heist',
-  crash: 'Market crash',
-  super_sly: 'Super sly deal',
-  tough: 'Tough luck',
-  repossession: 'Repossession',
-  tax: 'Tax collector',
-  unfair: 'Unfair trade',
-  forced_debt: 'Forced debt',
-};
 
 /** Short printed colour names for chips: the name is the cue, never colour alone. */
 export const SHORT_SET_NAMES: Record<string, string> = {
@@ -51,20 +38,16 @@ export function denominations(bank: Card[]): Denomination[] {
 
 export const bankTotal = (bank: Card[]) => bank.reduce((sum, card) => sum + bankValue(card), 0);
 
-const list = (names: string[]) =>
-  names.length <= 1
-    ? names[0] || ''
-    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-
 /** Debts as "Mira" or "Mira ×2, Sam" from a debtor's list of creditors. */
 export function debtNames(room: Room, creditors: string[], selfId: string) {
   const counts = new Map<string, number>();
   for (const id of creditors) counts.set(id, (counts.get(id) || 0) + 1);
-  return list(
+  return nameList(
     [...counts.entries()].map(
       ([id, count]) =>
         `${id === selfId ? 'you' : playerName(room, id)}${count > 1 ? ` ×${count}` : ''}`,
     ),
+    Infinity,
   );
 }
 
@@ -87,7 +70,9 @@ function effectName(details: DealDetails) {
   if (!effect) return details.pending || 'action';
   if (effect.kind === 'bill')
     return effect.source_collection ? `${effect.amount ?? 0}M rent` : `${effect.amount ?? 0}M bill`;
-  return EFFECT_NAMES[effect.kind] || effect.kind.replaceAll('_', ' ');
+  // Said mid-sentence, so only the first letter stays a capital.
+  const title = EFFECT_TITLES[effect.kind];
+  return title ? title.charAt(0) + title.slice(1).toLowerCase() : effect.kind.replaceAll('_', ' ');
 }
 
 /** A settled No Mercy debt hands one card to its creditor before the turn resumes. */
@@ -134,14 +119,15 @@ export function tableStatus(
 
   if (match.phase === 'finished') {
     const winners = match.winners;
-    const sets = list(
+    const sets = nameList(
       details.collections
         .filter((group) => group.player === winners[0] && group.complete)
         .map((group) => groupName(group.key, details.propertyGroups)),
+      Infinity,
     );
     const text = !winners.length
       ? 'Match over'
-      : `${winners.includes(selfId) ? 'You' : list(winners.map(nameOf))} won${sets ? ` with ${sets}` : ''}`;
+      : `${winners.includes(selfId) ? 'You' : nameList(winners.map(nameOf), Infinity)} won${sets ? ` with ${sets}` : ''}`;
     return { text, tone: 'complete', plays: null, title: 'Match over', hint: text };
   }
 
@@ -230,7 +216,7 @@ export function tableStatus(
     if (current === selfId) {
       const extra = Math.max(0, match.hand.length - 7);
       return {
-        text: `Discard ${extra} card${extra === 1 ? '' : 's'}: you can keep 7`,
+        text: `Discard ${plural(extra, 'card')}: you can keep 7`,
         tone: 'active',
         plays: null,
         title: 'Discard down to 7',
@@ -265,7 +251,7 @@ export function tableStatus(
     return {
       text:
         extra > 0 && left > 0
-          ? `Your turn: ending now means discarding ${extra} card${extra === 1 ? '' : 's'}`
+          ? `Your turn: ending now means discarding ${plural(extra, 'card')}`
           : 'Your turn',
       tone: 'active',
       plays: { left, owner: 'you', mine: true },

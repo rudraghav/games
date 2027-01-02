@@ -7,6 +7,7 @@ import {
   formatDegree,
   planetLabels,
   planetSymbols,
+  systemLabel,
   wheelPoint,
   zodiacSign,
 } from './astrology-presentation';
@@ -506,7 +507,7 @@ export function AstrologyChart({ chart }: { chart: ChartData }) {
           onValueChange={setSystem}
           items={chart.charts.map((entry) => ({
             value: entry.system,
-            label: entry.system === 'western' ? 'Western' : 'Vedic',
+            label: systemLabel(entry.system),
             content: <SystemChart key={entry.system} chart={entry} />,
           }))}
         />

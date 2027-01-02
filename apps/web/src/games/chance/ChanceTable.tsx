@@ -8,17 +8,17 @@ import {
   type ActionOption,
   type SlotSymbol,
 } from '@games/api-client';
+import { signed } from '@/shared/words';
+import { chipFace } from '../shared/chips';
 import { useTableDraft } from '../shared/table-draft';
 import type { TableProps } from '../types';
 import { ChanceHistory, PocketToken, spinFace, spinOutcome } from './ChanceHistory';
 import {
   betTip,
   chips,
-  chipTier,
   OUTSIDE_BETS,
   pocketColor,
   rouletteBetName,
-  signedChips,
   slotNames,
 } from './chance-format';
 import { RouletteWheel } from './RouletteWheel';
@@ -32,7 +32,7 @@ const COLOR_NAMES = { red: 'Red', black: 'Black', green: 'Green' } as const;
 /** A casino chip. The number is its stake; the colour only echoes the denomination. */
 function Chip({ amount }: { amount: number }) {
   return (
-    <span className="chance-chip" data-chip={chipTier(amount)} aria-hidden="true">
+    <span className="chance-chip" data-chip={chipFace(amount)} aria-hidden="true">
       {amount}
     </span>
   );
@@ -338,7 +338,7 @@ function PlayerChanceTable({ match, room, selfId, pending, onAction }: TableProp
                     <i />
                   </span>
                 ) : null}
-                <em>{spinOutcome(last.net)}</em> {signedChips(last.net)} net
+                <em>{spinOutcome(last.net)}</em> {signed(last.net)} net
               </span>
               <small>
                 {'choice' in last ? `${rouletteBetName(last.choice)} · ` : ''}Staked{' '}
@@ -394,7 +394,7 @@ function PlayerChanceTable({ match, room, selfId, pending, onAction }: TableProp
                       size="sm"
                       variant="secondary"
                       className="chance-chip"
-                      data-chip={chipTier(preset)}
+                      data-chip={chipFace(preset)}
                       data-tip={`Stake ${chips(preset)}`}
                       disabled={locked || !action}
                       aria-pressed={amount === preset}

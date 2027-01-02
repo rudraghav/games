@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { mapRoom } from '@games/api-client/mappers';
 import { liarsDiceDetails, type ActionOption, type Match } from '@games/api-client';
 import { fixtures } from '@/stories/generated/rooms';
 import { LiarsDiceTable } from '@/games/liars-dice/LiarsDiceTable';
@@ -13,43 +12,23 @@ import {
   revealSummary,
 } from '@/games/liars-dice/bid-builder';
 import type { TableProps } from '@/games/types';
+import { actionOption } from './support/actions';
+import { tableProps } from './support/table-props';
 
 const diceFixtures = fixtures.filter((item) => item.room.game_id === 'liars-dice');
 
 function props(index = 0): TableProps {
   const fixture = diceFixtures[index];
-  const room = mapRoom(fixture.room);
-  return { room, match: room.game!, selfId: fixture.selfId, pending: false, onAction: () => {} };
+  return tableProps(fixture.room, fixture.selfId);
 }
 
-const bid = (face: number, minimum: number, maximum: number): ActionOption => ({
-  label: `Bid face ${face}`,
-  value: {
-    type: 'bid',
-    card: '',
-    target: '',
-    color: '',
-    choice: String(face),
-    amount: 0,
-    slot: 0,
-    cards: [],
-    groups: [],
-  },
-  input: 'amount',
-  minimum,
-  maximum,
-  step: 1,
-  eligibleCards: [],
-});
-const callLiar: ActionOption = {
-  label: 'Call liar',
-  value: { ...bid(1, 1, 1).value, type: 'call_liar', choice: '' },
-  input: null,
-  minimum: null,
-  maximum: null,
-  step: 1,
-  eligibleCards: [],
-};
+const bid = (face: number, minimum: number, maximum: number) =>
+  actionOption(
+    `Bid face ${face}`,
+    { type: 'bid', choice: String(face) },
+    { input: 'amount', minimum, maximum },
+  );
+const callLiar = actionOption('Call liar', { type: 'call_liar' });
 
 function withDetail(base: TableProps, detail: Record<string, unknown>, actions: ActionOption[]) {
   const match: Match = { ...base.match, detail: { ...base.match.detail, ...detail }, actions };

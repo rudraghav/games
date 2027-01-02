@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Check } from 'lucide-react';
 import { ApiError, type Action, type ActionOption, type TwoTruthsDetails } from '@games/api-client';
-import { Button, DecisionDock } from '@games/ui';
+import { Button, DecisionDock, RadioPill } from '@games/ui';
+import { plural } from '@/shared/words';
 import { checkStatement, flatten, length } from './statement-rules';
 import { fieldErrors, nextWritingMove, type Own, type Wanted } from './writing-outbox';
-import { plural } from './two-truths-view';
 
 /** How long a sent move may go unseen (the room drops a move sent while another saves). */
 const UNSEEN_MS = 2500;
@@ -267,20 +267,20 @@ export function WritingPanel({
                   {size} / {limits.maxLength}
                 </span>
               </div>
-              <label className="tt-lie">
-                <input
-                  type="radio"
-                  name="two-truths-lie"
-                  checked={wanted.lie === slot}
-                  aria-label={`Statement ${slot + 1} is the lie`}
-                  disabled={paused}
-                  onChange={() => {
-                    setProblem(null);
-                    want((current) => ({ ...current, lie: slot }));
-                  }}
-                />
+              <RadioPill
+                tone="danger"
+                className="tt-lie"
+                name="two-truths-lie"
+                checked={wanted.lie === slot}
+                aria-label={`Statement ${slot + 1} is the lie`}
+                disabled={paused}
+                onChange={() => {
+                  setProblem(null);
+                  want((current) => ({ ...current, lie: slot }));
+                }}
+              >
                 <span aria-hidden="true">This is the lie</span>
-              </label>
+              </RadioPill>
             </li>
           );
         })}

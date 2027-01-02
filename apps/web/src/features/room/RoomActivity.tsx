@@ -4,6 +4,9 @@ import { ArrowDown, ChevronDown, History } from 'lucide-react';
 import { PlayingCard, Button } from '@games/ui';
 import type { Room } from '@games/api-client';
 import { gameById } from '@games/api-client/catalog';
+import { memberOf } from '@/games/shared/members';
+import { plural } from '@/shared/words';
+import { cardFamilyOf } from './card-family';
 
 export function RoomActivity({ room, showHeading = true }: { room: Room; showHeading?: boolean }) {
   const latest = useRef<HTMLLIElement>(null);
@@ -14,24 +17,8 @@ export function RoomActivity({ room, showHeading = true }: { room: Room; showHea
   }, []);
   const [seenThrough, setSeenThrough] = useState(room.activity.at(-1)?.version || 0);
   const family = gameById(room.gameId).family;
-  const cardFamily =
-    family === 'property'
-      ? 'property'
-      : family === 'shedding'
-        ? 'shedding'
-        : family === 'grid'
-          ? 'grid'
-          : 'standard';
-  const cardFrames = [
-    'property',
-    'shedding',
-    'grid',
-    'casino',
-    'rummy',
-    'palace',
-    'cooperative-poker',
-  ].includes(family);
-  const name = (id: string) => room.members.find((member) => member.id === id)?.name || 'Player';
+  const cardFamily = cardFamilyOf(family);
+  const name = (id: string) => memberOf(room, id)?.name || 'Player';
   const unread = room.activity.filter((event) => event.version > seenThrough).length;
   return (
     <section ref={scroller} className="room-activity" aria-label="Game activity">
@@ -52,7 +39,7 @@ export function RoomActivity({ room, showHeading = true }: { room: Room; showHea
           }}
         >
           <ArrowDown size={14} />
-          {unread} new move{unread === 1 ? '' : 's'}
+          {plural(unread, 'new move')}
         </Button>
       ) : null}
       {!room.activity.length ? (
@@ -97,7 +84,7 @@ export function RoomActivity({ room, showHeading = true }: { room: Room; showHea
                     </summary>
                     <div>
                       {event.cards.map((card) =>
-                        cardFrames ? (
+                        cardFamily ? (
                           <PlayingCard key={card.id} card={card} family={cardFamily} compact />
                         ) : (
                           <span className="activity-piece" key={card.id} data-color={card.color}>
@@ -111,7 +98,7 @@ export function RoomActivity({ room, showHeading = true }: { room: Room; showHea
                 ) : null}
                 {event.count !== null && event.count > event.cards.length ? (
                   <p className="activity-count">
-                    {event.count} card{event.count === 1 ? '' : 's'}
+                    {plural(event.count, 'card')}
                     {event.cards.length ? ' involved' : ''}
                   </p>
                 ) : null}

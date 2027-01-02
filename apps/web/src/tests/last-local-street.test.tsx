@@ -5,20 +5,10 @@ import { createArena, createState, step } from '@/games/last-local/simulation';
 import { StreetLens } from '@/games/last-local/street-lens';
 import { inPassage, outward } from '@/games/last-local/gates';
 import { itinerary, resolveChoice } from '@/games/last-local/tour';
-import type { Input } from '@/games/last-local/types';
 import { guns } from '@/games/last-local/weapons';
+import { facingRight as idle } from './support/last-local';
 
 const bazaar = maps.find((m) => m.id === 'charminar')!;
-const idle: Input = {
-  mx: 0,
-  my: 0,
-  ax: 1,
-  ay: 0,
-  fire: false,
-  reload: false,
-  interact: false,
-  swap: false,
-};
 const run = (mode: 'classic' | 'swarm' | 'siege' = 'swarm', seed = 224) =>
   createState(bazaar, guns[0], seed, mode !== 'classic', mode === 'siege', 'street');
 

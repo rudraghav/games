@@ -3,10 +3,11 @@ import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, ChevronDown, Minus, Plus } from 'lucide-react';
-import { Avatar, Button, Modal, ChoiceGroup } from '@games/ui';
+import { Avatar, Button, ErrorNote, Modal, ChoiceGroup } from '@games/ui';
 import { games, gameById } from '@games/api-client/catalog';
 import { ApiError } from '@games/api-client';
 import { api } from '@/lib/session';
+import { errorWords } from './error-words';
 import { PartyAdmission, type GuestPolicy } from './PartyAdmission';
 import { keys } from './query-keys';
 import { rememberedPlayer, rememberPlayer } from './player-preferences';
@@ -21,6 +22,7 @@ import { RoomCodeField } from './RoomCodeField';
 import { ADULTS_ONLY, adultsGate } from './adults-only';
 import { isQuizSettings } from './quiz-settings';
 import { QuizSettingsFields } from './QuizSettingsFields';
+import { plural } from './words';
 
 interface RoomDialogProps {
   open: boolean;
@@ -174,7 +176,7 @@ export function RoomDialog({
         if (request === 'waiting')
           setError('Your request hasn’t been approved yet. Try again in a moment.');
         else setRequest('ask');
-      } else setError(error instanceof Error ? error.message : 'Please try again.');
+      } else setError(errorWords(error));
     } finally {
       setPending(false);
     }
@@ -309,8 +311,8 @@ export function RoomDialog({
                     ).map((count) => (
                       <option value={count} key={count}>
                         {playWith === 'bots' && game.botsSupported && mode === 'create'
-                          ? `You + ${count - 1} ${count === 2 ? 'bot' : 'bots'}`
-                          : `${count} ${count === 1 ? 'player' : 'players'}`}
+                          ? `You + ${plural(count - 1, 'bot')}`
+                          : plural(count, 'player')}
                       </option>
                     ))}
                   </select>
@@ -494,11 +496,7 @@ export function RoomDialog({
             )}
           </div>
         )}
-        {error ? (
-          <p className="error-note" role="alert">
-            {error}
-          </p>
-        ) : null}
+        <ErrorNote>{error}</ErrorNote>
         <div className="form-footer">
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel

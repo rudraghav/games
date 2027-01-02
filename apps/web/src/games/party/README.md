@@ -57,6 +57,10 @@ tally (`--share`), and rows arrive in order (`--row`); both are skipped under
 `prefers-reduced-motion`. The Spill or Chill accent is `#a5444a` (5.2:1 on its
 tint; the previous value measured 4.45:1).
 
+`party-view.ts` holds the mode titles and the one-line result for Most Likely, Hot
+Seat and Spill or Chill. The table and the big screen both print it, each with its
+own way of naming a seat.
+
 ## Would you rather
 
 `PartyTable` hands `detail.mode === 'would-you-rather'` to `WouldYouRather.tsx`;

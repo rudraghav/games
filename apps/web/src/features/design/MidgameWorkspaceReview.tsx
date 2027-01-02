@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { mapRoom } from '@games/api-client/mappers';
 import type { Action, Room } from '@games/api-client';
 import type { components } from '@games/api-client/wire';
+import { Button } from '@games/ui';
 import { tableRegistry } from '@/games/registry';
 import { midgameScenarios, type MidgameScenario } from '@/stories/generated/midgame-scenarios';
 
@@ -81,13 +82,9 @@ export function MidgameWorkspaceReview() {
             ))}
           </select>
         </label>
-        <button
-          type="button"
-          className="button button--secondary button--md"
-          onClick={() => reset()}
-        >
+        <Button type="button" variant="secondary" onClick={() => reset()}>
           Reset scenario
-        </button>
+        </Button>
         <label>
           <input
             type="checkbox"
@@ -120,13 +117,9 @@ export function MidgameWorkspaceReview() {
           Reached after {fixture.step} legal actions from seed {fixture.seed}, {fixture.seats}{' '}
           seats. Applying this recorded move changes only this local projection.
         </p>
-        <button
-          type="button"
-          className="button button--secondary button--md"
-          onClick={() => record(fixture.next.action)}
-        >
+        <Button type="button" variant="secondary" onClick={() => record(fixture.next.action)}>
           Apply recorded legal move
-        </button>
+        </Button>
         <output
           aria-label="Submitted action"
           style={{ display: 'block', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}

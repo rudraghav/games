@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import type { components } from '../../packages/api-client/src/generated/schema';
 import { requestAs, roomAs, showActions, type RoomView } from './helpers';
+import { signInAs } from './party';
 
 // Local API with LOUNGE_ACCESS=everyone. The lobby and its responses contain
 // live invitation credentials, so keep them out of screenshots and traces.
@@ -9,14 +10,6 @@ test.use({ trace: 'off', screenshot: 'off', reducedMotion: 'reduce' });
 type Wire = components['schemas'];
 type RoomKey = Pick<RoomView, 'id' | 'code'>;
 const pulse = { zone: 'garden', x: 2, z: 1 } satisfies Wire['PartyPulse'];
-
-async function named(page: Page, name: string) {
-  expect((await page.request.post('/api/dev-session?linked=1')).status()).toBe(200);
-  const response = await requestAs(page, 'profile', 'PUT', { name, avatar: 1 });
-  expect(response.status()).toBe(200);
-  const profile: Wire['OwnProfileView'] = await response.json();
-  return profile.id;
-}
 
 async function friends(
   browser: Browser,
@@ -30,9 +23,9 @@ async function friends(
   try {
     const [host, guest, visitor] = await Promise.all(contexts.map((context) => context.newPage()));
     const [, guestId] = await Promise.all([
-      named(host, 'Mira'),
-      named(guest, 'Ravi'),
-      named(visitor, 'Nila'),
+      signInAs(host, 'Mira'),
+      signInAs(guest, 'Ravi'),
+      signInAs(visitor, 'Nila'),
     ]);
     const created = await requestAs(host, 'rooms', 'POST', {
       name: 'Mira',

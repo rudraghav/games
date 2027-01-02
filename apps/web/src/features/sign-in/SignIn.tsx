@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { passiveApi, passiveToken, supabase } from '@/lib/session';
 import { accountNotices, type AccountNotice } from '@/lib/account-auth';
+import { ButtonLink } from '@/shared/ButtonLink';
 import { GoogleSignIn } from '@/shared/GoogleSignIn';
 import { SiteHeader } from '@/shared/SiteHeader';
 import { keys } from '@/shared/query-keys';
@@ -46,12 +47,10 @@ export function SignInScreen({
                 You’re signed in{me.data?.profile?.name ? ` as ${me.data.profile.name}` : ''}.
               </p>
               <div className="hero-actions">
-                <Link className="button button--primary button--md" href={back}>
-                  Continue
-                </Link>
-                <Link className="button button--secondary button--md" href="/profile">
+                <ButtonLink href={back}>Continue</ButtonLink>
+                <ButtonLink href="/profile" variant="secondary">
                   Your profile
-                </Link>
+                </ButtonLink>
               </div>
             </>
           ) : (

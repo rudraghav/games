@@ -4,8 +4,9 @@ import { Check, LockKeyhole, Siren, Star, X } from 'lucide-react';
 import { z } from 'zod';
 import { Button, PlayingCard, DecisionDock } from '@games/ui';
 import { gangDetails } from '@games/api-client';
+import { nameList } from '@/shared/words';
 import { PlayerStrip } from '../shared/PlayerStrip';
-import { nameList } from '../shared/turn-state';
+import { viewerNames } from '../shared/seat-names';
 import { useTableDraft } from '../shared/table-draft';
 import { playerName, type TableProps } from '../types';
 import { useRetriedMove } from './use-retried-move';
@@ -23,7 +24,7 @@ export function GangTable(props: TableProps) {
   const data = gangDetails(match.detail);
   const taken = takenChips.parse(match.detail.taken_chips ?? {});
   const blocked = pending || room.paused;
-  const name = (id: string) => (id === selfId ? 'you' : playerName(room, id));
+  const { name, inline } = viewerNames(room, selfId);
   // The viewer's unsent chip survives refresh and other seats' moves, within this street only.
   const [review, setReview] = useTableDraft<{ rank: number; context: string } | null>(
     `gang:${room.id}:${room.matchId}:${data.heist}:${data.street}`,
@@ -186,9 +187,7 @@ export function GangTable(props: TableProps) {
                     (o) => o.value.type === 'claim_chip' && o.value.amount === rank,
                   );
                   const needsReview = Boolean(holder) || closesWithFreeChip;
-                  const location = holder
-                    ? `held by ${holder === selfId ? 'you' : playerName(room, holder)}`
-                    : 'in the center';
+                  const location = holder ? `held by ${inline(holder)}` : 'in the center';
                   return (
                     <button
                       key={rank}
@@ -215,13 +214,7 @@ export function GangTable(props: TableProps) {
                         {rank}
                       </span>
                       <small>
-                        {holder
-                          ? holder === selfId
-                            ? 'You'
-                            : playerName(room, holder)
-                          : closesWithFreeChip
-                            ? 'Review…'
-                            : 'Take'}
+                        {holder ? name(holder) : closesWithFreeChip ? 'Review…' : 'Take'}
                       </small>
                     </button>
                   );
@@ -289,8 +282,8 @@ export function GangTable(props: TableProps) {
                 {data.inversions.map(({ earlier, later }) => (
                   <li key={`${earlier}:${later}`}>
                     <strong>
-                      {earlier === selfId ? 'You' : playerName(room, earlier)} (red{' '}
-                      {chipOf(earlier)}) had a stronger hand than {name(later)} (red {chipOf(later)}
+                      {name(earlier)} (red {chipOf(earlier)}) had a stronger hand than{' '}
+                      {inline(later)} (red {chipOf(later)}
                       ).
                     </strong>{' '}
                     {data.hand_evaluations[earlier]?.description} beats{' '}
@@ -430,7 +423,7 @@ export function GangTable(props: TableProps) {
         ) : null}
         {simultaneous && data.pending_players.length ? (
           <p className="small muted gang-waiting">
-            Still choosing: {nameList(data.pending_players.map(name), 4)}.
+            Still choosing: {nameList(data.pending_players.map(inline), 4)}.
           </p>
         ) : null}
       </section>

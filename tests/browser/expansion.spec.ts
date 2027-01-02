@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openGameSetup, requestAs, roomAs } from './helpers';
+import { joinRoom } from './rooms';
 import { playGemDecisions } from './gem-market-decisions';
 
 for (const [game, count] of [
@@ -33,14 +34,7 @@ for (const [game, count] of [
       id = new URL(page.url()).pathname.split('/').at(-1)!;
       const code = await page.locator('.room-code').innerText();
       for (const [index, friend] of players.slice(1).entries()) {
-        await friend.goto('/');
-        await friend.getByRole('button', { name: 'Join a room', exact: true }).click();
-        await friend
-          .getByRole('textbox', { name: 'Your name', exact: true })
-          .fill(`Expansion Friend ${index + 1}`);
-        await friend.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
-        await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
-        await expect(friend).toHaveURL(page.url());
+        await joinRoom(friend, code, `Expansion Friend ${index + 1}`, page.url());
       }
       for (const player of players)
         await expect(player.getByRole('button', { name: /You’re ready/ })).toBeVisible();

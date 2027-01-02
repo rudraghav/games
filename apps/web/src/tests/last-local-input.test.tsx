@@ -4,18 +4,8 @@ import { pressBuffer } from '@/games/last-local/input-buffer';
 import { maps } from '@/games/last-local/maps';
 import { guns } from '@/games/last-local/weapons';
 import { createState, step } from '@/games/last-local/simulation';
+import { dt, facingRight as idle } from './support/last-local';
 
-const idle = {
-  mx: 0,
-  my: 0,
-  ax: 1,
-  ay: 0,
-  fire: false,
-  swap: false,
-  interact: false,
-  reload: false,
-};
-const dt = 1 / 60;
 afterEach(() => vi.unstubAllGlobals());
 function pad() {
   vi.stubGlobal('window', new EventTarget());

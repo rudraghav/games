@@ -2,17 +2,17 @@
 
 import { Check, Eye, Sparkles, X } from 'lucide-react';
 import { quizDetails } from '@games/api-client';
-import { Button } from '@games/ui';
+import { Button, Scoreboard } from '@games/ui';
+import { plural } from '@/shared/words';
 import type { TableProps } from '../types';
 import { PlayerStrip } from '../shared/PlayerStrip';
-import { seatName } from '../shared/seat-names';
+import { seatNameOf, viewerNames } from '../shared/seat-names';
 import {
   answerOptions,
   findAction,
   optionLetters,
   pickCounts,
   pickWords,
-  plural,
   standings,
 } from './quiz-view';
 
@@ -26,8 +26,7 @@ export function QuizTable(props: TableProps) {
   const revealNow = findAction(match.actions, 'reveal');
   const next = findAction(match.actions, 'next');
   const seated = match.players.some((player) => player.id === selfId);
-  const member = (id: string) => room.members.find((item) => item.id === id);
-  const display = (id: string) => (id === selfId ? 'You' : seatName(member(id)));
+  const { name: display } = viewerNames(room, selfId, seatNameOf);
   const answered = new Set(reveal ? reveal.answered : data.answered);
   const waiting = match.players.length - data.answered.length;
   const counts = pickCounts(data);
@@ -179,57 +178,37 @@ export function QuizTable(props: TableProps) {
         </div>
 
         <section className="quiz-scores" aria-labelledby="quiz-scores-heading">
-          <div className="quiz-heading">
+          <div className="table-section-heading">
             <h2 id="quiz-scores-heading">{finished ? 'Final scores' : 'Scores'}</h2>
             <span className="small muted">
               {data.scoring.answerPoints} a right answer, +{data.scoring.firstBonus} for the first
             </span>
           </div>
-          <table className="quiz-board">
-            <thead>
-              <tr>
-                <th scope="col" className="quiz-board__rank">
-                  <span className="sr-only">Rank</span>
-                </th>
-                <th scope="col">Player</th>
-                {reveal ? <th scope="col">This question</th> : null}
-                <th scope="col" className="quiz-board__total">
-                  Points
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr
-                  key={row.id}
-                  data-self={row.id === selfId || undefined}
-                  data-result={row.result ?? undefined}
-                  data-winner={(finished && match.winners.includes(row.id)) || undefined}
-                >
-                  <td className="quiz-board__rank tabular-nums">{row.rank}</td>
-                  <th scope="row" className="quiz-board__name">
-                    {display(row.id)}
-                    {finished && match.winners.includes(row.id) ? (
-                      <span className="quiz-board__winner small">Winner</span>
-                    ) : null}
-                  </th>
-                  {reveal ? (
-                    <td className="quiz-board__pick">
-                      {pickWords(row)}
-                      {row.points ? (
-                        <span className="tabular-nums">
-                          {' '}
-                          · +{row.points}
-                          {row.first ? ', first' : ''}
-                        </span>
-                      ) : null}
-                    </td>
+          <Scoreboard
+            block="quiz-board"
+            roundLabel={reveal ? 'This question' : undefined}
+            rows={rows.map((row) => ({
+              id: row.id,
+              rank: row.rank,
+              name: display(row.id),
+              total: row.total,
+              self: row.id === selfId,
+              winner: finished && match.winners.includes(row.id),
+              result: row.result ?? undefined,
+              round: (
+                <>
+                  {pickWords(row)}
+                  {row.points ? (
+                    <span className="tabular-nums">
+                      {' '}
+                      · +{row.points}
+                      {row.first ? ', first' : ''}
+                    </span>
                   ) : null}
-                  <td className="quiz-board__total tabular-nums">{row.total}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                </>
+              ),
+            }))}
+          />
           {question.double && !finished ? (
             <p className="small muted">
               Everything on the final question counts ×{data.scoring.finalMultiplier}.

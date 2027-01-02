@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { midgameScenarios } from '../../apps/web/src/stories/generated/midgame-scenarios';
+import { openMidgame, showScenario } from './midgame';
 
 test.skip(
   Boolean(process.env.GAMES_TEST_URL),
@@ -8,9 +9,8 @@ test.skip(
 test.use({ reducedMotion: 'reduce' });
 
 async function open(page: Page, id: string, game: string) {
-  await page.goto('/design/midgame');
-  await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption(game);
-  await page.getByRole('combobox', { name: 'Mid-game scenario' }).selectOption(id);
+  await openMidgame(page);
+  await showScenario(page, { id, game });
 }
 
 test('a blind or seen Teen Patti player can commit each exact price with one tap', async ({

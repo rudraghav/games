@@ -84,9 +84,6 @@
     margin-top: 28px;
     border-top: 1px solid var(--color-border);
   }
-  .account-link > p {
-    margin: 12px 0;
-  }
   .profile-notice {
     line-height: 1.8;
     color: var(--color-sage);
@@ -219,18 +216,6 @@
   .room-main {
     min-width: 0;
     padding: 24px 30px 48px;
-  }
-  .desktop-chat {
-    border-left: 1px solid var(--color-border);
-    background: var(--color-surface);
-  }
-  .desktop-chat > .chat {
-    position: sticky;
-    top: 0;
-    height: calc(100dvh - 84px);
-  }
-  .button.mobile-chat-button {
-    display: none;
   }
   .connection-banner {
     padding: 14px 18px;
@@ -719,9 +704,6 @@
     border-radius: 44%;
     position: relative;
     color: var(--color-white);
-    box-shadow:
-      inset 0 0 0 1px var(--color-ochre),
-      var(--shadow-soft);
   }
   .card-table {
     min-height: 280px;
@@ -857,15 +839,6 @@
     background: transparent;
     color: var(--color-ink);
   }
-  .payment-selection {
-    flex-basis: 100%;
-  }
-  .payment-cards {
-    display: flex;
-    gap: 8px;
-    padding: 22px 4px 8px;
-    overflow: auto;
-  }
   .table-help {
     text-align: center;
     padding: 14px 20px;
@@ -889,9 +862,6 @@
     border: 10px solid var(--color-sage);
     border-radius: 48%;
     background: radial-gradient(ellipse, var(--color-pine), var(--color-pine-dark));
-    box-shadow:
-      inset 0 0 0 1px var(--color-ochre),
-      var(--shadow-soft);
     color: var(--color-white);
     display: flex;
     flex-direction: column;
@@ -917,10 +887,6 @@
   }
   .pot strong {
     font-size: 24px;
-  }
-  .chip-symbol {
-    font-size: 25px;
-    color: var(--color-card-yellow);
   }
   .casino-seat {
     position: absolute;
@@ -959,89 +925,17 @@
     display: none;
   }
   .seat-bet {
-    display: inline-block;
     background: var(--color-ochre-light);
     padding: 3px 9px;
     border-radius: 999px;
     font-size: 12px;
   }
-  .deal-piles,
   .skyjo-piles {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 22px;
     padding: 12px 0 26px;
-  }
-  .deal-piles .playing-card {
-    width: 72px;
-    height: 102px;
-  }
-  .property-players {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-    margin-top: 18px;
-  }
-  .property-player {
-    padding: 16px;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-card);
-    min-width: 0;
-  }
-  .property-player[data-empty='true']:not([data-own='true']) {
-    padding: 12px;
-  }
-  .property-player[data-own='true'] {
-    border-color: var(--color-sage);
-  }
-  .bank-row {
-    margin: 18px 0;
-  }
-  .bank-cards {
-    display: flex;
-    gap: 6px;
-    overflow: auto;
-    padding: 15px 0 8px;
-  }
-  .bank-cards:not(:has(.playing-card)) {
-    padding: 8px 0 0;
-  }
-  .property-sets {
-    display: flex;
-    gap: 16px;
-    overflow: auto;
-    padding: 0 0 12px;
-    min-height: 120px;
-  }
-  .property-set {
-    flex: none;
-  }
-  .property-set-cards {
-    display: flex;
-    padding-top: 18px;
-  }
-  .property-set-cards > .playing-card {
-    margin-right: -32px;
-  }
-  .property-set-cards > .playing-card:last-child {
-    margin-right: 0;
-  }
-  .property-set .playing-card,
-  .bank-cards .playing-card {
-    width: 58px;
-    height: 84px;
-  }
-  .property-set .property-name,
-  .bank-cards .property-name {
-    font-size: 8px;
-  }
-  .empty-properties {
-    padding-top: 0;
-  }
-  .property-sets:has(.empty-properties) {
-    min-height: 0;
   }
   .skyjo-players {
     display: grid;
@@ -1187,14 +1081,6 @@
     gap: 12px;
     padding-top: 20px;
   }
-  .rules-list {
-    padding-left: 20px;
-    font-size: 14px;
-    line-height: 1.8;
-  }
-  .rules-list li {
-    margin: 16px 0;
-  }
   /* Pinned to the top of the viewport so it never covers the decision dock. */
   .room-error {
     position: sticky;
@@ -1255,12 +1141,6 @@
     .room-content {
       display: block;
     }
-    .desktop-chat {
-      display: none;
-    }
-    .button.mobile-chat-button {
-      display: inline-flex;
-    }
     .room-header {
       padding: 0 18px;
       gap: 16px;
@@ -1301,28 +1181,11 @@
     .player-strip > .player-strip-seat {
       flex: 0 0 155px;
     }
-    .room-header {
-      gap: 12px;
-      padding: 0 12px;
-    }
     .room-brand .wordmark {
       font-size: 23px;
     }
     .room-brand > svg {
       display: none;
-    }
-    .room-toolbar {
-      gap: 1px;
-    }
-    .room-toolbar .button {
-      width: 38px;
-      height: 42px;
-    }
-    .room-title h1 {
-      font-size: 14px;
-    }
-    .room-title > span {
-      font-size: 12px;
     }
     .room-main {
       padding: 20px 12px 32px;
@@ -1519,12 +1382,6 @@
     }
     .community-cards .card-corner {
       font-size: 11px;
-    }
-    .property-players {
-      grid-template-columns: 1fr;
-    }
-    .property-player {
-      padding: 14px;
     }
     .skyjo-players {
       gap: 10px;
@@ -1749,14 +1606,6 @@
     color: var(--color-sage);
     margin-right: 5px;
   }
-  @media (max-width: 900px) {
-    .action-panel--pinned {
-      position: sticky;
-      top: 10px;
-      z-index: 12;
-      box-shadow: 0 8px 24px #26382220;
-    }
-  }
   @media (max-width: 600px) {
     .room-header {
       display: grid;
@@ -1964,10 +1813,6 @@
 }
 
 @layer components {
-  .chip-symbol {
-    width: 26px;
-    height: 26px;
-  }
   .seat-bet {
     display: inline-flex;
     align-items: center;
@@ -1980,9 +1825,6 @@
 }
 
 @layer components {
-  .property-players {
-    align-items: start;
-  }
   @media (min-width: 1100px) {
     .skyjo-players {
       grid-template-columns: repeat(3, minmax(0, 1fr));

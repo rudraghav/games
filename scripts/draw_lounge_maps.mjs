@@ -6,19 +6,18 @@
  *
  * It writes apps/web/public/lounge-top-down/<room>-map.webp. It needs the installed test browser.
  */
-import { createRequire } from 'node:module';
 import { existsSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { withGraphicsBrowser } from './graphics-browser.cjs';
+import { findEsbuild } from './lib/game-bundle.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const web = join(root, 'apps/web');
 const rooms = process.argv.length > 2 ? process.argv.slice(2) : ['beach', 'fair', 'lodge'];
 const WIDTH = 768;
 
-const from = createRequire(join(root, 'package.json'));
-const { build } = from(from.resolve('esbuild', { paths: [from.resolve('vitest')] }));
+const { build } = findEsbuild(root);
 const world = './src/features/lounge/world';
 const { outputFiles } = await build({
   stdin: {

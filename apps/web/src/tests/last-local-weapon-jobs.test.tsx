@@ -7,17 +7,8 @@ import { maps } from '@/games/last-local/maps';
 import type { EnemyKind, Input } from '@/games/last-local/types';
 import { jobs, suited } from '@/games/last-local/weapon-jobs';
 import { guns } from '@/games/last-local/weapons';
+import { facingRight as idle } from './support/last-local';
 
-const idle: Input = {
-  mx: 0,
-  my: 0,
-  ax: 1,
-  ay: 0,
-  fire: false,
-  swap: false,
-  interact: false,
-  reload: false,
-};
 const gun = (name: string) => guns.find((g) => g.name === name)!;
 function range(name: string, ...enemies: [EnemyKind, number, number][]) {
   const s = createState(maps[0], gun(name), 71);

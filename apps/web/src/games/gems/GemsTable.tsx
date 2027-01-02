@@ -4,8 +4,8 @@ import { Button, DecisionDock, DevelopmentCard, ResourceToken, gemColors } from 
 import { gemsDetails, type Action, type Card } from '@games/api-client';
 import { PlayerStrip } from '../shared/PlayerStrip';
 import { useTableDraft } from '../shared/table-draft';
-import { nameList } from '../shared/turn-state';
 import { playerName, type TableProps } from '../types';
+import { nameList, plural } from '@/shared/words';
 
 const gems = ['pearl', 'sapphire', 'ruby', 'emerald', 'onyx'] as const;
 const HOLD_LIMIT = 10;
@@ -19,7 +19,6 @@ const actionText = (label: string, card: string) => label.replace(` ${card}`, ''
 const patronName = (label: string) => label.replace(/^Patron of /, '');
 const gemIndex = (color: unknown) => (gems as readonly unknown[]).indexOf(color);
 const total = (counts: Counts = {}) => Object.values(counts).reduce((sum, n) => sum + n, 0);
-const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 const listCounts = (counts: Counts = {}) =>
   Object.entries(counts)
     .filter(([, n]) => n > 0)

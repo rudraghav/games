@@ -1,6 +1,6 @@
 import { Matrix4 } from 'three';
 import { carriedGun } from './actors-gun';
-import type { Rig } from './actors-rig';
+import type { Rig } from '../arcade-kit/actors-rig';
 import { coverAlpha, pickupScale, supplyOffset } from './loot-layout';
 import type { Gun, Pickup, Point, Slot, State } from './types';
 import type { View } from './world';

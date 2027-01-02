@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import type { TwentyNineDetails } from '@games/api-client';
 import { Button, DecisionDock, Hand, PlayingCard } from '@games/ui';
+import { plural } from '@/shared/words';
 import type { TableProps } from '../types';
 import { useTableDraft } from '../shared/table-draft';
 import { repeatsNotice, turnState } from '../shared/turn-state';
@@ -122,8 +123,7 @@ export function TwentyNineWorkspace({
         <>
           <div className="trick-workspace__heading">
             <h2>
-              Your hand{' '}
-              <span className="trick-count">{`· ${hand.length} ${hand.length === 1 ? 'card' : 'cards'}`}</span>
+              Your hand <span className="trick-count">{`· ${plural(hand.length, 'card')}`}</span>
             </h2>
             <p className="small muted trick-legend">Points: J 3 · 9 2 · A 1 · 10 1</p>
           </div>

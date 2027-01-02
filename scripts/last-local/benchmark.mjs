@@ -1,32 +1,17 @@
 // From the checkout, run node scripts/last-local/benchmark.mjs [--profile].
 // Only step() enters the timed interval. No render, input generation, audio or I/O.
 // Optional instrumentation runs separately, after all measured samples.
-import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { hrtime } from 'node:process';
 import { strict as assert } from 'node:assert';
 import { Session } from 'node:inspector/promises';
+import { exportAll, loadGameModules } from '../lib/game-bundle.mjs';
 const root = resolve(process.argv.find((x) => x.startsWith('--root='))?.slice(7) || process.cwd());
-const require = createRequire(pathToFileURL(resolve(root, 'package.json')));
-const { buildSync } = require(
-  require.resolve('esbuild', { paths: [require.resolve('vitest'), root] }),
-);
-const js = buildSync({
-  stdin: {
-    resolveDir: resolve(root, 'apps/web/src/games/last-local'),
-    contents: ['maps', 'simulation', 'sim-horde', 'weapons']
-      .map((name) => 'export * from "./' + name + '"')
-      .join(';'),
-  },
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  write: false,
-}).outputFiles[0].contents;
-const { maps, createArena, step, guns, startWave } = await import(
-  'data:text/javascript;base64,' + Buffer.from(js).toString('base64')
-);
+const { maps, createArena, step, guns, startWave } = await loadGameModules({
+  root,
+  dir: 'apps/web/src/games/last-local',
+  contents: exportAll(['maps', 'simulation', 'sim-horde', 'weapons']),
+});
 const seed = 224;
 const ticks = 720;
 const scenarios = ['charminar', 'bangkok', 'vegas'];

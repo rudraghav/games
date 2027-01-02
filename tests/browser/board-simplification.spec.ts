@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { midgameScenarios } from '../../apps/web/src/stories/generated/midgame-scenarios';
+import { openMidgame, showScenario } from './midgame';
 
 test.skip(Boolean(process.env.GAMES_TEST_URL), 'Local engine-projection review.');
 
@@ -10,9 +11,8 @@ test('touch selects an edge checkers piece before its rail reveals the neighbour
   await page.setViewportSize({ width: 320, height: 740 });
   const item = midgameScenarios.find((entry) => entry.id === 'checkers-2-17-2')!;
   const option = item.room.game!.actions!.find((row) => row.label === 'Move B6 to A5')!;
-  await page.goto('/design/midgame');
-  await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption('checkers');
-  await page.getByLabel('Mid-game scenario').selectOption(item.id);
+  await openMidgame(page);
+  await showScenario(page, item);
   const source = page.getByRole('button', { name: 'Select piece B6', exact: true });
   await source.tap();
   await expect(source).toHaveAttribute('aria-pressed', 'true');
@@ -41,9 +41,8 @@ for (const game of ['boop', 'sea-salt-paper']) {
       (card) => card.color[0].toUpperCase() + card.color.slice(1) + ' ' + card.value,
     );
     const label = game === 'boop' ? option.label : 'Play ' + names.join(' + ');
-    await page.goto('/design/midgame');
-    await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption(game);
-    await page.getByLabel('Mid-game scenario').selectOption(sample.id);
+    await openMidgame(page);
+    await showScenario(page, sample);
     const button = page.getByRole('button', { name: label, exact: true });
     const receipt = page.getByLabel('Submitted action', { exact: true });
     await expect(button).toBeEnabled();

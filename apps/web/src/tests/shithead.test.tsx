@@ -7,17 +7,11 @@ import { midgameScenarios } from '@/stories/generated/midgame-scenarios';
 import { ShitheadTable } from '@/games/shithead/ShitheadTable';
 import { directCardPlay } from '@/games/shithead/shithead-view';
 import type { TableProps } from '@/games/types';
+import { tableProps } from './support/table-props';
 
 function props(): TableProps {
   const fixture = fixtures.find((f) => f.room.game_id === 'shithead' && f.room.capacity === 2)!;
-  const room = mapRoom(fixture.room);
-  return {
-    room,
-    match: room.game!,
-    selfId: fixture.selfId,
-    pending: false,
-    onAction: () => undefined,
-  };
+  return tableProps(fixture.room, fixture.selfId);
 }
 describe('Shithead public and private zones', () => {
   it('renders six own setup cards and only anonymous backs for every hidden slot', () => {
@@ -116,8 +110,7 @@ describe('Shithead public and private zones', () => {
 
 function playing(): TableProps {
   const fixture = midgameScenarios.find((item) => item.id === 'shithead-2-17-3')!;
-  const room = mapRoom(fixture.room);
-  return { room, match: room.game!, selfId: fixture.selfId, pending: false, onAction: () => {} };
+  return tableProps(fixture.room, fixture.selfId);
 }
 
 it('commits only singleton plays with no alternative use of that same card', () => {

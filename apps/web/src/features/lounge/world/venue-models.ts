@@ -24,7 +24,7 @@ import {
   vinyl,
   type ChairStyle,
 } from './house-furniture';
-import { houseHeight, loftEdge, loftRise } from './model/house';
+import { floorHeight, houseHeight, loftEdge, loftRise } from './model/house';
 import type { TableSpot } from './model/layout';
 import { awning, paperMoon, sail, sunDisc, tent } from './festival-tents';
 import { diwan, palaceCarpet, rugShape } from './palace';
@@ -603,7 +603,7 @@ export function buildVenue(id: Venue, room: Group, tables: TableSpot[]) {
     else if (s.id === 'camp') camp(art, s);
     else games(art, s.id);
     const mesh = new Mesh(art.assemble(updates), paint);
-    mesh.position.set(s.x, id === 'frat' ? houseHeight(s.x, s.z) : 0, s.z);
+    mesh.position.set(s.x, floorHeight(id, s.x, s.z), s.z);
     room.add(mesh);
     return mesh;
   });

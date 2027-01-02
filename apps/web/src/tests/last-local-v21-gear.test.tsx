@@ -15,20 +15,10 @@ import {
   touchOptions,
   touchPanel,
 } from '@/games/last-local/touch-controls';
-import type { Input, Point } from '@/games/last-local/types';
+import type { Point } from '@/games/last-local/types';
 import { guns } from '@/games/last-local/weapons';
+import { dt, facingRight as idle } from './support/last-local';
 
-const idle: Input = {
-  mx: 0,
-  my: 0,
-  ax: 1,
-  ay: 0,
-  fire: false,
-  swap: false,
-  interact: false,
-  reload: false,
-};
-const dt = 1 / 60;
 function arena(map = grass) {
   const s = createArena(map, guns[0], 123, true, false);
   s.pickups = [];

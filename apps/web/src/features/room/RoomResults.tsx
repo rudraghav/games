@@ -3,8 +3,10 @@ import { useEffect, useLayoutEffect, useState, type CSSProperties } from 'react'
 import type { Room } from '@games/api-client';
 import type { Game } from '@games/api-client/catalog';
 import { CasinoSettlement } from '@/games/casino/CasinoSettlement';
-import { nameList } from '@/games/shared/turn-state';
 import { unoExtras } from '@/games/shared/uno-view';
+import { playerName } from '@/games/types';
+import { isChanceGame } from '@/shared/game-paths';
+import { nameList, ordinal, plural } from '@/shared/words';
 
 // Effects that touch the layout run before paint in the browser; on the server they don't run.
 const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -41,11 +43,6 @@ function useStagedReveal(matchId: string | null | undefined) {
   return { progress, staged: progress < 1, skip: () => setProgress(1) };
 }
 
-/** "1st", "2nd", "3rd", "11th". */
-function ordinal(n: number) {
-  return `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
-}
-
 /** Results follow the server's winners and each game's declared score units. */
 export function RoomResults({
   room,
@@ -60,28 +57,22 @@ export function RoomResults({
   const match = room.game;
   const { progress, staged, skip } = useStagedReveal(match ? room.matchId : null);
   if (!match) return null;
-  const name = (id: string) => {
-    const member = room.members.find((member) => member.id === id);
-    return member
-      ? `${member.name}${member.isBot && !/^bot\b/i.test(member.name) ? ' (Bot)' : ''}`
-      : 'Player';
-  };
+  const name = (id: string) => playerName(room, id);
   const cooperative = game.playMode === 'cooperative';
   const net = match.players[0]?.score ?? 0;
-  const title =
-    game.playMode === 'solo' && game.family === 'casino'
-      ? net === 0
-        ? 'You broke even.'
-        : `You finished ${net > 0 ? 'up' : 'down'} ${Math.abs(net)} ${Math.abs(net) === 1 ? 'chip' : 'chips'}.`
-      : cooperative
-        ? match.winners.length
-          ? 'You won together!'
-          : 'The team didn’t make it this time.'
-        : match.detail.draw === true
-          ? 'An even match. It’s a draw.'
-          : match.winners.length
-            ? `${nameList(match.winners.map(name), 3)} ${match.winners.length === 1 ? 'wins' : 'win'}!`
-            : 'A good round, well played.';
+  const title = isChanceGame(game)
+    ? net === 0
+      ? 'You broke even.'
+      : `You finished ${net > 0 ? 'up' : 'down'} ${plural(Math.abs(net), 'chip')}.`
+    : cooperative
+      ? match.winners.length
+        ? 'You won together!'
+        : 'The team didn’t make it this time.'
+      : match.detail.draw === true
+        ? 'An even match. It’s a draw.'
+        : match.winners.length
+          ? `${nameList(match.winners.map(name), 3)} ${match.winners.length === 1 ? 'wins' : 'win'}!`
+          : 'A good round, well played.';
   // "1 point", never "1 points"; plural labels lose their final s for a single unit.
   const unit = (score: number, label = game.scoreLabel) =>
     Math.abs(score) === 1 ? label.replace(/s$/, '') : label;

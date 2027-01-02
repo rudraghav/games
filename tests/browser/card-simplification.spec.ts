@@ -1,12 +1,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { midgameScenarios } from '../../apps/web/src/stories/generated/midgame-scenarios';
+import { openMidgame, showScenario } from './midgame';
 
 test.skip(Boolean(process.env.GAMES_TEST_URL), 'Local engine-projected reviews.');
 async function open(page: Page, id: string) {
   const fixture = midgameScenarios.find((item) => item.id === id)!;
-  await page.goto('/design/midgame');
-  await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption(fixture.game);
-  await page.getByRole('combobox', { name: 'Mid-game scenario' }).selectOption(fixture.id);
+  await openMidgame(page);
+  await showScenario(page, fixture);
   return fixture;
 }
 

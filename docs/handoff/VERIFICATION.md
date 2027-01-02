@@ -4,14 +4,12 @@
 
 ## What is live
 
-**House party 18**, since 2 January 2027: `dpl_DWHDRCmUrdWDNmTNuQMZcLacsRTw` at `1c31160`, database
+**House party 19**, since 2 January 2027: `dpl_HNFXqqFS4f3bvoV5LtHuqUZpehNy` at `3dc825a`, database
 `c3e7a51d9b46`. Results and limits are in its
-[release record](../evidence/houseparty18-release-2027-01-02/README.md). The way back is in
-[Deployment](../DEPLOYMENT.md#house-party-18). It changes one thing since
-[house party 17](../evidence/houseparty17-release-2026-12-31/README.md).
-
-One fault is still live: someone who refreshes the page in a lounge can be missing for another person
-until they next move. It is fixed on `claude/last-train` since 2 January 2027 and waits for a release.
+[release record](../evidence/houseparty19-release-2027-01-02/README.md). The way back is in
+[Deployment](../DEPLOYMENT.md#house-party-19). Together with
+[house party 18](../evidence/houseparty18-release-2027-01-02/README.md) it keeps people in a lounge visible when
+they arrive or come back. Everything else is [house party 17](../evidence/houseparty17-release-2026-12-31/README.md).
 
 ### The release before house party 17, V29.1
 

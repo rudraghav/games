@@ -2,31 +2,19 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import { dealScenarios } from '../../apps/web/src/stories/generated/deal-scenarios';
 import { midgameScenarios } from '../../apps/web/src/stories/generated/midgame-scenarios';
+import { exposedAction } from './deal-panel';
+import { openMidgame, showScenario } from './midgame';
 
 test.skip(Boolean(process.env.GAMES_TEST_URL), 'Synthetic review routes are local only.');
 test.use({ trace: 'off', screenshot: 'off', reducedMotion: 'reduce' });
 const panel = (page: Page) => page.locator('.table-decision-panel');
 
-async function exposedAction(action: Locator) {
-  // Scroll boundaries round by fractions of a pixel. Keep the actual control
-  // inside its panel and hit-test both ends so footer occlusion still fails.
-  await expect(action).toBeInViewport({ ratio: 0.99 });
-  expect(
-    await action.evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      const panel = element.closest('.table-decision-panel')!.getBoundingClientRect();
-      return (
-        box.top >= panel.top &&
-        box.bottom <= panel.bottom &&
-        box.left >= panel.left &&
-        box.right <= panel.right &&
-        [box.top + 2, box.bottom - 2].every((y) =>
-          element.contains(document.elementFromPoint(box.left + box.width / 2, y)),
-        )
-      );
-    }),
-    'The complete action is inside the panel and unobscured',
-  ).toBe(true);
+/** Escape reaches the newest dialog only once that dialog has taken the focus. */
+async function closeCardInfo(page: Page) {
+  const info = page.getByRole('dialog', { name: 'Card info', exact: true });
+  await expect(info.getByRole('button', { name: 'Close dialog', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(info).toHaveCount(0);
 }
 
 async function collectionBounds(root: Locator) {
@@ -89,8 +77,7 @@ for (const edition of ['classic', 'no-mercy']) {
       const lastInfo = own.getByRole('button', { name: /^Inspect / }).last();
       await lastInfo.focus();
       await lastInfo.press('Enter');
-      await expect(page.getByRole('dialog', { name: 'Card info', exact: true })).toBeVisible();
-      await page.keyboard.press('Escape');
+      await closeCardInfo(page);
       await expect(lastInfo).toBeFocused();
       await expect(lastInfo).toBeInViewport();
       await expect(page.getByLabel('Submitted action')).toHaveText('No action submitted');
@@ -257,8 +244,7 @@ test('a pending steal shows the actual wild, permits inspection and commits only
     await panel(page)
       .getByRole('button', { name: `Card info: ${target.label}`, exact: true })
       .click();
-    await expect(page.getByRole('dialog', { name: 'Card info', exact: true })).toBeVisible();
-    await page.keyboard.press('Escape');
+    await closeCardInfo(page);
     await panel(page).getByRole('button', { name: 'View table', exact: true }).click();
     await expect(
       panel(page).getByRole('button', { name: 'Resume move', exact: true }),
@@ -301,13 +287,9 @@ test('both Deal editions keep every legal midgame collection inside its board at
   expect(new Set(cases.map((entry) => entry.game)).size).toBe(2);
   for (const width of info.project.name === 'phone' ? [320, 390] : [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/design/midgame');
+    await openMidgame(page);
     for (const item of cases) {
-      await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption(item.game);
-      await page
-        .getByRole('combobox', { name: 'Mid-game scenario', exact: true })
-        .selectOption(item.id);
-      await expect(page.locator('.midgame-review-table')).toHaveAttribute('data-midgame', item.id);
+      await showScenario(page, item);
       const report = await collectionBounds(page.locator('.deal-board-scroll'));
       expect(report, `${item.id} at ${width}`).toMatchObject({
         horizontalOverflow: false,

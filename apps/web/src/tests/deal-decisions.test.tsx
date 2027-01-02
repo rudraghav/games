@@ -35,8 +35,6 @@ const resolution = (ctx: DealContext) =>
       onInspect={() => undefined}
       paid={[]}
       onPaid={() => undefined}
-      stageChoice={null}
-      onStageChoice={() => undefined}
     />,
   );
 

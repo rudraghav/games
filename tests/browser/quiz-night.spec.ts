@@ -1,5 +1,7 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { openGameSetup, openRoomOptions, requestAs, roomAs, type RoomView } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { openGameSetup, openRoomOptions, requestAs, roomAs } from './helpers';
+import { expectReadable } from './question-table';
+import { ownRooms, seatFriend } from './rooms';
 
 /**
  * Quiz night at a real table: two friends answer at once and see each other's
@@ -7,33 +9,9 @@ import { openGameSetup, openRoomOptions, requestAs, roomAs, type RoomView } from
  * 320px phone in the lobby and at the table; and one person plays a whole quiz
  * against bots. Every room created here is closed again, also when a step fails.
  */
-type Owned = { id?: string; players: Page[]; contexts: BrowserContext[] };
-const owned = new WeakMap<Page, Owned>();
+const own = ownRooms();
 
 test.use({ trace: 'off', screenshot: 'off' });
-
-test.afterEach(async ({ page }) => {
-  test.setTimeout(60000);
-  const run = owned.get(page);
-  if (!run) return;
-  try {
-    if (run.id) {
-      const response = await requestAs(page, `rooms/${run.id}`);
-      if (response.status() !== 404) {
-        expect(response.status()).toBe(200);
-        if (((await response.json()) as RoomView).status === 'playing')
-          expect((await requestAs(page, `rooms/${run.id}/abandon`, 'POST')).status()).toBe(200);
-        for (const actor of run.players)
-          expect([200, 404]).toContain(
-            (await requestAs(actor, `rooms/${run.id}/leave`, 'POST')).status(),
-          );
-        expect((await requestAs(page, `rooms/${run.id}`)).status()).toBe(404);
-      }
-    }
-  } finally {
-    for (const context of run.contexts) await context.close();
-  }
-});
 
 const detailKeys = [
   'answered',
@@ -49,71 +27,17 @@ const detailKeys = [
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: test.info().outputPath(`${name}.png`), fullPage: true });
 
-/** No sideways page scroll, nothing outside art under 12px, enabled controls 44px on a phone. */
-async function fits(page: Page, root: string) {
-  await page.evaluate(() => document.fonts.ready);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  const problems = await page.locator(root).evaluate((node) => {
-    const found: string[] = [];
-    for (const element of node.querySelectorAll<HTMLElement>('*')) {
-      if (!element.offsetParent || element.closest('svg, .sr-only')) continue;
-      const own = [...element.childNodes].some(
-        (child) => child.nodeType === 3 && child.textContent!.trim(),
-      );
-      if (own && parseFloat(getComputedStyle(element).fontSize) < 12)
-        found.push(`text ${element.className}`);
-    }
-    // 44px targets are the phone rule; desktop buttons keep their 40px size.
-    if (innerWidth >= 768) return found;
-    for (const control of node.querySelectorAll<HTMLElement>(
-      'button:not(:disabled), select, input:not([type="checkbox"])',
-    )) {
-      if (!control.offsetParent || control.closest('.horizontal-rail')) continue;
-      const box = control.getBoundingClientRect();
-      if (box.height < 44) found.push(`target ${control.textContent?.trim()} ${box.height}`);
-    }
-    return found;
-  });
-  expect(problems).toEqual([]);
-}
-
-async function join(
-  browser: import('@playwright/test').Browser,
-  page: Page,
-  baseURL: string,
-  run: Owned,
-  name: string,
-) {
-  const code = await page.locator('.room-code').innerText();
-  const use = test.info().project.use;
-  const context = await browser.newContext({
-    baseURL,
-    viewport: page.viewportSize()!,
-    userAgent: use.userAgent,
-    deviceScaleFactor: use.deviceScaleFactor,
-    isMobile: use.isMobile,
-    hasTouch: use.hasTouch,
-  });
-  run.contexts.push(context);
-  const friend = await context.newPage();
-  run.players.push(friend);
-  await friend.goto('/');
-  await friend.getByRole('button', { name: 'Join a room', exact: true }).click();
-  await friend.getByRole('textbox', { name: 'Your name', exact: true }).fill(name);
-  await friend.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
-  await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
-  await expect(friend).toHaveURL(page.url());
-  return friend;
-}
+/** What this table's text and controls are checked for. */
+const readable = {
+  controls: 'button:not(:disabled), select, input:not([type="checkbox"])',
+};
 
 test('two friends answer at once, see who answered but not what, then reveal together', async ({
   page,
   browser,
-  baseURL,
 }) => {
   test.setTimeout(240000);
-  const run: Owned = { players: [page], contexts: [] };
-  owned.set(page, run);
+  const run = own(page);
   await page.goto('/');
   const dialog = await openGameSetup(page, 'quiz-night');
   await dialog.getByRole('textbox', { name: 'Your name', exact: true }).fill('Quizmaster Ada');
@@ -137,7 +61,7 @@ test('two friends answer at once, see who answered but not what, then reveal tog
   await expect(page.locator('.lobby-rules')).toContainText(
     '15 questions · General knowledge, Science & nature',
   );
-  const friend = await join(browser, page, baseURL!, run, 'Friend Ben');
+  const friend = await seatFriend(browser, page, run, 'Friend Ben');
   const players = [page, friend];
   for (const actor of players)
     expect((await requestAs(actor, `rooms/${roomId}/ready`, 'PUT', { ready: true })).status()).toBe(
@@ -156,7 +80,7 @@ test('two friends answer at once, see who answered but not what, then reveal tog
   });
   expect((view.game!.detail.question as { total: number }).total).toBe(15);
   expect(view.game!.detail.categories).toEqual(['general_knowledge', 'science_nature']);
-  await fits(page, '.quiz-game');
+  await expectReadable(page, '.quiz-game', readable);
   await shot(page, `quiz-question-${test.info().project.name}`);
 
   // The host answers through the table.
@@ -202,7 +126,7 @@ test('two friends answer at once, see who answered but not what, then reveal tog
     await expect(board.locator('tr')).toHaveCount(2);
     await expect(board).toContainText(reveal.correct === 0 ? 'A, right' : 'A, wrong');
     await expect(board).toContainText(reveal.correct === 1 ? 'B, right' : 'B, wrong');
-    await fits(actor, '.quiz-game');
+    await expectReadable(actor, '.quiz-game', readable);
   }
   await shot(page, `quiz-reveal-${test.info().project.name}`);
   // Anyone moves the table on, and it is the one filled button.
@@ -214,8 +138,7 @@ test('two friends answer at once, see who answered but not what, then reveal tog
 
 test('a 20-seat room holds on a 320px phone, in the lobby and at the table', async ({ page }) => {
   test.setTimeout(240000);
-  const run: Owned = { players: [page], contexts: [] };
-  owned.set(page, run);
+  const run = own(page);
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto('/');
   const dialog = await openGameSetup(page, 'quiz-night');
@@ -244,13 +167,13 @@ test('a 20-seat room holds on a 320px phone, in the lobby and at the table', asy
     await expect(
       lobby.locator('.lobby-seats').getByText(name.replace(/^Bot /, ''), { exact: false }).first(),
     ).toBeVisible();
-  await fits(page, '.lobby');
+  await expectReadable(page, '.lobby', readable);
   await shot(page, 'quiz-lobby-20-320');
   await page.setViewportSize({ width: 390, height: 844 });
-  await fits(page, '.lobby');
+  await expectReadable(page, '.lobby', readable);
   await shot(page, 'quiz-lobby-20-390');
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await fits(page, '.lobby');
+  await expectReadable(page, '.lobby', readable);
   await shot(page, 'quiz-lobby-20-1440');
   await page.setViewportSize({ width: 320, height: 720 });
 
@@ -269,7 +192,7 @@ test('a 20-seat room holds on a 320px phone, in the lobby and at the table', asy
   // Every seat keeps a visible name; the strip scrolls inside itself, not the page.
   for (const seat of await page.locator('.player-strip-seat').all())
     expect((await seat.innerText()).trim().length).toBeGreaterThan(0);
-  await fits(page, '.quiz-game');
+  await expectReadable(page, '.quiz-game', readable);
   await shot(page, 'quiz-table-20-question-320');
 
   // Answer, and let the nineteen bots answer and reveal.
@@ -280,20 +203,19 @@ test('a 20-seat room holds on a 320px phone, in the lobby and at the table', asy
     .toBe('reveal');
   await page.reload();
   await expect(page.locator('.quiz-board tbody tr')).toHaveCount(20);
-  await fits(page, '.quiz-game');
+  await expectReadable(page, '.quiz-game', readable);
   await shot(page, 'quiz-table-20-reveal-320');
   await page.setViewportSize({ width: 390, height: 844 });
-  await fits(page, '.quiz-game');
+  await expectReadable(page, '.quiz-game', readable);
   await shot(page, 'quiz-table-20-reveal-390');
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await fits(page, '.quiz-game');
+  await expectReadable(page, '.quiz-game', readable);
   await shot(page, 'quiz-table-20-reveal-1440');
 });
 
 test('one person plays Quiz night against bots to the final result', async ({ page }) => {
   test.setTimeout(480000);
-  const run: Owned = { players: [page], contexts: [] };
-  owned.set(page, run);
+  const run = own(page);
   await page.goto('/');
   const dialog = await openGameSetup(page, 'quiz-night');
   await dialog.getByRole('textbox', { name: 'Your name', exact: true }).fill('Solo Quizzer');
@@ -370,9 +292,9 @@ test('one person plays Quiz night against bots to the final result', async ({ pa
   await expect(page.locator('.quiz-board tbody').getByText('Winner')).toHaveCount(
     final.game!.winners.length,
   );
-  await fits(page, '.quiz-game');
+  await expectReadable(page, '.quiz-game', readable);
   await shot(page, `quiz-final-${test.info().project.name}`);
   await page.setViewportSize({ width: 320, height: 720 });
-  await fits(page, '.quiz-game');
+  await expectReadable(page, '.quiz-game', readable);
   await shot(page, `quiz-final-320-${test.info().project.name}`);
 });

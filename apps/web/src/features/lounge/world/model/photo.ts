@@ -13,6 +13,7 @@
  * Someone the device's owner blocked, was blocked by or muted never reaches it, so they are
  * never in it. Nothing about the picture goes to the server.
  */
+import { nameList as joinNames } from '@/shared/words';
 
 /** How long people have to get in, in milliseconds. */
 export const PHOTO_MS = 12_000;
@@ -229,11 +230,8 @@ export function ringSpots(count: number): Spot[] {
   });
 }
 
-/** "Mira", "Mira and Asha", "Mira, Asha and Ben". */
-export function nameList(names: readonly string[]) {
-  if (names.length <= 1) return names[0] ?? '';
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-}
+/** Everyone's name, however many: `fitNames` is what shortens the strip. */
+export const nameList = (names: readonly string[]) => joinNames(names, Infinity);
 
 /** The names line's sizes, largest first, and the room it has on the strip. */
 export const NAME_SIZES = [34, 32, 30, 28, 26, 24, 22] as const;

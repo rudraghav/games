@@ -1,3 +1,4 @@
+import { inHand } from './loadout';
 import { roaming } from './sim-geometry';
 import { operatorOf, type SimState } from './sim-model';
 import type { Cue, Point } from './types';
@@ -22,7 +23,7 @@ export function battlefield() {
         (f.type === 'hit' && !f.to && (!f.contact || f.contact === 'ricochet')));
     if (!light && !mark) return;
     const p = operatorOf(s, f.owner);
-    const gun = ((!p.sidearm && p.primary) || p.backup).gun;
+    const gun = inHand(p).gun;
     const family = f.family ?? gun.family;
     if (light) {
       const cool = split

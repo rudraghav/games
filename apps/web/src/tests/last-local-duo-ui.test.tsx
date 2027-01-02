@@ -4,7 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { inviteCode, practicePair } from '@/games/last-local/duo-lobby';
 import { idle } from '@/games/last-local/duo-wire';
 import { fieldRecords } from '@/games/last-local/field-record';
-import { frameBudget, motionView, surfaceRatio } from '@/games/last-local/presentation';
+import { frameBudget } from '@/games/arcade-kit/frame-budget';
+import { motionView, surfaceRatio } from '@/games/last-local/presentation';
 import { guns } from '@/games/last-local/weapons';
 
 afterEach(() => vi.unstubAllGlobals());

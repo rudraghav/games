@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import catalogue from '../../packages/api-client/src/generated/catalog.json' with { type: 'json' };
 import {
+  expectPageFits,
   drawTarotCard,
   entryAction,
   startBotTable,
@@ -12,6 +13,7 @@ import {
   type RoomView,
   roomTool,
 } from './helpers';
+import { closeRoom } from './rooms';
 
 // Entry, persistence and authorization use real local services. No reading is generated.
 test.use({ trace: 'off', screenshot: 'off', reducedMotion: 'reduce' });
@@ -60,10 +62,6 @@ async function start(page: Page, run: Run, gameId: string) {
   return room;
 }
 
-async function fits(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-}
-
 test.beforeEach(async ({ page }) => {
   const run: Run = { rooms: [], contexts: [], readingRequests: 0 };
   runs.set(page, run);
@@ -76,16 +74,7 @@ test.afterEach(async ({ page }, info) => {
   const receipt: { room: string; closed: boolean }[] = [];
   try {
     for (const owned of [...run.rooms].reverse()) {
-      const owner = owned.actors[0]!;
-      const response = await requestAs(owner, `rooms/${owned.id}`);
-      if (response.status() !== 404) {
-        expect(response.ok()).toBe(true);
-        if ((await response.json()).status === 'playing')
-          expect((await requestAs(owner, `rooms/${owned.id}/abandon`, 'POST')).ok()).toBe(true);
-        for (const actor of [...owned.actors].reverse())
-          expect((await requestAs(actor, `rooms/${owned.id}/leave`, 'POST')).ok()).toBe(true);
-      }
-      expect((await requestAs(owner, `rooms/${owned.id}`)).status()).toBe(404);
+      await closeRoom(owned.id, owned.actors);
       receipt.push({ room: owned.id, closed: true });
     }
     expect(run.readingRequests).toBe(0);
@@ -162,7 +151,7 @@ test('all game pages are public, readable and browse without creating a guest or
       ).toEqual(Array.from({ length: max - min + 1 }, (_, index) => String(min + index)));
       await count.selectOption(String(max));
       await expect(dialog.getByRole('button', { name: 'Start game', exact: true })).toBeEnabled();
-      await fits(page);
+      await expectPageFits(page);
       await page.keyboard.press('Escape');
       await expect(dialog).toHaveCount(0);
       await expect(action).toBeFocused();
@@ -181,14 +170,14 @@ test('all game pages are public, readable and browse without creating a guest or
       const text = await page.locator('body').innerText();
       for (const word of ['Fuck', 'Kill']) expect(text).not.toContain(word);
     }
-    await fits(page);
+    await expectPageFits(page);
   }
   if (info.project.name === 'phone') {
     await page.setViewportSize({ width: 320, height: 640 });
     for (const game of ['tarot', 'uno', 'four-in-a-row', 'spill-or-chill']) {
       await page.goto(`/games/${game}`);
       await page.evaluate(() => scrollTo(0, 0));
-      await fits(page);
+      await expectPageFits(page);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await page.screenshot({ path: info.outputPath(`${game}-320.png`) });
     }
@@ -247,7 +236,7 @@ test('Tarot starts once, keeps cards private, survives refresh and protects name
     await expect(page).toHaveURL(new RegExp(`/games/tarot/play/${id}$`));
     await expect(page.getByRole('heading', { name: /^Choose card 2 of 3/ })).toBeVisible();
   }
-  await fits(page);
+  await expectPageFits(page);
   await page.screenshot({ path: info.outputPath('tarot-first-pick.png') });
   const outsiderContext = await browser.newContext({ baseURL, viewport: page.viewportSize()! });
   run.contexts.push(outsiderContext);
@@ -285,7 +274,7 @@ test('returning players keep their profile and can play a bot immediately', asyn
   await page.reload();
   await expect(page.getByRole('button', { name: 'Drop in column 4', exact: true })).toBeVisible();
   expect((await (await requestAs(page, 'me')).json()).profile.id).toBe(before.profile.id);
-  await fits(page);
+  await expectPageFits(page);
   await page.screenshot({ path: info.outputPath('bot-game.png') });
 });
 
@@ -417,7 +406,7 @@ test('friends create from the chosen game, join an invitation and follow changed
     await expect(rules.getByRole('switch', { name: 'Step-by-step tutorial' })).toHaveCount(0);
     await rules.getByRole('button', { name: 'Minimise panel' }).click();
   }
-  await fits(page);
+  await expectPageFits(page);
   await page.screenshot({ path: info.outputPath('friends-game.png') });
   expect((await requestAs(page, `rooms/${room.id}/abandon`, 'POST')).ok()).toBe(true);
   expect(

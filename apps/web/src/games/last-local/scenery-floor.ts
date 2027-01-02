@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { stream } from '../arcade-kit/stream';
 import type { Arena } from './types';
 
 // Static artwork. Keep the canvas in world units, north at the top. The lower
@@ -8,6 +9,18 @@ const TAU = Math.PI * 2;
 const ink = '#080c1e';
 const chalk = '#fff2ce';
 const gold = '#ffc167';
+/** Maps with open water around the square. */
+export const coastal = new Set([
+  'bangkok',
+  'bali',
+  'moon',
+  'venice',
+  'miami',
+  'rio',
+  'santorini',
+  'sydney',
+  'reykjavik',
+]);
 type Paint = string | CanvasGradient;
 type Surface = CanvasRenderingContext2D;
 
@@ -36,11 +49,8 @@ function plane(scene: THREE.Scene, ctx: Surface, w: number, h: number, y: number
 function painter(c: Surface, map: Arena) {
   const { floor, accent, trim } = map;
   // A visual-only seed. Retrying always gives the same streaks and pavers.
-  let seed = Array.from(map.id).reduce((s, ch) => Math.imul(s, 31) + ch.charCodeAt(0), 7);
-  function random() {
-    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  }
+  const seed = Array.from(map.id).reduce((s, ch) => Math.imul(s, 31) + ch.charCodeAt(0), 7);
+  const random = stream(seed).next;
   function place(x: number, y: number, angle: number, draw: () => void) {
     c.save();
     c.translate(x, y);
@@ -936,20 +946,10 @@ function painter(c: Surface, map: Arena) {
 
   function outer() {
     c.translate(36, 36);
-    const coastal = [
-      'bangkok',
-      'bali',
-      'moon',
-      'venice',
-      'miami',
-      'rio',
-      'santorini',
-      'sydney',
-      'reykjavik',
-    ].includes(map.id);
+    const water = coastal.has(map.id);
     rect(-36, -36, 112, 102, ink);
-    pool(20, 15, 48, coastal ? '#0e5168' : trim, coastal ? 0.76 : 0.32);
-    if (coastal) {
+    pool(20, 15, 48, water ? '#0e5168' : trim, water ? 0.76 : 0.32);
+    if (water) {
       for (let i = 0; i < 1450; i++) {
         const x = random() * 80 - 20,
           y = random() * 62 - 16;

@@ -1,17 +1,24 @@
 import Image from 'next/image';
 import type { TarotCharacter } from '@games/api-client/characters';
 
+const portraitTypes = [
+  'character',
+  'illustration',
+  'person',
+  'religious_figure',
+  'meme',
+  'artwork',
+] as const;
+
+type Portrait = Extract<TarotCharacter, { imageType: (typeof portraitTypes)[number] }>;
+
+/** Whether a figure has a picture of itself, not only a performer's photograph. */
+export const hasPortrait = (character: TarotCharacter): character is Portrait =>
+  (portraitTypes as readonly string[]).includes(character.imageType);
+
 /** One frame for both saved readings and the complete character-art review. */
 export function TarotCharacterImage({ character }: { character: TarotCharacter }) {
-  if (
-    character.imageType !== 'character' &&
-    character.imageType !== 'illustration' &&
-    character.imageType !== 'person' &&
-    character.imageType !== 'religious_figure' &&
-    character.imageType !== 'meme' &&
-    character.imageType !== 'artwork'
-  )
-    return null;
+  if (!hasPortrait(character)) return null;
   return (
     <figure
       className="tarot-character-portrait"

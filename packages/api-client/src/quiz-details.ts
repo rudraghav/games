@@ -1,8 +1,7 @@
 import { z } from 'zod';
-import type { components } from './generated/schema';
+import { count, counts as tally, type GameDetail } from './detail-schema';
 
 const option = z.number().int().min(0).max(3);
-const tally = z.record(z.string(), z.number().int().nonnegative());
 const categoryKey = z.enum([
   'general_knowledge',
   'india',
@@ -55,7 +54,7 @@ const quizSchema = z
     scoring: z
       .object({
         answer_points: z.number().int().positive(),
-        first_bonus: z.number().int().nonnegative(),
+        first_bonus: count,
         final_multiplier: z.number().int().positive(),
       })
       .strict(),
@@ -66,7 +65,7 @@ export type QuizCategory = z.infer<typeof categoryKey>;
 export type QuizDetails = ReturnType<typeof quizDetails>;
 export type QuizReveal = NonNullable<QuizDetails['reveal']>;
 
-export function quizDetails(detail: components['schemas']['GameView']['detail']) {
+export function quizDetails(detail: GameDetail) {
   const data = quizSchema.parse(detail);
   return {
     question: {

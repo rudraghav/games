@@ -1,4 +1,4 @@
-import { clamp, distance } from './sim-geometry';
+import { FOOT, clamp, distance } from './sim-geometry';
 import { cue, random, type Mob, type SimState } from './sim-model';
 import type { Tactic } from './hordes';
 import type { EnemyKind, Point } from './types';
@@ -195,7 +195,7 @@ export function warningLight(g: Pick<Rush, 'at' | 'poured'>, time: number, still
 
 /** Still in the passage behind a gate, outside the square. */
 export const inPassage = (e: Point) =>
-  e.x < 0.42 - 1e-6 || e.x > 39.58 + 1e-6 || e.y < 0.42 - 1e-6 || e.y > 29.58 + 1e-6;
+  e.x < FOOT - 1e-6 || e.x > 40 - FOOT + 1e-6 || e.y < FOOT - 1e-6 || e.y > 30 - FOOT + 1e-6;
 
 export function marchIn(s: SimState, e: Mob, dt: number) {
   const gate = s.map.portals.reduce((a, b) => (distance(e, b) < distance(e, a) ? b : a)),

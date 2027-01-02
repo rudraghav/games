@@ -1,5 +1,7 @@
 import { housieDetails, type Match, type Room } from '@games/api-client';
-import { ScreenScores, plural, ranked, screenName } from './ScreenParts';
+import { seatNameOf } from '@/games/shared/seat-names';
+import { plural } from '@/shared/words';
+import { MatchScores } from './ScreenParts';
 
 const numbers = Array.from({ length: 90 }, (_, index) => index + 1);
 
@@ -11,7 +13,6 @@ const numbers = Array.from({ length: 90 }, (_, index) => index + 1);
 export function HousieScreen({ room, match }: { room: Room; match: Match }) {
   const data = housieDetails(match.detail);
   const called = new Set(data.called);
-  const finished = match.phase === 'finished';
   return (
     <div className="screen-housie">
       <section className="screen-housie__call" aria-live="polite" aria-label="Last number called">
@@ -44,19 +45,14 @@ export function HousieScreen({ room, match }: { room: Room; match: Match }) {
               </span>
               <span className="screen-prizes__winner">
                 {prize.winners.length
-                  ? `Won by ${prize.winners.map((id) => screenName(room, id)).join(', ')}${prize.wonOnCall ? ` at call ${prize.wonOnCall}` : ''}`
+                  ? `Won by ${prize.winners.map((id) => seatNameOf(room, id)).join(', ')}${prize.wonOnCall ? ` at call ${prize.wonOnCall}` : ''}`
                   : 'Still open'}
               </span>
             </li>
           ))}
         </ul>
       </section>
-      <ScreenScores
-        room={room}
-        label={finished ? 'Final scores' : 'Scores'}
-        winners={finished ? match.winners : []}
-        rows={ranked(match.players.map((player) => ({ id: player.id, total: player.score })))}
-      />
+      <MatchScores room={room} match={match} />
     </div>
   );
 }

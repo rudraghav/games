@@ -1,5 +1,5 @@
 import type { Matrix4 } from 'three';
-import type { Rig } from './actors-rig';
+import type { Rig } from '../arcade-kit/actors-rig';
 import { elites } from './elites';
 import type { EliteKind } from './types';
 

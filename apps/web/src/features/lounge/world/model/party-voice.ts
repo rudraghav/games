@@ -4,6 +4,7 @@ import { nearbyMix } from './destination-audio';
 import { wallBetween } from './hearing';
 import { voiceScope } from './party-groups';
 import type { Faces, VoiceTransport } from './party-voice-transport';
+import { Store } from './store';
 
 export type VoiceDoor = {
   join(signal: AbortSignal, circleId?: string | null): Promise<PartyVoiceGrant>;
@@ -59,9 +60,8 @@ const interrupted = 'Voice disconnected. Join again when you’re ready.';
 /** A single visit owns one ephemeral voice connection, independent of game sound.
  * Floor grants can shrink locally with distance. Circle grants are tied to
  * one exact membership for their entire lifetime, regardless of distance. */
-export class PartyVoiceSession {
+export class PartyVoiceSession extends Store<VoiceState> {
   private active?: Connection;
-  private state = initial;
   private allowed: (Party['people'][number] & { voiceId: string })[] = [];
   private muted = new Set<string>();
   private hidden = new Set<string>();
@@ -69,24 +69,14 @@ export class PartyVoiceSession {
   private listener?: { x: number; z: number; yaw: number };
   private speaking = new Set<string>();
   private timer?: ReturnType<typeof setTimeout>;
-  private listeners = new Set<() => void>();
 
   constructor(
     private world: Pick<LoungeWorld, 'selfId' | 'position' | 'yaw' | 'zone'>,
     private door?: VoiceDoor,
-  ) {}
-
-  subscribe = (listener: () => void) => {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
-  };
-  snapshot = () => this.state;
-  private update(patch: Partial<VoiceState>) {
-    this.state = { ...this.state, ...patch };
-    this.listeners.forEach((listener) => listener());
+  ) {
+    super(initial);
   }
+
   get voiceId() {
     return this.active?.id;
   }
@@ -101,7 +91,7 @@ export class PartyVoiceSession {
       deadline: Date.now() + 12000,
     };
     this.active = session;
-    this.update({ ...initial, status: 'joining' });
+    this.patch({ ...initial, status: 'joining' });
     this.arm(session);
     try {
       const grant = await door.join(session.controller.signal, circleId);
@@ -151,7 +141,7 @@ export class PartyVoiceSession {
         },
         onPlaybackBlocked: (playbackBlocked) => {
           if (current() && playbackBlocked !== this.state.playbackBlocked)
-            this.update({ playbackBlocked });
+            this.patch({ playbackBlocked });
         },
         onDisconnect: () => {
           if (current()) this.end(interrupted);
@@ -162,7 +152,7 @@ export class PartyVoiceSession {
         return;
       }
       session.transport = transport;
-      this.update({ status: 'live', cameraAvailable: grant.camera });
+      this.patch({ status: 'live', cameraAvailable: grant.camera });
       this.listener = undefined;
       this.mix();
     } catch {
@@ -233,7 +223,7 @@ export class PartyVoiceSession {
     const own = this.active?.camera;
     const faces = new Map(this.seen);
     if (own) faces.set(this.world.selfId, own);
-    this.update({ faces });
+    this.patch({ faces });
     this.displayPeers();
   }
 
@@ -261,7 +251,7 @@ export class PartyVoiceSession {
           p.camera !== old[i].camera,
       )
     )
-      this.update({ peers });
+      this.patch({ peers });
   }
 
   mix() {
@@ -357,7 +347,7 @@ export class PartyVoiceSession {
     await this.active?.transport?.resumeAudio();
   };
   onTalking = (talking: boolean) => {
-    if (this.active && this.state.talking !== talking) this.update({ talking });
+    if (this.active && this.state.talking !== talking) this.patch({ talking });
   };
   publish = async (track: MediaStreamTrack) => {
     const session = this.active;
@@ -391,7 +381,7 @@ export class PartyVoiceSession {
     this.speaking.clear();
     this.seen = nobody;
     if (session || this.state.error)
-      this.update({ ...initial, error, status: error ? 'error' : 'idle' });
+      this.patch({ ...initial, error, status: error ? 'error' : 'idle' });
   }
   leave = () => this.end(null);
   interrupt = () => {

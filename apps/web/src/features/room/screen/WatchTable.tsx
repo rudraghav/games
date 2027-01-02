@@ -9,10 +9,10 @@ import { CHEERS, createWatchApi, type Cheer } from '@games/api-client/watch';
 import { gameById } from '@games/api-client/catalog';
 import { Wordmark } from '@games/ui';
 import { sessionToken } from '@/lib/session';
-import { groupRoomCode } from '@/shared/room-invite';
+import { useOrigin } from '@/shared/use-browser-value';
 import { watchDelay } from '../room-refresh';
 import { RailCheers } from '../RailCheers';
-import { ScreenBody, useOrigin } from './BigScreen';
+import { ScreenBody } from './BigScreen';
 import { joinLine } from './screen-layout';
 
 const lounge = createWatchApi(sessionToken);
@@ -84,7 +84,7 @@ export function WatchTable({ zone, table }: { zone: string; table: string }) {
         </div>
       </header>
       <main className="big-screen__body">
-        <ScreenBody room={room} join={joinLine(origin, room.code, groupRoomCode)} />
+        <ScreenBody room={room} join={joinLine(origin, room.code)} />
         <RailCheers cheers={room.cheers} />
       </main>
       <footer className="watch-cheers">

@@ -10,7 +10,7 @@ import {
   steel,
   tau,
   teak,
-} from './scenery-kit';
+} from '../arcade-kit/scenery-kit';
 import type { Street } from './street-kit';
 
 // Quiet frames for the fight: two or three strong shapes a building, three or four dark tones a

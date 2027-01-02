@@ -1,3 +1,5 @@
+import { topUp } from './inventory';
+import { inHand } from './loadout';
 import { tuned } from './upgrades';
 import { clear, distance } from './sim-geometry';
 import { cue, type Mob, type SimState } from './sim-model';
@@ -32,10 +34,34 @@ const powers: Record<string, Power> = {
     'heart',
     4.6,
   ),
-  moon: power('Bass drop', 'Pull the crowd in, stagger it and gain a short shield.', '#e8a2f5', 'ring', 7),
-  tokyo: power('Panel cut', 'Slice a long, narrow opening in the direction you aim.', '#ff76ad', 'line', 13),
-  paris: power('Arc lights', 'Send a current through a chain of up to nine targets.', '#ffda94', 'nova', 7),
-  rome: power('Arena quake', 'Crush nearby enemies. The centre deals triple damage.', '#ff9666', 'ring', 6),
+  moon: power(
+    'Bass drop',
+    'Pull the crowd in, stagger it and gain a short shield.',
+    '#e8a2f5',
+    'ring',
+    7,
+  ),
+  tokyo: power(
+    'Panel cut',
+    'Slice a long, narrow opening in the direction you aim.',
+    '#ff76ad',
+    'line',
+    13,
+  ),
+  paris: power(
+    'Arc lights',
+    'Send a current through a chain of up to nine targets.',
+    '#ffda94',
+    'nova',
+    7,
+  ),
+  rome: power(
+    'Arena quake',
+    'Crush nearby enemies. The centre deals triple damage.',
+    '#ff9666',
+    'ring',
+    6,
+  ),
   london: power(
     'Rewind',
     'Reverse nearby projectiles and snap your dodge back to ready.',
@@ -50,13 +76,55 @@ const powers: Record<string, Power> = {
     'line',
     10,
   ),
-  ward: power('Defibrillator', 'Slow nearby enemies. Recover 4 HP per hit, up to 24.', '#72ffe2', 'ring', 5.8),
-  base: power('Breach round', 'Punch a line through the horde and shatter front plates.', '#ffbb57', 'line', 13),
-  farm: power('Reaper', 'Sweep a wide arc. The first ten hits earn primary ammo.', '#ffd079', 'cone', 8.5),
-  hollow: power('Last rites', 'Clear nearby shots and finish wounded non-bosses below 40% HP.', '#ede7ef', 'ring', 8),
-  yard: power('Trip coil','Stun and repel the pack. Reinforce intact barricades.', '#7aebeb', 'ring', 7.8),
-  depot: power('Express', 'Send two electrified rails through the horde ahead.', '#ffcc72', 'line', 14),
-  seoul: power('Double chorus', 'Send out two staggered bursts of homing notes.', '#f594dc', 'nova', 7),
+  ward: power(
+    'Defibrillator',
+    'Slow nearby enemies. Recover 4 HP per hit, up to 24.',
+    '#72ffe2',
+    'ring',
+    5.8,
+  ),
+  base: power(
+    'Breach round',
+    'Punch a line through the horde and shatter front plates.',
+    '#ffbb57',
+    'line',
+    13,
+  ),
+  farm: power(
+    'Reaper',
+    'Sweep a wide arc. The first ten hits earn primary ammo.',
+    '#ffd079',
+    'cone',
+    8.5,
+  ),
+  hollow: power(
+    'Last rites',
+    'Clear nearby shots and finish wounded non-bosses below 40% HP.',
+    '#ede7ef',
+    'ring',
+    8,
+  ),
+  yard: power(
+    'Trip coil',
+    'Stun and repel the pack. Reinforce intact barricades.',
+    '#7aebeb',
+    'ring',
+    7.8,
+  ),
+  depot: power(
+    'Express',
+    'Send two electrified rails through the horde ahead.',
+    '#ffcc72',
+    'line',
+    14,
+  ),
+  seoul: power(
+    'Double chorus',
+    'Send out two staggered bursts of homing notes.',
+    '#f594dc',
+    'nova',
+    7,
+  ),
   miami: power('Afterburn', 'Light a wide fan of targets on fire.', '#ff816a', 'cone', 8.2),
   cairo: power(
     'Sand veil',
@@ -65,7 +133,13 @@ const powers: Record<string, Power> = {
     'ring',
     8,
   ),
-  rio: power('Confetti cannon', 'Fire a spinning circle of ricocheting shrapnel.', '#ef9adb', 'nova', 8),
+  rio: power(
+    'Confetti cannon',
+    'Fire a spinning circle of ricocheting shrapnel.',
+    '#ef9adb',
+    'nova',
+    8,
+  ),
   manhattan: power(
     'Gridlock',
     'Vent scalding steam along all four street directions.',
@@ -73,7 +147,13 @@ const powers: Record<string, Power> = {
     'cross',
     10,
   ),
-  santorini: power('Meltemi', 'Send the horde downwind and refresh your dodge.', '#9abfff', 'cone', 10),
+  santorini: power(
+    'Meltemi',
+    'Send the horde downwind and refresh your dodge.',
+    '#9abfff',
+    'cone',
+    10,
+  ),
   jaipur: power(
     'Peacock fan',
     'Drain health from the enemies in a fan in front of you.',
@@ -88,7 +168,13 @@ const powers: Record<string, Power> = {
     'ring',
     6.8,
   ),
-  sydney: power('Sound check', 'Fire three staggered rows of piercing sonic waves.', '#b8b4ff', 'cone', 10),
+  sydney: power(
+    'Sound check',
+    'Fire three staggered rows of piercing sonic waves.',
+    '#b8b4ff',
+    'cone',
+    10,
+  ),
   mexico: power(
     'Candle vigil',
     'Ignite the nearest enemies and take a shield for each flame.',
@@ -157,7 +243,8 @@ export const powerFor = (a: Arena) => powers[a.id];
 export const cost = (swarm: boolean) => (swarm ? 22 : 8);
 /** Kills for the next power, after this run's upgrades. */
 export const needed = (s: SimState) => Math.round(cost(s.swarm) * tuned(s, 'charge'));
-export const charge = (s: SimState) => s.map.id === 'field' ? 0 : Math.min(needed(s), s.kills - s.special.spent);
+export const charge = (s: SimState) =>
+  s.map.id === 'field' ? 0 : Math.min(needed(s), s.kills - s.special.spent);
 export const ready = (s: SimState) => charge(s) >= needed(s) && s.time - s.special.usedAt >= 3;
 
 export function unleash(s: SimState) {
@@ -170,7 +257,7 @@ export function unleash(s: SimState) {
   s.special = { usedAt: s.time, spent: s.kills, x: p.x, y: p.y, aim: p.angle };
   const hit = (e: Mob, dmg: number, push = 0, freeze = 0, fire = 0) => {
     const d = Math.max(0.1, distance(p, e));
-    e.impactAngle = Math.atan2(e.y-p.y,e.x-p.x);
+    e.impactAngle = Math.atan2(e.y - p.y, e.x - p.x);
     e.hp -= dmg;
     e.hit = 0.13;
     e.frozen = Math.max(e.frozen, freeze);
@@ -189,7 +276,9 @@ export function unleash(s: SimState) {
   const heal = (amount: number) => {
     p.hp = Math.min(p.maxHp, p.hp + amount);
   };
-  const targets = s.enemies.filter((e) => e.hp > 0 && distance(e, p) <= reach && clear(p, e, s.nav.walls));
+  const targets = s.enemies.filter(
+    (e) => e.hp > 0 && distance(e, p) <= reach && clear(p, e, s.nav.walls),
+  );
   const shoot = (a: number, fx: Effect, delay: number) => {
     const speed = fx === 'seek' ? 13 : 18;
     s.shots.push({
@@ -224,15 +313,16 @@ export function unleash(s: SimState) {
   }
   if (id === 'london' || id === 'santorini') p.dashCooldown = 0;
   if (id === 'venice') {
-    const slot = p.sidearm || !p.primary ? p.backup : p.primary;
-    const fill = Math.min(slot.gun.mag - slot.ammo, slot === p.backup ? Infinity : slot.reserve);
-    slot.ammo += fill;
-    if (slot !== p.backup) slot.reserve -= fill;
+    topUp(p, inHand(p));
     p.reload = 0;
   }
-  if (id === 'yard') for (const d of s.doors ?? []) {
-    if (d.hp > 0) {d.hp=100; d.repair=0;}
-  }
+  if (id === 'yard')
+    for (const d of s.doors ?? []) {
+      if (d.hp > 0) {
+        d.hp = 100;
+        d.repair = 0;
+      }
+    }
   if (id === 'bali') heal(28);
   if (id === 'moon') shield(1.25);
   if (id === 'cairo') shield(2);
@@ -351,7 +441,7 @@ export function unleash(s: SimState) {
           else hit(e, 28, 5);
           break;
         case 'yard':
-          hit(e,38,21,2.4);
+          hit(e, 38, 21, 2.4);
           break;
         case 'depot':
           if (along >= 0 && Math.abs(side - 1.5) <= 1.05) hit(e, 115, 0, 2);
@@ -421,7 +511,10 @@ export function unleash(s: SimState) {
     if (id === 'ward') heal(Math.min(24, drains * 4));
     if (id === 'farm' && p.primary && drains) {
       const slot = p.primary;
-      const gain = Math.min(slot.gun.reserve - slot.reserve, Math.ceil(slot.gun.mag * Math.min(10, drains) * 0.15));
+      const gain = Math.min(
+        slot.gun.reserve - slot.reserve,
+        Math.ceil(slot.gun.mag * Math.min(10, drains) * 0.15),
+      );
       if (gain > 0) {
         slot.reserve += gain;
         cue(s, 'pickup', p, '+' + gain + ' ammo', color);

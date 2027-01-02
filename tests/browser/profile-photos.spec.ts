@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../../packages/api-client/src/generated/schema';
 import { requestAs, type RoomView } from './helpers';
+import { signInAs } from './party';
 
 // Run against the unseeded local app. The photo is a drawing from the server's own test files.
 test.use({
@@ -17,12 +18,6 @@ const picture = readFileSync(
 );
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 type Profile = components['schemas']['OwnProfileView'];
-
-async function identify(page: Page, name: string) {
-  expect((await page.request.post('/api/dev-session?linked=1')).status()).toBe(200);
-  const saved = await requestAs(page, 'profile', 'PUT', { name, avatar: 1 });
-  expect(saved.status()).toBe(200);
-}
 
 async function choosePhoto(page: Page) {
   await page
@@ -43,9 +38,9 @@ test('a photo reaches friends at a party, and strangers only when its owner says
     for (const context of contexts) context.setDefaultTimeout(20_000);
     const [host, friend, stranger] = await Promise.all(contexts.map((c) => c.newPage()));
     await Promise.all([
-      identify(host, 'Mira'),
-      identify(friend, 'Ravi'),
-      identify(stranger, 'Nila'),
+      signInAs(host, 'Mira'),
+      signInAs(friend, 'Ravi'),
+      signInAs(stranger, 'Nila'),
     ]);
 
     await host.goto('/profile');

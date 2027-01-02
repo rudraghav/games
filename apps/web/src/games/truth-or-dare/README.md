@@ -18,7 +18,8 @@ the same detail and only the actions differ.
   that everyone has had their turns.
 - **The result**: during `result` the three candidates with their fates are the
   centrepiece for everyone; otherwise the previous turn sits under the card as
-  "Last turn" ("Ada did the dare (+2)", "passed on the truth (0)").
+  "Last turn" ("Ada did the dare (+2)", "passed on the truth (0)"). The kinds and
+  this sentence come from `truth-or-dare-view.ts`, which the big screen uses too.
 - **18+**: a badge on the table while `edition` is `naughty`.
 
 ## Moves

@@ -15,11 +15,12 @@ import {
   Sparkles,
   UsersRound,
 } from 'lucide-react';
-import { Button, Modal } from '@games/ui';
+import { Button, ErrorNote, Modal } from '@games/ui';
 import type { Game } from '@games/api-client/catalog';
 import { SiteHeader } from '@/shared/SiteHeader';
 import { GameArt } from '@/shared/GameArt';
 import { GameRulebook } from '@/shared/tutorial/RulesIllustrations';
+import { playerCount, plural } from '@/shared/words';
 import { useQuickPlay } from './useQuickPlay';
 
 const RoomDialog = dynamic(() => import('@/shared/RoomDialog').then((module) => module.RoomDialog));
@@ -61,7 +62,7 @@ export function GameEntry({
       ? launch.failure
       : null;
   const playLabel = launch.label('play', withBots ? botCount : undefined);
-  const fixedBotLabel = `Play with ${minimumBots} ${minimumBots === 1 ? 'bot' : 'bots'}`;
+  const fixedBotLabel = `Play with ${plural(minimumBots, 'bot')}`;
   const start = quickPlay ? (
     <Button
       size="lg"
@@ -135,11 +136,7 @@ export function GameEntry({
                   <UsersRound size={15} aria-hidden="true" />
                   {seats
                     ? `${seats} players selected`
-                    : game.minPlayers === game.maxPlayers
-                      ? game.maxPlayers === 1
-                        ? '1 player'
-                        : `${game.minPlayers} players`
-                      : `${game.minPlayers}–${game.maxPlayers} players`}
+                    : playerCount(game.minPlayers, game.maxPlayers)}
                 </span>
                 <span>
                   <Clock3 size={15} aria-hidden="true" /> {game.minutes} min
@@ -160,9 +157,7 @@ export function GameEntry({
               )}
             </div>
             {playFailure && dialog !== 'bots' ? (
-              <p id="game-start-error" className="error-note" role="alert">
-                {playFailure.message}
-              </p>
+              <ErrorNote id="game-start-error">{playFailure.message}</ErrorNote>
             ) : null}
             <div className="game-entry-secondary" ref={learningActions}>
               <Button
@@ -221,9 +216,7 @@ export function GameEntry({
                     {launch.label('tutorial')}
                   </Button>
                   {launch.failure?.mode === 'tutorial' && (
-                    <p id="tutorial-start-error" className="error-note" role="alert">
-                      {launch.failure.message}
-                    </p>
+                    <ErrorNote id="tutorial-start-error">{launch.failure.message}</ErrorNote>
                   )}
                 </>
               )
@@ -259,17 +252,13 @@ export function GameEntry({
                   const count = minimumBots + i;
                   return (
                     <option key={count} value={count}>
-                      {count} {count === 1 ? 'bot' : 'bots'}
+                      {plural(count, 'bot')}
                     </option>
                   );
                 })}
               </select>
             </label>
-            {playFailure ? (
-              <p id="bot-start-error" className="error-note" role="alert">
-                {playFailure.message}
-              </p>
-            ) : null}
+            <ErrorNote id="bot-start-error">{playFailure?.message}</ErrorNote>
             <div className="form-footer">
               <Button
                 type="submit"

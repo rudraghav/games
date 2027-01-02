@@ -14,16 +14,16 @@ import type { PartyCircleGroup, PartyTable } from '@games/api-client';
 import { Button } from '@games/ui';
 import { ArrowRight, LocateFixed, Lock, Maximize, Minus, Plus, Scan, Users } from 'lucide-react';
 import type { Destination } from '@/shared/lounge-path';
-import { playSound, setFireLevel } from '@/shared/sound';
+import { playSound } from '@/shared/sound';
 import SalonScene, { type SceneControls, type SceneHandle, type ScenePick } from './SalonScene';
 import { createDestinationAudio } from './destination-audio';
+import { followFire } from './fire-sound';
 import type { LoungeWorld } from './lounge-world';
 import { createOverlayRegistry, JoystickLayer, WorldOverlay } from './overlay';
 import { EDGE_GAP, GROUP_GAP, ZOOM_MAX, ZOOM_MIN, defaultZoom, farEdge } from './model/camera';
 import { places } from './model/destinations';
-import { crackleAt } from './model/fireside';
+import { walkDirection } from './model/map-keys';
 import {
-  partyDirection,
   partyEnter,
   partyFrame,
   partyLabels,
@@ -85,21 +85,13 @@ class MapFallback extends Component<{ children: ReactNode; onSlow: () => void }>
 function usePartySound(world: LoungeWorld, zone: Destination, enabled: boolean, hosted: boolean) {
   useEffect(() => {
     if (!enabled) return;
-    const audio = zone === 'salon' ? null : createDestinationAudio(zone, hosted);
+    if (zone === 'salon') return followFire(world);
+    const audio = createDestinationAudio(zone, hosted);
     let heard = world.landmarkAt;
-    let fire = -1;
     const listen = () => {
-      if (audio) {
-        audio.update(world.position, world.yaw);
-        if (heard !== world.landmarkAt && world.landmarkActive(performance.now())) audio.accent();
-        heard = world.landmarkAt;
-      } else {
-        const next = crackleAt(world.zone, world.position, document.hidden);
-        if (Math.abs(fire - next) >= 0.02 || (next === 0 && fire > 0)) {
-          fire = next;
-          setFireLevel(next);
-        }
-      }
+      audio.update(world.position, world.yaw);
+      if (heard !== world.landmarkAt && world.landmarkActive(performance.now())) audio.accent();
+      heard = world.landmarkAt;
     };
     listen();
     const unsubscribe = world.onSpatialChange(listen);
@@ -107,8 +99,7 @@ function usePartySound(world: LoungeWorld, zone: Destination, enabled: boolean, 
     return () => {
       unsubscribe();
       document.removeEventListener('visibilitychange', listen);
-      if (audio) audio.dispose();
-      else setFireLevel(0);
+      audio.dispose();
     };
   }, [enabled, world, zone, hosted]);
 }
@@ -298,7 +289,7 @@ export default function PartyStage(props: PartyStageProps) {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.target !== document.body && event.target !== host.current) return;
     if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
-    const move = partyDirection(event.key);
+    const move = walkDirection(event.key);
     if (move) world.press(move, true);
     else if (event.key === '+' || event.key === '=') changeZoom(1.25);
     else if (event.key === '-' || event.key === '_') changeZoom(0.8);
@@ -311,7 +302,7 @@ export default function PartyStage(props: PartyStageProps) {
   });
   useEffect(() => {
     const up = (event: KeyboardEvent) => {
-      const move = partyDirection(event.key);
+      const move = walkDirection(event.key);
       if (move) world.press(move, false);
     };
     const stop = () => {

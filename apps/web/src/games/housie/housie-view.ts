@@ -85,6 +85,3 @@ export function prizeState(
 export function recentCalls(called: number[], count = 5) {
   return called.slice(0, -1).slice(-count).reverse();
 }
-
-export const plural = (count: number, one: string, many = `${one}s`) =>
-  `${count} ${count === 1 ? one : many}`;

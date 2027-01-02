@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { playClock, type Interruption } from '@/games/last-local/play-clock';
+import { playClock, type Interruption } from '@/games/arcade-kit/play-clock';
 import { runMenu } from '@/games/last-local/run-menu';
 import { createState } from '@/games/last-local/simulation';
 import { guns } from '@/games/last-local/weapons';

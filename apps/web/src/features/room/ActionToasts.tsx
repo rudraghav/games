@@ -5,6 +5,7 @@ import { X } from 'lucide-react';
 import { PlayingCard } from '@games/ui';
 import type { Room } from '@games/api-client';
 import { gameById } from '@games/api-client/catalog';
+import { cardFamilyOf } from './card-family';
 import { describeMove } from './move-description';
 
 type PublicMove = Room['activity'][number];
@@ -49,15 +50,6 @@ const NOTABLE = new Set([
   'clue',
   'pay',
 ]);
-const CARD_FAMILIES: Record<string, 'property' | 'shedding' | 'grid' | 'standard'> = {
-  property: 'property',
-  shedding: 'shedding',
-  grid: 'grid',
-  casino: 'standard',
-  rummy: 'standard',
-  palace: 'standard',
-  'cooperative-poker': 'standard',
-};
 
 /** Whether a committed public move earns a notification, and whether it is aimed at the viewer. */
 export function notable(move: PublicMove, family: string, selfId: string) {
@@ -79,6 +71,7 @@ export function notable(move: PublicMove, family: string, selfId: string) {
 export function ActionToasts({ room, selfId }: { room: Room; selfId: string }) {
   const reduced = useReducedMotion();
   const family = gameById(room.gameId).family;
+  const cardFamily = cardFamilyOf(family);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const latest = room.activity.at(-1)?.version ?? 0;
   // Start from the moves already on the table: a reload never replays old notifications.
@@ -101,13 +94,13 @@ export function ActionToasts({ room, selfId }: { room: Room; selfId: string }) {
               version: move.version,
               text: describeMove(room, move, selfId),
               forYou: result.forYou,
-              card: CARD_FAMILIES[family] ? (move.cards[0] ?? null) : null,
+              card: cardFamily ? (move.cards[0] ?? null) : null,
             },
           ]
         : [];
     });
     if (next.length) setToasts((current) => [...current, ...next].slice(-VISIBLE));
-  }, [room, latest, family, selfId]);
+  }, [room, latest, family, cardFamily, selfId]);
   const oldest = toasts[0];
   useEffect(() => {
     if (!oldest) return;
@@ -140,13 +133,9 @@ export function ActionToasts({ room, selfId }: { room: Room; selfId: string }) {
             exit={reduced ? { opacity: 0 } : { opacity: 0, x: 24 }}
             transition={{ duration: reduced ? 0 : 0.22 }}
           >
-            {toast.card ? (
-              <span
-                className="action-toast-card"
-                data-family={CARD_FAMILIES[family]}
-                aria-hidden="true"
-              >
-                <PlayingCard card={toast.card} family={CARD_FAMILIES[family]} compact />
+            {toast.card && cardFamily ? (
+              <span className="action-toast-card" data-family={cardFamily} aria-hidden="true">
+                <PlayingCard card={toast.card} family={cardFamily} compact />
               </span>
             ) : null}
             <p>

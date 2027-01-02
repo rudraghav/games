@@ -1,32 +1,14 @@
-import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
+import { servePreview } from './party';
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off', permissions: [] });
-
-let body: Buffer;
-test.beforeAll(() => {
-  body = execFileSync(
-    process.execPath,
-    ['docs/evidence/destinations/dance-preview/render.cjs', '--stdout'],
-    { maxBuffer: 4_000_000 },
-  );
-  expect(body.subarray(0, 15).toString()).toBe('<!doctype html>');
-});
 
 for (const width of [320, 390, 768, 1024, 1440]) {
   test('dance, listen and join from the list at ' + width + 'px', async ({ page }) => {
     const reduced = width === 320 || width === 768;
     await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
     await page.setViewportSize({ width, height: width === 320 ? 568 : 820 });
-    await page.route('**/*', (route) =>
-      route.request().resourceType() === 'document'
-        ? route.fulfill({
-            body,
-            contentType: 'text/html',
-            headers: { 'Permissions-Policy': 'microphone=(), camera=()' },
-          })
-        : route.abort(),
-    );
+    await servePreview(page, 'dance');
     await page.goto('/party-dance.html?view=list');
     const button = (name: string) => page.getByRole('button', { name, exact: true });
     const dance = button('Dance');

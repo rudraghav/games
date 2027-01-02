@@ -11,7 +11,7 @@ import {
   setImpact,
   type DealContext,
 } from './decisions';
-import { bankTopUp, paymentSelection } from './presentation';
+import { bankTopUp, paymentCompletes, paymentSelection } from './presentation';
 
 interface Props {
   ctx: DealContext;
@@ -31,10 +31,7 @@ export function DealPayment({ ctx, pay, paid, blocked, onPaid, onInspect, onComm
   const quote = paymentSelection(details.paymentBundles, paid);
   const available = paymentSelection(details.paymentBundles, pay.eligibleCards);
   const insolvent = available.amount < due;
-  const complete =
-    quote.valid &&
-    quote.ids.length > 0 &&
-    (quote.amount >= due || pay.eligibleCards.every((id) => quote.ids.includes(id)));
+  const complete = paymentCompletes(details, pay, quote);
   const bankSuggestion = bankTopUp(own.bank, pay.eligibleCards, paid, due - quote.amount);
   const suggested = insolvent ? pay.eligibleCards : [...paid, ...bankSuggestion];
   const isSuggested =

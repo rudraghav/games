@@ -1,4 +1,4 @@
-import { gaits } from './actor-gait';
+import { gaits } from '../arcade-kit/actor-gait';
 import { angledPart, type Piece } from './angled-art';
 import { carried, fittings, flare } from './carried-art';
 import { brushes } from './actor-paint';

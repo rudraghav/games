@@ -1,4 +1,4 @@
-from typing import Any, Literal, Self
+from typing import Any, Literal, Self, get_args
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -870,7 +870,8 @@ class MessageView(BaseModel):
 
 
 # The reactions a room offers; watchers cheer from the rail with the same six.
-REACTIONS = ("❤️", "😂", "🔥", "👏", "😮", "🎉")
+Reaction = Literal["❤️", "😂", "🔥", "👏", "😮", "🎉"]
+REACTIONS: tuple[str, ...] = get_args(Reaction)
 CHEERS_SHOWN = 12
 
 

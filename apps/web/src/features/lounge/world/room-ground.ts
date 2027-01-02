@@ -41,6 +41,14 @@ export interface GroundOptions {
   };
 }
 
+/** A canvas for the whole floor, three by two like the room, and smaller on a phone. */
+export function groundCanvas() {
+  const canvas = document.createElement('canvas');
+  canvas.width = window.innerWidth < 800 ? 1536 : 2048;
+  canvas.height = Math.round((canvas.width * 2) / 3);
+  return canvas;
+}
+
 const vertexShader = /* glsl */ `
   varying vec3 at;
   void main() {

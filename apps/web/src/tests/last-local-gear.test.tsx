@@ -4,18 +4,7 @@ import { drop, interact, prompt, updateMarket } from '@/games/last-local/sim-mar
 import { held } from '@/games/last-local/sim-model';
 import { createState, step } from '@/games/last-local/simulation';
 import { guns } from '@/games/last-local/weapons';
-
-const dt = 1 / 60;
-const idle = {
-  mx: 0,
-  my: 0,
-  ax: 1,
-  ay: 0,
-  fire: false,
-  swap: false,
-  reload: false,
-  interact: false,
-};
+import { dt, facingRight as idle } from './support/last-local';
 
 function exchange(ammo: number, reserve: number, upgraded = true) {
   const s = createState(maps[0], guns[0], 42);

@@ -1,7 +1,7 @@
 'use client';
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Modal } from '@games/ui';
+import { Button, ErrorNote, Modal } from '@games/ui';
 import { supabase } from '@/lib/session';
 import {
   accountNotices,
@@ -10,16 +10,16 @@ import {
   rememberReturn,
   type GoogleOutcome,
 } from '@/lib/account-auth';
+import { errorWords } from './error-words';
+import { useBrowserValue } from './use-browser-value';
 
-const noSubscription = () => () => {};
 /** Google's button can run here: null while rendering on the server. */
 function useGoogleButton() {
-  return useSyncExternalStore(
-    noSubscription,
+  return useBrowserValue<boolean | null>(
     () =>
       Boolean(supabase && process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID) &&
       location.origin === process.env.NEXT_PUBLIC_GOOGLE_ORIGIN,
-    () => null,
+    null,
   );
 }
 
@@ -78,7 +78,7 @@ export function GoogleSignIn({
       });
       await finish(outcome, { token, nonce });
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : accountNotices.failed);
+      setError(errorWords(failure, accountNotices.failed));
     } finally {
       setBusy(false);
     }
@@ -98,7 +98,7 @@ export function GoogleSignIn({
       // The browser is leaving for Google; stay busy until it does.
     } catch (failure) {
       setBusy(false);
-      setError(failure instanceof Error ? failure.message : accountNotices.failed);
+      setError(errorWords(failure, accountNotices.failed));
     }
   }
 
@@ -160,11 +160,7 @@ export function GoogleSignIn({
           Signing you in…
         </p>
       ) : null}
-      {error ? (
-        <p className="error-note" role="alert">
-          {error}
-        </p>
-      ) : null}
+      <ErrorNote>{error}</ErrorNote>
       <Modal
         open={conflictOpen}
         onOpenChange={(open) => {

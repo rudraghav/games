@@ -1,3 +1,4 @@
+import { stream } from '../arcade-kit/stream';
 import { finishProfile } from './kill-art';
 import { cacheStyle } from './cache';
 import { heavyRound } from './ice';
@@ -85,15 +86,6 @@ const streets: Record<string, Litter> = {
 };
 const tau = Math.PI * 2;
 
-// Only the appearance depends on this sequence. Drawing, pausing and changing
-// camera size never advance the simulation's random state or move old stains.
-function noise(seed: number) {
-  return () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-}
-
 // Eight ink and eight fallen-equipment stamps, drawn once for both renderers.
 // The transparent edges let the surface show through even under a large pack.
 const forms = 8;
@@ -103,7 +95,7 @@ function makeSheet() {
   canvas.width = cell * forms;
   canvas.height = cell * 2;
   const c = canvas.getContext('2d')!;
-  const rng = noise(4339);
+  const rng = stream(4339).next;
   c.scale(cell / 32, cell / 32);
   function dab(x: number, y: number, w: number, h: number, color: string) {
     c.fillStyle = color;
@@ -176,7 +168,7 @@ export function splatter() {
   const marks: Mark[] = [];
   const chips: Chip[] = [];
   let sheet: ReturnType<typeof makeSheet> | undefined;
-  let rand = noise(98177);
+  let rand = stream(98177).next;
   let lastImpact = -Infinity,
     lastX = 0,
     lastY = 0;
@@ -571,7 +563,7 @@ export function splatter() {
     marks.length = 0;
     chips.length = 0;
     lastImpact = -Infinity;
-    rand = noise(98177);
+    rand = stream(98177).next;
   }
   return { add, draw, clear, marks: () => marks as readonly Mark[] };
 }

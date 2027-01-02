@@ -5,8 +5,8 @@ import { asianScenes } from '@/games/last-local/scenery-asia';
 import { europeScenes } from '@/games/last-local/scenery-europe';
 import { nightScenes } from '@/games/last-local/scenery-night';
 import { worldScenes } from '@/games/last-local/scenery-world';
-import { Kit, finish } from '@/games/last-local/scenery-kit';
-import { surfaces } from '@/games/last-local/scenery-surfaces';
+import { Kit, finish } from '@/games/arcade-kit/scenery-kit';
+import { surfaces } from '@/games/arcade-kit/scenery-surfaces';
 import { districtLight } from '@/games/last-local/district-light';
 import { bake } from '@/games/last-local/scenery-bake';
 

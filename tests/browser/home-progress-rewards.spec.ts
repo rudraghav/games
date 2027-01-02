@@ -4,6 +4,7 @@ import type { components } from '../../packages/api-client/src/generated/schema'
 import { homeGameCount } from './home-catalogue';
 import { browserGames } from '../../apps/web/src/games/browser-games';
 import { openCreateRoom, openGameSetup, requestAs, roomAs, type RoomView } from './helpers';
+import { joinRoom } from './rooms';
 import { matchPlayer } from './fullmatch-player';
 
 // The home page (Start, then Browse), progress and rewards. The first group runs
@@ -1428,12 +1429,7 @@ test('real games earn XP and the first badge, unlock a frame to redeem and wear,
   const context = await browser.newContext({ baseURL, viewport: page.viewportSize()! });
   mine.close.push(() => context.close());
   const friend = await context.newPage();
-  await friend.goto('/');
-  await friend.getByRole('button', { name: 'Join a room', exact: true }).click();
-  await friend.getByRole('textbox', { name: 'Your name', exact: true }).fill('Frame Friend');
-  await friend.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
-  await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
-  await expect(friend).toHaveURL(new RegExp(`/rooms/${unoRoom}$`));
+  await joinRoom(friend, code, 'Frame Friend', new RegExp(`/rooms/${unoRoom}$`));
   mine.rooms.push({ actor: friend, id: unoRoom });
   await expect(hostSeat(friend).locator('.avatar')).toHaveAttribute('data-frame', 'frame-gold');
   await expect(hostSeat(friend).locator('.avatar-frame svg')).toBeVisible();

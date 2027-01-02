@@ -4,8 +4,9 @@ import { useState } from 'react';
 import { Check, Eye, Layers, X } from 'lucide-react';
 import { bluffDetails, bluffRanks, type Card } from '@games/api-client';
 import { Button, CardPile, DecisionDock, Hand, PlayingCard } from '@games/ui';
-import { playerName, type TableProps } from '../types';
+import type { TableProps } from '../types';
 import { PlayerStrip } from '../shared/PlayerStrip';
+import { viewerNames } from '../shared/seat-names';
 import { useTableDraft } from '../shared/table-draft';
 import { repeatsNotice, turnState } from '../shared/turn-state';
 import {
@@ -26,7 +27,7 @@ export function BluffTable(props: TableProps) {
   const { match, room, selfId, pending, onAction } = props;
   const data = bluffDetails(match.detail);
   const blocked = pending || room.paused;
-  const name = (id: string) => (id === selfId ? 'You' : playerName(room, id));
+  const { name, ownInline } = viewerNames(room, selfId);
   const takes = (id: string) => (id === selfId ? 'take' : 'takes');
   const reveal = match.phase === 'reveal' || match.phase === 'finished' ? data.reveal : null;
 
@@ -66,7 +67,7 @@ export function BluffTable(props: TableProps) {
           : `${cards(selected.length)} chosen. Now choose the rank to declare.`
         : `${cards(selected.length)} chosen, to play as ${rankPlural(data.rank ?? '')}.`
       : call && last
-        ? `Call bluff turns over ${last.player === selfId ? 'your' : `${name(last.player)}’s`} last ${cards(last.count)}.`
+        ? `Call bluff turns over ${ownInline(last.player)} last ${cards(last.count)}.`
         : '';
   const dockLine =
     selectionLine && !repeatsNotice(selectionLine, turn.message) ? selectionLine : '';
@@ -107,7 +108,7 @@ export function BluffTable(props: TableProps) {
                 {reveal.truthful ? 'Honest: every card matches' : 'Bluff: not every card matches'}
               </p>
               <p>
-                {`${name(reveal.caller)} called ${reveal.player === selfId ? 'your' : `${name(reveal.player)}’s`} ${cards(reveal.count)} as ${rankPlural(reveal.rank)}.`}
+                {`${name(reveal.caller)} called ${ownInline(reveal.player)} ${cards(reveal.count)} as ${rankPlural(reveal.rank)}.`}
               </p>
               <p>
                 <strong>

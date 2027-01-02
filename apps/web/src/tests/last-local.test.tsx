@@ -3,7 +3,7 @@ import { createState, phase, prompt, step } from '@/games/last-local/simulation'
 import { maps } from '@/games/last-local/maps';
 import { guns, pistol } from '@/games/last-local/weapons';
 import { gunArt } from '@/games/last-local/weapon-art';
-import type { Effect, Hazard, Input } from '@/games/last-local/types';
+import type { Effect, Hazard } from '@/games/last-local/types';
 import {
   buildNav,
   clear,
@@ -16,18 +16,8 @@ import {
 import { environment, horde, spawn } from '@/games/last-local/sim-horde';
 import { drop } from '@/games/last-local/sim-market';
 import { held } from '@/games/last-local/sim-model';
+import { dt, idle } from './support/last-local';
 
-const dt = 1 / 60;
-const idle: Input = {
-  mx: 0,
-  my: 0,
-  ax: 0,
-  ay: 0,
-  fire: false,
-  swap: false,
-  reload: false,
-  interact: false,
-};
 const use = { ...idle, interact: true };
 const fire = { ...idle, ax: 1, fire: true };
 

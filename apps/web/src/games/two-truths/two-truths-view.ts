@@ -1,7 +1,5 @@
 import type { Player, TwoTruthsDetails, TwoTruthsReveal } from '@games/api-client';
-
-export const plural = (count: number, one: string, many = `${one}s`) =>
-  `${count} ${count === 1 ? one : many}`;
+import { rankByTotal } from '../shared/ranking';
 
 /** The seats voting this round: everyone but the spotlight. */
 export function voters(players: Player[], spotlight: string) {
@@ -30,15 +28,10 @@ export type Standing = { id: string; rank: number; total: number; round: number 
 /** Every seat, highest total first then seat order; equal totals share a rank. */
 export function standings(data: TwoTruthsDetails, players: Player[]): Standing[] {
   const reveal = data.reveal;
-  const rows = players.map((player, seat) => ({
-    seat,
+  const rows = players.map((player) => ({
     id: player.id,
     total: data.scores[player.id] ?? player.score,
     round: reveal ? (reveal.points[player.id] ?? 0) : null,
   }));
-  rows.sort((a, b) => b.total - a.total || a.seat - b.seat);
-  return rows.map(({ seat, ...row }) => {
-    void seat; // Seat order only breaks ties above.
-    return { ...row, rank: rows.findIndex((other) => other.total === row.total) + 1 };
-  });
+  return rankByTotal(rows);
 }

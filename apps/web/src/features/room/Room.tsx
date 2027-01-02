@@ -25,7 +25,9 @@ import { api } from '@/lib/session';
 import { tableRegistry } from '@/games/registry';
 import { tableCardBack, tableDeck, tableTheme } from '@/games/table-themes';
 import { optimizeCardArt } from '@/shared/card-art';
+import { memberOf } from '@/games/shared/members';
 import { turnState } from '@/games/shared/turn-state';
+import { ButtonLink } from '@/shared/ButtonLink';
 import { useRoomSounds } from './room-sounds';
 import { setSounds } from '@/shared/sound';
 import { useRoom } from './useRoom';
@@ -46,17 +48,19 @@ import { forgetRoomMembership } from '@/shared/player-query';
 import { gamePath, roomPath, screenPath } from '@/shared/game-paths';
 import { AdultsOnlyGate } from './AdultsOnlyGate';
 import { InvitePanel } from './InvitePanel';
+import { SwitchButton } from './SwitchButton';
 import {
   ConnectionChip,
   RoomTools,
   RoomToolsButton,
-  type ConnectionStatus,
+  connectionWords,
   type RoomTool,
 } from './RoomTools';
 import {
   closedTools,
   isShowing,
   readTools,
+  roomToolIds,
   writeTools,
   type RoomToolId,
   type RoomToolsState,
@@ -98,7 +102,7 @@ export function RoomScreen({
   insideParty?: { id: string; back: () => void };
 }) {
   const cache = useQueryClient();
-  const { room: query, me, live, connection, mutation, move, botError, retryBots } = useRoom(id);
+  const { room: query, me, connection, mutation, move, botError, retryBots } = useRoom(id);
   // Wide screens keep the room's tools on a right-hand toolbar; narrower ones use a sheet.
   const desktop = useMediaQuery('(min-width: 1100px)');
   const [tools, setTools] = useState<RoomToolsState>(closedTools);
@@ -158,7 +162,7 @@ export function RoomScreen({
   useEffect(() => {
     if (restoredFor.current === id) return;
     restoredFor.current = id;
-    setTools(readTools(id, ['rules', 'chat', 'activity', 'invite', 'options']));
+    setTools(readTools(id, roomToolIds));
   }, [id]);
   const updateTools = useCallback(
     (next: RoomToolsState) => {
@@ -250,13 +254,9 @@ export function RoomScreen({
             If you still have a seat, open the table in the party to leave it.
           </p>
         ) : null}
-        <Link
-          href={parentPartyHref}
-          onNavigate={returnToParty}
-          className="button button--secondary button--md"
-        >
+        <ButtonLink href={parentPartyHref} onNavigate={returnToParty} variant="secondary">
           Go to party
-        </Link>
+        </ButtonLink>
       </main>
     );
   }
@@ -290,12 +290,21 @@ export function RoomScreen({
             Try again
           </Button>
         ) : null}
-        <Link href="/" className="button button--secondary button--md">
+        <ButtonLink href="/" variant="secondary">
           Back to the lounge
-        </Link>
+        </ButtonLink>
       </main>
     );
   const game = gameById(room.gameId);
+  const leaveRoom = () =>
+    mutation.mutate(() => api.leave(id), {
+      onSuccess: async () => {
+        await forgetRoomMembership(cache, id);
+        if (parentPartyHref && insideParty) insideParty.back();
+        else if (parentPartyHref) router.replace(parentPartyHref);
+        else router.push('/');
+      },
+    });
   // The server holds an 18+ edition back until this viewer confirms; its flag
   // decides, and the confirmed snapshot it returns replaces the redacted room.
   if (room.adultConfirmationRequired)
@@ -311,14 +320,7 @@ export function RoomScreen({
         }}
         onLeave={() => {
           setGateAction('leave');
-          mutation.mutate(() => api.leave(id), {
-            onSuccess: async () => {
-              await forgetRoomMembership(cache, id);
-              if (parentPartyHref && insideParty) insideParty.back();
-              else if (parentPartyHref) router.replace(parentPartyHref);
-              else router.push('/');
-            },
-          });
+          leaveRoom();
         }}
       />
     );
@@ -354,7 +356,7 @@ export function RoomScreen({
     window.history.replaceState(null, '', url);
   };
   const openTool = (tool: RoomToolId) => updateTools({ ...tools, panel: tool, minimised: false });
-  const self = room.members.find((member) => member.id === selfId);
+  const self = memberOf(room, selfId);
   // The viewer's own card back. It restyles face-down cards on this screen only;
   // an id this build cannot draw leaves the table's back in place: the theme's own
   // (the salon's Persian back) or the standard one.
@@ -458,38 +460,7 @@ export function RoomScreen({
       updateBot={(botId, change) => operate(() => api.updateBot(id, botId, change))}
     />
   );
-  const status: ConnectionStatus = {
-    state:
-      connection === 'offline' || connection === 'reconnecting'
-        ? connection
-        : live
-          ? 'live'
-          : 'connected',
-    title:
-      connection === 'offline'
-        ? 'No network connection'
-        : connection === 'reconnecting'
-          ? 'Trying to reach the table'
-          : live
-            ? 'Live updates connected'
-            : 'Checking the table regularly',
-    short:
-      connection === 'offline'
-        ? 'Offline'
-        : connection === 'reconnecting'
-          ? 'Retrying'
-          : live
-            ? 'Live'
-            : 'Online',
-    label:
-      connection === 'offline'
-        ? 'Offline'
-        : connection === 'reconnecting'
-          ? 'Reconnecting'
-          : live
-            ? 'Live'
-            : 'Connected',
-  };
+  const status = { state: connection, ...connectionWords[connection] };
   // The lobby already shows the invite ticket; the toolbar offers it once play starts.
   const inviteInLobby = room.status !== 'playing';
   const leavingSeat = Boolean(
@@ -507,10 +478,10 @@ export function RoomScreen({
   const options = (
     <div className="menu-actions">
       {solo ? (
-        <Link href="/profile" className="button button--secondary button--md">
+        <ButtonLink href="/profile" variant="secondary">
           <History size={17} />
           {reading ? 'Saved readings' : 'Past games'}
-        </Link>
+        </ButtonLink>
       ) : null}
       {parentPartyHref ? party(true) : null}
       {!solo && host ? (
@@ -560,10 +531,8 @@ export function RoomScreen({
           {!parentPartyHref ? party(true) : null}
           {listing.shown && !room.partyZone && !parentPartyHref ? (
             <>
-              <Button
-                variant="secondary"
-                role="switch"
-                aria-checked={room.listed}
+              <SwitchButton
+                on={room.listed}
                 aria-describedby={listing.reason ? 'room-listing-reason' : 'room-listing-note'}
                 disabled={!listing.enabled || mutation.isPending}
                 className="room-listing-switch"
@@ -576,8 +545,7 @@ export function RoomScreen({
               >
                 <Sofa size={17} aria-hidden="true" />
                 List this room in the lounge
-                <span aria-hidden="true">{room.listed ? 'On' : 'Off'}</span>
-              </Button>
+              </SwitchButton>
               {listing.reason ? (
                 <p className="small muted" id="room-listing-reason">
                   {listing.reason}
@@ -591,10 +559,8 @@ export function RoomScreen({
               )}
               {room.listed ? (
                 <>
-                  <Button
-                    variant="secondary"
-                    role="switch"
-                    aria-checked={!room.watchingOff}
+                  <SwitchButton
+                    on={!room.watchingOff}
                     aria-describedby="room-watching-note"
                     disabled={!listing.enabled || mutation.isPending}
                     className="room-listing-switch"
@@ -607,8 +573,7 @@ export function RoomScreen({
                   >
                     <Eye size={17} aria-hidden="true" />
                     Allow watching
-                    <span aria-hidden="true">{room.watchingOff ? 'Off' : 'On'}</span>
-                  </Button>
+                  </SwitchButton>
                   <p className="small muted" id="room-watching-note">
                     {room.watchingOff
                       ? 'Nobody in the lounge can watch this table.'
@@ -634,22 +599,19 @@ export function RoomScreen({
           Claim hosting if the host is away
         </Button>
       ) : null}
-      <Button
-        variant="secondary"
-        role="switch"
-        aria-checked={sounds.on}
+      <SwitchButton
+        on={sounds.on}
         className="room-sound-switch"
         onClick={() => setSounds(!sounds.on)}
       >
         <Volume2 size={17} aria-hidden="true" />
         Game sounds
-        <span aria-hidden="true">{sounds.on ? 'On' : 'Off'}</span>
-      </Button>
+      </SwitchButton>
       {solo ? (
-        <Link href={gamePath(room.gameId)} className="button button--ghost button--md">
+        <ButtonLink href={gamePath(room.gameId)} variant="ghost">
           <ArrowLeft size={17} aria-hidden="true" />
           Back to {game.name === 'Pop Tarot' ? 'Tarot' : game.name}
-        </Link>
+        </ButtonLink>
       ) : (
         <>
           <Button
@@ -662,14 +624,7 @@ export function RoomScreen({
                 return;
               }
               setConfirmLeave(null);
-              mutation.mutate(() => api.leave(id), {
-                onSuccess: async () => {
-                  await forgetRoomMembership(cache, id);
-                  if (parentPartyHref && insideParty) insideParty.back();
-                  else if (parentPartyHref) router.replace(parentPartyHref);
-                  else router.push('/');
-                },
-              });
+              leaveRoom();
             }}
           >
             <LogOut size={17} aria-hidden="true" />
@@ -706,17 +661,14 @@ export function RoomScreen({
           game={game}
           tutorialControl={
             tutorialControlAvailable && (
-              <Button
-                variant="secondary"
-                role="switch"
+              <SwitchButton
+                on={guided}
                 aria-label="Step-by-step tutorial"
-                aria-checked={guided}
                 className="room-tutorial-switch"
                 onClick={() => enableGuide(!guided)}
               >
                 Step-by-step tutorial
-                <span aria-hidden="true">{guided ? 'On' : 'Off'}</span>
-              </Button>
+              </SwitchButton>
             )
           }
         />
@@ -879,10 +831,8 @@ export function RoomScreen({
           {room.paused ? (
             <div className="connection-banner" role="status">
               Saving a seat for{' '}
-              {room.missingPlayers
-                .map((id) => room.members.find((m) => m.id === id)?.name || 'a player')
-                .join(', ')}
-              . Play resumes when everyone reconnects.
+              {room.missingPlayers.map((id) => memberOf(room, id)?.name || 'a player').join(', ')}.
+              Play resumes when everyone reconnects.
             </div>
           ) : null}
           {botError ? (

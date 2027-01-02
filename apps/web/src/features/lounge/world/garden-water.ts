@@ -2,7 +2,7 @@ import type { Object3D, Raycaster } from 'three';
 import { KOI, deckEdge, gardenPlan, isStone, isWater, koiAt, moon, shore } from './model/garden';
 import { salon } from './model/layout';
 import { paintGarden } from './moonlit-garden';
-import { RoomGround } from './room-ground';
+import { RoomGround, groundCanvas } from './room-ground';
 
 /** The paper moon over the pool. The water reflects it where it hangs. */
 export const paperMoon = { x: moon.x, y: 1.5, z: moon.z, r: 0.56 };
@@ -24,9 +24,7 @@ export class GardenWater {
 
   constructor(parent: Object3D) {
     const { bounds } = salon;
-    const canvas = document.createElement('canvas');
-    canvas.width = window.innerWidth < 800 ? 1536 : 2048;
-    canvas.height = Math.round((canvas.width * 2) / 3);
+    const canvas = groundCanvas();
     paintGarden(canvas);
     this.ground = new RoomGround({
       bounds,

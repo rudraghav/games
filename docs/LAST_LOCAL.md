@@ -1,5 +1,7 @@
 # Last Local
 
+[Cinder Cross and Tanker Yard](FIRST_PERSON_GAMES.md) are separate first-person games with their own pages.
+
 ## Every map in the approved look · 30 December 2026
 
 Local only, on branch `claude/last-train`. The owner approved two sample maps on 30 December and asked for the rest, with sharper characters and enemies in 3D. A side-by-side comparison with the version Codex handed over (`9dc43de`) then decided what to keep from each.

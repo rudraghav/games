@@ -1,6 +1,15 @@
 import { expect, it } from 'vitest';
 import { layoutFor } from './destinations';
-import { houseHeight, loftEdge, loftRise, stairsFoot, stairsX, houseFloorRay } from './house';
+import {
+  floorHeight,
+  houseHeight,
+  loftEdge,
+  loftRise,
+  raisedFloorRay,
+  stairsFoot,
+  stairsX,
+  houseFloorRay,
+} from './house';
 import { buildGrid, clearLine, findPath } from './navigation';
 import { stops, atStop } from './venues';
 
@@ -43,4 +52,12 @@ it('makes the illuminated tiles part of the dance floor, apart from the booth', 
     dance = get('dancefloor');
   expect(atStop('frat', { x: 12, z: -2 })).toBe(dance);
   expect(atStop('frat', dj)).toBe(dj);
+});
+
+it('raises the floor in the Frat House alone', () => {
+  const loft = { x: 0, z: loftEdge - 1 };
+  expect(floorHeight('frat', loft.x, loft.z)).toBe(houseHeight(loft.x, loft.z));
+  expect(floorHeight('dunes', loft.x, loft.z)).toBe(0);
+  expect(raisedFloorRay('frat')).toBe(houseFloorRay);
+  expect(raisedFloorRay('dunes')).toBeUndefined();
 });

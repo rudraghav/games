@@ -2,10 +2,11 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BellRing } from 'lucide-react';
-import { Avatar, Button } from '@games/ui';
+import { Avatar, Button, ErrorNote } from '@games/ui';
 import type { Friend } from '@games/api-client/friends';
 import { api } from '@/lib/session';
 import { alertState, turnOffAlerts, turnOnAlerts } from './alerts';
+import { errorWords } from './error-words';
 import { keys } from './query-keys';
 import { useFriendActions, useFriends } from './use-friends';
 
@@ -56,11 +57,7 @@ export function FriendRequests({ requests }: { requests: readonly Friend[] }) {
           </Person>
         ))}
       </ul>
-      {error ? (
-        <p className="error-note" role="alert">
-          {error}
-        </p>
-      ) : null}
+      <ErrorNote>{error}</ErrorNote>
     </section>
   );
 }
@@ -99,7 +96,7 @@ export function AlertSwitch({ playerId, offer = false }: { playerId: string; off
       setMessage(on && offer ? 'Alerts are on in this browser.' : '');
     } catch (error) {
       setFailed(true);
-      setMessage(error instanceof Error ? error.message : 'Please try again.');
+      setMessage(errorWords(error));
     } finally {
       window.clearTimeout(slow);
       setPending(false);
@@ -142,11 +139,7 @@ export function FriendList() {
   const { busy, error, remove } = useFriendActions();
   const [asking, setAsking] = useState<string | null>(null);
   if (friends.isError)
-    return (
-      <p className="error-note" role="alert">
-        Your friends could not load. {friends.error.message}
-      </p>
-    );
+    return <ErrorNote>Your friends could not load. {friends.error.message}</ErrorNote>;
   if (!friends.data) return <p className="small muted">Loading…</p>;
   return (
     <>
@@ -190,11 +183,7 @@ export function FriendList() {
           No friends yet. At a house party, open the guest list and choose Add friend.
         </p>
       )}
-      {error ? (
-        <p className="error-note" role="alert">
-          {error}
-        </p>
-      ) : null}
+      <ErrorNote>{error}</ErrorNote>
     </>
   );
 }

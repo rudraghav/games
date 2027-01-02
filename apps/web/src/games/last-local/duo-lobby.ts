@@ -1,12 +1,13 @@
 import { connectDuo, type DuoSession } from './duo-client';
 import { createDuo, partnerBot, stepDuo } from './duo-sim';
 import { heldInput } from './simulation';
-import { validInvite, type Pace } from './duo-wire';
+import { validInvite, visibleCues } from './duo-wire';
+import { paceNames, type Pace } from './pace';
 import { guns } from './weapons';
 import { gunArt } from './weapon-art';
 import type { SimState } from './sim-model';
 import type { Gun, Input } from './types';
-import icons from './icons.json';
+import icons from '../arcade-kit/icons.json';
 
 export function inviteCode(value: string) {
   const key = value.trim().split('#duo=').pop()!.toUpperCase().replace(/[\s-]/g, '');
@@ -34,9 +35,7 @@ export function practicePair(weapon: Gun, pace: Pace, seed: number) {
       if (frames++ % 6 === 0) partner = partnerBot(squad);
       stepDuo(squad, [input, partner], dt);
       partner = heldInput(partner);
-      s.cues = s.cues.filter(
-        (c) => c.owner !== 1 || !['pickup', 'hurt', 'message'].includes(c.type),
-      );
+      s.cues = visibleCues(s, 0);
     },
     close() {
       stopped = true;
@@ -72,10 +71,9 @@ export function lobby(el: HTMLElement, callbacks: Callbacks) {
     cancel = new AbortController();
     const opts = { signal: cancel.signal };
     const partnerButton = '<button data-pair="bot">' + icons.Gamepad2 + ' Play with bot</button>';
-    const paceTitle = pace[0].toUpperCase() + pace.slice(1);
     el.innerHTML = `<div class="ll-panel ll-duo">
       ${header}
-      <div class="ll-duo-kit">${gunArt(gun)}<div><small>Open Field · ${paceTitle}</small><b>${gun.name}</b></div></div>
+      <div class="ll-duo-kit">${gunArt(gun)}<div><small>Open Field · ${paceNames[pace]}</small><b>${gun.name}</b></div></div>
       <p>Cover each other. Stay beside a downed teammate for <b>1.5s</b> to revive them. Both down ends the run.</p>
       <div class="ll-duo-pick">
       ${

@@ -1,26 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { mapRoom } from '@games/api-client/mappers';
 import { rummyDetails, type Card } from '@games/api-client';
 import { midgameScenarios } from '@/stories/generated/midgame-scenarios';
 import { RummyTable } from '@/games/rummy/RummyTable';
 import { RummyDock } from '@/games/rummy/RummyDock';
 import { isJokerCard, wildPlural } from '@/games/rummy/rummy-view';
 import type { TableProps } from '@/games/types';
+import { tableProps } from './support/table-props';
 
 function scenario(id: string, finished = false): TableProps {
   const fixture = midgameScenarios.find((item) => item.id === id)!;
-  const room = mapRoom({
+  const wire = {
     ...fixture.room,
     ...(finished ? { game: fixture.next.game, status: 'finished' } : {}),
-  });
-  return {
-    room,
-    match: room.game!,
-    selfId: fixture.selfId,
-    pending: false,
-    onAction: () => undefined,
   };
+  return tableProps(wire, fixture.selfId);
 }
 // Legally reached states: a winning 14-card hand, and a card just taken from the discard.
 const declareId = midgameScenarios.find(

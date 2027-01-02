@@ -86,7 +86,7 @@ import { paintedColour } from './salon-colour';
 import { isVenue, atStop, type Stop } from './model/venues';
 import { around, isTopDown } from './model/top-down';
 import { Landmark } from './landmarks';
-import { houseHeight, houseFloorRay } from './model/house';
+import { floorHeight, raisedFloorRay } from './model/house';
 import { arcadeCabinet } from './arcade-cabinet';
 import { destinationOf } from '@/shared/lounge-path';
 import { surfaceFor, skies } from './scenery';
@@ -358,7 +358,7 @@ async function buildUprightRoom(world: LoungeWorld, anisotropy: number) {
   // Venue furniture and ground are baked separately. Skip the salon-only atlases.
   const id = destinationOf(world.zone.id);
   const bespoke = isVenue(id);
-  const surfaceY = ({ x, z }: Point) => id === 'frat' ? houseHeight(x, z) : 0;
+  const surfaceY = ({ x, z }: Point) => floorHeight(id, x, z);
   const blank = new Texture();
   const unused = new Set(['rug.webp','runner.webp','lightmap.webp','fireplace-nook.webp','fire.webp','jukebox.webp','guestbook-stand.webp']);
   const [floor, rug, runner, teak, clothCards, clothBoard, clothParty, cardsInPlay, wallNorth, wallSide, doorway, lightmap, steam, nookArt, fire, jukebox, guestbook] = await Promise.all(
@@ -724,7 +724,7 @@ class SalonRenderer {
   }
 
   private elevation(x: number, z: number) {
-    return this.props.world.zone.id === 'frat' ? houseHeight(x, z) : 0;
+    return floorHeight(this.props.world.zone.id, x, z);
   }
 
   private follow(): Vector3 {
@@ -1518,9 +1518,8 @@ class SalonRenderer {
   floorPoint(x: number, y: number) {
     const raycaster = new Raycaster();
     raycaster.setFromCamera(new Vector2((x / this.size.width) * 2 - 1, -(y / this.size.height) * 2 + 1), this.camera);
-    if (this.props.world.zone.id === 'frat') {
-      return houseFloorRay(raycaster.ray.origin, raycaster.ray.direction);
-    }
+    const raised = raisedFloorRay(this.props.world.zone.id);
+    if (raised) return raised(raycaster.ray.origin, raycaster.ray.direction);
     const hit = new Vector3();
     return raycaster.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), 0), hit) ? { x: hit.x, z: hit.z } : null;
   }

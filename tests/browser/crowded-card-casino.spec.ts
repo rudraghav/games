@@ -1,8 +1,6 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
-import {
-  midgameScenarios,
-  type MidgameScenario,
-} from '../../apps/web/src/stories/generated/midgame-scenarios';
+import { expect, test, type Locator } from '@playwright/test';
+import { midgameScenarios } from '../../apps/web/src/stories/generated/midgame-scenarios';
+import { openMidgame, showScenario } from './midgame';
 
 const games = [
   'uno',
@@ -22,9 +20,9 @@ test('a player can inspect Blackjack hit odds and return to the same hand at 320
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto('/design/midgame');
+  await openMidgame(page);
   const fixture = fixtures.find((item) => item.id === 'blackjack-7-31-8')!;
-  await scenario(page, fixture);
+  await showScenario(page, fixture);
   const preview = page.locator('.blackjack-hit-preview');
   const summary = preview.locator('summary');
   const cards = page.locator('.blackjack-hand[data-active="true"] .playing-card');
@@ -39,14 +37,6 @@ test('a player can inspect Blackjack hit odds and return to the same hand at 320
   expect(await cards.allTextContents()).toEqual(faces);
   await expect(page.getByRole('button', { name: 'Hit', exact: true })).toBeEnabled();
 });
-
-async function scenario(page: Page, item: MidgameScenario) {
-  await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption(item.game);
-  await page
-    .getByRole('combobox', { name: 'Mid-game scenario', exact: true })
-    .selectOption(item.id);
-  await expect(page.locator('.midgame-review-table')).toHaveAttribute('data-midgame', item.id);
-}
 
 async function railEnd(rail: Locator, direction: 'Next' | 'Previous') {
   await rail
@@ -74,9 +64,7 @@ async function railEnd(rail: Locator, direction: 'Next' | 'Previous') {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/design/midgame');
-  await expect(page.getByRole('heading', { name: 'Mid-game workspace review' })).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
+  await openMidgame(page);
 });
 
 test('card and casino legal states contain every public seat preview at narrow and wide sizes', async ({
@@ -87,7 +75,7 @@ test('card and casino legal states contain every public seat preview at narrow a
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
     for (const item of fixtures) {
-      await scenario(page, item);
+      await showScenario(page, item);
       const report = await page.locator('.midgame-review-table').evaluate((root) => {
         const visible = (node: Element) => (node as HTMLElement).checkVisibility();
         const overrun = [...root.querySelectorAll('.casino-seat .seat-cards .playing-card')]
@@ -150,7 +138,7 @@ test('natural long hands expose first and last cards through explicit rail contr
       (entry) => entry.game === game && entry.room.game!.hand.length >= minimum,
     )!;
     expect(item).toBeTruthy();
-    await scenario(page, item);
+    await showScenario(page, item);
     const rail = page
       .locator('.hand-rail')
       .filter({ has: page.getByRole('group', { name: 'Your hand', exact: true }) });
@@ -173,7 +161,7 @@ test('natural long hands expose first and last cards through explicit rail contr
   const widths = info.project.name === 'phone' ? [320, 390] : [768, 1440];
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
-    await scenario(page, blackjack);
+    await showScenario(page, blackjack);
     const singleHand = page.locator('.blackjack-hand');
     await expect(singleHand).toHaveCount(1);
     await expect
@@ -205,7 +193,7 @@ test('natural long hands expose first and last cards through explicit rail contr
       `All five cards readable in one hand at ${width}px`,
     ).toBe(true);
 
-    await scenario(page, split);
+    await showScenario(page, split);
     const option = split.room.game!.actions!.find((item) => item.action.type === 'split')!;
     await page.getByRole('button', { name: option.label, exact: true }).click();
     const hands = page.locator('.blackjack-hand');
@@ -278,7 +266,7 @@ test('large public blackjack hands remain fully inspectable without committing a
       ),
   )!;
   expect(item).toBeTruthy();
-  await scenario(page, item);
+  await showScenario(page, item);
   const player = item.room.game!.players.find(
     (entry) =>
       entry.id !== item.selfId && (entry.cards?.filter((card) => card !== null).length ?? 0) > 3,
@@ -311,7 +299,7 @@ test('all five rummy groups remain distinct and every card stays reachable', asy
   const item = fixtures.find(
     (entry) => entry.game === 'rummy' && entry.room.game!.hand.length === 14,
   )!;
-  await scenario(page, item);
+  await showScenario(page, item);
   for (let group = 1; group <= 4; group++) {
     await page
       .getByRole('group', { name: 'Ungrouped', exact: true })

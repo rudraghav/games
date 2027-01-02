@@ -10,6 +10,10 @@
 @import './library.css';
 @import './game-entry.css';
 @import './modern-games.css';
+/* Shared parts that the game sheets below adjust. */
+@import './radio-pill.css';
+@import './scoreboard.css';
+@import './table-section.css';
 @import './party-games.css';
 @import './tarot-reading-v2.css';
 @import './game-art.css';
@@ -393,11 +397,6 @@
   .input::placeholder {
     color: var(--color-ink-muted);
   }
-  .form-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 14px;
-  }
   .error-note {
     color: var(--color-danger);
     background: var(--color-coral-light);
@@ -556,39 +555,6 @@
     border: 4px solid var(--color-white);
     color: var(--color-white);
   }
-  .playing-card--shedding .card-center {
-    color: var(--card-color);
-    background: var(--color-white);
-    border-radius: 50%;
-    inset: 15px 7px;
-    transform: rotate(-22deg);
-    font: 750 40px var(--font-sans);
-  }
-  .playing-card--shedding .card-center[data-small='true'] {
-    font-size: 16px;
-  }
-  .playing-card--shedding .card-corner {
-    z-index: 1;
-    top: 3px;
-    left: 3px;
-    font-size: 13px;
-  }
-  .playing-card--shedding .card-corner--bottom {
-    top: auto;
-    left: auto;
-    right: 3px;
-    bottom: 3px;
-  }
-  .playing-card--shedding[data-color='wild'] {
-    --card-color: var(--color-plum);
-    background: conic-gradient(
-      var(--color-card-red),
-      var(--color-card-yellow),
-      var(--color-card-green),
-      var(--color-card-blue),
-      var(--color-card-red)
-    );
-  }
   .playing-card--compact .card-corner {
     font-size: 13px;
     top: 4px;
@@ -724,14 +690,6 @@
     gap: 10px;
     align-items: center;
   }
-  .hero {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    align-items: center;
-    gap: 30px;
-    min-height: 455px;
-    padding: 65px 0 45px;
-  }
   .hero-title {
     font-family: var(--font-display);
     font-size: clamp(48px, 5.4vw, 75px);
@@ -744,102 +702,10 @@
     color: var(--color-sage);
     font-weight: 400;
   }
-  .hero-copy {
-    font-size: 15px;
-    color: var(--color-ink-muted);
-    line-height: 1.85;
-    max-width: 360px;
-  }
   .hero-actions {
     display: flex;
     gap: 12px;
     margin-top: 27px;
-  }
-  .hero-footnote {
-    display: flex;
-    gap: 7px;
-    align-items: center;
-    margin-top: 19px;
-    font-size: 12px;
-    color: var(--color-ink-muted);
-  }
-  .hero-scene {
-    position: relative;
-    height: 340px;
-    isolation: isolate;
-  }
-  .scene-oval {
-    position: absolute;
-    inset: 35px 12px 20px;
-    border-radius: 50%;
-    transform: rotate(-12deg);
-    background: var(--color-sage-light);
-  }
-  .scene-oval::after {
-    content: '';
-    position: absolute;
-    inset: 20px;
-    border: 1px solid var(--color-sage);
-    opacity: 0.13;
-    border-radius: 50%;
-  }
-  .hero-card {
-    position: absolute;
-    z-index: 1;
-    top: 85px;
-    left: 45%;
-  }
-  .hero-card:nth-of-type(2) {
-    left: 22%;
-    top: 95px;
-    transform: rotate(-24deg) scale(1.2);
-  }
-  .hero-card:nth-of-type(3) {
-    left: 38%;
-    top: 55px;
-    transform: rotate(-8deg) scale(1.3);
-  }
-  .hero-card:nth-of-type(4) {
-    left: 56%;
-    top: 70px;
-    transform: rotate(13deg) scale(1.3);
-  }
-  .hero-card:nth-of-type(5) {
-    left: 68%;
-    top: 148px;
-    transform: rotate(27deg);
-  }
-  .scene-caption {
-    position: absolute;
-    bottom: 0;
-    left: 35%;
-    transform: rotate(-7deg);
-    font: italic 20px var(--font-display);
-    color: var(--color-sage);
-  }
-  .scene-star {
-    position: absolute;
-    top: 16px;
-    right: 48px;
-    font-size: 42px;
-    color: var(--color-ochre);
-    transform: rotate(15deg);
-  }
-  .scene-chip {
-    position: absolute;
-    bottom: 53px;
-    left: 22%;
-    width: 47px;
-    height: 47px;
-    border-radius: 50%;
-    border: 7px dashed var(--color-white);
-    outline: 1px solid var(--color-coral);
-    background: var(--color-coral);
-    box-shadow:
-      1px 4px 0 var(--color-danger),
-      2px 8px 0 var(--color-coral),
-      3px 12px 0 var(--color-danger);
-    transform: rotate(-17deg);
   }
   .section-heading {
     display: flex;
@@ -933,26 +799,6 @@
   .game-art--grid .grid-card-value {
     font-size: 21px;
   }
-  .home-bottom {
-    padding: 65px 0;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 36px;
-  }
-  .home-bottom article {
-    padding-top: 22px;
-    border-top: 1px solid var(--color-border);
-  }
-  .home-bottom h3 {
-    font: 500 24px var(--font-display);
-    margin: 13px 0 9px;
-  }
-  .home-bottom p {
-    color: var(--color-ink-muted);
-    font-size: 13px;
-    line-height: 1.8;
-    max-width: 290px;
-  }
   .site-footer {
     display: flex;
     justify-content: space-between;
@@ -974,17 +820,6 @@
     grid-template-columns: repeat(3, 1fr);
     gap: 15px;
   }
-  .recent-room {
-    padding: 18px;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-control);
-    display: grid;
-    gap: 8px;
-  }
-  .recent-room:hover {
-    border-color: var(--color-sage);
-  }
 }
 @layer components {
   @media (max-width: 900px) {
@@ -993,14 +828,6 @@
     }
     .header-nav {
       display: none;
-    }
-    .hero {
-      min-height: 400px;
-      padding-top: 45px;
-    }
-    .hero-scene {
-      transform: scale(0.85);
-      margin-inline: -25px;
     }
     .recent-rooms {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1021,47 +848,9 @@
       padding: 9px 12px;
       font-size: 12px;
     }
-    .hero {
-      grid-template-columns: 1fr;
-      gap: 0;
-      padding: 38px 0 15px;
-    }
     .hero-title {
       font-size: 53px;
       margin: 16px 0;
-    }
-    .hero-copy {
-      max-width: 320px;
-      font-size: 14px;
-    }
-    .hero-scene {
-      height: 260px;
-      transform: scale(0.88);
-      width: min(380px, 100%);
-      margin: 10px auto 0;
-    }
-    .scene-caption {
-      bottom: -5px;
-    }
-    .scene-oval {
-      inset: 26px 0 5px;
-    }
-    .scene-chip {
-      bottom: 25px;
-      left: 12%;
-    }
-    .hero-card:nth-of-type(2) {
-      left: 15%;
-    }
-    .hero-card:nth-of-type(3) {
-      left: 35%;
-    }
-    .hero-card:nth-of-type(4) {
-      left: 57%;
-    }
-    .hero-card:nth-of-type(5) {
-      left: 73%;
-      top: 125px;
     }
     .section-heading {
       align-items: start;
@@ -1083,24 +872,6 @@
     .game-art--grid {
       transform: rotate(-9deg) scale(0.85);
     }
-    .home-bottom {
-      grid-template-columns: 1fr;
-      gap: 15px;
-      padding: 40px 0;
-    }
-    .home-bottom article {
-      display: grid;
-      grid-template-columns: 24px 1fr;
-      gap: 4px 14px;
-    }
-    .home-bottom h3 {
-      margin: 0;
-      font-size: 23px;
-    }
-    .home-bottom p {
-      grid-column: 2;
-      max-width: none;
-    }
     .site-footer {
       align-items: center;
       gap: var(--space-4);
@@ -1111,10 +882,6 @@
     .modal {
       padding: 22px;
       max-height: calc(100dvh - 24px);
-    }
-    .room-setup-form .form-grid {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0;
     }
     .room-setup-form .avatar-options {
       grid-template-columns: repeat(4, minmax(0, 1fr));

@@ -104,10 +104,6 @@
     margin: 12px 0 0;
   }
   @media (max-width: 900px) {
-    .uno-workspace > .action-panel--pinned,
-    .rummy-layout > .action-panel--pinned {
-      position: static;
-    }
     .uno-workspace > .action-panel .decision-control,
     .rummy-layout > .action-panel .decision-control {
       width: 100%;

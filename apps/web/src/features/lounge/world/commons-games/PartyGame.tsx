@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import { Button } from '@games/ui';
 import type { HouseTableView } from '@games/api-client';
 import type { HouseSession } from '../model/house-tables';
+import { useStore } from '../use-store';
 import HouseGame, { Turn } from './HouseGame';
 import type { Game, Match, Seat } from './rules';
 
@@ -39,11 +40,7 @@ function Offer({
 
 /** A house table at a party. Play the house until a friend sits down, or watch a game that is on. */
 export default function PartyGame({ game, session, people, onExit }: Props) {
-  const { table, pending, problem } = useSyncExternalStore(
-    session.subscribe,
-    session.snapshot,
-    session.snapshot,
-  );
+  const { table, pending, problem } = useStore(session);
   const name = (id: string | null) =>
     id === session.self ? 'You' : (people.find((p) => p.id === id)?.name ?? 'Guest');
   const sit = () => session.join(game);
@@ -97,11 +94,7 @@ function LiveMatch({
   name: (id: string | null) => string;
   onExit: () => void;
 }) {
-  const { pending, problem, leaving } = useSyncExternalStore(
-    session.subscribe,
-    session.snapshot,
-    session.snapshot,
-  );
+  const { pending, problem, leaving } = useStore(session);
   // What is on screen. It follows the server one throw at a time, so nobody misses a shot.
   const [shown, show] = useState({ round: table.round, match, seats: table.seats });
   const same = shown.round === table.round;

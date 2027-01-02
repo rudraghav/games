@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { components } from './generated/schema';
+import { count, type GameDetail } from './detail-schema';
 
 const group = z
   .object({
@@ -24,7 +24,7 @@ const schema = z.object({
     .array(
       z.object({
         card: z.string(),
-        transfers: z.array(z.object({ id: z.string(), value: z.number().int().nonnegative() })),
+        transfers: z.array(z.object({ id: z.string(), value: count })),
       }),
     )
     .default([]),
@@ -71,7 +71,7 @@ const schema = z.object({
     .default(null),
 });
 
-export function dealDetails(detail: components['schemas']['GameView']['detail']) {
+export function dealDetails(detail: GameDetail) {
   const data = schema.parse(detail);
   return {
     moves: data.moves,

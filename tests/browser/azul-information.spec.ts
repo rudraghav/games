@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { azulDetails } from '../../packages/api-client/src/modern-details';
 import { midgameScenarios } from '../../apps/web/src/stories/generated/midgame-scenarios';
+import { openMidgame, showScenario } from './midgame';
 
 test.skip(Boolean(process.env.GAMES_TEST_URL), 'Legal projection review is local-only.');
 test.use({ reducedMotion: 'reduce', trace: 'off' });
@@ -24,11 +25,8 @@ test('Azul explains fit, overflow, occupied floor penalties and the first-player
     if (request.method() === 'POST' && request.url().includes('/api/backend/'))
       writes.push(request.url());
   });
-  await page.goto('/design/midgame');
-  await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption('azul');
-  await page
-    .getByRole('combobox', { name: 'Mid-game scenario', exact: true })
-    .selectOption(scenario.id);
+  await openMidgame(page);
+  await showScenario(page, scenario);
   const own = page.locator('.azul-player-board[data-own="true"]');
   const penalties = [1, 1, 2, 2, 2, 3, 3];
   const floorHeld = data.floors[scenario.selfId].length;

@@ -3,6 +3,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Button, DecisionDock, AzulTileArt } from '@games/ui';
 import { azulDetails } from '@games/api-client';
+import { plural } from '@/shared/words';
 import { PlayerStrip } from '../shared/PlayerStrip';
 import { useTableDraft } from '../shared/table-draft';
 import { playerName, type TableProps } from '../types';
@@ -12,7 +13,6 @@ const floorPenalties = [1, 1, 2, 2, 2, 3, 3];
 const FLOOR_SLOTS = 7;
 const wallColumn = (row: number, color: string) =>
   ((colors as readonly string[]).indexOf(color) + row) % 5;
-const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 /** Points lost when `added` tiles join a floor that already holds `start`. */
 const floorCost = (start: number, added: number) =>
   floorPenalties

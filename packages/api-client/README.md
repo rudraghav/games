@@ -5,8 +5,11 @@ then generates TypeScript wire types. Do not hand-edit `src/generated`.
 `scripts/check_contracts.py` compares those artifacts against their owning backend.
 
 `mappers.ts` validates essential room identity/status fields and maps wire names
-into frontend domain names. `index.ts` owns authenticated HTTP calls and safe
-error messages. Legal action inputs include server-owned amount steps and payable
+into frontend domain names. `session-client.ts` owns the authenticated client,
+`unwrap.ts` the safe error messages (`unwrapEmpty` for calls that answer 204), and
+`index.ts` the calls. `detail-schema.ts` holds the match detail type and the count
+schemas every game's detail parser shares. In `catalog.ts`, `findGame` is for an id
+this build may not know; `gameById` throws. Legal action inputs include server-owned amount steps and payable
 card IDs. Frontend modules render those choices without duplicating game rules.
 
 `quickPlay(gameId, requestId, botCount?)` sends the chosen number of computer

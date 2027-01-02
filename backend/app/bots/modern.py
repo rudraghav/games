@@ -3,19 +3,12 @@
 from collections import Counter
 from typing import Any
 
-from app.bots.context import Context
-from app.core.contracts import Action, CardView
+from app.bots.context import BotPolicy, Context
+from app.core.contracts import Action, CardView, LegalAction
+from app.games.azul.engine import wall_column
 
 
-def observe_modern(ctx: Context) -> None:
-    if ctx.view.game_id == "flip-7":
-        seen = set(ctx.memory.get("flip_seen", []))
-        if ctx.view.draw_count > int(ctx.memory.get("flip_stock", ctx.view.draw_count)):
-            seen.clear()
-        seen.update(c.id for p in ctx.view.players for c in p.cards if c is not None)
-        ctx.memory.update(flip_seen=sorted(seen)[:94], flip_stock=ctx.view.draw_count)
-    if ctx.view.game_id != "trio":
-        return
+def _observe_trio(ctx: Context) -> None:
     table = ctx.memory.setdefault("trio_table", {})
     for i, card in enumerate(ctx.view.community):
         if card.suit == "empty":
@@ -99,11 +92,19 @@ def _remember_reveal(ctx: Context, action: Action) -> None:
     }
 
 
-def forget_plan(ctx: Context, action: Action) -> None:
+def _after_trio_slip(ctx: Context, action: Action) -> None:
     """Keep memory true to the move actually made when a slip replaced the plan."""
-    if ctx.view.game_id == "trio" and "trio_last" in ctx.memory:
+    if "trio_last" in ctx.memory:
         # The next observation must read the card this bot really turned over.
         _remember_reveal(ctx, action)
+
+
+def _observe_flip(ctx: Context) -> None:
+    seen = set(ctx.memory.get("flip_seen", []))
+    if ctx.view.draw_count > int(ctx.memory.get("flip_stock", ctx.view.draw_count)):
+        seen.clear()
+    seen.update(c.id for p in ctx.view.players for c in p.cards if c is not None)
+    ctx.memory.update(flip_seen=sorted(seen)[:94], flip_stock=ctx.view.draw_count)
 
 
 def _flip(ctx: Context) -> Action:
@@ -153,16 +154,13 @@ def _flip(ctx: Context) -> Action:
     return ctx.action((ctx.of("stay") if stay and ctx.of("stay") else ctx.of("hit"))[0])
 
 
-COLORS = ["blue", "yellow", "red", "black", "white"]
-
-
 def _azul(ctx: Context) -> Action:
     if options := ctx.of("next_round"):
         return ctx.action(options[0])
     wall, lines = ctx.detail["walls"][ctx.player], ctx.detail["lines"][ctx.player]
 
     def placement(color: str, count: int, row: int) -> float:
-        col = (COLORS.index(color) + row) % 5
+        col = wall_column(row, color)
         if wall[row][col] is not None or lines[row] and lines[row][0] != color:
             return -100
         room = row + 1 - len(lines[row])
@@ -232,6 +230,13 @@ def _six(ctx: Context) -> Action:
     return ctx.action(ctx.options[0])
 
 
+def _free_chips(ctx: Context, options: list[LegalAction]) -> list[LegalAction]:
+    """Leave out every claim that would take a crewmate's chip."""
+    chips = ctx.detail.get("chips")
+    held = set(chips.values()) if isinstance(chips, dict) else set()
+    return [o for o in options if o.action.amount not in held]
+
+
 def _gang(ctx: Context) -> Action:
     if ctx.view.phase != "chips":
         return ctx.action(ctx.options[0])
@@ -261,8 +266,7 @@ def _gang(ctx: Context) -> Action:
             1 if own_rank > other else 0.5 if own_rank == other else 0 for other in ranks
         ) / len(ranks)
     preferred = 1 + round(percentile * (len(ctx.view.players) - 1))
-    held = set(ctx.detail["chips"].values())
-    options = [o for o in ctx.of("claim_chip") if o.action.amount not in held]
+    options = _free_chips(ctx, ctx.of("claim_chip"))
     return ctx.action(
         ctx.best(options or ctx.of("claim_chip"), lambda o: -abs(o.action.amount - preferred))
     )
@@ -371,17 +375,15 @@ def _party(ctx: Context) -> Action:
     return ctx.action(ctx.pick(options or ctx.options))
 
 
-def modern_action(ctx: Context) -> Action | None:
-    policy = {
-        "trio": _trio,
-        "flip-7": _flip,
-        "azul": _azul,
-        "six-nimmt": _six,
-        "the-gang": _gang,
-        "sea-salt-paper": _paper,
-        "spill-or-chill": _party,
-        "most-likely": _party,
-        "hot-seat": _party,
-        "would-you-rather": _party,
-    }.get(ctx.view.game_id)
-    return policy(ctx) if policy else None
+MODERN_POLICIES = {
+    "trio": BotPolicy(_trio, observe=_observe_trio, after_slip=_after_trio_slip),
+    "flip-7": BotPolicy(_flip, observe=_observe_flip),
+    "azul": BotPolicy(_azul),
+    "six-nimmt": BotPolicy(_six),
+    "the-gang": BotPolicy(_gang, slip_filter=_free_chips),
+    "sea-salt-paper": BotPolicy(_paper),
+    "spill-or-chill": BotPolicy(_party),
+    "most-likely": BotPolicy(_party),
+    "hot-seat": BotPolicy(_party),
+    "would-you-rather": BotPolicy(_party),
+}

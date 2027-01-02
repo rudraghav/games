@@ -1,30 +1,4 @@
 @layer components {
-  .hero.hero--compact {
-    display: block;
-    padding: 22px 0 16px;
-    min-height: 0;
-  }
-  .hero--compact > div {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 6px 24px;
-    align-items: center;
-  }
-  .hero--compact .hero-title {
-    font-size: 34px;
-    line-height: 1.1;
-    margin: 0;
-  }
-  .hero--compact .hero-copy {
-    font-size: 14px;
-    line-height: 1.4;
-    margin: 0;
-  }
-  .hero--compact .hero-actions {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    margin: 0;
-  }
   .game-library .section-heading {
     padding-top: 12px;
     margin-bottom: 16px;
@@ -45,9 +19,6 @@
   }
   .room-page .room-chat-button {
     display: inline-flex;
-  }
-  .room-page .desktop-chat > .chat {
-    height: calc(100dvh - 64px);
   }
   .room-page .table-announcement {
     margin-bottom: 12px;
@@ -132,24 +103,6 @@
   }
   /* Standard and Uno face printing lives in card-faces.css; Deal faces in deal-cards.css. */
   @media (max-width: 600px) {
-    .hero.hero--compact {
-      padding: 14px 0 6px;
-    }
-    .hero--compact > div {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 5px;
-    }
-    .hero--compact .hero-title {
-      font-size: 28px;
-    }
-    .hero--compact .hero-copy {
-      font-size: 13px;
-    }
-    .hero--compact .hero-actions {
-      grid-column: 1;
-      grid-row: auto;
-      margin-top: 10px;
-    }
     .room-page .room-header {
       height: auto;
       min-height: 56px;

@@ -308,63 +308,11 @@
     color: var(--color-danger);
     font-weight: 600;
   }
-  /* A native radio covering the whole 44px option (as Truth or Dare's fates do);
-     the dot beside the words fills when it is checked, so the lie is never colour alone. */
+  /* Marks the lie: a `RadioPill`. */
   .tt-lie {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
     justify-self: start;
-    min-height: 44px;
-    padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-control);
-    background: var(--color-surface);
     font-size: 15px;
     font-weight: 500;
-    cursor: pointer;
-    transition:
-      background-color 140ms var(--ease-out),
-      border-color 140ms var(--ease-out);
-  }
-  .tt-lie input {
-    position: absolute;
-    inset: -1px;
-    width: auto;
-    height: auto;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-  }
-  .tt-lie::before {
-    content: '';
-    flex: none;
-    box-sizing: border-box;
-    width: 18px;
-    height: 18px;
-    border: 2px solid var(--color-ink-muted);
-    border-radius: 50%;
-    background: var(--color-surface);
-  }
-  .tt-lie:hover {
-    background: var(--color-surface-muted);
-  }
-  .tt-lie:has(input:checked) {
-    border-color: var(--color-coral);
-    background: var(--color-coral-light);
-  }
-  .tt-lie:has(input:checked)::before {
-    border-color: var(--color-danger);
-    background: radial-gradient(circle, var(--color-danger) 0 4px, var(--color-surface) 4.5px);
-  }
-  .tt-lie:has(input:focus-visible) {
-    outline: 3px solid var(--color-focus);
-    outline-offset: 4px;
-  }
-  .tt-lie:has(input:disabled) {
-    cursor: not-allowed;
-    opacity: 0.6;
   }
   .tt-dock {
     display: grid;
@@ -525,64 +473,9 @@
     flex-basis: 100%;
     margin: 0;
   }
-
-  .tt-scores__heading {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-1) var(--space-3);
-    margin-bottom: var(--space-2);
-  }
-  .tt-scores__heading h2 {
-    font-size: 17px;
-    font-weight: 700;
-  }
-  .tt-board {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 14px;
-  }
-  .tt-board th,
-  .tt-board td {
-    padding: var(--space-2) var(--space-1);
-    border-bottom: 1px solid var(--color-border);
-    text-align: left;
-    vertical-align: baseline;
-  }
-  .tt-board thead th {
-    color: var(--color-ink-muted);
-    font-size: 13px;
-    font-weight: 500;
-  }
-  .tt-board__rank {
-    width: 28px;
-    color: var(--color-ink-muted);
-  }
-  .tt-board__name {
-    font-weight: 600;
-    overflow-wrap: anywhere;
-  }
-  .tt-board__winner {
-    margin-left: var(--space-2);
-    padding: 1px var(--space-2);
-    border-radius: 999px;
-    background: var(--color-ochre-light);
-    font-size: 12px;
-    font-weight: 600;
-    white-space: nowrap;
-  }
-  .tt-board__round {
-    color: var(--color-ink-muted);
-  }
-  .tt-board__total,
+  /* The `Scoreboard` heading over the points is as bold as the points here. */
   .tt-board th.tt-board__total {
-    width: 56px;
-    text-align: right;
     font-weight: 700;
-  }
-  .tt-board tbody tr[data-self] {
-    background: var(--color-surface-muted);
   }
 
   /* ---------- Big screen: Two truths' statements, one per row ---------- */

@@ -31,8 +31,8 @@ In this test later messages brought everyone back within a quarter of a second. 
 The three remaining cases are not the bad order above. One was traced message by message; the first two came
 before the test kept the messages. Someone comes back at once, for example by refreshing the page. They say
 where they are, then the list ends their old visit and removes them, and up to about a second and a half later
-it has the new visit. Nobody asks them again. It was there before this release too. It is fixed in the code on
-`claude/last-train`, tested on this Mac and **not live**.
+it has the new visit. Nobody asks them again. It was there before this release too. It is fixed in
+[house party 19](../houseparty19-release-2027-01-02/README.md).
 
 ## Other live checks
 

@@ -4,6 +4,7 @@ import { Button, PlayingCard, HorizontalRail } from '@games/ui';
 import { flipSevenDetails, type ActionOption, type Card, type Player } from '@games/api-client';
 import { PlayerStrip } from '../shared/PlayerStrip';
 import { ActionPanel } from '../shared/ActionPanel';
+import { viewerNames } from '../shared/seat-names';
 import { playerName, type TableProps } from '../types';
 
 type Effect = { card: string; by: string; to: string };
@@ -81,8 +82,7 @@ export function FlipSevenTable(props: TableProps) {
   );
   const own = match.players.find((player) => player.id === selfId);
   const others = match.players.filter((player) => player.id !== selfId);
-  const name = (id: string, start = false) =>
-    id === selfId ? (start ? 'You' : 'you') : playerName(room, id);
+  const { name, inline } = viewerNames(room, selfId);
 
   /** Effects that landed on this player, newest first. */
   function effectNotes(player: Player) {
@@ -93,13 +93,13 @@ export function FlipSevenTable(props: TableProps) {
         const self = effect.by === effect.to;
         if (effect.card === 'Freeze')
           return self
-            ? `${name(player.id, true)} froze ${player.id === selfId ? 'yourself' : 'themselves'}`
-            : `Frozen by ${name(effect.by)}`;
+            ? `${name(player.id)} froze ${player.id === selfId ? 'yourself' : 'themselves'}`
+            : `Frozen by ${inline(effect.by)}`;
         if (effect.card === 'Flip Three')
           return self
-            ? `${name(player.id, true)} took Flip Three`
-            : `Flip Three from ${name(effect.by)}`;
-        return `${effect.card} from ${name(effect.by)}`;
+            ? `${name(player.id)} took Flip Three`
+            : `Flip Three from ${inline(effect.by)}`;
+        return `${effect.card} from ${inline(effect.by)}`;
       });
   }
 
@@ -138,7 +138,7 @@ export function FlipSevenTable(props: TableProps) {
           className={`flip-number-card${isNumber(item) && pair.includes(item.value) ? ' flip-duplicate' : ''}`}
           label={
             isNumber(item) && pair.includes(item.value)
-              ? `${item.label}, repeated number that busted ${name(player.id)}`
+              ? `${item.label}, repeated number that busted ${inline(player.id)}`
               : undefined
           }
         />
@@ -267,7 +267,7 @@ export function FlipSevenTable(props: TableProps) {
                   data-leader={player.score === leader}
                   data-own={player.id === selfId}
                 >
-                  <span className="flip-result-name">{name(player.id, true)}</span>
+                  <span className="flip-result-name">{name(player.id)}</span>
                   <span className="flip-result-round">+{data.round_scores[player.id] ?? 0}</span>
                   <b>{player.score}</b>
                   <span className="flip-result-gap">

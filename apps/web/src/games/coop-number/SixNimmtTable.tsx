@@ -4,8 +4,9 @@ import { z } from 'zod';
 import { Button, PlayingCard } from '@games/ui';
 import { sixNimmtDetails, type Card } from '@games/api-client';
 import { mapCard } from '@games/api-client/mappers';
+import { nameList, ordinal, plural } from '@/shared/words';
 import { PlayerStrip } from '../shared/PlayerStrip';
-import { nameList } from '../shared/turn-state';
+import { viewerNames } from '../shared/seat-names';
 import { useTableDraft } from '../shared/table-draft';
 import { playerName, type TableProps } from '../types';
 import { useRetriedMove } from './use-retried-move';
@@ -32,11 +33,7 @@ const resolution = z
   })
   .catch({ resolution: [], unresolved: [] });
 
-const plural = (count: number, word: string, many = `${word}s`) =>
-  `${count} ${count === 1 ? word : many}`;
 const penalties = (count: number) => plural(count, 'penalty', 'penalties');
-const ordinal = (n: number) =>
-  `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
 
 /** A comparison against the four public rows before any other number resolves. */
 function firstPlacement(card: Card, data: ReturnType<typeof sixNimmtDetails>) {
@@ -100,8 +97,7 @@ export function SixNimmtTable(props: TableProps) {
   const data = sixNimmtDetails(match.detail);
   const steps = resolution.parse(match.detail);
   const blocked = pending || room.paused;
-  const who = (id: string) => (id === selfId ? 'You' : playerName(room, id));
-  const whoInline = (id: string) => (id === selfId ? 'you' : playerName(room, id));
+  const { name, inline } = viewerNames(room, selfId);
   // The viewer's unsent number survives refresh and other seats' locks, within this selection.
   const [chosen, setChosen] = useTableDraft<string | null>(
     `six:${room.id}:${room.matchId}:${data.round}:${data.trick}`,
@@ -171,7 +167,7 @@ export function SixNimmtTable(props: TableProps) {
               {standings.map((row, index) => (
                 <li key={row.id} data-self={row.id === selfId || undefined}>
                   <span className="six-standings-place">{index + 1}</span>
-                  <strong>{who(row.id)}</strong>
+                  <strong>{name(row.id)}</strong>
                   <span>+{row.round} this round</span>
                   <span className="six-standings-total">{penalties(row.total)}</span>
                 </li>
@@ -183,7 +179,7 @@ export function SixNimmtTable(props: TableProps) {
               </Button>
             ) : match.phase === 'round_over' && match.currentPlayer ? (
               <p className="small muted">
-                Waiting for {whoInline(match.currentPlayer)} to start the next round.
+                Waiting for {inline(match.currentPlayer)} to start the next round.
               </p>
             ) : null}
           </section>
@@ -200,7 +196,7 @@ export function SixNimmtTable(props: TableProps) {
               {standings.map((row, index) => (
                 <li key={row.id} data-self={row.id === selfId || undefined}>
                   <span className="six-standings-place">{index + 1}</span>
-                  <strong>{who(row.id)}</strong>
+                  <strong>{name(row.id)}</strong>
                   <span>
                     {data.selected_players.includes(row.id)
                       ? 'locked'
@@ -341,7 +337,7 @@ export function SixNimmtTable(props: TableProps) {
                 <li key={step.card.id} data-kind={step.kind}>
                   <NumberCard card={step.card} small />
                   <p>
-                    <strong>{who(step.player)}</strong>
+                    <strong>{name(step.player)}</strong>
                     {step.kind === 'placed'
                       ? ` → Row ${step.row + 1}`
                       : `: ${step.kind === 'sixth' ? `sixth card in Row ${step.row + 1}` : `lower than every row, chose Row ${step.row + 1}`} · took ${plural(step.captured.length, 'card')} (${step.captured.map((item) => item.value).join(', ')}) · ${penalties(step.penalties)}`}
@@ -352,10 +348,10 @@ export function SixNimmtTable(props: TableProps) {
                 <li key={lowCard.card.id} data-kind="waiting">
                   <NumberCard card={lowCard.card} small />
                   <p>
-                    <strong>{who(lowCard.player)}</strong>
+                    <strong>{name(lowCard.player)}</strong>
                     {lowCard.player === selfId
                       ? ': lower than every row · choose a row to take above'
-                      : `: lower than every row · waiting for ${whoInline(lowCard.player)} to choose a row`}
+                      : `: lower than every row · waiting for ${inline(lowCard.player)} to choose a row`}
                   </p>
                 </li>
               ) : null}
@@ -365,7 +361,7 @@ export function SixNimmtTable(props: TableProps) {
                     <strong>Then, in order:</strong>{' '}
                     {steps.unresolved
                       .slice(1)
-                      .map((item) => `${item.card.value} ${who(item.player)}`)
+                      .map((item) => `${item.card.value} ${name(item.player)}`)
                       .join(' · ')}
                   </p>
                 </li>

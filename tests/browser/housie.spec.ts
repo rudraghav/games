@@ -1,38 +1,15 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { openGameSetup, openRoomOptions, requestAs, roomAs, type RoomView } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { openGameSetup, openRoomOptions, requestAs, roomAs } from './helpers';
+import { ownRooms, seatFriend } from './rooms';
 
 /**
  * Housie at a real table: two people in separate browsers call, mark by hand and
  * claim, and one person plays a whole match against a bot. Every room created
  * here is closed again, also when a step fails.
  */
-type Owned = { id?: string; players: Page[]; contexts: BrowserContext[] };
-const owned = new WeakMap<Page, Owned>();
+const own = ownRooms();
 
 test.use({ trace: 'off', screenshot: 'off' });
-
-test.afterEach(async ({ page }) => {
-  test.setTimeout(60000);
-  const run = owned.get(page);
-  if (!run) return;
-  try {
-    if (run.id) {
-      const response = await requestAs(page, `rooms/${run.id}`);
-      if (response.status() !== 404) {
-        expect(response.status()).toBe(200);
-        if (((await response.json()) as RoomView).status === 'playing')
-          expect((await requestAs(page, `rooms/${run.id}/abandon`, 'POST')).status()).toBe(200);
-        for (const actor of run.players)
-          expect([200, 404]).toContain(
-            (await requestAs(actor, `rooms/${run.id}/leave`, 'POST')).status(),
-          );
-        expect((await requestAs(page, `rooms/${run.id}`)).status()).toBe(404);
-      }
-    }
-  } finally {
-    for (const context of run.contexts) await context.close();
-  }
-});
 
 const detailKeys = [
   'auto_mark',
@@ -58,11 +35,9 @@ async function shownTicket(actor: Page) {
 test('two friends call, mark by hand and claim while the other player calls', async ({
   page,
   browser,
-  baseURL,
 }) => {
   test.setTimeout(420000);
-  const run: Owned = { players: [page], contexts: [] };
-  owned.set(page, run);
+  const run = own(page);
   await page.goto('/');
   await openGameSetup(page, 'housie');
   await page.getByRole('textbox', { name: 'Your name', exact: true }).fill('Caller Ada');
@@ -74,25 +49,7 @@ test('two friends call, mark by hand and claim while the other player calls', as
   await expect(page).toHaveURL(/\/rooms\/[\da-f-]+$/);
   run.id = new URL(page.url()).pathname.split('/').at(-1)!;
   const roomId = run.id;
-  const code = await page.locator('.room-code').innerText();
-  const use = test.info().project.use;
-  const context = await browser.newContext({
-    baseURL,
-    viewport: page.viewportSize()!,
-    userAgent: use.userAgent,
-    deviceScaleFactor: use.deviceScaleFactor,
-    isMobile: use.isMobile,
-    hasTouch: use.hasTouch,
-  });
-  run.contexts.push(context);
-  const friend = await context.newPage();
-  run.players.push(friend);
-  await friend.goto('/');
-  await friend.getByRole('button', { name: 'Join a room', exact: true }).click();
-  await friend.getByRole('textbox', { name: 'Your name', exact: true }).fill('Friend Ben');
-  await friend.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
-  await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
-  await expect(friend).toHaveURL(page.url());
+  const friend = await seatFriend(browser, page, run, 'Friend Ben');
   const players = [page, friend];
   for (const actor of players)
     expect((await requestAs(actor, `rooms/${roomId}/ready`, 'PUT', { ready: true })).status()).toBe(
@@ -219,8 +176,7 @@ test('two friends call, mark by hand and claim while the other player calls', as
 
 test('one person plays Housie against a bot to the end', async ({ page }) => {
   test.setTimeout(480000);
-  const run: Owned = { players: [page], contexts: [] };
-  owned.set(page, run);
+  const run = own(page);
   await page.goto('/');
   await openGameSetup(page, 'housie');
   await page.getByRole('textbox', { name: 'Your name', exact: true }).fill('Solo Caller');

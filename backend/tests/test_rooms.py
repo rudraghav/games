@@ -8,7 +8,7 @@ from uuid import uuid4
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from room_helpers import create, most_seats, player, require_isolated, seated_room
+from room_helpers import create, most_seats, player, seated_room
 from sqlalchemy import select
 from test_tarot import example_reading
 
@@ -18,13 +18,6 @@ from app.main import app
 from app.models import Match, Member, RateBucket, Receipt, TarotReading
 from app.rooms.schemas import PublicMoveView
 from app.settings import settings
-
-
-@pytest.fixture
-def client():
-    require_isolated()
-    with TestClient(app) as client:
-        yield client
 
 
 @pytest.mark.parametrize("game_id", list(ENGINES))

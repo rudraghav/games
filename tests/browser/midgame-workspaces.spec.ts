@@ -1,26 +1,14 @@
-import { expect, test, type Page } from '@playwright/test';
-import {
-  midgameScenarios,
-  type MidgameScenario,
-} from '../../apps/web/src/stories/generated/midgame-scenarios';
+import { expect, test } from '@playwright/test';
+import { midgameScenarios } from '../../apps/web/src/stories/generated/midgame-scenarios';
 import catalogue from '../../packages/api-client/src/generated/catalog.json' with { type: 'json' };
+import { openMidgame, showScenario } from './midgame';
 
 test.skip(Boolean(process.env.GAMES_TEST_URL), 'Legally reached scenario review is local-only.');
 test.use({ trace: 'off', screenshot: 'only-on-failure' });
 
-async function scenario(page: Page, item: MidgameScenario) {
-  await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption(item.game);
-  await page
-    .getByRole('combobox', { name: 'Mid-game scenario', exact: true })
-    .selectOption(item.id);
-  await expect(page.locator('.midgame-review-table')).toHaveAttribute('data-midgame', item.id);
-}
-
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/design/midgame');
-  await expect(page.getByRole('heading', { name: 'Mid-game workspace review' })).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
+  await openMidgame(page);
 });
 
 test('all legally reached mid-game projections preserve readable cards and usable controls at both player limits', async ({
@@ -40,7 +28,7 @@ test('all legally reached mid-game projections preserve readable cards and usabl
       ).toBe(true);
   }
   for (const item of midgameScenarios) {
-    await scenario(page, item);
+    await showScenario(page, item);
     const missingArtwork = await page.locator('.midgame-review-table').evaluate(async (root) => {
       const sources = [...root.querySelectorAll('svg image')]
         .filter((node) => (node as HTMLElement).checkVisibility())
@@ -114,7 +102,7 @@ test('selecting a mid-game card keeps the public table and hand in place', async
   )) {
     const key = `${item.game}:${item.seats}:${item.room.game!.phase}`;
     if (selected.has(key)) continue;
-    await scenario(page, item);
+    await showScenario(page, item);
     const enabled = page.locator('.midgame-review-table .card-hand > button:not(:disabled)');
     if (!(await enabled.count())) continue;
     let card = enabled.first();
@@ -213,7 +201,7 @@ test('legal split, insurance, declaration, challenge and round-closing continuat
         (entry.next.action.type === action || entry.room.game!.phase === action),
     );
     expect(item, `Legally reached ${game}/${action} must exist`).toBeTruthy();
-    await scenario(page, item!);
+    await showScenario(page, item!);
     const move = item!.room.game!.actions!.find(
       (option) => JSON.stringify(option.action) === JSON.stringify(item!.next.action),
     )!;
@@ -304,7 +292,7 @@ test('legal split, insurance, declaration, challenge and round-closing continuat
   const tarot = midgameScenarios.find(
     (item) => item.game === 'tarot' && item.next.game.phase === 'reading',
   )!;
-  await scenario(page, tarot);
+  await showScenario(page, tarot);
   const summary = page.getByText('Recorded legal continuation', { exact: true });
   if (!(await summary.evaluate((node) => (node.parentElement as HTMLDetailsElement).open)))
     await summary.click();

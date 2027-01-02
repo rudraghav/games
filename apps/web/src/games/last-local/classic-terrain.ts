@@ -1,3 +1,4 @@
+import { stream } from '../arcade-kit/stream';
 import { drawEvent } from './classic-effects';
 import { Pixels, signs } from './arcade-tiles';
 import { paintBlock } from './classic-props';
@@ -70,11 +71,7 @@ function perimeter(p: Pixels, a: Arena) {
 }
 
 function foundation(p: Pixels, a: Arena, look: Treatment) {
-  let seed = 72138;
-  const rand = (m: number) => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return (seed >>> 8) % m;
-  };
+  const rand = stream(72138).pick;
   const ward = a.id === 'ward',
     hollow = a.id === 'hollow',
     base = a.id === 'base';

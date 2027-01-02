@@ -3,7 +3,8 @@
  * layouts: on a wide screen a minimised panel folds back into the right-hand
  * toolbar; on a phone it becomes the thin peek bar above the bottom edge.
  */
-export type RoomToolId = 'rules' | 'chat' | 'activity' | 'invite' | 'options';
+export const roomToolIds = ['rules', 'chat', 'activity', 'invite', 'options'] as const;
+export type RoomToolId = (typeof roomToolIds)[number];
 
 export interface RoomToolsState {
   /** The last tool opened, or null when nothing has been opened (or it was closed). */
@@ -15,8 +16,6 @@ export interface RoomToolsState {
 }
 
 export const closedTools: RoomToolsState = { panel: null, minimised: false, maximised: false };
-
-const ids: readonly RoomToolId[] = ['rules', 'chat', 'activity', 'invite', 'options'];
 
 export function storageKey(roomId: string) {
   return `games:room-tools:${roomId}`;
@@ -30,7 +29,7 @@ export function parseTools(raw: string | null, available: readonly RoomToolId[])
     if (!value || typeof value !== 'object') return closedTools;
     const panel =
       typeof value.panel === 'string' &&
-      ids.includes(value.panel as RoomToolId) &&
+      roomToolIds.includes(value.panel as RoomToolId) &&
       available.includes(value.panel as RoomToolId)
         ? (value.panel as RoomToolId)
         : null;

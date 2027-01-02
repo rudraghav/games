@@ -2,13 +2,15 @@
 
 import { Check, Eye, X } from 'lucide-react';
 import { twoTruthsDetails, type TwoTruthsDetails } from '@games/api-client';
-import { Avatar, Button } from '@games/ui';
+import { Button, Scoreboard } from '@games/ui';
+import { nameList, plural } from '@/shared/words';
 import type { TableProps } from '../types';
 import { PlayerStrip } from '../shared/PlayerStrip';
-import { nameList } from '../shared/turn-state';
-import { seatName } from '../shared/seat-names';
+import { MemberAvatar } from '../shared/MemberAvatar';
+import { memberOf } from '../shared/members';
+import { seatName, seatNameOf, viewerNames } from '../shared/seat-names';
 import { LockedStatements, WritingPanel } from './WritingPanel';
-import { plural, standings, unvoted, voters, votesByStatement } from './two-truths-view';
+import { standings, unvoted, voters, votesByStatement } from './two-truths-view';
 
 /**
  * Two truths and a lie. Everyone writes three statements at once and marks the
@@ -21,8 +23,7 @@ export function TwoTruthsTable(props: TableProps) {
   const { match, room, selfId, pending, onAction, moveError } = props;
   const data = twoTruthsDetails(match.detail);
   const blocked = pending || room.paused;
-  const member = (id: string) => room.members.find((item) => item.id === id);
-  const display = (id: string) => (id === selfId ? 'You' : seatName(member(id)));
+  const { name: display } = viewerNames(room, selfId, seatNameOf);
   const writing = match.phase === 'writing';
   const shown = data.reveal ?? data.round;
   const spotlight = data.round?.spotlight ?? data.reveal?.spotlight ?? null;
@@ -118,7 +119,7 @@ function Round({
   const reveal = data.reveal;
   const shown = (reveal ?? data.round)!;
   const spotlight = shown.spotlight;
-  const seat = room.members.find((item) => item.id === spotlight);
+  const seat = memberOf(room, spotlight);
   const mine = spotlight === selfId;
   const votes = reveal ? votesByStatement(reveal) : null;
   const missed = reveal ? unvoted(reveal) : [];
@@ -135,7 +136,7 @@ function Round({
   return (
     <>
       <header className="tt-round">
-        <Avatar name={seatName(seat)} seed={seat?.avatar} frame={seat?.frame} photo={seat?.photo} />
+        <MemberAvatar member={seat} name={seatName(seat)} />
         <span className="tt-round__copy">
           <span className="small muted tabular-nums">
             Round {shown.number} of {total}
@@ -283,44 +284,23 @@ function Scores({
   const rows = standings(data, match.players);
   return (
     <section className="tt-scores" aria-labelledby="tt-scores-heading">
-      <div className="tt-scores__heading">
+      <div className="table-section-heading">
         <h2 id="tt-scores-heading">{finished ? 'Final scores' : 'Scores'}</h2>
         <span className="small muted">+1 for spotting a lie, +1 for each player you fool</span>
       </div>
-      <table className="tt-board">
-        <thead>
-          <tr>
-            <th scope="col" className="tt-board__rank">
-              <span className="sr-only">Rank</span>
-            </th>
-            <th scope="col">Player</th>
-            {data.reveal ? <th scope="col">This round</th> : null}
-            <th scope="col" className="tt-board__total">
-              Points
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => {
-            const winner = finished && match.winners.includes(row.id);
-            return (
-              <tr key={row.id} data-self={row.id === selfId || undefined}>
-                <td className="tt-board__rank tabular-nums">{row.rank}</td>
-                <th scope="row" className="tt-board__name">
-                  {display(row.id)}
-                  {winner ? <span className="tt-board__winner small">Winner</span> : null}
-                </th>
-                {data.reveal ? (
-                  <td className="tt-board__round tabular-nums">
-                    {row.round ? `+${row.round}` : '0'}
-                  </td>
-                ) : null}
-                <td className="tt-board__total tabular-nums">{row.total}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <Scoreboard
+        block="tt-board"
+        roundLabel={data.reveal ? 'This round' : undefined}
+        rows={rows.map((row) => ({
+          id: row.id,
+          rank: row.rank,
+          name: display(row.id),
+          total: row.total,
+          self: row.id === selfId,
+          winner: finished && match.winners.includes(row.id),
+          round: row.round ? `+${row.round}` : '0',
+        }))}
+      />
     </section>
   );
 }

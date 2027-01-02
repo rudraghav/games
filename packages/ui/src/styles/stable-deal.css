@@ -689,36 +689,6 @@
     outline-offset: 1px;
   }
 
-  /* Decision panel content shared with the command dock. */
-  .deal-target-preview {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-    font-size: 12px;
-    grid-column: 1 / -1;
-  }
-  .deal-transfer-card {
-    display: grid;
-    justify-items: center;
-    gap: 4px;
-    max-width: 100%;
-  }
-  .deal-transfer-card > .button {
-    white-space: normal;
-  }
-  .deal-target-preview > span {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    border-radius: var(--radius-small);
-    padding: 4px 6px;
-    background: #fffdf7;
-    border: 1px solid var(--color-border);
-  }
-  .deal-target-preview > span > b {
-    color: var(--color-sage);
-  }
-
   /* Inspect is portalled outside the table's container-query boundary. */
   @media (max-width: 700px) {
     .opponent-panel-inspection .deal-collections {

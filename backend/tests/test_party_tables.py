@@ -9,6 +9,7 @@ from uuid import uuid4
 
 import pytest
 from room_helpers import create, linked_player, player, user_of
+from room_helpers import move as send_action
 from test_private_party import client as client
 from test_private_party import configure, join, pulse
 from test_private_party import database as database
@@ -76,10 +77,7 @@ def move(client, room, who, memory=None):
     # Even a scripted human only chooses from their own authorized projection.
     view = GameView.model_validate(room["game"])
     choice = choose_action(view, user_of(who), memory)
-    result = client.post(path(room) + "/actions", headers=who, json={
-        "match_id": room["match_id"], "expected_version": room["match_version"],
-        "action_id": str(uuid4()), "action": choice.action.model_dump(),
-    })
+    result = send_action(client, room, who, choice.action.model_dump())
     assert result.status_code == 200
     return result.json(), choice.memory
 

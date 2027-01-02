@@ -1,14 +1,16 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Flame } from 'lucide-react';
 import { ApiError, type Progress, type Reward } from '@games/api-client';
 import { Button, LevelRing } from '@games/ui';
 import { api, passiveApi } from '@/lib/session';
+import { ButtonLink } from '@/shared/ButtonLink';
+import { errorWords } from '@/shared/error-words';
 import { SiteHeader } from '@/shared/SiteHeader';
 import { keys } from '@/shared/query-keys';
 import { rememberedPlayer } from '@/shared/player-preferences';
+import { plural } from '@/shared/words';
 import {
   badgeCount,
   levelLabel,
@@ -93,9 +95,7 @@ export function RewardsView({
                   (streak ? 'You’ve played today.' : 'Play on two days in a row to start one.')}
               </span>
               {progress.streak.best > 0 ? (
-                <span className="muted">
-                  Best: {progress.streak.best} {progress.streak.best === 1 ? 'day' : 'days'}
-                </span>
+                <span className="muted">Best: {plural(progress.streak.best, 'day')}</span>
               ) : null}
             </div>
           </div>
@@ -207,10 +207,7 @@ export function RewardsScreen() {
       }
     } catch (error) {
       // The server's own sentence, for example why a reward is still locked.
-      setFailure({
-        id: reward.id,
-        message: error instanceof Error ? error.message : 'Please try again.',
-      });
+      setFailure({ id: reward.id, message: errorWords(error) });
       void cache.invalidateQueries({ queryKey: keys.progress, exact: true });
     } finally {
       setBusy(null);
@@ -239,9 +236,7 @@ export function RewardsScreen() {
               <p className="muted">
                 Your level, badges and rewards appear here after your first finished game.
               </p>
-              <Link href="/" className="button button--primary button--md">
-                Choose a game
-              </Link>
+              <ButtonLink href="/">Choose a game</ButtonLink>
             </div>
           ) : (
             <div className="rewards-empty" role="alert">

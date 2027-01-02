@@ -1,12 +1,12 @@
 'use client';
 import { ArrowRight, Info, ShieldCheck } from 'lucide-react';
 import { Button } from '@games/ui';
-import type { Action, ActionOption } from '@games/api-client';
+import type { Action } from '@games/api-client';
+import { plural } from '@/shared/words';
 import {
   cardPhrase,
   optionKey,
   describeDirectOption,
-  describeOption,
   describePending,
   locate,
   type DealContext,
@@ -65,9 +65,6 @@ export function ChoiceList(props: {
   );
 }
 
-export const optionRows = (options: ActionOption[], ctx: DealContext): ChoiceRow[] =>
-  options.map((option) => ({ key: optionKey(option), ...describeOption(option, ctx) }));
-
 interface Props {
   ctx: DealContext;
   /** The table is saving a move or paused: no commit. */
@@ -76,9 +73,6 @@ interface Props {
   onInspect: (id: string) => void;
   paid: string[];
   onPaid: (cards: string[]) => void;
-  /** Accepted for existing callers; complete staged moves now commit directly. */
-  stageChoice: string | null;
-  onStageChoice: (key: string | null) => void;
 }
 
 /** The pending effect for every seat: responder controls, or what others wait for. */
@@ -187,7 +181,7 @@ export function DealResolution({ ctx, blocked, onCommit, onInspect, paid, onPaid
                 Just Say No
               </Button>
               <p className="small">
-                {text.no} Uses 1 of your {noCount} Just Say No card{noCount === 1 ? '' : 's'}.
+                {text.no} Uses 1 of your {plural(noCount, 'Just Say No card')}.
               </p>
             </div>
           ) : null}

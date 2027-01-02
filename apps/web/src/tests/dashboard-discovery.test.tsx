@@ -33,7 +33,7 @@ describe('Dashboard discovery and private room entry', () => {
     expect(html).toContain('The Fool');
     // The first four discovery slots follow it, and the rest keep their order.
     expect(choices.slice(1, 5)).toEqual(['The Gang', 'Shithead', 'Sea Salt & Paper', 'boop.']);
-    expect(choices[5]).toBe('Last Local');
+    expect(choices.slice(5, 8)).toEqual(['Last Local', 'Cinder Cross', 'Tanker Yard']);
     expect(choices.slice(1)).toEqual(
       findGames(homeGames, '', 0, 'all')
         .map((game) => game.name)
@@ -43,6 +43,8 @@ describe('Dashboard discovery and private room entry', () => {
   });
   it.each([
     ['last-local', ['Last Local', 'lastlocal', 'twin stick', 'horde', 'last locl']],
+    ['cinder-cross', ['Cinder Cross', 'cindercross', 'first person', 'fps', 'cinder cros']],
+    ['tanker-yard', ['Tanker Yard', 'tankeryard', 'first person', 'dhaba', 'tanker yrd']],
   ])('keeps %s discoverable for solo play and out of server game flows', (id, queries) => {
     const game = browserGame(id);
     expect(game).toBeDefined();

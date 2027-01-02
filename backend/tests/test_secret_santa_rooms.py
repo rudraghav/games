@@ -4,13 +4,11 @@ import base64
 import logging
 from uuid import uuid4
 
-import pytest
-from fastapi.testclient import TestClient
-from room_helpers import create, player, require_isolated, seated_room
+from room_helpers import create, player, seated_room
+from room_helpers import move as send_action
 from sqlalchemy import func, select
 
 from app.db import sessions
-from app.main import app
 from app.models import Match, Receipt, Room
 
 NAMES = ["Asha-canary", "Ben-canary", "Chen-canary", "Dara-canary", "Eli-canary"]
@@ -19,18 +17,8 @@ SLOW_DOWN = "Too many links that didn't work. Wait ten minutes, then try again."
 URL_SAFE = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
 
 
-@pytest.fixture
-def client():
-    require_isolated()
-    with TestClient(app) as client:
-        yield client
-
-
 def move(client, headers, room, kind, **fields):
-    response = client.post(f"/v1/rooms/{room['id']}/actions", headers=headers, json={
-        "match_id": room["match_id"], "expected_version": room["match_version"],
-        "action_id": str(uuid4()), "action": {"type": kind, **fields},
-    })
+    response = send_action(client, room, headers, {"type": kind, **fields})
     assert response.status_code == 200, response.text
     return response.json()
 

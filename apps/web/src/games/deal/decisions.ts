@@ -1,6 +1,7 @@
 import type { ActionOption, Card, DealDetails, Match, Room } from '@games/api-client';
 import { playerName } from '../types';
-import { bankValue, groupName } from './presentation';
+import { plural } from '@/shared/words';
+import { bankValue, groupName, rentMultiplierFor, tableCards } from './presentation';
 
 /**
  * Plain-language Deal decisions, said from the viewer's seat. Every sentence
@@ -192,7 +193,7 @@ export function setImpact(ctx: DealContext, owner: string, key: string, leaving:
 /** Rent for one of the actor's sets after Double the Rent or a Double Rent card. */
 export function rentQuote(ctx: DealContext, card: Card, key: string, owner = ctx.selfId) {
   const base = progress(ctx, owner, key).rent;
-  const multiplier = card.effect === 'rent_double' ? 2 : ctx.details.rentMultiplier;
+  const multiplier = rentMultiplierFor(card, ctx.details);
   return { base, multiplier, amount: base * multiplier };
 }
 
@@ -329,7 +330,7 @@ export function describeOption(option: ActionOption, ctx: DealContext): OptionTe
     const victims = superSlyVictims(ctx, action.color);
     return {
       title: `Every ${groupName(action.color, groups)} property`,
-      detail: `Takes ${victims.length} card${victims.length === 1 ? '' : 's'}: ${victims
+      detail: `Takes ${plural(victims.length, 'card')}: ${victims
         .map(
           ({ owner, key, card: item }) =>
             `${who(owner)}’s ${cardTitle(item, ctx.details)}${
@@ -537,7 +538,7 @@ export function describePending(ctx: DealContext): PendingText | null {
       const total = takenIds
         .map((id) => locate(ctx.match, ctx.selfId, id)?.card)
         .reduce((sum, card) => sum + (card ? bankValue(card) : 0), 0);
-      object = `${takenIds.length} card${takenIds.length === 1 ? '' : 's'} (${total}M): ${describeIds(takenIds).join('; ')}`;
+      object = `${plural(takenIds.length, 'card')} (${total}M): ${describeIds(takenIds).join('; ')}`;
       outcome = `${Actor} ${actor === ctx.selfId ? 'take' : 'takes'} ${takenIds.length === 1 ? 'it' : 'them all'}`;
       if (effect.kind === 'breaker' && effect.collection)
         facts.push(`${capital(pileText(ctx, target, effect.collection))} is complete`);
@@ -551,10 +552,10 @@ export function describePending(ctx: DealContext): PendingText | null {
     case 'bill': {
       const due = effect.amount ?? 0;
       const debtor = ctx.match.players.find((player) => player.id === target);
-      const available = [
-        ...(debtor?.bank || []),
-        ...Object.values(debtor?.properties || {}).flat(),
-      ].reduce((sum, item) => sum + bankValue(item), 0);
+      const available = (debtor ? tableCards(debtor) : []).reduce(
+        (sum, item) => sum + bankValue(item),
+        0,
+      );
       const you = target === ctx.selfId;
       const subject = name(ctx, target);
       object = `${due}M`;

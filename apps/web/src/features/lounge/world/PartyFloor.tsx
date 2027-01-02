@@ -52,9 +52,11 @@ import type {
 } from '@games/api-client';
 import { Arcade } from './Arcade';
 import { LiveFace } from './LiveFace';
-import { Avatar, Button } from '@games/ui';
+import { Avatar, Button, buttonClass } from '@games/ui';
+import { serverWords } from '@/shared/error-words';
 import { setSounds, soundChoice, useSoundsOn } from '@/shared/sound';
 import { useMediaQuery } from '@/shared/use-media-query';
+import { nameList, plural } from '@/shared/words';
 import type { Destination } from '@/shared/lounge-path';
 import { places } from './model/destinations';
 import {
@@ -94,9 +96,10 @@ import {
   type MusicDoor,
   type PartySpeaker,
 } from './model/party-music';
-import { DoorWatch, named, welcome, type Away } from './model/party-spaces';
+import { DoorWatch, welcome, type Away } from './model/party-spaces';
 import { HouseSession, gameNames, gamePlaces, type HouseDoor } from './model/house-tables';
 import { TeamSession, type RunDoor } from './model/team-run';
+import { useStore } from './use-store';
 import { Disc } from './RecordCrate';
 import { PartyQuestion as QuestionCard } from './PartyQuestion';
 import './party-floor.css';
@@ -247,14 +250,10 @@ export default function PartyFloor({
   }, [world, playing]);
   const [session] = useState(() => new PartyVoiceSession(world, voice));
   const [circles] = useState(() => new CircleSession(self.id, circleAction, session.leave));
-  const { circle, unread } = useSyncExternalStore(
-    circles.subscribe,
-    circles.snapshot,
-    circles.snapshot,
-  );
+  const { circle, unread } = useStore(circles);
   const [groups, setGroups] = useState<readonly PartyCircleGroup[]>([]);
   const [questions] = useState(() => new QuestionSession());
-  const asked = useSyncExternalStore(questions.subscribe, questions.snapshot, questions.snapshot);
+  const asked = useStore(questions);
   const [mySide, setMySide] = useState<Side | null>(null);
   const [watch] = useState(() => ({
     goodbyes: new Goodbyes(),
@@ -266,12 +265,12 @@ export default function PartyFloor({
   const [arcade, setArcade] = useState(false);
   const [circleOpen, showCircle] = useState(false);
   const [dance] = useState(() => new DanceSession(world));
-  const dancing = useSyncExternalStore(dance.subscribe, dance.snapshot, dance.snapshot);
+  const dancing = useStore(dance);
   const [danceOpen, openDance] = useState(false);
   /** On a phone the less used party actions wait behind one button. */
   const [more, showMore] = useState(false);
   const [tunes] = useState(() => new PartyMusic());
-  const deck = useSyncExternalStore(tunes.subscribe, tunes.snapshot, tunes.snapshot);
+  const deck = useStore(tunes);
   const record = deck?.record ? records[deck.record] : undefined;
   const [musicOpen, openMusic] = useState(false);
   const [doors] = useState(() => new DoorWatch());
@@ -283,7 +282,7 @@ export default function PartyFloor({
   const [roomsOpen, openRooms] = useState(false);
   const linked = Boolean(onDoor) && spaces.length > 1;
   const [voiceAvailable, setVoiceAvailable] = useState(false);
-  const voiceState = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
+  const voiceState = useStore(session);
   const speaking = new Set(voiceState.peers.filter((p) => p.speaking).map((p) => p.id));
   if (voiceState.talking) speaking.add(self.id);
   const place = places[zone];
@@ -853,12 +852,7 @@ export default function PartyFloor({
       schedulePulse.current?.();
       return true;
     } catch (problem) {
-      setNotice({
-        message:
-          problem instanceof Error && problem.name === 'ApiError'
-            ? problem.message
-            : 'The circle changed. Try again.',
-      });
+      setNotice({ message: serverWords(problem, 'The circle changed. Try again.') });
       return false;
     }
   }
@@ -875,7 +869,7 @@ export default function PartyFloor({
       return setNotice({ message: 'You’re in another circle.', swap: hostId });
     if (leaveFirst && circle?.id && !(await change({ action: 'leave' }))) return;
     if (await change({ action: 'join', targetId: hostId }))
-      setNotice({ message: 'You join ' + named(names) + '.' });
+      setNotice({ message: 'You join ' + nameList(names) + '.' });
   }
   async function splitWith(id: string) {
     const at = { ...world.position };
@@ -916,12 +910,7 @@ export default function PartyFloor({
       if (command.action === 'start') setNotice(null);
       schedulePulse.current?.();
     } catch (problem) {
-      setNotice({
-        message:
-          problem instanceof Error && problem.name === 'ApiError'
-            ? problem.message
-            : 'Couldn’t reach the party. Try again.',
-      });
+      setNotice({ message: serverWords(problem, 'Couldn’t reach the party. Try again.') });
     }
   }
   function walkTo(side: Side) {
@@ -979,7 +968,7 @@ export default function PartyFloor({
       const came = watch.newcomers.take();
       if (came.length) {
         waiting.current ??= notice;
-        say({ message: named(came.map(name)) + ' just arrived.', arrived: came });
+        say({ message: nameList(came.map(name)) + ' just arrived.', arrived: came });
       }
     }
     if (!quiet && waiting.current) {
@@ -1130,9 +1119,7 @@ export default function PartyFloor({
       type="button"
       className="party-doorway"
       aria-haspopup="dialog"
-      aria-label={
-        'Next door, ' + elsewhere.length + (elsewhere.length === 1 ? ' person' : ' people')
-      }
+      aria-label={'Next door, ' + plural(elsewhere.length, 'person', 'people')}
       onClick={() => openRooms(true)}
     >
       <DoorOpen size={16} aria-hidden />
@@ -1383,7 +1370,7 @@ export default function PartyFloor({
                               )}
                               <div>
                                 <strong>
-                                  {named(
+                                  {nameList(
                                     group.memberIds.map((id) =>
                                       id === self.id
                                         ? 'You'
@@ -1853,7 +1840,7 @@ export default function PartyFloor({
                   </Button>
                 ) : (
                   <a
-                    className="button button--primary button--md"
+                    className={buttonClass({ variant: 'primary' })}
                     aria-label="Go to game"
                     href={current ? (tableActions?.href?.(current) ?? gameHref) : gameHref}
                     onClick={(event) => {

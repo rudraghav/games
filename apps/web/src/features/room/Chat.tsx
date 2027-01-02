@@ -1,8 +1,11 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
 import { Send } from 'lucide-react';
-import { Avatar, Button } from '@games/ui';
+import { Button, ErrorNote } from '@games/ui';
 import type { Room } from '@games/api-client';
+import { MemberAvatar } from '@/games/shared/MemberAvatar';
+import { memberOf } from '@/games/shared/members';
+import { errorWords } from '@/shared/error-words';
 
 interface ChatProps {
   room: Room;
@@ -25,7 +28,7 @@ export function Chat({ room, selfId, send, pending, showHeading = true }: ChatPr
       await send(text, kind);
       if (kind === 'message') setBody('');
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Could not send your message.');
+      setError(errorWords(error, 'Could not send your message.'));
     }
   }
   return (
@@ -45,18 +48,13 @@ export function Chat({ room, selfId, send, pending, showHeading = true }: ChatPr
           </p>
         ) : (
           room.messages.map((message) => {
-            const member = room.members.find((member) => member.id === message.userId);
+            const member = memberOf(room, message.userId);
+            const name = member?.name || 'Player';
             return (
               <div key={message.id} className="chat-message" data-own={message.userId === selfId}>
-                <Avatar
-                  size="sm"
-                  name={member?.name || 'Player'}
-                  seed={member?.avatar}
-                  frame={member?.frame}
-                  photo={member?.photo}
-                />
+                <MemberAvatar member={member} name={name} size="sm" />
                 <div>
-                  <strong>{member?.name || 'Player'}</strong>
+                  <strong>{name}</strong>
                   <p data-reaction={message.kind === 'reaction'}>{message.body}</p>
                 </div>
               </div>
@@ -101,11 +99,7 @@ export function Chat({ room, selfId, send, pending, showHeading = true }: ChatPr
           <Send size={17} />
         </Button>
       </form>
-      {error ? (
-        <p className="error-note" role="alert">
-          {error}
-        </p>
-      ) : null}
+      <ErrorNote>{error}</ErrorNote>
     </section>
   );
 }

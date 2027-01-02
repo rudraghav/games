@@ -3,9 +3,13 @@
 from hashlib import sha256
 from typing import Any
 
-from app.bots.context import Context
+from app.bots.context import BotPolicy, Context
 from app.core.contracts import Action
+from app.games.board.checkers import advance as checker_advance
 from app.games.board.checkers import moves as checker_moves
+from app.games.board.four import landing
+from app.games.board.mancala import side as pit_side
+from app.games.board.mancala import sow, sweep
 from app.games.board.reversi import captures
 
 
@@ -25,7 +29,9 @@ def _four_win(board: list[int | None], seat: int) -> bool:
 
 def _four_place(board: list[int | None], col: int, seat: int) -> list[int | None]:
     result = board.copy()
-    result[max(r * 7 + col for r in range(6) if result[r * 7 + col] is None)] = seat
+    cell = landing(board, col)
+    assert cell is not None
+    result[cell] = seat
     return result
 
 
@@ -170,25 +176,6 @@ def _reversi(ctx: Context) -> Action:
     return ctx.action(ctx.best(ctx.options, candidate))
 
 
-def _checker_step(
-    b: list[int | None], turn: int, move: tuple[int, int, int | None]
-) -> tuple[list[int | None], int, int | None]:
-    start, end, captured = move
-    board = b.copy()
-    piece = board[start]
-    assert piece is not None
-    board[start], board[end] = None, piece
-    if captured is not None:
-        board[captured] = None
-    crowned = piece < 2 and end // 8 == (0 if turn == 0 else 7)
-    if crowned:
-        board[end] = piece + 2
-    forced = end if captured is not None and not crowned else None
-    if forced is not None and checker_moves({"board": board, "forced": forced}, turn):
-        return board, turn, forced
-    return board, 1 - turn, None
-
-
 def _checkers(ctx: Context) -> Action:
     board = [
         None if not c.value else int(c.value) - 1 + (2 if c.subtitle == "King" else 0)
@@ -213,7 +200,7 @@ def _checkers(ctx: Context) -> Action:
             return value
         best = -1e9 if turn == seat else 1e9
         for move in choices:
-            child, next_turn, force = _checker_step(b, turn, move)
+            child, next_turn, force = checker_advance(b, turn, move)
             value = search(child, next_turn, force, depth - 1, alpha, beta)
             if turn == seat:
                 best, alpha = max(best, value), max(alpha, value)
@@ -226,7 +213,7 @@ def _checkers(ctx: Context) -> Action:
     def score(o: Any) -> float:
         a, b = map(int, o.action.choice.split(":"))
         capture = (a + b) // 2 if abs(a // 8 - b // 8) == 2 else None
-        child, turn, forced = _checker_step(board, seat, (a, b, capture))
+        child, turn, forced = checker_advance(board, seat, (a, b, capture))
         return search(child, turn, forced, 3, -1e9, 1e9)
 
     return ctx.action(ctx.best(ctx.options, score))
@@ -234,31 +221,16 @@ def _checkers(ctx: Context) -> Action:
 
 def _sow(pits: list[int], turn: int, start: int) -> tuple[list[int], int]:
     result = pits.copy()
-    amount, result[start] = result[start], 0
-    own, other, cell = (6, 13, start) if turn == 0 else (13, 6, start)
-    while amount:
-        cell = (cell + 1) % 14
-        if cell != other:
-            result[cell] += 1
-            amount -= 1
-    side = range(0, 6) if turn == 0 else range(7, 13)
-    if cell in side and result[cell] == 1 and result[12 - cell]:
-        result[own] += result[12 - cell] + 1
-        result[cell] = result[12 - cell] = 0
-    if not any(result[:6]) or not any(result[7:13]):
-        result[6] += sum(result[:6])
-        result[13] += sum(result[7:13])
-        for i in [*range(6), *range(7, 13)]:
-            result[i] = 0
-    return result, turn if cell == own else 1 - turn
+    cell, _ = sow(result, turn, start)
+    sweep(result)
+    return result, turn if cell == (6 if turn == 0 else 13) else 1 - turn
 
 
 def _mancala(ctx: Context) -> Action:
     pits, seat = [int(c.value) for c in ctx.view.community], ctx.seat
 
     def search(p: list[int], turn: int, depth: int) -> float:
-        side = range(0, 6) if turn == 0 else range(7, 13)
-        choices = [i for i in side if p[i]]
+        choices = [i for i in pit_side(turn) if p[i]]
         value = (p[6] - p[13]) * (1 if seat == 0 else -1)
         if not depth or not choices:
             return value * 20 + (sum(p[:6]) - sum(p[7:13])) * (0.1 if seat == 0 else -0.1)
@@ -364,12 +336,10 @@ def _boop(ctx: Context) -> Action:
     return ctx.action(option)
 
 
-def board_action(ctx: Context) -> Action | None:
-    policy = {
-        "four-in-a-row": _four,
-        "reversi": _reversi,
-        "checkers": _checkers,
-        "mancala": _mancala,
-        "boop": _boop,
-    }.get(ctx.view.game_id)
-    return policy(ctx) if policy else None
+BOARD_POLICIES = {
+    "four-in-a-row": BotPolicy(_four),
+    "reversi": BotPolicy(_reversi),
+    "checkers": BotPolicy(_checkers),
+    "mancala": BotPolicy(_mancala),
+    "boop": BotPolicy(_boop),
+}

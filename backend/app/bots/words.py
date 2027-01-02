@@ -7,7 +7,7 @@ published clue, public words and this lexicon; no target IDs are communicated.
 from difflib import SequenceMatcher
 from typing import Any
 
-from app.bots.context import Context
+from app.bots.context import BotPolicy, Context
 from app.core.contracts import Action
 
 GROUPS = {
@@ -131,9 +131,7 @@ def _association(clue: str, word: str) -> float:
     return SequenceMatcher(None, clue, word.lower()).ratio()
 
 
-def word_action(ctx: Context) -> Action | None:
-    if ctx.view.game_id != "word-agents":
-        return None
+def _word_agents(ctx: Context) -> Action:
     board = [c for c in ctx.view.community if c.subtitle == "hidden"]
     if ctx.detail.get("role") == "spymaster":
         team = "coral" if ctx.detail["active_team"] == 0 else "blue"
@@ -170,3 +168,6 @@ def word_action(ctx: Context) -> Action | None:
         return _association(clue, ctx.view.community[int(o.action.choice)].value)
 
     return ctx.action(ctx.best(guesses, score))
+
+
+WORD_POLICIES = {"word-agents": BotPolicy(_word_agents)}

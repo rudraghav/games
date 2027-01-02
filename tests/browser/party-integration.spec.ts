@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../../packages/api-client/src/generated/schema';
 import { requestAs, roomAs, type RoomView } from './helpers';
+import { servePreview, signInAs } from './party';
 
 // Run against the unseeded local app. Each context owns one development
 // identity. Never capture room responses, invitation links or conversations.
@@ -17,14 +17,6 @@ type Floor = components['schemas']['PartyView'];
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const game = (page: Page) => page.getByRole('link', { name: 'Go to game', exact: true });
 const circle = (page: Page) => button(page, 'Conversation circle');
-
-async function identify(page: Page, name: string) {
-  expect((await page.request.post('/api/dev-session?linked=1')).status()).toBe(200);
-  const profile = await requestAs(page, 'profile', 'PUT', { name, avatar: 1 });
-  expect(profile.status()).toBe(200);
-  const body: components['schemas']['OwnProfileView'] = await profile.json();
-  return body.id;
-}
 
 // The floor may reuse table counts for four seconds. Verify privacy on the
 // first pulse and every subsequent one, then check seats on the first full directory.
@@ -86,7 +78,7 @@ test('three friends move their party, keeping side seats and clearing the old co
     for (const context of contexts) context.setDefaultTimeout(20_000);
     const pages = await Promise.all(contexts.map((context) => context.newPage()));
     const [host, ravi, nila] = pages;
-    const ids = await Promise.all(pages.map((page, i) => identify(page, names[i])));
+    const ids = await Promise.all(pages.map((page, i) => signInAs(page, names[i])));
     expect(new Set(ids).size).toBe(3);
     const created = await requestAs(host, 'rooms', 'POST', {
       game_id: 'uno',
@@ -212,22 +204,9 @@ test('three friends move their party, keeping side seats and clearing the old co
 test('shared preview keeps distinct players and a common puzzle on one device', async ({
   page,
 }) => {
-  const body = execFileSync(
-    process.execPath,
-    ['docs/evidence/destinations/shared-preview/render.cjs', '--stdout'],
-    { maxBuffer: 4000000 },
-  );
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.name));
-  await page.route('**/*', (route) =>
-    route.request().resourceType() === 'document'
-      ? route.fulfill({
-          body,
-          contentType: 'text/html',
-          headers: { 'Permissions-Policy': 'camera=(), microphone=()' },
-        })
-      : route.abort(),
-  );
+  await servePreview(page, 'shared');
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/house-party.html');
   const player = (name: string) => page.frameLocator('iframe[title="' + name + '’s party"]');

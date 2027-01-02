@@ -1,3 +1,5 @@
+import { plural } from '@/shared/words';
+
 /**
  * The salon's guestbook (house-party B8): calendar days and their words. Pure: the server keeps
  * the counts and lines; this decides how they read. Days are `YYYY-MM-DD` strings, each person's
@@ -26,7 +28,7 @@ export function dayName(day: string, today: string): string {
 
 /** "6 people came today", "1 person came yesterday", "14 people came Friday". */
 export function visitLine(visitors: number, day: string, today: string): string {
-  return `${visitors === 1 ? '1 person' : `${visitors} people`} came ${dayName(day, today)}`;
+  return `${plural(visitors, 'person', 'people')} came ${dayName(day, today)}`;
 }
 
 /** The days anyone came, newest first, as lines: a quiet day says nothing. */

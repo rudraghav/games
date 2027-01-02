@@ -5,7 +5,10 @@ import { skyjoDetails, type Player } from '@games/api-client';
 import { OpponentPanel } from '../shared/OpponentPanel';
 import { ActionPanel } from '../shared/ActionPanel';
 import { TablePile } from '../shared/TablePile';
+import { memberOf, memberSeat } from '../shared/members';
+import { viewerFirst } from '../shared/seat-order';
 import { playerName, type TableProps } from '../types';
+import { plural } from '@/shared/words';
 import { useRecentSlots } from './recent-slots';
 import { swapImpact } from './swap-impact';
 
@@ -35,11 +38,7 @@ export function SkyjoTable(props: TableProps) {
   const data = skyjoDetails(match.detail);
   const recent = useRecentSlots(match, data.round);
   const blocked = pending || room.paused;
-  const viewer = match.players.findIndex((player) => player.id === selfId);
-  const players =
-    viewer < 0
-      ? match.players
-      : [...match.players.slice(viewer), ...match.players.slice(0, viewer)];
+  const players = viewerFirst(match.players, selfId);
   const others = players.filter((player) => player.id !== selfId);
   const find = (type: string) => match.actions.find((option) => option.value.type === type);
   const stockAction = find('draw_stock');
@@ -225,7 +224,7 @@ export function SkyjoTable(props: TableProps) {
                     <span className="skyjo-review-detail">
                       {score.grid_total} on the grid
                       {score.removed_columns
-                        ? ` · ${score.removed_columns} column${score.removed_columns === 1 ? '' : 's'} removed`
+                        ? ` · ${plural(score.removed_columns, 'column')} removed`
                         : ''}
                       {score.multiplier === 2 ? ' · doubled' : ''}
                     </span>
@@ -254,15 +253,11 @@ export function SkyjoTable(props: TableProps) {
             <div className="skyjo-players">
               <article className="skyjo-player" data-own="true">
                 <Seat
+                  {...memberSeat(memberOf(room, own.id))}
                   compact
-                  name={room.members.find((m) => m.id === own.id)?.name || 'Player'}
                   you
-                  avatar={room.members.find((m) => m.id === own.id)?.avatar}
-                  frame={room.members.find((m) => m.id === own.id)?.frame}
-                  photo={room.members.find((m) => m.id === own.id)?.photo}
                   active={current === own.id}
                   caption={`${own.score} total points`}
-                  connected={room.members.find((m) => m.id === own.id)?.connected ?? false}
                 />
                 {badges(own)}
                 {canCompare ? (

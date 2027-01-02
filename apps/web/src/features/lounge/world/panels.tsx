@@ -1,13 +1,14 @@
 'use client';
 import { useId, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import Link from 'next/link';
 import { Footprints, Hand, Shuffle, Trophy, X } from 'lucide-react';
-import { Avatar, Button, Modal } from '@games/ui';
+import { Avatar, Button, ErrorNote, Modal } from '@games/ui';
 import { reportReasons, type ReportReason } from '@games/api-client/lounge-access';
 import type { Guestbook } from '@games/api-client/lounge';
 import type { Game } from '@games/api-client/catalog';
+import { ButtonLink } from '@/shared/ButtonLink';
 import { GameArt } from '@/shared/GameArt';
 import { gamePath } from '@/shared/game-paths';
+import { playerCount } from '@/shared/words';
 import { KIND_LABELS, fittingGames, kindsAvailable, ofKind, seatRange, surprise, type PickKind } from './model/game-picker';
 import { dayName, LINE_LENGTH, visitLines } from './model/guestbook';
 import { banChoices, NOTE_LIMIT, reasonLabels, reportAccess, type BanChoice } from './model/moderation';
@@ -114,6 +115,7 @@ export function PersonPanel({
   blocked,
   moderator,
   pending,
+  error,
   onClose,
   onMute,
   onBlock,
@@ -128,6 +130,8 @@ export function PersonPanel({
   blocked: boolean;
   moderator: boolean;
   pending: boolean;
+  /** Why the last moderator action on this person failed. */
+  error?: string | null;
   onClose: () => void;
   onMute: () => void;
   onBlock: () => void;
@@ -182,6 +186,7 @@ export function PersonPanel({
           </Button>
         </div>
       ) : null}
+      <ErrorNote>{error}</ErrorNote>
     </Panel>
   );
 }
@@ -314,13 +319,13 @@ export function TablePanel({
           </Button>
         ) : null}
         {watchHref ? (
-          <Link className="button button--secondary button--md" href={watchHref}>
+          <ButtonLink variant="secondary" href={watchHref}>
             Watch
-          </Link>
+          </ButtonLink>
         ) : null}
-        <Link className="button button--ghost button--md" href={`${gamePath(room.gameId)}?mode=bots`}>
+        <ButtonLink variant="ghost" href={`${gamePath(room.gameId)}?mode=bots`}>
           Play {room.gameName} now with bots
-        </Link>
+        </ButtonLink>
       </div>
       <p className="lounge-panel-note">
         Sitting down never joins the room. {room.watchable === false ? 'The host doesn’t allow watching this table.' : 'Anyone here may watch a game in progress, without seeing anyone’s cards.'}
@@ -377,9 +382,9 @@ export function ReportDialog({
         <div className="lounge-dialog-body">
           <p>{access.why}</p>
           <div className="lounge-panel-actions">
-            <Link className="button button--secondary button--md" href="/profile">
+            <ButtonLink variant="secondary" href="/profile">
               Link a Google account
-            </Link>
+            </ButtonLink>
             <Button variant="ghost" onClick={onClose}>
               Close
             </Button>
@@ -411,11 +416,7 @@ export function ReportDialog({
             Anything else? (optional)
           </label>
           <textarea id={noteId} className="lounge-textarea" maxLength={NOTE_LIMIT} rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
-          {problem || error ? (
-            <p className="error-note" role="alert">
-              {problem || error}
-            </p>
-          ) : null}
+          <ErrorNote>{problem || error}</ErrorNote>
           <div className="lounge-panel-actions">
             <Button type="submit" variant="primary" pending={pending}>
               Send report
@@ -477,11 +478,7 @@ export function BanDialog({
           Note for yourself (optional)
         </label>
         <input id={reasonId} className="lounge-input" maxLength={200} value={reason} onChange={(event) => setReason(event.target.value)} />
-        {error ? (
-          <p className="error-note" role="alert">
-            {error}
-          </p>
-        ) : null}
+        <ErrorNote>{error}</ErrorNote>
         <div className="lounge-panel-actions">
           <Button type="submit" variant="danger" pending={pending}>
             Ban {name}
@@ -803,10 +800,7 @@ export function StartTableDialog({
         <fieldset className="lounge-picker">
           <legend className="sr-only">The game</legend>
           {shown.map((entry) => {
-            const players =
-              entry.minPlayers === Math.min(entry.maxPlayers, cushions)
-                ? `${entry.minPlayers} players`
-                : `${entry.minPlayers}–${Math.min(entry.maxPlayers, cushions)} players`;
+            const players = playerCount(entry.minPlayers, Math.min(entry.maxPlayers, cushions));
             return (
               <label key={entry.id} id={`${groupName}-${entry.id}`} className="lounge-pick" data-chosen={entry.id === game?.id || undefined}>
                 <input
@@ -840,11 +834,7 @@ export function StartTableDialog({
             ))}
           </fieldset>
         ) : null}
-        {error ? (
-          <p className="error-note" role="alert">
-            {error}
-          </p>
-        ) : null}
+        <ErrorNote>{error}</ErrorNote>
         <div className="lounge-panel-actions">
           <Button type="submit" variant="primary" pending={pending} disabled={!game}>
             Start {game?.name ?? 'the game'}
@@ -962,11 +952,7 @@ export function GuestbookSection({
           </div>
         </form>
       ) : null}
-      {error ? (
-        <p className="error-note" role="alert">
-          {error}
-        </p>
-      ) : null}
+      <ErrorNote>{error}</ErrorNote>
       {book ? (
         others.length ? (
           <ul className="lounge-guestbook-lines">
@@ -1043,11 +1029,7 @@ export function LeaveGuestbookDialog({
           Your line
         </label>
         <input id={id} className="lounge-input" maxLength={LINE_LENGTH} value={body} onChange={(event) => setBody(event.target.value)} />
-        {error ? (
-          <p className="error-note" role="alert">
-            {error}
-          </p>
-        ) : null}
+        <ErrorNote>{error}</ErrorNote>
         <div className="lounge-panel-actions">
           <Button type="submit" variant="primary" pending={pending} disabled={!body.trim()}>
             Sign and leave

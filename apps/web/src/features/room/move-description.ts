@@ -1,5 +1,7 @@
 import type { Room } from '@games/api-client';
 import { gameById } from '@games/api-client/catalog';
+import { memberOf } from '@/games/shared/members';
+import { plural } from '@/shared/words';
 
 type PublicMove = Room['activity'][number];
 
@@ -11,7 +13,7 @@ const listNames = (names: string[]) =>
 const TABLE_EVENT = /^(Everyone|Everybody|All|No one|Nobody|The)\b/;
 
 function casinoMove(gameId: string, move: PublicMove, isSelf: boolean) {
-  const amount = move.amount === null ? '' : `${move.amount} chip${move.amount === 1 ? '' : 's'}`;
+  const amount = move.amount === null ? '' : plural(move.amount, 'chip');
   let action = move.label.charAt(0).toLowerCase() + move.label.slice(1);
   if (gameId === 'holdem' && move.type === 'raise') {
     action = amount ? `put in ${amount} to raise` : 'raised';
@@ -37,7 +39,8 @@ function twentyNineMove(move: PublicMove, actor: string, name: (id: string) => s
   const card = move.cards[0]?.label;
   if (!card) return null;
   if (move.type === 'play') {
-    if (move.label === 'Played and won the trick') return `${actor} played: ${card} and won the trick`;
+    if (move.label === 'Played and won the trick')
+      return `${actor} played: ${card} and won the trick`;
     if (move.label.startsWith('Played; the trick went to') && move.targets[0])
       return `${actor} played: ${card} · the trick went to ${name(move.targets[0])}`;
     return null;
@@ -51,11 +54,7 @@ function twentyNineMove(move: PublicMove, actor: string, name: (id: string) => s
 export function describeMove(room: Room, move: PublicMove, selfId: string) {
   const family = gameById(room.gameId).family;
   const name = (id: string, start = false) =>
-    id === selfId
-      ? start
-        ? 'You'
-        : 'you'
-      : room.members.find((member) => member.id === id)?.name || 'A player';
+    id === selfId ? (start ? 'You' : 'you') : memberOf(room, id)?.name || 'A player';
   // A table-wide event ("Everyone’s numbers were revealed") reads as its own
   // sentence; an ordinary move reads "<Player> <did something>".
   // An organiser's history is about typed names and saved details, not players,
@@ -80,7 +79,7 @@ export function describeMove(room: Room, move: PublicMove, selfId: string) {
         ? // "Played 2 as Queens" reads as "played 2 cards as Queens": a count, never a face.
           correctedLabel.replace(
             /^Played (\d) as /,
-            (_, count: string) => `Played ${count} card${count === '1' ? '' : 's'} as `,
+            (_, count: string) => `Played ${plural(Number(count), 'card')} as `,
           )
         : correctedLabel;
   const label = event ? savedLabel : savedLabel.charAt(0).toLocaleLowerCase() + savedLabel.slice(1);
@@ -120,8 +119,7 @@ export function describeMove(room: Room, move: PublicMove, selfId: string) {
       move.label.toLowerCase().endsWith(` ${move.destination.toLowerCase()}`);
     if (!namedRank) parts.push(move.destination);
   }
-  if (move.count !== null && move.count > move.cards.length)
-    parts.push(`${move.count} card${move.count === 1 ? '' : 's'}`);
+  if (move.count !== null && move.count > move.cards.length) parts.push(plural(move.count, 'card'));
   return parts.join(' · ').replace(' · →', ' →');
 }
 

@@ -1,4 +1,5 @@
-import type { EnemyKind } from './types';
+/** Every body the shared rig can move. */
+export type EnemyKind = 'walker' | 'runner' | 'brute' | 'charger' | 'spitter' | 'boss';
 
 // Stride is the distance per step cycle in the sprite views. In the rig,
 // cadence scales the joint solver's speed-dependent contact frequency.

@@ -1,35 +1,21 @@
 """Late arrivals (house-party C9): someone who joins while a match runs can save the next
 seat, and sits down when the match ends if a seat is free."""
 
-from uuid import uuid4
-
 import pytest
-from fastapi.testclient import TestClient
-from room_helpers import player, require_isolated, user_of
+from room_helpers import drive, move, player, unpaced, user_of
 from sqlalchemy import update
 
 from app.bots import choose_action
 from app.core.contracts import GameView
 from app.db import sessions
-from app.main import app
 from app.models import Member
 from app.rooms.service import RoomService
 
 
-@pytest.fixture
-def client():
-    require_isolated()
-    with TestClient(app) as client:
-        yield client
-
-
 @pytest.fixture(autouse=True)
-def unpaced(monkeypatch):
+def no_pacing(monkeypatch):
     """Drive bots without waiting, and without spending the shared write limits."""
-    monkeypatch.setattr("app.rooms.service.BOT_DELAY_SECONDS", 0)
-    monkeypatch.setattr("app.rooms.bots.BOT_REVIEW_DELAY_SECONDS", {})
-    monkeypatch.setattr("app.rooms.bots.BOT_CATCH_GRACE_SECONDS", 0)
-    monkeypatch.setattr("app.rooms.bots.TRICK_PACE", {})
+    unpaced(monkeypatch)
     monkeypatch.setattr(RoomService, "_rate", lambda *args, **kwargs: None)
 
 
@@ -67,20 +53,16 @@ def save(client, room, headers, ready=True):
 
 def finish(client, room, host):
     """Play the host with the bot policy and drive the bot until the match ends."""
-    path = f"/v1/rooms/{room['id']}"
     memory = None
     for _ in range(1500):
         if room["status"] == "finished":
             return room
         if room["bot_pending"]:
-            response = client.post(path + "/bots/drive", headers=host, json={
-                "match_id": room["match_id"], "expected_version": room["match_version"]})
+            response = drive(client, room, host)
         else:
             decision = choose_action(GameView.model_validate(room["game"]), room["owner_id"], memory)
             memory = decision.memory
-            response = client.post(path + "/actions", headers=host, json={
-                "match_id": room["match_id"], "expected_version": room["match_version"],
-                "action_id": str(uuid4()), "action": decision.action.model_dump()})
+            response = move(client, room, host, decision.action.model_dump())
         assert response.status_code == 200, response.text
         room = response.json()
     raise AssertionError("the match did not finish")

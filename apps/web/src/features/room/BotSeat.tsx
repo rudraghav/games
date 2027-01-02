@@ -1,11 +1,10 @@
 'use client';
 import { useState, type FormEvent } from 'react';
 import { Check, ChevronDown, Pencil, X } from 'lucide-react';
-import type { BotLevel, Room } from '@games/api-client';
+import type { BotLevel } from '@games/api-client';
 import { Button, Seat } from '@games/ui';
+import type { Member } from '@/games/shared/members';
 import { botLevelChoices, botLevelLabel } from '@/shared/bot-seats';
-
-type Member = Room['members'][number];
 
 /**
  * A bot's seat in the lobby. The host can change how well it plays, rename it in

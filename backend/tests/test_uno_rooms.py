@@ -3,20 +3,11 @@
 from uuid import uuid4
 
 import pytest
-from fastapi.testclient import TestClient
-from room_helpers import player, require_isolated, seated_room
+from room_helpers import player, seated_room
 
 from app.db import sessions
 from app.games.registry import ENGINES
-from app.main import app
 from app.models import Match, Room
-
-
-@pytest.fixture
-def client():
-    require_isolated()
-    with TestClient(app) as client:
-        yield client
 
 
 def create(client, header, game, settings=None):

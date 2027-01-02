@@ -8,37 +8,22 @@ door: the code, the invite link, /r/<code> (lookup then join) and an invitation.
 
 import json
 import secrets
-from uuid import uuid4
 
 import pytest
-from fastapi.testclient import TestClient
-from room_helpers import player, require_isolated, user_of
+from room_helpers import drive, move, player, unpaced, user_of
 from sqlalchemy import select
 
 from app.bots import choose_action
 from app.core.contracts import GameView
 from app.db import sessions
-from app.main import app
 from app.models import LoungeBan, Match, Member, Receipt, RoomInvite
 from app.rooms.service import RoomService
 
 
-@pytest.fixture
-def client():
-    require_isolated()
-    with TestClient(app) as client:
-        yield client
-
-
 @pytest.fixture(autouse=True)
-def unpaced(monkeypatch):
+def no_pacing(monkeypatch):
     """Drive bots without waiting, and without spending the shared write limits."""
-    monkeypatch.setattr("app.rooms.service.BOT_DELAY_SECONDS", 0)
-    monkeypatch.setattr("app.rooms.bots.BOT_REVIEW_DELAY_SECONDS", {})
-    monkeypatch.setattr("app.rooms.bots.BOT_CATCH_GRACE_SECONDS", 0)
-    monkeypatch.setattr("app.rooms.bots.TRICK_PACE", {})
-    monkeypatch.setattr("app.rooms.bots.TWO_TRUTHS_WRITE_SECONDS", (0.0, 0.0))
-    monkeypatch.setattr("app.rooms.bots.TWO_TRUTHS_VOTE_SECONDS", (0.0, 0.0))
+    unpaced(monkeypatch)
     monkeypatch.setattr(RoomService, "_rate", lambda *args, **kwargs: None)
 
 
@@ -67,18 +52,6 @@ def table(client, game, seats, bots=0, guests=1):
 def remove(client, host, room, target, ban=False):
     suffix = "?ban=true" if ban else ""
     return client.delete(f"/v1/rooms/{room['id']}/members/{target}{suffix}", headers=host)
-
-
-def drive(client, room, headers):
-    return client.post(f"/v1/rooms/{room['id']}/bots/drive", headers=headers,
-                       json={"match_id": room["match_id"], "expected_version": room["match_version"]})
-
-
-def act(client, room, headers, action):
-    return client.post(f"/v1/rooms/{room['id']}/actions", headers=headers, json={
-        "match_id": room["match_id"], "expected_version": room["match_version"],
-        "action_id": str(uuid4()), "action": action,
-    })
 
 
 def saved(match_id):
@@ -190,7 +163,7 @@ def finish(client, room, host):
         else:
             decision = choose_action(GameView.model_validate(room["game"]), room["owner_id"], memory)
             memory = decision.memory
-            response = act(client, room, host, decision.action.model_dump())
+            response = move(client, room, host, decision.action.model_dump())
         assert response.status_code == 200, response.text
         room = response.json()
     raise AssertionError("the match did not finish")
@@ -243,7 +216,7 @@ def test_uno_bot_takes_the_seat_mid_match(client):
         mover = host if current == room["owner_id"] else other
         view = client.get(f"/v1/rooms/{room['id']}", headers=mover).json()
         decision = choose_action(GameView.model_validate(view["game"]), current, None)
-        assert act(client, view, mover, decision.action.model_dump()).status_code == 200
+        assert move(client, view, mover, decision.action.model_dump()).status_code == 200
     with sessions()() as db:
         moved = db.get(Match, room["match_id"])
         assert moved.version > after.version and guest_id not in json.dumps(moved.state)
@@ -277,7 +250,7 @@ def test_twenty_nine_bot_takes_a_hidden_hand(client):
         else:
             decision = choose_action(GameView.model_validate(room["game"]), room["owner_id"], memory)
             memory = decision.memory
-            response = act(client, room, host, decision.action.model_dump())
+            response = move(client, room, host, decision.action.model_dump())
         assert response.status_code == 200, response.text
         room = response.json()
     else:

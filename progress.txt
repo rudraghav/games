@@ -60,6 +60,20 @@ Local verification passed on codex/bay06-photos. The catalogue check, garage sui
 
 Cleanup for bay06-photos-0102 verified and removed 3,254,023,940 logical bytes of duplicate preview builds, verification output, old fits, superseded frames, logs, the downloaded CSV after indexing and scratch scripts. Removed the temporary backend environment link only. Test browsers exited and graphics pressure returned to normal. The unmerged checkout retains the game assets (423 MiB), local vision environment (203 MiB) and research inputs, detector, indices, reports, selected meshes and comparison viewer (.vercel/photo, 152 MiB) for this ongoing study. Keep the fitted results and their photo dependencies private. Reassess the environment and decoded working copies after the next fitting pass or transfer of the study. Preserve the original checkout and unrelated work.
 
+## 2 January 2027 · Cinder Cross and Tanker Yard on the home page, and shared code across the repo (branch claude/shooters)
+
+The owner asked for a games-home entry, for Cinder Cross to leave Last Local, for shared code across the repo, then to "push them and deploy".
+- Players: Cinder Cross and Tanker Yard each have a tile, page and search words beside Last Local. browser-games.ts is the one list of browser-only games, Bay 06 included. 42 home entries.
+- Cinder Cross is Codex's work (town, actors, guns, network play; worktree cinder-cross). It sat inside Last Local because its task ruled out changes to the shared catalogue. It is its own game now.
+- Both games share games/arcade-kit and one stylesheet. Fixed on the way: Cinder's end sound is heard, and holding Space no longer presses a menu button.
+- Clean-up: 119 repeated patterns found, 97 agreed by a second check and done. Left with reasons: copies that only look alike. check_boundaries.py also refuses imports between web games and from shared packages into the app.
+- One visible fix: a moderator whose removal fails in a lounge now sees why.
+- Docs: docs/FIRST_PERSON_GAMES.md, docs/process/add-a-game.md. docs/PRD.md still says 39 entries; Codex's bay06-depth-0102 held it.
+- Local checks on this code: frontend (2,600+ web tests, build, size limits), tooling, contracts, backend (9,648), party-rls, migrations, multiplayer (582) and load pass. All 92 desktop browser specs pass, one of them (Tarot archive) after its local Python link was added. 90 of 91 phone specs pass.
+- The phone batch stopped once on a graphics loss. Cause: the Mac ran out of graphics memory ("Insufficient Memory" from Metal) as a Codex job began in another checkout; its own test browser met the same error twice. The stopped spec passed later on a quiet Mac.
+- Not passed: crowded-deal on the phone project. It pressed Escape before the new dialog had the focus, a gap of milliseconds in the dialog library. The spec now waits; the changed spec has not been run. Instead all 750 saved positions were drawn with the live and the new code: the 140 Deal ones are identical and only overridden styles were removed. The other games differ in class names and text splitting only.
+Record: docs/evidence/first-person-release-2027-01-02/README.md
+
 ## 2 January 2027 · Bay 06 rendering and part fit live
 
 Pushed d1ed3d1 to main and deployed once as dpl_6wZ4s41QhARdvA7Fua7fS2C5XYn6 in bom1. Live-verified games-seven-black.vercel.app/bay06, desktop and phone discovery and account return, 38 hosted games, 123 HTTP checks, the studio JS, CSS and 23 garage files. The QA room closed with zero active memberships. Owner and runtime checks matched. The database remains at c3e7a51d9b46. No runtime warnings or errors, no 5xx. Previous deployment dpl_43FC5WERaPHT4SgMDTACTAWpXTK4.
@@ -67,6 +81,17 @@ Pushed d1ed3d1 to main and deployed once as dpl_6wZ4s41QhARdvA7Fua7fS2C5XYn6 in 
 See docs/evidence/bay06-fit/README.md for front, rear, stock and kit images and coverage.csv for all 549 direct rigs. Reports verify-261389b64292471eb3f9022ee4e95dcc and verify-b66ad83337b94a9a8b0f8cdd0dd6a144 passed. A memory warning interrupted an earlier browser type-check before Chrome launched. Only resumed after normal readings. Signed-in visual and save checks used the local fixture. The 709 trims share bodies. Still open are visual fidelity across the collection, incomplete lamp and wing removals, 23 unconfirmed GT mounts and the ZIL rear.
 
 Cleanup for bay06-fit-0102 removed the verified upload stage and isolated build, redundant pinned downloads, temporary reference captures, scripts and test output, about 1.69 GB in logical bytes. The temporary Next server and guarded Chrome sessions exited. Chosen images, coverage and release receipts retained in Games .vercel/bay06-fit-20270102 with a restore note for codex/bay06-fit. Retire the isolated checkout after confirming ancestry and no live references. Preserve the primary and private research checkouts.
+
+## 2 January 2027 · House party 19 is live: people who refresh the page stay visible
+
+Start from 3dc825a. The owner answered "Yes, go live".
+- Pushed: main 1c31160 to 3dc825a, two commits. Deployed: dpl_HNFXqqFS4f3bvoV5LtHuqUZpehNy, one deployment, database and settings unchanged. Live-verified: pages, 123 web checks, all 38 games, guests meeting, walking and talking in four lounges, empty error logs.
+- Measured with four live guests, two refreshing together: before, 2 of 378 views stayed hidden about four seconds later. After, 0 of 324, although the message order that caused it came up 11 times. Three guests arriving together: 0 of 72 vanished.
+- Corrected: the entry below reads as if any refresh in a quiet lounge could do it. One guest refreshing alone never stayed hidden in 54 views. It needed two people coming back at about the same time.
+- Not checked: a physical phone, Safari, Firefox or Edge, real voice, hosting a party on the live site.
+- This record is committed on this Mac and is not pushed.
+- Kept: .vercel/golive19.py and goback19.py with the private records. Deleted: the staged copy, the scripts of release 18, live test scripts and guest sign-ins.
+Record: docs/evidence/houseparty19-release-2027-01-02/README.md
 
 ## 2 January 2027 · House party 18 is live, and the page-refresh case is fixed locally
 

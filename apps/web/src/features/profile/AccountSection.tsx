@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button } from '@games/ui';
+import { Button, ErrorNote } from '@games/ui';
 import { supabase } from '@/lib/session';
 import { accountNotices, type AccountNotice } from '@/lib/account-auth';
 import { GoogleSignIn } from '@/shared/GoogleSignIn';
@@ -108,11 +108,7 @@ export function AccountSection({
           {notice}
         </p>
       ) : null}
-      {emailLink.error ? (
-        <p className="error-note" role="alert">
-          {emailLink.error.message}
-        </p>
-      ) : null}
+      <ErrorNote>{emailLink.error?.message}</ErrorNote>
     </section>
   );
 }

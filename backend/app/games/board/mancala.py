@@ -38,6 +38,21 @@ def sow(pits: list[int], seat: int, index: int) -> tuple[int, int]:
     return index, captured
 
 
+def sweep(pits: list[int]) -> list[int] | None:
+    """Once a side is empty, move every seed left to its own side's store, in place.
+
+    Returns the seeds each side swept, or None while both sides can still sow.
+    """
+    if all(any(pits[i] for i in side(seat)) for seat in (0, 1)):
+        return None
+    swept = [sum(pits[i] for i in side(seat)) for seat in (0, 1)]
+    for seat, store in ((0, 6), (1, 13)):
+        pits[store] += swept[seat]
+        for i in side(seat):
+            pits[i] = 0
+    return swept
+
+
 class MancalaEngine(BaseEngine):
     def __init__(self) -> None:
         super().__init__(GameManifest(
@@ -74,14 +89,8 @@ class MancalaEngine(BaseEngine):
         s["last_move"] = index
         s["last_source"] = source
         s["last_capture"] = {"pit": index, "opposite": 12 - index, "seeds": captured} if captured else None
-        s["sweep"] = None
-        if any(not any(pits[i] for i in side(p)) for p in (0, 1)):
-            sweep = [sum(pits[i] for i in side(p)) for p in (0, 1)]
-            for p, store in ((0, 6), (1, 13)):
-                pits[store] += sweep[p]
-                for i in side(p):
-                    pits[i] = 0
-            s["sweep"] = sweep
+        s["sweep"] = sweep(pits)
+        if s["sweep"] is not None:
             s.update(phase="finished", winners=[] if pits[6] == pits[13] else [s["order"][0 if pits[6] > pits[13] else 1]],
                      draw=pits[6] == pits[13],
                      message="One side ran out of seeds, so every remaining seed went to its own side’s store.")

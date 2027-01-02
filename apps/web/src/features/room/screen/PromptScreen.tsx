@@ -1,4 +1,4 @@
-import { Flame, MessageCircle, Sparkles, Zap } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import {
   partyDetails,
   truthOrDareDetails,
@@ -6,20 +6,12 @@ import {
   type Room,
   type TruthOrDareCandidate,
 } from '@games/api-client';
-import { nameList } from '@/games/shared/turn-state';
-import { ScreenScores, ScreenSeat, memberOf, plural, ranked, screenName } from './ScreenParts';
-
-const titles = {
-  'spill-or-chill': 'Spill or Chill',
-  'most-likely': 'Most Likely',
-  'hot-seat': 'Hot Seat',
-};
-
-function scores(room: Room, match: Match, totals?: Record<string, number>) {
-  return ranked(
-    match.players.map((player) => ({ id: player.id, total: totals?.[player.id] ?? player.score })),
-  );
-}
+import { partyHeadline, partyTitles } from '@/games/party/party-view';
+import { rankByTotal } from '@/games/shared/ranking';
+import { seatNameOf } from '@/games/shared/seat-names';
+import { promptKinds, resultLine } from '@/games/truth-or-dare/truth-or-dare-view';
+import { plural } from '@/shared/words';
+import { MatchScores, ScreenProgress } from './ScreenParts';
 
 /**
  * Most Likely, Hot Seat and Spill or Chill on a TV: the round, who is in the
@@ -28,31 +20,12 @@ function scores(room: Room, match: Match, totals?: Record<string, number>) {
  */
 export function PartyScreen({ room, match }: { room: Room; match: Match }) {
   const data = partyDetails(match.detail);
-  const name = (id: string) => screenName(room, id);
+  const name = (id: string) => seatNameOf(room, id);
   const result = data.result;
   const finished = match.phase === 'finished';
   const waitingOn =
     data.mode === 'spill-or-chill' ? [data.spotlight] : match.players.map((p) => p.id);
-  const headline = (() => {
-    if (!result) return null;
-    if (data.mode === 'most-likely') {
-      const top = Math.max(0, ...Object.values(result.tallies));
-      if (!top) return 'Everyone passed. No points this round.';
-      const leaders = match.players
-        .filter((p) => result.tallies[p.id] === top)
-        .map((p) => name(p.id));
-      return `Most likely: ${nameList(leaders, 4)} · ${plural(top, 'vote')}${leaders.length > 1 ? ' each' : ''}`;
-    }
-    if (data.mode === 'hot-seat') {
-      if (result.answer === 'pass') return `${name(data.spotlight)} passed. No points this round.`;
-      const option = result.answer === 'a' ? data.options[0] : data.options[1];
-      // Counted as the table counts it, so the TV and the phones agree.
-      const right = Object.values(result.points).filter((points) => points > 0);
-      return `${name(data.spotlight)} chose ${result.answer?.toUpperCase()} · ${option}. ${plural(right.length, 'correct prediction')}.`;
-    }
-    const answer = result.choices[data.spotlight];
-    return `${name(data.spotlight)} ${answer === 'share' ? 'spilled (+1)' : answer === 'chill' ? 'chilled (+1)' : 'passed (no point)'}.`;
-  })();
+  const headline = partyHeadline(data, match.players, name);
   const votes =
     result && data.mode === 'most-likely'
       ? match.players
@@ -63,7 +36,7 @@ export function PartyScreen({ room, match }: { room: Room; match: Match }) {
     <div className="screen-prompt" data-mode={data.mode}>
       <div className="screen-prompt__main">
         <p className="screen-eyebrow">
-          {titles[data.mode]} · Round {data.round} of {data.rounds}
+          {partyTitles[data.mode]} · Round {data.round} of {data.rounds}
         </p>
         <p className="screen-spotlight">
           {data.mode === 'most-likely'
@@ -94,22 +67,15 @@ export function PartyScreen({ room, match }: { room: Room; match: Match }) {
             {headline}
           </p>
         ) : !finished ? (
-          <>
-            <p className="screen-progress" aria-live="polite">
-              {data.submitted.filter((id) => waitingOn.includes(id)).length} of {waitingOn.length}{' '}
-              locked in
-            </p>
-            <ul className="screen-seats screen-seats--small" aria-label="Who has locked in">
-              {waitingOn.map((id) => (
-                <ScreenSeat
-                  key={id}
-                  member={memberOf(room, id)}
-                  mark={data.submitted.includes(id) ? 'tick' : null}
-                  status={data.submitted.includes(id) ? 'Locked in' : 'Choosing'}
-                />
-              ))}
-            </ul>
-          </>
+          <ScreenProgress
+            room={room}
+            ids={waitingOn}
+            done={data.submitted}
+            word="locked in"
+            doneLabel="Locked in"
+            waitingLabel="Choosing"
+            listLabel="Who has locked in"
+          />
         ) : null}
         {votes.length ? (
           <ul className="screen-tallies" aria-label="Votes">
@@ -122,41 +88,22 @@ export function PartyScreen({ room, match }: { room: Room; match: Match }) {
           </ul>
         ) : null}
       </div>
-      <ScreenScores
-        room={room}
-        label={finished ? 'Final scores' : 'Scores'}
-        winners={finished ? match.winners : []}
-        rows={scores(room, match)}
-      />
+      <MatchScores room={room} match={match} />
     </div>
   );
 }
 
-const kinds = {
-  truth: { label: 'Truth', Icon: MessageCircle },
-  dare: { label: 'Dare', Icon: Zap },
-  burning: { label: 'Burning building', Icon: Flame },
-};
-
 /** Truth or Dare on a TV: whose turn, Truth / Dare / Burning building in words, the prompt large. */
 export function TruthOrDareScreen({ room, match }: { room: Room; match: Match }) {
   const data = truthOrDareDetails(match.detail);
-  const name = (id: string) => screenName(room, id);
+  const name = (id: string) => seatNameOf(room, id);
   const candidate = (item: TruthOrDareCandidate) => (item.player ? name(item.player) : item.label!);
   const prompt = data.prompt;
   const last = data.lastResult;
   const finished = match.phase === 'finished';
   const current = prompt?.player ?? match.currentPlayer;
-  const Kind = prompt ? kinds[prompt.kind] : null;
-  const lastLine = last
-    ? last.outcome === 'passed'
-      ? `${name(last.player)} passed on the ${kinds[last.kind].label.toLowerCase()}`
-      : last.outcome === 'assigned'
-        ? `${name(last.player)} chose three fates`
-        : last.kind === 'truth'
-          ? `${name(last.player)} answered the truth`
-          : `${name(last.player)} did the dare`
-    : null;
+  const Kind = prompt ? promptKinds[prompt.kind] : null;
+  const lastLine = last ? resultLine(last, name(last.player)) : null;
   return (
     <div className="screen-prompt" data-mode="truth-or-dare">
       <div className="screen-prompt__main">
@@ -207,11 +154,15 @@ export function TruthOrDareScreen({ room, match }: { room: Room; match: Match })
           </ul>
         ) : null}
       </div>
-      <ScreenScores
+      <MatchScores
         room={room}
-        label={finished ? 'Final scores' : 'Scores'}
-        winners={finished ? match.winners : []}
-        rows={scores(room, match, data.scores)}
+        match={match}
+        rows={rankByTotal(
+          match.players.map((player) => ({
+            id: player.id,
+            total: data.scores[player.id] ?? player.score,
+          })),
+        )}
       />
     </div>
   );

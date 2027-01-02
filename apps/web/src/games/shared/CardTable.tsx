@@ -2,7 +2,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import {
-  Avatar,
   Button,
   CardPile,
   DecisionDock,
@@ -12,7 +11,11 @@ import {
 } from '@games/ui';
 import { gameById } from '@games/api-client/catalog';
 import { sheddingDetails, type ActionOption, type Card } from '@games/api-client';
+import { plural } from '@/shared/words';
 import { playerName, type TableProps } from '../types';
+import { ClearSelection } from './ClearSelection';
+import { MemberAvatar } from './MemberAvatar';
+import { memberOf } from './members';
 import { PlayerStrip } from './PlayerStrip';
 import { sheddingCardInformation } from './card-information';
 import { repeatsNotice, turnState } from './turn-state';
@@ -31,7 +34,7 @@ import {
   unplayableReason,
 } from './uno-view';
 
-const cardCount = (count: number) => `${count} card${count === 1 ? '' : 's'}`;
+const cardCount = (count: number) => plural(count, 'card');
 // More than this many swap targets open a panel instead of crowding the dock.
 const DOCK_TARGETS = 3;
 
@@ -358,7 +361,7 @@ export function CardTable(props: TableProps) {
             const at = extras.out.find((entry) => entry.player === player.id)?.cards;
             return at ? `Out at ${at} cards` : 'Out';
           }
-          return `${cardCount(player.count)}${player.score ? ` · ${player.score} point${player.score === 1 ? '' : 's'}` : ''}`;
+          return `${cardCount(player.count)}${player.score ? ` · ${plural(player.score, 'point')}` : ''}`;
         }}
       />
       <div className="card-table felt-table uno-felt">
@@ -518,15 +521,7 @@ export function CardTable(props: TableProps) {
           {/* The notice above the table names the turn: the dock adds one line at most. */}
           <div className="action-context">
             {dockLine ? <span className="small muted">{dockLine}</span> : null}
-            <button
-              className="text-button action-clear"
-              data-empty={!selectedCard}
-              disabled={!selectedCard}
-              tabIndex={selectedCard ? 0 : -1}
-              onClick={() => setSelected(null)}
-            >
-              Clear selection
-            </button>
+            <ClearSelection selected={Boolean(selectedCard)} onClear={() => setSelected(null)} />
           </div>
           <div className="action-choices uno-choices" data-decision-actions>
             {urgent.map((option) =>
@@ -605,7 +600,7 @@ export function CardTable(props: TableProps) {
           <div className="uno-swap-targets" role="group" aria-label="Swap with">
             {swapMoves.map((option) => {
               const target = option.value.target || '';
-              const member = room.members.find((item) => item.id === target);
+              const member = memberOf(room, target);
               const count = match.players.find((p) => p.id === target)?.count ?? 0;
               return (
                 <Button
@@ -616,13 +611,7 @@ export function CardTable(props: TableProps) {
                   aria-label={`Swap with ${name(target)} · ${cardCount(count)}`}
                   onClick={() => commit(option.value)}
                 >
-                  <Avatar
-                    name={member?.name || 'Player'}
-                    seed={member?.avatar}
-                    size="sm"
-                    frame={member?.frame}
-                    photo={member?.photo}
-                  />
+                  <MemberAvatar member={member} name={member?.name || 'Player'} size="sm" />
                   <span className="uno-swap-name">{playerName(room, target)}</span>
                   <span className="uno-swap-count">{cardCount(count)}</span>
                 </Button>

@@ -2,7 +2,6 @@
 @import './icebreakers.css';
 @layer components {
   .party-table {
-    --party-accent: #b34d50;
     --party-tint: #faece7;
     max-width: 840px;
     margin-inline: auto;
@@ -31,7 +30,6 @@
     display: flex;
     gap: 12px;
     align-items: center;
-    margin-block: 22px;
   }
   .party-spotlight > span {
     display: grid;
@@ -46,7 +44,6 @@
   }
   .party-prompt {
     position: relative;
-    padding: clamp(22px, 4vw, 40px);
     background: var(--party-tint);
     border-radius: var(--radius-card);
   }
@@ -56,7 +53,6 @@
   }
   .party-prompt h2 {
     font-family: var(--font-display);
-    font-size: clamp(1.7rem, 4vw, 2.65rem);
     line-height: 1.18;
     letter-spacing: -0.025em;
     overflow-wrap: anywhere;
@@ -64,8 +60,6 @@
   .party-options {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 16px;
-    margin-top: 24px;
   }
   .party-options p {
     display: flex;
@@ -83,10 +77,6 @@
     border-radius: 50%;
     color: var(--party-accent);
   }
-  .party-decisions,
-  .party-reveal {
-    margin-top: 24px;
-  }
   .party-decisions > p {
     margin-bottom: 12px;
   }
@@ -94,7 +84,6 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 10px;
-    margin-block: 20px;
   }
   .party-choice.button {
     min-height: 58px;
@@ -115,7 +104,6 @@
   .party-choice__label {
     flex: 1 1 auto;
     min-width: 0;
-    overflow-wrap: break-word;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
@@ -161,7 +149,6 @@
     display: grid;
     gap: 4px;
     min-width: 0;
-    overflow-wrap: anywhere;
   }
   .party-reveal__row small {
     color: var(--color-ink-muted);
@@ -373,7 +360,6 @@
     background-position:
       center,
       100% 50%;
-    box-shadow: inset 0 0 0 1px #ffffff80;
   }
 }
 

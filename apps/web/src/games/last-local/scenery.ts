@@ -6,7 +6,7 @@ import { buildEventStages } from './event-stages';
 import { shadeGeometry, shadowWidth, shadowHeight } from './scenery-shadow';
 import { asianScenes } from './scenery-asia';
 import { europeScenes } from './scenery-europe';
-import { buildFloor } from './scenery-floor';
+import { buildFloor, coastal } from './scenery-floor';
 import {
   Kit,
   type Lamp,
@@ -21,24 +21,13 @@ import {
   slate,
   steel,
   teak,
-} from './scenery-kit';
+} from '../arcade-kit/scenery-kit';
 import { nightScenes } from './scenery-night';
 import { streetSet } from './scenery-street';
 import { worldScenes } from './scenery-world';
 import type { Arena } from './types';
 
 const districts = { ...asianScenes, ...europeScenes, ...worldScenes, ...nightScenes };
-const coastal = new Set([
-  'bangkok',
-  'bali',
-  'moon',
-  'venice',
-  'miami',
-  'rio',
-  'santorini',
-  'sydney',
-  'reykjavik',
-]);
 const oldTown = new Set([
   'rome',
   'cairo',

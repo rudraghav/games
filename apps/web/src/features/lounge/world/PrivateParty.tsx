@@ -3,13 +3,14 @@
 import type { PartyProps } from './PartyEntry';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, ImagePlus, Lock, Unlock, Share2, QrCode } from 'lucide-react';
 import { ApiError, type PartyKeepsake, type Room } from '@games/api-client';
 import { gameById } from '@games/api-client/catalog';
 import { Button, Modal } from '@games/ui';
 import { api, supabase } from '@/lib/session';
+import { ButtonLink } from '@/shared/ButtonLink';
+import { errorWords } from '@/shared/error-words';
 import { floorRoomSource, listenForPartyChanges } from './party-updates';
 import { voiceSdkConfigured } from './model/livekit-loader';
 import { tableSignal } from './model/party-visit';
@@ -85,9 +86,9 @@ function State({ message, room, again }: { message: string; room?: Room; again?:
           Try again
         </Button>
       ) : null}
-      <Link className="button button--primary button--md" href={room ? roomPath(room) : '/'}>
+      <ButtonLink variant="primary" href={room ? roomPath(room) : '/'}>
         {room ? 'Go to game' : 'Back to games'}
-      </Link>
+      </ButtonLink>
     </main>
   );
 }
@@ -157,7 +158,7 @@ function Controls({
       setMessage(success);
       setUsername('');
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : 'Could not update the guest list.');
+      setMessage(errorWords(e, 'Could not update the guest list.'));
     } finally {
       setPending(false);
     }
@@ -215,7 +216,7 @@ function Controls({
                   : 'Door unlocked. Your existing invitations work again.',
         );
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : 'Could not change this party. Try again.');
+      setMessage(errorWords(e, 'Could not change this party. Try again.'));
     } finally {
       setPending(false);
     }
@@ -591,9 +592,7 @@ function Controls({
                           try {
                             await letGuestsStart(event.target.checked);
                           } catch (e) {
-                            setMessage(
-                              e instanceof Error ? e.message : 'Could not change that. Try again.',
-                            );
+                            setMessage(errorWords(e, 'Could not change that. Try again.'));
                           } finally {
                             setPending(false);
                           }
@@ -645,7 +644,7 @@ function Controls({
                         await api.leave(room.id);
                         if (!takeHome(false)) window.location.replace('/');
                       } catch (e) {
-                        setMessage(e instanceof Error ? e.message : 'Could not leave this party.');
+                        setMessage(errorWords(e, 'Could not leave this party.'));
                         setPending(false);
                       }
                     }}
@@ -663,8 +662,8 @@ function Controls({
         )}
         {message ? <p role="status">{message}</p> : null}
         {!room.partyHangout && setStay && (
-          <Link
-            className="button button--secondary button--md"
+          <ButtonLink
+            variant="secondary"
             href={roomPath(room)}
             onNavigate={
               stay
@@ -676,11 +675,11 @@ function Controls({
             }
           >
             Open main table
-          </Link>
+          </ButtonLink>
         )}
-        <Link className="button button--ghost button--md" href="/">
+        <ButtonLink variant="ghost" href="/">
           Back to Games
-        </Link>
+        </ButtonLink>
       </div>
     </Modal>
   );
@@ -882,7 +881,7 @@ export function PrivateParty({ id, renderGame }: PartyProps) {
         else rememberRoom(null);
       });
     } else {
-      setFailure(error instanceof Error ? error.message : 'Check your access to this party.');
+      setFailure(errorWords(error, 'Check your access to this party.'));
       void room.refetch();
     }
   }

@@ -7,26 +7,15 @@ until they confirm, and an unconfirmed member cannot act on a prompt.
 
 import re
 
-import pytest
-from fastapi.testclient import TestClient
-from room_helpers import player, require_isolated
-from test_bots_rooms import begin, move
+from room_helpers import begin, move, player
 
 from app.db import sessions
 from app.games.truth_or_dare.prompts import NAUGHTY_DARES, NAUGHTY_FATES, NAUGHTY_TRUTHS
-from app.main import app
 from app.models import Member
 from app.rooms.adult_content import HELD_BACK, REFUSED
 
 ADULT_TEXT = [*NAUGHTY_TRUTHS, *NAUGHTY_DARES]
 FATE_WORDS = re.compile(r"\b(fuck|kill)\b", re.IGNORECASE)
-
-
-@pytest.fixture
-def client():
-    require_isolated()
-    with TestClient(app) as client:
-        yield client
 
 
 def confirmed_at(room_id, user_id):

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { components } from './generated/schema';
+import { count, type GameDetail } from './detail-schema';
 
 export const bluffRanks = [
   'A',
@@ -17,7 +17,6 @@ export const bluffRanks = [
   'K',
 ] as const;
 const rank = z.enum(bluffRanks);
-const count = z.number().int().nonnegative();
 const play = z.object({ player: z.string(), count: z.number().int().min(1).max(4) }).strict();
 
 /**
@@ -53,7 +52,7 @@ const bluffSchema = z
 export type BluffRank = z.infer<typeof rank>;
 export type BluffDetails = ReturnType<typeof bluffDetails>;
 
-export function bluffDetails(detail: components['schemas']['GameView']['detail']) {
+export function bluffDetails(detail: GameDetail) {
   const data = bluffSchema.parse(detail);
   return {
     rank: data.rank,

@@ -89,10 +89,8 @@ def card_options(
             elif (
                 kind == "unfair"
                 and s["banks"][player]
-                or kind == "tax"
-                and len(s["banks"][target]) > 1
-                or kind == "repossession"
-                and sum(cards[c].kind == "property" for g in groups.values() for c in g) > 1
+                or kind in ("tax", "repossession")
+                and len(take_candidates(s, target, kind, cards)) > 1
             ):
                 options.append(legal(card.view().label, "play", card=ident, target=target))
             elif kind == "breaker":
@@ -171,16 +169,7 @@ def effect_options(s: State, player: str, cards: dict[str, DealCard], mercy: boo
     if effect.get("distribution"):
         if player != target:
             return []
-        available = (
-            s["banks"][target]
-            if effect["kind"] == "tax"
-            else [
-                c
-                for group in s["properties"][target].values()
-                for c in group
-                if cards[c].kind == "property"
-            ]
-        )
+        available = take_candidates(s, target, effect["kind"], cards)
         if "keep" not in effect:
             return [legal(f"Keep {cards[c].view().label}", "keep", card=c) for c in available]
         return [

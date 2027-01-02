@@ -6,9 +6,9 @@ from pydantic import ValidationError
 from app.core.contracts import GameView
 from app.games.registry import ENGINES
 from app.lounge.zones import is_listed
-from app.models import Match, Room
+from app.models import Match, Member, Room
 from app.rooms.adult_content import held_back, redact
-from app.rooms.bots import next_bot_view
+from app.rooms.bots import next_bot_view, seated_bots
 from app.rooms.photos import photo_for
 from app.rooms.progress import worn_frame
 from app.rooms.public_actions import PUBLIC_ACTIONS
@@ -37,6 +37,12 @@ SCREEN_VIEWER = "shared-screen"
 # away before starting) still shows as "starting" before the lobby comes back.
 COUNTDOWN_SECONDS = 3.0
 COUNTDOWN_GRACE = 5.0
+# A member seen this recently is "connected". The service starts and moves matches by the same rule.
+CONNECTED_SECONDS = 45
+
+
+def connected(member: Member, now: float) -> bool:
+    return member.is_bot or now - member.seen_at < CONNECTED_SECONDS
 
 
 def countdown_left(room: Room, now: float) -> float | None:
@@ -65,7 +71,7 @@ def _members(members: list, now: float, strangers: bool) -> list[MemberView]:
             photo=None if m.is_bot else photo_for(p, strangers),
             ready=m.ready,
             seated=m.seated,
-            connected=m.is_bot or now - m.seen_at < 45,
+            connected=connected(m, now),
             last_seen=m.seen_at,
             is_bot=m.is_bot,
             bot_level=bot_level(m.bot_level) if m.is_bot else None,
@@ -93,7 +99,7 @@ def _missing(members: list, match: Match | None, room: Room, now: float) -> list
     return [
         p
         for p in match.participants
-        if not any(m.user_id == p and (m.is_bot or now - m.seen_at < 45) for m, _ in members)
+        if not any(m.user_id == p and connected(m, now) for m, _ in members)
     ]
 
 
@@ -122,9 +128,7 @@ def room_view(repo: Repository, room: Room, user_id: str, cipher: Fernet) -> Roo
     adult_required = _held_back(repo, room, user_id)
     if game and adult_required:
         game = redact(game)
-    bots = [
-        m for m, _ in members if m.is_bot and m.seated and match and m.user_id in match.participants
-    ]
+    bots = seated_bots(members, match) if match else []
     pending_bot = bool(
         match
         and participant

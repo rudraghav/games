@@ -3,7 +3,8 @@ import type { Game } from '@games/api-client/catalog';
 /**
  * Games that run wholly in the browser. They belong in discovery, and outside the room, session
  * and server registries. One entry here puts a game on the home page, in search and in Solo;
- * `cover` may point at the game’s existing image.
+ * `cover` may point at another picture. `BrowserGame.tsx` holds the matching code loaders, so this
+ * file stays tiny for the home page.
  */
 export type BrowserGame = Game & {
   href: string;
@@ -36,6 +37,24 @@ const entries = {
     scoreLabel: 'Kills',
     words:
       'lastlocal zombies shooter shooting arcade twin stick top down survival hordes siege guns swarms action 2d 3d world tour',
+  },
+  'cinder-cross': {
+    ...solo,
+    name: 'Cinder Cross',
+    subtitle: 'Defend a burning market town in a first-person zombie shooter',
+    color: 'coral',
+    scoreLabel: 'Kills',
+    words:
+      'cindercross zombies shooter shooting arcade first person fps survival rounds guns action 3d town taproom forge mira',
+  },
+  'tanker-yard': {
+    ...solo,
+    name: 'Tanker Yard',
+    subtitle: 'Board up a highway dhaba and hold it in a first-person zombie shooter',
+    color: 'ochre',
+    scoreLabel: 'Waves',
+    words:
+      'tankeryard zombies shooter shooting arcade first person fps survival waves guns action 3d dhaba highway soaked boards',
   },
   bay06: {
     ...solo,

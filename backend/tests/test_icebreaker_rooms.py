@@ -9,27 +9,17 @@ import itertools
 import json
 
 import pytest
-from fastapi.testclient import TestClient
-from room_helpers import player, require_isolated
+from room_helpers import begin, drive, move, player, unpaced
 from sqlalchemy import select
-from test_bots_rooms import begin, drive, move, unpaced
 
 from app.bots import choose_action
 from app.core.contracts import GameView
 from app.db import sessions
-from app.main import app
 from app.models import Match, Receipt
 
 TWO_TRUTHS_LABELS = {"Worked on their statements", "Is ready", "Voted", "Revealed the lie",
                      "Moved to the next player"}
 PARTY_LABELS = {"Locked a choice", "Started the next prompt"}
-
-
-@pytest.fixture
-def client():
-    require_isolated()
-    with TestClient(app) as client:
-        yield client
 
 
 @pytest.fixture(autouse=True)

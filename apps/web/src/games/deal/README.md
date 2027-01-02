@@ -183,6 +183,8 @@ the viewer's own hand. `DealComposer.tsx` and `DealResolution.tsx` render it.
   shortcut fills the rest of a mixed payment while preserving the bank notes and property already selected.
   Before accepting a short or empty bill, the responder sees what can actually be paid.
   A No Mercy shortfall issues one chip up to the three-chip limit.
+  The dock's Pay button and the payment panel's Pay button both ask `paymentCompletes`
+  (`presentation.ts`) whether the selection can be sent.
 - **Double the Rent and No Mercy debts.** While Double the Rent is armed the dock
   reads "Rent ×2 armed" and explains why End turn is gone. A creditor handed a
   debt card sees "Received: <card>".

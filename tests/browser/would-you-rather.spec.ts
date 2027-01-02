@@ -1,6 +1,7 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import path from 'node:path';
-import { openGameSetup, requestAs, roomAs, type RoomView } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { openGameSetup, requestAs, roomAs } from './helpers';
+import { atWidths, expectReadable, shot } from './question-table';
+import { ownRooms, seatFriend } from './rooms';
 
 /**
  * Would you rather at a real table: three friends decide at once and see who
@@ -9,33 +10,9 @@ import { openGameSetup, requestAs, roomAs, type RoomView } from './helpers';
  * person plays a whole match against bots. Every room created here is closed
  * again, also when a step fails.
  */
-type Owned = { id?: string; players: Page[]; contexts: BrowserContext[] };
-const owned = new WeakMap<Page, Owned>();
+const own = ownRooms();
 
 test.use({ trace: 'off', screenshot: 'off' });
-
-test.afterEach(async ({ page }) => {
-  test.setTimeout(60000);
-  const run = owned.get(page);
-  if (!run) return;
-  try {
-    if (run.id) {
-      const response = await requestAs(page, `rooms/${run.id}`);
-      if (response.status() !== 404) {
-        expect(response.status()).toBe(200);
-        if (((await response.json()) as RoomView).status === 'playing')
-          expect((await requestAs(page, `rooms/${run.id}/abandon`, 'POST')).status()).toBe(200);
-        for (const actor of run.players)
-          expect([200, 404]).toContain(
-            (await requestAs(actor, `rooms/${run.id}/leave`, 'POST')).status(),
-          );
-        expect((await requestAs(page, `rooms/${run.id}`)).status()).toBe(404);
-      }
-    }
-  } finally {
-    for (const context of run.contexts) await context.close();
-  }
-});
 
 const detailKeys = [
   'mode',
@@ -50,79 +27,11 @@ const detailKeys = [
   'submitted',
 ].sort();
 
-/** Screenshots go to ICEBREAKER_SHOTS when it is set (the craft check), else the test's output. */
-const shot = (page: Page, name: string) =>
-  page.screenshot({
-    path: process.env.ICEBREAKER_SHOTS
-      ? path.join(process.env.ICEBREAKER_SHOTS, `${name}.png`)
-      : test.info().outputPath(`${name}.png`),
-    fullPage: true,
-  });
-
-/** No sideways page scroll, nothing outside art under 12px, enabled controls 44px on a phone. */
-async function fits(page: Page, root: string) {
-  await page.evaluate(() => document.fonts.ready);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  const problems = await page.locator(root).evaluate((node) => {
-    const found: string[] = [];
-    for (const element of node.querySelectorAll<HTMLElement>('*')) {
-      if (!element.offsetParent || element.closest('svg, .sr-only')) continue;
-      const own = [...element.childNodes].some(
-        (child) => child.nodeType === 3 && child.textContent!.trim(),
-      );
-      if (own && parseFloat(getComputedStyle(element).fontSize) < 12)
-        found.push(`text ${element.className}`);
-      const weight = Number(getComputedStyle(element).fontWeight);
-      if (own && ![400, 500, 600, 700].includes(weight)) found.push(`weight ${weight}`);
-    }
-    if (innerWidth >= 768) return found;
-    for (const control of node.querySelectorAll<HTMLElement>('button:not(:disabled), select')) {
-      if (!control.offsetParent || control.closest('.horizontal-rail')) continue;
-      const box = control.getBoundingClientRect();
-      if (box.height < 44) found.push(`target ${control.textContent?.trim()} ${box.height}`);
-    }
-    return found;
-  });
-  expect(problems).toEqual([]);
-}
-
-/** The table at each width the craft check reads, with a screenshot of each. */
-async function atWidths(page: Page, root: string, name: string) {
-  const phone = test.info().project.name === 'phone';
-  for (const [width, height] of phone
-    ? ([
-        [320, 720],
-        [390, 844],
-      ] as const)
-    : ([[1440, 1000]] as const)) {
-    await page.setViewportSize({ width, height });
-    await fits(page, root);
-    await shot(page, `wyr-${name}-${width}`);
-  }
-}
-
-async function join(browser: Browser, page: Page, baseURL: string, run: Owned, name: string) {
-  const code = await page.locator('.room-code').innerText();
-  const use = test.info().project.use;
-  const context = await browser.newContext({
-    baseURL,
-    viewport: page.viewportSize()!,
-    userAgent: use.userAgent,
-    deviceScaleFactor: use.deviceScaleFactor,
-    isMobile: use.isMobile,
-    hasTouch: use.hasTouch,
-  });
-  run.contexts.push(context);
-  const friend = await context.newPage();
-  run.players.push(friend);
-  await friend.goto('/');
-  await friend.getByRole('button', { name: 'Join a room', exact: true }).click();
-  await friend.getByRole('textbox', { name: 'Your name', exact: true }).fill(name);
-  await friend.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
-  await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
-  await expect(friend).toHaveURL(page.url());
-  return friend;
-}
+/** What this table's text and controls are checked for. */
+const readable = {
+  controls: 'button:not(:disabled), select',
+  weights: true,
+};
 
 /** The majority side's column in a reveal. */
 const majority0 = (reveal: import('@playwright/test').Locator) =>
@@ -144,11 +53,9 @@ async function decide(page: Page, side: 'A' | 'B', guess: 'A' | 'B') {
 test('three friends decide at once, see who has decided but not what, then see the split', async ({
   page,
   browser,
-  baseURL,
 }) => {
   test.setTimeout(300000);
-  const run: Owned = { players: [page], contexts: [] };
-  owned.set(page, run);
+  const run = own(page);
   await page.goto('/');
   const dialog = await openGameSetup(page, 'would-you-rather');
   await dialog.getByRole('textbox', { name: 'Your name', exact: true }).fill('Host Asha');
@@ -156,8 +63,8 @@ test('three friends decide at once, see who has decided but not what, then see t
   await expect(page).toHaveURL(/\/rooms\/[\da-f-]+$/);
   run.id = new URL(page.url()).pathname.split('/').at(-1)!;
   const roomId = run.id;
-  const ben = await join(browser, page, baseURL!, run, 'Friend Ben');
-  const cy = await join(browser, page, baseURL!, run, 'Friend Cy');
+  const ben = await seatFriend(browser, page, run, 'Friend Ben');
+  const cy = await seatFriend(browser, page, run, 'Friend Cy');
   const players = [page, ben, cy];
   for (const actor of players)
     expect((await requestAs(actor, `rooms/${roomId}/ready`, 'PUT', { ready: true })).status()).toBe(
@@ -187,7 +94,7 @@ test('three friends decide at once, see who has decided but not what, then see t
     }),
   );
   expect(sides[0].width).toBe(sides[1].width);
-  await atWidths(page, '.stable-game-table', 'choosing');
+  await atWidths(page, '.stable-game-table', 'wyr-choosing', readable);
 
   // The host locks A and guesses most pick B.
   await decide(page, 'A', 'B');
@@ -262,7 +169,7 @@ test('three friends decide at once, see who has decided but not what, then see t
   }
   await expect(page.locator('.wyr-right')).toHaveText('Guessed right: Friend Cy (+1)');
   await expect(cy.locator('.wyr-right')).toHaveText('Guessed right: You (+1)');
-  await atWidths(page, '.stable-game-table', 'reveal');
+  await atWidths(page, '.stable-game-table', 'wyr-reveal', readable);
   await tv.reload();
   await expect(tv.locator('.screen-options li[data-right="true"]')).toContainText('Most picked');
   await expect(tv.locator('.screen-answer')).toContainText('Most picked A');
@@ -280,8 +187,7 @@ test('three friends decide at once, see who has decided but not what, then see t
 
 test('one person plays Would you rather against bots to the final result', async ({ page }) => {
   test.setTimeout(480000);
-  const run: Owned = { players: [page], contexts: [] };
-  owned.set(page, run);
+  const run = own(page);
   await page.goto('/');
   const dialog = await openGameSetup(page, 'would-you-rather');
   await dialog.getByRole('textbox', { name: 'Your name', exact: true }).fill('Solo Ira');
@@ -349,6 +255,6 @@ test('one person plays Would you rather against bots to the final result', async
     await expect(page.locator(`[data-player="${player.id}"]`)).toContainText(
       `${player.score} point`,
     );
-  await fits(page, '.stable-game-table');
+  await expectReadable(page, '.stable-game-table', readable);
   await shot(page, `wyr-final-${test.info().project.name}`);
 });

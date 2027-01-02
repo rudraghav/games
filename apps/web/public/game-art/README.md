@@ -1,6 +1,6 @@
 # Games-owned illustrated pieces
 
-The original Last Local cover shows a survivor in front of Charminar. The 640 × 360 WebP loads on the home page. Full paintings and game textures load only on the game route.
+The original Last Local cover shows a survivor in front of Charminar. The 640 × 360 WebP loads on the home page. Full paintings and game textures load only on the game route. The Cinder Cross and Tanker Yard covers are 640 × 360 pictures taken in the games themselves.
 
 Created with the built-in ImageGen tool on 1 November 2026. Existing art masters
 are preserved. Matching WebP files are delivery derivatives, not alternate art.

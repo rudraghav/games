@@ -22,7 +22,7 @@ import {
   table,
   tau,
   teak,
-} from './scenery-kit';
+} from '../arcade-kit/scenery-kit';
 import type { District } from './scenery-asia';
 
 function lattice(k: Kit) {

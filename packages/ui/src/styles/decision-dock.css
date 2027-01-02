@@ -2,7 +2,6 @@
   .table-decision-panel {
     position: fixed;
     z-index: 45;
-    right: 24px;
     top: 120px;
     width: min(460px, calc(100vw - 24px));
     max-height: calc(100dvh - 150px);

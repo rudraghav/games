@@ -1,10 +1,9 @@
 import { z } from 'zod';
 import type { components } from './generated/schema';
-import createClient from 'openapi-fetch';
-import type { paths } from './generated/schema';
-import { unwrap } from './index';
 import { photoId } from './photos';
 import { cosmeticId } from './progress';
+import { createSessionClient } from './session-client';
+import { unwrap } from './unwrap';
 
 type Wire = components['schemas'];
 
@@ -135,14 +134,7 @@ export interface ReportInput {
  * (`@games/api-client/lounge-access`), so pages without a lounge link load none of it.
  */
 export function createLoungeAccessApi(accessToken?: () => Promise<string | null>) {
-  const client = createClient<paths>({ baseUrl: '/api/backend', credentials: 'same-origin' });
-  client.use({
-    async onRequest({ request }) {
-      const token = await accessToken?.();
-      if (token) request.headers.set('Authorization', `Bearer ${token}`);
-      return request;
-    },
-  });
+  const client = createSessionClient(accessToken);
   const room = (id: string) => ({ params: { path: { room_id: id } } });
   return {
     /** Whether the live lounge is open to this player (the server's flag and zone bans). */
@@ -155,7 +147,6 @@ export function createLoungeAccessApi(accessToken?: () => Promise<string | null>
         unwrap(await client.POST('/v1/rooms/{room_id}/listing', { ...room(id), body: { listed } })),
       );
     },
-    /** The host's list of people banned from this room. */
     /** The host's "Allow watching": may people in the lounge watch this table? */
     async setWatching(id: string, allowed: boolean) {
       return mapListing(
@@ -164,6 +155,7 @@ export function createLoungeAccessApi(accessToken?: () => Promise<string | null>
         ),
       );
     },
+    /** The host's list of people banned from this room. */
     async roomBans(id: string) {
       return mapRoomBans(unwrap(await client.GET('/v1/rooms/{room_id}/bans', room(id))));
     },

@@ -1,5 +1,6 @@
 import type { RouletteSpin, SlotSpin } from '@games/api-client';
-import { rouletteBetName, signedChips, slotNames } from './chance-format';
+import { signed } from '@/shared/words';
+import { rouletteBetName, slotNames } from './chance-format';
 
 type Spin = RouletteSpin | SlotSpin;
 
@@ -43,7 +44,7 @@ export function ChanceHistory({
                 Spin {spin.spin} · {spinFace(spin)}
               </strong>
               <span data-gain={spin.net > 0} data-loss={spin.net < 0 || undefined}>
-                {signedChips(spin.net)} net
+                {signed(spin.net)} net
               </span>
             </div>
             <p>

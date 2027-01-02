@@ -6,18 +6,7 @@ import { advanceShots, shoot } from '@/games/last-local/sim-ballistics';
 import { harvest, horde, spawn, startWave } from '@/games/last-local/sim-horde';
 import { inside } from '@/games/last-local/sim-geometry';
 import { guns } from '@/games/last-local/weapons';
-
-const dt = 1 / 60;
-const idle = {
-  mx: 0,
-  my: 0,
-  ax: 1,
-  ay: 0,
-  fire: false,
-  swap: false,
-  reload: false,
-  interact: false,
-};
+import { dt, facingRight as idle } from './support/last-local';
 
 function single() {
   const s = createArena(grass, guns[0], 224, true, true);

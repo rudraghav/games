@@ -1,14 +1,11 @@
 // Run from the workspace root. No CDN or runtime project checkout needed by the HTML.
-import { createRequire } from 'node:module';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-const require = createRequire(import.meta.url);
-const { buildSync } = require(
-  require.resolve('esbuild', { paths: [require.resolve('vitest'), process.cwd()] }),
-);
+import { findEsbuild, inlineScript, licenceNotice } from '../lib/game-bundle.mjs';
+
 const {
   outputFiles: [output],
-} = buildSync({
+} = findEsbuild().buildSync({
   stdin: {
     contents:
       "import {mount} from './apps/web/src/games/last-local/mount';mount(document.getElementById('stage'));",
@@ -23,13 +20,12 @@ const {
   legalComments: 'inline',
 });
 const read = (path) => readFileSync(path, 'utf8');
-const css = read('packages/ui/src/styles/last-local.css');
-const modules = existsSync('apps/web/node_modules/three/LICENSE')
-  ? 'apps/web/node_modules/'
-  : 'node_modules/';
-const licenses = ['three', 'lucide-react'].map((pkg) => read(modules + pkg + '/LICENSE')).join('\n');
+const css = ['arcade-base', 'last-local']
+  .map((name) => read(`packages/ui/src/styles/${name}.css`))
+  .join('\n');
 const edition = process.argv[3] ?? 'modern';
-if (!['modern', 'arcade', 'siege'].includes(edition)) throw new Error('Choose modern, arcade or siege');
+if (!['modern', 'arcade', 'siege'].includes(edition))
+  throw new Error('Choose modern, arcade or siege');
 // Optional diagnostics stay out of production, ordinary exports and LAN builds.
 const diagnostic =
   process.argv[4] === '--check-clock'
@@ -37,7 +33,7 @@ const diagnostic =
     : '';
 // Guard the whole diagnostic page, including the game boot. Ordinary exports
 // remain independent of the test runner.
-const game = output.text.replace(/<\/script/gi, '<\\/script');
+const game = inlineScript(output.text);
 const boot = diagnostic
   ? `if (window.__graphicsGuardInstalled) {
 ${game}
@@ -54,7 +50,7 @@ const html = `<!doctype html>
 <link rel="icon" href="data:,">
 <style>html,body{margin:0;background:#090b10;color:white} ${css}</style>
 </head><body><main id="stage" data-edition="${edition}">Loading Last Local…</main>
-<script>/* ${licenses.replaceAll('*/', '* /')} */
+<script>${licenceNotice()}
 ${boot}</script>
 </body></html>`;
 const path = resolve(

@@ -9,24 +9,14 @@ cannot read it, and the 18+ hold applies to the member who asked.
 import json
 
 import pytest
-from fastapi.testclient import TestClient
-from room_helpers import player, require_isolated, seated_room
+from room_helpers import begin, drive, move, player, seated_room, unpaced
 from test_adult_confirmation_rooms import adult_room, no_adult_text
-from test_bots_rooms import begin, drive, move, unpaced
 
 from app.games.registry import ENGINES
-from app.main import app
 
 MULTIPLAYER = sorted(g for g, e in ENGINES.items() if e.manifest.play_mode != "solo")
 SOLO = sorted(g for g, e in ENGINES.items() if e.manifest.play_mode == "solo")
 PRIVATE_ROOM_FIELDS = {"invite_token", "messages", "pending_invites", "bot_pending", "bot_due_at"}
-
-
-@pytest.fixture
-def client():
-    require_isolated()
-    with TestClient(app) as value:
-        yield value
 
 
 def screen(client, room, header):

@@ -1,6 +1,7 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { openGameSetup, openRoomOptions, requestAs, roomAs, type RoomView } from './helpers';
+import { joinRoom, ownRooms } from './rooms';
 
 /*
  * Truth or Dare through the real UI: two friends in one room, the 18+ gate, and one
@@ -38,30 +39,7 @@ type Detail = {
 };
 const detail = (room: RoomView) => room.game!.detail as unknown as Detail;
 
-// Every room a test opens is closed afterwards, even when the test fails part-way.
-const owned = new Map<string, { id?: string; players: Page[]; contexts: BrowserContext[] }>();
-test.afterEach(async ({ page }, info) => {
-  test.setTimeout(60000);
-  const record = owned.get(info.testId);
-  owned.delete(info.testId);
-  if (!record) return;
-  try {
-    if (record.id) {
-      const response = await requestAs(page, `rooms/${record.id}`);
-      if (response.status() === 200) {
-        if (((await response.json()) as RoomView).status === 'playing')
-          expect((await requestAs(page, `rooms/${record.id}/abandon`, 'POST')).status()).toBe(200);
-        for (const player of [...record.players].reverse())
-          expect([200, 404]).toContain(
-            (await requestAs(player, `rooms/${record.id}/leave`, 'POST')).status(),
-          );
-      }
-      expect((await requestAs(page, `rooms/${record.id}`)).status()).toBe(404);
-    }
-  } finally {
-    for (const context of record.contexts) await context.close();
-  }
-});
+const own = ownRooms();
 
 async function checked(actor: Page, path: string, method = 'POST', body?: unknown) {
   const response = await requestAs(actor, path, method, body);
@@ -94,15 +72,6 @@ async function createRoom(page: Page, name: string, adults = false) {
   };
 }
 
-async function joinRoom(friend: Page, code: string, name: string) {
-  await friend.goto('/');
-  await friend.getByRole('button', { name: 'Join a room', exact: true }).click();
-  await friend.getByRole('textbox', { name: 'Your name', exact: true }).fill(name);
-  await friend.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
-  await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
-  await expect(friend).toHaveURL(/\/rooms\/[\da-f-]+$/);
-}
-
 /** Neither the adult deck nor an adult-only fate is anywhere in a friendly room. */
 async function expectFriendly(actor: Page, roomId: string) {
   // The lists were really read: an empty list would make this check vacuous.
@@ -130,19 +99,14 @@ test('two friends answer, swap, pass and save three from a burning building', as
   baseURL,
 }, info) => {
   test.setTimeout(180000);
-  const record = {
-    players: [page] as Page[],
-    contexts: [] as BrowserContext[],
-    id: undefined as string | undefined,
-  };
-  owned.set(info.testId, record);
+  const record = own(page);
   const room = await createRoom(page, 'Dare Host');
   record.id = room.id;
   const context = await browser.newContext({ baseURL, viewport: page.viewportSize()! });
   record.contexts.push(context);
   const friend = await context.newPage();
   record.players.push(friend);
-  await joinRoom(friend, room.code, 'Dare Friend');
+  await joinRoom(friend, room.code, 'Dare Friend', /\/rooms\/[\da-f-]+$/);
   const players = [page, friend];
   const ids: string[] = await Promise.all(
     players.map(async (actor) => (await checked(actor, 'me', 'GET')).profile.id),
@@ -248,12 +212,7 @@ test('the 18+ edition asks the host to confirm and gates a joining friend once o
   baseURL,
 }, info) => {
   test.setTimeout(120000);
-  const record = {
-    players: [page] as Page[],
-    contexts: [] as BrowserContext[],
-    id: undefined as string | undefined,
-  };
-  owned.set(info.testId, record);
+  const record = own(page);
   const room = await createRoom(page, 'Gate Host', true);
   record.id = room.id;
   // The host confirmed in the dialog and goes straight to the lobby.
@@ -263,7 +222,7 @@ test('the 18+ edition asks the host to confirm and gates a joining friend once o
   record.contexts.push(context);
   const friend = await context.newPage();
   record.players.push(friend);
-  await joinRoom(friend, room.code, 'Gate Friend');
+  await joinRoom(friend, room.code, 'Gate Friend', /\/rooms\/[\da-f-]+$/);
   const gate = friend.getByRole('heading', { name: 'This room uses the 18+ edition. Continue?' });
   await expect(gate).toBeVisible();
   await expect(friend.locator('.lobby, .table-layout, .room-panel')).toHaveCount(0);
@@ -294,14 +253,9 @@ test('the 18+ edition asks the host to confirm and gates a joining friend once o
   await fresh.close();
 });
 
-test('one player plays Truth or Dare against a bot to the end', async ({ page }, info) => {
+test('one player plays Truth or Dare against a bot to the end', async ({ page }) => {
   test.setTimeout(240000);
-  const record = {
-    players: [page] as Page[],
-    contexts: [] as BrowserContext[],
-    id: undefined as string | undefined,
-  };
-  owned.set(info.testId, record);
+  const record = own(page);
   await page.goto('/');
   const dialog = await openGameSetup(page, 'Truth or Dare');
   await dialog.getByRole('textbox', { name: 'Your name', exact: true }).fill('Solo Dare');

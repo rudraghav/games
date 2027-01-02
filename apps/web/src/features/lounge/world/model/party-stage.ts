@@ -1,30 +1,17 @@
 import type { PartyCircleGroup, PartyTable } from '@games/api-client';
 import { gameById } from '@games/api-client/catalog';
-import type { Direction, LoungeWorld } from '../lounge-world';
+import type { LoungeWorld } from '../lounge-world';
 import type { ScenePick } from '../SalonScene';
 import type { OverlayPerson } from '../overlay';
 import { defaultZoom, FAR_BELOW, farFloor, fitToInsets, tiltFor, yawFor, type Insets } from './camera';
 import { centre, landmarkRadius, nearLandmark } from './destinations';
 import { inFrontOf, nearestSpot, type Point } from './layout';
 import { firePoint } from './fireside';
-import { pose } from './motion';
 import { gatherings } from './party-groups';
 import { isTopDown } from './top-down';
 import { WORDS, answerHalves, wordSpots, type LiveRound, type Side } from './party-question';
+import { scenePeople } from './scene-people';
 import { buildSceneSpec, type TableSign } from './scene-spec';
-
-const directions = new Map<string, Direction>([
-  ['arrowup', 'up'],
-  ['w', 'up'],
-  ['arrowdown', 'down'],
-  ['s', 'down'],
-  ['arrowleft', 'left'],
-  ['a', 'left'],
-  ['arrowright', 'right'],
-  ['d', 'right'],
-]);
-
-export const partyDirection = (key: string) => directions.get(key.toLowerCase());
 
 /** Frame the gathering point and the visitor together on arrival. After a walk,
  * resetting the view follows the visitor instead of returning them to spawn. */
@@ -207,20 +194,7 @@ export function partyScene(
       gatherings: gatherings(talk.circles, at, world.selfId, speaking, world.yaw),
       halves: talk.round && answerHalves(talk.round, world.zone, world.yaw, talk.side, at),
     },
-    people: here.map((p) => ({
-      id: p.id,
-      name: p.name,
-      avatar: p.avatar,
-      frame: p.frame,
-      photo: p.photo,
-      x: p.x,
-      z: p.z,
-      seated: p.seated,
-      held: p.held,
-      self: p.kind === 'self',
-      speaking: speaking?.has(p.id) || world.bubbles.has(p.id),
-      ...(p.kind === 'self' ? pose(world.motion, reduced) : { lean: 0, bob: 0 }),
-    })),
+    people: scenePeople(world, here, reduced, speaking),
     rooms: [],
     signs,
     claims: world.claims(),

@@ -4,12 +4,13 @@ import { Hand, Button, DecisionDock, TableDecisionPanel } from '@games/ui';
 import { dealDetails, type ActionOption } from '@games/api-client';
 import { ArrowRight, CircleHelp, Eye, Info, SlidersHorizontal, X } from 'lucide-react';
 import { type TableProps } from '../types';
+import { plural } from '@/shared/words';
 import { useTableDraft } from '../shared/table-draft';
 import { DealPlayer } from './DealPlayer';
 import { DealComposer } from './DealComposer';
 import { DealResolution } from './DealResolution';
 import { EFFECT_TITLES, commitLabel, optionKey, type DealContext } from './decisions';
-import { paymentSelection } from './presentation';
+import { paymentCompletes, paymentSelection, tableCards } from './presentation';
 import { DealCardInformation } from './DealCardInformation';
 import { dealInfoEntries } from './information';
 import { tableStatus } from './table-status';
@@ -38,18 +39,10 @@ export function DealTable(props: TableProps) {
   const paid = pay ? payment.filter((id) => pay.eligibleCards.includes(id)) : [];
   const quote = paymentSelection(details.paymentBundles, paid);
   const paidValue = quote.amount;
-  const paymentValid =
-    pay &&
-    quote.valid &&
-    details.paymentBundles.length > 0 &&
-    (paidValue >= details.paymentAmount || pay.eligibleCards.every((id) => quote.ids.includes(id)));
-  const card = [
-    ...match.hand,
-    ...match.players.flatMap((player) => [
-      ...player.bank,
-      ...Object.values(player.properties).flat(),
-    ]),
-  ].find((item) => item.id === selected);
+  const paymentValid = pay && paymentCompletes(details, pay, quote);
+  const card = [...match.hand, ...match.players.flatMap(tableCards)].find(
+    (item) => item.id === selected,
+  );
   const options = match.actions.filter((option) => option.value.card === card?.id && Boolean(card));
   const playable = options.filter((option) => option.value.type !== 'bank');
   // Only a globally unambiguous move can be offered without another choice.
@@ -194,7 +187,7 @@ export function DealTable(props: TableProps) {
             <div
               className="deal-draw"
               role="img"
-              aria-label={`Draw pile, ${match.drawCount} card${match.drawCount === 1 ? '' : 's'}`}
+              aria-label={`Draw pile, ${plural(match.drawCount, 'card')}`}
             >
               <span className="deal-pile-back" aria-hidden="true">
                 <span>g.</span>
@@ -441,17 +434,6 @@ export function DealTable(props: TableProps) {
               onInspect={setInspected}
               paid={paid}
               onPaid={setPayment}
-              stageChoice={
-                choiceKey ??
-                (candidate && ['choose', 'keep', 'give'].includes(candidate.value.type)
-                  ? optionKey(candidate)
-                  : null)
-              }
-              onStageChoice={(key) => {
-                const option = match.actions.find((item) => optionKey(item) === key);
-                setSelected(option?.value.card || null);
-                setChoiceKey(key);
-              }}
             />
           ) : null}
           {card && !pay && !counter.length && !staged ? (

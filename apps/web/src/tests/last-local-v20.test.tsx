@@ -1,11 +1,12 @@
 import { Matrix4, Vector3 } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
-import { Rig } from '@/games/last-local/actors-rig';
+import { Rig } from '@/games/arcade-kit/actors-rig';
 import { atmosphere } from '@/games/last-local/atmosphere';
 import { combatFeedback, impactBearing, runningLow } from '@/games/last-local/combat-feedback';
 import { controls } from '@/games/last-local/input';
 import { grass } from '@/games/last-local/maps';
-import { frameBudget, motionView } from '@/games/last-local/presentation';
+import { frameBudget } from '@/games/arcade-kit/frame-budget';
+import { motionView } from '@/games/last-local/presentation';
 import { spawn } from '@/games/last-local/sim-horde';
 import { createArena } from '@/games/last-local/simulation';
 import { autoTarget } from '@/games/last-local/touch-controls';

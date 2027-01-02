@@ -6,18 +6,7 @@ import { createState, prompt, step } from '@/games/last-local/simulation';
 import { charge, ready, unleash } from '@/games/last-local/special';
 import { decision } from '@/games/last-local/survival';
 import { guns } from '@/games/last-local/weapons';
-
-const idle = {
-  mx: 0,
-  my: 0,
-  ax: 1,
-  ay: 0,
-  fire: false,
-  swap: false,
-  reload: false,
-  interact: false,
-};
-const dt = 1 / 60;
+import { dt, facingRight as idle } from './support/last-local';
 
 it('keeps Open Field overhead, exclusive to Arcade and free of obstacles or stations', () => {
   expect(arcadeMaps[1]).toBe(grass);

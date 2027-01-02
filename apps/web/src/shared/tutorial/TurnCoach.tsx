@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, BookOpen, GraduationCap, RotateCcw, X } from 'lucide-react';
 import type { Action, Room } from '@games/api-client';
-import { Button, dealCardInstructions } from '@games/ui';
+import { Button, buttonClass, dealCardInstructions } from '@games/ui';
 import {
   advancePractice,
   beginPractice,
@@ -12,6 +12,7 @@ import {
   practiceDirection,
   practiceMoves,
 } from './coach-state';
+import { memberOf } from '@/games/shared/members';
 import { tutorialLessons } from './lessons';
 import { focusMove } from './focus-move';
 import { fourDrop } from './four-drop';
@@ -41,14 +42,8 @@ const spread = [
     'Pick your first card',
     'Tap any face-down card to reveal where you are now. One tap turns it over.',
   ],
-  [
-    'Pick your second card',
-    'Browse the deck, then tap any card to reveal what is shifting.',
-  ],
-  [
-    'Pick your third card',
-    'Tap your final card to reveal a possible next move.',
-  ],
+  ['Pick your second card', 'Browse the deck, then tap any card to reveal what is shifting.'],
+  ['Pick your third card', 'Tap your final card to reveal a possible next move.'],
 ] as const;
 
 export function TurnCoach({
@@ -114,7 +109,7 @@ export function TurnCoach({
   const casino = casinoDirection(match, suggested, selfId);
   const option = casino?.option ?? suggested;
   const direction = option && practiceDirection(option, match);
-  const current = room.members.find((member) => member.id === match.currentPlayer);
+  const current = memberOf(room, match.currentPlayer);
   const events = room.activity.filter((event) => event.version > progress.start);
   const mine = events.findLast((event) => event.actorId === selfId);
   const bot = events.findLast(
@@ -288,7 +283,7 @@ export function TurnCoach({
               </Button>
             ) : (
               <a
-                className="button button--secondary button--sm"
+                className={buttonClass({ variant: 'secondary', size: 'sm' })}
                 href="#tutorial-game-table"
                 onClick={(event) => {
                   const table = document.getElementById('tutorial-game-table');

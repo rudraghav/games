@@ -6,12 +6,12 @@ import { ChanceTable } from '@/games/chance/ChanceTable';
 import { ChanceHistory } from '@/games/chance/ChanceHistory';
 import {
   betCovers,
-  chipTier,
   EUROPEAN_WHEEL,
   pocketColor,
   wheelTurn,
   winningReels,
 } from '@/games/chance/chance-format';
+import { chipFace } from '@/games/shared/chips';
 import { midgameScenarios } from '@/stories/generated/midgame-scenarios';
 
 const fixture = midgameScenarios.find((item) => item.id === 'blackjack-7-31-2')!;
@@ -125,7 +125,7 @@ it('marks covered pockets, bet spots and outcomes with words and shapes, never c
   expect(pockets.filter((pocket) => betCovers('0', pocket))).toEqual([0]);
   expect(pockets.filter((pocket) => betCovers('', pocket))).toEqual([]);
   expect([0, 32, 26].map(pocketColor)).toEqual(['green', 'red', 'black']);
-  expect([1, 4, 5, 10, 24, 25, 99, 100].map(chipTier)).toEqual([1, 1, 5, 10, 10, 25, 25, 100]);
+  expect([1, 4, 5, 10, 24, 25, 99, 100].map(chipFace)).toEqual([1, 1, 5, 10, 10, 25, 25, 100]);
   // A settled wheel always rests with the saved pocket under the top marker.
   expect(wheelTurn()).toBe(0);
   expect(wheelTurn({ spin: 2, pocket: 0 })).toBe(1440);

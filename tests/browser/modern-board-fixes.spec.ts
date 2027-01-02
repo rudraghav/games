@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { midgameScenarios } from '../../apps/web/src/stories/generated/midgame-scenarios';
+import { openMidgame, showScenario } from './midgame';
 
 test.skip(Boolean(process.env.GAMES_TEST_URL), 'Local legal-projection review only.');
 test.use({ trace: 'off', screenshot: 'only-on-failure' });
@@ -8,16 +9,13 @@ async function scenario(page: Page, game: string, phase?: string) {
   const item = midgameScenarios.find(
     (entry) => entry.game === game && (!phase || entry.room.game!.phase === phase),
   )!;
-  await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption(game);
-  await page
-    .getByRole('combobox', { name: 'Mid-game scenario', exact: true })
-    .selectOption(item.id);
+  await showScenario(page, item);
   return item;
 }
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/design/midgame');
+  await openMidgame(page);
 });
 
 test('boop previews its only graduation before the single named action commits', async ({

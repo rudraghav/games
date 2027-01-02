@@ -19,8 +19,7 @@ from app.friends.schemas import (
     FriendView,
 )
 from app.models import Friendship, Profile, PushDevice
-from app.rooms.photos import photo_for
-from app.rooms.progress import worn_frame
+from app.rooms.people import shown
 from app.rooms.service import spend_rate
 
 MAX_WAITING = 50
@@ -28,10 +27,7 @@ NOT_NOW = "You can’t add this person right now."
 
 
 def friend_view(profile: Profile) -> FriendView:
-    return FriendView(
-        id=profile.id, name=profile.name, avatar=profile.avatar,
-        frame=worn_frame(profile.cosmetics), photo=photo_for(profile, strangers=False),
-    )
+    return FriendView(**shown(profile, strangers=False))
 
 
 class FriendService:

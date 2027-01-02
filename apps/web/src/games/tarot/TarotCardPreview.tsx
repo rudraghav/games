@@ -15,6 +15,7 @@ import {
 import { createPortal } from 'react-dom';
 import type { TarotCardGuide } from '@games/api-client/card-guide';
 import { TarotCard } from '@games/ui';
+import { cardFamily } from './card-family';
 import { orientationLabel, type Orientation } from './orientation';
 
 /** A drawn card, as much of it as the preview needs. */
@@ -41,12 +42,6 @@ export interface PreviewContent {
   description: string;
 }
 
-const suitNames: Record<string, string> = {
-  wands: 'Suit of Wands',
-  cups: 'Suit of Cups',
-  swords: 'Suit of Swords',
-  pentacles: 'Suit of Pentacles',
-};
 /** The preview keeps to a handful of keywords; the card's page lists them all. */
 const KEYWORD_LIMIT = 5;
 
@@ -58,10 +53,7 @@ export function tarotPreviewContent(
   const keywords = side.keywords.slice(0, KEYWORD_LIMIT);
   return {
     name: guide.name,
-    family:
-      guide.arcana === 'major'
-        ? `Major Arcana · ${guide.number_label}`
-        : `${suitNames[guide.suit ?? ''] ?? 'Minor Arcana'} · ${guide.number_label}`,
+    family: cardFamily(guide),
     orientation,
     keywords,
     short: side.short,

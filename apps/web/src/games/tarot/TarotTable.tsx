@@ -1,6 +1,6 @@
 'use client';
 import { usePrivateViewScope } from '@/shared/use-private-view-scope';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useReducedMotion } from 'motion/react';
@@ -15,6 +15,7 @@ import {
 } from '@games/api-client';
 import { api } from '@/lib/session';
 import { keys } from '@/shared/query-keys';
+import { useOnline } from '@/shared/use-browser-value';
 import type { TableProps } from '../types';
 import { useTableDraft } from '../shared/table-draft';
 import { readingPath } from '@/shared/game-paths';
@@ -34,15 +35,6 @@ import { nameWithOrientation, orientationOf } from './orientation';
 const positions = spreadPositions.map((position) => position.name);
 /** Matches the server's ReadingInput.question limit. */
 const QUESTION_LIMIT = 400;
-
-function subscribeToNetwork(notify: () => void) {
-  window.addEventListener('online', notify);
-  window.addEventListener('offline', notify);
-  return () => {
-    window.removeEventListener('online', notify);
-    window.removeEventListener('offline', notify);
-  };
-}
 
 function readingErrorMessage(error: unknown) {
   const status = error instanceof ApiError ? error.status : undefined;
@@ -69,11 +61,7 @@ export function TarotTable({ match, room, selfId, onAction, pending, imageLoader
   const [chart, setChart] = useState<ChartData | null>(null);
   const [exploreDeck, setExploreDeck] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
-  const offline = useSyncExternalStore(
-    subscribeToNetwork,
-    () => !navigator.onLine,
-    () => false,
-  );
+  const offline = !useOnline();
   const [drawnNote, setDrawnNote] = useState('');
   const [fresh, setFresh] = useState<number | null>(null);
   const [recovering, setRecovering] = useState(false);
@@ -156,7 +144,9 @@ export function TarotTable({ match, room, selfId, onAction, pending, imageLoader
     showRequestedProgress.current = false;
     progressArea.current?.scrollIntoView({
       block: 'nearest',
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'instant'
+        : 'smooth',
     });
   }, []);
   const checking = !reading && (recovering || saved.isPending || saved.isFetching);

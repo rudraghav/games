@@ -1,19 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
 import { midgameScenarios } from '../../apps/web/src/stories/generated/midgame-scenarios';
 import { gemsDetails } from '../../packages/api-client/src/game-details';
+import { openMidgame, showScenario } from './midgame';
 
 test.skip(Boolean(process.env.GAMES_TEST_URL), 'Authorized fixture review is local-only.');
 test.use({ trace: 'off', screenshot: 'only-on-failure' });
 async function scenario(page: Page, id: string) {
   const item = midgameScenarios.find((entry) => entry.id === id)!;
-  await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption(item.game);
-  await page.getByRole('combobox', { name: 'Mid-game scenario', exact: true }).selectOption(id);
-  await expect(page.locator('.midgame-review-table')).toHaveAttribute('data-midgame', id);
+  await showScenario(page, item);
 }
 test.beforeEach(async ({ page }) => {
   if (test.info().project.name === 'phone') await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/design/midgame');
+  await openMidgame(page);
 });
 
 test('blackjack totals use only visible cards and split hands stay individually readable', async ({

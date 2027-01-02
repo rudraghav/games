@@ -1,4 +1,5 @@
 import { BoxGeometry, BufferAttribute, CylinderGeometry, TorusGeometry } from 'three';
+import { halo, type Brush } from './brush';
 import { Enamel } from './landmarks';
 import { salon, type TableSpot } from './model/layout';
 import { seeded } from './model/random';
@@ -190,16 +191,6 @@ function trophyCase(m: Masonry) {
   m.box('#c68047', 0, loftRise + 3.93, -11.86, 9.71, 0.24, 0.45);
 }
 
-type Brush = CanvasRenderingContext2D;
-
-function glow(c: Brush, x: number, z: number, rad: number, ink: string) {
-  const g = c.createRadialGradient(x, z, 0, x, z, rad);
-  g.addColorStop(0, ink);
-  g.addColorStop(1, ink.slice(0, 7) + '00');
-  c.fillStyle = g;
-  c.fillRect(x - rad, z - rad, rad * 2, rad * 2);
-}
-
 // A second ring of tiny stone lozenges picks out the direction of the walk
 // when the camera turns on portrait. Coordinates stay in world metres.
 function rosette(c: Brush, x: number, z: number, r: number) {
@@ -248,7 +239,7 @@ function courtyard(c: Brush) {
   c.fillStyle = '#b27c55';
   c.fillRect(-18, -12, 36, 24);
   for (let i = 0; i < 34; i++)
-    glow(c, -18 + r() * 36, -12 + r() * 24, 1.8 + r() * 3.6, i % 2 ? '#e3b27c4d' : '#75434652');
+    halo(c, -18 + r() * 36, -12 + r() * 24, 1.8 + r() * 3.6, i % 2 ? '#e3b27c4d' : '#75434652');
   const swell = (x: number, z: number) =>
     0.42 * Math.sin(x * 0.3 + z * 0.62) +
     0.13 * Math.sin(x * 1.3 - z) +
@@ -311,7 +302,7 @@ function courtyard(c: Brush) {
       for (let k = 0; k < parts; k++, step++) {
         const [x, z] = at(k / parts),
           [nx, nz] = at((k + 1) / parts);
-        glow(c, x, z, 1.15, '#ffd9a138');
+        halo(c, x, z, 1.15, '#ffd9a138');
         c.save();
         c.translate(x, z);
         c.rotate(Math.atan2(nz - z, nx - x));
@@ -370,9 +361,9 @@ function courtyard(c: Brush) {
     c.fillRect(-0.15, -0.15, 0.3, 0.3);
     c.restore();
   }
-  for (const { x, z } of routeLamps) glow(c, x, z, 1.15, '#ffb85c9c');
+  for (const { x, z } of routeLamps) halo(c, x, z, 1.15, '#ffb85c9c');
   // Drifted shade behind each tent, and the camp's own mat.
-  for (const { x, z } of campTents) glow(c, x + 0.25, z + 0.15, 1.75, '#1a0e1fdd');
+  for (const { x, z } of campTents) halo(c, x + 0.25, z + 0.15, 1.75, '#1a0e1fdd');
   c.fillStyle = '#391f34f2';
   c.beginPath();
   c.arc(0, 0.5, 2.77, 0, tau);
@@ -648,13 +639,13 @@ export function paintArchitecture(c: Brush, id: Venue, tables: TableSpot[]) {
       }
     for (const s of [-1, 1]) {
       for (let j = 0; j < 5; j++)
-        glow(c, s * (6.1 + 2.6 * j), -11.96, 2.8, j % 2 ? '#2c999767' : '#ff9b4774');
+        halo(c, s * (6.1 + 2.6 * j), -11.96, 2.8, j % 2 ? '#2c999767' : '#ff9b4774');
     }
   } else {
     for (const side of [-1, 1]) {
       for (let j = 0; j < 3; j++) {
         const x = side * (7.03 + j * 4.2);
-        glow(c, x, -11.39, 3.61, '#699ec575');
+        halo(c, x, -11.39, 3.61, '#699ec575');
         // Sloping pool of light split by the leaded panes.
         c.save();
         c.translate(x, -11.88);
@@ -671,11 +662,11 @@ export function paintArchitecture(c: Brush, id: Venue, tables: TableSpot[]) {
       }
     }
   }
-  for (const { x, z } of salon.lamps) glow(c, x, z, 2.8, '#ffb350ba');
+  for (const { x, z } of salon.lamps) halo(c, x, z, 2.8, '#ffb350ba');
   for (const { x, z, seats } of tables) {
-    glow(c, x, z, 3.54, desert ? '#ff973963' : '#fcad5f41');
-    glow(c, x + 0.17, z + 0.29, 1.91, '#150e25ec');
-    for (const seat of seats) glow(c, seat.x + 0.12, seat.z + 0.22, 0.91, '#100a1ebd');
+    halo(c, x, z, 3.54, desert ? '#ff973963' : '#fcad5f41');
+    halo(c, x + 0.17, z + 0.29, 1.91, '#150e25ec');
+    for (const seat of seats) halo(c, seat.x + 0.12, seat.z + 0.22, 0.91, '#100a1ebd');
   }
-  glow(c, 0.15, 0.78, 1.79, '#151129ed');
+  halo(c, 0.15, 0.78, 1.79, '#151129ed');
 }

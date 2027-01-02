@@ -1,11 +1,10 @@
 import { z } from 'zod';
 import { cardSchema } from './card-schema';
-import type { components } from './generated/schema';
+import { count, counts, type GameDetail } from './detail-schema';
 
-const count = z.number().int().nonnegative();
 const details = z.object({
   stages: z.record(z.string(), z.enum(['setup', 'hand', 'face_up', 'face_down', 'out'])),
-  hand_counts: z.record(z.string(), count),
+  hand_counts: counts,
   hidden_slots: z.record(z.string(), z.array(z.boolean()).length(3)),
   pile_count: count,
   burned_count: count,
@@ -25,5 +24,4 @@ const details = z.object({
     })
     .nullable(),
 });
-export const shitheadDetails = (detail: components['schemas']['GameView']['detail']) =>
-  details.parse(detail);
+export const shitheadDetails = (detail: GameDetail) => details.parse(detail);

@@ -14,22 +14,11 @@ import { createArena, createState, step } from '@/games/last-local/simulation';
 import { projectRun } from '@/games/last-local/spectator';
 import { splatter } from '@/games/last-local/splatter';
 import { autoTarget } from '@/games/last-local/touch-controls';
-import type { Input } from '@/games/last-local/types';
 import { guns } from '@/games/last-local/weapons';
 import { View } from '@/games/last-local/world';
 import { yardRadar } from '@/games/last-local/yard-radar';
+import { dt, idle } from './support/last-local';
 
-const idle: Input = {
-  mx: 0,
-  my: 0,
-  ax: 0,
-  ay: 0,
-  fire: false,
-  swap: false,
-  interact: false,
-  reload: false,
-};
-const dt = 1 / 60;
 const displays = [
   [390, 844],
   [844, 390],

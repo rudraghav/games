@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type BrowserContext, type Locator, type Page, type Route } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page, type Route } from '@playwright/test';
 import { resetView, zoomStep } from './helpers';
 
 /**
@@ -645,7 +645,7 @@ test('the host removes and bans a member mid-match; they are refused until unban
   for (const who of [host, member]) expect((await api(who.page, `rooms/${room.id}/ready`, 'PUT', { ready: true })).status).toBe(200);
   expect((await api(host.page, `rooms/${room.id}/start`, 'POST')).status).toBe(200);
   await host.page.goto(`/games/uno/rooms/${room.id}`);
-  const tools = await roomOptions(host.page);
+  await roomOptions(host.page);
   await host.page.getByRole('button', { name: 'Remove Mo' }).click();
   const confirm = host.page.getByRole('dialog', { name: 'Remove Mo?' });
   await expect(confirm).toContainText('A bot takes their seat');

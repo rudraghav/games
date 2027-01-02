@@ -2,12 +2,11 @@
 
 import time
 from concurrent.futures import ThreadPoolExecutor
-from uuid import uuid4
 
 import jwt
 import pytest
 from fastapi.testclient import TestClient
-from room_helpers import most_seats, player, require_isolated
+from room_helpers import begin, drive, most_seats, move, player, unpaced
 from sqlalchemy import select
 
 from app.db import sessions
@@ -18,13 +17,6 @@ from app.rooms.service import RoomService
 from app.settings import settings
 
 MULTIPLAYER = [game_id for game_id, engine in ENGINES.items() if engine.manifest.play_mode != "solo"]
-
-
-@pytest.fixture
-def client():
-    require_isolated()
-    with TestClient(app) as client:
-        yield client
 
 
 def create_bots(client, game="four-in-a-row", seats=2, count=1):
@@ -42,46 +34,6 @@ def create_bots(client, game="four-in-a-row", seats=2, count=1):
     )
     assert response.status_code == 201, response.text
     return response.json(), header
-
-
-def begin(client, room, header):
-    path = f"/v1/rooms/{room['id']}"
-    assert client.put(path + "/ready", headers=header, json={"ready": True}).status_code == 200
-    response = client.post(path + "/start", headers=header)
-    assert response.status_code == 200, response.text
-    return response.json()
-
-
-def drive(client, room, header):
-    return client.post(
-        f"/v1/rooms/{room['id']}/bots/drive",
-        headers=header,
-        json={"match_id": room["match_id"], "expected_version": room["match_version"]},
-    )
-
-
-def unpaced(monkeypatch):
-    """Drive bots without waiting; pacing has its own focused tests."""
-    monkeypatch.setattr("app.rooms.service.BOT_DELAY_SECONDS", 0)
-    monkeypatch.setattr("app.rooms.bots.BOT_REVIEW_DELAY_SECONDS", {})
-    monkeypatch.setattr("app.rooms.bots.BOT_CATCH_GRACE_SECONDS", 0)
-    monkeypatch.setattr("app.rooms.bots.QUIZ_ANSWER_SECONDS", (0.0, 0.0))
-    monkeypatch.setattr("app.rooms.bots.QUIZ_REVEAL_SECONDS", 0)
-    monkeypatch.setattr("app.rooms.bots.TWO_TRUTHS_WRITE_SECONDS", (0.0, 0.0))
-    monkeypatch.setattr("app.rooms.bots.TWO_TRUTHS_VOTE_SECONDS", (0.0, 0.0))
-
-
-def move(client, room, header, action):
-    return client.post(
-        f"/v1/rooms/{room['id']}/actions",
-        headers=header,
-        json={
-            "match_id": room["match_id"],
-            "expected_version": room["match_version"],
-            "action_id": str(uuid4()),
-            "action": action,
-        },
-    )
 
 
 def test_bots_are_room_owned_ready_and_cannot_authenticate_or_host(client):

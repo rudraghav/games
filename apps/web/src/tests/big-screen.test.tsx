@@ -17,7 +17,6 @@ import {
 } from '@/features/room/screen/screen-layout';
 import { screenPath } from '@/shared/game-paths';
 import { isBackendRoute } from '@/lib/backend-routes';
-import { groupRoomCode } from '@/shared/room-invite';
 
 type Wire = components['schemas']['RoomView'];
 const join = { link: 'games.example/r/482913', code: '482 913', url: 'https://games.example/r/482913' };
@@ -114,9 +113,9 @@ describe('big screen: route and layout choice', () => {
   });
 
   it('writes the join line with the grouped code and no scheme', () => {
-    expect(joinLine('https://games.example', '482913', groupRoomCode)).toEqual(join);
+    expect(joinLine('https://games.example', '482913')).toEqual(join);
     // Before the page knows its own address there is no whole link to put in a QR code.
-    expect(joinLine('', '482913', groupRoomCode).url).toBe('');
+    expect(joinLine('', '482913').url).toBe('');
   });
 });
 

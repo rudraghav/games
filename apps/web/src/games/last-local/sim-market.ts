@@ -3,7 +3,7 @@ import { payloadFor } from './forge-volley';
 import { ammoSlot, empty, equip, gunName, owned } from './inventory';
 import { guns } from './weapons';
 import { tuned } from './upgrades';
-import { buildNav, clear, distance, inside } from './sim-geometry';
+import { buildNav, clear, distance, inside, roaming } from './sim-geometry';
 import { cue, loadGun, random, type SimState } from './sim-model';
 import type { Pickup, Point, Slot } from './types';
 
@@ -62,7 +62,7 @@ export function supplies(s: SimState) {
       // immediately. Reuse the already seeded drop and keep the other choice
       // random. This never affects team loadouts or the wave's RNG position.
       const primary = s.player.primary?.gun;
-      if (kind === 'gun' && angle < 0 && !s.team && primary && s.map.id === 'field') {
+      if (kind === 'gun' && angle < 0 && primary && roaming(s)) {
         const item = s.pickups.at(-1)!;
         const index = guns.indexOf(item.gun!);
         const matches = guns.filter((gun) => {

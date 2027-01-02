@@ -1,4 +1,5 @@
 import type { Room } from '@games/api-client';
+import { memberOf } from '@/games/shared/members';
 import { turnState } from '@/games/shared/turn-state';
 import { playSound } from '@/shared/sound';
 import { roomCues, type RoomMoment } from '@/shared/sound-moments';
@@ -11,7 +12,7 @@ import { roomCues, type RoomMoment } from '@/shared/sound-moments';
 
 /** What the room's sounds watch for, from a room snapshot. */
 export function roomMoment(room: Room, selfId: string): RoomMoment {
-  const self = room.members.find((member) => member.id === selfId);
+  const self = memberOf(room, selfId);
   const match = room.game;
   const played = Boolean(match?.players.some((player) => player.id === selfId));
   return {
@@ -19,7 +20,8 @@ export function roomMoment(room: Room, selfId: string): RoomMoment {
     matchId: room.matchId ?? null,
     status: room.status,
     playing: room.status === 'playing' && Boolean(match),
-    yourTurn: room.status === 'playing' && match ? turnState(match, room, selfId).tone === 'active' : false,
+    yourTurn:
+      room.status === 'playing' && match ? turnState(match, room, selfId).tone === 'active' : false,
     seated: Boolean(self?.seated),
     ready: Boolean(self?.ready),
     seatedCount: room.members.filter((member) => member.seated).length,

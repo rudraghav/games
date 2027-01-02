@@ -11,18 +11,7 @@ import { View } from '@/games/last-local/world';
 import { updateDoors } from '@/games/last-local/yard';
 import { startBoard } from '@/games/last-local/board';
 import { radar } from '@/games/last-local/radar';
-
-const idle = {
-  mx: 0,
-  my: 0,
-  ax: 1,
-  ay: 0,
-  fire: false,
-  swap: false,
-  reload: false,
-  interact: false,
-};
-const dt = 1 / 60;
+import { dt, facingRight as idle } from './support/last-local';
 
 it('keeps Signal Yard first with three contracts without changing shared maps', () => {
   expect(arcadeMaps[0]).toBe(yard);

@@ -1,6 +1,14 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { openGameSetup, openRoomOptions, requestAs, roomAs, type RoomView } from './helpers';
+import {
+  expectPageFits,
+  openGameSetup,
+  openRoomOptions,
+  requestAs,
+  roomAs,
+  type RoomView,
+} from './helpers';
+import { closeRoom } from './rooms';
 
 // Room setup, bot levels, short links and username invitations. The first two
 // tests use real rooms with independent guests on each device project; the last
@@ -32,17 +40,7 @@ test.afterEach(async ({ page }) => {
       expect([200, 404]).toContain(
         (await requestAs(room.actor, `rooms/${room.id}/leave`, 'POST')).status(),
       );
-    if (!owned.id) return;
-    const response = await requestAs(page, `rooms/${owned.id}`);
-    if (response.status() === 404) return;
-    expect(response.status()).toBe(200);
-    if (((await response.json()) as RoomView).status === 'playing')
-      expect((await requestAs(page, `rooms/${owned.id}/abandon`, 'POST')).status()).toBe(200);
-    for (const actor of [...owned.actors].reverse())
-      expect([200, 404]).toContain(
-        (await requestAs(actor, `rooms/${owned.id}/leave`, 'POST')).status(),
-      );
-    expect((await requestAs(page, `rooms/${owned.id}`)).status()).toBe(404);
+    if (owned.id) await closeRoom(owned.id, owned.actors);
   } finally {
     await Promise.all(owned.contexts.map((context) => context.close()));
     cleanup.delete(page);
@@ -63,10 +61,6 @@ const lobbySeat = (page: Page, name: string) =>
   page.locator('.lobby-seats .seat').filter({ hasText: name });
 const invitePanel = (page: Page) =>
   page.getByRole('group', { name: 'Invite friends', exact: true });
-
-async function fitsViewport(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-}
 
 /** Every visible control inside `scope` offers at least a 44px target. */
 async function expectTouchTargets(page: Page, scope: string) {
@@ -149,7 +143,7 @@ test('a host seats a renamed Easy bot beside a friend, edits bots in the lobby a
   await expect(players.getByRole('alert')).toBeVisible();
   expect(creates).toBe(0);
   await expectTouchTargets(page, '[role="dialog"]');
-  await fitsViewport(page);
+  await expectPageFits(page);
   // Back to one bot: a mixed table, which opens its lobby for the friend.
   await bots.getByRole('button', { name: 'Fewer bots', exact: true }).click();
   await expect(players.getByRole('alert')).toHaveCount(0);
@@ -254,7 +248,7 @@ test('a host seats a renamed Easy bot beside a friend, edits bots in the lobby a
     canShare ? 1 : 0,
   );
   await expectTouchTargets(page, '.invite-panel');
-  await fitsViewport(page);
+  await expectPageFits(page);
 
   // A wrong code keeps the guest on the join screen with the server's words.
   const wrong = room.code === '000000' ? '000001' : '000000';
@@ -282,7 +276,7 @@ test('a host seats a renamed Easy bot beside a friend, edits bots in the lobby a
   await code.fill('');
   await code.pressSequentially(room.code);
   await expect(code).toHaveValue(grouped);
-  await fitsViewport(friend);
+  await expectPageFits(friend);
 
   // The short link itself. The friend now has a table of their own, so the page
   // asks whether they are already in this room: once per page open, never twice.
@@ -379,7 +373,7 @@ test('a guest claims a username, is found by search, and answers invitations fro
   await expect(form.getByRole('status')).toHaveText(`Saved. Friends can find you as @${username}.`);
   await expect(form.getByRole('button', { name: 'Remove username', exact: true })).toBeVisible();
   await expectTouchTargets(friend, '.username-form');
-  await fitsViewport(friend);
+  await expectPageFits(friend);
   await friend.goto('/');
   await expect(friend.getByRole('region', { name: 'Invitations', exact: true })).toHaveCount(0);
 
@@ -421,7 +415,7 @@ test('a guest claims a username, is found by search, and answers invitations fro
     `@${username}`,
   );
   await expectTouchTargets(page, '.invite-panel');
-  await fitsViewport(page);
+  await expectPageFits(page);
   const sent = (method: string) =>
     page.waitForResponse(
       (response) =>
@@ -453,7 +447,7 @@ test('a guest claims a username, is found by search, and answers invitations fro
   });
   await expect(invitations).toContainText('Uno · 1 of 2 players');
   await expectTouchTargets(friend, '.invitations');
-  await fitsViewport(friend);
+  await expectPageFits(friend);
   // The host takes it back; it leaves the friend's home page on the next check.
   answered = sent('DELETE');
   await cancel.click();
@@ -653,7 +647,7 @@ test.describe('Lobby states from mocked responses', () => {
       },
     ]);
     await expectTouchTargets(page, '.invite-panel');
-    await fitsViewport(page);
+    await expectPageFits(page);
   });
 
   test('without a share sheet the copies lead; search explains empty, failed and rate-limited results', async ({
@@ -715,7 +709,7 @@ test.describe('Lobby states from mocked responses', () => {
       'That username is taken.',
     );
     await expectTouchTargets(page, '.invite-panel');
-    await fitsViewport(page);
+    await expectPageFits(page);
   });
 
   test('a Cancel the server refuses shows the server’s words and keeps the invitation listed', async ({

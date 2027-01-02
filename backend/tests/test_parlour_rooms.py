@@ -9,28 +9,18 @@ import json
 import time
 
 import pytest
-from fastapi.testclient import TestClient
-from room_helpers import ROOM_SEATS, most_seats, player, require_isolated
+from room_helpers import ROOM_SEATS, begin, drive, most_seats, move, player, unpaced
 from sqlalchemy import select
-from test_bots_rooms import begin, drive, move, unpaced
 
 from app.bots import choose_action
 from app.core.contracts import GameView
 from app.db import sessions
 from app.games.registry import ENGINES
 from app.games.truth_or_dare.prompts import NAUGHTY_DARES, NAUGHTY_FATES, NAUGHTY_TRUTHS
-from app.main import app
 from app.models import Match, Receipt
 from app.rooms.service import RoomService
 
 GAMES = ["housie", "liars-dice", "bluff", "truth-or-dare"]
-
-
-@pytest.fixture
-def client():
-    require_isolated()
-    with TestClient(app) as client:
-        yield client
 
 
 @pytest.fixture(autouse=True)

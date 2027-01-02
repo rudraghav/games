@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { mapRoom } from '@games/api-client/mappers';
-import type { ActionOption, Card } from '@games/api-client';
-import { fixtures } from '@/stories/generated/rooms';
 import { CardTable } from '@/games/shared/CardTable';
 import { sheddingCardInformation } from '@/games/shared/card-information';
 import {
@@ -14,67 +11,7 @@ import {
   unplayableReason,
   type UnoEvent,
 } from '@/games/shared/uno-view';
-
-function table(game: 'uno' | 'uno-no-mercy', seats: 'min' | 'max' = 'max') {
-  const fixture = fixtures.find(
-    (item) =>
-      item.room.game_id === game &&
-      (seats === 'max' ? item.room.capacity > 2 : item.room.capacity === 2),
-  )!;
-  const room = mapRoom(fixture.room);
-  const match = room.game!;
-  const name = (id: string) => room.members.find((member) => member.id === id)!.name;
-  const others = match.players.filter((player) => player.id !== fixture.selfId);
-  return { room, match, selfId: fixture.selfId, name, others };
-}
-const option = (value: Partial<ActionOption['value']>, label: string): ActionOption => ({
-  label,
-  value: {
-    type: 'play',
-    card: '',
-    target: '',
-    color: '',
-    choice: '',
-    amount: 0,
-    slot: 0,
-    cards: [],
-    groups: [],
-    ...value,
-  } as ActionOption['value'],
-  input: null,
-  eligibleCards: [],
-  minimum: null,
-  maximum: null,
-  step: 1,
-});
-const event = (value: Partial<UnoEvent>): UnoEvent => ({
-  type: 'play',
-  actor: null,
-  kind: null,
-  color: null,
-  from_color: null,
-  target: null,
-  outcome: null,
-  discarded: 0,
-  skipped: [],
-  drew: {},
-  eliminated: [],
-  missed: [],
-  ...value,
-});
-const card = (id: string, color: string, value: string, label?: string): Card => ({
-  id,
-  label: label ?? `${color[0].toUpperCase()}${color.slice(1)} ${value}`,
-  value,
-  color,
-  subtitle: 'UNO',
-  suit: '',
-  colors: [],
-  effect: '',
-  setName: null,
-  setSize: null,
-  rentLadder: [],
-});
+import { card, event, option, table } from './support/uno';
 
 describe('the stacking rule the table reads', () => {
   it('prefers the projected rule, then the saved setting, the retired key, then the default', () => {

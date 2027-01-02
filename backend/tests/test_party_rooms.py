@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from room_helpers import linked_player, player, require_isolated, seated_room
+from room_helpers import linked_player, player, seated_room
 from sqlalchemy import select
 
 from app.db import sessions
@@ -13,13 +13,6 @@ from app.main import app
 from app.models import Match, Receipt
 from app.rooms.schemas import PublicMoveView
 from app.settings import settings
-
-
-@pytest.fixture
-def client():
-    require_isolated()
-    with TestClient(app) as client:
-        yield client
 
 
 @pytest.mark.parametrize("game_id", ["most-likely", "hot-seat"])

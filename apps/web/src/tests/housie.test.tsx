@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { mapRoom } from '@games/api-client/mappers';
-import { housieDetails, type Action, type ActionOption } from '@games/api-client';
+import { housieDetails, type ActionOption } from '@games/api-client';
 import { fixtures } from '@/stories/generated/rooms';
 import { HousieTable } from '@/games/housie/HousieTable';
 import {
@@ -12,6 +12,7 @@ import {
   recentCalls,
   ticketCells,
 } from '@/games/housie/housie-view';
+import { actionOption as option } from './support/actions';
 
 const fixture = fixtures.find((item) => item.label === 'Housie · minimum seats')!;
 const base = mapRoom(fixture.room);
@@ -20,27 +21,6 @@ const otherId = base.members.find((member) => member.id !== selfId)!.id;
 const detail = base.game!.detail as Record<string, unknown>;
 const ticket = detail.ticket as (number | null)[][];
 const own = ticket.flat().filter((value): value is number => value !== null);
-
-const option = (label: string, value: Partial<Action>): ActionOption => ({
-  label,
-  value: {
-    type: '',
-    card: '',
-    target: '',
-    color: '',
-    choice: '',
-    amount: 0,
-    slot: 0,
-    cards: [],
-    groups: [],
-    ...value,
-  } as Action,
-  input: null,
-  minimum: null,
-  maximum: null,
-  step: 1,
-  eligibleCards: [],
-});
 
 function render(change: Record<string, unknown>, actions: ActionOption[], current = selfId) {
   const match = {

@@ -1,3 +1,4 @@
+import { stream } from '../arcade-kit/stream';
 import { Pixels, signs } from './arcade-tiles';
 import type { Arena } from './types';
 
@@ -147,11 +148,7 @@ export function classicPoster(a: Arena) {
   const sky = hollow ? '#191919' : farmMap ? '#3b202c' : ward ? '#122325' : '#192230';
   const hue = hollow ? '#a6a6a6' : farmMap ? '#ec7f49' : ward ? '#6fbbb5' : '#b97b57';
   const x = farmMap || ward ? 78 : 229;
-  let seed = a.id.charCodeAt(0);
-  const pick = (m: number) => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return (seed >>> 8) % m;
-  };
+  const { pick } = stream(a.id.charCodeAt(0));
   try {
     p.box(0, 0, 352, 198, sky);
     p.glow(175, 130, 232, hue, 0.88);

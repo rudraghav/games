@@ -1,3 +1,5 @@
+import { stream } from '../arcade-kit/stream';
+import { phase } from './sim-horde';
 import type { Arena, Point } from './types';
 import type { View } from './world';
 import type { SimState } from './sim-model';
@@ -49,11 +51,7 @@ const street = new Set(['tokyo', 'london', 'miami', 'manhattan']);
 function patina(p: Pixels, a: Arena) {
   const wedding = a.id === 'wedding';
   const road = street.has(a.id) || a.id === 'depot' || a.id === 'berlin';
-  let seed = 6813 + a.id.length * 227 + a.id.charCodeAt(0);
-  const roll = (n: number) => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return Math.floor((seed * n) / 4294967296);
-  };
+  const roll = stream(6813 + a.id.length * 227 + a.id.charCodeAt(0)).upTo;
   if (wedding) {
     // Cool stone on either side of a threadbare velvet aisle.
     p.box(0, 0, 258, H, '#101b29a6');
@@ -156,11 +154,7 @@ function patina(p: Pixels, a: Arena) {
 function ground(p: Pixels, a: Arena, look: Treatment) {
   const { id, accent, trim } = a;
   const coast = coastal.has(id);
-  let seed = 235 + id.charCodeAt(1);
-  const rand = (n: number) => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return Math.floor((seed / 4294967296) * n);
-  };
+  const rand = stream(235 + id.charCodeAt(1)).upTo;
   p.box(-128, -104, W + 256, H + 208, coast ? '#122637' : '#121120');
   for (let i = 0; i < 1600; i++)
     p.box(
@@ -423,7 +417,7 @@ export function arcadeTerrain(a: Arena, look: Treatment) {
         venueMotion(c, a, t);
         if (a.id === 'wedding') {
           for (const h of a.hazards) {
-            if (s.time < h.offset || (s.time - h.offset) % h.period >= h.duration) continue;
+            if (phase(h, s.time) !== 'active') continue;
             for (let y = 0; y < h.h; y++)
               for (let x = 0; x < h.w; x++) {
                 const k = (x + y + Math.floor(t / 2)) % 5;

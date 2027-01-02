@@ -3,16 +3,14 @@ import {
   midgameScenarios,
   type MidgameScenario,
 } from '../../apps/web/src/stories/generated/midgame-scenarios';
+import { openMidgame, showScenario } from './midgame';
 
 test.skip(Boolean(process.env.GAMES_TEST_URL), 'Local legal-projection accessibility checks.');
 test.use({ trace: 'off', screenshot: 'only-on-failure', reducedMotion: 'reduce' });
 
 async function scenario(page: Page, game: string) {
   const fixture = midgameScenarios.find((entry) => entry.game === game && entry.step === 8)!;
-  await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption(game);
-  await page
-    .getByRole('combobox', { name: 'Mid-game scenario', exact: true })
-    .selectOption(fixture.id);
+  await showScenario(page, fixture);
   return fixture;
 }
 
@@ -70,7 +68,7 @@ async function keyboardMove(page: Page, fixture: MidgameScenario, label: string)
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/design/midgame');
+  await openMidgame(page);
 });
 
 test('Four exposes occupied and empty squares without adding moves to its overview', async ({

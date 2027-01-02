@@ -88,5 +88,5 @@ class ReversiEngine(BaseEngine):
         # placement would turn, and which ones the last placement turned.
         flips = {} if s["phase"] == "finished" else {
             str(i): line for i in range(64) if (line := sorted(captures(s["board"], i, s["turn"])))}
-        return board_view(self.manifest.id, s, self.legal_actions(s, player), {
+        return board_view(self.manifest.id, s, self.legal_actions(s, player), ("ink", "ivory"), {
             "flips": flips, "last_flips": s.get("last_flips", []), "passed": s.get("passed")})

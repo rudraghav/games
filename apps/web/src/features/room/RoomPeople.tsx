@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Avatar, Button, Modal } from '@games/ui';
 import type { Room } from '@games/api-client';
 import { gameById } from '@games/api-client/catalog';
+import { MemberAvatar } from '@/games/shared/MemberAvatar';
 import { loungeAccess, removalEffect } from '@/shared/lounge-access';
 import { keys } from '@/shared/query-keys';
 
@@ -45,13 +46,7 @@ export function RoomPeople({
         <ul className="room-people-list">
           {people.map((member) => (
             <li key={member.id}>
-              <Avatar
-                name={member.name}
-                seed={member.avatar}
-                frame={member.frame}
-                photo={member.photo}
-                size="sm"
-              />
+              <MemberAvatar member={member} name={member.name} size="sm" />
               <span className="room-people-name">{member.name}</span>
               <Button
                 variant="secondary"

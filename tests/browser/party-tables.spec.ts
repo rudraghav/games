@@ -1,5 +1,5 @@
-import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
+import { servePreview } from './party';
 
 test.use({
   trace: 'off',
@@ -9,28 +9,10 @@ test.use({
   permissions: [],
 });
 
-let source: Buffer;
-test.beforeAll(() => {
-  source = execFileSync(
-    process.execPath,
-    ['docs/evidence/destinations/tables-preview/render.cjs', '--stdout'],
-    { maxBuffer: 4_000_000 },
-  );
-  expect(source.subarray(0, 15).toString()).toBe('<!doctype html>');
-});
-
 for (const width of [320, 390, 768, 1024, 1440]) {
   test('visit, open and free a party table at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: width === 320 ? 568 : 820 });
-    await page.route('**/*', (route) =>
-      route.request().resourceType() === 'document'
-        ? route.fulfill({
-            body: source,
-            contentType: 'text/html',
-            headers: { 'Permissions-Policy': 'microphone=(), camera=()' },
-          })
-        : route.abort(),
-    );
+    await servePreview(page, 'tables');
     await page.goto('/party-tables.html?view=list');
     const button = (name: string) => page.getByRole('button', { name, exact: true });
     const directory = button('Game tables');

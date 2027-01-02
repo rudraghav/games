@@ -2,9 +2,9 @@ import type { StartMessage } from './duo-bytes';
 import type { DuoSession } from './duo-client';
 import { crewTalk, hostRun, joinRun, lostReason, type Crew } from './duo-crew';
 import { crewSize } from './duo-sim';
-import type { Pace } from './duo-wire';
-import icons from './icons.json';
+import icons from '../arcade-kit/icons.json';
 import { crew as colours } from './operator-art';
+import { paceNames, type Pace } from './pace';
 import type { SimState } from './sim-model';
 import type { Gun } from './types';
 import { gunArt } from './weapon-art';
@@ -16,11 +16,7 @@ type Callbacks = {
   pause(value: boolean): void;
   unlock(): void;
 };
-const paces: { id: Pace; name: string }[] = [
-  { id: 'classic', name: 'Classic' },
-  { id: 'swarm', name: 'Swarm' },
-  { id: 'siege', name: 'Siege' },
-];
+const paces: Pace[] = ['classic', 'swarm', 'siege'];
 
 /**
  * Where friends from one party gather before a run and return after it. Names come from other
@@ -115,7 +111,7 @@ export function waitingRoom(el: HTMLElement, crew: Crew, first: Gun, callbacks: 
       <div class="ll-crew-size">
         <h3 id="ll-size">Horde size</h3>
         <div class="ll-ways" role="group" aria-labelledby="ll-size">${paces
-          .map(({ id, name }) => `<button data-size="${id}">${name}</button>`)
+          .map((id) => `<button data-size="${id}">${paceNames[id]}</button>`)
           .join('')}</div>
       </div>
       <p role="status"></p>
@@ -136,7 +132,7 @@ export function waitingRoom(el: HTMLElement, crew: Crew, first: Gun, callbacks: 
     begin.addEventListener('click', start);
     size.addEventListener('click', (event) => {
       const id = (event.target as Element).closest<HTMLElement>('[data-size]')?.dataset.size;
-      pace = paces.find((option) => option.id === id)?.id ?? pace;
+      pace = paces.find((option) => option === id) ?? pace;
       refresh?.();
     });
 

@@ -1,5 +1,5 @@
-import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
+import { servePreview } from './party';
 
 // Exercise the real party UI and hold control with synthetic Web Audio.
 // The fixture replaces only the people, relay and device. No app or keys required.
@@ -13,21 +13,7 @@ test.use({
 test('voice rehearsal gates playback, follows the guest, and releases on blur', async ({
   page,
 }) => {
-  const source = execFileSync(
-    process.execPath,
-    ['docs/evidence/destinations/voice-preview/render.cjs', '--stdout'],
-    { maxBuffer: 4_000_000 },
-  );
-  expect(source.subarray(0, 15).toString()).toBe('<!doctype html>');
-  await page.route('**/*', (route) =>
-    route.request().resourceType() === 'document'
-      ? route.fulfill({
-          body: source,
-          contentType: 'text/html',
-          headers: { 'Permissions-Policy': 'microphone=(), camera=()' },
-        })
-      : route.abort(),
-  );
+  await servePreview(page, 'voice');
   await page.goto('/voice-rehearsal.html?view=list');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const menu = button('Party voice');
@@ -86,20 +72,7 @@ test('voice rehearsal gates playback, follows the guest, and releases on blur', 
 test('a camera is seen by you first, then by people in earshot, and always has a way off', async ({
   page,
 }) => {
-  const source = execFileSync(
-    process.execPath,
-    ['docs/evidence/destinations/voice-preview/render.cjs', '--stdout'],
-    { maxBuffer: 4_000_000 },
-  );
-  await page.route('**/*', (route) =>
-    route.request().resourceType() === 'document'
-      ? route.fulfill({
-          body: source,
-          contentType: 'text/html',
-          headers: { 'Permissions-Policy': 'microphone=(), camera=()' },
-        })
-      : route.abort(),
-  );
+  await servePreview(page, 'voice');
   await page.goto('/voice-rehearsal.html?view=list');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const list = page.getByRole('main').getByRole('list');

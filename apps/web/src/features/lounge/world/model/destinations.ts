@@ -3,7 +3,7 @@ import { plannedZones } from './room-plans';
 import { isTopDown } from './top-down';
 import { topDown } from './top-down-rooms';
 import { isVenue, venueLayout } from './venues';
-import type { Destination } from '@/shared/lounge-path';
+import { destinationNames, type Destination } from '@/shared/lounge-path';
 import { salon, type Point, type Zone } from './layout';
 
 interface Place {
@@ -19,7 +19,7 @@ interface Place {
 
 export const places = {
   dunes: {
-    name: 'Dune Palace',
+    name: destinationNames.dunes,
     games: 'Desert festival',
     landmark: 'Mirror tower',
     walk: 'Go to the mirror tower',
@@ -29,7 +29,7 @@ export const places = {
     sound: 'Two live stages',
   },
   frat: {
-    name: 'Frat House',
+    name: destinationNames.frat,
     games: 'Four house games',
     landmark: 'Victory cup',
     walk: 'Go to the trophy',
@@ -39,7 +39,7 @@ export const places = {
     sound: 'Games room',
   },
   beach: {
-    name: 'Beach house',
+    name: destinationNames.beach,
     games: 'Pool and beer pong',
     landmark: 'Bonfire',
     walk: 'Go to the bonfire',
@@ -49,7 +49,7 @@ export const places = {
     sound: 'Beach DJ and the bonfire',
   },
   fair: {
-    name: 'Night fair',
+    name: destinationNames.fair,
     games: 'Darts, beer pong and flip cup',
     landmark: 'Carousel',
     walk: 'Go to the carousel',
@@ -59,7 +59,7 @@ export const places = {
     sound: 'Main stage',
   },
   lodge: {
-    name: 'Snow lodge',
+    name: destinationNames.lodge,
     games: 'Pool and darts',
     landmark: 'Big tree',
     walk: 'Go to the big tree',
@@ -69,7 +69,7 @@ export const places = {
     sound: 'Lodge DJ and the fireplace',
   },
   salon: {
-    name: 'Persian salon',
+    name: destinationNames.salon,
     games: 'Cards',
     landmark: 'Fireplace',
     walk: 'Go to the fire',
@@ -79,7 +79,7 @@ export const places = {
     sound: 'Crackling fire',
   },
   terrace: {
-    name: 'Monsoon terrace',
+    name: destinationNames.terrace,
     games: 'Icebreakers',
     landmark: 'Lantern stand',
     walk: 'Go to the lanterns',
@@ -89,7 +89,7 @@ export const places = {
     sound: 'Rooftop rain',
   },
   garden: {
-    name: 'Moonlit garden',
+    name: destinationNames.garden,
     games: 'Two-player games',
     landmark: 'Koi pond',
     walk: 'Go to the pond',
@@ -99,7 +99,7 @@ export const places = {
     sound: 'Water and bamboo chimes',
   },
   reef: {
-    name: 'Coral club',
+    name: destinationNames.reef,
     games: 'Strategy and dice',
     landmark: 'Pearl shell',
     walk: 'Go to the pearl',
@@ -109,7 +109,7 @@ export const places = {
     sound: 'Underwater currents',
   },
   stars: {
-    name: 'Starlight observatory',
+    name: destinationNames.stars,
     games: 'Quiz and team games',
     landmark: 'Brass orrery',
     walk: 'Go to the orrery',

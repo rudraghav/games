@@ -1,5 +1,6 @@
 import { gemsDetails, type ActionOption, type Match } from '@games/api-client';
-import { boardExtras, mancalaExtras, plural } from '../board-previews';
+import { boardExtras, mancalaExtras } from '../board-previews';
+import { plural } from '../words';
 
 export function boardDirection(match: Match): { option: ActionOption; tip: string } | undefined {
   const [first] = match.actions;

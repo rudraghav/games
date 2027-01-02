@@ -3,20 +3,11 @@
 from uuid import uuid4
 
 import pytest
-from fastapi.testclient import TestClient
-from room_helpers import player, require_isolated, seated_room
+from room_helpers import player, seated_room
 from sqlalchemy import func, select
 
 from app.db import sessions
-from app.main import app
 from app.models import Match, Member, Receipt
-
-
-@pytest.fixture
-def client():
-    require_isolated()
-    with TestClient(app) as value:
-        yield value
 
 
 def saved_snapshot(match_id):

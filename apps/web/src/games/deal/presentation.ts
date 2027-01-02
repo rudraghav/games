@@ -1,4 +1,12 @@
-import type { ActionOption, Card, DealDetails, DealGroup, Match, Room } from '@games/api-client';
+import type {
+  ActionOption,
+  Card,
+  DealDetails,
+  DealGroup,
+  Match,
+  Player,
+  Room,
+} from '@games/api-client';
 import { playerName } from '../types';
 
 export const bankValue = (card: Card) => Number.parseInt(card.value, 10) || 0;
@@ -6,6 +14,16 @@ export const groupName = (key: string, groups: DealGroup[]) =>
   groups.find((group) => group.color === key.split(':')[0])?.name || key.split(':')[0];
 export const pileName = (key: string, groups: DealGroup[]) =>
   `${groupName(key, groups)}${key.includes(':') ? ` · set ${Number(key.split(':')[1]) + 1}` : ''}`;
+
+/** Everything a player has on the table: bank first, then every property set. */
+export const tableCards = (player: Player): Card[] => [
+  ...player.bank,
+  ...Object.values(player.properties).flat(),
+];
+
+/** What the set's rent is multiplied by when this card charges it. */
+export const rentMultiplierFor = (card: Card, details: DealDetails) =>
+  card.effect === 'rent_double' ? 2 : details.rentMultiplier;
 
 /** Union server-authored consequences. The browser never infers building links. */
 export function paymentSelection(bundles: DealDetails['paymentBundles'], selected: string[]) {
@@ -23,15 +41,20 @@ export function paymentSelection(bundles: DealDetails['paymentBundles'], selecte
   };
 }
 
+/** A payment can be sent once it covers the bill, or gives everything that can be paid. */
+export const paymentCompletes = (
+  details: DealDetails,
+  pay: ActionOption,
+  quote: ReturnType<typeof paymentSelection>,
+) =>
+  quote.valid &&
+  quote.ids.length > 0 &&
+  (quote.amount >= details.paymentAmount ||
+    pay.eligibleCards.every((id) => quote.ids.includes(id)));
+
 export function actionLabel(option: ActionOption, match: Match, room: Room, groups: DealGroup[]) {
   const action = option.value;
-  const assets = [
-    ...match.hand,
-    ...match.players.flatMap((player) => [
-      ...player.bank,
-      ...Object.values(player.properties).flat(),
-    ]),
-  ];
+  const assets = [...match.hand, ...match.players.flatMap(tableCards)];
   const cardName = (id: string) => assets.find((card) => card.id === id)?.label || 'property';
   const parts = [
     action.target ? playerName(room, action.target) : '',
@@ -51,22 +74,6 @@ export function actionLabel(option: ActionOption, match: Match, room: Room, grou
     action.cards?.length ? `Give ${action.cards.map(cardName).join(', ')}` : '',
   ].filter(Boolean);
   return parts.join(' · ') || option.label;
-}
-
-/** Preview only already-public assets; private cards never enter a target picker. */
-export function transferPreview(option: ActionOption | null, match: Match) {
-  if (!option || option.value.type !== 'play') return [];
-  const publicCards = match.players.flatMap((player) => [
-    ...player.bank,
-    ...Object.values(player.properties).flat(),
-  ]);
-  return [
-    { role: 'Take', id: option.value.choice },
-    ...(option.value.cards || []).map((id) => ({ role: 'Give', id })),
-  ].flatMap(({ role, id }) => {
-    const card = publicCards.find((item) => item.id === id);
-    return card ? [{ role, card }] : [];
-  });
 }
 
 /** Pick bank cards with the least overpayment. Never auto-select property. */

@@ -2,8 +2,9 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Me, Profile } from '@games/api-client';
-import { Button } from '@games/ui';
+import { Button, ErrorNote } from '@games/ui';
 import { api } from '@/lib/session';
+import { errorWords } from './error-words';
 import { keys } from './query-keys';
 import { typedUsername, usernameProblem, USERNAME_RULE } from './username';
 
@@ -46,7 +47,7 @@ export function UsernameField({
           : 'Username removed. Friends can no longer find you by it.',
       );
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Please try again.');
+      setError(errorWords(failure));
     } finally {
       setBusy(null);
     }
@@ -117,11 +118,7 @@ export function UsernameField({
           {notice}
         </p>
       ) : null}
-      {error ? (
-        <p className="error-note" role="alert">
-          {error}
-        </p>
-      ) : null}
+      <ErrorNote>{error}</ErrorNote>
     </form>
   );
 }

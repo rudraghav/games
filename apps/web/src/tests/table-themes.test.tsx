@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { mapRoom } from '@games/api-client/mappers';
 import { cardBackIds } from '@games/api-client';
 import { games } from '@games/api-client/catalog';
 import { fixtures } from '@/stories/generated/rooms';
@@ -14,11 +13,12 @@ import {
   tableTheme,
 } from '@/games/table-themes';
 import { SALON_FACES, salonFaceFile, salonStandardDeck } from '@/games/salon-deck';
-import { chipFace } from '@/games/casino/casino-pots';
+import { chipFace } from '@/games/shared/chips';
 import { TableDecor } from '@/games/shared/TableDecor';
 import { BluffTable } from '@/games/bluff/BluffTable';
 import { CasinoTable } from '@/games/casino/CasinoTable';
 import type { TableProps } from '@/games/types';
+import { tableProps } from './support/table-props';
 
 const css = readFileSync('packages/ui/src/styles/salon-table.css', 'utf8');
 const face = (
@@ -31,8 +31,7 @@ const face = (
 
 function fromFixture(label: string): TableProps {
   const fixture = fixtures.find((item) => item.label === label)!;
-  const room = mapRoom(fixture.room);
-  return { room, match: room.game!, selfId: fixture.selfId, pending: false, onAction: () => {} };
+  return tableProps(fixture.room, fixture.selfId);
 }
 
 describe('table themes', () => {

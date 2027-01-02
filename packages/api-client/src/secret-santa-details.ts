@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { components } from './generated/schema';
+import { count, type GameDetail } from './detail-schema';
 
 type Wire = components['schemas'];
 
@@ -22,7 +23,7 @@ const santaSchema = z
     pairs: z.array(z.tuple([id, id])),
     groups: z.array(z.object({ id, label: name, members: z.array(id) }).strict()).max(16),
     drawn: z.boolean(),
-    draw_number: z.number().int().nonnegative(),
+    draw_number: count,
     can_draw: z.boolean(),
     blocked: z.string().max(400).nullable(),
     // Pass-the-phone only: the one draw the organiser asked to show on this screen.
@@ -41,7 +42,7 @@ const santaSchema = z
   .strict();
 
 /** Validate the organiser's projection before it enters the Secret Santa table. */
-export function santaDetails(detail: Wire['GameView']['detail']) {
+export function santaDetails(detail: GameDetail) {
   const data = santaSchema.parse(detail);
   return {
     title: data.title,

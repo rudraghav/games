@@ -131,6 +131,8 @@ const discoveryOrder = [
   'sea-salt-paper',
   'boop',
   'last-local',
+  'cinder-cross',
+  'tanker-yard',
   'six-nimmt',
   'flip-7',
   'trio',

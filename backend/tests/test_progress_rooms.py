@@ -5,14 +5,11 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
-import pytest
-from fastapi.testclient import TestClient
-from room_helpers import create, player, require_isolated, seated_room
+from room_helpers import create, move, player, seated_room
 
 from app.bots import choose_action
 from app.core.contracts import GameView
 from app.db import sessions
-from app.main import app
 from app.models import Match, Profile, Room
 
 EMPTY = {
@@ -26,13 +23,6 @@ MEMBER_KEYS = {
 }
 PRIVATE_WORDS = ('"xp"', '"badges"', '"rewards"', '"streak"', "claimed", "back-midnight",
                  "cosmetics")
-
-
-@pytest.fixture
-def client():
-    require_isolated()
-    with TestClient(app) as client:
-        yield client
 
 
 def progress(client, headers, **params):
@@ -59,10 +49,7 @@ def badge(view, badge_id):
 
 
 def act(client, headers, room, action):
-    response = client.post(f"/v1/rooms/{room['id']}/actions", headers=headers, json={
-        "match_id": room["match_id"], "expected_version": room["match_version"],
-        "action_id": str(uuid4()), "action": action,
-    })
+    response = move(client, room, headers, action)
     assert response.status_code == 200, response.text
     return response.json()
 

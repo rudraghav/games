@@ -41,8 +41,12 @@ export const games = z
     rules: game.rules,
   }));
 export type Game = (typeof games)[number];
+/** For an id from outside, which this build's catalogue may not have. */
+export function findGame(id: string): Game | undefined {
+  return games.find((game) => game.id === id);
+}
 export function gameById(id: string) {
-  const game = games.find((game) => game.id === id);
+  const game = findGame(id);
   if (!game) throw new Error('Unknown game.');
   return game;
 }

@@ -1,7 +1,7 @@
 from sqlalchemy import and_, delete, func, or_, select
 
 from app.models import Friendship, LoungeBlock, Member, Profile, PushDevice
-from app.rooms.repository import Repository
+from app.rooms.repository import Repository, blocked_between
 
 
 def pair(a: str, b: str) -> tuple[str, str]:
@@ -51,10 +51,7 @@ class FriendRepository(Repository):
 
     def kept_apart(self, a: str, b: str) -> bool:
         return bool(self.session.scalar(select(
-            select(LoungeBlock.blocker_id).where(or_(
-                and_(LoungeBlock.blocker_id == a, LoungeBlock.blocked_id == b),
-                and_(LoungeBlock.blocker_id == b, LoungeBlock.blocked_id == a),
-            )).exists()
+            select(LoungeBlock.blocker_id).where(blocked_between(a, b)).exists()
         )))
 
     def devices(self, user_ids: list[str]) -> list[PushDevice]:

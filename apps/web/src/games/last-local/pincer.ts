@@ -1,4 +1,4 @@
-import { clear } from './sim-geometry';
+import { FOOT, clear, onFloor } from './sim-geometry';
 import type { Mob, SimState } from './sim-model';
 import { eliteFor } from './elites';
 
@@ -39,6 +39,6 @@ export function cutOff(s: SimState, e: Mob, d: number) {
     Math.max(-0.92, Math.min(0.92, lead * cross + width * e.wing)) * Math.min(1, (d - 2.6) / 2);
   const x = e.x + Math.cos(angle) * 1.25;
   const y = e.y + Math.sin(angle) * 1.25;
-  if (x < 0.42 || x > 39.58 || y < 0.42 || y > 29.58) return e.angle;
-  return clear(e, { x, y }, s.nav.walls, 0.42) ? angle : e.angle;
+  if (!onFloor(x, y)) return e.angle;
+  return clear(e, { x, y }, s.nav.walls, FOOT) ? angle : e.angle;
 }

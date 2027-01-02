@@ -1,6 +1,6 @@
 import { actionDuration, ejectsBrass } from './combat-motion';
 import type { Gun } from './types';
-import { grit, tone, type Layer } from './sound-synthesis';
+import { grit, tone, type Layer } from '../arcade-kit/sound-synthesis';
 
 const shots: Record<string, Layer[]> = {
   Rifle: [grit(3800, 0.09, 0.74), tone(280, 52, 0.13, 0.55), grit(6100, 0.027, 0.3, 0.055)],
