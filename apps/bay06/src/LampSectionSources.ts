@@ -130,7 +130,10 @@ export const sectionSources: Record<string, Partial<Record<'front' | 'rear', Sec
   supra: { front: ['trim_body.001', 332, 560, 1373703449, [496, 2013, 566, 594]] },
   swift: { front: ['headlight_mesh63', 4792, 4045, 1915949574, [4, 1641, 781, 696]] },
   tesmodelx: { front: ['trim_13', 112, 170, 2389140345, [85, 2187, 862, 764]] },
-  'toyc-hr': { rear: ['taillight_13', 646, 1022, 1048428752, [372, 1933, 1054, 640]] },
+  'toyc-hr': {
+    front: ['headlight_16', 268, 434, 1186947802, [216, 1883, 924, 610]],
+    rear: ['taillight_13', 646, 1022, 1048428752, [372, 1933, 1054, 640]],
+  },
   toyogt86standard: {
     front: ['glass_1', 6966, 12712, 2406963820, [10366, 1852, 644, 613]],
   },

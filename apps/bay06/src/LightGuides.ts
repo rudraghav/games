@@ -56,7 +56,11 @@ export function lightGuides(
   h: number,
   round: boolean,
   emitter: Material,
-  surface?: Pick<Contour, 'point'> & { sectionGrid?: SectionGrid; flushCover?: boolean },
+  surface?: Pick<Contour, 'point'> & {
+    sectionGrid?: SectionGrid;
+    flushCover?: boolean;
+    pocket?: { bed: number; height: number };
+  },
   bezel: Bezel = 'Graphite',
   paint = '#ffffff',
 ) {
@@ -114,7 +118,7 @@ export function lightGuides(
   const batches = new Map<Paint, Batch>();
   // A non-scanned opening keeps the standard lamp socket but gets a
   // purpose-built return, recessed bed and a curved clear lens.
-  const point = surface?.point ?? domedGlass(w, h, round);
+  const skin = surface?.point ?? domedGlass(w, h, round);
   const batchFor = (paint: Paint): Batch => {
     const batch = batches.get(paint) ?? { points: [], indices: [] };
     batches.set(paint, batch);
@@ -137,15 +141,18 @@ export function lightGuides(
   // On a cut shell, depth zero is the outside of the original glass.
   // Seat the reflector bed just inside the opening, leaving room for
   // the original bowls behind it and the clear lens in front.
-  const recess = surface?.sectionGrid
-    ? surface.flushCover
-      ? -0.009
-      : -0.003
-    : surface
-      ? 'inside' in surface
-        ? 0.008
-        : 0.006
-      : 0.009;
+  const scale = surface?.pocket ? surface.pocket.height / 0.009 : 1;
+  const recess =
+    surface?.pocket?.bed ??
+    (surface?.sectionGrid
+      ? surface.flushCover
+        ? -0.009
+        : -0.003
+      : surface
+        ? 'inside' in surface
+          ? 0.008
+          : 0.006
+        : 0.009);
   if (
     surface?.sectionGrid &&
     (style === 'Matrix LED' || style === 'Edge line' || style === 'Pixel array')
@@ -153,21 +160,35 @@ export function lightGuides(
     // The insert has a different finish per facet. Index its shared points
     // once per material to keep the dome smooth and the mirror facets sharp.
     finishes.pane.forceSinglePass = true;
-    reflectorCells(style, surface.sectionGrid, w, round, point, recess, sample, (key, a, b, c) => {
-      const batch = batchFor(key);
-      const vertices = (batch.vertices ??= new Map<P, number>());
-      for (const p of [a, b, c]) {
-        let index = vertices.get(p);
-        if (index === undefined) {
-          index = batch.points.length / 3;
-          vertices.set(p, index);
-          batch.points.push(...p);
+    reflectorCells(
+      style,
+      surface.sectionGrid,
+      w,
+      round,
+      skin,
+      recess,
+      scale,
+      sample,
+      (key, a, b, c) => {
+        const batch = batchFor(key);
+        const vertices = (batch.vertices ??= new Map<P, number>());
+        for (const p of [a, b, c]) {
+          let index = vertices.get(p);
+          if (index === undefined) {
+            index = batch.points.length / 3;
+            vertices.set(p, index);
+            batch.points.push(...p);
+          }
+          batch.indices.push(index);
         }
-        batch.indices.push(index);
-      }
-    });
+      },
+    );
     return finish();
   }
+  // Keep the side returns inside the old socket. Scale only the relief
+  // between the bed and the cover when fitting a shallow lens.
+  const point: Contour['point'] =
+    scale === 1 ? skin : (u, v, d) => skin(u, v, d <= recess ? d : recess + (d - recess) * scale);
   sample('housing', cols, 10, (u, v) => point(u, v, recess));
   for (const end of [0, 1]) {
     sample('trim', cols, 2, (u, j) => point(u, end, recess - 0.027 * j));

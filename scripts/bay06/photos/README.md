@@ -140,3 +140,32 @@ pnpm --filter @games/bay06 exec vitest run src/LampSections.test.ts src/Reflecto
 Keep all outputs private. The review uses the pinned detections, depth, camera lists and original images in place. It verifies source digests, re-exports the game rigs and accepts a changed partition only if the source hash, height and multiset of oriented triangles are unchanged. Recalibrate after any vertex moves. `queue.csv` maps trim choices to their actual base. Its counters repeat for shared bodies. Count unique bases for fleet coverage.
 
 Each body JSON stores attribution, checks and positions on the current rig. Address a point using the triangle in `faces` and the two stored weights `u,v` as `(1-u-v)A + uB + vC`. The OBJ contains line groups for passing fragments in garage metres, Y up. These remain partial guides. No part is cut from a detector mask. The replay in `report.json` uses Matrix LED or Edge line on one end at a time with Circuit and GT bumpers. The root page lists every checked pair, including misses. Inspect `swaps[body][index].views` for per-camera results and the recorded pair index to locate its original seed faces.
+
+## Native close-ups and assembly checks
+
+Continue from the calibrated batches above. See the [results and limits](../../../docs/evidence/bay06-closeups/README.md). The optional Commons discovery stage must have produced `sources.json` for the catalogue queue. For a study combining camera lists, repeat `--batch RUN POSES` in both commands with the lists used by `boundaries.py`. Use the directory that contains `rigs`, `raw` and `predictions` for RUN.
+
+```sh
+umask 077
+B="$R/check-02"
+C="$R/close-01"
+mkdir -p "$C"
+"$P" -B "$S/details.py" "$R/commons/sources.json" "$C/commons" \
+  --target toyogt86standard kiasportagesl toyc-hr --files 12 --mb 48
+"$P" -B "$S/revisit.py" "$D" "$W" "$B" "$C/fresh" \
+  --batch "$R" "$R/study-01/poses.json" --views 10
+"$P" -B "$S/closeups.py" "$D" "$B" "$C/checked" \
+  --batch "$R" "$R/study-01/poses.json" --fresh "$C/fresh"
+"$P" -B "$S/bumper_views.py" "$D" "$B" "$C/fresh" "$C/checked" "$C/panels"
+"$P" -B "$S/bumper_views.py" "$D" "$B" "$C/fresh" "$C/checked" "$C/trim" --trim
+ids=$("$P" -c 'import json,sys; print(*json.load(open(sys.argv[1]))["swaps"])' "$C/checked/report.json")
+printf '%s\n' "$ids" | xargs node "$S/rig.mjs" "$B/rigs" --replay > "$C/prior-rays.jsonl"
+"$P" -B "$S/inspect_closeups.py" "$B" "$C/checked" "$C/commons" \
+  "$C/prior-rays.jsonl" "$C/panels" "$C/trim" "$C/review"
+```
+
+- **Photo search.** The index covers all bases. The target list adds deeper searches in known model categories. Titles are leads only. Preserve the source page, photographer and licence when reviewing a file. Omit `--files` for index only. Repeat with `--offline` and the same budget to verify originals after a pause. Respect the server's retry time before any further requests.
+- **New angles.** Select unseen frames inside calibrated gaps. Reject repeated file digests and keep new frames out of training. The CLI checks the original camera lists and geometry. Use a new evidence folder when inputs change.
+- **Review.** Open `review/index.html` locally. Choose a model for the native crops. Use the checkboxes to isolate earlier curves, adjustments and rejected cues. Click a photo to see the uncropped source. The paint and trim columns show separate sets of bumper rays. A photo label may cover a retained hatch or a grille.
+- **Interaction checks.** Run `node "$S/rig.mjs" "$C/checked/rigs" --combined toyogt86standard` for a reviewed model with probes. This builds both custom lamp sets and the Circuit and GT bumper geometry together. Repeat against `"$B/rigs"` for the earlier cameras. Plain `--replay` isolates one lamp end and runs panel preparation without building the bumper meshes. Re-run both after an editor change.
+- Keep the original frames, measurements, private HTML, calibration, manifests and OBJ lines in the ignored study directory. The HTML links to the originals in place. Do not publish the study as part of the app.

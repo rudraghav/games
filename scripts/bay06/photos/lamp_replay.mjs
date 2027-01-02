@@ -10,7 +10,7 @@ function meshes(group) {
   return result;
 }
 
-export async function replay(server, T, source, record) {
+export async function replay(server, T, source, record, combined = false) {
   const { factory } = await server.ssrLoadModule('/src/model.ts');
   const { buildOptics } = await server.ssrLoadModule('/src/Optics.ts');
   const { preparePanels } = await server.ssrLoadModule('/src/vehicle.ts');
@@ -22,25 +22,32 @@ export async function replay(server, T, source, record) {
     if (!pair.checked) continue;
     const { end, node, seeds } = pair;
     assert.ok(['front', 'rear'].includes(end));
-    if (!edits.has(end)) {
+    const activeEnd = combined ? 'both' : end;
+    if (!edits.has(activeEnd)) {
       const changed = source.clone();
       const c = {
         ...factory(record.id),
         frontBumper: 'Circuit',
         rearBumper: 'GT',
-        headlightStyle: end === 'front' ? 'Matrix LED' : 'Stock',
-        tailStyle: end === 'rear' ? 'Edge line' : 'Stock',
+        headlightStyle: combined || end === 'front' ? 'Matrix LED' : 'Stock',
+        tailStyle: combined || end === 'rear' ? 'Edge line' : 'Stock',
       };
-      preparePanels(changed, c);
+      const { wingFaces } = preparePanels(changed, c);
       buildOptics(changed, c);
+      if (combined) {
+        const { buildAero } = await server.ssrLoadModule('/src/Aero.ts');
+        const axles = ['fl', 'rl'].map((k) => changed.getObjectByName('wheel_' + k).position.x);
+        buildAero(changed, c, axles, wingFaces);
+      }
       changed.updateMatrixWorld(true);
-      const label = end + ' ' + (end === 'front' ? c.headlightStyle : c.tailStyle);
-      const lights = changed.children.filter(
-        (o) => o.name === label && o.userData.seat === 'measured',
-      );
-      edits.set(end, { after: meshes(changed), active: new Set(lights.flatMap(meshes)) });
+      edits.set(activeEnd, { after: meshes(changed), changed, c });
     }
-    const { after, active } = edits.get(end);
+    const { after, changed, c } = edits.get(activeEnd);
+    const label = end + ' ' + (end === 'front' ? c.headlightStyle : c.tailStyle);
+    const lights = changed.children.filter(
+      (o) => o.name === label && o.userData.seat === 'measured',
+    );
+    const active = new Set(lights.flatMap(meshes));
     const sources = stock.filter((m) => m.name === node);
     assert.equal(sources.length, 1);
     const original = sources[0];

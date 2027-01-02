@@ -25,7 +25,7 @@ export function shoulder(
   back: number,
   tip: number,
   rise = sign < 0 ? -0.03 : 0.028,
-  returns?: { stop: number; width: (u: number) => number },
+  returns?: { stop: number; width: (u: number) => number; height?: (u: number) => number },
 ) {
   const parts: Slice[] = [];
   body.updateWorldMatrix(true, true);
@@ -48,6 +48,11 @@ export function shoulder(
     const u = (i - count) / count;
     return returns?.width(u) ?? edge * u;
   });
+  const levels = returns?.height
+    ? samples.map((_, i) => returns.height!((i - count) / count))
+    : undefined;
+  const low = levels ? Math.min(...levels) : height - 0.031;
+  const high = levels ? Math.max(...levels) : height + 0.031;
   const key = [
     sign,
     height,
@@ -55,6 +60,7 @@ export function shoulder(
     back,
     tip,
     rise,
+    ...(levels ?? []),
     ...stations.slice(0, 8),
     ...stations.slice(-8),
   ].join('/');
@@ -95,8 +101,7 @@ export function shoulder(
         const ay = p.getY(a),
           by = p.getY(b),
           cy = p.getY(c);
-        if (Math.min(ay, by, cy) > height + 0.031 || Math.max(ay, by, cy) < height - 0.031)
-          continue;
+        if (Math.min(ay, by, cy) > high || Math.max(ay, by, cy) < low) continue;
         const az = p.getZ(a),
           bz = p.getZ(b),
           cz = p.getZ(c);
@@ -110,7 +115,7 @@ export function shoulder(
         const end = Math.max(az, bz, cz);
         for (let j = start; j < stations.length && stations[j] <= end; j++) {
           const t = (j - count) / count,
-            y = height + rise * t * t - ay,
+            y = (levels?.[j] ?? height + rise * t * t) - ay,
             z = stations[j] - az;
           const u = (y * vz - z * vy) / det,
             v = (z * uy - y * uz) / det;

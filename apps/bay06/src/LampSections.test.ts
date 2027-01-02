@@ -100,6 +100,51 @@ it.each(Object.keys(sectionSources))(
   },
 );
 
+// A cover that sits only a few millimetres proud along its own normal
+// can move the first visible surface much further at a grazing angle.
+it.each(['toyogt86standard', 'alfgiulietta'])(
+  'keeps the clear cover close to the stock opening across oblique views on %s',
+  (id) => {
+    const source = decodeRig(id);
+    bindRig(source, id);
+    const bank = sectionBank(source, id, 'front')!;
+    const { contour, opposite } = bank.pairs[0];
+    const body = source.clone();
+    const kit = {
+      ...factory(id),
+      headlightStyle: 'Matrix LED' as const,
+      frontBumper: 'Circuit' as const,
+      rearBumper: 'GT' as const,
+    };
+    preparePanels(body, kit);
+    buildOptics(body, kit);
+    body.updateMatrixWorld(true);
+    const before = visible(source),
+      after = visible(body);
+    const lamps = body.children.filter((o) => o.name === 'front Matrix LED');
+    const panes = lamps.map((l) => l.getObjectByName('Guide pane'));
+    let worst = 0;
+    for (const side of [-1, 1]) {
+      const f = side < 0 ? opposite : contour;
+      for (const yaw of [-0.45, 0, Math.PI / 2]) {
+        const dir = new T.Vector3(-Math.cos(yaw), 0.06, side * Math.sin(yaw)).normalize();
+        for (const u of [0.2, 0.35, 0.5, 0.65, 0.8])
+          for (const v of [0.36, 0.64]) {
+            const [x, y, z] = f.point(u, v, 0);
+            const at = new T.Vector3(-(x + f.x), y + f.y, side * (z + f.z));
+            const ray = new T.Raycaster(at.add(dir), dir.clone().negate(), 0, 1.15);
+            const original = ray.intersectObjects(before, false)[0];
+            const hit = ray.intersectObjects(after, false)[0];
+            expect(original?.object === bank.lens).toBe(true);
+            expect(hit?.object === panes[side < 0 ? 0 : 1]).toBe(true);
+            worst = Math.max(worst, Math.abs(hit.distance - original.distance));
+          }
+      }
+    }
+    expect(worst).toBeLessThan(0.02);
+  },
+);
+
 it.each([
   '280z',
   'checruze',

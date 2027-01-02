@@ -990,9 +990,9 @@ function landingForLight(body: T.Group, floor: number, replacement: boolean) {
 // Use every rim station past the start of the variable-width arch
 // returns. Across the constant-width middle, eight chords approximate
 // the parabola to within 0.3 mm. Carry the ends level into the cut box.
-function bumperRim(point: (u: number) => XYZ, lap: number, extent: number) {
+function bumperRim(point: (u: number) => XYZ, lap: number, extent: number, dense = false) {
   const row = [];
-  for (let i = -40; i <= 40; i += i >= -32 && i < 32 ? 8 : 1) {
+  for (let i = -40; i <= 40; i += !dense && i >= -32 && i < 32 ? 8 : 1) {
     const [, y, z] = point(i / 40);
     row.push({ along: z, y: y - lap });
   }
@@ -1135,13 +1135,18 @@ function fascia(
     style === 'Stock'
       ? Math.max(clearance, Math.min(info.waist * 0.52, fit.frontBase - 0.18))
       : clearance + (rally ? 0.035 : 0);
-  const nominal = clamp(info.waist * (front ? 0.563 : 0.64), y0 + 0.267, y0 + 0.49);
+  // The Urus's upper grille reaches 826 mm. Follow its painted brow
+  // below the 887 mm bonnet badge, not the low intake crossbar.
+  const urus = style !== 'Stock' && info.id === 'lamburusstandard';
+  const nominal =
+    urus && front ? 0.88 : clamp(info.waist * (front ? 0.563 : 0.64), y0 + 0.267, y0 + 0.49);
   const ports = style === 'Stock' || gto ? undefined : new VentLayout();
   const axle = Math.abs(axles[front ? 0 : 1]);
   const sedan = style === 'Stock' ? undefined : sedanBumper(body, info.id, front);
   const y1 = Math.min(
     ceiling ?? Infinity,
     utility?.top ??
+      (urus && !front ? 0.802 : undefined) ??
       (seven ? 0.315 : undefined) ??
       sedan?.top ??
       skyline?.top ??
@@ -1190,6 +1195,20 @@ function fascia(
       ? 0.002
       : 0.028;
   const cornerBase = e66 ? Math.max(y0, e66Nose.archBase) : y0;
+  // The separate tailgate moulding starts at Y=804 mm. Turn down
+  // under the paired reflector strips (inboard Z=600 mm, Y=636 mm).
+  // Use the same heights in the triangle scan, cut and replacement.
+  const stepped = urus
+    ? (u: number) => {
+        const z = Math.abs(u) * edge;
+        if (!front) return mix(y1, Math.min(y1, 0.622), T.MathUtils.smoothstep(z, 0.402, 0.589));
+        // The two shoulders rise to the bonnet shut at 940 mm between
+        // the 74 mm badge and the inner ends of the lamp assemblies.
+        const brow =
+          T.MathUtils.smoothstep(z, 0.043, 0.132) * (1 - T.MathUtils.smoothstep(z, 0.363, 0.47));
+        return y1 - 0.009 * u * u + 0.049 * brow;
+      }
+    : undefined;
   const ends =
     ports &&
     !sv &&
@@ -1218,6 +1237,7 @@ function fascia(
       ? undefined
       : shoulder(body, sign, y1, edge, back, fit.half, roll, {
           stop: back + 0.055,
+          height: stepped,
           width: (u) => ends?.width(u * edge, Math.abs(u), 1) ?? u * edge,
         });
   // All grille, duct and trim vertices share the same two fair curves.
@@ -1235,7 +1255,7 @@ function fascia(
     const y =
       mix(e66 ? mix(y0, cornerBase, t ** 6) : y0, y1, v) +
       // The K5 bottom flange runs horizontally below both position lamps.
-      roll * v * t * t +
+      (stepped ? stepped(u) - y1 : roll * t * t) * v +
       (circuit ? 0.04 : rally ? 0.016 : 0.024) * (1 - v) * Math.sin(pi * t);
     const z = edge * u * (1 - 0.019 * Math.pow(1 - v, 3));
     const curve = section ? section(z / edge) : profile(z);
@@ -1389,7 +1409,7 @@ function fascia(
         // wheel-side stop and the upper ledge for the folded returns.
         [sign * inner, -0.1, -edge * 1.045],
         [sign * (fit.half + 0.29), baseCut, edge * 1.045],
-        followRim && roll ? bumperRim(top, lap, edge * 1.045) : fixed?.rim,
+        followRim && roll ? bumperRim(top, lap, edge * 1.045, !!stepped) : fixed?.rim,
       );
     if (turboTail) {
       // At this height the quarter panel ends at X=1.975. Both rubber

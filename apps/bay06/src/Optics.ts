@@ -1,5 +1,7 @@
 import { dressRecovered, recoveredSurface, retireRecovered } from './RecoveredLamps';
 import { sectionBank } from './LampSections';
+import { retireCHRFront } from './CHRLamps';
+import { sportageLamps } from './SportageLamps';
 import { sectionSources } from './LampSectionSources';
 import { rearCastings, r32Banks, r33Banks } from './StockRear';
 import { stockCorner, stockPair } from './StockLights';
@@ -674,6 +676,7 @@ export function buildOptics(body: T.Group, c: Car): LampMotion | undefined {
     fog = c.fogStyle !== 'Off',
     mirror = c.mirrorStyle !== 'Stock';
   dressRecovered(body, c);
+  const sportage = sportageLamps(body, c);
   if (!head) stockCorner(body, c);
   const rearCast = rearCastings(body, c);
   if (c.model === 'km420') {
@@ -799,9 +802,11 @@ export function buildOptics(body: T.Group, c: Car): LampMotion | undefined {
   // the boot and another around the wing. Keep separate seats and never
   // bridge the painted gap or draw a second strip on a rejected fit.
   const sections = (end: 'front' | 'rear') => {
-    if (!sectionSources[c.model]?.[end]) return false;
-    const bank = sectionBank(body, c.model, end);
+    const splitCover = end === 'rear' && c.model === 'kiasportagesl';
+    if (!splitCover && !sectionSources[c.model]?.[end]) return false;
+    const bank = splitCover ? sportage : sectionBank(body, c.model, end);
     if (!bank) return true;
+    if (c.model === 'toyc-hr' && end === 'front' && !retireCHRFront(body, bank.lens)) return true;
     bank.lens.visible = false;
     if (bank.backing) bank.backing.visible = false;
     for (const { contour, opposite } of bank.pairs)

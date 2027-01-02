@@ -86,6 +86,7 @@ export function applyFinish(
   m.onBeforeCompile = (shader) => {
     if (rails) {
       shader.uniforms.doorCuts = { value: rails.doors };
+      shader.uniforms.hasDivider = { value: !rails.single };
       shader.uniforms.beltLine = { value: rails.belt };
       shader.uniforms.returnX = { value: rails.returnX };
     }
@@ -147,7 +148,9 @@ export function applyFinish(
         '#include <begin_vertex>\nposCar=localCar; cavity=bayShade;',
       );
     shader.fragmentShader =
-      (rails ? 'uniform vec4 doorCuts, beltLine; uniform float returnX;\n' : '') +
+      (rails
+        ? 'uniform vec4 doorCuts, beltLine; uniform float returnX; uniform bool hasDivider;\n'
+        : '') +
       `
       varying vec3 posCar;
       varying float cavity;
@@ -357,13 +360,13 @@ export function applyFinish(
       float hDoor=clamp((posCar.y-doorCuts.w)/(rail-doorCuts.w),0.,1.);
       float lead=doorCuts.x-.022*sin(hDoor*3.14159)+.046*pow(1.-hDoor,6.);
       float tail=mix(returnX,doorCuts.z,smoothstep(.01,.66,hDoor));
-      float center=doorCuts.y+.016*(1.-hDoor);
+      float divider=hasDivider?abs(posCar.x-doorCuts.y-.016*(1.-hDoor)):10.;
       float base=posCar.y-doorCuts.w;
       float line=10.;
       if(abs(posCar.z)>beltLine.w && posCar.x>lead-.012 && posCar.x<beltLine.z+.028){
         line=max(abs(posCar.y-rail)-.006,.0);
         if(posCar.x<tail+.012 && base>-.004 && posCar.y<rail)
-          line=min(line,min(abs(base),min(abs(posCar.x-center),min(abs(posCar.x-lead),abs(posCar.x-tail)))));
+          line=min(line,min(abs(base),min(divider,min(abs(posCar.x-lead),abs(posCar.x-tail)))));
       }
       float shade=1.-smoothstep(.0009,.003+pxDoor*.52,line);
       float bevel=1.-smoothstep(.0005,.002+pxDoor*.3,abs(line-.005));

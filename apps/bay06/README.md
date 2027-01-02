@@ -6,7 +6,11 @@ Open [the garage](https://games-seven-black.vercel.app/bay06) from **All** or **
 
 ## Body and part detail
 
-For the [latest local checks](../../docs/evidence/bay06-boundaries/README.md), open the Sentra B17, choose **Matrix LED** and **Edge line**, then look across the car from each front corner. The lamp pockets sit at different offsets. The rear lamps split at the trunk gap. Change the rear bumper to **GT** and restore the lights independently. On the GT86, compare the new headlight with Stock and check the window surrounds. The glass, mirrors and black strip at the base of the windscreen should remain separate.
+For the [local close-up review](../../docs/evidence/bay06-closeups/README.md), try **Matrix LED** on the C-HR, GT86 and Giulietta. Look along both front corners for a clear cover with the new lights behind it. On the Sportage SL change the rear lamps to **Edge line**. Check that the tailgate and quarter sections stay separate and that Stock restores the original inserts.
+
+On the Urus select **Circuit** at the front and **GT** at the rear. The cut follows the upper grille under the badge and drops below the rear reflectors. On the GT86 and S2000 look for one continuous door outline on each side. On the Lancer Evolution X check the divider between the two doors. These seams are shaded into the paint.
+
+For the [earlier surface checks](../../docs/evidence/bay06-boundaries/README.md), open the Sentra B17, choose **Matrix LED** and **Edge line**, then look across the car from each front corner. The lamp pockets sit at different offsets. The rear lamps split at the trunk gap. Change the rear bumper to **GT** and restore the lights independently. On the GT86, compare the new headlight with Stock and check the window surrounds. The glass, mirrors and black strip at the base of the windscreen should remain separate.
 
 The [earlier fit review](../../docs/evidence/bay06-refine/README.md) covers the XT4, Cruze and C-HR. Compare the separate rear sections on each side, then restore each end independently. On the R18 and 037, compare the original spoiler with Delete and GT. The M23 undertray attaches to the gearbox without cutting the suspension.
 

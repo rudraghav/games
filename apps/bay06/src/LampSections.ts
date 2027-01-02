@@ -3,6 +3,7 @@ import { connected } from './LampIslands';
 import { lensType } from './OpticsFit';
 import { matchesCut, splitReviewedParts, type Partition } from './FactorySpoiler';
 import { sectionSources } from './LampSectionSources';
+import { chrFrontOpening } from './CHRLamps';
 import type { Contour } from './LensSurface';
 
 type End = 'front' | 'rear';
@@ -192,7 +193,13 @@ function slice(
   };
   return { contour, theta, pitch, vertical: rotate };
 }
-export function sectionPair(g: T.BufferGeometry, groups: Island[], end: End, seed: number) {
+export function sectionPair(
+  g: T.BufferGeometry,
+  groups: Island[],
+  end: End,
+  seed: number,
+  chrFront = false,
+) {
   const a = groups.find((p) => p.faces[0] === seed);
   if (!a || a.bounds.min.z < 0.12 || a.faces.length > 10000) return;
   const { min, max } = a.bounds;
@@ -214,6 +221,16 @@ export function sectionPair(g: T.BufferGeometry, groups: Island[], end: End, see
   if (choices.length !== 1) return;
   const b = choices[0],
     sign = end === 'front' ? -1 : 1;
+  if (chrFront) {
+    const primary = chrFrontOpening(a),
+      opposite = chrFrontOpening(b);
+    if (!primary || !opposite) return;
+    // The clear sheet rolls from the grille around the wing. This axis
+    // keeps the original faces directed outward along the entire opening.
+    const pair = slice(g, primary, opposite, sign, 0.68, 0.32, false);
+    if (!pair) return;
+    return { ...pair, opposite: pair.contour, faces: a.faces.concat(b.faces) };
+  }
   const p = g.attributes.position,
     mid = a.bounds.getCenter(new T.Vector3());
   let xx = 0,
@@ -279,6 +296,20 @@ function role(end: End, name: string) {
     ? 'headlight_cover_section'
     : 'headlight_section';
 }
+
+// Distances along the measured section normal. A shallower insert reduces
+// the crown at grazing angles while leaving the fitted outline untouched.
+function pocketFor(id: string, lens: string) {
+  // The GT86 loses its stock bowl with the cover. Seat the new clear edge
+  // flush in that open cavity, with the reflector recessed by 6 mm.
+  if (id === 'toyogt86standard' && lens === 'headlight_cover_section')
+    return { bed: -0.006, height: 0.006 };
+  // The Giulietta retains a chrome liner within 3 mm of the glass.
+  if (id === 'alfgiulietta' && lens === 'headlight_recovered')
+    return { bed: -0.0015, height: 0.0045 };
+  // On the C-HR the liner almost touches both covers.
+  if (id === 'toyc-hr') return { bed: 0.0005, height: 0.004 };
+}
 // At load, keep the non-lamp content of a shared primitive on its source
 // node. Both the original and the edit then share immutable compact buffers.
 export function bindSections(body: T.Group, id: string) {
@@ -303,7 +334,13 @@ export function bindSections(body: T.Group, id: string) {
     const groups = connected(node.geometry);
     const pairs: Pair[] = [];
     for (const [seed, x, y, z] of seeds) {
-      const pair = sectionPair(node.geometry, groups, end, seed);
+      const pair = sectionPair(
+        node.geometry,
+        groups,
+        end,
+        seed,
+        id === 'toyc-hr' && end === 'front',
+      );
       if (!pair) break;
       const s = pair.contour;
       if (Math.hypot(s.x * 1000 - x, s.y * 1000 - y, s.z * 1000 - z) > 9) break;
@@ -332,11 +369,12 @@ export function bindSections(body: T.Group, id: string) {
       ((label === 'headlight_recovered' && id !== 'alfgiulietta') ||
         label === 'headlight_s2000' ||
         (id === 'alfgiulietta' && label === 'taillight_recovered'));
+    const pocket = pocketFor(id, label);
     bank.set(
       lens.geometry,
       pairs.map(({ contour, opposite, theta, pitch }) => ({
-        contour: { ...contour, flushCover },
-        opposite: { ...opposite, flushCover },
+        contour: { ...contour, flushCover, pocket },
+        opposite: { ...opposite, flushCover, pocket },
         theta,
         pitch,
       })),

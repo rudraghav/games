@@ -1,6 +1,7 @@
 import * as T from 'three';
 import type { Vehicle } from './model';
 import { panes, type Pane } from './WindowFields';
+import { fitDoorLines } from './DoorFit';
 import { smoothPane } from './WindowNormals';
 import { supraScreen } from './SupraGlass';
 
@@ -147,6 +148,7 @@ function doorRails(parts: Placement[], info: Vehicle, source: T.Group) {
   const end = Math.max(last[1] + 0.064, (rear.max.x + quarter.min.x) / 2 + 0.07);
   if (divider - from < 0.65 || end - divider < 0.65) return;
   return {
+    single: false,
     doors: new T.Vector4(from, divider, end, info.arch + 0.047),
     returnX: Math.min(end, axle.position.x - info.arch - clearance),
     belt: new T.Vector4(
@@ -303,7 +305,7 @@ export function fitWindows(source: T.Group, info: Vehicle): WindowLayout {
   }
   const layout = {
     id: info.id,
-    rails: doorRails(parts, info, source),
+    rails: doorRails(parts, info, source) ?? fitDoorLines(parts, info, source),
     inward,
     areas: panes.filter((_, i) => bounds[i].z > 0),
     frameAreas: [],

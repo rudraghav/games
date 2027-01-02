@@ -31,7 +31,7 @@ function axis(knots: number[], strips: Strip[], extras: number[]) {
 // In projection, the opposite edges of a measured patch are parallel,
 // but the glass can twist. Bound the spread between its two possible
 // diagonals where they cross. Only refine bands with appreciable twist.
-function coverRows(grid: SectionGrid, point: Contour['point']) {
+function coverRows(grid: SectionGrid, point: Contour['point'], scale: number) {
   const [cols, rows] = grid;
   const a = point(0.5, 0.5, 0),
     b = point(0.5, 0.5, 1);
@@ -53,7 +53,7 @@ function coverRows(grid: SectionGrid, point: Contour['point']) {
       const height = Math.hypot(x - depth * dx, y - depth * dy, z - depth * dz);
       if (i) {
         const twist = Math.abs(depth * h - d * height) / (height + h);
-        const step = Math.max(1, Math.ceil(twist / 0.0012));
+        const step = Math.max(1, Math.ceil(twist / (0.0012 * scale)));
         for (let n = 1; n <= step; n++) bands[i - 1].push((j + n / step) / rows);
       }
       d = depth;
@@ -88,6 +88,7 @@ export function reflectorCells(
   round: boolean,
   point: Contour['point'],
   bed: number,
+  scale: number,
   sample: Sample,
   triangle: (key: CellFinish, a: Point, b: Point, c: Point) => void,
 ) {
@@ -108,7 +109,7 @@ export function reflectorCells(
     radius: edge ? 0.153 : 0.126,
   }));
   const glassX = stations(grid[0]),
-    glassY = coverRows(grid, point);
+    glassY = coverRows(grid, point, scale);
   const x = axis(
     glassX,
     cols,
@@ -162,16 +163,16 @@ export function reflectorCells(
     }
     return ['housing', 0];
   }
-  // The clear cover needs only calibrated knots. A 9 mm minimum
-  // lift clears both the 7.2 mm lip and the 1.2 mm maximum twist.
-  const edgeDepth = bed + 0.009;
+  // The 9 mm nominal lift clears the 7.2 mm lip plus 1.2 mm of twist.
+  // Scale all three together in a shallow pocket to preserve clearance.
+  const edgeDepth = bed + 0.009 * scale;
   const cover = (u: number, v: number) =>
     point(
       u,
       v,
       u === 0 || v === 0 || u === 1 || v === 1
         ? edgeDepth
-        : edgeDepth + 0.004 * Math.sin(u * Math.PI) * Math.sin(v * Math.PI),
+        : edgeDepth + 0.004 * scale * Math.sin(u * Math.PI) * Math.sin(v * Math.PI),
     );
   function column(u: number, i: number, pane: boolean) {
     const knots = glassY(u);
@@ -198,7 +199,7 @@ export function reflectorCells(
         )
           continue;
       }
-      result.push({ v, p: point(u, v, bed + depth[j]) });
+      result.push({ v, p: point(u, v, bed + depth[j] * scale) });
     }
     return result;
   }

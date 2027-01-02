@@ -1,3 +1,17 @@
+## 2 January 2027 · Bay 06 close-ups, lamp depth and Urus bumper replacement, local
+
+Task bay06-closeups-0102 recorded the outcome and acceptance criteria before implementation. Isolated local work on codex/bay06-photos. No push, deployment, browser retry or live verification. The earlier guarded graphics session stopped after a Metal out-of-memory failure. Ordinary usage remained available and no extra credits or paid inference were used. Most Wanted visual parity remains open.
+
+The [close-up review](docs/evidence/bay06-closeups/README.md) records the 549-body audit and the private study separately. The catalogue queue contains all 1,258 choices. Commons yielded 379 leads covering 191 bodies and 11 originals before we stopped a long wait. A local RootSIFT test with reciprocal matching, contrast equalisation and reflection found at most two consistent correspondences per image pair on the GT86 and C-HR. The wrong-generation Sportage and Giulietta controls did no better. Keep those pictures unregistered.
+
+The study gained 164 calibrated views from 166 new images on 17 previously reviewed bodies shared by 85 choices. The 613 cameras yielded 275 native close-ups and five passing 3D adjustments. The nine initially plausible circular cues all failed stricter sector and displaced-centre controls. No photo-derived reflector shapes entered the game.
+
+The editor now fits seams on 49 bodies and repairs the C-HR, Sportage SL, GT86 and Giulietta lamps. With both lamp sets and both bumpers installed, 690 earlier and 603 additional sightlines reached the replacement on nine bodies. These cameras informed the repairs. On the Urus, front paint coverage rose from 1 to 44 of 50. Rear paint reached 1 of 39 and rear trim 41 of 42. The original paint sample included the tailgate. The 2,309 painted and trim probes across the study flagged 17 potential overlaps. Verify these and acquire independent close-up views before extending the cuts.
+
+Verification passed in verify-1339a0600d5642a8915da49b8b7fc1d9 for frontend and tooling with 2,558 web tests, types, lint, production build and lounge budgets. The fully enabled garage suite passed 516 tests. All 57 offline photo tests, 24,175 curve addresses, 1,062 links across 50 private pages, catalogue verification, Ruff, Prettier, bundle isolation and diff checks passed.
+
+Cleanup verified the source copies for all 1,119 public files, removed the temporary environment link only and removed 726,024,499 bytes of task-owned builds, superseded trials and logs after reference, symlink and open-file checks. The Bay 06 private study retains .vercel/closeup (about 87 MiB) for reproducibility, with acquired sources, evidence, before and after probes, review/index.html and the selected urus.png. Preserve sources and final outputs. Recheck derived caches for retirement when a successor reproduces these results. Existing services and other worktrees were untouched.
+
 ## 2 January 2027 · Bay 06 photo boundaries and replacement sightlines, local
 
 Task bay06-boundaries-0102 recorded the outcome and acceptance criteria before implementation. Work stayed on codex/bay06-photos. No push, deployment or live verification. Normal usage remained available. No extra credits or paid inference.

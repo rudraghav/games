@@ -14,6 +14,8 @@ The [multi-angle fit review](evidence/bay06-refine/README.md) scores the editabl
 
 The [surface detail review](evidence/bay06-boundaries/README.md) checks lamp and reflector cues, window edges, door seams and bumper joins on the first visible surface. Keep partial curves separate from replaceable parts. For a lamp swap, test the original and modified assemblies under the same cameras, including angled views. Confirm both sides, the retained body and the stock restore. Photos help locate the visible cover. Use the actual mesh and clearance tests to seat housings and reflectors.
 
+The [close-up review](evidence/bay06-closeups/README.md) checks projected lamp openings and separate painted and trim surfaces on bumper swaps. Preserve adjacent badges, gates and reflector surrounds. A visible new part can hide stock geometry behind it. Test removal as well as the frontmost visible surface. Count distinct bodies separately from shared trims. Keep unregistered photos and inferred optical shapes in the private study.
+
 See [product journeys and the 39-entry inventory](handoff/PRODUCT.md) for the V29.1 baseline.
 
 Choose a game before choosing how to play. Tarot opens directly into a private
