@@ -8,21 +8,12 @@ import { firstBoss } from '@/games/last-local/score-run';
 import { distance } from '@/games/last-local/sim-geometry';
 import { harvest, spawn } from '@/games/last-local/sim-horde';
 import { createState, step } from '@/games/last-local/simulation';
-import type { EnemyKind, Input } from '@/games/last-local/types';
+import type { EnemyKind } from '@/games/last-local/types';
 import { guns } from '@/games/last-local/weapons';
+import { facingRight as idle } from './support/last-local';
 
 const walled = arcadeMaps.filter((m) => m !== grass);
 const map = (id: string) => arcadeMaps.find((m) => m.id === id)!;
-const idle: Input = {
-  mx: 0,
-  my: 0,
-  ax: 1,
-  ay: 0,
-  fire: false,
-  reload: false,
-  interact: false,
-  swap: false,
-};
 const score = (id: string, siege = false, seed = 224) =>
   createState(map(id), guns[0], seed, true, siege, 'score');
 

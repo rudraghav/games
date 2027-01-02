@@ -14,6 +14,7 @@ import {
   type Scene,
 } from 'three';
 import { Kit } from '../arcade-kit/scenery-kit';
+import { stream } from '../arcade-kit/stream';
 
 type Surface =
   | 'cracks'
@@ -31,8 +32,7 @@ const size = 384;
 // Canvas artwork is painted once, in metres on the large walls. Keep these maps out
 // of the distant scenery atlas so the mortar stays the same size at every doorway.
 function paint(surface: Surface) {
-  let s = 12;
-  const rand = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const rand = stream(12).next;
   const canvas = document.createElement('canvas');
   const sign = surface.startsWith('sign:');
   const w = (canvas.width = sign ? 512 : size);
@@ -180,10 +180,9 @@ type Panels = { position: number[]; uv: number[]; color: number[]; index: number
 export class Town extends Kit {
   private panels = new Map<Surface, Panels>();
   private basis = new Matrix4();
-  private seed = 17;
+  private next = stream(17).next;
   random() {
-    this.seed = (Math.imul(1664525, this.seed) + 1013904223) >>> 0;
-    return this.seed / 4294967296;
+    return this.next();
   }
   at(x = 0, z = 0, yaw = 0, y = 0) {
     this.place(x, z, 4, 2.4, 1, yaw, y);

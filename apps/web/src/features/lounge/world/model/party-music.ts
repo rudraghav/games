@@ -3,6 +3,7 @@ import type { Destination } from '@/shared/lounge-path';
 import { screenAxes } from './camera';
 import type { Point } from './layout';
 import { DanceClock } from './party-dance';
+import { Store } from './store';
 import { stops, type Venue } from './venues';
 
 /** What a record is called, how long it runs before it comes round, and how loud it was cut.
@@ -80,38 +81,34 @@ export function musicMix(zone: Destination, listener: Point, yaw: number, talkin
 type Deck = Omit<PartyDeck, 'elapsedMs'>;
 
 /** Follows the server's deck. React hears about a new pick, never about the passing time. */
-export class PartyMusic {
+export class PartyMusic extends Store<Deck | null> {
   private clock = new DanceClock(RECORD_CYCLE);
-  private deck: Deck | null = null;
-  private listeners = new Set<() => void>();
-  snapshot = () => this.deck;
-  subscribe = (fn: () => void) => {
-    this.listeners.add(fn);
-    return () => void this.listeners.delete(fn);
-  };
+
+  constructor() {
+    super(null);
+  }
+
   /** Returns true for a pick that someone made while you were here. */
   accept(next: Party['deck'], sent: number, received: number) {
     if (!next) {
       this.clear();
       return false;
     }
-    const old = this.deck;
+    const old = this.state;
     const news = old?.pickId !== next.pickId;
     if (news) this.clock = new DanceClock(RECORD_CYCLE);
     this.clock.sync(next.elapsedMs, sent, received);
     if (news || old.by !== next.by || old.record !== next.record) {
-      this.deck = { record: next.record, pickId: next.pickId, by: next.by };
-      for (const listener of this.listeners) listener();
+      this.replace({ record: next.record, pickId: next.pickId, by: next.by });
     }
     return Boolean(old) && news;
   }
   /** Seconds into the record at this moment, the same for every guest. */
   position = (now: number) => this.clock.at(now) / 1000;
   clear = () => {
-    if (!this.deck) return;
-    this.deck = null;
+    if (!this.state) return;
     this.clock = new DanceClock(RECORD_CYCLE);
-    for (const listener of this.listeners) listener();
+    this.replace(null);
   };
 }
 

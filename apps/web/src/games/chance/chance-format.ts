@@ -1,4 +1,5 @@
 import type { SlotSpin, SlotSymbol } from '@games/api-client';
+import { plural } from '@/shared/words';
 
 export const EUROPEAN_WHEEL = [
   0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14,
@@ -21,8 +22,7 @@ export const slotNames: Record<SlotSymbol, string> = {
   star: 'Star',
   seven: 'Seven',
 };
-export const signedChips = (net: number) => (net > 0 ? `+${net}` : net < 0 ? `−${-net}` : '0');
-export const chips = (amount: number) => `${amount} ${amount === 1 ? 'chip' : 'chips'}`;
+export const chips = (amount: number) => plural(amount, 'chip');
 
 /** Red and black alternate round the wheel after the single green zero. */
 export const pocketColor = (pocket: number) =>
@@ -40,10 +40,6 @@ export function betCovers(choice: string, pocket: number) {
 /** How far the wheel has turned once a spin rests with its pocket under the top marker. */
 export const wheelTurn = (spin?: { spin: number; pocket: number }) =>
   spin ? spin.spin * 720 - EUROPEAN_WHEEL.indexOf(spin.pocket as 0) * POCKET_ARC : 0;
-
-/** The chip colour that stands for a stake: the largest denomination it reaches. */
-export const chipTier = (amount: number) =>
-  ([100, 25, 10, 5] as const).find((value) => amount >= value) ?? 1;
 
 export const betTip = (choice: string) =>
   choice in OUTSIDE_BETS

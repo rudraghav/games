@@ -4,12 +4,12 @@ import { ArrowDown, Sparkles } from 'lucide-react';
 import { TarotCard } from '@games/ui';
 import type { ReadingStyle } from '@games/api-client';
 import { tarotCharacter } from '@games/api-client/characters';
-import { TarotCharacterImage } from './TarotCharacterImage';
+import { hasPortrait, TarotCharacterImage } from './TarotCharacterImage';
 import { AstrologyReading } from './AstrologyReading';
 import { TarotCardDetail } from './TarotCardDetail';
 import { TarotCardPreview } from './TarotCardPreview';
 import { ReadingShare } from './ReadingShare';
-import { asksOnly, readingAsText } from './reading-text';
+import { asksOnly, bridgeHeading, characterMove, readingAsText } from './reading-text';
 import { positionMeaning } from './spread';
 import {
   nameWithOrientation,
@@ -21,12 +21,7 @@ import {
 
 function characterArtwork(name: string, source: string) {
   const artwork = tarotCharacter(name, source);
-  return artwork &&
-    ['character', 'illustration', 'person', 'religious_figure', 'meme', 'artwork'].includes(
-      artwork.imageType,
-    )
-    ? artwork
-    : undefined;
+  return artwork && hasPortrait(artwork) ? artwork : undefined;
 }
 
 /** Raw source URLs in a credit read as their site name; the link keeps the full source. */
@@ -59,10 +54,7 @@ function CharacterConnections({
         {card.characters.map((character) => {
           const portrait = characterArtwork(character.name, character.source);
           const scene = fun ? character.evidence?.trim() : undefined;
-          const move =
-            scene && character.connection.startsWith(scene)
-              ? character.connection.slice(scene.length).trimStart()
-              : character.connection;
+          const move = fun ? characterMove(character) : character.connection;
           return (
             <li
               key={`${character.name}-${character.source}`}
@@ -81,9 +73,7 @@ function CharacterConnections({
                 {move ? <p>{move}</p> : null}
                 {bridge ? (
                   <div className="tarot-figure-bridge">
-                    <h5>
-                      {asked ? 'What this means for your question' : 'What this could mean for you'}
-                    </h5>
+                    <h5>{bridgeHeading(asked)}</h5>
                     <p>{bridge}</p>
                   </div>
                 ) : null}

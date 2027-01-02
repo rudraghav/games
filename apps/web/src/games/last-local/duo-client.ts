@@ -1,3 +1,4 @@
+import { FOOT, clamp } from './sim-geometry';
 import type { SimState } from './sim-model';
 import type { Input, Gun, Cue, Body } from './types';
 import {
@@ -83,8 +84,8 @@ export function presentation(seat: number, first: DuoFrame, foreseen = false) {
         }
         const p = s.player;
         if (p.hp > 0 && !foreseen) {
-          p.x = Math.min(39.58, Math.max(0.42, p.x + p.vx * t));
-          p.y = Math.min(29.58, Math.max(0.42, p.y + p.vy * t));
+          p.x = clamp(p.x + p.vx * t, FOOT, 40 - FOOT);
+          p.y = clamp(p.y + p.vy * t, FOOT, 30 - FOOT);
         }
       }
       const a = Math.min(1, dt / Math.max(0.0001, 0.05 - age));

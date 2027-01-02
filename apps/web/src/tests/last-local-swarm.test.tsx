@@ -6,19 +6,8 @@ import { clear, distance, inside, buildNav } from '@/games/last-local/sim-geomet
 import { horde, harvest, spawn, startWave } from '@/games/last-local/sim-horde';
 import { choose, decision } from '@/games/last-local/survival';
 import { drop } from '@/games/last-local/sim-market';
-import type { Input } from '@/games/last-local/types';
+import { dt, idle } from './support/last-local';
 
-const dt = 1 / 60;
-const idle: Input = {
-  mx: 0,
-  my: 0,
-  ax: 0,
-  ay: 0,
-  fire: false,
-  interact: false,
-  swap: false,
-  reload: false,
-};
 const arcade = () => createState(maps[0], guns[0], 224, true);
 
 describe('Last Local Swarm', () => {

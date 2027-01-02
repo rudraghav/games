@@ -1,5 +1,5 @@
 'use client';
-import { useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, Copy, Link2, Share2 } from 'lucide-react';
 import type { Room } from '@games/api-client';
@@ -8,27 +8,11 @@ import { Button, Ticket } from '@games/ui';
 import { api } from '@/lib/session';
 import { keys } from '@/shared/query-keys';
 import { groupRoomCode, roomJoinPath, roomShareText, roomShortPath } from '@/shared/room-invite';
+import { useCanShare, useOrigin } from '@/shared/use-browser-value';
+import { useCopyShare } from '@/shared/use-copy-share';
 import { UsernameField } from '@/shared/UsernameField';
+import { plural } from '@/shared/words';
 import { InviteByUsername } from './InviteByUsername';
-
-const never = () => () => undefined;
-
-/** The page's own origin, known only in the browser. */
-function useOrigin() {
-  return useSyncExternalStore(
-    never,
-    () => window.location.origin,
-    () => '',
-  );
-}
-
-function useCanShare() {
-  return useSyncExternalStore(
-    never,
-    () => typeof navigator.share === 'function',
-    () => false,
-  );
-}
 
 /**
  * Everything needed to bring a friend to this room: the code to read aloud, the
@@ -49,8 +33,7 @@ export function InvitePanel({
   const origin = useOrigin();
   const canShare = useCanShare();
   const me = useQuery({ queryKey: keys.me, queryFn: () => api.me() });
-  const [copied, setCopied] = useState<'link' | 'code' | ''>('');
-  const [status, setStatus] = useState('');
+  const { copied, status, copy, share } = useCopyShare();
   const [choosing, setChoosing] = useState(false);
   // Side tables have no code. Never compose a share link for them.
   if (room.parentPartyId) return null;
@@ -61,37 +44,7 @@ export function InvitePanel({
   const path = roomShortPath(room.code);
   const link = `${origin}${host && room.inviteToken ? roomJoinPath(room.inviteToken) : path}`;
   const username = me.data?.profile?.username ?? null;
-  async function copy(kind: 'link' | 'code') {
-    try {
-      await navigator.clipboard.writeText(kind === 'link' ? link : room.code);
-      setCopied(kind);
-      const done = kind === 'link' ? 'Link copied.' : 'Code copied.';
-      setStatus(done);
-      window.setTimeout(() => {
-        setCopied((current) => (current === kind ? '' : current));
-        setStatus((current) => (current === done ? '' : current));
-      }, 4000);
-    } catch {
-      setCopied('');
-      setStatus('Copying isn’t available here. Select the code or the link instead.');
-    }
-  }
-  async function share() {
-    try {
-      await navigator.share({
-        title: room.name,
-        text: room.partyZone
-          ? `Join our house party for ${game.name}. Room code ${groupRoomCode(room.code)}.`
-          : roomShareText(game.name, room.code),
-        url: link,
-      });
-      setStatus('Invite shared.');
-    } catch (failure) {
-      // Closing the share sheet is a choice, not a problem to report.
-      if (failure instanceof DOMException && failure.name === 'AbortError') return;
-      setStatus('Sharing didn’t open. Copy the link instead.');
-    }
-  }
+  const refused = 'Copying isn’t available here. Select the code or the link instead.';
   if (room.partyZone && room.partyLocked) {
     return (
       <p className="small muted" role="status">
@@ -132,9 +85,7 @@ export function InvitePanel({
             <div className="invite-hub-heading">
               {showHeading ? <h3>Invite friends</h3> : null}
               {openSeats > 0 ? (
-                <span className="small muted">
-                  {openSeats} open {openSeats === 1 ? 'seat' : 'seats'}
-                </span>
+                <span className="small muted">{plural(openSeats, 'open seat')}</span>
               ) : null}
             </div>
             <span className="invite-link" translate="no">
@@ -143,12 +94,29 @@ export function InvitePanel({
             <div className="invite-actions invite-hub-actions">
               {/* Quiet buttons: the lobby's one filled action is readying up or starting. */}
               {canShare ? (
-                <Button variant="secondary" onClick={() => void share()}>
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    void share(
+                      {
+                        title: room.name,
+                        text: room.partyZone
+                          ? `Join our house party for ${game.name}. Room code ${groupRoomCode(room.code)}.`
+                          : roomShareText(game.name, room.code),
+                        url: link,
+                      },
+                      'Invite shared.',
+                    )
+                  }
+                >
                   <Share2 size={16} aria-hidden="true" />
                   Share
                 </Button>
               ) : null}
-              <Button variant="secondary" onClick={() => void copy('link')}>
+              <Button
+                variant="secondary"
+                onClick={() => void copy('link', link, 'Link copied.', refused)}
+              >
                 {copied === 'link' ? (
                   <Check size={16} aria-hidden="true" />
                 ) : (
@@ -156,7 +124,10 @@ export function InvitePanel({
                 )}
                 {copied === 'link' ? 'Link copied' : 'Copy link'}
               </Button>
-              <Button variant="secondary" onClick={() => void copy('code')}>
+              <Button
+                variant="secondary"
+                onClick={() => void copy('code', room.code, 'Code copied.', refused)}
+              >
                 {copied === 'code' ? (
                   <Check size={16} aria-hidden="true" />
                 ) : (

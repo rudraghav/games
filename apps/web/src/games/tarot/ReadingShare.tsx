@@ -1,10 +1,9 @@
 'use client';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { BookmarkCheck, Check, Copy, Share2 } from 'lucide-react';
 import { Button } from '@games/ui';
-
-const noSubscription = () => () => {};
+import { useCanShare } from '@/shared/use-browser-value';
 
 /**
  * Copy or share the reading as plain text, and open its saved copy. Nothing is sent
@@ -20,12 +19,7 @@ export function ReadingShare({
   savedHref?: string;
 }) {
   const [note, setNote] = useState<'' | 'copied' | 'failed'>('');
-  // The server and first client render agree on "no share sheet"; the browser then answers.
-  const canShare = useSyncExternalStore(
-    noSubscription,
-    () => typeof navigator.share === 'function',
-    () => false,
-  );
+  const canShare = useCanShare();
   useEffect(() => {
     if (!note) return;
     const timer = window.setTimeout(() => setNote(''), 2500);

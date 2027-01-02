@@ -1,5 +1,6 @@
 import type { Party } from '@games/api-client';
 import type { Destination } from '@/shared/lounge-path';
+import { nameList } from '@/shared/words';
 import { places, layoutFor } from './destinations';
 import { inFrontOf, type Point } from './layout';
 import { buildGrid, findPath, isFree } from './navigation';
@@ -13,18 +14,11 @@ export const DOORS = 2;
 /** "the Frat House", "the Persian salon", but "Dune Palace". */
 export const theSpace = (id: Destination) => (id === 'dunes' ? '' : 'the ') + places[id].name;
 
-/** "Ravi", "Ravi and Mira", "Ravi, Mira and 3 more". */
-export function named(names: readonly string[]) {
-  if (names.length <= 2) return names.join(' and ');
-  const rest = names.length - 2;
-  return names[0] + ', ' + names[1] + ' and ' + (rest === 1 ? names[2] : rest + ' more');
-}
-
 /** What to say when you come out on the other side of a door. */
 export function welcome(zone: Destination, others: readonly string[]) {
   const here = 'You’re in ' + theSpace(zone) + '.';
   return others.length
-    ? here + ' ' + named(others) + (others.length === 1 ? ' is' : ' are') + ' here.'
+    ? here + ' ' + nameList(others) + (others.length === 1 ? ' is' : ' are') + ' here.'
     : here;
 }
 

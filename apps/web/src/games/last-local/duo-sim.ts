@@ -1,5 +1,7 @@
 import { projectDuo, receiveDuo } from './duo-wire';
+import { inHand } from './loadout';
 import { grass } from './maps';
+import type { Pace } from './pace';
 import { advanceShots } from './sim-ballistics';
 import { distance, move, reviveRadius } from './sim-geometry';
 import { harvest, horde, startWave } from './sim-horde';
@@ -22,11 +24,7 @@ const places = [
   [0.9, 1.8],
 ];
 
-export function createDuo(
-  guns: readonly Gun[],
-  seed: number,
-  pace: 'classic' | 'swarm' | 'siege',
-): Duo {
+export function createDuo(guns: readonly Gun[], seed: number, pace: Pace): Duo {
   const s = createArena(grass, guns[0], seed, pace !== 'classic', pace === 'siege', guns.slice(1));
   const players = [s.player, ...s.team!];
   for (const p of players) {
@@ -160,7 +158,7 @@ export function botInput(
     reload: false,
   };
   if (p.hp <= 0 || s.over) return input;
-  const gun = p.sidearm || !p.primary ? p.backup : p.primary;
+  const gun = inHand(p);
   let closest = Infinity;
   for (const e of s.enemies) {
     if (e.hp <= 0) continue;

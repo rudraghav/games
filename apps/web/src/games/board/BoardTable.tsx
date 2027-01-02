@@ -6,7 +6,8 @@ import { boardDetails } from '@games/api-client';
 import { PlayerStrip } from '../shared/PlayerStrip';
 import { playerName, type TableProps } from '../types';
 import { BoardViewport } from './BoardViewport';
-import { boardExtras, plural } from './details';
+import { plural } from '@/shared/words';
+import { boardExtras } from './details';
 
 /** Seat colours as the engines assign them: seat 0 first, seat 1 second. */
 const SIDES = {

@@ -1,4 +1,5 @@
 import type { Destination } from '@/shared/lounge-path';
+import { disc, halo, type Brush } from './brush';
 import { gardenPlan } from './model/garden';
 import { seeded } from './model/random';
 
@@ -28,20 +29,6 @@ const floors = {
   stars: ['#292450', '#343067', '#9987da'],
 } as const;
 const tau = 2 * Math.PI;
-type Brush = CanvasRenderingContext2D;
-function disc(c: Brush, x: number, y: number, r: number, colour: string, ratio = 1, angle = 0) {
-  c.fillStyle = colour;
-  c.beginPath();
-  c.ellipse(x, y, r, r * ratio, angle, 0, tau);
-  c.fill();
-}
-function halo(c: Brush, x: number, y: number, r: number, colour: string) {
-  const light = c.createRadialGradient(x, y, 0, x, y, r);
-  light.addColorStop(0, colour);
-  light.addColorStop(1, colour.slice(0, 7) + '00');
-  c.fillStyle = light;
-  c.fillRect(x - r, y - r, 2 * r, 2 * r);
-}
 function line(c: Brush, colour: string, width: number, ...coords: number[]) {
   c.strokeStyle = colour;
   c.lineWidth = width;

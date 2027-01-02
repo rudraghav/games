@@ -1,11 +1,13 @@
 'use client';
 import { useRef, useState } from 'react';
-import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@games/ui';
 import type { Match, SantaDetails, SantaGroup } from '@games/api-client';
+import { nameList } from '@/shared/words';
 import { useTableDraft } from '../shared/table-draft';
-import { canDo, nameList, personName, tidy, type SantaIntent } from './santa-actions';
+import { canDo, personName, tidy, type SantaIntent } from './santa-actions';
 import { SantaChecklist } from './SantaChecklist';
+import { focusLater, SantaRename } from './SantaRename';
 
 type Send = (...intents: SantaIntent[]) => void;
 
@@ -24,61 +26,29 @@ function GroupRow({
   send: Send;
   onMembers: () => void;
 }) {
-  const [label, setLabel] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false);
   const renameId = `santa-group-rename-button-${group.id}`;
   const canRename = canDo(match, 'rename_group', group.id);
   const canRemove = canDo(match, 'remove_group', group.id);
   const canChoose = canDo(match, 'set_group', group.id);
   const members = group.members.map((id) => personName(detail, id));
   const closeRename = () => {
-    setLabel(null);
-    requestAnimationFrame(() => document.getElementById(renameId)?.focus());
+    setRenaming(false);
+    focusLater(renameId);
   };
   return (
     <li className="santa-group">
       <div className="santa-group__main">
-        {label !== null ? (
-          <form
-            className="santa-rename"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const text = tidy(label);
-              if (text && text !== group.label)
-                send({ type: 'rename_group', target: group.id, text });
-              closeRename();
-            }}
-          >
-            <label className="sr-only" htmlFor={`santa-group-rename-${group.id}`}>
-              New name for the group {group.label}
-            </label>
-            <input
-              id={`santa-group-rename-${group.id}`}
-              className="input"
-              value={label}
-              maxLength={detail.limits.name}
-              autoComplete="off"
-              autoFocus
-              onChange={(event) => setLabel(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  event.stopPropagation();
-                  closeRename();
-                }
-              }}
-            />
-            <Button type="submit" size="icon" variant="secondary" aria-label="Save group name">
-              <Check size={18} aria-hidden="true" />
-            </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              aria-label="Cancel renaming"
-              onClick={closeRename}
-            >
-              <X size={18} aria-hidden="true" />
-            </Button>
-          </form>
+        {renaming ? (
+          <SantaRename
+            id={`santa-group-rename-${group.id}`}
+            label={`New name for the group ${group.label}`}
+            saveLabel="Save group name"
+            value={group.label}
+            limit={detail.limits.name}
+            onSave={(text) => send({ type: 'rename_group', target: group.id, text })}
+            onClose={closeRename}
+          />
         ) : (
           <strong className="santa-group__name">{group.label}</strong>
         )}
@@ -90,7 +60,7 @@ function GroupRow({
             : 'No one in this group yet.'}
         </p>
       </div>
-      {label === null && (canChoose || canRename || canRemove) ? (
+      {!renaming && (canChoose || canRename || canRemove) ? (
         <div className="santa-group__actions">
           {canChoose ? (
             <Button
@@ -111,7 +81,7 @@ function GroupRow({
               aria-label={`Rename the group ${group.label}`}
               title="Rename"
               disabled={paused}
-              onClick={() => setLabel(group.label)}
+              onClick={() => setRenaming(true)}
             >
               <Pencil size={17} aria-hidden="true" />
             </Button>

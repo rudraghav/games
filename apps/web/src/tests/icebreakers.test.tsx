@@ -7,7 +7,6 @@ import {
   wouldRatherChoice,
   wouldRatherDetails,
   type Action,
-  type ActionOption,
   type Room,
 } from '@games/api-client';
 import { games } from '@games/api-client/catalog';
@@ -28,31 +27,18 @@ import { mapScreen } from '@games/api-client/mappers';
 import { findGames, teamGames } from '@/features/lounge/catalogue-search';
 import { occasionGames } from '@/features/lounge/occasions';
 import { tutorialLessons } from '@/shared/tutorial/lessons';
+import { actionOption } from './support/actions';
 
 const scenario = (id: string) => {
   const found = midgameScenarios.find((item) => item.id === id)!;
   return { room: mapRoom(found.room), selfId: found.selfId };
 };
-const option = (label: string, value: Partial<Action>): ActionOption => ({
-  label,
-  value: {
-    type: '',
-    card: '',
-    target: '',
-    color: '',
-    choice: '',
-    amount: 0,
-    slot: 0,
-    cards: [],
-    groups: [],
-    ...value,
-  } as Action,
-  input: value.type === 'write' ? 'text' : null,
-  minimum: value.type === 'write' ? 3 : null,
-  maximum: value.type === 'write' ? 100 : null,
-  step: 1,
-  eligibleCards: [],
-});
+const option = (label: string, value: Partial<Action>) =>
+  actionOption(
+    label,
+    value,
+    value.type === 'write' ? { input: 'text', minimum: 3, maximum: 100 } : {},
+  );
 function table(room: Room, selfId: string, change?: Partial<NonNullable<Room['game']>>) {
   const match = { ...room.game!, ...change };
   const Table = tableRegistry[room.gameId];

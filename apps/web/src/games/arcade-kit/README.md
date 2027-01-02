@@ -9,6 +9,7 @@ Every game:
 - `play-clock.ts`: the frame loop, and a call when the page is hidden or loses focus.
 - `frame-budget.ts`: when to draw less sharply so play stays smooth.
 - `sound-output.ts`: one route to the speakers with a limiter. `sound-synthesis.ts` makes the samples; there are no recordings.
+- `stream.ts`: repeatable numbers for artwork and sound. Rules keep their own seed.
 - `free-scene.ts`: frees a three.js scene and its renderer.
 - `scenery-kit.ts`, `scenery-surfaces.ts`, `actors-rig.ts`, `actor-gait.ts`: original models and how bodies move.
 

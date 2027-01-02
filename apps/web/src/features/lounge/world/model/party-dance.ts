@@ -2,6 +2,7 @@ import type { Party, PartyPulse } from '@games/api-client';
 import type { DanceAudio } from '../dance-audio';
 import type { LoungeWorld } from '../lounge-world';
 import type { Guest } from './party-visit';
+import { Store } from './store';
 
 export type DanceStep = NonNullable<PartyPulse['dance']>;
 export const moves = { sway: 'Sway', bounce: 'Bounce', spin: 'Spin' } satisfies Record<
@@ -56,26 +57,15 @@ type Percussion = Pick<DanceAudio, 'start' | 'update' | 'stop'>;
 
 /** Holds just this visit's choice. A slow echo must not undo a later stop.
  * No clock ticks through React and no per-guest sound sources. */
-export class DanceSession {
+export class DanceSession extends Store<State> {
   private clock = new DanceClock();
-  private state = idle;
-  private listeners = new Set<() => void>();
   private dancers: Dancer[] = [];
   private sound?: Percussion;
   private deadline = 0;
   private offerAfter = 0;
   private timer?: ReturnType<typeof setInterval>;
-  constructor(private readonly world: LoungeWorld) {}
-  snapshot = () => this.state;
-  subscribe = (fn: () => void) => {
-    this.listeners.add(fn);
-    return () => {
-      this.listeners.delete(fn);
-    };
-  };
-  private publish(next: State) {
-    this.state = next;
-    for (const listen of this.listeners) listen();
+  constructor(private readonly world: LoungeWorld) {
+    super(idle);
   }
   beat = (now: number) => this.clock.beat(now);
   accept(party: Party, sent: number, received: number) {
@@ -91,7 +81,7 @@ export class DanceSession {
     this.dancers = party.people.filter(
       (g): g is Dancer => g.id !== this.world.selfId && Boolean(g.dance),
     );
-    if (!this.state.available) this.publish({ ...idle, available: true });
+    if (!this.state.available) this.replace({ ...idle, available: true });
     this.draw();
     if (quiet && this.dancers.length && received >= this.offerAfter) {
       this.offerAfter = received + 30000;
@@ -100,7 +90,7 @@ export class DanceSession {
   }
   choose = (step: DanceStep | null) => {
     if (!this.state.available || this.state.step === step) return;
-    this.publish({ ...this.state, step });
+    this.patch({ step });
     this.draw();
   };
   private draw() {
@@ -123,15 +113,15 @@ export class DanceSession {
   async hear(sound: Percussion) {
     if (!this.state.available || this.sound) return;
     this.sound = sound;
-    this.publish({ ...this.state, audio: 'starting' });
+    this.patch({ audio: 'starting' });
     const ready = await sound.start();
     if (sound !== this.sound) return;
     if (!ready) {
       this.silence();
-      this.publish({ ...this.state, audio: 'failed' });
+      this.patch({ audio: 'failed' });
       return;
     }
-    this.publish({ ...this.state, audio: 'on' });
+    this.patch({ audio: 'on' });
     this.timer = setInterval(this.mix, 70);
     this.mix();
   }
@@ -143,14 +133,14 @@ export class DanceSession {
   }
   mute = () => {
     this.silence();
-    if (this.state.audio !== 'off') this.publish({ ...this.state, audio: 'off' });
+    if (this.state.audio !== 'off') this.patch({ audio: 'off' });
   };
   clear = () => {
     this.silence();
     if (this.state === idle) return;
     this.clock = new DanceClock();
     this.dancers = [];
-    this.publish(idle);
+    this.replace(idle);
     this.draw();
   };
 }

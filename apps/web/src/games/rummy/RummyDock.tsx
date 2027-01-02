@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Button, DecisionDock } from '@games/ui';
 import { rummyDetails, type Action, type ActionOption, type Card } from '@games/api-client';
 import type { TableProps } from '../types';
+import { ClearSelection } from '../shared/ClearSelection';
 import { repeatsNotice, turnState } from '../shared/turn-state';
 import type { RummyOut } from './rummy-view';
 
@@ -182,15 +183,7 @@ export function RummyDock({
           <span className="small muted">{context}</span>
         )}
         {note ? <span className="small rummy-dock-note">{note}</span> : null}
-        <button
-          className="text-button action-clear"
-          data-empty={!selectedCard}
-          disabled={!selectedCard}
-          tabIndex={selectedCard ? 0 : -1}
-          onClick={clear}
-        >
-          Clear selection
-        </button>
+        <ClearSelection selected={Boolean(selectedCard)} onClear={clear} />
       </div>
       <div className="action-choices" data-decision-actions={choices.length ? '' : undefined}>
         {choices}

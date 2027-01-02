@@ -1,6 +1,6 @@
 import type { Destination } from '@/shared/lounge-path';
 import { centre, layoutFor, places } from './destinations';
-import { houseHeight } from './house';
+import { floorHeight } from './house';
 import { inFrontOf, type Point } from './layout';
 import { brazier } from './room-plans';
 import { isTopDown } from './top-down';
@@ -95,7 +95,7 @@ export function placeNames(id: Destination): PlaceName[] {
         w: stop.width,
         d: stop.depth,
         ...instead[stop.id],
-        tall: (id === 'frat' ? houseHeight(stop.x, stop.z) : 0) + (tall[stop.id] ?? 1),
+        tall: floorHeight(id, stop.x, stop.z) + (tall[stop.id] ?? 1),
         always: true,
         opens: stop,
         walk: stop.approach,

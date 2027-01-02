@@ -38,7 +38,8 @@ first 20 frames and the synthetic presence never reaches the network.
 **Each room has a plan.** `world/model/floor-plan.ts` is the shared shape: tables, benches, solid
 objects, trails and the spots people arrive at. The garden's plan is `model/garden.ts`, the terrace,
 reef and observatory plans are in `model/room-plans.ts`, and Frat House and Dune Palace keep
-`model/venues.ts`. The salon still uses `model/layout.ts`. One plan feeds the furniture, the
+`model/venues.ts`. The salon still uses `model/layout.ts`. Ask `floorHeight` in `model/house.ts` how high
+the floor is, never the space's id. One plan feeds the furniture, the
 collisions, the painted floor (`room-ground.ts`, `room-floors.ts`, `moonlit-garden.ts`, `palace.ts`)
 and the small map, so change the plan and everything follows. Keep all six table ids and their seat
 counts. `model/room-plans.test.tsx`, `model/garden.test.tsx` and `model/destinations.test.tsx` walk
@@ -487,7 +488,7 @@ bundle; the home page and the room only carry an entry link from `shared/lounge-
   (house-party B5, Codex's `fire-crackle.mp3`): full on the hearth cushions, fading with the
   square of the distance and silent 10 units away (`model/fireside.ts`: `crackleLevel`,
   `crackleAt`), checked four times a second, silent in a hidden tab, and stopped on leaving the
-  salon or turning sounds off.
+  salon or turning sounds off. `fire-sound.ts` does this for the lounge and for a party.
 - **Codex's wave B art (9 December 2026,** files in `apps/web/public/lounge/` copied unchanged
   after checking Codex's hashes; placements from its JSON sidecars):
   - Emote badges, toy props and drinks are cut from their sheets in CSS (`.lounge-sprite`, one
@@ -640,6 +641,9 @@ responses across mutations. A new group resets the composer and disconnects
 voice. Text works without a microphone or voice SDK. Keep note bodies out
 of persistent caches and error reporting. See [the walkthrough and rollout
 checks](../../../../../docs/PARTY_CIRCLES.md).
+
+Each party session (circles, voice, dance, music, questions, house tables and
+teams) extends `Store` in `model/store.ts`, and React reads it with `useStore`.
 
 `model/party-groups.ts` turns the server's groups and people's places into rings,
 the places round a new circle and goodbyes. `party-lights.ts` draws them, and the

@@ -1,0 +1,53 @@
+/* The ranked table of a round game (`Scoreboard`). `.scoreboard` is the end-of-match list. */
+@layer components {
+  .scoreboard-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  .scoreboard-table th,
+  .scoreboard-table td {
+    padding: var(--space-2) var(--space-1);
+    border-bottom: 1px solid var(--color-border);
+    text-align: left;
+    vertical-align: baseline;
+  }
+  .scoreboard-table thead th {
+    color: var(--color-ink-muted);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .scoreboard-table__rank {
+    width: 28px;
+    color: var(--color-ink-muted);
+  }
+  .scoreboard-table__name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .scoreboard-table__winner {
+    margin-left: var(--space-2);
+    padding: 1px var(--space-2);
+    border-radius: 999px;
+    background: var(--color-ochre-light);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .scoreboard-table__round {
+    color: var(--color-ink-muted);
+  }
+  .scoreboard-table tr[data-result='right'] .scoreboard-table__round {
+    color: var(--color-ink);
+  }
+  .scoreboard-table__total {
+    width: 56px;
+    font-weight: 700;
+  }
+  .scoreboard-table th.scoreboard-table__total {
+    text-align: right;
+  }
+  .scoreboard-table tbody tr[data-self] {
+    background: var(--color-surface-muted);
+  }
+}

@@ -1,22 +1,11 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { Bot, Check } from 'lucide-react';
-import type { Room } from '@games/api-client';
-import { Avatar } from '@games/ui';
-import { seatName } from '@/games/shared/seat-names';
-
-type Member = Room['members'][number];
-
-export const plural = (count: number, one: string, many = `${one}s`) =>
-  `${count} ${count === 1 ? one : many}`;
-
-/** A seat's name as the screen prints it: the full name, with bots marked in words. */
-export function screenName(room: Room, id: string) {
-  return seatName(room.members.find((member) => member.id === id));
-}
-
-export function memberOf(room: Room, id: string): Member | undefined {
-  return room.members.find((member) => member.id === id);
-}
+import type { Match, Room } from '@games/api-client';
+import { MemberAvatar } from '@/games/shared/MemberAvatar';
+import { memberOf, type Member } from '@/games/shared/members';
+import { rankByTotal } from '@/games/shared/ranking';
+import { seatName, seatNameOf } from '@/games/shared/seat-names';
+import { plural } from '@/shared/words';
 
 /**
  * One seat on the big screen: avatar, full name, a Bot tag, and a short
@@ -47,13 +36,7 @@ export function ScreenSeat({
     );
   return (
     <li className="screen-seat" data-current={current || undefined} data-mark={mark || undefined}>
-      <Avatar
-        name={seatName(member)}
-        seed={member.avatar}
-        frame={member.frame}
-        photo={member.photo}
-        size="md"
-      />
+      <MemberAvatar member={member} name={seatName(member)} size="md" />
       <span className="screen-seat__copy">
         <strong>
           <span className="screen-seat__name">{seatName(member)}</span>
@@ -77,51 +60,89 @@ export function ScreenSeat({
   );
 }
 
-/** A ranked scoreboard: rank, name and points, the leaders first. */
-export function ScreenScores({
+/** The seats a step waits for, with a tick for each that has acted: who, never what. */
+export function ProgressSeats({
   room,
-  rows,
-  label,
-  // A room seats at most 20, so every player is listed.
-  limit = 20,
-  winners = [],
+  ids,
+  done,
+  doneLabel,
+  waitingLabel,
+  listLabel,
 }: {
   room: Room;
-  rows: { id: string; total: number; rank: number; note?: string }[];
-  label: string;
-  limit?: number;
-  winners?: string[];
+  ids: string[];
+  done: string[];
+  doneLabel: string;
+  waitingLabel: string;
+  listLabel: string;
 }) {
-  const shown = rows.slice(0, limit);
   return (
-    <section className="screen-scores" aria-label={label}>
-      <h2>{label}</h2>
-      <ol>
-        {shown.map((row) => (
-          <li key={row.id} data-winner={winners.includes(row.id) || undefined}>
-            <span className="screen-scores__rank">{row.rank}</span>
-            <span className="screen-scores__name">
-              {screenName(room, row.id)}
-              {memberOf(room, row.id)?.isBot ? <small> · Bot</small> : null}
-              {row.note ? <small> · {row.note}</small> : null}
-            </span>
-            {winners.includes(row.id) ? <span className="screen-chip">Winner</span> : null}
-            <span className="screen-scores__points">{plural(row.total, 'point')}</span>
-          </li>
-        ))}
-      </ol>
-      {rows.length > shown.length ? (
-        <p className="screen-muted">and {plural(rows.length - shown.length, 'more player')}</p>
-      ) : null}
-    </section>
+    <ul className="screen-seats screen-seats--small" aria-label={listLabel}>
+      {ids.map((id) => (
+        <ScreenSeat
+          key={id}
+          member={memberOf(room, id)}
+          mark={done.includes(id) ? 'tick' : null}
+          status={done.includes(id) ? doneLabel : waitingLabel}
+        />
+      ))}
+    </ul>
   );
 }
 
-/** Ranks by total, highest first; equal totals share a rank. */
-export function ranked(totals: { id: string; total: number }[]) {
-  const rows = [...totals].sort((a, b) => b.total - a.total);
-  return rows.map((row) => ({
-    ...row,
-    rank: rows.findIndex((other) => other.total === row.total) + 1,
-  }));
+/** How many seats have acted, above the seats themselves. */
+export function ScreenProgress({
+  word,
+  ...seats
+}: {
+  /** Ends the count: "2 of 5 ready". */
+  word: string;
+} & ComponentProps<typeof ProgressSeats>) {
+  const { ids, done } = seats;
+  return (
+    <>
+      <p className="screen-progress" aria-live="polite">
+        {ids.filter((id) => done.includes(id)).length} of {ids.length} {word}
+      </p>
+      <ProgressSeats {...seats} />
+    </>
+  );
+}
+
+/** The ranked scores, leaders first. Once the match is over they are final and name the winners. */
+export function MatchScores({
+  room,
+  match,
+  rows = rankByTotal(match.players.map((player) => ({ id: player.id, total: player.score }))),
+  label = 'Scores',
+}: {
+  room: Room;
+  match: Match;
+  rows?: { id: string; total: number; rank: number; note?: string }[];
+  label?: string;
+}) {
+  const finished = match.phase === 'finished';
+  const heading = finished ? 'Final scores' : label;
+  return (
+    <section className="screen-scores" aria-label={heading}>
+      <h2>{heading}</h2>
+      <ol>
+        {rows.map((row) => {
+          const winner = finished && match.winners.includes(row.id);
+          return (
+            <li key={row.id} data-winner={winner || undefined}>
+              <span className="screen-scores__rank">{row.rank}</span>
+              <span className="screen-scores__name">
+                {seatNameOf(room, row.id)}
+                {memberOf(room, row.id)?.isBot ? <small> · Bot</small> : null}
+                {row.note ? <small> · {row.note}</small> : null}
+              </span>
+              {winner ? <span className="screen-chip">Winner</span> : null}
+              <span className="screen-scores__points">{plural(row.total, 'point')}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
 }

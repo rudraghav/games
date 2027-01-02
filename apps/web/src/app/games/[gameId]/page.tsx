@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { games } from '@games/api-client/catalog';
+import { findGame, games } from '@games/api-client/catalog';
 import { GameEntry } from '@/features/game-entry/GameEntry';
 import { gamePath } from '@/shared/game-paths';
 
@@ -15,7 +15,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { gameId } = await params;
-  const game = games.find((entry) => entry.id === gameId);
+  const game = findGame(gameId);
   if (!game) notFound();
   return {
     title: `${game.name} · Games`,
@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function Page({ params, searchParams }: Props) {
   const { gameId } = await params;
-  const game = games.find((entry) => entry.id === gameId);
+  const game = findGame(gameId);
   if (!game) notFound();
   const { mode, players } = await searchParams;
   const count = typeof players === 'string' && /^\d+$/.test(players) ? Number(players) : 0;

@@ -2,8 +2,8 @@
 
 The registry binds generated game metadata to family compositions. All tables
 consume the viewer projection in `TableProps`; they never compute legal moves,
-deck order, winners or scores. `ActionPanel` renders server-owned choices and
-amount steps/payment eligibility. Shared visual vocabulary lives in `@games/ui`.
+deck order, winners or scores. `ActionPanel` renders one button per
+server-owned choice. Shared visual vocabulary lives in `@games/ui`.
 
 - `shared/CardTable`: shedding piles, seat strip and selected-card actions.
 - `deal`: banks/collections, public asset selection and private hand.
@@ -98,7 +98,7 @@ the carpet; see `twenty-nine/README.md`), `teen-patti`, `rummy` and `bluff`; eve
   every salon card up to 100px wide (60px elsewhere). Other games keep the vector
   deck.
 - **Chips** (Teen Patti): the pot and each seat's bet show the salon's printed
-  chip that fits the amount (`chipFace` in `casino/casino-pots.ts`, carried as
+  chip that fits the amount (`chipFace` in `shared/chips.ts`, carried as
   `data-chip`); the amount stays the text beside it.
 - **Dealer marker**: `.casino-dealer-button` or any `[data-dealer-marker]` on a
   salon table shows the brass star token and keeps its accessible name. None of
@@ -286,11 +286,12 @@ the projected main/split/double sum excludes the separate insurance stake.
 
 ## Stable decision workspaces
 
-`ActionPanel` composes the shared `DecisionDock`; selecting or clearing a card
-changes the contents of a fixed action area rather than inserting rows before
-the hand. The compact, standard and extended variants use bounded internal
-scrolling. Selection never switches a dock's size. The clear-control footprint
-stays reserved, and board squares, factories and card piles remain in place.
+Docks compose the shared `DecisionDock`. In the Uno and Rummy docks, selecting or
+clearing a card (`shared/ClearSelection`) changes the contents of a fixed action
+area rather than inserting rows before the hand. The compact, standard and extended
+variants use bounded internal scrolling. Selection never switches a dock's size. The
+clear-control footprint stays reserved, and board squares, factories and card piles
+remain in place.
 
 The instruction is said once. The `TurnNotice` above the table names the turn
 and gives the instruction (the tutorial coach does in guided play), so a dock

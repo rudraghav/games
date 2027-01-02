@@ -2,16 +2,27 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { cn } from '../lib/cn';
 
-interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonLook {
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   size?: 'sm' | 'md' | 'lg' | 'icon';
+}
+
+/** The button look for an element that is not a button, such as a link. */
+export function buttonClass(
+  { variant = 'primary', size = 'md' }: ButtonLook = {},
+  className?: string,
+) {
+  return cn('button', `button--${variant}`, `button--${size}`, className);
+}
+
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, ButtonLook {
   pending?: boolean;
   children: ReactNode;
 }
 
 export function Button({
-  variant = 'primary',
-  size = 'md',
+  variant,
+  size,
   pending = false,
   className,
   children,
@@ -21,7 +32,7 @@ export function Button({
   return (
     <button
       {...props}
-      className={cn('button', `button--${variant}`, `button--${size}`, className)}
+      className={buttonClass({ variant, size }, className)}
       disabled={disabled || pending}
       aria-busy={pending || undefined}
     >

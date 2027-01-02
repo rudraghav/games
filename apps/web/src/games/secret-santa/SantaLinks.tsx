@@ -1,14 +1,14 @@
 'use client';
-import { useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, Link2, Share2, Smartphone } from 'lucide-react';
 import { Avatar, Button, Ticket } from '@games/ui';
 import type { Match, Room, SantaDetails, SantaLink } from '@games/api-client';
 import { api } from '@/lib/session';
+import { useCanShare, useOrigin } from '@/shared/use-browser-value';
+import { useCopyShare } from '@/shared/use-copy-share';
 import { usePrivateViewScope } from '@/shared/use-private-view-scope';
 import { canDo, santaLinkPath, santaShareText } from './santa-actions';
-
-const never = () => () => undefined;
 
 /** The query that holds the organiser's links for one draw of one event. */
 export function santaLinksKey(roomId: string, matchId: string | null | undefined, draw: number) {
@@ -38,16 +38,8 @@ export function SantaLinks({
   onShow: (personId: string) => void;
 }) {
   const scope = usePrivateViewScope(selfId);
-  const origin = useSyncExternalStore(
-    never,
-    () => window.location.origin,
-    () => '',
-  );
-  const canShare = useSyncExternalStore(
-    never,
-    () => typeof navigator.share === 'function',
-    () => false,
-  );
+  const origin = useOrigin();
+  const canShare = useCanShare();
   // New links exist after every draw, so the draw number is part of the key.
   const links = useQuery<SantaLink[]>({
     queryKey: [...santaLinksKey(room.id, room.matchId, detail.drawNumber), scope],
@@ -56,8 +48,7 @@ export function SantaLinks({
     staleTime: Infinity,
     gcTime: 0,
   });
-  const [copied, setCopied] = useState('');
-  const [status, setStatus] = useState('');
+  const { copied, status, copy, share } = useCopyShare();
   // Shown only when this browser cannot copy: the address to select by hand.
   const [manual, setManual] = useState('');
   const tokens = new Map((links.data ?? []).map((link) => [link.id, link.token]));
@@ -66,40 +57,28 @@ export function SantaLinks({
     const token = tokens.get(personId);
     return token && origin ? `${origin}${santaLinkPath(token)}` : '';
   };
-  async function copy(personId: string, name: string) {
+  async function copyLink(personId: string, name: string) {
     const url = address(personId);
     if (!url) return;
-    try {
-      await navigator.clipboard.writeText(url);
-      setManual('');
-      setCopied(personId);
-      const done = `Link for ${name} copied.`;
-      setStatus(done);
-      window.setTimeout(() => {
-        setCopied((current) => (current === personId ? '' : current));
-        setStatus((current) => (current === done ? '' : current));
-      }, 4000);
-    } catch {
-      setCopied('');
-      setManual(personId);
-      setStatus(`Copying isn’t available here. Select the link for ${name} instead.`);
-    }
+    const ok = await copy(
+      personId,
+      url,
+      `Link for ${name} copied.`,
+      `Copying isn’t available here. Select the link for ${name} instead.`,
+    );
+    setManual(ok ? '' : personId);
   }
-  async function share(personId: string, name: string) {
+  function shareLink(personId: string, name: string) {
     const url = address(personId);
     if (!url) return;
-    try {
-      await navigator.share({
+    void share(
+      {
         title: detail.title || 'Secret Santa',
         text: santaShareText(name, detail.title),
         url,
-      });
-      setStatus(`Link for ${name} shared.`);
-    } catch (failure) {
-      // Closing the share sheet is a choice, not a problem to report.
-      if (failure instanceof DOMException && failure.name === 'AbortError') return;
-      setStatus('Sharing didn’t open. Copy the link instead.');
-    }
+      },
+      `Link for ${name} shared.`,
+    );
   }
   const ready = links.isSuccess;
   return (
@@ -147,7 +126,7 @@ export function SantaLinks({
                       variant="secondary"
                       aria-label={`Share link for ${person.name}`}
                       disabled={!hasLink}
-                      onClick={() => void share(person.id, person.name)}
+                      onClick={() => shareLink(person.id, person.name)}
                     >
                       <Share2 size={15} aria-hidden="true" />
                       Share
@@ -162,7 +141,7 @@ export function SantaLinks({
                         : `Copy link for ${person.name}`
                     }
                     disabled={!hasLink}
-                    onClick={() => void copy(person.id, person.name)}
+                    onClick={() => void copyLink(person.id, person.name)}
                   >
                     {copied === person.id ? (
                       <Check size={15} aria-hidden="true" />

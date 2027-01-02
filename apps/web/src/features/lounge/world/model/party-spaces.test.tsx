@@ -3,13 +3,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { mapParty } from '@games/api-client/house-party';
 import { destinations } from '@/shared/lounge-path';
+import { nameList as named } from '@/shared/words';
 import { isBackendRoute } from '@/lib/backend-routes';
 import { SpaceList } from '../PartySpaces';
 import { layoutFor } from './destinations';
 import { canHear, soundWalls, wallBetween } from './hearing';
 import { houseRoom } from './house';
 import { isFree } from './navigation';
-import { DoorWatch, doorPoints, named, theSpace, welcome, type Away } from './party-spaces';
+import { DoorWatch, doorPoints, theSpace, welcome, type Away } from './party-spaces';
 
 vi.mock('../scenery', () => ({ paintHorizon: vi.fn() }));
 

@@ -134,7 +134,7 @@ pnpm exec vitest run apps/web/src/tests/last-local-v16.test.tsx apps/web/src/tes
 node scripts/last-local/sweep.mjs --all
 ```
 
-`sweep.mjs` and `replay.mjs` give the scripted player extra health, because they check counts and a clean finish. `balance.mjs` uses normal health and measures how hard each mode is; add `--check` to fail when Classic, Swarm and Siege are out of order. All mode numbers live in `difficulty.ts`. `weapons.mjs --check` fails when a weapon family is not among the six quickest at a job it claims.
+`sweep.mjs` and `replay.mjs` give the scripted player extra health, because they check counts and a clean finish. `balance.mjs` uses normal health and measures how hard each mode is; add `--check` to fail when Classic, Swarm and Siege are out of order. All mode numbers live in `difficulty.ts`. `weapons.mjs --check` fails when a weapon family is not among the six quickest at a job it claims. These scripts, the co-op server and the portable builds share `scripts/lib/game-bundle.mjs`.
 
 The short matrix fires every standard weapon for 18 ticks on each layout, giving 2,720 starts. It also tests timed reloads across all 16 families. The longer sweep uses First Light, Siege, seed 224 and a scripted 60 Hz player. It expects a five-round extraction with 1,000 kills, two bosses and one champion on each of 33 destinations. Open Field can end in a wipe or at the six-minute limit. Omit `--all` to exercise Open Field, Indian Wedding and Ward Nine, or supply map IDs such as `dubai bali`. Output is one JSON record per map.
 

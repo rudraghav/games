@@ -1,10 +1,12 @@
 'use client';
 import { useId, useState } from 'react';
 import { Button, PaperPlayingCard, DecisionDock, Modal } from '@games/ui';
-import { paperDetails, type Card, type Match, type Room } from '@games/api-client';
+import { paperDetails, type Card, type Match } from '@games/api-client';
 import { PlayerStrip } from '../shared/PlayerStrip';
+import { viewerNames } from '../shared/seat-names';
 import { useTableDraft } from '../shared/table-draft';
 import { playerName, type TableProps } from '../types';
+import { plural } from '@/shared/words';
 import {
   duoEffects,
   duoKind,
@@ -14,24 +16,11 @@ import {
   type RoundSummary,
 } from './paper-view';
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 /** "Green Octopus": colour first, because colour is what scores. */
 export const cardName = (card: Card) =>
   `${card.color.charAt(0).toLocaleUpperCase()}${card.color.slice(1)} ${card.value}`;
 
-type Names = {
-  name: (id: string) => string;
-  inline: (id: string) => string;
-  own: (id: string) => string;
-};
-
-function names(room: Room, selfId: string): Names {
-  return {
-    name: (id) => (id === selfId ? 'You' : playerName(room, id)),
-    inline: (id) => (id === selfId ? 'you' : playerName(room, id)),
-    own: (id) => (id === selfId ? 'Your' : `${playerName(room, id)}’s`),
-  };
-}
+type Names = ReturnType<typeof viewerNames>;
 
 function outcome(summary: RoundSummary, who: Names) {
   const { caller, stopper } = summary;
@@ -76,7 +65,7 @@ function RoundResults({
   current: boolean;
   blocked: boolean;
 }) {
-  const who = names(room, selfId);
+  const who = viewerNames(room, selfId);
   const next = match.actions.find((option) => option.value.type === 'next_round');
   const rows = match.players
     .map((player) => ({ id: player.id, total: player.score, row: summary.result[player.id] }))
@@ -149,7 +138,7 @@ export function PaperTable(props: TableProps) {
   const { match, room, selfId, pending, onAction } = props;
   const data = paperDetails(match.detail);
   const extra = paperExtras(match.detail);
-  const who = names(room, selfId);
+  const who = viewerNames(room, selfId);
   const blocked = pending || room.paused;
   const options = match.actions;
   const find = (type: string) => options.find((option) => option.value.type === type);

@@ -8,6 +8,7 @@ import {
 } from '@games/api-client';
 import { cardConsequence, stackingRule, unoExtras } from '@/games/shared/uno-view';
 import { playerName } from '@/games/types';
+import { plural } from '../words';
 
 /** Compare only the learner's legal discards with the server's analysis of their hand. */
 export function cardPracticeMove(match: Match) {
@@ -113,7 +114,7 @@ export function cardPracticeHint(match: Match, option: ActionOption, room: Room,
     if (info?.valid)
       return 'This discard leaves all 13 cards in valid groups, including two sequences and a pure sequence. Declaring now wins the deal.';
     if (info && move.type === 'discard') {
-      const loss = `After this discard, your projected loss is ${info.deadwood} ${info.deadwood === 1 ? 'point' : 'points'}.`;
+      const loss = `After this discard, your projected loss is ${plural(info.deadwood, 'point')}.`;
       return info.scoring_gate
         ? `${loss} You have two sequences including a pure one, so only unmatched cards count, up to 80 points.`
         : `${loss} Until you have two sequences including a pure one, all non-joker cards count, up to 80 points.`;

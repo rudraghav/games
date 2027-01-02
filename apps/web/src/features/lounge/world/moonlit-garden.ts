@@ -1,5 +1,6 @@
 import { BufferGeometry, CircleGeometry, Float32BufferAttribute } from 'three';
 import type { Masonry } from './venue-architecture';
+import { disc, type Brush } from './brush';
 import { benchRect, trail } from './model/floor-plan';
 import {
   bamboo,
@@ -23,14 +24,6 @@ import { between, seeded } from './model/random';
  */
 const tau = Math.PI * 2;
 const { bounds } = salon;
-type Brush = CanvasRenderingContext2D;
-
-function blob(c: Brush, x: number, z: number, r: number, ink: string, ratio = 1, turn = 0) {
-  c.fillStyle = ink;
-  c.beginPath();
-  c.ellipse(x, z, r, r * ratio, turn, 0, tau);
-  c.fill();
-}
 
 /** A worn paving stone: a many-sided slab with a lit north-west edge and a dark joint. */
 function slab(c: Brush, r: () => number, x: number, z: number, size: number, ink: string) {
@@ -70,7 +63,7 @@ export function paintGarden(canvas: HTMLCanvasElement) {
   for (let i = 0; i < 260; i++) {
     const [x, z] = anywhere();
     const ink = ['#3c6a4f', '#5d8a5c', '#46755b', '#6b9362'][i % 4];
-    blob(c, x, z, range(0.5, 1.9), ink + '4d', range(0.4, 0.9), r() * tau);
+    disc(c, x, z, range(0.5, 1.9), ink + '4d', range(0.4, 0.9), r() * tau);
   }
   const trails = paths.map(({ line, width }) => ({ far: trail(line), width }));
   const gap = (x: number, z: number) =>
@@ -91,7 +84,7 @@ export function paintGarden(canvas: HTMLCanvasElement) {
   for (let i = 0; i < 46; i++) {
     const [x, z] = anywhere();
     for (let k = 0; k < 14; k++)
-      blob(
+      disc(
         c,
         x + range(-0.7, 0.7) * r(),
         z + range(-0.6, 0.6) * r(),
@@ -136,12 +129,12 @@ export function paintGarden(canvas: HTMLCanvasElement) {
 
   // Raked gravel round each table. The rings lead the eye in and mark where a table's group sits.
   for (const { x, z } of Object.values(gardenPlan.tables)) {
-    blob(c, x, z, 2.78, '#2c4a40a6');
-    blob(c, x, z, 2.7, '#b0b19b');
+    disc(c, x, z, 2.78, '#2c4a40a6');
+    disc(c, x, z, 2.7, '#b0b19b');
     for (let i = 0; i < 520; i++) {
       const a = r() * tau;
       const far = Math.sqrt(r()) * 2.66;
-      blob(
+      disc(
         c,
         x + far * Math.cos(a),
         z + far * Math.sin(a),
@@ -187,7 +180,7 @@ export function paintGarden(canvas: HTMLCanvasElement) {
     for (let i = 0; i < 210; i++) {
       const a = r() * tau;
       const far = 0.4 + 2.5 * r() ** 0.8;
-      blob(
+      disc(
         c,
         x + far * Math.cos(a),
         z + far * Math.sin(a),
@@ -204,9 +197,9 @@ export function paintGarden(canvas: HTMLCanvasElement) {
     const [x, z] = anywhere();
     const far = shore(x, z);
     if (far > 0.35) continue;
-    if (i < 6000) blob(c, x, z, range(0.2, 0.5), i % 2 ? '#40605499' : '#4d6c5a99', 0.8, r() * tau);
+    if (i < 6000) disc(c, x, z, range(0.2, 0.5), i % 2 ? '#40605499' : '#4d6c5a99', 0.8, r() * tau);
     else if (r() < Math.exp(far * 0.75))
-      blob(
+      disc(
         c,
         x,
         z,
@@ -220,7 +213,7 @@ export function paintGarden(canvas: HTMLCanvasElement) {
   // Decking. Boards fan out around the pool and run across each bridge.
   c.save();
   c.translate(moon.x, moon.z);
-  blob(c, 0, 0, ring.outer, '#38261f');
+  disc(c, 0, 0, ring.outer, '#38261f');
   const boards = 64;
   for (let i = 0; i < boards; i++) {
     const a = (i * tau) / boards;
@@ -266,7 +259,7 @@ export function paintGarden(canvas: HTMLCanvasElement) {
   }
   for (const [x, z, size] of stones) {
     slab(c, r, x, z, size, '#87958d');
-    blob(c, x - size * 0.2, z + size * 0.15, size * 0.5, '#a9b3a54d', 0.6, r() * tau);
+    disc(c, x - size * 0.2, z + size * 0.15, size * 0.5, '#a9b3a54d', 0.6, r() * tau);
   }
   c.restore();
 }

@@ -1,7 +1,6 @@
 import { z } from 'zod';
-import type { components } from './generated/schema';
+import { counts as points, type GameDetail } from './detail-schema';
 
-const points = z.record(z.string(), z.number().int().nonnegative());
 const partySchema = z.object({
   mode: z.enum(['spill-or-chill', 'most-likely', 'hot-seat']),
   round: z.number().int().positive(),
@@ -24,7 +23,7 @@ const partySchema = z.object({
 });
 
 /** Validate the personalized projection before it enters a party table. */
-export function partyDetails(detail: components['schemas']['GameView']['detail']) {
+export function partyDetails(detail: GameDetail) {
   const data = partySchema.parse(detail);
   return {
     mode: data.mode,

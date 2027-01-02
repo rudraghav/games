@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { Download } from 'lucide-react';
+import { buttonClass } from '@games/ui';
+import { ButtonLink } from '@/shared/ButtonLink';
+import { errorWords } from '@/shared/error-words';
 import { drawKeepsake } from './keepsake-picture';
 import { PICTURE, keepsakeAlt, keepsakeFile, type Night } from './model/party-keepsake';
 import './party-keepsake.css';
@@ -35,7 +37,7 @@ export function PartyKeepsake({ kept }: { kept: Kept }) {
       (problem: unknown) => {
         if (!gone)
           setPicture({
-            failed: problem instanceof Error ? problem.message : 'The picture didn’t load.',
+            failed: errorWords(problem, 'The picture didn’t load.'),
           });
       },
     );
@@ -62,7 +64,7 @@ export function PartyKeepsake({ kept }: { kept: Kept }) {
       <div className="party-keepsake-actions">
         {picture && 'url' in picture ? (
           <a
-            className="button button--primary button--md"
+            className={buttonClass({ variant: 'primary' })}
             href={picture.url}
             download={keepsakeFile(night, at)}
           >
@@ -70,9 +72,9 @@ export function PartyKeepsake({ kept }: { kept: Kept }) {
             Save picture
           </a>
         ) : null}
-        <Link className="button button--secondary button--md" href={away.href}>
+        <ButtonLink variant="secondary" href={away.href}>
           {away.label}
-        </Link>
+        </ButtonLink>
       </div>
     </main>
   );

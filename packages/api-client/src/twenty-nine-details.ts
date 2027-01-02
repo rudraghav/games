@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { components } from './generated/schema';
+import type { GameDetail } from './detail-schema';
 import { cardSchema } from './card-schema';
 
 /** 29's suits, as the server writes them. */
@@ -78,7 +78,7 @@ export type TwentyNineDetails = ReturnType<typeof twentyNineDetails>;
 export type TwentyNineTrick = z.infer<typeof trick>;
 export type TwentyNineLastDeal = NonNullable<TwentyNineDetails['lastDeal']>;
 
-export function twentyNineDetails(detail: components['schemas']['GameView']['detail']) {
+export function twentyNineDetails(detail: GameDetail) {
   const data = twentyNineSchema.parse(detail);
   return {
     deal: data.deal,

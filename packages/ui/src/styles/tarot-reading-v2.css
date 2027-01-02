@@ -145,14 +145,10 @@
   }
   .tarot-reading-card-heading {
     display: flex;
-    align-items: center;
-    gap: 14px;
   }
   .tarot-reading-card-heading > .tarot-card {
-    width: 64px;
     padding: 4px;
     border-radius: 7px;
-    box-shadow: none;
   }
   .tarot-reading-card-heading .tarot-name {
     display: none;

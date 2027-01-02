@@ -3,8 +3,10 @@ import { Check, Hotel, House, Info, Landmark, Plus, Tent } from 'lucide-react';
 import { Seat, PlayingCard, Button } from '@games/ui';
 import type { ActionOption, Card, DealDetails, Player } from '@games/api-client';
 import { OpponentPanel } from '../shared/OpponentPanel';
+import { memberOf, memberSeat } from '../shared/members';
 import type { TableProps } from '../types';
-import { pileName } from './presentation';
+import { plural } from '@/shared/words';
+import { pileName, tableCards } from './presentation';
 import { SHORT_SET_NAMES, bankTotal, debtNames, denominations } from './table-status';
 
 interface Props extends TableProps {
@@ -20,8 +22,6 @@ interface Props extends TableProps {
   onDestination: (option: ActionOption) => void;
   previewIds?: string[];
   targeted?: string;
-  targetable?: string[];
-  onTarget?: (id: string) => void;
 }
 
 const buildingIcons = { House, Hotel, Shack: Tent } as const;
@@ -39,9 +39,9 @@ function BuildingMark({ card }: { card: Card }) {
 export function DealPlayer(props: Props) {
   const { player, room, selfId, match, details, placements, selected } = props;
   const own = player.id === selfId;
-  const member = room.members.find((item) => item.id === player.id);
+  const seat = memberSeat(memberOf(room, player.id));
   const groups = Object.entries(player.properties);
-  const assets = [...player.bank, ...groups.flatMap(([, cards]) => cards)];
+  const assets = tableCards(player);
   const previewed = (cards: Card[]) => cards.some((card) => props.previewIds?.includes(card.id));
   const debts = details.debts[player.id] || [];
   const total = bankTotal(player.bank);
@@ -74,7 +74,7 @@ export function DealPlayer(props: Props) {
   const individualNotes = player.bank.some(selectable);
   const board = (
     <div className="deal-assets">
-      <section className="deal-bank" aria-label={`${own ? 'Your' : member?.name || 'Player'} bank`}>
+      <section className="deal-bank" aria-label={`${own ? 'Your' : seat.name} bank`}>
         <header>
           <span>
             <Landmark size={14} aria-hidden="true" /> Bank
@@ -243,14 +243,9 @@ export function DealPlayer(props: Props) {
         player={player}
         room={room}
         active={match.currentPlayer === player.id}
-        caption={`${player.count} card${player.count === 1 ? '' : 's'} · ${player.score}/3 sets`}
+        caption={`${plural(player.count, 'card')} · ${player.score}/3 sets`}
         className="deal-opponent"
         highlighted={props.targeted === player.id}
-        onTarget={
-          props.targetable?.includes(player.id) ? () => props.onTarget?.(player.id) : undefined
-        }
-        targetLabel={`Choose ${member?.name || 'player'}`}
-        targetDisabled={props.pending || room.paused}
         summary={
           <>
             <span
@@ -317,15 +312,10 @@ export function DealPlayer(props: Props) {
     >
       <div className="deal-player-heading">
         <Seat
+          {...seat}
           compact
-          name={member?.name || 'Player'}
-          avatar={member?.avatar}
-          frame={member?.frame}
-          photo={member?.photo}
-          bot={member?.isBot}
           you
           active={match.currentPlayer === player.id}
-          connected={member?.connected ?? false}
           caption={`${player.score} of 3 sets complete${debts.length ? ` · you owe ${debtNames(room, debts, selfId)}` : ''}`}
         />
       </div>

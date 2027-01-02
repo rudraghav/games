@@ -1,6 +1,8 @@
 import type { Party, PartyRun, PartyRunGrant, RunCommand } from '@games/api-client';
 import type { Crew } from '@/games/last-local/duo-crew';
+import { errorWords } from '@/shared/error-words';
 import type { connectRun, RunConnection } from './run-link';
+import { Store } from './store';
 
 /** Everything online comes in from the party, so the floor itself stays offline. */
 export interface RunDoor {
@@ -38,28 +40,19 @@ type Seat = {
  * One guest's place in the arcade's Last Local teams. The server says who is in each team. The
  * game itself runs between the players' browsers, over a connection that belongs to that team.
  */
-export class TeamSession {
-  private state = empty;
+export class TeamSession extends Store<TeamState> {
   private seat?: Seat;
   private known?: Set<string>;
-  private listeners = new Set<() => void>();
   private crewListeners = new Set<() => void>();
   private refresh: () => void = () => undefined;
 
   constructor(
     readonly self: string,
     private readonly door: RunDoor,
-  ) {}
-
-  subscribe = (notify: () => void) => {
-    this.listeners.add(notify);
-    return () => void this.listeners.delete(notify);
-  };
-  snapshot = () => this.state;
-  private set(next: Partial<TeamState>) {
-    this.state = { ...this.state, ...next };
-    for (const notify of [...this.listeners]) notify();
+  ) {
+    super(empty);
   }
+
   /** Ask the party for a fresh look after a change here. */
   onChange(refresh: () => void) {
     this.refresh = refresh;
@@ -73,7 +66,7 @@ export class TeamSession {
     const { runs, runsAvailable } = party;
     const { available, runs: old } = this.state;
     if (available !== runsAvailable || JSON.stringify(old) !== JSON.stringify(runs))
-      this.set({ available: runsAvailable, runs });
+      this.patch({ available: runsAvailable, runs });
     const known = this.known;
     this.known = new Set(runs.map((run) => run.id));
     const { seat } = this;
@@ -100,7 +93,7 @@ export class TeamSession {
     if (this.seat) return false;
     const seat: Seat = { controller: new AbortController(), since: Infinity, playing: false };
     this.seat = seat;
-    this.set({ joining: true, problem: '' });
+    this.patch({ joining: true, problem: '' });
     try {
       const grant = await this.door.ask(runId ? { action: 'join', runId } : { action: 'open' });
       if (!grant) throw new Error('This run is unavailable.');
@@ -119,14 +112,14 @@ export class TeamSession {
       seat.connection = connection;
       // The place is free again at once, even while this guest reads why.
       connection.onLost(() => this.giveBack(seat));
-      this.set({ joining: false, crew: this.crew(seat, grant, connection) });
+      this.patch({ joining: false, crew: this.crew(seat, grant, connection) });
       this.refresh();
       return true;
     } catch (error) {
       if (this.seat === seat) {
         this.leave();
-        this.set({
-          problem: error instanceof Error ? error.message : 'Couldn’t join. Try again.',
+        this.patch({
+          problem: errorWords(error, 'Couldn’t join. Try again.'),
         });
       }
       return false;
@@ -173,6 +166,6 @@ export class TeamSession {
     // Close first, so the others hear who left before the server closes the channel.
     seat.connection?.close();
     this.giveBack(seat);
-    this.set({ crew: null, joining: false });
+    this.patch({ crew: null, joining: false });
   };
 }

@@ -1,10 +1,6 @@
 import { z } from 'zod';
 import { cardSchema as card } from './card-schema';
-import type { components } from './generated/schema';
-
-type Detail = components['schemas']['GameView']['detail'];
-const count = z.number().int().nonnegative();
-const counts = z.record(z.string(), count);
+import { count, counts, type GameDetail } from './detail-schema';
 
 const paper = z.object({
   round: count,
@@ -40,5 +36,5 @@ const boop = z.object({
   outcome_reason: z.enum(['three-cats', 'eight-cats']).nullable().default(null),
   winning_cells: z.array(z.number().int().min(0).max(35)).default([]),
 });
-export const paperDetails = (detail: Detail) => paper.parse(detail);
-export const boopDetails = (detail: Detail) => boop.parse(detail);
+export const paperDetails = (detail: GameDetail) => paper.parse(detail);
+export const boopDetails = (detail: GameDetail) => boop.parse(detail);

@@ -29,15 +29,47 @@ export function partyPath(roomId: string) {
   return '/party/' + encodeURIComponent(roomId);
 }
 
+/** Signs in, then returns to `next`. */
+export const signInPath = (next: string) => '/sign-in?next=' + encodeURIComponent(next);
+
+/** Home, with the form that hosts a party in this space open. */
+export const hostPath = (zone: Destination) => '/?host=' + zone;
+
+/** What each space is called, in the lounge and at a party. */
+export const destinationNames = {
+  salon: 'Persian salon',
+  terrace: 'Monsoon terrace',
+  garden: 'Moonlit garden',
+  reef: 'Coral club',
+  stars: 'Starlight observatory',
+  dunes: 'Dune Palace',
+  frat: 'Frat House',
+  beach: 'Beach house',
+  fair: 'Night fair',
+  lodge: 'Snow lodge',
+} as const satisfies Record<Destination, string>;
+
 export const partyPlaces = [
-  { id: 'salon', name: 'Persian salon', activity: 'Raise a glass by the fire' },
-  { id: 'terrace', name: 'Monsoon terrace', activity: 'Release lanterns in the rain' },
-  { id: 'garden', name: 'Moonlit garden', activity: 'Feed the koi together' },
-  { id: 'reef', name: 'Coral club', activity: 'Blow bubbles from the shell' },
-  { id: 'stars', name: 'Starlight observatory', activity: 'Align the planets' },
-  { id: 'dunes', name: 'Dune Palace', activity: 'Dance between the palace stage and desert tents' },
-  { id: 'frat', name: 'Frat House', activity: 'Shoot pool, throw darts or play cup games' },
-  { id: 'beach', name: 'Beach house', activity: 'Swim, bounce and dance round a bonfire' },
-  { id: 'fair', name: 'Night fair', activity: 'Ride the carousel and crash bumper cars' },
-  { id: 'lodge', name: 'Snow lodge', activity: 'Skate on the lake and warm up by the fire' },
+  { id: 'salon', name: destinationNames.salon, activity: 'Raise a glass by the fire' },
+  { id: 'terrace', name: destinationNames.terrace, activity: 'Release lanterns in the rain' },
+  { id: 'garden', name: destinationNames.garden, activity: 'Feed the koi together' },
+  { id: 'reef', name: destinationNames.reef, activity: 'Blow bubbles from the shell' },
+  { id: 'stars', name: destinationNames.stars, activity: 'Align the planets' },
+  {
+    id: 'dunes',
+    name: destinationNames.dunes,
+    activity: 'Dance between the palace stage and desert tents',
+  },
+  {
+    id: 'frat',
+    name: destinationNames.frat,
+    activity: 'Shoot pool, throw darts or play cup games',
+  },
+  { id: 'beach', name: destinationNames.beach, activity: 'Swim, bounce and dance round a bonfire' },
+  { id: 'fair', name: destinationNames.fair, activity: 'Ride the carousel and crash bumper cars' },
+  {
+    id: 'lodge',
+    name: destinationNames.lodge,
+    activity: 'Skate on the lake and warm up by the fire',
+  },
 ] as const satisfies readonly { id: Destination; name: string; activity: string }[];

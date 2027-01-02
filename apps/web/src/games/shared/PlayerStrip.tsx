@@ -2,12 +2,13 @@
 import { useState, type KeyboardEvent } from 'react';
 import { Seat, HorizontalRail } from '@games/ui';
 import type { Player } from '@games/api-client';
+import { plural } from '@/shared/words';
 import type { TableProps } from '../types';
+import { memberOf, memberSeat } from './members';
 import { pendingPlayerIds } from './turn-state';
-import { distinctNames, seatName } from './seat-names';
+import { distinctNames, seatNameOf } from './seat-names';
+import { viewerFirst } from './seat-order';
 import { TableDecor } from './TableDecor';
-
-const plural = (count: number, unit: string) => `${count} ${unit}${count === 1 ? '' : 's'}`;
 
 function defaultCaption(player: Player) {
   if (player.eliminated) return 'Eliminated';
@@ -38,16 +39,14 @@ export function PlayerStrip({
   const pendingPlayers = pendingPlayerIds(match);
   const finished = match.phase === 'finished';
   const own = match.players.findIndex((player) => player.id === selfId);
-  const players =
-    own > 0 ? [...match.players.slice(own), ...match.players.slice(0, own)] : match.players;
+  const players = viewerFirst(match.players, selfId);
   // Reveal who the table is waiting for: the viewer's own pending decision
   // first, then the current player, then anyone still choosing.
   const focusId =
     (pendingPlayers?.includes(selfId) ? selfId : match.currentPlayer) ||
     pendingPlayers?.find((id) => id !== selfId) ||
     (own >= 0 ? selfId : players[0]?.id);
-  const member = (id: string) => room.members.find((item) => item.id === id);
-  const names = distinctNames(players.map((player) => seatName(member(player.id))));
+  const names = distinctNames(players.map((player) => seatNameOf(room, player.id)));
   const next =
     !finished && typeof match.detail.next_player === 'string' ? match.detail.next_player : null;
   const direction =
@@ -94,8 +93,7 @@ export function PlayerStrip({
         revealKey={focusId}
       >
         {players.map((player, index) => {
-          const seat = member(player.id);
-          const name = seat?.name || 'Player';
+          const seat = memberSeat(memberOf(room, player.id));
           const self = player.id === selfId;
           const active = pendingPlayers
             ? pendingPlayers.includes(player.id)
@@ -105,11 +103,10 @@ export function PlayerStrip({
           const badge =
             playerBadge?.(player) ||
             (next === player.id && next !== match.currentPlayer ? 'Next' : undefined);
-          const connected = seat?.connected ?? false;
           const summary = [
-            `${name}${self ? ' (you)' : ''}${seat?.isBot ? ', bot' : ''}`,
+            `${seat.name}${self ? ' (you)' : ''}${seat.bot ? ', bot' : ''}`,
             badge,
-            connected ? caption : `reconnecting, ${caption}`,
+            seat.connected ? caption : `reconnecting, ${caption}`,
             active ? activeLabel.toLowerCase() : null,
           ]
             .filter(Boolean)
@@ -130,17 +127,12 @@ export function PlayerStrip({
               onKeyDown={onKeyDown}
             >
               <Seat
-                name={name}
+                {...seat}
                 displayName={self ? 'You' : names[index]}
-                avatar={seat?.avatar}
-                frame={seat?.frame}
-                photo={seat?.photo}
-                bot={seat?.isBot}
                 compact
                 nameLayout="wrap"
                 active={active}
                 activeLabel={activeLabel}
-                connected={connected}
                 caption={caption}
                 badge={badge}
               />

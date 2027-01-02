@@ -1,4 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three';
+import type { Brush } from './brush';
 import type { Enamel } from './landmarks';
 import type { TableSpot } from './model/layout';
 
@@ -61,7 +62,6 @@ export function diwan(art: Enamel, x: number, z: number, yaw: number, table: num
   art.oval('#ffcc78', [x, 0.284, z], [0.073, 0.034, 0.073], 0, 0, 6);
 }
 
-type Brush = CanvasRenderingContext2D;
 function diamond(c: Brush, x: number, z: number, a: number, b: number, colour: string) {
   c.fillStyle = colour;
   c.beginPath();

@@ -18,7 +18,9 @@ import {
   X,
   ChevronUp,
 } from 'lucide-react';
+import { plural } from '@/shared/words';
 import { isShowing, pressTool, type RoomToolId, type RoomToolsState } from './room-tools-state';
+import type { RoomConnection } from './useRoom';
 
 export interface RoomTool {
   id: RoomToolId;
@@ -37,13 +39,20 @@ export interface RoomTool {
   className?: string;
 }
 
-export interface ConnectionStatus {
-  state: 'offline' | 'reconnecting' | 'live' | 'connected';
+interface ConnectionStatus {
+  state: RoomConnection;
   title: string;
   label: string;
   /** The word that fits under the toolbar on wide screens. */
   short: string;
 }
+
+export const connectionWords: Record<RoomConnection, Omit<ConnectionStatus, 'state'>> = {
+  offline: { title: 'No network connection', label: 'Offline', short: 'Offline' },
+  reconnecting: { title: 'Trying to reach the table', label: 'Reconnecting', short: 'Retrying' },
+  live: { title: 'Live updates connected', label: 'Live', short: 'Live' },
+  connected: { title: 'Checking the table regularly', label: 'Connected', short: 'Online' },
+};
 
 const icons: Record<RoomToolId, typeof BookOpen> = {
   rules: BookOpen,
@@ -96,7 +105,7 @@ export function RoomToolsButton({
       ) : null}
       {unread ? (
         <span id={note} hidden>
-          {unread} unread {unread === 1 ? 'message' : 'messages'}
+          {plural(unread, 'unread message')}
         </span>
       ) : null}
     </button>
@@ -260,7 +269,7 @@ export function RoomTools({
                     {tool.unread > 9 ? '9+' : tool.unread}
                   </span>
                   <span id={`${tool.id}-unread`} hidden>
-                    {tool.unread} unread {tool.unread === 1 ? 'message' : 'messages'}
+                    {plural(tool.unread, 'unread message')}
                   </span>
                 </>
               ) : null}

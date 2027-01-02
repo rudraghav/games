@@ -5,8 +5,15 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Modal } from '@games/ui';
 import { ChevronRight, Check } from 'lucide-react';
 import { api } from '@/lib/session';
+import { ButtonLink } from '@/shared/ButtonLink';
 import { keys } from '@/shared/query-keys';
-import { loungePath, partyPlaces, type Destination } from '@/shared/lounge-path';
+import {
+  hostPath,
+  loungePath,
+  partyPlaces,
+  signInPath,
+  type Destination,
+} from '@/shared/lounge-path';
 import { RoomDialog } from '@/shared/RoomDialog';
 import { Preview } from './world/Spaces';
 import './party-setup.css';
@@ -88,12 +95,9 @@ export function PartySetup({ initial, close }: { initial: Destination; close: ()
             <p>
               Sign in with Google to host. Your friends can join as guests using your invitation.
             </p>
-            <Link
-              href={'/sign-in?next=' + encodeURIComponent('/?host=' + zone)}
-              className="button button--primary button--md"
-            >
+            <ButtonLink href={signInPath(hostPath(zone))} variant="primary">
               Sign in to host a party
-            </Link>
+            </ButtonLink>
           </div>
         )}
       </Modal>

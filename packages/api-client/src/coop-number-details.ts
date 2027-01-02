@@ -1,18 +1,14 @@
 import { z } from 'zod';
 import { cardSchema as card } from './card-schema';
-import type { components } from './generated/schema';
+import { count, counts, type GameDetail } from './detail-schema';
 import { pokerEvaluation } from './casino-details';
-
-type Detail = components['schemas']['GameView']['detail'];
-const nonnegative = z.number().int().nonnegative();
-const counts = z.record(z.string(), nonnegative);
 
 const mode = z.enum(['simultaneous', 'turn']);
 const gang = z.object({
   heist: z.number().int().min(1).max(5),
   street: z.number().int().min(0).max(3),
-  vaults: nonnegative.max(3),
-  alarms: nonnegative.max(3),
+  vaults: count.max(3),
+  alarms: count.max(3),
   chips: z.record(z.string(), z.number().int().min(1).max(6).nullable()),
   history: z.array(z.record(z.string(), z.number().int().min(1).max(6))).max(4),
   revealed: z.array(z.string()),
@@ -30,7 +26,7 @@ const six = z.object({
   round: z.number().int().positive(),
   trick: z.number().int().min(1).max(10),
   rows: z.array(z.array(card).min(1).max(5)).length(4),
-  row_penalties: z.array(nonnegative).length(4),
+  row_penalties: z.array(count).length(4),
   selected_players: z.array(z.string()),
   own_selection: card.nullable(),
   revealed: z.array(z.object({ player: z.string(), card })).max(10),
@@ -42,5 +38,5 @@ const six = z.object({
   pending_players: z.array(z.string()),
 });
 
-export const gangDetails = (detail: Detail) => gang.parse(detail);
-export const sixNimmtDetails = (detail: Detail) => six.parse(detail);
+export const gangDetails = (detail: GameDetail) => gang.parse(detail);
+export const sixNimmtDetails = (detail: GameDetail) => six.parse(detail);

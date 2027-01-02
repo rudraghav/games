@@ -1,17 +1,20 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, ArrowRight, Settings2, Bot } from 'lucide-react';
-import { Avatar, Button, Seat } from '@games/ui';
+import { Button, Seat } from '@games/ui';
 import type { BotLevel, Room } from '@games/api-client';
 import { gameById } from '@games/api-client/catalog';
 import { GameArt } from '@/shared/GameArt';
-import { nameList } from '@/games/shared/turn-state';
+import { MemberAvatar } from '@/games/shared/MemberAvatar';
+import { memberOf } from '@/games/shared/members';
 import { BotSeat } from './BotSeat';
 import { InvitePanel } from './InvitePanel';
 import { StartCountdown } from './StartCountdown';
 import { adultsOnly } from '@/shared/adults-only';
+import { AdultsBadge } from '@/shared/AdultsBadge';
 import { isQuizSettings, quizSummary } from '@/shared/quiz-settings';
 import { useMediaQuery } from '@/shared/use-media-query';
+import { nameList } from '@/shared/words';
 
 interface LobbyProps {
   room: Room;
@@ -70,7 +73,7 @@ export function Lobby({
   const game = gameById(room.gameId);
   const solo = game.maxPlayers === 1;
   const seated = room.members.filter((member) => member.seated);
-  const own = room.members.find((member) => member.id === selfId);
+  const own = memberOf(room, selfId);
   const arrived = useArrivals(seated.map((member) => member.id));
   const host = room.ownerId === selfId;
   const readyCount = seated.filter((member) => member.ready && member.connected).length;
@@ -91,7 +94,7 @@ export function Lobby({
         <ul aria-label="Who wants to play again">
           {voters.map((member) => (
             <li key={member.id} data-voted={member.ready || undefined}>
-              <Avatar name={member.name} seed={member.avatar} frame={member.frame} photo={member.photo} size="sm" />
+              <MemberAvatar member={member} name={member.name} size="sm" />
               {member.ready ? <Check size={12} aria-hidden="true" /> : null}
             </li>
           ))}
@@ -131,66 +134,69 @@ export function Lobby({
       </div>
     </>
   );
-  const startControls = room.startsIn !== null ? (
-    <StartCountdown
-      startsIn={room.startsIn}
-      host={host}
-      onCancel={() => cancelStart?.()}
-      onDone={() => {
-        if (host) countdownDone?.();
-      }}
-    />
-  ) : rematch && !solo ? (
-    vote
-  ) : (
-    <>
-      <div className="lobby-start" role="group" aria-label="Get ready to play">
-        <Button
-          variant={own?.ready ? 'secondary' : 'primary'}
-          pending={pending}
-          onClick={ready}
-          // Joining a seat makes you ready; pressing again steps back until you are.
-          aria-pressed={own?.seated ? Boolean(own.ready) : undefined}
-        >
-          {own?.ready ? (
-            <>
-              <Check size={16} />
-              You’re ready
-            </>
-          ) : own?.seated ? (
-            'I’m ready'
-          ) : (
-            'Take an open seat'
-          )}
-        </Button>
-        {host ? (
+  const startControls =
+    room.startsIn !== null ? (
+      <StartCountdown
+        startsIn={room.startsIn}
+        host={host}
+        onCancel={() => cancelStart?.()}
+        onDone={() => {
+          if (host) countdownDone?.();
+        }}
+      />
+    ) : rematch && !solo ? (
+      vote
+    ) : (
+      <>
+        <div className="lobby-start" role="group" aria-label="Get ready to play">
           <Button
-            // One filled action: readying up first, then starting once that is possible.
-            variant={own?.ready && canStart ? 'primary' : 'secondary'}
-            onClick={start}
-            disabled={!canStart || pending}
+            variant={own?.ready ? 'secondary' : 'primary'}
+            pending={pending}
+            onClick={ready}
+            // Joining a seat makes you ready; pressing again steps back until you are.
+            aria-pressed={own?.seated ? Boolean(own.ready) : undefined}
           >
-            {game.family === 'tarot' ? 'Open my deck' : 'Start game'}
-            {!canStart && !solo && seated.length >= game.minPlayers ? ` · ${readyCount} of ${seated.length} ready` : null}
-            <ArrowRight size={16} />
+            {own?.ready ? (
+              <>
+                <Check size={16} />
+                You’re ready
+              </>
+            ) : own?.seated ? (
+              'I’m ready'
+            ) : (
+              'Take an open seat'
+            )}
           </Button>
-        ) : (
-          <p className="small muted">The host starts when everyone’s ready.</p>
-        )}
-      </div>
-      {!canStart && host ? (
-        <p className="small muted">
-          {solo
-            ? game.id === 'tarot'
-              ? 'Mark yourself ready, then open your deck.'
-              : 'Mark yourself ready, then start your game.'
-            : seated.length < game.minPlayers
-              ? `Bring at least ${game.minPlayers} players to the table.`
-              : 'Everyone seated needs to be connected and ready.'}
-        </p>
-      ) : null}
-    </>
-  );
+          {host ? (
+            <Button
+              // One filled action: readying up first, then starting once that is possible.
+              variant={own?.ready && canStart ? 'primary' : 'secondary'}
+              onClick={start}
+              disabled={!canStart || pending}
+            >
+              {game.family === 'tarot' ? 'Open my deck' : 'Start game'}
+              {!canStart && !solo && seated.length >= game.minPlayers
+                ? ` · ${readyCount} of ${seated.length} ready`
+                : null}
+              <ArrowRight size={16} />
+            </Button>
+          ) : (
+            <p className="small muted">The host starts when everyone’s ready.</p>
+          )}
+        </div>
+        {!canStart && host ? (
+          <p className="small muted">
+            {solo
+              ? game.id === 'tarot'
+                ? 'Mark yourself ready, then open your deck.'
+                : 'Mark yourself ready, then start your game.'
+              : seated.length < game.minPlayers
+                ? `Bring at least ${game.minPlayers} players to the table.`
+                : 'Everyone seated needs to be connected and ready.'}
+          </p>
+        ) : null}
+      </>
+    );
   // A big table (up to 20 seats) puts Ready and Start above its long seat list.
   const crowded = room.capacity > 10;
   const controlsFirst = rematch || crowded;
@@ -217,11 +223,7 @@ export function Lobby({
                 </p>
               ) : null}
               {/* The 18+ edition is marked in words wherever the room is shown. */}
-              {adultsOnly(room.settings) ? (
-                <span className="adults-badge" title="Naughty edition (18+)">
-                  18+
-                </span>
-              ) : null}
+              {adultsOnly(room.settings) ? <AdultsBadge /> : null}
             </div>
           </div>
           {host ? (

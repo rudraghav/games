@@ -1,5 +1,6 @@
 import type { Match, Room } from '@games/api-client';
 import { gameById } from '@games/api-client/catalog';
+import { nameList } from '@/shared/words';
 import { playerName } from '../types';
 
 export function pendingPlayerIds(match: Match): string[] | null {
@@ -42,14 +43,6 @@ export function pendingPlayerIds(match: Match): string[] | null {
       .map((player) => player.id);
   }
   return null;
-}
-
-/** Joins names for a sentence, collapsing long lists so a phone banner stays short. */
-export function nameList(names: string[], limit = 3) {
-  if (names.length <= 1) return names[0] || '';
-  if (names.length > limit)
-    return `${names.slice(0, limit - 1).join(', ')} and ${names.length - limit + 1} more`;
-  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }
 
 /** The finished match in one line, said from the viewer's seat. */

@@ -1,5 +1,6 @@
 import type { Room } from '@games/api-client';
-import { gameById, games } from '@games/api-client/catalog';
+import { findGame } from '@games/api-client/catalog';
+import { groupRoomCode, roomShortPath } from '@/shared/room-invite';
 
 /**
  * Which big-screen layout draws a room. Dedicated layouts cover the games most
@@ -31,7 +32,7 @@ const byFamily: Record<string, ScreenLayout> = {
 
 /** A game's family, or null for an id this build's catalogue does not have. */
 export function familyOf(gameId: string) {
-  return games.some((game) => game.id === gameId) ? gameById(gameId).family : null;
+  return findGame(gameId)?.family ?? null;
 }
 
 export function screenLayout(room: Pick<Room, 'status' | 'gameId' | 'game'>): ScreenLayout {
@@ -82,11 +83,12 @@ export function showsReadOnlyTable(gameId: string) {
  * for the big screen's QR code (empty until the page knows its own address). Never the host's
  * secret /join/ link: a screen on a TV shows only what anyone in the room may already read.
  */
-export function joinLine(origin: string, code: string, group: (code: string) => string) {
+export function joinLine(origin: string, code: string, group = groupRoomCode) {
   // A private party table has no independent join link or QR code.
   if (!code) return { link: '', code: '', url: '' };
   const host = origin.replace(/^https?:\/\//, '');
-  return { link: `${host}/r/${code}`, code: group(code), url: origin ? `${origin}/r/${code}` : '' };
+  const path = roomShortPath(code);
+  return { link: `${host}${path}`, code: group(code), url: origin ? `${origin}${path}` : '' };
 }
 
 export type JoinLine = ReturnType<typeof joinLine>;

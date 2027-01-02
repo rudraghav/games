@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { mapRoom } from '@games/api-client/mappers';
 import { gameById } from '@games/api-client/catalog';
 import type { Match, Room } from '@games/api-client';
 import { midgameScenarios } from '@/stories/generated/midgame-scenarios';
@@ -17,11 +16,11 @@ import {
   wagerView,
 } from '@/games/casino/casino-guidance';
 import { groupSettledPots } from '@/games/casino/casino-pots';
+import { tableProps } from './support/table-props';
 
 const scenario = (id: string) => {
   const fixture = midgameScenarios.find((item) => item.id === id)!;
-  const room = mapRoom(fixture.room);
-  return { room, match: room.game!, selfId: fixture.selfId };
+  return tableProps(fixture.room, fixture.selfId);
 };
 const option = (match: Match, type: string) =>
   match.actions.find((item) => item.value.type === type)!;

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Card, Match, Room } from '@games/api-client';
+import { plural } from '@/shared/words';
 import { playerName } from '../types';
 
 /**
@@ -121,7 +122,6 @@ export function colourCounts(cards: Card[]) {
 export const colourName = (color: string | null | undefined) =>
   color ? color.charAt(0).toUpperCase() + color.slice(1) : '';
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 const cards = (count: number) => plural(count, 'card');
 
 interface Context {

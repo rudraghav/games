@@ -1,4 +1,5 @@
 import { grit, render, sampleRate, tone, type Layer } from '../arcade-kit/sound-synthesis';
+import { stream } from '../arcade-kit/stream';
 
 // Two bars repeat with a different answer on the fourth. The quiet continuous
 // layer is filtered air, surf or machinery depending on the two cutoff frequencies.
@@ -148,14 +149,13 @@ export function soundscape(id: string, arcade: boolean) {
   const out = new Float32Array(length);
   const fast = 1 - Math.exp((-2 * Math.PI * air) / sampleRate);
   const slow = 1 - Math.exp((-2 * Math.PI * 125) / sampleRate);
-  let seed = Math.floor(root * 412),
-    high = 0,
+  const noise = stream(Math.floor(root * 412));
+  let high = 0,
     low = 0;
   const cycles = Math.round(((root / 2) * length) / sampleRate);
   for (let i = 0; i < length; i++) {
     const turn = (i / length) * 2 * Math.PI;
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    const white = seed / 0x80000000 - 1;
+    const white = noise.next() * 2 - 1;
     high += fast * (white - high);
     low += slow * (white - low);
     const swell = 0.72 + 0.28 * Math.sin(turn * 3);

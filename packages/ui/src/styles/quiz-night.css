@@ -178,71 +178,8 @@
   }
 
   /* ---------- Scoreboard ---------- */
-  .quiz-heading {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-1) var(--space-3);
-    margin-bottom: var(--space-2);
-  }
-  .quiz-heading h2 {
-    font-size: 17px;
-    font-weight: 700;
-  }
   .quiz-scores > p {
     margin: var(--space-2) 0 0;
-  }
-  .quiz-board {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 14px;
-  }
-  .quiz-board th,
-  .quiz-board td {
-    padding: var(--space-2) var(--space-1);
-    border-bottom: 1px solid var(--color-border);
-    text-align: left;
-    vertical-align: baseline;
-  }
-  .quiz-board thead th {
-    color: var(--color-ink-muted);
-    font-size: 13px;
-    font-weight: 500;
-  }
-  .quiz-board__rank {
-    width: 28px;
-    color: var(--color-ink-muted);
-  }
-  .quiz-board__name {
-    font-weight: 600;
-    overflow-wrap: anywhere;
-  }
-  .quiz-board__winner {
-    margin-left: var(--space-2);
-    padding: 1px var(--space-2);
-    border-radius: 999px;
-    background: var(--color-ochre-light);
-    font-size: 12px;
-    font-weight: 600;
-    white-space: nowrap;
-  }
-  .quiz-board__pick {
-    color: var(--color-ink-muted);
-  }
-  .quiz-board tr[data-result='right'] .quiz-board__pick {
-    color: var(--color-ink);
-  }
-  .quiz-board__total {
-    width: 56px;
-    text-align: right;
-    font-weight: 700;
-  }
-  .quiz-board th.quiz-board__total {
-    text-align: right;
-  }
-  .quiz-board tbody tr[data-self] {
-    background: var(--color-surface-muted);
   }
 
   @media (min-width: 640px) {

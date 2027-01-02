@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { VolumeX, Volume2 } from 'lucide-react';
 import type { PartyRecord } from '@games/api-client';
 import { Button, Modal } from '@games/ui';
+import { errorWords } from '@/shared/error-words';
 import { setSounds, useSoundsOn } from '@/shared/sound';
 import { records, type PartyMusic } from './model/party-music';
 import { Disc, RecordCrate } from './RecordCrate';
@@ -33,7 +34,7 @@ export function PartyDecks({
       // Someone who puts a record on wants to hear it.
       if (record && !sound) setSounds(true);
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : 'Could not change the record.');
+      setProblem(errorWords(error, 'Could not change the record.'));
     } finally {
       setPending(undefined);
     }

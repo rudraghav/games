@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { components } from './generated/schema';
+import type { GameDetail } from './detail-schema';
 
 const number = z.number().int().min(1).max(90);
 const prizeKey = z.enum(['early_five', 'top_line', 'middle_line', 'bottom_line', 'full_house']);
@@ -38,7 +38,7 @@ const housieSchema = z
 export type HousiePrizeKey = z.infer<typeof prizeKey>;
 export type HousieDetails = ReturnType<typeof housieDetails>;
 
-export function housieDetails(detail: components['schemas']['GameView']['detail']) {
+export function housieDetails(detail: GameDetail) {
   const data = housieSchema.parse(detail);
   return {
     ticket: data.ticket,

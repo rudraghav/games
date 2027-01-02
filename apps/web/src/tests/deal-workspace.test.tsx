@@ -14,18 +14,11 @@ import {
 } from '@/games/deal/presentation';
 import { dealScenarios } from '@/stories/generated/deal-scenarios';
 import { fixtures } from '@/stories/generated/rooms';
+import { tableProps } from './support/table-props';
 
 function scenario(id: string) {
   const fixture = dealScenarios.find((item) => item.id === id)!;
-  const room = mapRoom(fixture.room);
-  return {
-    fixture,
-    room,
-    match: room.game!,
-    selfId: fixture.selfId,
-    pending: false,
-    onAction: () => undefined,
-  };
+  return { fixture, ...tableProps(fixture.room, fixture.selfId) };
 }
 
 describe('Engine-projected Deal workspace', () => {

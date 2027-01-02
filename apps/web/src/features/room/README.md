@@ -198,6 +198,15 @@ closes a review or reveal, and a fair window before a bot may catch an
 unannounced UNO (see `backend/app/bots/README.md`). The page never decides
 pacing itself.
 
+## Small shared pieces
+
+- `SwitchButton`: an on/off setting in the tools panel; it says On or Off itself.
+- `connectionWords` (`RoomTools.tsx`): the words for each connection state.
+- `card-family.ts`: the card face a game's public moves use, or null for a game
+  without cards. Activity and the action toasts both read it.
+- `storeRoom` (`room-snapshot.ts`): keep the room a write returned, unless a newer
+  revision is already cached. Use it instead of `setQueryData` inside this feature.
+
 ## Verification
 
 `apps/web/src/tests/room-tools.test.tsx` covers the tools state, pin choice and

@@ -1,10 +1,10 @@
 'use client';
-import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, rouletteDetails, slotsDetails } from '@games/api-client';
 import { gameById } from '@games/api-client/catalog';
 import { Button } from '@games/ui';
 import { api } from '@/lib/session';
+import { ButtonLink } from '@/shared/ButtonLink';
 import { SiteHeader } from '@/shared/SiteHeader';
 import { usePrivateViewScope } from '@/shared/use-private-view-scope';
 import { gamePath } from '@/shared/game-paths';
@@ -41,12 +41,12 @@ export function SavedChanceSession({
       <SiteHeader />
       <main className="saved-reading-page page-width">
         <nav className="hero-actions saved-reading-nav" aria-label="Result navigation">
-          <Link href="/profile" className="button button--secondary button--md">
+          <ButtonLink href="/profile" variant="secondary">
             Back to profile
-          </Link>
-          <Link href={gamePath(gameId)} className="button button--secondary button--md">
+          </ButtonLink>
+          <ButtonLink href={gamePath(gameId)} variant="secondary">
             Back to {gameById(gameId).name}
-          </Link>
+          </ButtonLink>
         </nav>
         <h1>{gameById(gameId).name} results</h1>
         {saved.isPending ? (

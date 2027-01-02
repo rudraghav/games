@@ -55,6 +55,14 @@ export function houseFloorRay(origin: XYZ, direction: XYZ): Point | null {
   return ground >= 0 ? at(ground) : null;
 }
 
+/** The spaces whose floor is not all on one level. */
+const raised: Partial<Record<string, { height: typeof houseHeight; ray: typeof houseFloorRay }>> = {
+  frat: { height: houseHeight, ray: houseFloorRay },
+};
+export const floorHeight = (zone: string, x: number, z: number) => raised[zone]?.height(x, z) ?? 0;
+/** Where a ray meets the floor; undefined when the floor is flat. */
+export const raisedFloorRay = (zone: string) => raised[zone]?.ray;
+
 // Thin cutaway walls share the same segments as navigation. Leave gaps at
 // each staircase, at the portal and around the trophy's gathering circle.
 export type Wall = {

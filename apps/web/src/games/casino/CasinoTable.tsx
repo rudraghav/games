@@ -14,14 +14,18 @@ import {
   blackjackSeatHands,
   feltCue,
   holdemCall,
-  namer,
   seatMoves,
   seatResult,
   winningCards,
 } from './casino-guidance';
-import { holdemPublic, teenPublic } from './casino-public';
-import { chipFace, livePotNames } from './casino-pots';
+import { teenPublic } from './casino-public';
+import { livePotNames } from './casino-pots';
 import { useMediaQuery } from '@/shared/use-media-query';
+import { signed } from '@/shared/words';
+import { chipFace } from '../shared/chips';
+import { memberOf, memberSeat } from '../shared/members';
+import { viewerNames } from '../shared/seat-names';
+import { viewerFirst } from '../shared/seat-order';
 import { TableDecor } from '../shared/TableDecor';
 
 type Spot = [number, number];
@@ -171,18 +175,14 @@ export function CasinoTable(props: TableProps) {
   const teenPatti = match.id === 'teen-patti' ? teenPattiDetails(match.detail) : null;
   const teen = match.id === 'teen-patti' ? teenPublic(match) : null;
   const finished = match.phase === 'finished';
-  const who = namer(room, selfId);
+  const { name, inline } = viewerNames(room, selfId);
   const callAmount = holdemCall(match, selfId);
   const activeHand =
     match.phase === 'playing' && match.currentPlayer === selfId ? blackjack?.activeHand : null;
   const hitChance = activeHand != null ? blackjackHitBustChance(match) : null;
   const wager = teenPatti ? match.actions.find((option) => option.value.type === 'bet') : undefined;
   const showOwnHand = blackjack ? blackjack.hands.length > 0 : match.hand.length > 0;
-  const viewer = Math.max(
-    0,
-    match.players.findIndex((player) => player.id === selfId),
-  );
-  const players = [...match.players.slice(viewer), ...match.players.slice(0, viewer)];
+  const players = viewerFirst(match.players, selfId);
   const action = room.lastAction?.version === room.matchVersion ? room.lastAction : null;
   const cue = feltCue(room, match, selfId);
   const moves = finished ? {} : seatMoves(room, match);
@@ -197,7 +197,7 @@ export function CasinoTable(props: TableProps) {
     : teenPatti?.sideshow_target
       ? { [teenPatti.sideshow_target]: 'Your sideshow pick' }
       : {};
-  const potWinners = match.winners.map((id) => who(id)).join(' and ');
+  const potWinners = match.winners.map(inline).join(' and ');
   const dealerValue = blackjack ? visibleBlackjackValue(match.community) : null;
   const dealerNote = !blackjack
     ? null
@@ -226,7 +226,7 @@ export function CasinoTable(props: TableProps) {
       behavior: event && !reduced ? 'smooth' : 'auto',
     });
   }, [activeHand, event, reduced]);
-  const livePots = holdem && !finished ? holdemPublic(match).live_pots : [];
+  const livePots = holdem && !finished ? holdem.livePots : [];
   const liveNames = livePotNames(livePots);
   return (
     <MotionConfig reducedMotion={reduced ? 'always' : 'never'}>
@@ -334,7 +334,6 @@ export function CasinoTable(props: TableProps) {
             </div>
             <div className="casino-seats">
               {players.map((player, index) => {
-                const member = room.members.find((item) => item.id === player.id);
                 const [x, y] = seatSpot(match.id, players.length, index);
                 const style = { '--seat-x': `${x}%`, '--seat-y': `${y}%` } as CSSProperties;
                 const publicCards = player.cards.filter((card) => card !== null);
@@ -405,15 +404,10 @@ export function CasinoTable(props: TableProps) {
                         />
                       ) : null}
                       <Seat
-                        name={member?.name || 'Player'}
+                        {...memberSeat(memberOf(room, player.id))}
                         you={player.id === selfId}
-                        avatar={member?.avatar}
-                        frame={member?.frame}
-                        photo={member?.photo}
-                        bot={member?.isBot}
                         compact
                         nameLayout="wrap"
-                        connected={member?.connected ?? false}
                         active={current}
                         caption={caption}
                       />
@@ -586,12 +580,12 @@ export function CasinoTable(props: TableProps) {
                           value?.total === 21);
                       const outcome = settlement
                         ? settlement.outcome === 'blackjack'
-                          ? `Blackjack ${signed(settlement.net)}`
+                          ? `Blackjack ${signed(settlement.net, '±0')}`
                           : settlement.outcome === 'push'
                             ? 'Push'
                             : (value?.total ?? 0) > 21
-                              ? `Bust ${signed(settlement.net)}`
-                              : `${settlement.outcome === 'win' ? 'Win' : 'Loss'} ${signed(settlement.net)}`
+                              ? `Bust ${signed(settlement.net, '±0')}`
+                              : `${settlement.outcome === 'win' ? 'Win' : 'Loss'} ${signed(settlement.net, '±0')}`
                         : null;
                       return (
                         <motion.section
@@ -679,7 +673,7 @@ export function CasinoTable(props: TableProps) {
               </summary>
               <p className="small">
                 {Object.entries(holdem.contributions)
-                  .map(([id, amount]) => `${who(id, true)} ${amount}`)
+                  .map(([id, amount]) => `${name(id)} ${amount}`)
                   .join(' · ')}
               </p>
               <ul>
@@ -690,9 +684,9 @@ export function CasinoTable(props: TableProps) {
                     </strong>
                     <span>
                       {livePots.length > 1
-                        ? `${layer.eligible.map((id) => who(id, true)).join(', ')} can win it${
+                        ? `${layer.eligible.map(name).join(', ')} can win it${
                             layer.all_in.length
-                              ? ` (${layer.all_in.map((id) => who(id, true)).join(', ')} all in)`
+                              ? ` (${layer.all_in.map(name).join(', ')} all in)`
                               : ''
                           }`
                         : 'Everyone still in the hand can win it.'}
@@ -735,5 +729,3 @@ export function CasinoTable(props: TableProps) {
     </MotionConfig>
   );
 }
-
-const signed = (value: number) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : '±0');

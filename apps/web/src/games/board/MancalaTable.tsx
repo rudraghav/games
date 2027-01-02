@@ -2,9 +2,11 @@
 import { useRef, useState } from 'react';
 import { MancalaPit } from '@games/ui';
 import { PlayerStrip } from '../shared/PlayerStrip';
+import { viewerNames } from '../shared/seat-names';
 import { playerName, type TableProps } from '../types';
 import { BoardViewport } from './BoardViewport';
-import { mancalaExtras, plural } from './details';
+import { plural } from '@/shared/words';
+import { mancalaExtras } from './details';
 
 /** Seat 0 owns pits 0-5 and store 6; seat 1 owns pits 7-12 and store 13. */
 const owner = (index: number) => (index < 7 ? 0 : 1);
@@ -23,8 +25,8 @@ export function MancalaTable(props: TableProps) {
   const far = 1 - near;
   const seatId = (seat: number) => match.players[seat]?.id || '';
   const ownerName = (index: number) => playerName(room, seatId(owner(index)));
-  const whose = (seat: number) =>
-    seatId(seat) === selfId ? 'your' : `${playerName(room, seatId(seat))}’s`;
+  const { name, own, ownInline } = viewerNames(room, selfId);
+  const whose = (seat: number) => ownInline(seatId(seat));
   const pitName = (index: number) =>
     index === 6 || index === 13
       ? `${whose(owner(index))} store`
@@ -153,7 +155,7 @@ export function MancalaTable(props: TableProps) {
   let event: string | null = null;
   if (extras.lastCapture) {
     const mover = owner(extras.lastCapture.pit);
-    event = `${seatId(mover) === selfId ? 'You' : playerName(room, seatId(mover))} captured ${plural(extras.lastCapture.seeds, 'seed')}, emptying ${pitName(extras.lastCapture.opposite)}.`;
+    event = `${name(seatId(mover))} captured ${plural(extras.lastCapture.seeds, 'seed')}, emptying ${pitName(extras.lastCapture.opposite)}.`;
   }
   if (extras.sweep)
     event = `${event ? `${event} ` : ''}One side ran out of seeds, so the rest were swept: ${plural(extras.sweep[near], 'seed')} into ${whose(near)} store, ${plural(extras.sweep[far], 'seed')} into ${whose(far)}.`;
@@ -173,10 +175,7 @@ export function MancalaTable(props: TableProps) {
           <span className="board-instruction">{instruction}</span>
           {event ? <span className="board-event">{event}</span> : null}
         </div>
-        <p className="mancala-owner">
-          {seatId(far) === selfId ? 'Your pits' : `${playerName(room, seatId(far))}’s pits`} · store
-          on the left
-        </p>
+        <p className="mancala-owner">{own(seatId(far))} pits · store on the left</p>
         <BoardViewport
           label="Mancala board"
           overview={
@@ -211,8 +210,8 @@ export function MancalaTable(props: TableProps) {
           </div>
         </BoardViewport>
         <p className="mancala-owner">
-          {seatId(near) === selfId ? 'Your pits' : `${playerName(room, seatId(near))}’s pits`} ·{' '}
-          {seatId(near) === selfId ? 'your store' : 'store'} on the right · sow counterclockwise
+          {own(seatId(near))} pits · {seatId(near) === selfId ? 'your store' : 'store'} on the right
+          · sow counterclockwise
         </p>
       </section>
     </div>

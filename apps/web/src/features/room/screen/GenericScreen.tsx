@@ -5,6 +5,7 @@ import { StandardDeckProvider } from '@games/ui';
 import { gameById } from '@games/api-client/catalog';
 import { tableRegistry } from '@/games/registry';
 import { tableCardBack, tableDeck, tableTheme } from '@/games/table-themes';
+import { memberOf } from '@/games/shared/members';
 import { turnState } from '@/games/shared/turn-state';
 import { optimizeCardArt } from '@/shared/card-art';
 import { latestMove } from '../move-description';
@@ -46,13 +47,12 @@ export function GenericScreen({ room, match }: { room: Room; match: Match }) {
       </section>
       <ul className="screen-seats" aria-label="Players">
         {match.players.map((player) => {
-          const member = room.members.find((item) => item.id === player.id);
           const winner = finished && match.winners.includes(player.id);
           const current = !finished && match.currentPlayer === player.id;
           return (
             <ScreenSeat
               key={player.id}
-              member={member}
+              member={memberOf(room, player.id)}
               current={current}
               mark={current ? 'turn' : null}
               status={[

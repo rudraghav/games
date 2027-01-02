@@ -1,19 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { mapRoom } from '@games/api-client/mappers';
 import type { Match, Room } from '@games/api-client';
 import { midgameScenarios } from '@/stories/generated/midgame-scenarios';
 import { SkyjoTable } from '@/games/skyjo/SkyjoTable';
 import { FlipSevenTable } from '@/games/modern/FlipSevenTable';
 import { TrioTable } from '@/games/modern/TrioTable';
 import type { TableProps } from '@/games/types';
+import { tableProps } from './support/table-props';
 
 type Activity = Room['activity'][number];
 
 function scenario(id: string) {
   const fixture = midgameScenarios.find((item) => item.id === id)!;
-  const room = mapRoom(fixture.room);
-  return { room, match: room.game!, selfId: fixture.selfId };
+  return tableProps(fixture.room, fixture.selfId);
 }
 
 /** The same public table seen by another seat: no legal actions and no private draw. */

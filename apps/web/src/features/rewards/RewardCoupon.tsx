@@ -1,6 +1,6 @@
 import { Check, Lock, Ticket as TicketIcon } from 'lucide-react';
 import type { Reward } from '@games/api-client';
-import { Avatar, Button, PlayingCard, Ticket } from '@games/ui';
+import { Avatar, Button, ErrorNote, PlayingCard, Ticket } from '@games/ui';
 
 export type RewardAction = 'redeem' | 'use' | 'remove';
 
@@ -132,11 +132,7 @@ export function RewardCoupon({
           )}
         </div>
       )}
-      {error ? (
-        <p className="error-note reward-error" role="alert">
-          {error}
-        </p>
-      ) : null}
+      <ErrorNote className="reward-error">{error}</ErrorNote>
     </Ticket>
   );
 }

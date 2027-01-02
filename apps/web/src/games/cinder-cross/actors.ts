@@ -10,6 +10,7 @@ import {
 import type { Body } from './model';
 import { Rig } from '../arcade-kit/actors-rig';
 import { gaits } from '../arcade-kit/actor-gait';
+import { stream } from '../arcade-kit/stream';
 
 export type ActorPose = Omit<Body, 'hp'> & {
   attack: number;
@@ -36,11 +37,7 @@ const { sin, cos, PI } = Math;
 // Soot, streaks and small burns, shared across the rig's lit batches.
 // Keep the eyes, headlamps and contact shadows independent of this pigment.
 function scorch() {
-  let seed = 3752;
-  function noise() {
-    seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
-    return (seed >>> 0) / 4294967296;
-  }
+  const noise = stream(3752).next;
   const data = new Uint8Array(128 * 128 * 4);
   for (let i = 0; i < data.length; i += 4) {
     data.fill(149 + 106 * noise(), i, i + 3);

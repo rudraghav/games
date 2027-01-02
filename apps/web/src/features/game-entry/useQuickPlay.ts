@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@games/api-client';
+import { memberOf } from '@/games/shared/members';
 import { api } from '@/lib/session';
 import { roomPath } from '@/shared/game-paths';
 import { keys } from '@/shared/query-keys';
@@ -65,7 +66,7 @@ export function useQuickPlay(gameId: string) {
       const room = await api.quickPlay(gameId, requestId, botCount);
       cache.setQueryData(keys.room(room.id), room);
       if (!mounted.current) return;
-      const player = room.members.find((member) => member.id === room.ownerId);
+      const player = memberOf(room, room.ownerId);
       if (player) {
         try {
           rememberPlayer(player.name, player.avatar);

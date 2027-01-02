@@ -1,21 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { GemDistrictArt, AzulTileArt, TokenArt } from '@games/ui';
-import { mapRoom } from '@games/api-client/mappers';
 import { fixtures } from '@/stories/generated/rooms';
 import { CasinoTable } from '@/games/casino/CasinoTable';
 import { playerName } from '@/games/types';
+import { tableProps } from './support/table-props';
 
 const props = (id: string) => {
   const fixture = fixtures.find((item) => item.room.game_id === id)!;
-  const room = mapRoom(fixture.room);
-  return {
-    room,
-    match: room.game!,
-    selfId: fixture.selfId,
-    onAction: () => undefined,
-    pending: false,
-  };
+  return tableProps(fixture.room, fixture.selfId);
 };
 
 describe('Compact complete table presentation', () => {

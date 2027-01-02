@@ -1,4 +1,5 @@
 import type { ActionOption, Card, shitheadDetails } from '@games/api-client';
+import { ordinal } from '@/shared/words';
 
 type Details = ReturnType<typeof shitheadDetails>;
 type LastPlay = Details['last_play'];
@@ -19,15 +20,7 @@ export const stageNames: Record<Details['stages'][string], string> = {
   out: 'escaped',
 };
 
-export function finishPlace(index: number) {
-  if (index < 0) return '';
-  const place = index + 1;
-  const suffix =
-    place % 100 >= 11 && place % 100 <= 13
-      ? 'th'
-      : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[place % 10] || 'th';
-  return `${place}${suffix}`;
-}
+export const finishPlace = (index: number) => (index < 0 ? '' : ordinal(index + 1));
 
 /** What the next card must do, from the public comparison rank and house rules. */
 export function requirement(data: Pick<Details, 'comparison_rank' | 'low_required' | 'settings'>) {

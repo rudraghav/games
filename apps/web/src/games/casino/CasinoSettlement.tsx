@@ -1,9 +1,10 @@
 import { blackjackDetails, holdemDetails, type Room } from '@games/api-client';
+import { plural } from '@/shared/words';
 import { groupSettledPots } from './casino-pots';
-import { holdemPublic, teenPublic } from './casino-public';
+import { teenPublic } from './casino-public';
 
 const signed = (amount: number) => `${amount > 0 ? '+' : ''}${amount}`;
-const chips = (amount: number) => `${amount} chip${amount === 1 ? '' : 's'}`;
+const chips = (amount: number) => plural(amount, 'chip');
 
 /** The saved settlement is authoritative; no winners or shares are recomputed. */
 export function CasinoSettlement({ room }: { room: Room }) {
@@ -109,7 +110,6 @@ export function CasinoSettlement({ room }: { room: Room }) {
     );
   }
   const data = holdemDetails(match.detail);
-  const hands = holdemPublic(match).hand_evaluations;
   if (!data.pots.length && !Object.keys(data.refunds).length) return null;
   const pots = groupSettledPots(data.pots);
   return (
@@ -163,7 +163,7 @@ export function CasinoSettlement({ room }: { room: Room }) {
             <li key={`hand-${id}`}>
               <strong>
                 {name(id)}
-                {match.winners.includes(id) ? ' wins' : ''}: {hands[id]?.short ?? hand.category}
+                {match.winners.includes(id) ? ' wins' : ''}: {hand.short ?? hand.category}
               </strong>
               <span>{hand.description}</span>
               <span>Best five: {hand.cards.map((card) => card.label).join(' · ')}</span>

@@ -1,9 +1,8 @@
 import { z } from 'zod';
-import type { components } from './generated/schema';
+import { counts as tally, type GameDetail } from './detail-schema';
 
 const index = z.number().int().min(0).max(2);
 const statements = z.array(z.string()).length(3);
-const tally = z.record(z.string(), z.number().int().nonnegative());
 
 const revealSchema = z
   .object({
@@ -58,7 +57,7 @@ const twoTruthsSchema = z
 export type TwoTruthsDetails = ReturnType<typeof twoTruthsDetails>;
 export type TwoTruthsReveal = NonNullable<TwoTruthsDetails['reveal']>;
 
-export function twoTruthsDetails(detail: components['schemas']['GameView']['detail']) {
+export function twoTruthsDetails(detail: GameDetail) {
   const data = twoTruthsSchema.parse(detail);
   return {
     ready: data.ready,

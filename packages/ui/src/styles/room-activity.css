@@ -1,27 +1,4 @@
 @layer components {
-  .room-panel {
-    display: flex;
-    flex-direction: column;
-    height: calc(100dvh - 64px);
-    position: sticky;
-    top: 0;
-  }
-  .room-panel-switch {
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--color-border);
-  }
-  .room-panel-switch .choice-group {
-    width: 100%;
-  }
-  .room-panel-switch .choice-group > button {
-    flex: 1;
-    min-height: 44px;
-  }
-  .room-panel > .chat {
-    flex: 1;
-    min-height: 0;
-    height: auto;
-  }
   .room-activity {
     padding: 16px;
     min-height: 0;
@@ -119,11 +96,5 @@
     gap: 6px;
     overflow-x: auto;
     padding: 4px 2px 10px;
-  }
-  @media (max-width: 1099px) {
-    .room-panel {
-      position: static;
-      height: min(72dvh, 720px);
-    }
   }
 }

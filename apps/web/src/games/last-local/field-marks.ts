@@ -1,3 +1,4 @@
+import { stream } from '../arcade-kit/stream';
 import { Pixels } from './arcade-tiles';
 
 // Things to steer by on the open grass: a cracked road, ploughed rows, graves, a flooded hollow.
@@ -10,13 +11,6 @@ const wide = 14 * unit,
 const tau = Math.PI * 2;
 
 type Paint = (c: CanvasRenderingContext2D, pick: (n: number) => number) => void;
-
-function stream(seed: number) {
-  return (range: number) => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return Math.floor((seed / 4294967296) * range);
-  };
-}
 
 function blot(
   c: CanvasRenderingContext2D,
@@ -528,7 +522,7 @@ export function paintMarks() {
     const p = new Pixels(wide, high, 2);
     p.c.save();
     p.c.translate(wide / 2, high / 2);
-    paint(p.c, stream(4177 + i * 977));
+    paint(p.c, stream(4177 + i * 977).upTo);
     p.c.restore();
     return p;
   });
@@ -539,7 +533,7 @@ export function fieldMarks() {
   // One tile of worn tarmac, repeated along the road.
   const tar = new Pixels(96, 96, 2);
   {
-    const pick = stream(88123);
+    const pick = stream(88123).upTo;
     tar.c.fillStyle = '#2f302e';
     tar.c.fillRect(0, 0, 96, 96);
     for (let i = 0; i < 620; i++) {

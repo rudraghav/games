@@ -2,6 +2,7 @@ import { pace as modePace } from './difficulty';
 import type { Cue, Effect, Enemy, Gun, Player, Point, Shot, Slot, State } from './types';
 import type { EliteKind } from './elites';
 import type { Navigation } from './sim-geometry';
+import { inHand } from './loadout';
 import { scoreHurt, type ScoreRun } from './score-run';
 import type { Streets } from './street-push';
 import { tuned } from './upgrades';
@@ -151,8 +152,7 @@ export function loadGun(gun: Gun): Slot {
   return { gun, upgraded: false, ammo: gun.mag, reserve: gun.reserve };
 }
 export function held(s: SimState): Slot {
-  const p = s.player;
-  return p.sidearm || !p.primary ? p.backup : p.primary;
+  return inHand(s.player);
 }
 export function hurt(s: SimState, damage: number, p = s.player, source?: Point) {
   if (p.invulnerable > 0 || p.hp <= 0) return;

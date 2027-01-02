@@ -2,9 +2,10 @@
 import { DoorOpen } from 'lucide-react';
 import { Avatar, Button, Modal } from '@games/ui';
 import type { Destination } from '@/shared/lounge-path';
+import { nameList } from '@/shared/words';
 import { places } from './model/destinations';
 import type { Guest, Self } from './model/party-visit';
-import { named, type Away } from './model/party-spaces';
+import type { Away } from './model/party-spaces';
 import { Preview } from './Spaces';
 import './party-spaces.css';
 
@@ -33,7 +34,11 @@ export function SpaceList({ spaces, current, self, people, elsewhere, live, go }
             <div>
               <strong>{places[id].name}</strong>
               <small>
-                {here ? named(['You', ...others]) : others.length ? named(others) : 'Nobody yet'}
+                {here
+                  ? nameList(['You', ...others])
+                  : others.length
+                    ? nameList(others)
+                    : 'Nobody yet'}
               </small>
             </div>
             <span className="party-spaces-faces" aria-hidden>

@@ -3,7 +3,7 @@ import { useId, useState } from 'react';
 import { Button } from '@games/ui';
 import type { AstrologyReading as SavedAstrology } from '@games/api-client';
 import { AstrologyChart } from './AstrologyChart';
-import { formatDegree } from './astrology-presentation';
+import { formatDegree, systemLabel } from './astrology-presentation';
 import { asksOnly } from './reading-text';
 
 /**
@@ -73,13 +73,13 @@ export function AstrologyReading({
             <section
               className="astrology-interpretation"
               key={system}
-              aria-label={`${system === 'western' ? 'Western' : 'Vedic'} interpretation`}
+              aria-label={`${systemLabel(system)} interpretation`}
             >
-              <h4>{system === 'western' ? 'Western' : 'Vedic'} perspective</h4>
+              <h4>{systemLabel(system)} perspective</h4>
               {anchors.length ? (
                 <p
                   className="astrology-reading-anchors"
-                  aria-label={`${system === 'western' ? 'Western' : 'Vedic'} reading placements`}
+                  aria-label={`${systemLabel(system)} reading placements`}
                 >
                   {anchors
                     .map(

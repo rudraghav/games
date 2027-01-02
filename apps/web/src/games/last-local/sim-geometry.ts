@@ -18,7 +18,10 @@ export const inside = (p: Point, r: Rect, margin = 0) =>
 
 // Feet use a small, common footprint. A giant can follow a walker through a narrow
 // alley. Weapon hit boxes use the separate, larger visible radius of its torso.
-const FOOT = 0.42;
+export const FOOT = 0.42;
+/** Feet clear of the edges of the 40 x 30 square. */
+export const onFloor = (x: number, y: number) =>
+  x >= FOOT && y >= FOOT && x <= 40 - FOOT && y <= 30 - FOOT;
 const EPS = 1e-6;
 
 // Map walls are static between buildNav calls. For routine moves and
@@ -49,15 +52,7 @@ export function move(p: Point, dx: number, dy: number, walls: Rect[], open = fal
   // Axis sliding, resolving even very thin barricades by testing the leading edge.
   const ox = p.x,
     oy = p.y;
-  if (
-    walls.length &&
-    Math.abs(dx) <= MAX_STEP &&
-    Math.abs(dy) <= MAX_STEP &&
-    ox >= FOOT &&
-    ox <= 40 - FOOT &&
-    oy >= FOOT &&
-    oy <= 30 - FOOT
-  ) {
+  if (walls.length && Math.abs(dx) <= MAX_STEP && Math.abs(dy) <= MAX_STEP && onFloor(ox, oy)) {
     const index = nearby.get(walls);
     if (index && index.count === walls.length)
       walls = index.cells[Math.floor(oy) * 40 + Math.floor(ox)] ?? empty;
@@ -141,14 +136,7 @@ export function buildNav(walls: Rect[]): Navigation {
           cost: Infinity,
           closed: false,
         };
-        if (
-          p.x < FOOT ||
-          p.y < FOOT ||
-          p.x > 40 - FOOT ||
-          p.y > 30 - FOOT ||
-          walls.some((v) => inside(p, v, FOOT))
-        )
-          continue;
+        if (!onFloor(p.x, p.y) || walls.some((v) => inside(p, v, FOOT))) continue;
         for (let i = 0; i < corners.length; i++) {
           const q = corners[i];
           if (clear(p, q, walls, FOOT - EPS)) {

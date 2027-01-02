@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
+import { ButtonLink } from '@/shared/ButtonLink';
 import { loungePath } from '@/shared/lounge-path';
 import { Minimize2, Sofa, X } from 'lucide-react';
 import { dockablePath } from '@/shared/lounge-dock-signal';
@@ -125,9 +126,9 @@ export default function LoungePip({ path }: { path: string }) {
         </svg>
       </Link>
       <div className="lounge-pip-actions">
-        <Link href={loungePath(dock.zone)} className="button button--secondary button--md">
+        <ButtonLink href={loungePath(dock.zone)} variant="secondary">
           Back to the lounge
-        </Link>
+        </ButtonLink>
         <button type="button" className="lounge-pip-icon" onClick={() => leaveDock()} aria-label="Leave the lounge">
           <X size={16} aria-hidden="true" />
         </button>

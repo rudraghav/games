@@ -6,10 +6,11 @@ import {
   type Room,
   type WouldRatherSide,
 } from '@games/api-client';
-import { nameList } from '@/games/shared/turn-state';
 import { splitView } from '@/games/party/would-rather-view';
-import { standings, votesByStatement } from '@/games/two-truths/two-truths-view';
-import { ScreenScores, ScreenSeat, memberOf, plural, ranked, screenName } from './ScreenParts';
+import { seatNameOf } from '@/games/shared/seat-names';
+import { standings, voters, votesByStatement } from '@/games/two-truths/two-truths-view';
+import { nameList, plural } from '@/shared/words';
+import { MatchScores, ScreenProgress } from './ScreenParts';
 
 /**
  * Would you rather on a TV: the two options large, who has decided (a tick,
@@ -18,7 +19,7 @@ import { ScreenScores, ScreenSeat, memberOf, plural, ranked, screenName } from '
  */
 export function WouldYouRatherScreen({ room, match }: { room: Room; match: Match }) {
   const data = wouldRatherDetails(match.detail);
-  const name = (id: string) => screenName(room, id);
+  const name = (id: string) => seatNameOf(room, id);
   const result = data.result;
   const finished = match.phase === 'finished';
   const split = result ? splitView(result, match.players, '') : null;
@@ -72,29 +73,18 @@ export function WouldYouRatherScreen({ room, match }: { room: Room; match: Match
             </ul>
           </>
         ) : !finished ? (
-          <>
-            <p className="screen-progress" aria-live="polite">
-              {data.submitted.length} of {match.players.length} decided
-            </p>
-            <ul className="screen-seats screen-seats--small" aria-label="Who has decided">
-              {match.players.map((player) => (
-                <ScreenSeat
-                  key={player.id}
-                  member={memberOf(room, player.id)}
-                  mark={data.submitted.includes(player.id) ? 'tick' : null}
-                  status={data.submitted.includes(player.id) ? 'Decided' : 'Choosing'}
-                />
-              ))}
-            </ul>
-          </>
+          <ScreenProgress
+            room={room}
+            ids={match.players.map((player) => player.id)}
+            done={data.submitted}
+            word="decided"
+            doneLabel="Decided"
+            waitingLabel="Choosing"
+            listLabel="Who has decided"
+          />
         ) : null}
       </div>
-      <ScreenScores
-        room={room}
-        label={finished ? 'Final scores' : 'Scores'}
-        winners={finished ? match.winners : []}
-        rows={ranked(match.players.map((player) => ({ id: player.id, total: player.score })))}
-      />
+      <MatchScores room={room} match={match} />
     </div>
   );
 }
@@ -106,17 +96,16 @@ export function WouldYouRatherScreen({ room, match }: { room: Room; match: Match
  */
 export function TwoTruthsScreen({ room, match }: { room: Room; match: Match }) {
   const data = twoTruthsDetails(match.detail);
-  const name = (id: string) => screenName(room, id);
+  const name = (id: string) => seatNameOf(room, id);
   const finished = match.phase === 'finished';
   const reveal = data.reveal;
   const shown = reveal ?? data.round;
   const votes = reveal ? votesByStatement(reveal) : null;
   const rows = standings(data, match.players);
   const scores = (
-    <ScreenScores
+    <MatchScores
       room={room}
-      label={finished ? 'Final scores' : 'Scores'}
-      winners={finished ? match.winners : []}
+      match={match}
       rows={rows.map((row) => ({
         id: row.id,
         total: row.total,
@@ -131,23 +120,18 @@ export function TwoTruthsScreen({ room, match }: { room: Room; match: Match }) {
         <div className="screen-prompt__main">
           <p className="screen-eyebrow">Two truths and a lie</p>
           <h1 className="screen-question">Everyone is writing two truths and a lie.</h1>
-          <p className="screen-progress" aria-live="polite">
-            {data.ready.length} of {match.players.length} ready
-          </p>
-          <ul className="screen-seats screen-seats--small" aria-label="Who is ready">
-            {match.players.map((player) => (
-              <ScreenSeat
-                key={player.id}
-                member={memberOf(room, player.id)}
-                mark={data.ready.includes(player.id) ? 'tick' : null}
-                status={data.ready.includes(player.id) ? 'Ready' : 'Writing'}
-              />
-            ))}
-          </ul>
+          <ScreenProgress
+            room={room}
+            ids={match.players.map((player) => player.id)}
+            done={data.ready}
+            word="ready"
+            doneLabel="Ready"
+            waitingLabel="Writing"
+            listLabel="Who is ready"
+          />
         </div>
       </div>
     );
-  const voters = match.players.filter((player) => player.id !== shown.spotlight);
   return (
     <div className="screen-prompt" data-mode="two-truths">
       <div className="screen-prompt__main">
@@ -186,21 +170,15 @@ export function TwoTruthsScreen({ room, match }: { room: Room; match: Match }) {
               : `Nobody was fooled by ${name(reveal.spotlight)}.`}
           </p>
         ) : (
-          <>
-            <p className="screen-progress" aria-live="polite">
-              {data.voted.length} of {voters.length} voted
-            </p>
-            <ul className="screen-seats screen-seats--small" aria-label="Who has voted">
-              {voters.map((player) => (
-                <ScreenSeat
-                  key={player.id}
-                  member={memberOf(room, player.id)}
-                  mark={data.voted.includes(player.id) ? 'tick' : null}
-                  status={data.voted.includes(player.id) ? 'Voted' : 'Thinking'}
-                />
-              ))}
-            </ul>
-          </>
+          <ScreenProgress
+            room={room}
+            ids={voters(match.players, shown.spotlight)}
+            done={data.voted}
+            word="voted"
+            doneLabel="Voted"
+            waitingLabel="Thinking"
+            listLabel="Who has voted"
+          />
         )}
       </div>
       {reveal || finished ? scores : null}

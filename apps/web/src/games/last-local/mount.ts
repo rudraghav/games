@@ -27,6 +27,7 @@ import { lobby, inviteCode, networkEnabled } from './duo-lobby';
 import { waitingRoom } from './duo-room';
 import { carriedGuns, navigatePack, runMenu } from './run-menu';
 import { drawPrimary, empty, gunName, owned } from './inventory';
+import { paceNames, paceOf } from './pace';
 import { bossFor } from './bosses';
 import icons from '../arcade-kit/icons.json';
 import atlas from './atlas.json';
@@ -251,7 +252,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
   /** One map alone in 2D is a score run. Tours, co-op and 3D are played in rounds. */
   const endless = () => prefs.arcade && (maps[index] === grass || !prefs.tour);
   const best = () => records.label({ ...prefs, map: maps[index], score: scoreRun() });
-  const pace = () => (prefs.siege ? 'Siege' : prefs.swarm ? 'Swarm' : 'Classic');
+  const pace = () => paceNames[paceOf(prefs)];
   function menu() {
     const a = maps[index],
       g = guns[equipped],
@@ -350,13 +351,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     const a = maps[index];
     if (which === 'duo' && room) room.show(header('Team run'));
     else if (which === 'duo')
-      pair.show(
-        header('Co-op'),
-        guns[equipped],
-        prefs.siege ? 'siege' : prefs.swarm ? 'swarm' : 'classic',
-        invite,
-        problem,
-      );
+      pair.show(header('Co-op'), guns[equipped], paceOf(prefs), invite, problem);
     if (which === 'armory') {
       armory();
     }

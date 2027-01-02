@@ -87,16 +87,6 @@
     font-size: 14px;
   }
   @media (max-width: 600px) {
-    .lounge-dashboard .hero.hero--compact {
-      padding-block: 10px 4px;
-    }
-    .lounge-dashboard .hero--compact .hero-title {
-      font-size: 26px;
-    }
-    .lounge-dashboard .hero--compact .hero-actions {
-      margin-top: 6px;
-      gap: 8px;
-    }
     .lounge-dashboard .hero-actions > .button {
       min-height: 44px;
       padding-block: 9px;

@@ -77,7 +77,6 @@
     justify-items: center;
     gap: 16px;
     background: var(--color-surface);
-    border: 1px dashed var(--color-border);
     border-radius: var(--radius-panel);
   }
   .library-empty h3 {
@@ -88,17 +87,11 @@
     font-size: 14px;
   }
   .classic-board--checkers .board-grid {
-    background: var(--color-surface-muted);
     padding: 8px;
     gap: 0;
-    border: 1px solid var(--color-border);
   }
   .classic-board--checkers .board-square {
-    background: #eee7d8;
     padding: 6px;
-  }
-  .classic-board--checkers .board-square[data-dark='true'] {
-    background: #57745d;
   }
   .classic-board--checkers .board-disc[data-color='empty'] {
     background: transparent;
@@ -118,10 +111,8 @@
     grid-template-columns: 65px minmax(0, 1fr) 65px;
     gap: 12px;
     padding: 20px;
-    background: var(--color-ochre-light);
     border: 1px solid #d2c3a3;
     border-radius: 40px;
-    box-shadow: inset 0 0 0 5px #fffcf745;
   }
   .mancala-rows {
     display: grid;
@@ -137,8 +128,6 @@
     min-height: 76px;
     padding: 34px 2px 6px;
     border: 1px solid #bdad8a;
-    background: #dfd0af;
-    box-shadow: inset 0 3px 8px #65533021;
     border-radius: 50%;
     display: flex;
     flex-direction: column;
@@ -149,18 +138,12 @@
   }
   .mancala-pit strong {
     font-size: clamp(18px, 2vw, 28px);
-    font-weight: 600;
   }
   .mancala-pit span {
     font-size: 10px;
-    color: #655d4d;
   }
   button.mancala-pit:not(:disabled) {
     border: 2px solid var(--color-sage);
-    background: var(--color-sage-light);
-    box-shadow:
-      inset 0 2px 4px #30442b12,
-      0 2px 0 #4d655022;
   }
   .mancala-pit--store {
     border-radius: 34px;
@@ -619,14 +602,6 @@
 }
 
 @layer components {
-  .lounge-room-section {
-    margin-block: 4px 22px;
-  }
-  .lounge-room-section > h2 {
-    font: 600 14px/1.4 var(--font-body);
-    margin-bottom: 10px;
-    color: var(--color-ink-muted);
-  }
   .room-shortcuts {
     display: grid;
     grid-auto-flow: column;
@@ -694,9 +669,6 @@
   .room-shortcut-copy > span {
     font-size: 12px;
     color: var(--color-ink-muted);
-  }
-  .lounge-room-section--recent {
-    margin-top: 26px;
   }
   @media (max-width: 600px) {
     .room-shortcuts {

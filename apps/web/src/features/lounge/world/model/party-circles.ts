@@ -1,5 +1,6 @@
 import type { CircleCommand, PartyCircle } from '@games/api-client';
 import { voiceScope } from './party-groups';
+import { Store } from './store';
 
 export type { CircleCommand };
 export type CircleDoor = (
@@ -39,9 +40,7 @@ function changesAudience(command: CircleCommand, present: PartyCircle) {
 
 /** The panel has no durable query cache. Only a snapshot from this visit
  * and this audience can be used for a write or for the audio controls. */
-export class CircleSession {
-  private current = empty;
-  private listeners = new Set<() => void>();
+export class CircleSession extends Store<Snapshot> {
   private active?: AbortController;
   private revision = 0;
   private deadline = 0;
@@ -49,26 +48,17 @@ export class CircleSession {
     private readonly self: string,
     private readonly door: CircleDoor | undefined,
     private readonly stopVoice: () => void,
-  ) {}
-  subscribe = (handler: () => void) => {
-    this.listeners.add(handler);
-    return () => {
-      this.listeners.delete(handler);
-    };
-  };
-  snapshot = () => this.current;
+  ) {
+    super(empty);
+  }
   get ticket() {
     return this.revision;
   }
-  private publish(next: Snapshot) {
-    this.current = next;
-    for (const handler of this.listeners) handler();
-  }
   read = () => {
-    if (this.current.unread) this.publish({ ...this.current, unread: false });
+    if (this.state.unread) this.patch({ unread: false });
   };
   private display(circle: PartyCircle, sent: number) {
-    const old = this.current.circle;
+    const old = this.state.circle;
     const same = old?.id === circle.id;
     // Voice belongs to an audience. Between open circles and the floor it stays the same one.
     if (old && voiceScope(old) !== voiceScope(circle)) this.stopVoice();
@@ -76,10 +66,10 @@ export class CircleSession {
     const unread = Boolean(
       note &&
       note.userId !== this.self &&
-      (!same || this.current.unread || old?.notes.at(-1)?.id !== note.id),
+      (!same || this.state.unread || old?.notes.at(-1)?.id !== note.id),
     );
     this.deadline = sent + 5500;
-    this.publish({ circle, unread });
+    this.replace({ circle, unread });
   }
   accept(circle: PartyCircle | null | undefined, ticket: number, sent: number, now: number) {
     if (!this.door) return;
@@ -91,7 +81,7 @@ export class CircleSession {
     this.display(circle, sent);
   }
   async act(command: CircleCommand, seen: PartyCircle) {
-    const present = this.current.circle;
+    const present = this.state.circle;
     if (
       !this.door ||
       this.active ||
@@ -130,15 +120,15 @@ export class CircleSession {
     }
   }
   expire(now: number) {
-    if (this.current.circle && now >= this.deadline) this.clear();
+    if (this.state.circle && now >= this.deadline) this.clear();
   }
   clear = () => {
     this.active?.abort();
     this.active = undefined;
     this.revision++;
-    if (this.current !== empty) {
-      if (voiceScope(this.current.circle)) this.stopVoice();
-      this.publish(empty);
+    if (this.state !== empty) {
+      if (voiceScope(this.state.circle)) this.stopVoice();
+      this.replace(empty);
     }
   };
 }

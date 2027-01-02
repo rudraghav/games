@@ -255,45 +255,6 @@
     gap: 12px;
     font-size: 12px;
   }
-  .deal-set-reference {
-    position: relative;
-  }
-  .deal-set-reference > summary {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    list-style: none;
-    min-width: 44px;
-    min-height: 44px;
-    cursor: pointer;
-    color: var(--color-ink-muted);
-  }
-  .deal-set-reference[open] {
-    position: static;
-  }
-  .deal-set-reference > div {
-    font-size: 12px;
-    line-height: 1.6;
-    padding: 12px;
-    background: #f6f3ed;
-    border-radius: var(--radius-small);
-    max-width: 240px;
-  }
-  .deal-set-reference ul {
-    padding: 0;
-    margin: 8px 0;
-    list-style: none;
-  }
-  .deal-set-reference li {
-    color: var(--color-ink-muted);
-  }
-  .deal-set-reference li[data-owned='true'] {
-    color: var(--color-pine);
-    font-weight: 600;
-  }
-  .deal-collection:has(.deal-set-reference[open]) {
-    max-width: 360px;
-  }
   .deal-empty-collection {
     display: flex;
     flex: 1;
@@ -716,7 +677,6 @@
   /* Keep spacing stable when expanding: changing it during native focus scrolling
      can leave the last choice clipped after expand/collapse/expand. */
   .table-decision-panel .deal-composer {
-    gap: 8px;
     padding-block: 6px;
   }
   .deal-composer .deal-composer-main,

@@ -1,3 +1,5 @@
+import { stream } from './stream';
+
 // Render each short accent once, then play it as a single voice even for a burst or a chord.
 export type Layer = {
   at: number;
@@ -30,6 +32,8 @@ export const sampleRate = 24000;
 export function render(layers: Layer[], seed = 47) {
   const length = Math.ceil(Math.max(...layers.map((l) => l.at + l.life)) * sampleRate);
   const out = new Float32Array(length);
+  // One stream for the whole sound, so noise layers never repeat each other.
+  const noise = stream(seed);
   for (const l of layers) {
     const start = Math.floor(l.at * sampleRate);
     const n = Math.floor(l.life * sampleRate);
@@ -43,8 +47,7 @@ export function render(layers: Layer[], seed = 47) {
     for (let i = 0; i < n; i++) {
       let sample: number;
       if (l.noise) {
-        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-        const white = seed / 0x80000000 - 1;
+        const white = noise.next() * 2 - 1;
         high += fast * (white - high);
         low += slow * (white - low);
         sample = high - low;
@@ -91,11 +94,10 @@ export function deathCry(hit: Float32Array, voice: number) {
   const resonances = [680, 1310, 2460];
   const gains = [0.009, 0.012, 0.011];
   const basePitch = [117, 151, 97][voice];
-  let seed = 713;
+  const noise = stream(713);
   for (let i = 0; i < length; i++) {
     const t = i / length;
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    const breath = seed / 0x80000000 - 1;
+    const breath = noise.next() * 2 - 1;
     const pitch = basePitch * (1 - 0.55 * t + 0.086 * Math.sin(35 * t) + 0.08 * breath);
     phase = (phase + pitch / sampleRate) % 1;
     const rasp = (phase < 0.11 ? 1 : -0.124) * (0.59 + 0.41 * Math.sin(t * 114)) + breath * 0.29;

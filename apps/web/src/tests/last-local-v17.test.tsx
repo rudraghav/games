@@ -14,18 +14,9 @@ import {
   autoTarget,
   vibration,
 } from '@/games/last-local/touch-controls';
+import { facingRight as idle } from './support/last-local';
 
 afterEach(() => vi.unstubAllGlobals());
-const idle: Input = {
-  mx: 0,
-  my: 0,
-  ax: 1,
-  ay: 0,
-  fire: false,
-  reload: false,
-  interact: false,
-  swap: false,
-};
 function pad(options = touchOptions()) {
   vi.stubGlobal('window', new EventTarget());
   const surface = Object.assign(new EventTarget(), {

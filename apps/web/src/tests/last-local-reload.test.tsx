@@ -6,19 +6,8 @@ import { createState, step } from '@/games/last-local/simulation';
 import { reloadDuration, reloadMeter, shoot } from '@/games/last-local/sim-ballistics';
 import { resolveChoice } from '@/games/last-local/tour';
 import { runMenu } from '@/games/last-local/run-menu';
-import type { Input } from '@/games/last-local/types';
+import { dt, facingRight as idle } from './support/last-local';
 
-const dt = 1 / 60;
-const idle: Input = {
-  mx: 0,
-  my: 0,
-  ax: 1,
-  ay: 0,
-  fire: false,
-  interact: false,
-  reload: false,
-  swap: false,
-};
 const tap = { ...idle, reload: true };
 const stop = maps.find((m) => m.perkKind === 'reload')!;
 

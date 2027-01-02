@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { createSessionClient } from './session-client';
 import { watchMethods } from './watch-api';
 import type { components } from './generated/schema';
-import { unwrap } from './index';
+import { unwrap, unwrapEmpty } from './unwrap';
 import { mapRoom } from './mappers';
 import {
   inbox,
@@ -368,14 +368,11 @@ export function createLoungeApi(accessToken?: () => Promise<string | null>) {
     },
     /** Remove your own line, or any line as a lounge moderator. */
     async unsign(name: string, id: string) {
-      const { error, response } = await client.DELETE(
-        '/v1/lounge/zones/{zone}/guestbook/{entry_id}',
-        {
+      unwrapEmpty(
+        await client.DELETE('/v1/lounge/zones/{zone}/guestbook/{entry_id}', {
           params: { path: { zone: name, entry_id: id } },
-        },
+        }),
       );
-      // 204 has no body: `data: null` lets success through and still raises the API's message.
-      unwrap({ data: null, error, response });
     },
     async blocks() {
       return mapBlocks(unwrap(await client.GET('/v1/lounge/blocks')));
@@ -425,21 +422,25 @@ export function createLoungeApi(accessToken?: () => Promise<string | null>) {
     },
     /** Moderators only: lift someone's ban from the zone. */
     async liftZoneBan(name: string, user: string) {
-      const { error, response } = await client.DELETE('/v1/lounge/zones/{zone}/bans/{user_id}', {
-        params: { path: { zone: name, user_id: user } },
-      });
-      // 204 has no body: `data: null` lets success through and still raises the API's message.
-      unwrap({ data: null, error, response });
+      unwrapEmpty(
+        await client.DELETE('/v1/lounge/zones/{zone}/bans/{user_id}', {
+          params: { path: { zone: name, user_id: user } },
+        }),
+      );
     },
     /** Moderators only: the newest reports. */
     async reports() {
       return mapReports(unwrap(await client.GET('/v1/lounge/reports')));
     },
-    /** Moderators only: ban someone from the zone, for `minutes` or until lifted. */
     /** A moderator takes down someone's photo everywhere. */
     async removePhotoOf(user: string) {
-      await client.DELETE('/v1/lounge/photos/{user_id}', { params: { path: { user_id: user } } });
+      unwrapEmpty(
+        await client.DELETE('/v1/lounge/photos/{user_id}', {
+          params: { path: { user_id: user } },
+        }),
+      );
     },
+    /** Moderators only: ban someone from the zone, for `minutes` or until lifted. */
     async banFromZone(name: string, user: string, minutes: number | null, reason?: string) {
       return unwrap(
         await client.POST('/v1/lounge/zones/{zone}/bans', {

@@ -11,8 +11,6 @@
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    gap: 12px;
-    margin-bottom: 24px;
   }
   .paper-heading h2 {
     font-family: var(--font-display);
@@ -328,7 +326,6 @@
   }
   .paper-discard {
     display: grid;
-    gap: 10px;
     justify-items: center;
   }
   .paper-empty-pile {
@@ -357,19 +354,15 @@
     background: var(--color-ochre-light);
     border-radius: var(--radius-control);
     padding: 16px;
-    margin-bottom: 20px;
     font-size: 14px;
     line-height: 1.5;
   }
   .paper-collections {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-    margin-top: 28px;
   }
   .paper-collections details {
     border: 1px solid var(--color-border);
-    padding: 16px;
     border-radius: var(--radius-control);
     min-width: 0;
   }
@@ -454,8 +447,6 @@
     padding: 12px;
     border: 6px solid #b78f73;
     border-radius: 21px;
-    background: #ece2d4;
-    box-shadow: 0 8px 0 #a37c62;
   }
   .boop-square {
     position: relative;
@@ -464,17 +455,8 @@
     padding: 3px;
     border: 1px dashed #c3b298;
     border-radius: 6px;
-    background: #f9f2e5;
     display: grid;
     place-items: center;
-  }
-  .boop-square:nth-child(12n + 2),
-  .boop-square:nth-child(12n + 4),
-  .boop-square:nth-child(12n + 6),
-  .boop-square:nth-child(12n + 7),
-  .boop-square:nth-child(12n + 9),
-  .boop-square:nth-child(12n + 11) {
-    background: #eee7d5;
   }
   .boop-square:disabled {
     opacity: 1;
@@ -482,7 +464,6 @@
   }
   .boop-square:not(:disabled):hover {
     border: 2px solid var(--color-sage);
-    background: var(--color-sage-light);
   }
   .boop-square[data-last='true'] {
     box-shadow: inset 0 0 0 2px var(--color-coral);
@@ -495,8 +476,6 @@
     position: absolute;
     top: 3px;
     left: 4px;
-    font-size: 8px;
-    color: #84755e;
     z-index: 1;
   }
   .boop-square .boop-piece {
@@ -510,8 +489,6 @@
   }
   .boop-graduation h3 {
     font-family: var(--font-display);
-    font-size: 25px;
-    margin-bottom: 8px;
     font-weight: 500;
   }
   .boop-progress {
@@ -544,7 +521,6 @@
     }
     .paper-stock {
       grid-column: 1/-1;
-      grid-template-columns: auto 1fr;
       align-items: center;
     }
     .paper-stock .eyebrow {
@@ -716,9 +692,6 @@
     padding: 12px;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-control);
-  }
-  .paper-source-dock .paper-private-choice {
-    margin-top: 0;
   }
   .paper-choice-cards,
   .paper-choice-grid {

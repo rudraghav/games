@@ -4,7 +4,7 @@ import { guns, pistol } from './weapons';
 import type { SimState, Mob, Bullet } from './sim-model';
 import type { Input, Player, Slot, Cue } from './types';
 
-export type Pace = 'classic' | 'swarm' | 'siege';
+export type { Pace } from './pace';
 export const duoPath = '/last-local/duo';
 export const validInvite = /^[A-HJ-NP-Z2-9]{12}$/;
 export const idle: Input = {

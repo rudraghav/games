@@ -1,16 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { mapRoom } from '@games/api-client/mappers';
 import { azulDetails, gemsDetails } from '@games/api-client';
 import { midgameScenarios } from '@/stories/generated/midgame-scenarios';
 import { AzulTable } from '@/games/modern/AzulTable';
 import { GemsTable } from '@/games/gems/GemsTable';
 import type { TableProps } from '@/games/types';
+import { tableProps } from './support/table-props';
 
 function scenario(id: string) {
   const fixture = midgameScenarios.find((item) => item.id === id)!;
-  const room = mapRoom(fixture.room);
-  return { room, match: room.game!, selfId: fixture.selfId };
+  return tableProps(fixture.room, fixture.selfId);
 }
 
 /** The same public table from another seat: no legal actions and no private hand. */
@@ -33,9 +32,9 @@ describe('Azul decisions', () => {
     const data = azulDetails(props.match.detail);
     const html = render(AzulTable, props);
     const group = html.slice(html.indexOf('aria-label="Drafted tiles"'));
-    expect(count(group.slice(0, group.indexOf('</div>')), `aria-label="${data.draft[0]} tile"`)).toBe(
-      data.draft.length,
-    );
+    expect(
+      count(group.slice(0, group.indexOf('</div>')), `aria-label="${data.draft[0]} tile"`),
+    ).toBe(data.draft.length);
     expect(html).toContain('aria-label="Where the tiles go"');
     expect(count(html, 'class="azul-choice"')).toBe(6);
     // Overflow names its point cost before anything is sent.
@@ -87,7 +86,11 @@ describe('Azul decisions', () => {
 describe('Gem Market decisions', () => {
   it('offers the sole pass action to its actor and locks it while a move is pending', () => {
     const props = scenario('gem-market-4-31-99-crowded');
-    const pass = { ...props.match.actions[0], label: 'Pass', value: { ...props.match.actions[0].value, type: 'pass' } };
+    const pass = {
+      ...props.match.actions[0],
+      label: 'Pass',
+      value: { ...props.match.actions[0].value, type: 'pass' },
+    };
     const match = { ...props.match, currentPlayer: props.selfId, actions: [pass] };
     expect(render(GemsTable, { ...props, match })).toContain('Pass turn</button>');
     const sending = renderToStaticMarkup(
@@ -127,7 +130,9 @@ describe('Gem Market decisions', () => {
     const props = scenario('gem-market-4-31-99-crowded');
     const data = gemsDetails(props.match.detail);
     const html = render(GemsTable, props);
-    const affordable = Object.values(data.purchaseQuotes).filter((quote) => quote.affordable).length;
+    const affordable = Object.values(data.purchaseQuotes).filter(
+      (quote) => quote.affordable,
+    ).length;
     expect(count(html, '>Affordable<')).toBe(affordable);
     const patrons = props.match.community.filter((card) => card.suit === 'patron');
     expect(count(html, 'development-card--patron')).toBeGreaterThanOrEqual(patrons.length);
@@ -163,7 +168,9 @@ describe('Gem Market decisions', () => {
     const html = render(GemsTable, props);
     expect(html).toContain('Final round');
     expect(html).toContain('This is your last turn');
-    const index = props.match.players.findIndex((player) => player.id === props.match.currentPlayer);
+    const index = props.match.players.findIndex(
+      (player) => player.id === props.match.currentPlayer,
+    );
     const done = props.match.players.slice(0, index).find((player) => player.id !== props.selfId);
     if (done) expect(render(GemsTable, seenBy(props, done.id))).toContain('Your turns are done');
   });

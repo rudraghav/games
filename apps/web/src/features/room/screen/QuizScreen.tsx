@@ -1,7 +1,9 @@
 import { Check } from 'lucide-react';
 import { quizDetails, type Match, type Room } from '@games/api-client';
 import { optionLetters, pickCounts, standings } from '@/games/quiz-night/quiz-view';
-import { ScreenScores, ScreenSeat, memberOf, plural, screenName } from './ScreenParts';
+import { seatNameOf } from '@/games/shared/seat-names';
+import { plural } from '@/shared/words';
+import { MatchScores, ProgressSeats } from './ScreenParts';
 
 /**
  * Quiz night on a TV: the question and its four answers, who has answered (a
@@ -15,7 +17,6 @@ export function QuizScreen({ room, match }: { room: Room; match: Match }) {
   const counts = pickCounts(data);
   const rows = standings(data, match.players);
   const finished = match.phase === 'finished';
-  const answered = reveal ? reveal.answered : data.answered;
   return (
     <div
       className="screen-quiz"
@@ -50,36 +51,35 @@ export function QuizScreen({ room, match }: { room: Room; match: Match }) {
             );
           })}
         </ol>
+        {/* One live paragraph for both, so a screen reader following the count hears the answer. */}
         {reveal ? (
           <p className="screen-answer" aria-live="polite">
             The answer is {optionLetters[reveal.correct]}: {question.options[reveal.correct]}.
             {reveal.firstCorrect
-              ? ` ${screenName(room, reveal.firstCorrect)} was first to get it right.`
+              ? ` ${seatNameOf(room, reveal.firstCorrect)} was first to get it right.`
               : ' Nobody got it right.'}
           </p>
         ) : (
           <p className="screen-progress" aria-live="polite">
-            {answered.length} of {match.players.length} answered
+            {data.answered.length} of {match.players.length} answered
           </p>
         )}
         {!reveal && !finished ? (
-          <ul className="screen-seats screen-seats--small" aria-label="Who has answered">
-            {match.players.map((player) => (
-              <ScreenSeat
-                key={player.id}
-                member={memberOf(room, player.id)}
-                mark={answered.includes(player.id) ? 'tick' : null}
-                status={answered.includes(player.id) ? 'Answered' : 'Thinking'}
-              />
-            ))}
-          </ul>
+          <ProgressSeats
+            room={room}
+            ids={match.players.map((player) => player.id)}
+            done={data.answered}
+            doneLabel="Answered"
+            waitingLabel="Thinking"
+            listLabel="Who has answered"
+          />
         ) : null}
       </div>
       {reveal || finished ? (
-        <ScreenScores
+        <MatchScores
           room={room}
-          label={finished ? 'Final scores' : 'Leaderboard'}
-          winners={finished ? match.winners : []}
+          match={match}
+          label="Leaderboard"
           rows={rows.map((row) => ({
             id: row.id,
             total: row.total,

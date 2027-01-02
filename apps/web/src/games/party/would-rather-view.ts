@@ -1,5 +1,5 @@
 import type { Player, WouldRatherResult, WouldRatherSide } from '@games/api-client';
-import { nameList } from '../shared/turn-state';
+import { nameList } from '@/shared/words';
 
 /**
  * A Would you rather reveal as the table says it: who picked each side (the

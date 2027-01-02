@@ -1,4 +1,5 @@
 import type { Action, ActionOption, Match, SantaDetails } from '@games/api-client';
+import { nameList, plural } from '@/shared/words';
 
 /**
  * One thing the organiser asked for. It is turned into a move only when it is
@@ -110,14 +111,6 @@ export function personName(detail: Pick<SantaDetails, 'people'>, personId: strin
   return detail.people.find((person) => person.id === personId)?.name ?? 'Someone';
 }
 
-/** "Priya", "Priya and Sam", "Priya, Sam and 2 more". */
-export function nameList(names: readonly string[], limit = 3) {
-  if (names.length <= 1) return names[0] ?? '';
-  if (names.length > limit)
-    return `${names.slice(0, limit - 1).join(', ')} and ${names.length - limit + 1} more`;
-  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
-}
-
 type Snapshot = Pick<
   SantaDetails,
   | 'title'
@@ -175,7 +168,7 @@ export function describeChange(before: Snapshot, after: Snapshot): string | null
     const old = groupsBefore.get(group.id)!;
     if (old.label !== group.label) return `Group renamed to ${group.label}.`;
     if (old.members.join('|') !== group.members.join('|'))
-      return `${group.label} now has ${group.members.length} ${group.members.length === 1 ? 'person' : 'people'}.`;
+      return `${group.label} now has ${plural(group.members.length, 'person', 'people')}.`;
   }
   const key = (pairs: Snapshot['pairs']) =>
     pairs

@@ -8,20 +8,10 @@ import { hurt, type Mod } from '@/games/last-local/sim-model';
 import { createState, step } from '@/games/last-local/simulation';
 import { needed } from '@/games/last-local/special';
 import { choose, decision, grant, record } from '@/games/last-local/survival';
-import type { Input } from '@/games/last-local/types';
 import { MODS, offer } from '@/games/last-local/upgrades';
 import { guns } from '@/games/last-local/weapons';
+import { facingRight as idle } from './support/last-local';
 
-const idle: Input = {
-  mx: 0,
-  my: 0,
-  ax: 1,
-  ay: 0,
-  fire: false,
-  swap: false,
-  interact: false,
-  reload: false,
-};
 const ids = Object.keys(MODS) as Mod[];
 function arena(mods: Mod[] = [], seed = 5, swarm = false) {
   const s = createState(maps[0], guns[0], seed, swarm);

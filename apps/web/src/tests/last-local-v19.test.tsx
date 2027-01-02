@@ -22,6 +22,7 @@ import { createState, step } from '@/games/last-local/simulation';
 import { projectRun, readRun } from '@/games/last-local/spectator';
 import { guns } from '@/games/last-local/weapons';
 import { destinations } from '@/shared/lounge-path';
+import { facingRight as idle } from './support/last-local';
 
 const run = 'run-123';
 const invite = { id: run, userId: 'host', body: call, sentAt: 500 };
@@ -81,16 +82,6 @@ describe('Last Local arcade invitations', () => {
   it('replays the same opening horde from the accepted bubble ID', () => {
     function opening(id: string) {
       const state = createState(grass, guns[0], seedFor(id), true);
-      const idle = {
-        mx: 0,
-        my: 0,
-        ax: 1,
-        ay: 0,
-        fire: false,
-        interact: false,
-        swap: false,
-        reload: false,
-      };
       for (let i = 0; i < 180; i++) step(state, idle, 1 / 60);
       expect(state.enemies.length).toBeGreaterThan(0);
       return projectRun(state);

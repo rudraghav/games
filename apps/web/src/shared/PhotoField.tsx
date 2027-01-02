@@ -2,9 +2,10 @@
 import { useEffect, useId, useRef, useState, type PointerEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Me, Profile } from '@games/api-client';
-import { Avatar, Button } from '@games/ui';
+import { Avatar, Button, ErrorNote } from '@games/ui';
 import { Camera, ImagePlus } from 'lucide-react';
 import { api } from '@/lib/session';
+import { errorWords } from './error-words';
 import { cropSquare, photoLetters, settled, WHOLE, type Crop } from './photo-crop';
 import { keys } from './query-keys';
 
@@ -159,9 +160,7 @@ function TakePhoto({ onTaken, onClose }: { onTaken: (draft: Draft) => void; onCl
   return (
     <div className="photo-cropper">
       {error ? (
-        <p className="error-note" role="alert">
-          {error}
-        </p>
+        <ErrorNote>{error}</ErrorNote>
       ) : (
         <video ref={video} muted playsInline aria-label="Your camera" />
       )}
@@ -223,7 +222,7 @@ export function PhotoField({ onSaved }: { onSaved?: (profile: Profile) => void }
       setNotice(done);
       onSaved?.(saved);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Please try again.');
+      setError(errorWords(failure));
     } finally {
       setBusy(null);
     }
@@ -253,7 +252,7 @@ export function PhotoField({ onSaved }: { onSaved?: (profile: Profile) => void }
           try {
             begin(await openPicture(file));
           } catch (failure) {
-            setError(failure instanceof Error ? failure.message : 'Please try another photo.');
+            setError(errorWords(failure, 'Please try another photo.'));
           }
         }}
       />
@@ -312,8 +311,8 @@ export function PhotoField({ onSaved }: { onSaved?: (profile: Profile) => void }
         </div>
       )}
       <p className="small muted">
-        Your friends, and people in your rooms and parties, see it in your circle. Hidden details, such as where it was
-        taken, are removed.
+        Your friends, and people in your rooms and parties, see it in your circle. Hidden details,
+        such as where it was taken, are removed.
       </p>
       {profile.photo && !draft && !camera ? (
         profile.photoPublic ? (
@@ -352,11 +351,7 @@ export function PhotoField({ onSaved }: { onSaved?: (profile: Profile) => void }
           {notice}
         </p>
       ) : null}
-      {error ? (
-        <p className="error-note" role="alert">
-          {error}
-        </p>
-      ) : null}
+      <ErrorNote>{error}</ErrorNote>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Friends } from '@games/api-client/friends';
 import { api, passiveApi } from '@/lib/session';
+import { errorWords } from './error-words';
 import { keys } from './query-keys';
 
 /** Your friends and the people asking to be. Reading never creates a guest. */
@@ -30,7 +31,7 @@ export function useFriendActions() {
       cache.setQueryData(keys.friends, next);
       return true;
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Please try again.');
+      setError(errorWords(failure));
       void cache.invalidateQueries({ queryKey: keys.friends });
       return false;
     } finally {

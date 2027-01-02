@@ -11,8 +11,7 @@ import { reloadDuration } from '@/games/last-local/sim-ballistics';
 import { hurt } from '@/games/last-local/sim-model';
 import { buildNav, inside, clear, distance } from '@/games/last-local/sim-geometry';
 import { runMenu } from '@/games/last-local/run-menu';
-import type { Input } from '@/games/last-local/types';
-const idle: Input = { mx: 0, my: 0, ax: 1, ay: 0, interact: false, swap: false, reload: false, fire: false };
+import { facingRight as idle } from './support/last-local';
 const arena = () => {
   const s = createState(maps[0], guns[0], 701);
   s.toSpawn = 0;

@@ -1,23 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { boardDetails, gemsDetails } from '@games/api-client';
-import { mapRoom } from '@games/api-client/mappers';
 import { fixtures } from '@/stories/generated/rooms';
 import { BoardTable } from '@/games/board/BoardTable';
 import { GemsTable } from '@/games/gems/GemsTable';
 import { BoopTable } from '@/games/boop/BoopTable';
 import { playerName } from '@/games/types';
+import { tableProps } from './support/table-props';
 
 function fixture(game: string) {
   const item = fixtures.find((entry) => entry.room.game_id === game)!;
-  const room = mapRoom(item.room);
-  return {
-    room,
-    match: room.game!,
-    selfId: item.selfId,
-    pending: false,
-    onAction: () => undefined,
-  };
+  return tableProps(item.room, item.selfId);
 }
 
 describe('Authoritative market and board explanations', () => {

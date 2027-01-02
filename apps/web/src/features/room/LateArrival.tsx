@@ -2,6 +2,7 @@
 import { Armchair, Eye, EyeOff } from 'lucide-react';
 import { Button } from '@games/ui';
 import type { Room } from '@games/api-client';
+import { memberOf } from '@/games/shared/members';
 
 /**
  * Where a late arrival stands (house-party C9): someone who joined while a match runs.
@@ -9,7 +10,7 @@ import type { Room } from '@games/api-client';
  * people in the order they joined while seats are free.
  */
 export function lateArrival(room: Room, selfId: string) {
-  const self = room.members.find((member) => member.id === selfId);
+  const self = memberOf(room, selfId);
   const saved = Boolean(self?.ready && !self.seated);
   const free = room.capacity - room.members.filter((member) => member.seated).length;
   const queue = room.members.filter((member) => !member.isBot && member.ready && !member.seated);

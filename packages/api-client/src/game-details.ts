@@ -1,8 +1,6 @@
 import { z } from 'zod';
-import type { components } from './generated/schema';
+import { count, counts, type GameDetail } from './detail-schema';
 
-type Detail = components['schemas']['GameView']['detail'];
-const counts = z.record(z.string(), z.number().int().nonnegative());
 const boardSchema = z.object({
   rows: z.number().int().min(1).max(8),
   columns: z.number().int().min(1).max(8),
@@ -22,7 +20,7 @@ const wordsSchema = z.object({
   role: z.enum(['spymaster', 'operative']),
   teams: z.record(z.string(), z.number().int().min(0).max(1)),
   spymasters: z.array(z.string()).length(2),
-  remaining: z.array(z.number().int().nonnegative()).length(2),
+  remaining: z.array(count).length(2),
 });
 const gemsSchema = z.object({
   bank: counts,
@@ -33,28 +31,31 @@ const gemsSchema = z.object({
     z.object({
       tier: z.number().int().min(1).max(3),
       bonus: z.string(),
-      points: z.number().int().nonnegative(),
+      points: count,
       cost: counts,
     }),
   ),
   patron_costs: z.record(z.string(), counts),
   final_round: z.boolean(),
   purchase_quotes: z
-    .record(z.string(), z.object({
-      cost: counts,
-      discount: counts,
-      spend: counts,
-      missing_colors: counts,
-      shortfall: z.number().int().nonnegative(),
-      affordable: z.boolean(),
-      after: counts.nullable(),
-    }))
+    .record(
+      z.string(),
+      z.object({
+        cost: counts,
+        discount: counts,
+        spend: counts,
+        missing_colors: counts,
+        shortfall: count,
+        affordable: z.boolean(),
+        after: counts.nullable(),
+      }),
+    )
     .default({}),
-  return_count: z.number().int().nonnegative().default(0),
+  return_count: count.default(0),
   reservation_limit: z.boolean().default(false),
 });
 
-export function boardDetails(detail: Detail) {
+export function boardDetails(detail: GameDetail) {
   const data = boardSchema.parse(detail);
   return {
     rows: data.rows,
@@ -65,7 +66,7 @@ export function boardDetails(detail: Detail) {
     winningCells: data.winning_cells,
   };
 }
-export function wordsDetails(detail: Detail) {
+export function wordsDetails(detail: GameDetail) {
   const data = wordsSchema.parse(detail);
   return {
     activeTeam: data.active_team,
@@ -78,7 +79,7 @@ export function wordsDetails(detail: Detail) {
     remaining: data.remaining,
   };
 }
-export function gemsDetails(detail: Detail) {
+export function gemsDetails(detail: GameDetail) {
   const data = gemsSchema.parse(detail);
   return {
     bank: data.bank,

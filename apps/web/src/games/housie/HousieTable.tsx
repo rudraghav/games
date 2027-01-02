@@ -6,13 +6,12 @@ import { housieDetails, type ActionOption } from '@games/api-client';
 import { Button } from '@games/ui';
 import type { TableProps } from '../types';
 import { PlayerStrip } from '../shared/PlayerStrip';
-import { seatName } from '../shared/seat-names';
-import { nameList } from '../shared/turn-state';
+import { seatNameOf, viewerNames } from '../shared/seat-names';
+import { nameList, plural } from '@/shared/words';
 import {
   claimOptions,
   leadMove,
   markOptions,
-  plural,
   prizeState,
   recentCalls,
   ticketCells,
@@ -31,8 +30,7 @@ export function HousieTable(props: TableProps) {
   const lead = leadMove(data, match.actions);
   const cells = ticketCells(data, marks);
   const called = new Set(data.called);
-  const member = (id: string) => room.members.find((item) => item.id === id);
-  const display = (id: string) => (id === selfId ? 'You' : seatName(member(id)));
+  const { name: display } = viewerNames(room, selfId, seatNameOf);
   const seated = data.ticket.length > 0;
   const caller = match.currentPlayer;
   const recent = recentCalls(data.called);
@@ -107,7 +105,7 @@ export function HousieTable(props: TableProps) {
           aria-labelledby="housie-ticket-heading"
           data-viewer-pin="hand"
         >
-          <div className="housie-heading">
+          <div className="table-section-heading">
             <h2 id="housie-ticket-heading">Your ticket</h2>
             {seated ? (
               <span className="small muted tabular-nums">{data.marked.length} of 15 marked</span>
@@ -182,7 +180,7 @@ export function HousieTable(props: TableProps) {
         </section>
 
         <section className="housie-prizes" aria-labelledby="housie-prizes-heading">
-          <div className="housie-heading">
+          <div className="table-section-heading">
             <h2 id="housie-prizes-heading">Prizes</h2>
             {finished ? null : (
               <span className="small muted">Claim one whenever your ticket has it.</span>
@@ -194,7 +192,7 @@ export function HousieTable(props: TableProps) {
               // Once the match is over nothing can be shared any more.
               const state =
                 finished && prize.winners.length ? 'won' : prizeState(prize, data.called.length);
-              const winners = nameList(prize.winners.map(display), 3);
+              const winners = nameList(prize.winners.map(display));
               return (
                 <li
                   key={prize.key}

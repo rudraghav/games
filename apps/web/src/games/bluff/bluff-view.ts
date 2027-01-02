@@ -1,4 +1,5 @@
 import type { Action, ActionOption, Card } from '@games/api-client';
+import { plural } from '@/shared/words';
 
 /** How a rank reads in a sentence: "as 7s", "as Queens". */
 const RANK_WORDS: Record<string, string> = {
@@ -28,7 +29,7 @@ const RANK_NAMES: Record<string, string> = {
 };
 export const rankName = (rank: string) => RANK_NAMES[rank] ?? rank;
 
-export const cards = (count: number) => `${count} ${count === 1 ? 'card' : 'cards'}`;
+export const cards = (count: number) => plural(count, 'card');
 
 /** The cards a play may hold at most: the option's own limit, never more than four. */
 export function playLimit(options: ActionOption[]) {

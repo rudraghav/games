@@ -15,7 +15,7 @@ import {
   SpriteMaterial,
   type Texture,
 } from 'three';
-import { gameById } from '@games/api-client/catalog';
+import { findGame } from '@games/api-client/catalog';
 import type { TableSpot } from './model/layout';
 import type { SpecTable } from './model/scene-spec';
 import { callsForPlayers, clothFor, poolOpacity, tableLook, type Cloth, type TableLook } from './model/table-look';
@@ -56,13 +56,7 @@ interface Dress {
   family: string | null;
 }
 
-function familyOf(gameId: string) {
-  try {
-    return gameById(gameId).family;
-  } catch {
-    return null;
-  }
-}
+const familyOf = (gameId: string) => findGame(gameId)?.family ?? null;
 
 export class TableDressing {
   readonly group = new Group();

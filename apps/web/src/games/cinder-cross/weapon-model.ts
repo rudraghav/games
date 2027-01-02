@@ -20,6 +20,7 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { stream } from '../arcade-kit/stream';
 import type { Gun } from './model';
 
 const graphite = 0x353b42,
@@ -36,11 +37,7 @@ const brass = 0xc18a46,
 // monochrome texture modulates the local pigment on every view model.
 function patina() {
   const data = new Uint8Array(128 * 128 * 4);
-  let state = 8792;
-  function noise() {
-    state = (Math.imul(1664525, state) + 1013904223) | 0;
-    return (state >>> 0) / 4294967296;
-  }
+  const noise = stream(8792).next;
   for (let i = 0; i < data.length; i += 4) {
     data.fill(116 + noise() * 106, i, i + 3);
     data[i + 3] = 255;

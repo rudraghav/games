@@ -8,20 +8,9 @@ import { drop } from '@/games/last-local/sim-market';
 import { heldInput } from '@/games/last-local/simulation';
 import { decision } from '@/games/last-local/survival';
 import { guns } from '@/games/last-local/weapons';
-import type { Input } from '@/games/last-local/types';
+import { dt, idle } from './support/last-local';
 
-const idle: Input = {
-  mx: 0,
-  my: 0,
-  ax: 0,
-  ay: 0,
-  fire: false,
-  swap: false,
-  interact: false,
-  reload: false,
-};
 const shoot = { ...idle, ax: 1, fire: true };
-const dt = 1 / 60;
 function quiet() {
   const duo = createDuo([guns[0], guns[1]], 32, 'classic');
   duo.s.enemies.length = 0;
@@ -326,7 +315,9 @@ it('lets anyone help anyone, two at a time, and ends only when all four are down
   expect(b.revive).toBeCloseTo(0.5);
   expect(c.revive).toBeCloseTo(0.5);
   expect(rescueNotice({ player: e, team: [a, b, c] })).toBe('Reviving · 50%');
-  expect(rescueNotice({ player: a, team: [b, c, e] })).toBe('2 teammates down · Stay close for 1.5s');
+  expect(rescueNotice({ player: a, team: [b, c, e] })).toBe(
+    '2 teammates down · Stay close for 1.5s',
+  );
   expect(rescueNotice({ player: b, team: [a, c, e] })).toBe('Being revived · 50%');
   for (let i = 0; i < 45; i++) stepDuo(d, [idle, idle, idle, idle], dt);
   expect([b.hp, c.hp]).toEqual([45, 45]);

@@ -1,6 +1,6 @@
 'use client';
 import type { BotLevel } from '@games/api-client';
-import { ChoiceGroup } from '@games/ui';
+import { ChoiceGroup, ErrorNote } from '@games/ui';
 import { botLevelChoices, botRowNames, type BotRow } from './bot-seats';
 
 const levels = botLevelChoices.map(({ value, label }) => ({ value, label }));
@@ -69,11 +69,7 @@ export function BotPlayersFields({
           </li>
         ))}
       </ol>
-      {problem ? (
-        <p className="error-note" role="alert">
-          {problem}
-        </p>
-      ) : null}
+      <ErrorNote>{problem}</ErrorNote>
     </div>
   );
 }

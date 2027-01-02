@@ -6,6 +6,8 @@ import {
   type TarotOrientation,
 } from '@games/api-client/card-guide';
 import { SegmentedTabs, TarotCard } from '@games/ui';
+import { cardFamily } from './card-family';
+import { orientationLabel } from './orientation';
 
 export interface TarotCardGuideProps {
   cardId: string;
@@ -16,18 +18,10 @@ export interface TarotCardGuideProps {
   imageLoader?: (path: string) => string;
 }
 
-const suitNames: Record<string, string> = {
-  wands: 'Suit of Wands',
-  cups: 'Suit of Cups',
-  swords: 'Suit of Swords',
-  pentacles: 'Suit of Pentacles',
-};
-const sideLabels: Record<TarotOrientation, string> = { upright: 'Upright', reversed: 'Reversed' };
-
 function SidePanel({ side, orientation }: { side: TarotCardSide; orientation: TarotOrientation }) {
   return (
     <div className="tarot-guide-side" data-side={orientation}>
-      <ul className="tarot-guide-keywords" aria-label={`${sideLabels[orientation]} keywords`}>
+      <ul className="tarot-guide-keywords" aria-label={`${orientationLabel[orientation]} keywords`}>
         {side.keywords.map((keyword) => (
           <li key={keyword}>{keyword}</li>
         ))}
@@ -82,10 +76,7 @@ export function TarotCardGuide({
     );
 
   const reversed = shown === 'reversed';
-  const family =
-    card.arcana === 'major'
-      ? `Major Arcana · ${card.number_label}`
-      : `${suitNames[card.suit ?? ''] ?? 'Minor Arcana'} · ${card.number_label}`;
+  const family = cardFamily(card);
   const correspondences = [
     ['Element', card.correspondences.element],
     ['Astrology', card.correspondences.astrology],
@@ -133,7 +124,7 @@ export function TarotCardGuide({
             onValueChange={(next) => setView({ opening, shown: next })}
             items={(['upright', 'reversed'] as const).map((side) => ({
               value: side,
-              label: sideLabels[side],
+              label: orientationLabel[side],
               content: <SidePanel side={card[side]} orientation={side} />,
             }))}
           />

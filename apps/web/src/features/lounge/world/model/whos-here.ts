@@ -1,3 +1,4 @@
+import { plural } from '@/shared/words';
 import { canHear } from './hearing';
 
 /**
@@ -64,7 +65,7 @@ export function placeLine(
     if (room.status === 'playing') return `Playing ${room.gameName}`;
     if (room.result) return `Just finished ${room.gameName}`;
     const free = room.seatsTotal - room.seatsTaken;
-    return free > 0 ? `At ${room.gameName} · ${free} ${free === 1 ? 'seat' : 'seats'} free` : `At ${room.gameName}, about to start`;
+    return free > 0 ? `At ${room.gameName} · ${plural(free, 'seat')} free` : `At ${room.gameName}, about to start`;
   }
   if (seat === 'table') return 'At an empty table';
   if (seat === 'diwan') return 'On a diwan';

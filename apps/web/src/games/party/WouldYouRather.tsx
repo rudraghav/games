@@ -9,16 +9,16 @@ import {
   wouldRatherDetails,
   type WouldRatherSide,
 } from '@games/api-client';
-import { Avatar, Button, DecisionDock } from '@games/ui';
+import { Button, DecisionDock } from '@games/ui';
+import { nameList, plural } from '@/shared/words';
 import type { TableProps } from '../types';
 import { PlayerStrip } from '../shared/PlayerStrip';
 import { useTableDraft } from '../shared/table-draft';
-import { nameList } from '../shared/turn-state';
-import { seatName } from '../shared/seat-names';
+import { MemberAvatar } from '../shared/MemberAvatar';
+import { memberOf } from '../shared/members';
+import { seatName, seatNameOf, viewerNames } from '../shared/seat-names';
 import { splitView } from './would-rather-view';
 
-const plural = (count: number, one: string, many = `${one}s`) =>
-  `${count} ${count === 1 ? one : many}`;
 const letter = (side: WouldRatherSide) => side.toUpperCase();
 
 type Draft = { pick: WouldRatherSide | 'pass' | null; guess: WouldRatherSide | null };
@@ -37,10 +37,9 @@ export function WouldYouRatherTable(props: TableProps) {
     `party:${room.id}:${room.matchId}:${data.mode}:${data.round}:${selfId}`,
     { pick: null, guess: null },
   );
-  const member = (id: string) => room.members.find((item) => item.id === id);
-  const display = (id: string) => (id === selfId ? 'You' : seatName(member(id)));
-  const spotlight = member(data.spotlight);
-  const spotlightName = data.spotlight === selfId ? 'You' : seatName(spotlight);
+  const { name: display } = viewerNames(room, selfId, seatNameOf);
+  const spotlight = memberOf(room, data.spotlight);
+  const spotlightName = display(data.spotlight);
   const next = match.actions.find((option) => option.value.type === 'next_prompt');
   const picks = match.actions.filter((option) => option.value.type === 'pick');
   const blocked = pending || room.paused;
@@ -127,12 +126,7 @@ export function WouldYouRatherTable(props: TableProps) {
           </span>
         </div>
         <div className="party-spotlight">
-          <Avatar
-            name={seatName(spotlight)}
-            seed={spotlight?.avatar}
-            frame={spotlight?.frame}
-            photo={spotlight?.photo}
-          />
+          <MemberAvatar member={spotlight} name={seatName(spotlight)} />
           <span>
             <small>Round host · brings up the next prompt</small>
             <strong>{spotlightName}</strong>

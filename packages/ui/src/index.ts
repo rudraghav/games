@@ -1,4 +1,7 @@
-export { Button } from './components/Button';
+export { Button, buttonClass, type ButtonLook } from './components/Button';
+export { ErrorNote } from './components/ErrorNote';
+export { RadioPill } from './components/RadioPill';
+export { Scoreboard } from './components/Scoreboard';
 export { ChoiceGroup } from './components/ChoiceGroup';
 export { GameTile } from './components/GameTile';
 export { MancalaPit } from './components/MancalaPit';

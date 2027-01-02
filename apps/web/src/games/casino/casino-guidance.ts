@@ -1,7 +1,8 @@
 import type { ActionOption, Card, Match, Room } from '@games/api-client';
 import { blackjackDetails, holdemDetails, teenPattiDetails } from '@games/api-client';
-import { playerName } from '../types';
-import { blackjackPublic, holdemPublic, teenPublic } from './casino-public';
+import { plural, signed } from '@/shared/words';
+import { viewerNames } from '../shared/seat-names';
+import { blackjackPublic, teenPublic } from './casino-public';
 import { visibleBlackjackValue } from './hand-value';
 
 /**
@@ -10,12 +11,7 @@ import { visibleBlackjackValue } from './hand-value';
  * predicts a hidden card or decides an outcome the server has not settled.
  */
 type Move = Room['activity'][number];
-const plural = (amount: number, word = 'chip') => `${amount} ${word}${amount === 1 ? '' : 's'}`;
-
-export function namer(room: Room, selfId: string) {
-  return (id: string, start = false) =>
-    id === selfId ? (start ? 'You' : 'you') : playerName(room, id);
-}
+const chips = (amount: number) => plural(amount, 'chip');
 
 const own = (match: Match, selfId: string) => match.players.find((p) => p.id === selfId);
 const option = (match: Match, type: string) =>
@@ -24,13 +20,13 @@ const option = (match: Match, type: string) =>
 /** Seen stakes double a legal blind stake and must fit, in even chips, in this stack. */
 function peekConsequence(match: Match, selfId: string) {
   const blind = option(match, 'bet');
-  const chips = own(match, selfId)?.chips;
-  if (chips == null) return 'Looking ends blind play. Seen bets cost twice the blind stake.';
-  if (blind?.minimum == null || blind.maximum == null || chips < 2 * blind.minimum)
+  const stack = own(match, selfId)?.chips;
+  if (stack == null) return 'Looking ends blind play. Seen bets cost twice the blind stake.';
+  if (blind?.minimum == null || blind.maximum == null || stack < 2 * blind.minimum)
     return 'After looking, you can only pack. Your stack cannot cover a seen bet.';
   const min = 2 * blind.minimum;
-  const max = Math.min(2 * blind.maximum, chips - (chips % 2));
-  const price = min === max ? plural(min) : `${min}–${max} chips in even amounts`;
+  const max = Math.min(2 * blind.maximum, stack - (stack % 2));
+  const price = min === max ? chips(min) : `${min}–${max} chips in even amounts`;
   return `Looking ends blind play. Your seen bet would cost ${price}.`;
 }
 
@@ -97,8 +93,8 @@ export function choiceView(match: Match, selfId: string, choice: ActionOption): 
         suffix: ` · +${hand.bet}`,
         description:
           type === 'double'
-            ? `Adds ${plural(hand.bet)} and deals exactly one more card.`
-            : `Adds ${plural(hand.bet)} and plays the pair as two hands.`,
+            ? `Adds ${chips(hand.bet)} and deals exactly one more card.`
+            : `Adds ${chips(hand.bet)} and plays the pair as two hands.`,
       };
   }
   if (match.id === 'teen-patti') {
@@ -170,11 +166,11 @@ export function wagerProblem(amount: number, wager: Pick<WagerView, 'min' | 'max
 export function casinoInstruction(match: Match, room: Room, selfId: string): string | null {
   const player = own(match, selfId);
   if (!player || match.phase === 'finished') return null;
-  const who = namer(room, selfId);
+  const { inline } = viewerNames(room, selfId);
   if (match.id === 'holdem') {
-    const invested = holdemPublic(match).contributions[selfId] ?? player.bet;
+    const invested = holdemDetails(match.detail).contributions[selfId] ?? player.bet;
     const forfeit = invested
-      ? `Folding gives up the ${plural(invested)} you’ve put in.`
+      ? `Folding gives up the ${chips(invested)} you’ve put in.`
       : 'Folding costs nothing more.';
     if (player.folded) return 'You folded. The hand plays on without you.';
     if (!player.chips && !match.actions.length)
@@ -184,8 +180,8 @@ export function casinoInstruction(match: Match, room: Room, selfId: string): str
     const call = holdemCall(match, selfId);
     if (option(match, 'call')) {
       if (callIsAllIn(match, selfId))
-        return `Calling puts your last ${plural(player.chips ?? 0)} in, so you can’t bet again this hand. ${forfeit}`;
-      return `${plural(call)} to call.${raise ? ' A raise sets a new total to call.' : ''} ${forfeit}`;
+        return `Calling puts your last ${chips(player.chips ?? 0)} in, so you can’t bet again this hand. ${forfeit}`;
+      return `${chips(call)} to call.${raise ? ' A raise sets a new total to call.' : ''} ${forfeit}`;
     }
     return player.bet
       ? 'Your bet is already matched. You can check for free.'
@@ -199,7 +195,7 @@ export function casinoInstruction(match: Match, room: Room, selfId: string): str
         ? 'You lost the sideshow, so you’re out of this hand.'
         : 'You packed. You’ll see the result when the hand ends.';
     if (data.sideshow && data.sideshow.target === selfId && match.actions.length) {
-      const asker = who(data.sideshow.actor);
+      const asker = inline(data.sideshow.actor);
       return `${asker} asks you for a sideshow. Accept: your two hands are compared privately and the weaker one packs (equal hands: ${asker} packs). Decline: play continues.`;
     }
     if (!match.actions.length) return null;
@@ -209,7 +205,7 @@ export function casinoInstruction(match: Match, room: Room, selfId: string): str
     if (option(match, 'peek')) parts.push(peekConsequence(match, selfId));
     if (option(match, 'sideshow') && data.sideshow_target)
       parts.push(
-        `A sideshow (${data.sideshow_cost ?? bet?.minimum ?? 0}) compares your hand privately with ${who(data.sideshow_target)}’s; the weaker hand packs and ties pack you.`,
+        `A sideshow (${data.sideshow_cost ?? bet?.minimum ?? 0}) compares your hand privately with ${inline(data.sideshow_target)}’s; the weaker hand packs and ties pack you.`,
       );
     if (option(match, 'show'))
       parts.push(
@@ -226,7 +222,7 @@ export function casinoInstruction(match: Match, room: Room, selfId: string): str
     const insure = option(match, 'accept');
     const cost = Math.floor(player.bet / 2);
     return insure
-      ? `Insurance costs ${plural(cost)} and pays 2:1 if the dealer has blackjack. Your hand bet is settled separately.`
+      ? `Insurance costs ${chips(cost)} and pays 2:1 if the dealer has blackjack. Your hand bet is settled separately.`
       : 'You can’t afford insurance; decline to continue.';
   }
   const index = data.activeHand ?? 0;
@@ -303,11 +299,11 @@ export type Cue = { actor: string | null; text: string } | null;
 
 /** The felt's "what just happened" line, attributed and from the viewer's seat. */
 export function feltCue(room: Room, match: Match, selfId: string): Cue {
-  const who = namer(room, selfId);
+  const { name, inline, ownInline } = viewerNames(room, selfId);
   if (match.phase === 'finished') return resultCue(room, match, selfId);
   const action = room.lastAction?.version === room.matchVersion ? room.lastAction : null;
   if (!action) return null;
-  const actor = action.actorId === selfId ? 'You' : playerName(room, action.actorId);
+  const actor = name(action.actorId);
   const amount = action.amount ?? 0;
   const player = match.players.find((item) => item.id === action.actorId);
   if (match.id === 'holdem') {
@@ -330,22 +326,25 @@ export function feltCue(room: Room, match: Match, selfId: string): Cue {
       if (!result.accepted)
         return {
           actor,
-          text: `declined ${result.requester === selfId ? 'your' : `${who(result.requester)}’s`} sideshow; play continues`,
+          text: `declined ${ownInline(result.requester)} sideshow; play continues`,
         };
       const loser = result.loser;
       if (!loser) return { actor, text: 'accepted the sideshow' };
       const winner = loser === result.requester ? result.target : result.requester;
       if (loser === selfId)
-        return { actor: null, text: `Sideshow: ${who(winner)} had the stronger hand, so you pack` };
+        return {
+          actor: null,
+          text: `Sideshow: ${inline(winner)} had the stronger hand, so you pack`,
+        };
       if (winner === selfId)
-        return { actor: null, text: `Sideshow: your hand was stronger, so ${who(loser)} packs` };
+        return { actor: null, text: `Sideshow: your hand was stronger, so ${inline(loser)} packs` };
       return {
         actor: null,
-        text: `Sideshow: ${who(winner)}’s hand was stronger, so ${who(loser)} packs`,
+        text: `Sideshow: ${inline(winner)}’s hand was stronger, so ${inline(loser)} packs`,
       };
     }
     if (action.type === 'sideshow' && data.sideshow)
-      return { actor, text: `asked ${who(data.sideshow.target)} for a sideshow (${amount})` };
+      return { actor, text: `asked ${inline(data.sideshow.target)} for a sideshow (${amount})` };
     const text = (
       {
         fold: 'packed',
@@ -371,8 +370,8 @@ export function feltCue(room: Room, match: Match, selfId: string): Cue {
 }
 
 function resultCue(room: Room, match: Match, selfId: string): Cue {
-  const who = namer(room, selfId);
-  const winners = match.winners.map((id) => who(id, true));
+  const { name } = viewerNames(room, selfId);
+  const winners = match.winners.map(name);
   const named =
     winners.length > 2
       ? `${winners.slice(0, 2).join(', ')} and ${winners.length - 2} more`
@@ -394,14 +393,14 @@ function resultCue(room: Room, match: Match, selfId: string): Cue {
   if (!match.winners.length) return null;
   const hand =
     match.id === 'holdem'
-      ? holdemPublic(match).hand_evaluations[match.winners[0]]?.short
+      ? holdemDetails(match.detail).evaluations[match.winners[0]]?.short
       : teenPublic(match).hand_evaluations[match.winners[0]]?.short;
   const how = hand
     ? ` with ${handPhrase(hand)}`
     : match.id === 'holdem'
       ? ': everyone else folded'
       : ': everyone else packed';
-  return { actor: null, text: `${named} ${verb} ${plural(match.pot)}${how}` };
+  return { actor: null, text: `${named} ${verb} ${chips(match.pot)}${how}` };
 }
 
 /** "a flush", "two pair", "ace high": a hand name as it reads in a sentence. */
@@ -411,8 +410,6 @@ export function handPhrase(name: string) {
 }
 
 export type SeatResult = { tone: 'win' | 'loss' | 'push'; chip: string; caption: string };
-
-const signed = (value: number) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : '0');
 
 /** One seat's settled result, for its caption and result chip. */
 export function seatResult(match: Match, playerId: string): SeatResult | null {
@@ -451,7 +448,7 @@ export function seatResult(match: Match, playerId: string): SeatResult | null {
   const won = match.winners.includes(playerId);
   const tone = won ? 'win' : 'loss';
   if (match.id === 'holdem') {
-    const hand = holdemPublic(match).hand_evaluations[playerId]?.short;
+    const hand = holdemDetails(match.detail).evaluations[playerId]?.short;
     const caption = won
       ? hand
         ? `Won · ${hand}`
@@ -487,7 +484,7 @@ export function winningCards(match: Match): Set<string> {
   const ids = new Set<string>();
   if (match.phase !== 'finished') return ids;
   if (match.id === 'holdem') {
-    const evaluations = holdemPublic(match).hand_evaluations;
+    const evaluations = holdemDetails(match.detail).evaluations;
     for (const id of match.winners)
       for (const card of evaluations[id]?.cards ?? []) ids.add(card.id);
   }

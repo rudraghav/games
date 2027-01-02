@@ -1,3 +1,4 @@
+import { stream } from '../arcade-kit/stream';
 import { Pixels, signs } from './arcade-tiles';
 import { treatments, type Treatment } from './direction';
 import type { SimState } from './sim-model';
@@ -102,11 +103,7 @@ function tracks(p: Pixels, z: Rect) {
 }
 
 function foundation(p: Pixels, a: Arena, look: Treatment) {
-  let n = 342541;
-  const random = (m: number) => {
-    n = (Math.imul(n, 1664525) + 1013904223) >>> 0;
-    return (n >>> 8) % m;
-  };
+  const random = stream(342541).pick;
   p.box(-margin, -margin, W + 2 * margin, H + 2 * margin, '#0d1015');
   p.box(0, 0, W, H, '#2a2f32');
   // Patched expansion joints, washed concrete and fractured corners.

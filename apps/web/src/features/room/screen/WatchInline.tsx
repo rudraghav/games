@@ -3,8 +3,8 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { roomAccessLost } from '../room-snapshot';
 import { api } from '@/lib/session';
 import { keys } from '@/shared/query-keys';
-import { groupRoomCode } from '@/shared/room-invite';
-import { ScreenBody, useOrigin } from './BigScreen';
+import { useOrigin } from '@/shared/use-browser-value';
+import { ScreenBody } from './BigScreen';
 import { joinLine } from './screen-layout';
 
 /**
@@ -32,7 +32,7 @@ export function WatchInline({
   return (
     <div id="late-arrival-table" className="room-watch" aria-label="The table, as everyone sees it">
       {screen.data && !roomAccessLost(screen.error) ? (
-        <ScreenBody room={screen.data} join={joinLine(origin, code, groupRoomCode)} />
+        <ScreenBody room={screen.data} join={joinLine(origin, code)} />
       ) : (
         <p className="muted">
           {screen.isError ? 'The table can’t be shown right now.' : 'Finding the table…'}

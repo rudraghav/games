@@ -1,4 +1,5 @@
 import type { ActionOption, Card, TwentyNineDetails, TwentyNineLastDeal } from '@games/api-client';
+import { signed } from '@/shared/words';
 
 /** Pure presentation helpers for the 29 table. Nothing here decides a rule. */
 
@@ -111,9 +112,6 @@ export function handRule(states: readonly CardState[]) {
   const reasons = [...new Set(states.filter((s) => !s.playable && s.reason).map((s) => s.reason))];
   return reasons.length === 1 ? reasons[0] : '';
 }
-
-const signed = (value: number) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : '0');
-export { signed as signedPoints };
 
 /** "Pair: −4" or "Pair: +4" when a declared pair moved the target. */
 export function pairLine(pair: TwentyNineDetails['pair']) {

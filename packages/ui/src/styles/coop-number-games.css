@@ -10,8 +10,6 @@
     gap: 12px;
   }
   .coop-number-heading h2 {
-    font-family: var(--font-display);
-    font-size: clamp(27px, 4vw, 38px);
     line-height: 1.15;
     margin-top: 5px;
   }
@@ -42,7 +40,6 @@
   .gang-table,
   .six-table {
     min-width: 0;
-    padding: clamp(18px, 3vw, 32px);
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-panel);
@@ -63,11 +60,9 @@
     --card-height: 100px;
     display: flex;
     gap: 10px;
-    padding: 28px 18px;
     justify-content: center;
     background: var(--color-pine);
     border-radius: 20px;
-    margin-top: 24px;
   }
   .gang-empty-card {
     width: var(--card-width);
@@ -80,12 +75,6 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 20px;
-    margin-block: 24px;
-  }
-  .gang-private > div:first-child {
-    max-width: 45ch;
   }
   .gang-private h3 {
     margin-block: 6px 8px;
@@ -101,14 +90,11 @@
     gap: 10px;
   }
   .gang-decision {
-    padding-top: 22px;
     border-top: 1px solid var(--color-border);
   }
   .gang-chip-rack {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 10px;
-    margin-block: 20px;
   }
   .gang-chip-choice {
     display: flex;
@@ -116,7 +102,6 @@
     gap: 8px;
     align-items: center;
     min-width: 0;
-    min-height: 102px;
     padding: 10px 6px;
     border: 1px solid transparent;
     border-radius: var(--radius-control);
@@ -132,10 +117,8 @@
   }
   .gang-chip-choice small {
     max-width: 100%;
-    font-size: 12px;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .gang-rank-chip {
     display: flex;
@@ -185,9 +168,7 @@
     line-height: 1.65;
   }
   .gang-revealed {
-    display: flex;
     flex-wrap: wrap;
-    gap: 18px;
     margin-top: 24px;
   }
   .gang-revealed > section {
@@ -223,22 +204,13 @@
   }
   .gang-history-grid strong {
     min-width: 0;
-    overflow-wrap: anywhere;
     font-size: 12px;
   }
   .gang-history-grid span:not(:first-child) {
     text-align: center;
   }
   .six-hand-panel {
-    margin-top: 24px;
-    padding-bottom: 24px;
     border-bottom: 1px solid var(--color-border);
-  }
-  .six-hand {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-block: 18px;
   }
   .six-hand-panel > p {
     line-height: 1.65;
@@ -289,7 +261,6 @@
   }
   .six-number-card[data-small='true'] .six-card-penalty {
     bottom: 8px;
-    font-size: 10px;
   }
   .six-locked {
     display: flex;
@@ -302,29 +273,22 @@
     align-items: center;
     gap: 8px;
     max-width: 38ch;
-    font-size: 14px;
     line-height: 1.65;
   }
   .six-rows {
     display: grid;
-    gap: 16px;
-    margin-top: 24px;
   }
   .six-row {
     border: 1px solid var(--color-border);
     border-radius: var(--radius-card);
-    padding: 14px;
     min-width: 0;
   }
   .six-row[data-full='true'] {
     border-color: var(--color-coral);
   }
   .six-row > header {
-    display: flex;
     flex-wrap: wrap;
-    gap: 10px;
     align-items: center;
-    margin-bottom: 12px;
   }
   .six-row h3 {
     font-size: 13px;
@@ -339,7 +303,6 @@
   }
   .six-row-decision {
     padding: 18px;
-    margin-top: 24px;
     background: var(--color-coral-light);
     border-radius: var(--radius-card);
   }
@@ -356,7 +319,6 @@
   }
   .six-revealed h3 {
     font-size: 15px;
-    margin-bottom: 16px;
   }
   .six-revealed > div {
     display: flex;
@@ -405,22 +367,8 @@
     .gang-private {
       align-items: flex-start;
     }
-    .gang-chip-rack {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .gang-chip-choice {
-      min-height: 92px;
-    }
-    .gang-rank-chip {
-      width: 48px;
-      height: 48px;
-    }
     .gang-history-grid > div {
-      grid-template-columns: minmax(72px, 1.4fr) repeat(4, minmax(0, 1fr));
       gap: 4px;
-      font-size: 12px;
-    }
-    .gang-history-grid > div:first-child {
       font-size: 12px;
     }
     .six-table {
@@ -429,19 +377,6 @@
     .six-number-card {
       --card-width: 59px;
       --card-height: 82px;
-    }
-    .six-hand {
-      gap: 8px;
-    }
-    .six-row {
-      padding: 10px;
-    }
-    .six-row-cards {
-      gap: 5px;
-    }
-    .six-row-cards .six-number-card {
-      --card-width: 44px;
-      --card-height: 62px;
     }
     .six-row-cards .grid-card-value {
       font-size: 20px;
@@ -464,7 +399,6 @@
   }
   .gang-private {
     margin-block: 16px;
-    gap: 12px;
   }
   .gang-decision {
     padding-top: 14px;
@@ -474,26 +408,21 @@
     padding-bottom: 16px;
   }
   .six-rows {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
     margin-top: 16px;
   }
   .six-row-cards {
     overflow-x: auto;
-    padding-bottom: 5px;
   }
   .six-row {
     padding: 10px;
   }
   .six-row > header {
-    gap: 5px;
     margin-bottom: 8px;
   }
   @media (max-width: 600px) {
     .six-hand {
       flex-wrap: nowrap;
       overflow-x: auto;
-      margin-block: 12px;
       padding-block: 3px 8px;
       scrollbar-width: thin;
     }
@@ -566,7 +495,6 @@
     gap: 4px;
   }
   .six-row-capacity {
-    font-size: 12px;
     color: var(--color-ink-muted);
   }
   .six-row-cards {
@@ -597,10 +525,6 @@
       --card-width: 62px;
       --card-height: 87px;
     }
-    .gang-chip-rack {
-      grid-template-columns: repeat(var(--gang-players, 6), minmax(0, 1fr));
-      gap: 3px;
-    }
     .gang-rank-chip {
       width: 40px;
       height: 40px;
@@ -610,16 +534,7 @@
     .gang-rank-chip svg {
       width: 11px;
     }
-    .gang-chip-choice {
-      min-height: 80px;
-      padding: 8px 1px;
-    }
-    .gang-chip-choice small {
-      font-size: 12px;
-    }
     .six-row {
-      grid-template-columns: 58px minmax(0, 1fr);
-      gap: 8px;
       padding: 9px 8px;
     }
     .six-row > header .small {
@@ -628,40 +543,12 @@
     .six-row-cards {
       gap: 4px;
     }
-    .six-row-cards .six-number-card,
-    .six-row-slot {
-      --card-width: 38px;
-      --card-height: 55px;
-      flex-basis: 38px;
-      height: 55px;
-    }
     .six-row-slot {
       border-radius: 6px;
     }
     .six-row > .button {
       grid-column: 1 / -1;
       width: 100%;
-    }
-  }
-  @media (max-width: 380px) {
-    .gang-chip-rack {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .six-row {
-      grid-template-columns: 50px minmax(0, 1fr);
-    }
-    .six-row-cards .six-number-card,
-    .six-row-slot {
-      --card-width: 30px;
-      --card-height: 46px;
-      flex-basis: 30px;
-      height: 46px;
-    }
-    .six-row-cards .six-number-card .grid-card-value {
-      font-size: 18px;
-    }
-    .six-row-cards .six-number-card[data-digits='3'] .grid-card-value {
-      font-size: 14px;
     }
   }
 }
@@ -885,11 +772,6 @@
     align-self: start;
     height: var(--card-height);
   }
-  .six-number-card[data-fresh='true'] .playing-card {
-    box-shadow:
-      0 0 0 2px var(--color-surface),
-      0 0 0 4px var(--color-focus);
-  }
   .six-row-cost {
     font-size: 12px;
     font-weight: 600;
@@ -994,7 +876,6 @@
   }
   .six-steps {
     display: grid;
-    gap: 8px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -1035,7 +916,6 @@
     }
     .six-hand .six-number-card .playing-card {
       height: auto;
-      aspect-ratio: 5 / 7;
     }
     .six-hand .six-number-card .grid-card-value {
       font-size: 20px;
@@ -1044,7 +924,6 @@
       font-size: 16px;
     }
     .six-hand .six-card-penalty {
-      bottom: 6px;
       font-size: 11px;
     }
     /* While your number is open, the hand stays on screen as a tray. */
@@ -1058,9 +937,6 @@
       border-bottom: 0;
       background: var(--color-surface);
       box-shadow: 0 -12px 18px -14px #202f2466;
-    }
-    .six-hand-panel[data-tray='true'] .six-hand-note {
-      margin-bottom: 6px;
     }
   }
 }
@@ -1209,10 +1085,7 @@
 
 @layer components {
   @media (max-width: 600px) {
-    /* Room for whole words in the crew column; names break at spaces or hyphens. */
-    .gang-history-grid > div {
-      grid-template-columns: minmax(100px, 2.2fr) repeat(4, minmax(28px, 1fr));
-    }
+    /* Names break at spaces or hyphens. */
     .gang-history-grid strong {
       overflow-wrap: normal;
       word-break: normal;

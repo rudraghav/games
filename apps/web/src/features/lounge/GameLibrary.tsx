@@ -6,6 +6,7 @@ import { games } from '@games/api-client/catalog';
 import { browserGame } from '@/games/browser-games';
 import { CoverPicture, GameArt } from '@/shared/GameArt';
 import { gamePath } from '@/shared/game-paths';
+import { plural } from '@/shared/words';
 import { homeGames } from './home-games';
 import { teamsNote } from './catalogue-search';
 import { browseGames, occasions, opensWithBots, type Occasion } from './occasions';
@@ -99,7 +100,7 @@ export function GameLibrary({
         {/* One row of filters: For teams adds its honest note and nothing to choose. */}
         {teams ? <p className="team-note">{teamsNote}</p> : null}
         <p className="library-count sr-only" role="status" aria-atomic="true">
-          {shown.length} {shown.length === 1 ? 'game' : 'games'}
+          {plural(shown.length, 'game')}
         </p>
       </div>
       <div id="game-catalogue">

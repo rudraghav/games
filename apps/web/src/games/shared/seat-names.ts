@@ -1,3 +1,7 @@
+import type { Room } from '@games/api-client';
+import { playerName } from '../types';
+import { memberOf } from './members';
+
 /**
  * Short seat labels that keep similar long names apart.
  *
@@ -63,4 +67,27 @@ export function distinctNames(names: string[], limit?: number) {
 export function seatName(member: { name: string; isBot?: boolean } | undefined) {
   const name = member?.name || 'Player';
   return member?.isBot ? name.replace(/^Bot\s+/i, '') || name : name;
+}
+
+export const seatNameOf = (room: Room, id: string) => seatName(memberOf(room, id));
+
+/**
+ * Names said from the viewer's seat. In sentences a bot is marked in words ("Maya (Bot)");
+ * a table whose seats already mark their bots passes `seatNameOf` instead.
+ */
+export function viewerNames(
+  room: Room,
+  selfId: string,
+  nameOf: (room: Room, id: string) => string = playerName,
+) {
+  return {
+    /** Starts a sentence, or stands alone. */
+    name: (id: string) => (id === selfId ? 'You' : nameOf(room, id)),
+    /** Inside a sentence. */
+    inline: (id: string) => (id === selfId ? 'you' : nameOf(room, id)),
+    /** Starts a sentence: "Your row", "Maya’s row". */
+    own: (id: string) => (id === selfId ? 'Your' : `${nameOf(room, id)}’s`),
+    /** Inside a sentence: "from your row". */
+    ownInline: (id: string) => (id === selfId ? 'your' : `${nameOf(room, id)}’s`),
+  };
 }

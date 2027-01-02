@@ -4,7 +4,14 @@ import Link from 'next/link';
 import { ChevronRight, Copy, Volume2, VolumeX, Compass } from 'lucide-react';
 import { Button, Modal } from '@games/ui';
 import type { LoungeZone } from '@games/api-client/lounge-access';
-import { destinations, loungePath, type Destination } from '@/shared/lounge-path';
+import { ButtonLink } from '@/shared/ButtonLink';
+import {
+  destinations,
+  hostPath,
+  loungePath,
+  signInPath,
+  type Destination,
+} from '@/shared/lounge-path';
 import { setSounds } from '@/shared/sound';
 import { places } from './model/destinations';
 import { isTopDown, roomMap } from './model/top-down';
@@ -119,12 +126,9 @@ export function Spaces({
             Host a house party
           </Button>
         ) : (
-          <Link
-            className="button button--secondary button--md"
-            href={'/sign-in?next=' + encodeURIComponent('/?host=' + current)}
-          >
+          <ButtonLink variant="secondary" href={signInPath(hostPath(current))}>
             Sign in to host a party
-          </Link>
+          </ButtonLink>
         )}
         <p>Start a private {here.name} with friends. Pick a game now or open a table later.</p>
       </div>

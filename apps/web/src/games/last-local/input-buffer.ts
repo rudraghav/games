@@ -1,4 +1,5 @@
 import type { Input, Player, Slot } from './types';
+import { inHand } from './loadout';
 import { dodgeHeading } from './survival';
 
 // One outstanding press at most. A held trigger doesn't deposit a spare round on release.
@@ -26,7 +27,7 @@ export function pressBuffer() {
           if (dodge.remaining < -1e-7) dodge = undefined;
         }
       }
-      const slot = p.sidearm || !p.primary ? p.backup : p.primary;
+      const slot = inHand(p);
       if (
         input.reload ||
         input.interact ||

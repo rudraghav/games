@@ -2,13 +2,9 @@
   .classic-board,
   .word-table,
   .gem-table {
-    padding: 24px;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-panel);
     background: var(--color-surface);
-  }
-  .board-scroll {
-    overflow-x: auto;
   }
   .board-rail-content {
     width: 100%;
@@ -139,9 +135,6 @@
     background: #ffffff08;
     position: relative;
   }
-  .classic-board--reversi .board-grid {
-    background: #325a49;
-  }
   .board-disc {
     display: block;
     width: 100%;
@@ -193,10 +186,6 @@
     outline: 2px solid #f3dca4;
     outline-offset: -3px;
   }
-  .board-help {
-    text-align: center;
-    padding-top: 20px;
-  }
   .word-score {
     display: flex;
     justify-content: space-between;
@@ -210,11 +199,8 @@
   }
   .word-clue {
     text-align: center;
-    padding: 28px 0;
   }
   .word-clue h2 {
-    font-family: var(--font-display);
-    font-size: clamp(25px, 4vw, 42px);
     margin: 8px 0;
   }
   .word-clue h2 > span {
@@ -230,11 +216,6 @@
   .word-key-note {
     text-align: center;
     margin-bottom: 16px;
-    color: var(--color-ink-muted);
-  }
-  .word-board-rail .word-board {
-    width: 100%;
-    min-width: 440px;
   }
   .word-board {
     display: grid;
@@ -356,14 +337,12 @@
     padding: 0 10px;
     border-radius: 50%;
     border: 3px solid var(--gem-ring, var(--gem-color));
-    background: var(--gem-wash);
     box-shadow: 0 3px 0 #00000017;
     color: #30372f;
     font-size: 19px;
   }
   .resource-token > span {
     color: var(--gem-color);
-    filter: drop-shadow(0 0 1px #0005);
   }
   .resource-token--compact {
     height: 24px;
@@ -372,7 +351,6 @@
     font-size: 11px;
     padding: 0 5px;
     gap: 3px;
-    box-shadow: none;
   }
   .gem-supply,
   .gem-resources {
@@ -590,7 +568,6 @@
   }
   @media (max-width: 600px) {
     .classic-board {
-      padding: 12px 0;
       margin: 0 -9px;
     }
     .word-table,
@@ -656,9 +633,6 @@
   .gem-table {
     padding: 18px;
   }
-  .board-help {
-    padding-top: 12px;
-  }
   .word-clue {
     padding: 12px 0;
   }
@@ -688,13 +662,6 @@
   .resource-token--compact svg {
     width: 11px;
     height: 11px;
-  }
-  .gem-own-discounts {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 10px;
   }
   .gem-layout .gem-resources {
     gap: 8px;
@@ -768,7 +735,6 @@
     .gem-layout .gem-resources {
       display: grid;
       grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: 4px;
     }
     .gem-layout .gem-resources .resource-token {
       min-width: 0;
@@ -797,10 +763,7 @@
       padding-block: 8px 12px;
     }
     .gem-layout .gem-tier .playing-card.development-card {
-      --card-width: 128px;
       flex-basis: 128px;
-      width: 128px;
-      min-height: 212px;
       padding: 9px 8px;
     }
     .gem-layout .development-illustration {
@@ -829,7 +792,6 @@
       inset 0 0 0 1px #fff8,
       0 8px 24px #62441f12;
   }
-  .classic-board .board-help,
   .classic-board .mancala-owner {
     color: #4c3a25;
   }
@@ -871,10 +833,6 @@
 
 @layer components {
   @media (max-width: 600px) {
-    .classic-board {
-      margin-inline: 0;
-      padding: 12px 0;
-    }
     .classic-board--reversi .board-surface,
     .classic-board--checkers .board-surface {
       min-width: calc(var(--board-columns) * 44px);
@@ -883,9 +841,6 @@
     .classic-board--checkers .board-grid {
       gap: 0;
       padding: 0;
-    }
-    .classic-board .board-help {
-      padding: 12px 10px 0;
     }
   }
 }
@@ -916,9 +871,6 @@
   }
   .mancala-pit {
     position: relative;
-    min-height: 76px;
-    padding: 34px 2px 6px;
-    justify-content: end;
   }
   .mancala-pit .mancala-seeds {
     position: absolute;
@@ -942,16 +894,9 @@
   }
   @media (max-width: 600px) {
     .mancala-board {
-      min-width: 352px;
-      grid-template-columns: 24px minmax(0, 1fr) 24px;
       padding-inline: 6px;
-      gap: 4px;
-    }
-    .mancala-rows > div {
-      gap: 3px;
     }
     .mancala-pit {
-      min-height: 68px;
       padding-top: 32px;
     }
     .mancala-pit .mancala-seed {
@@ -969,9 +914,6 @@
 }
 
 @layer components {
-  .classic-board--reversi .board-square {
-    box-shadow: inset 0 0 0 0.5px #d8e0d238;
-  }
   .word-key-note,
   .word-clue .eyebrow {
     color: #4c3a25;
@@ -1723,7 +1665,6 @@
     background: #d16d54;
     border-color: #a8503b;
     color: #fff;
-    box-shadow: 0 2px 0 #0002;
   }
   .classic-board .board-drops .board-drop[data-active='true'][data-color='gold'] {
     background: #edc55c;
@@ -1736,9 +1677,6 @@
   .classic-board--four .board-grid {
     cursor: pointer;
   }
-  .classic-board--four .board-square[data-column-active='true'] {
-    background: #ffffff26;
-  }
   .classic-board--four .board-square[data-ghost] .board-disc {
     opacity: 0.55;
     outline: 2px dashed #fff;
@@ -1750,15 +1688,10 @@
   .classic-board--four .board-square[data-ghost='gold'] .board-disc {
     background: #edc55c;
   }
-  .classic-board--four .board-square[data-winning='true'] {
-    outline: 3px solid #fff3c4;
-    box-shadow: 0 0 0 3px #f2b437 inset;
-  }
   /* Reversi: larger legal marks, flip preview in the mover's colour, last flips ringed. */
   .classic-board--reversi .board-square[data-legal='true']::after {
     width: 16px;
     height: 16px;
-    box-shadow: 0 0 0 2px #325a49;
   }
   .classic-board--reversi .board-square[data-preview='true']::after {
     width: 70%;
@@ -1788,16 +1721,9 @@
     outline: 3px solid #f2c14e;
     outline-offset: -4px;
   }
-  .classic-board--checkers .board-square[aria-pressed='true'] {
-    outline: 4px solid #ffd76a;
-    outline-offset: -4px;
-    box-shadow: inset 0 0 0 7px #00000038;
-  }
   .classic-board--checkers .board-square[data-legal='true']::after {
     width: 18px;
     height: 18px;
-    background: #f2c14e;
-    box-shadow: 0 0 0 2px #2f4733;
   }
   .classic-board--checkers .board-square[data-last-from='true'] {
     outline: 2px dashed #f3dca4;

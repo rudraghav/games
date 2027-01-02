@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ApiError, type Room } from '@games/api-client';
+import type { Room } from '@games/api-client';
 import { api } from '@/lib/session';
 import { keys } from '@/shared/query-keys';
 import { useRoomChanges } from '@/shared/useRoomChanges';
@@ -26,7 +26,6 @@ export function useRoomScreen(id: string) {
     refetchOnMount: 'always',
     refetchOnWindowFocus: 'always',
     refetchOnReconnect: 'always',
-    retry: (count, error) => count < 2 && (!(error instanceof ApiError) || error.status >= 500),
   });
   useRoomChanges(id, { view: 'screen', setLive });
   return { screen, me, live };

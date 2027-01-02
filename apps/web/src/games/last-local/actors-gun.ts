@@ -1,6 +1,7 @@
 import { Matrix4 } from 'three';
 import type { Rig } from '../arcade-kit/actors-rig';
 import { actionDuration, ejectsBrass } from './combat-motion';
+import { inHand } from './loadout';
 import type { Player, Slot } from './types';
 
 const body = 0x2c3443;
@@ -426,7 +427,7 @@ export function brassCast(rig: Rig) {
       last = at;
       if (quiet) return;
     }
-    const { gun } = p.sidearm || !p.primary ? p.backup : p.primary;
+    const { gun } = inHand(p);
     if (at !== last && time >= at) {
       last = at;
       if (p.hp > 0 && gun.id === p.lastShotGun && ejectsBrass(gun.family)) {

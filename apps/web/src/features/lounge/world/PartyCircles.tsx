@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { LockKeyhole, LogOut, MessageCircle, Send, UserPlus, Users } from 'lucide-react';
 import type { PartyCircle } from '@games/api-client';
 import { Avatar, Button, Modal } from '@games/ui';
+import { serverWords } from '@/shared/error-words';
 import type { CircleCommand } from './model/party-circles';
 import { CIRCLE_MEMBERS, voiceScope } from './model/party-groups';
 import type { Guest } from './model/party-visit';
@@ -122,11 +123,7 @@ function Conversation({ circle, selfId, people, act, dismiss, voiceEnabled, voic
       }
       if (command.action === 'leave' || command.action === 'decline') dismiss();
     } catch (problem) {
-      setError(
-        problem instanceof Error && problem.name === 'ApiError'
-          ? problem.message
-          : 'Couldn’t reach the circle. Check who’s here and try again.',
-      );
+      setError(serverWords(problem, 'Couldn’t reach the circle. Check who’s here and try again.'));
     } finally {
       busy.current = false;
       setPending(null);

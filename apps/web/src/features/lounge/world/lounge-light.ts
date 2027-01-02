@@ -12,7 +12,7 @@ import {
 } from 'three';
 import type { Destination } from '@/shared/lounge-path';
 import type { Point } from './model/layout';
-import { houseHeight } from './model/house';
+import { floorHeight } from './model/house';
 import { lampFlicker } from './model/room-life';
 import { isVenue, stops } from './model/venues';
 import { paintedColour } from './salon-colour';
@@ -26,7 +26,7 @@ const lampInk: Partial<Record<Destination, string>> = { garden: '#ff9d4a' };
 export function roomLights(id: Destination, lamps: Point[], glow: Texture) {
   const fixtures = lamps.map((p) => ({
     ...p,
-    y: (id === 'frat' ? houseHeight(p.x, p.z) : 0) + 0.9,
+    y: floorHeight(id, p.x, p.z) + 0.9,
     size: 2.6,
     ink: paintedColour(lampInk[id] ?? skies[id][2]),
     kind: 'lamp',

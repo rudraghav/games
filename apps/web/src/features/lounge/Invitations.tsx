@@ -4,9 +4,10 @@ import { partyPath } from '@/shared/lounge-path';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Invitation, Me } from '@games/api-client';
-import { games } from '@games/api-client/catalog';
-import { Avatar, Button, Ticket } from '@games/ui';
+import { findGame } from '@games/api-client/catalog';
+import { Avatar, Button, ErrorNote, Ticket } from '@games/ui';
 import { api } from '@/lib/session';
+import { errorWords } from '@/shared/error-words';
 import { keys } from '@/shared/query-keys';
 import { refreshPlayer } from '@/shared/player-query';
 import { roomPath } from '@/shared/game-paths';
@@ -43,7 +44,7 @@ export function InvitationList({
               </h2>
               <ul className="invitation-list">
                 {invitations.map((invitation) => {
-                  const game = games.find((item) => item.id === invitation.gameId);
+                  const game = findGame(invitation.gameId);
                   const answering = busy?.roomId === invitation.roomId ? busy.answer : null;
                   return (
                     <Ticket
@@ -96,11 +97,7 @@ export function InvitationList({
               </ul>
             </>
           ) : null}
-          {error ? (
-            <p className="error-note" role="alert">
-              {error}
-            </p>
-          ) : null}
+          <ErrorNote>{error}</ErrorNote>
         </section>
       ) : null}
       {/* Outside the region, so a declined last invitation is still announced. */}
@@ -138,7 +135,7 @@ export function Invitations({ invitations }: { invitations: readonly Invitation[
         room.partyZone && !room.adultConfirmationRequired ? partyPath(room.id) : roomPath(room),
       );
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Please try again.');
+      setError(errorWords(failure));
       // The room may have filled or closed; show what is still on offer.
       void cache.invalidateQueries({ queryKey: keys.me, exact: true });
     } finally {

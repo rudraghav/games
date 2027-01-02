@@ -1,6 +1,6 @@
 import type { Card, DealDetails, Match, Room } from '@games/api-client';
 import { playerName } from '../types';
-import { pileName } from './presentation';
+import { pileName, rentMultiplierFor } from './presentation';
 
 export interface DealInfoEntry {
   card: Card;
@@ -50,6 +50,6 @@ export function rentOptions(card: Card, match: Match, details: DealDetails, self
     .map((group) => ({
       key: group.key,
       label: pileName(group.key, details.propertyGroups),
-      amount: group.rent * (card.effect === 'rent_double' ? 2 : details.rentMultiplier),
+      amount: group.rent * rentMultiplierFor(card, details),
     }));
 }

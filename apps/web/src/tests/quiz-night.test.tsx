@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { mapRoom } from '@games/api-client/mappers';
-import { quizDetails, type Action, type ActionOption } from '@games/api-client';
+import { quizDetails, type ActionOption } from '@games/api-client';
 import { games, gameById } from '@games/api-client/catalog';
 import { fixtures } from '@/stories/generated/rooms';
 import { midgameScenarios } from '@/stories/generated/midgame-scenarios';
@@ -18,6 +18,7 @@ import {
   toggleQuizCategory,
   withQuizLength,
 } from '@/shared/quiz-settings';
+import { actionOption as option } from './support/actions';
 
 const smallest = fixtures.find((item) => item.label === 'Quiz night · minimum seats')!;
 const largest = fixtures.find((item) => item.label === 'Quiz night · maximum seats')!;
@@ -27,26 +28,6 @@ const others = base.members.filter((member) => member.id !== selfId).map((member
 const detail = base.game!.detail as Record<string, unknown>;
 const question = detail.question as { options: string[]; double: boolean };
 
-const option = (label: string, value: Partial<Action>): ActionOption => ({
-  label,
-  value: {
-    type: '',
-    card: '',
-    target: '',
-    color: '',
-    choice: '',
-    amount: 0,
-    slot: 0,
-    cards: [],
-    groups: [],
-    ...value,
-  } as Action,
-  input: null,
-  minimum: null,
-  maximum: null,
-  step: 1,
-  eligibleCards: [],
-});
 const answers = question.options.map((text, index) =>
   option(text, { type: 'answer', choice: String(index) }),
 );

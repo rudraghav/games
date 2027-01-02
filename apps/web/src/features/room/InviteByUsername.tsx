@@ -3,11 +3,10 @@ import { useEffect, useId, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Search, X } from 'lucide-react';
 import { ApiError, type PlayerHit, type Room } from '@games/api-client';
-import { Avatar, Button } from '@games/ui';
+import { Avatar, Button, ErrorNote } from '@games/ui';
 import { api } from '@/lib/session';
-import { keys } from '@/shared/query-keys';
 import { typedUsername } from '@/shared/username';
-import { acceptRoomSnapshot } from './room-snapshot';
+import { storeRoom } from './room-snapshot';
 
 const DEBOUNCE_MS = 250;
 
@@ -215,9 +214,7 @@ export function InviteByUsername({
     setNotice('');
     try {
       const snapshot = await operation();
-      cache.setQueryData<Room>(keys.room(room.id), (current) =>
-        acceptRoomSnapshot(current, snapshot),
-      );
+      storeRoom(cache, room.id, snapshot);
       setNotice(done);
       return true;
     } catch (failure) {
@@ -300,11 +297,7 @@ export function InviteByUsername({
       <p className="small invite-status" role="status">
         {notice}
       </p>
-      {error ? (
-        <p className="error-note" role="alert">
-          {error}
-        </p>
-      ) : null}
+      <ErrorNote>{error}</ErrorNote>
     </div>
   );
 }

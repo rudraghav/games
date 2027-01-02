@@ -6,8 +6,10 @@ import { Button, DecisionDock } from '@games/ui';
 import type { TableProps } from '../types';
 import { PlayerStrip } from '../shared/PlayerStrip';
 import { useTableDraft } from '../shared/table-draft';
-import { seatName } from '../shared/seat-names';
+import { seatNameOf, viewerNames } from '../shared/seat-names';
+import { viewerFirst } from '../shared/seat-order';
 import { repeatsNotice, turnState } from '../shared/turn-state';
+import { plural } from '@/shared/words';
 import { Die } from './Die';
 import {
   bidAction,
@@ -19,7 +21,7 @@ import {
   revealSummary,
 } from './bid-builder';
 
-const diceWord = (count: number) => `${count} ${count === 1 ? 'die' : 'dice'}`;
+const diceWord = (count: number) => plural(count, 'die', 'dice');
 const SAFE_ID = /^[\w:-]+$/;
 
 type Draft = { face: number | null; quantity: number };
@@ -206,14 +208,11 @@ function RevealPanel({
 export function LiarsDiceTable(props: TableProps) {
   const { match, room, selfId } = props;
   const data = liarsDiceDetails(match.detail);
-  const member = (id: string) => room.members.find((item) => item.id === id);
-  const name = (id: string) => (id === selfId ? 'You' : seatName(member(id)));
-  const own = match.players.findIndex((player) => player.id === selfId);
-  const order = (
-    own > 0 ? [...match.players.slice(own), ...match.players.slice(0, own)] : match.players
-  ).map((player) => player.id);
+  const { name } = viewerNames(room, selfId, seatNameOf);
+  // The reveal lists everyone in the same order as the seats above it.
+  const order = viewerFirst(match.players, selfId).map((player) => player.id);
   const showReveal = Boolean(data.reveal) && match.phase !== 'bidding';
-  const seated = own >= 0;
+  const seated = match.players.some((player) => player.id === selfId);
   const out = data.out.includes(selfId);
   const bid = data.bid;
   const ownCounts = bid

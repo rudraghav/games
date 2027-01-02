@@ -1,5 +1,6 @@
 import { Color, Vector3 } from 'three';
 import { treatments, type Treatment } from './direction';
+import { inHand } from './loadout';
 import { phase } from './sim-horde';
 import type { Arena, Hazard, State } from './types';
 
@@ -71,7 +72,7 @@ export function tintLamp(color: Color, s: State, still: boolean, scratch: Color)
 // character lamp keeps the light count and shader program constant.
 export function muzzleLight(s: State, still: boolean) {
   const p = s.player;
-  const slot = p.sidearm || !p.primary ? p.backup : p.primary;
+  const slot = inHand(p);
   const age = s.time - (p.lastShotAt ?? -1);
   if (still || p.hp <= 0 || p.lastShotGun !== slot.gun.id || age < 0 || age >= 0.09) return 0;
   const strength = Math.min(1, 0.32 + 0.015 * slot.gun.damage * slot.gun.pellets);
@@ -79,7 +80,7 @@ export function muzzleLight(s: State, still: boolean) {
 }
 
 export function muzzleTint(p: State['player']) {
-  const slot = p.sidearm || !p.primary ? p.backup : p.primary;
+  const slot = inHand(p);
   if (slot.upgraded) return '#7ff6ff';
   return ['Ray', 'Arc', 'Laser', 'Frost', 'Oddity'].includes(slot.gun.family)
     ? slot.gun.color

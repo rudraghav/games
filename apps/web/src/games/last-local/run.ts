@@ -1,7 +1,9 @@
 import { playClock, type Interruption } from '../arcade-kit/play-clock';
 import { labelSpace } from './label-space';
 import { graphicsLabel, watchSurface } from './graphics';
-import { configureGear, nextPrimary } from './inventory';
+import { configureGear, gunName, nextPrimary } from './inventory';
+import { inHand } from './loadout';
+import { paceNames, paceOf } from './pace';
 import { autoTarget, stickGeometry, vibration, type TouchOptions } from './touch-controls';
 import { frameBudget } from '../arcade-kit/frame-budget';
 import { motionView } from './presentation';
@@ -30,7 +32,7 @@ import { grade, type Treatment } from './direction';
 import type { Arena, Gun, Point } from './types';
 import { chainTime, clock as runTime, multiplier, points, type ScoreRun } from './score-run';
 import { held } from './sim-model';
-import { clamp, distance, reviveRadius } from './sim-geometry';
+import { clamp, distance, reviveRadius, roaming } from './sim-geometry';
 import type { soundBank } from './audio';
 import { gunArt } from './weapon-art';
 
@@ -285,7 +287,7 @@ export function playfield(
       if (key !== cycleKey) {
         cycleKey = key;
         nextArt.innerHTML = gunArt(next.gun, next.upgraded);
-        const name = next.upgraded ? next.gun.evo : next.gun.name;
+        const name = gunName(next);
         cycleButton.title = 'Next gun · ' + name + ' (X / wheel)';
         cycleButton.setAttribute('aria-label', 'Cycle guns, next ' + name);
       }
@@ -304,7 +306,7 @@ export function playfield(
         ? 'Gun at forge'
         : !available
           ? 'Out of ammo'
-          : 'Swap to ' + (standby.upgraded ? standby.gun.evo : standby.gun.name);
+          : 'Swap to ' + gunName(standby);
     }
     show(swapKey, available ? (touch ? 'Swap' : 'Q') : standby ? 'Dry' : 'Forge');
     const meter = p.reload > 0 ? reloadMeter(s) : undefined;
@@ -493,7 +495,7 @@ export function playfield(
       width,
       height,
       !!s.map.overhead,
-      s.map.id === 'field' && !s.team,
+      roaming(s),
       // The simple and 2D renderers draw a flat floor, so only full 3D uses the street camera.
       !arcade && !simple,
     );
@@ -565,9 +567,7 @@ export function playfield(
           );
         if (prefs.audio) {
           const slot = ally
-            ? ally.sidearm || !ally.primary
-              ? ally.backup
-              : ally.primary
+            ? inHand(ally)
             : cue.type === 'shot' && previous.ammo === 0 && !input.swap
               ? previous
               : held(s);
@@ -761,7 +761,7 @@ export function playfield(
       special.style.setProperty('--local', powerFor(a).color);
       special.title = powerFor(a).hint;
     }
-    root.dataset.pace = s.siege ? 'siege' : s.swarm ? 'swarm' : 'classic';
+    root.dataset.pace = paceOf(s);
     look = grade(a.id, prefs.style);
     root.dataset.look = look;
     fx.clear();
@@ -803,10 +803,7 @@ export function playfield(
       s = state;
       newsUntil = 0;
       prepare(s.map);
-      alert(
-        'Open Field · ' + (s.siege ? 'Siege' : s.swarm ? 'Swarm' : 'Classic') + ' · Team kills',
-        2.2,
-      );
+      alert('Open Field · ' + paceNames[paceOf(s)] + ' · Team kills', 2.2);
       resume();
     },
     peerPause(value: boolean) {

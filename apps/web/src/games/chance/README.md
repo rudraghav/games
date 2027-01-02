@@ -10,7 +10,7 @@ Styles live in `packages/ui/src/styles/chance-tables.css`. Colours are paired th
 
 - Colour is never the only cue. Red is a diamond and black a disc on the layout, every pocket shows its number, the latest spin names the colour and says Won, Lost or Even beside the signed net, and a winning reel is ringed while the plaque names the line that paid.
 - The chosen bet is lit felt with a brass ring and carries the stake as a chip on its bet spot. Brass marks on the wheel show the pockets that bet pays on (`betCovers`, display only: the server settles every spin). On Slots the stake rests on the cabinet's bet spot.
-- Stake chips are buttons: the chip colour follows the denomination (`chipTier`), the number is the stake. Hover lifts, press sets the chip down, the chosen stake stands in a dark ring, and unavailable chips lie flat and grey.
+- Stake chips are buttons: the chip colour follows the denomination (`chipFace`), the number is the stake. Hover lifts, press sets the chip down, the chosen stake stands in a dark ring, and unavailable chips lie flat and grey.
 - A valid wager shows the bet slip (gross return, net win, chips left unbet). The same facts stay in a sentence for screen readers; an invalid stake shows that sentence as the error.
 - `data-tip` explains each bet's payout and coverage, the stake chips, the balance and the wheel marks. Tips never open on touch, so nothing depends on them.
 

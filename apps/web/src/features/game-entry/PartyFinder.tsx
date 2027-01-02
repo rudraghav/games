@@ -5,14 +5,13 @@ import { games, type Game } from '@games/api-client/catalog';
 import { Button } from '@games/ui';
 import { GameArt } from '@/shared/GameArt';
 import { gamePath } from '@/shared/game-paths';
+import { playerCount } from '@/shared/words';
 import { alternatives, editionNote, partyFits } from './party-games';
 
 const largest = Math.max(...games.map((game) => game.maxPlayers));
 const shortlist = 4;
 
 function suggestion(game: Game, players: number) {
-  const seats =
-    game.minPlayers === game.maxPlayers ? game.maxPlayers : `${game.minPlayers}–${game.maxPlayers}`;
   const note = editionNote(game);
   return (
     <Link
@@ -28,7 +27,7 @@ function suggestion(game: Game, players: number) {
         <strong>{game.name}</strong>
         <p>{game.subtitle}</p>
         <p className="muted">
-          {seats} players · {game.minutes} min{note && ` · ${note}`}
+          {playerCount(game.minPlayers, game.maxPlayers)} · {game.minutes} min{note && ` · ${note}`}
         </p>
       </div>
       <ChevronRight size={16} aria-hidden="true" />

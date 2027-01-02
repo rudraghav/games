@@ -1,6 +1,5 @@
 'use client';
 import { useId, useState } from 'react';
-import Link from 'next/link';
 import { PartyAdmission, type GuestPolicy } from '@/shared/PartyAdmission';
 import { useRouter } from 'next/navigation';
 import {
@@ -20,8 +19,10 @@ import {
 import { Button, Modal } from '@games/ui';
 import type { Room } from '@games/api-client';
 import type { LoungeZone } from '@games/api-client/lounge-access';
+import { ButtonLink } from '@/shared/ButtonLink';
+import { errorWords } from '@/shared/error-words';
 import { roomPath } from '@/shared/game-paths';
-import { partyPath, partyPlaces, type Destination } from '@/shared/lounge-path';
+import { partyPath, partyPlaces, signInPath, type Destination } from '@/shared/lounge-path';
 import './room-party.css';
 
 const icons = {
@@ -76,14 +77,14 @@ export default function RoomParty(props: Props) {
             </p>
           </div>
         </div>
-        <Link
-          className="button button--secondary button--md"
+        <ButtonLink
+          variant="secondary"
           href={partyPath(room.parentPartyId)}
           onNavigate={props.returnToParty}
           prefetch={false}
         >
           {options ? 'See party tables' : 'Go to party'}
-        </Link>
+        </ButtonLink>
       </div>
     );
   }
@@ -91,13 +92,10 @@ export default function RoomParty(props: Props) {
   if (host && anonymous && !place)
     return (
       <div className="room-party">
-        <Link
-          className="button button--secondary button--md"
-          href={`/sign-in?next=${encodeURIComponent(roomPath(room))}`}
-        >
+        <ButtonLink variant="secondary" href={signInPath(roomPath(room))}>
           <House size={17} aria-hidden />
           Sign in to host a house party
-        </Link>
+        </ButtonLink>
       </div>
     );
 
@@ -116,14 +114,14 @@ export default function RoomParty(props: Props) {
         </div>
       ) : null}
       {admitted && !options ? (
-        <Link
-          className="button button--secondary button--md"
+        <ButtonLink
+          variant="secondary"
           href={partyPath(room.id)}
           onNavigate={props.returnToParty}
           prefetch={false}
         >
           Go to party
-        </Link>
+        </ButtonLink>
       ) : null}
       {host ? (
         <Button
@@ -189,9 +187,7 @@ function PartySettings({
       close();
       if (!active && result.partyZone) router.push(partyPath(result.id));
     } catch (failure) {
-      showError(
-        failure instanceof Error ? failure.message : 'Couldn’t change the party. Try again.',
-      );
+      showError(errorWords(failure, 'Couldn’t change the party. Try again.'));
       save(false);
     }
   }

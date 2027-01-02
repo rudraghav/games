@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, ChevronRight, Footprints, Plus } from 'lucide-re
 import { Button, Modal } from '@games/ui';
 import type { PartyTable } from '@games/api-client';
 import { gameById } from '@games/api-client/catalog';
+import { serverWords } from '@/shared/error-words';
 import {
   chooseTable,
   defaultGame,
@@ -127,9 +128,7 @@ export default function PartyTables({
       dismiss();
     } catch (e) {
       setError(
-        e instanceof Error && e.name === 'ApiError'
-          ? e.message
-          : 'The table changed or couldn’t be reached. Check the floor and try again.',
+        serverWords(e, 'The table changed or couldn’t be reached. Check the floor and try again.'),
       );
     } finally {
       setPending(false);

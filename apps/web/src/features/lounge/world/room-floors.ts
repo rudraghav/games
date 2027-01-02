@@ -12,20 +12,13 @@ import {
   shelter,
   type PlannedRoom,
 } from './model/room-plans';
-import { RoomGround } from './room-ground';
+import { halo, type Brush } from './brush';
+import { RoomGround, groundCanvas } from './room-ground';
 
 /** The painted floors of the terrace, the reef and the observatory, in metres. */
 const tau = Math.PI * 2;
 const { bounds } = salon;
-type Brush = CanvasRenderingContext2D;
 
-function halo(c: Brush, x: number, z: number, r: number, ink: string, middle = 0) {
-  const light = c.createRadialGradient(x, z, r * middle, x, z, r);
-  light.addColorStop(0, ink);
-  light.addColorStop(1, ink.slice(0, 7) + '00');
-  c.fillStyle = light;
-  c.fillRect(x - r, z - r, 2 * r, 2 * r);
-}
 function circle(c: Brush, x: number, z: number, r: number, ink: string, width: number) {
   c.strokeStyle = ink;
   c.lineWidth = width;
@@ -402,9 +395,7 @@ export class RoomFloor {
   private readonly ground: RoomGround;
 
   constructor(id: PlannedRoom, parent: Object3D) {
-    const canvas = document.createElement('canvas');
-    canvas.width = window.innerWidth < 800 ? 1536 : 2048;
-    canvas.height = Math.round((canvas.width * 2) / 3);
+    const canvas = groundCanvas();
     const c = canvas.getContext('2d');
     if (c) {
       c.scale(canvas.width / 36, canvas.height / 24);

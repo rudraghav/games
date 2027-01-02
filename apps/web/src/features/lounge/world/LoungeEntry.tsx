@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Wordmark } from '@games/ui';
 import { api } from '@/lib/session';
-import { loungePath, type Destination } from '@/shared/lounge-path';
+import { ButtonLink } from '@/shared/ButtonLink';
+import { loungePath, signInPath, type Destination } from '@/shared/lounge-path';
 import { loungeAccess } from '@/shared/lounge-access';
 import { keys } from '@/shared/query-keys';
 import { banNotice } from './model/moderation';
@@ -57,7 +58,7 @@ export function LoungeEntry({ zone = 'salon' }: { zone?: Destination }) {
     );
   const selected = zones.data.find((entry) => entry.id === zone);
   const other = zones.data.find((entry) => entry.mayEnter);
-  const alternative = other ? <Link className="button button--secondary button--md" href={loungePath(other.id)}>Visit {other.name}</Link> : null;
+  const alternative = other ? <ButtonLink variant="secondary" href={loungePath(other.id)}>Visit {other.name}</ButtonLink> : null;
   if (selected?.banned)
     return (
       <main className="center-state lounge-closed">
@@ -67,9 +68,9 @@ export function LoungeEntry({ zone = 'salon' }: { zone?: Destination }) {
         <h1 className="heading-md">You can’t enter {zone === 'salon' ? 'the salon' : selected.name} right now</h1>
         <p className="muted">{banNotice(selected.bannedUntil, undefined, undefined, zone)} Your games and rooms are not affected.</p>
         {alternative}
-        <Link href="/" className="button button--secondary button--md">
+        <ButtonLink href="/" variant="secondary">
           Back to games
-        </Link>
+        </ButtonLink>
       </main>
     );
   if (!selected?.mayEnter)
@@ -86,13 +87,13 @@ export function LoungeEntry({ zone = 'salon' }: { zone?: Destination }) {
         <div className="hero-actions">
           {alternative}
           {me.data?.anonymous ? (
-            <Link href={`/sign-in?next=${encodeURIComponent(loungePath(zone))}`} className="button button--secondary button--md">
+            <ButtonLink href={signInPath(loungePath(zone))} variant="secondary">
               Sign in
-            </Link>
+            </ButtonLink>
           ) : null}
-          <Link href="/" className="button button--secondary button--md">
+          <ButtonLink href="/" variant="secondary">
             Back to games
-          </Link>
+          </ButtonLink>
         </div>
       </main>
     );

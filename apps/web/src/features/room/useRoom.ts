@@ -1,21 +1,13 @@
 'use client';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, type Action, type Room } from '@games/api-client';
 import { api } from '@/lib/session';
 import { keys } from '@/shared/query-keys';
+import { useOnline } from '@/shared/use-browser-value';
 import { roomReader } from './room-refresh';
 import { roomWrite, useRoomChanges } from '@/shared/useRoomChanges';
-import { acceptRoomSnapshot, roomAccessLost } from './room-snapshot';
-
-function subscribeToNetwork(notify: () => void) {
-  window.addEventListener('online', notify);
-  window.addEventListener('offline', notify);
-  return () => {
-    window.removeEventListener('online', notify);
-    window.removeEventListener('offline', notify);
-  };
-}
+import { acceptRoomSnapshot, roomAccessLost, storeRoom } from './room-snapshot';
 
 /**
  * How this tab is talking to the table: `offline` (no network), `reconnecting`
@@ -26,11 +18,7 @@ export type RoomConnection = 'offline' | 'reconnecting' | 'live' | 'connected';
 export function useRoom(id: string) {
   const cache = useQueryClient();
   const [live, setLive] = useState(false);
-  const online = useSyncExternalStore(
-    subscribeToNetwork,
-    () => navigator.onLine,
-    () => true,
-  );
+  const online = useOnline();
   const me = useQuery({ queryKey: keys.me, queryFn: () => api.me() });
   const reader = useMemo(() => roomReader(id, api), [id]);
   const room = useQuery({
@@ -44,15 +32,13 @@ export function useRoom(id: string) {
     refetchOnMount: 'always',
     refetchOnWindowFocus: 'always',
     refetchOnReconnect: 'always',
-    retry: (count, error) => count < 2 && (!(error instanceof ApiError) || error.status >= 500),
+    // Retries follow the rule every query shares (see `Providers`).
   });
   useRoomChanges(id, { view: 'room', setLive });
   const mutation = useMutation({
     mutationKey: roomWrite(id),
     mutationFn: (operation: () => Promise<Room>) => operation(),
-    onSuccess: (snapshot) => {
-      cache.setQueryData<Room>(keys.room(id), (current) => acceptRoomSnapshot(current, snapshot));
-    },
+    onSuccess: (snapshot) => storeRoom(cache, id, snapshot),
     onError: () => {
       void cache.invalidateQueries({ queryKey: keys.room(id) });
     },
@@ -70,8 +56,7 @@ export function useRoom(id: string) {
     mutationKey: roomWrite(id),
     mutationFn: ({ matchId, version }: { matchId: string; version: number }) =>
       api.driveBots(id, matchId, version),
-    onSuccess: (snapshot) =>
-      cache.setQueryData<Room>(keys.room(id), (current) => acceptRoomSnapshot(current, snapshot)),
+    onSuccess: (snapshot) => storeRoom(cache, id, snapshot),
     onError: () => void cache.invalidateQueries({ queryKey: keys.room(id) }),
     retry: (count, error) => count < 1 && (!(error instanceof ApiError) || error.status >= 500),
     retryDelay: 1500,
@@ -136,5 +121,5 @@ export function useRoom(id: string) {
       : live
         ? 'live'
         : 'connected';
-  return { room, me, live, connection, mutation, move, botError, retryBots };
+  return { room, me, connection, mutation, move, botError, retryBots };
 }

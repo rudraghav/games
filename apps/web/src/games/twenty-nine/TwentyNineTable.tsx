@@ -7,8 +7,11 @@ import {
   type Player,
   type TwentyNineDetails,
 } from '@games/api-client';
-import { Avatar, PlayingCard } from '@games/ui';
+import { PlayingCard } from '@games/ui';
+import { plural, signed } from '@/shared/words';
 import { playerName, type TableProps } from '../types';
+import { MemberAvatar } from '../shared/MemberAvatar';
+import { memberOf } from '../shared/members';
 import { seatName } from '../shared/seat-names';
 import { TableDecor } from '../shared/TableDecor';
 import { TwentyNineWorkspace } from './TwentyNineWorkspace';
@@ -17,7 +20,6 @@ import {
   dealSummary,
   pairLine,
   seatPositions,
-  signedPoints,
   suitName,
   teamOf,
   type SeatPosition,
@@ -180,7 +182,7 @@ function TableHead({
                   <Side long={names.side(team)} short={names.short(team)} />
                 </th>
                 <td>{data.points[team]}</td>
-                <td>{signedPoints(data.gamePoints[team])}</td>
+                <td>{signed(data.gamePoints[team])}</td>
               </tr>
             ))}
           </tbody>
@@ -220,7 +222,7 @@ function SeatPlate({
   room,
   selfId,
 }: TableProps & { at: SeatPosition; player: Player; data: TwentyNineDetails; names: Names }) {
-  const member = room.members.find((item) => item.id === player.id);
+  const member = memberOf(room, player.id);
   const self = player.id === selfId;
   const team = teamOf(data, player.id) ?? 0;
   const active = match.phase !== 'finished' && match.currentPlayer === player.id;
@@ -242,7 +244,7 @@ function SeatPlate({
   ].filter((badge): badge is string => Boolean(badge));
   const display = self ? 'You' : seatName(member);
   const sideLabel = names.side(team as 0 | 1);
-  const cards = `${player.count} ${player.count === 1 ? 'card' : 'cards'}`;
+  const cards = plural(player.count, 'card');
   const connected = member?.connected ?? false;
   const summary = [
     `${member?.name ?? 'Player'}${self ? ' (you)' : ''}${member?.isBot ? ', bot' : ''}`,
@@ -266,13 +268,7 @@ function SeatPlate({
       aria-label={summary}
     >
       <div className="trick-seat__plate" aria-hidden="true">
-        <Avatar
-          name={member?.name || 'Player'}
-          seed={member?.avatar}
-          size="sm"
-          frame={member?.frame}
-          photo={member?.photo}
-        />
+        <MemberAvatar member={member} name={member?.name || 'Player'} size="sm" />
         <div className="trick-seat__copy">
           {/* Wide tables show four lines; phones two: name and side, then cards and badges. */}
           <span className="trick-seat__who">
@@ -440,7 +436,7 @@ function TableCentre({
         {winner && data.lastTrick ? (
           <>
             <strong>{`${names.name(winner)} won trick ${data.lastTrick.number}`}</strong>
-            <span>{` · ${data.lastTrick.points} ${data.lastTrick.points === 1 ? 'point' : 'points'} to ${inSentence(sideOf(winner))}`}</span>
+            <span>{` · ${plural(data.lastTrick.points, 'point')} to ${inSentence(sideOf(winner))}`}</span>
           </>
         ) : (
           <strong>{label}</strong>

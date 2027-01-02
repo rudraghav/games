@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Avatar, Button } from '@games/ui';
 import { api } from '@/lib/session';
+import { errorWords } from '@/shared/error-words';
 import { useFriendActions, useFriends } from '@/shared/use-friends';
 
 /** The most friends one request may name, and the most invitations a party holds. */
@@ -38,7 +39,7 @@ export function InviteFriends({ roomId, here }: { roomId: string; here: readonly
               : who + ' can’t join this party right now.',
       );
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Please try again.');
+      setMessage(errorWords(error));
     } finally {
       setBusy(null);
     }

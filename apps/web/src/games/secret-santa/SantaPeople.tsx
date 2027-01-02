@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { Avatar, Button } from '@games/ui';
 import type { Match, SantaDetails, SantaPerson } from '@games/api-client';
 import { useTableDraft } from '../shared/table-draft';
@@ -15,6 +15,7 @@ import {
   type SantaIntent,
 } from './santa-actions';
 import { SantaChecklist } from './SantaChecklist';
+import { focusLater, SantaRename } from './SantaRename';
 
 type Send = (...intents: SantaIntent[]) => void;
 
@@ -56,75 +57,41 @@ function PersonRow({
   send: Send;
   onExclusions: () => void;
 }) {
-  const [name, setName] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const renameId = `santa-rename-button-${person.id}`;
   const removeId = `santa-remove-button-${person.id}`;
-  // The button is back in the page on the next frame.
-  const focusLater = (id: string) =>
-    requestAnimationFrame(() => document.getElementById(id)?.focus());
   const canRename = canDo(match, 'rename', person.id);
   const canRemove = canDo(match, 'remove_name', person.id);
   const canExclude = canDo(match, 'set_exclusions', person.id);
   const hasRules =
     excludedFor(detail, person.id).length > 0 || groupsFor(detail, person.id).length > 0;
   const closeRename = () => {
-    setName(null);
+    setRenaming(false);
     focusLater(renameId);
   };
   return (
-    <li className="santa-person" data-renaming={name !== null || undefined}>
+    <li className="santa-person" data-renaming={renaming || undefined}>
       <span aria-hidden="true">
         <Avatar name={person.name} seed={index} size="sm" />
       </span>
       <div className="santa-person__main">
-        {name !== null ? (
-          <form
-            className="santa-rename"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const text = tidy(name);
-              if (text && text !== person.name) send({ type: 'rename', target: person.id, text });
-              closeRename();
-            }}
-          >
-            <label className="sr-only" htmlFor={`santa-rename-${person.id}`}>
-              New name for {person.name}
-            </label>
-            <input
-              id={`santa-rename-${person.id}`}
-              className="input"
-              value={name}
-              maxLength={detail.limits.name}
-              autoComplete="off"
-              autoFocus
-              onChange={(event) => setName(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  event.stopPropagation();
-                  closeRename();
-                }
-              }}
-            />
-            <Button type="submit" size="icon" variant="secondary" aria-label="Save name">
-              <Check size={18} aria-hidden="true" />
-            </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              aria-label="Cancel renaming"
-              onClick={closeRename}
-            >
-              <X size={18} aria-hidden="true" />
-            </Button>
-          </form>
+        {renaming ? (
+          <SantaRename
+            id={`santa-rename-${person.id}`}
+            label={`New name for ${person.name}`}
+            saveLabel="Save name"
+            value={person.name}
+            limit={detail.limits.name}
+            onSave={(text) => send({ type: 'rename', target: person.id, text })}
+            onClose={closeRename}
+          />
         ) : (
           <strong className="santa-person__name">{person.name}</strong>
         )}
         <PersonRules detail={detail} person={person} />
       </div>
-      {name === null && (canExclude || canRename || canRemove) ? (
+      {!renaming && (canExclude || canRename || canRemove) ? (
         <div className="santa-person__actions">
           {canExclude ? (
             <Button
@@ -147,7 +114,7 @@ function PersonRow({
               disabled={paused}
               onClick={() => {
                 setConfirmRemove(false);
-                setName(person.name);
+                setRenaming(true);
               }}
             >
               <Pencil size={17} aria-hidden="true" />

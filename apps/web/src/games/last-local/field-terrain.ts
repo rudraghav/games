@@ -1,3 +1,4 @@
+import { stream } from '../arcade-kit/stream';
 import { roaming } from './sim-geometry';
 import { Pixels } from './arcade-tiles';
 import { fieldMarks } from './field-marks';
@@ -13,12 +14,7 @@ const unit = 20,
 
 // Paint once, in world space. Neither camera movement nor a restart should
 // move a clump of grass, and painting must never advance the loot sequence.
-function brush(seed = 975144) {
-  return (range: number) => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return Math.floor((seed / 4294967296) * range);
-  };
-}
+const brush = (seed = 975144) => stream(seed).upTo;
 
 // Wheel tracks are just a change in the nap of the grass. Fade each end
 // before the tile blend and break up the prints where the ground is dry.
