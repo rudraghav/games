@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 
-def prepare(root, selection, output):
+def prepare(root, selection, output, archive=None):
     jobs = json.loads(selection.read_text())
 
     def seal(job):
@@ -15,6 +15,12 @@ def prepare(root, selection, output):
         if type(number) is not int or number < 0:
             raise ValueError("Invalid capture")
         folder = root / str(number)
+        if (
+            archive is not None
+            and not (folder / "views.json").exists()
+            and (archive / str(number) / "views.json").is_file()
+        ):
+            folder = archive / str(number)
         manifest = folder / "views.json"
         if number > 10_000_000:
             # Supplied photos live outside the dataset's numeric namespace.
@@ -53,7 +59,10 @@ def prepare(root, selection, output):
                     json.dump(payload, f, indent=2)
         elif "local" in job:
             raise ValueError("Use an ID above 10000000 for local photos")
-        job["viewsHash"] = hashlib.sha256(manifest.read_bytes()).hexdigest()
+        digest = hashlib.sha256(manifest.read_bytes()).hexdigest()
+        if job.get("viewsHash", digest) != digest:
+            raise ValueError("Previously reviewed views changed")
+        job["viewsHash"] = digest
 
     for job in jobs:
         if not re.fullmatch(r"[a-z0-9_-]+", job["id"]):

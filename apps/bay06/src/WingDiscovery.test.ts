@@ -206,3 +206,42 @@ it.each(['brawnbgp001', 'alpa522', 'fersf23', 'mclmcl60'])(
     }
   },
 );
+
+it('retires both R18 planes, side plates and stays, and closes the fin at its original boundary', () => {
+  const model = 'audr18',
+    source = decodeRig(model);
+  bindRig(source, model);
+  const body = source.clone();
+  expect(removeStockSpoiler(body, { model, wing: 'Delete' })).toBe(1320);
+  expect(body.getObjectByName('spoiler_9')).toBeUndefined();
+  const channel = new T.Box3(new T.Vector3(2.105, 0.793, -0.86), new T.Vector3(2.35, 1.14, 0.86));
+  expect(obstructed(shellParts(source), [channel])).toBe(true);
+  expect(obstructed(shellParts(body), [channel])).toBe(false);
+  const mesh = body.getObjectByName('body_8') as T.Mesh;
+  const { attributes, index } = mesh.geometry;
+  const point = (i: number) =>
+    new T.Vector3()
+      .fromBufferAttribute(attributes.position, index!.getX(i))
+      .applyMatrix4(mesh.matrixWorld);
+  expect(index!.count / 3).toBe(34414 - 1200 + 10);
+  for (let i = index!.count - 30; i < index!.count; i += 3) {
+    const face = new T.Triangle(point(i), point(i + 1), point(i + 2));
+    expect(face.getNormal(new T.Vector3()).x).toBeGreaterThan(0);
+    expect(Math.abs(face.getMidpoint(new T.Vector3()).z)).toBeLessThan(0.01);
+  }
+});
+
+it('retires the high 037 lip while preserving the painted deck already underneath', () => {
+  const model = 'lancrally037classic',
+    source = decodeRig(model);
+  bindRig(source, model);
+  const body = source.clone();
+  expect(removeStockSpoiler(body, { model, wing: 'Delete' })).toBe(12);
+  for (const z of [-0.68, -0.45, -0.1, 0.1, 0.45, 0.68]) {
+    const ray = new T.Raycaster(new T.Vector3(1.78, 2, z), new T.Vector3(0, -1, 0));
+    const hit = (b: T.Group) => ray.intersectObject(b.getObjectByName('body_0')!)[0].point.y;
+    expect(hit(source)).toBeGreaterThan(0.87);
+    expect(hit(body)).toBeGreaterThan(0.782);
+    expect(hit(body)).toBeLessThan(0.826);
+  }
+});

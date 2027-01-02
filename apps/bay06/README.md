@@ -6,6 +6,10 @@ Open [the garage](https://games-seven-black.vercel.app/bay06) from **All** or **
 
 ## Body and part detail
 
+For the [latest local checks](../../docs/evidence/bay06-refine/README.md), start with the Cadillac XT4. Change the headlights to Matrix LED and the tail lights to Edge line. Check the two rear sections on each side, then restore each end independently. The Cruze and C-HR also have separate rear lens sections. On the R18 and 037, compare the original spoiler with Delete and GT. The M23 undertray attaches to the gearbox without cutting the suspension.
+
+The [offline photo workbench](../../scripts/bay06/photos/README.md) compares the original and candidate bodies against the same cameras. The catalogue and public build keep the original shapes. The new lamp, bumper and wing fittings use the decoded game geometry.
+
 See the [depth study and garage comparisons](../../docs/evidence/bay06-depth/README.md) for the local replacement audit. It follows the [first multi-angle study](../../docs/evidence/bay06-photos/README.md). The [photo workbench](../../scripts/bay06/photos/README.md) runs separately on CPU. Production builds exclude the neural networks, fitted profiles and research photos.
 
 In the local editor, try the DB9, R33 or 911 GT3 R. Compare Stock, Delete and GT for the wing, then try Matrix LED. Circuit intake openings follow the measured front section on supported noses. On the Lada 2111, choose **Paint → Window area → Left windows**, then choose **Polished** under **Window surround**. Delete hides that moulding. Factory glass resets the window edits. The surround control appears only where a fitted frame exists. Previously saved settings remain valid.

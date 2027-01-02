@@ -9,6 +9,8 @@ import { fitProjectors } from './Projector';
 import { lampFrame } from './ProjectorFit';
 import { tailGlass } from './TailGlass';
 import { lampSources } from './LampSources';
+import { sectionSources } from './LampSectionSources';
+import { sectionBank } from './LampSections';
 
 const lensName = (end: 'front' | 'rear') =>
   end === 'front' ? 'headlight_recovered' : 'taillight_recovered';
@@ -20,11 +22,46 @@ function visible(body: T.Group) {
   return meshes;
 }
 
+// The small CPU decoder only loads positions and normals. Give each
+// original corner a distinctive UV so attribute remapping is testable.
+function markCorners(mesh: T.Mesh) {
+  const g = mesh.geometry;
+  const uv = new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2);
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, i, -i);
+  g.setAttribute('uv', uv);
+  return uv;
+}
+
+function triangles(mesh: T.Mesh) {
+  const { index, attributes } = mesh.geometry;
+  const result = [];
+  for (let i = 0; i < index!.count; i += 3)
+    result.push(
+      [0, 1, 2]
+        .map((k) => {
+          const v = index!.getX(i + k);
+          return [attributes.uv.getX(v), attributes.uv.getY(v), attributes.position.getZ(v)];
+        })
+        .flat()
+        .join('/'),
+    );
+  return result;
+}
+
 it.each(Object.keys(lampSources))(
   'separates only the paired factory covers and seats both replacements on %s',
   (id) => {
     const source = decodeRig(id);
     const specs = lampSources[id];
+    // A section can take the opposite lamp from the remainder of this
+    // same primitive. Track every corner through both sequential cuts.
+    const shared = new Map<string, string[]>();
+    for (const [name] of Object.values(specs)) {
+      if (!Object.values(sectionSources[id] ?? {}).some((s) => s[0] === name)) continue;
+      const mesh = source.getObjectByName(name) as T.Mesh;
+      markCorners(mesh);
+      shared.set(name, triangles(mesh).sort());
+    }
     bindRig(source, id);
     const original = source.clone();
     const car = factory(id);
@@ -53,16 +90,33 @@ it.each(Object.keys(lampSources))(
       expect(changed.getObjectByName(name)?.visible).toBe(false);
       expect(source.getObjectByName(name)?.visible).toBe(true);
       const retained = source.getObjectByName(sourceName) as T.Mesh | undefined;
-      const pieces = [
-        retained,
-        ...(['front', 'rear'] as const).map((k) =>
-          specs[k]?.[0] === sourceName
-            ? (source.getObjectByName(lensName(k)) as T.Mesh)
-            : undefined,
-        ),
-      ];
-      expect(pieces.reduce((n, m) => n + (m?.geometry.index?.count ?? 0), 0)).toBe(total * 3);
-      if (retained) expect(changed.getObjectByName(sourceName)?.visible).toBe(true);
+      const pieces: T.Mesh[] = [];
+      for (const k of ['front', 'rear'] as const) {
+        if (specs[k]?.[0] === sourceName)
+          pieces.push(source.getObjectByName(lensName(k)) as T.Mesh);
+        if (sectionSources[id]?.[k]?.[0] !== sourceName) continue;
+        const second = sectionBank(source, id, k)!.lens;
+        pieces.push(second);
+        expect(original.getObjectByName(second.name)?.visible).toBe(true);
+        expect(changed.getObjectByName(second.name)?.visible).toBe(false);
+        for (const edit of ['front', 'rear'] as const) {
+          const single = source.clone();
+          buildOptics(single, {
+            ...car,
+            headlightStyle: edit === 'front' ? kit.headlightStyle : 'Stock',
+            tailStyle: edit === 'rear' ? kit.tailStyle : 'Stock',
+          });
+          expect(single.getObjectByName(name)?.visible).toBe(edit !== end);
+          expect(single.getObjectByName(second.name)?.visible).toBe(edit !== k);
+        }
+      }
+      if (retained && !pieces.includes(retained)) {
+        pieces.push(retained);
+        expect(changed.getObjectByName(sourceName)?.visible).toBe(true);
+      }
+      expect(pieces.reduce((n, m) => n + m.geometry.index!.count, 0)).toBe(total * 3);
+      if (shared.has(sourceName))
+        expect(pieces.flatMap(triangles).sort()).toEqual(shared.get(sourceName));
       if (end === 'rear') expect(tailGlass(id, lens, false)).toBeDefined();
       else {
         expect(lens.material).toHaveProperty('name', 'Fluted sealed beam');
@@ -129,27 +183,7 @@ it('partitions shared DB9 glass without dropping, duplicating or reordering UV c
   const id = 'astodb9standard';
   const source = decodeRig(id);
   const glass = source.getObjectByName('glass_2') as T.Mesh;
-  const g = glass.geometry;
-  // The small CPU decoder only loads positions and normals. Give each
-  // original corner a distinctive UV so attribute remapping is testable.
-  const uv = new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2);
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, i, -i);
-  g.setAttribute('uv', uv);
-  const triangles = (mesh: T.Mesh) => {
-    const { index, attributes } = mesh.geometry;
-    const result = [];
-    for (let i = 0; i < index!.count; i += 3)
-      result.push(
-        [0, 1, 2]
-          .map((k) => {
-            const v = index!.getX(i + k);
-            return [attributes.uv.getX(v), attributes.uv.getY(v), attributes.position.getZ(v)];
-          })
-          .flat()
-          .join('/'),
-      );
-    return result;
-  };
+  const uv = markCorners(glass);
   const all = triangles(glass).sort();
   bindRig(source, id);
   const parts = ['glass_2', 'headlight_recovered', 'taillight_recovered'].map(

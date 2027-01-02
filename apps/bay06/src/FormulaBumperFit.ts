@@ -94,11 +94,132 @@ export function postSeat(body: Group, s: Post) {
 
 type Floor = readonly [number, number, number, number, number, number];
 
+// The old cars have different load paths. The M23 carries a bare gearbox
+// and transverse suspension links. The F2001 has two thin vertical webs.
+// Read the contact edge of each separately, never infer the opposite side.
+export function floorMounts(body: Group, seat: Floor, webs: boolean) {
+  const [start, entry, , , cut] = seat;
+  const edges: Probe[][] = [];
+  for (const s of [-1, 1])
+    for (const edge of [-1, 1]) {
+      edges.push(
+        Array.from({ length: 9 }, (_, i) => ({
+          x: start + (webs ? 0.046 + (0.109 * i) / 8 : 0.024 + (0.066 * i) / 8),
+          z: s * (webs ? 0.186 + edge * 0.00445 : 0.048 + edge * 0.009),
+        })),
+      );
+    }
+  const base = webs ? entry - 0.053 : entry + 0.018;
+  underside(body, edges.flat(), base - 0.002, base + 0.002);
+  if (edges.some((row) => row.some((q) => q.hit === undefined))) return;
+  return (side: number, u: number, v: number, w: number): [number, number, number] => {
+    const q = edges[(side < 0 ? 0 : 2) + w][Math.round(u * 8)];
+    // The web butts against the retained 9 mm plate, then rolls up to
+    // enter the replacement deck. A gearbox shoe only bridges the gap
+    // from the deck to the first measured metal above it.
+    const bottom = webs ? q.hit! + MathUtils.smoothstep(u, 0, 1) * (entry - q.hit!) : entry - 0.003;
+    return [q.x, MathUtils.lerp(bottom, webs ? cut : q.hit!, v), q.z];
+  };
+}
+
+// A diffuser can rise above the low centre pan, or turn up only near the
+// tyres. Check the full usable floor width on a fixed grid. A single lip,
+// thin stay or steep web must never be mistaken for a shelf.
+function raisedShelves(body: Group, [start, entry, , span, ceiling, spine]: Floor) {
+  const width = span - 0.009;
+  const columns = 216;
+  const step = (width * 2) / columns;
+  const rows = Array.from({ length: columns + 1 }, (_, i) => {
+    const z = i * step - width;
+    const samples: Probe[] = [0, 0.008, 0.016, 0.024, 0.031, 0.038, 0.046].map((dx) => ({
+      x: start + dx,
+      z,
+    }));
+    return { z, samples };
+  });
+  underside(
+    body,
+    rows.flatMap((r) => r.samples),
+    entry - 0.052,
+    ceiling - 0.008,
+  );
+  const shelf = rows.map(({ z, samples }) => {
+    if (Math.abs(z) < spine + 0.008) return;
+    const h = samples.map((q) => q.hit ?? Infinity);
+    if (
+      !h.every(Number.isFinite) ||
+      h[0] < entry + 0.018 ||
+      Math.max(...h) - Math.min(...h) > 0.026
+    )
+      return;
+    for (let i = 1; i < h.length; i++) if (Math.abs(h[i] - h[i - 1]) > 0.006) return;
+    return h;
+  });
+  const continuous = shelf.map(
+    (h, i) =>
+      h &&
+      [i - 1, i + 1].every(
+        (j) => shelf[j] && h.every((v, k) => Math.abs(v - shelf[j]![k]) < step * 0.85),
+      ),
+  );
+  const rims: { along: number; y: number }[][] = [];
+  const offsets = [new Float64Array(rows.length), new Float64Array(rows.length)];
+  const weights = new Float64Array(rows.length);
+  for (let i = 0; i < rows.length;) {
+    if (!continuous[i]) {
+      i++;
+      continue;
+    }
+    const first = i;
+    while (continuous[i]) i++;
+    if (i - first < 8 || (i - first - 1) * step < 0.026) continue;
+    const rim = [];
+    for (let j = first; j < i; j++) {
+      const h = shelf[j]!;
+      rim.push({ along: rows[j].z, y: Math.max(...h) + 0.008 });
+    }
+    rims.push(rim);
+    // Round the cheeks outside the measured seat. Keep full contact from
+    // the leading edge to the last retained cross-section, 16 mm aft.
+    const blend = Math.ceil(0.067 / step);
+    for (let j = Math.max(0, first - blend); j < Math.min(rows.length, i + blend); j++) {
+      const k = MathUtils.clamp(j, first, i - 1);
+      const w = 1 - MathUtils.smoothstep(Math.abs(j - k), 0, blend);
+      if (w <= weights[j]) continue;
+      weights[j] = w;
+      for (const edge of [0, 1]) {
+        // Keep the rolled margin under a lower neighbouring gearbox.
+        const local = rows[j].samples[edge * 2].hit;
+        const margin = local === undefined ? Infinity : Math.max(0, local - entry);
+        offsets[edge][j] = Math.min(margin, (shelf[k]![edge * 2] - entry) * w);
+      }
+    }
+  }
+  if (![-1, 1].every((s) => rims.some((r) => s * r[0].along > 0))) return;
+  return {
+    rims,
+    width,
+    raised: true,
+    columns: columns / 3,
+    offset(t: number, dx: number) {
+      const f = MathUtils.clamp(((t + 1) * columns) / 2, 0, columns);
+      const i = Math.min(columns - 1, Math.floor(f));
+      const sample = (a: Float64Array) => MathUtils.lerp(a[i], a[i + 1], f - i);
+      return (
+        MathUtils.lerp(sample(offsets[0]), sample(offsets[1]), Math.min(1, dx / 0.016)) *
+        (1 - MathUtils.smoothstep(dx, 0.016, 0.24))
+      );
+    },
+  };
+}
+
 // The old diffuser cut leaves 46 mm of the factory floor at its entrance.
 // Sample four cross sections to find continuous shelf material, then keep
 // the first 16 mm for a lap joint. The cut must never enter the spine,
 // the gearbox or the beam wing over the diffuser.
-export function diffuserSeat(body: Group, seat: Floor, columns: number) {
+export function diffuserSeat(body: Group, seat: Floor) {
+  // Use the same source boundary for every tunnel count.
+  const columns = 48;
   const [start, entry, , span, ceiling, spine] = seat;
   const rows = Array.from({ length: columns + 1 }, (_, i) => {
     const z = span * 0.908 * ((i / columns) * 2 - 1);
@@ -150,8 +271,15 @@ export function diffuserSeat(body: Group, seat: Floor, columns: number) {
       offsets[j] = (profile[j]!.seat - entry) * weight;
     }
   }
+  if (!rims.length) {
+    const raised = raisedShelves(body, seat);
+    if (raised) return raised;
+  }
   return {
     rims,
+    width: span * 0.908,
+    raised: false,
+    columns,
     offset: (t: number) => {
       const f = MathUtils.clamp((t + 1) * columns * 0.5, 0, columns);
       const i = Math.min(columns - 1, Math.floor(f));

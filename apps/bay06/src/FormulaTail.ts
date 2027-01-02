@@ -2,7 +2,7 @@ import type { Car } from './model';
 import type { AeroKey } from './AeroFields';
 import type { Replacement } from './Replace';
 import type { Group } from 'three';
-import { diffuserSeat } from './FormulaBumperFit';
+import { diffuserSeat, floorMounts } from './FormulaBumperFit';
 
 type Point = [number, number, number];
 type Surface = (u: number, v: number) => Point;
@@ -34,9 +34,9 @@ export const tailSeats: Partial<Record<string, Seat>> = {
   sauberc34: [2.199, 0.09, 2.52, 0.43, 0.203, 0.069],
   brawnbgp001: [1.582, 0.133, 2.025, 0.428, 0.255, 0.087],
   alpa522: [1.854, 0.151, 2.249, 0.433, 0.267, 0.083],
-  // The older gearboxes are narrower than their rear track. Start the
-  // skin under the load-bearing centre and preserve the upper engine.
-  mclm23: [1.257, 0.146, 1.731, 0.414, 0.217, 0.078],
+  // The M23 has no production diffuser. Its oil pan starts at 140 mm
+  // and the transverse links at 153 mm. Fit below both, without cutting.
+  mclm23: [1.257, 0.122, 1.731, 0.414, 0.217, 0.078],
   mclmp44: [1.41, 0.092, 1.928, 0.454, 0.218, 0.074],
   lot72: [1.348, 0.118, 1.835, 0.41, 0.172, 0.075],
   lote21: [2.026, 0.131, 2.27, 0.437, 0.218, 0.087],
@@ -47,7 +47,8 @@ export const tailSeats: Partial<Record<string, Seat>> = {
   ferf2001f1: [1.817, 0.124, 2.202, 0.439, 0.212, 0.119],
   willfw16f1: [1.719, 0.151, 2.193, 0.497, 0.32, 0.058],
   renars19f1: [1.982, 0.161, 2.427, 0.431, 0.236, 0.117],
-  mclamcl36gulf: [2.04, 0.137, 2.475, 0.39, 0.229, 0.09],
+  // Seat upstream of the left tunnel's steeper rise.
+  mclamcl36gulf: [2.024, 0.137, 2.475, 0.39, 0.229, 0.09],
 };
 
 // Tunnels per side, rise of the roof, sweep at the tips, undercut
@@ -76,14 +77,25 @@ export function formulaTail(p: Panels, car: Tail, body: Group) {
   // The MCL60 has only 58 mm above the attachment skin. Keep even
   // the twin exit foils under the 360 mm transmission shoulder.
   const highEntry = car.model === 'mclmcl60' || car.model === 'rbrb19';
-  const lift = highEntry ? 0.11 : car.model === 'astonamr23' ? 0.4 : 1;
+  const cradle = car.model === 'mclm23',
+    webs = car.model === 'ferf2001f1';
+  const mounts = cradle || webs ? floorMounts(body, seat, webs) : undefined;
+  if ((cradle || webs) && !mounts) return;
+  const lift = highEntry ? 0.11 : car.model === 'astonamr23' ? 0.4 : cradle ? 0.36 : 1;
   const sides = [-1, 1];
   p.part = 'rearBumper';
-  for (const s of sides) {
-    p.replacement.cut('rearBumper', [start + 0.046, 0, s * spine], [exit + 0.02, cut, s * span]);
-  }
-  const rows = channels * 16;
-  const join = diffuserSeat(body, seat, rows);
+  if (!cradle)
+    for (const s of sides) {
+      p.replacement.cut('rearBumper', [start + 0.046, 0, s * spine], [exit + 0.02, cut, s * span]);
+    }
+  const join = mounts
+    ? { rims: [], width: span * 0.908, raised: false, columns: channels * 16, offset: () => 0 }
+    : diffuserSeat(body, seat);
+  const rows = Math.max(join.columns, channels * 16);
+  const lap = join.raised ? 0.016 / (exit - start) : 0;
+  const sections = lap ? 17 : 16;
+  // Add a common station for the exact edge of the retained 16 mm lap.
+  const section = (u: number) => (!lap || !u ? u : lap + ((u * sections - 1) * (1 - lap)) / 16);
   for (const rim of join.rims)
     p.replacement.cut(
       'rearBumper',
@@ -97,15 +109,16 @@ export function formulaTail(p: Panels, car: Tail, body: Group) {
   // extension slider, so editing reach never detaches the upstream edge.
   function station(u: number, t: number, dy = 0): Point {
     const spanwise = Math.abs(t);
-    const x = start + u * (exit - start) + u * u * (extra - sweep * spanwise ** 2);
-    const z = span * t * (0.908 + 0.092 * u);
+    const run = Math.max(0, (u - lap) / (1 - lap));
+    const x = start + u * (exit - start) + run * run * (extra - sweep * spanwise ** 2);
+    const z = t * (join.width + (span - join.width) * run);
     const channel = Math.sin(t * channels * Math.PI) ** 2;
-    const y = entry + lift * (rise + depth * (0.17 * channel - spanwise ** 3)) * u ** 1.68;
-    const taper = Math.max(0, 1 - u / 0.32);
-    return [x, y + dy + join.offset(t) * taper * taper, z];
+    const y = entry + lift * (rise + depth * (0.17 * channel - spanwise ** 3)) * run ** 1.68;
+    const taper = join.raised ? 1 : Math.max(0, 1 - u / 0.32);
+    return [x, y + dy + join.offset(t, x - start) * taper * taper, z];
   }
   for (const offset of [-0.012, 0])
-    p.patch('aero', rows, 16, (v, u) => station(u, 2 * v - 1, offset));
+    p.patch('aero', rows, sections, (v, u) => station(section(u), 2 * v - 1, offset));
   for (const end of [0, 1])
     p.patch(end ? 'bumper' : 'trim', rows, 1, (v, h) => station(end, 2 * v - 1, -0.012 * h));
   for (let j = -channels; j <= channels; j++) {
@@ -126,19 +139,26 @@ export function formulaTail(p: Panels, car: Tail, body: Group) {
       ];
     }
     for (const side of [0, 1]) {
-      p.patch(outside ? 'bumper' : 'aero', 16, 4, (u, v) => blade(u, v, side));
-      p.patch(outside ? 'bumper' : 'trim', 16, 1, (u, w) => blade(u, side, w));
+      p.patch(outside ? 'bumper' : 'aero', sections, 4, (u, v) => blade(section(u), v, side));
+      p.patch(outside ? 'bumper' : 'trim', sections, 1, (u, w) => blade(section(u), side, w));
       p.patch(outside ? 'bumper' : 'alloy', 4, 1, (v, w) => blade(side, v, w));
     }
   }
-  // Short pylons meet the retained gearbox on the inboard edge. On the
-  // F2001 the existing vertical plates are the only stock lower attachment.
+  // Complete the side, top and end faces of each measured shoe or web.
   for (const s of sides) {
-    const t = (s * (car.model === 'ferf2001f1' ? 0.185 : spine * 0.64)) / (span * 0.927);
-    p.patch('trim', 8, 1, (u, v) => {
-      const [x, y, z] = station(0.055 + u * 0.31, t);
-      return [x, y + v * (highEntry ? 0.043 : 0.067), z];
-    });
+    if (mounts) {
+      for (const end of [0, 1]) {
+        p.patch('trim', 8, 1, (u, v) => mounts(s, u, v, end));
+        p.patch('trim', 8, 1, (u, w) => mounts(s, u, end, w));
+        p.patch('trim', 1, 1, (v, w) => mounts(s, end, v, w));
+      }
+    } else {
+      const t = (s * spine * 0.64) / (span * 0.927);
+      p.patch('trim', 8, 1, (u, v) => {
+        const [x, y, z] = station(0.055 + u * 0.31, t);
+        return [x, y + v * (highEntry ? 0.043 : 0.067), z];
+      });
+    }
     if (!twin) continue;
     const foil = (u: number, v: number, h: number): Point => {
       const t = s * (0.28 + 0.72 * v);

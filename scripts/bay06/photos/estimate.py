@@ -202,6 +202,14 @@ def run(photo, work, kind):
             if i % 50 == 0:
                 print(i, model, flush=True)
         return
+    vehicle, depth = photo_models(photo, work)
+    for item in json.loads((photo / "review.json").read_text()):
+        for job in [item] + ([item["confirmation"]] if "confirmation" in item else []):
+            predict_capture(photo, out, parts, depth, vehicle, job)
+            print(item["id"], job["capture"], flush=True)
+
+
+def photo_models(photo, work):
     vehicle = vision.detector(photo / "car.onnx")
     opts = rt.SessionOptions()
     opts.intra_op_num_threads = 2
@@ -209,24 +217,27 @@ def run(photo, work, kind):
     depth = rt.InferenceSession(
         check(work / "depth.onnx", DEPTH), opts, providers=["CPUExecutionProvider"]
     )
-    for item in json.loads((photo / "review.json").read_text()):
-        for job in [item] + ([item["confirmation"]] if "confirmation" in item else []):
-            capture = int(job["capture"])
-            folder = photo / str(capture)
-            data = (folder / "views.json").read_bytes()
-            if hashlib.sha256(data).hexdigest() != job["viewsHash"]:
-                raise ValueError("Unreviewed frames")
-            for frame in json.loads(data)["frames"]:
-                n = int(frame["view"])
-                predict(
-                    folder / f"{n:02}.jpg",
-                    out / f"{capture}-{n}.npz",
-                    parts,
-                    depth,
-                    vehicle,
-                    frame["sha256"],
-                )
-            print(item["id"], capture, flush=True)
+    return vehicle, depth
+
+
+def predict_capture(photo, out, parts, depth, vehicle, job, only=None):
+    capture = int(job["capture"])
+    folder = photo / str(capture)
+    data = (folder / "views.json").read_bytes()
+    if hashlib.sha256(data).hexdigest() != job["viewsHash"]:
+        raise ValueError("Unreviewed frames")
+    for frame in json.loads(data)["frames"]:
+        n = int(frame["view"])
+        if only is not None and n not in only:
+            continue
+        predict(
+            folder / f"{n:02}.jpg",
+            out / f"{capture}-{n}.npz",
+            parts,
+            depth,
+            vehicle,
+            frame["sha256"],
+        )
 
 
 if __name__ == "__main__":

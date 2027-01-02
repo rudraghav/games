@@ -97,7 +97,7 @@ export function tailField(geometry: T.BufferGeometry) {
 // Only apply to the reviewed materials that reached the original red-lamp
 // branch after role binding. Reject painted, mixed and textured buffers.
 export function tailRole(id: string, name: string, source: T.Material, geometry: T.BufferGeometry) {
-  if (name === 'taillight_recovered') return 'red';
+  if (name === 'taillight_recovered' || name === 'taillight_section') return 'red';
   if (id === 'r34') {
     if (name === 'taillight_rear_light_glassset_37' && geometry.attributes.position.count === 5775)
       return 'red';

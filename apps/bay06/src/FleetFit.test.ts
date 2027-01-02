@@ -1,5 +1,6 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { expect, it } from 'vitest';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { expect, it, vi } from 'vitest';
+import type { PhotoFit } from './PhotoFit';
 import * as T from 'three';
 import { buildAero } from './Aero';
 import { canDeleteWing } from './FactorySpoiler';
@@ -162,6 +163,41 @@ function inspect(id: string) {
   return row;
 }
 
+const review = process.env.BAY06_FIT_REVIEW;
+it.runIf(review)(
+  'retains factory cuts, measured seats and wing mounts after a private photo fit',
+  () => {
+    const report = JSON.parse(readFileSync(review!, 'utf8'));
+    expect(report.researchOnly).toBe(true);
+    const approved: (PhotoFit & { id: string })[] = report.results.filter(
+      (row: { accepted: boolean }) => row.accepted === true,
+    );
+    expect(approved.length).toBeGreaterThan(0);
+    for (const { id, space, offsets } of approved) {
+      const before = inspect(id);
+      const readOffsets = vi.fn(() => offsets);
+      try {
+        vi.stubGlobal('__BAY06_PHOTO_FITS__', {
+          [id]: {
+            space,
+            get offsets() {
+              return readOffsets();
+            },
+          },
+        });
+        const after = inspect(id);
+        expect(readOffsets, id).toHaveBeenCalled();
+        for (const [name, present] of Object.entries(before)) {
+          if (present) expect(after[name], id + ' lost ' + name).toBe(true);
+        }
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }
+  },
+  120000,
+);
+
 it(
   'checks real panel cuts, tagged lamps, and wing support without mutating the original models',
   () => {
@@ -189,18 +225,22 @@ it(
       for (const part of Object.keys(panels)) expect(totals[part + 'Built']).toBe(rows.length);
       expect(totals.shaded).toBe(rows.length);
       expect(totals.frontBumperCut).toBe(rows.length);
-      expect(totals.rearBumperCut).toBeGreaterThanOrEqual(548);
+      // These two rigs have no stock diffuser at the mount. Replacing
+      // the M23 linkage or the ZIL frame would be a destructive false hit.
+      expect(ids.filter((id) => !results[id].rearBumperCut).sort()).toEqual(['mclm23', 'zil130']);
       expect(totals.skirtStyleCut).toBe(rows.length);
       expect(totals.frontBumperRim).toBeGreaterThanOrEqual(529);
-      expect(totals.rearBumperRim).toBeGreaterThanOrEqual(537);
+      expect(totals.rearBumperRim).toBeGreaterThanOrEqual(541);
       expect(totals.skirtStyleRim).toBe(rows.length);
-      expect(totals.wingFootprint + totals.wingSpecial).toBeGreaterThanOrEqual(543);
-      expect(totals.wingCut).toBeGreaterThanOrEqual(96);
-      expect(totals.wingDelete).toBeGreaterThanOrEqual(97);
-      expect(totals.frontCut).toBeGreaterThanOrEqual(383);
-      expect(totals.rearCut).toBeGreaterThanOrEqual(300);
-      expect(totals.frontMeasured).toBeGreaterThanOrEqual(331);
-      expect(totals.rearMeasured).toBeGreaterThanOrEqual(229);
+      expect(ids.filter((id) => !(results[id].wingFootprint || results[id].wingSpecial))).toEqual(
+        [],
+      );
+      expect(totals.wingCut).toBeGreaterThanOrEqual(98);
+      expect(totals.wingDelete).toBeGreaterThanOrEqual(99);
+      expect(totals.frontCut).toBeGreaterThanOrEqual(386);
+      expect(totals.rearCut).toBeGreaterThanOrEqual(312);
+      expect(totals.frontMeasured).toBeGreaterThanOrEqual(349);
+      expect(totals.rearMeasured).toBeGreaterThanOrEqual(264);
       expect(totals.frameEligible).toBeGreaterThanOrEqual(395);
       expect(totals.allPanesFramed).toBeGreaterThanOrEqual(279);
     }

@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
 import * as T from 'three';
+import { buildAero } from './Aero';
+import { obstructed, shellParts } from './WingBacking';
 import { bodyKit } from './hardware';
 import { decodeRig } from './Rig.test-utils';
 import { bindRig, preparePanels } from './vehicle';
@@ -9,7 +11,16 @@ import { wingFoot } from './Wing';
 import { uprightSupport, mountContact } from './WingFit';
 import { removeStockSpoiler } from './FactorySpoiler';
 
+const customMounts = [
+  ['formodelt', 0, 'trim_62'],
+  ['arinomad', 0, 'trim_engine'],
+  ['audr18', 1320, 'body_8'],
+  ['fordmodeltspeedster', 0, 'body_3'],
+  ['forf-150baja', 0, 'body_14'],
+  ['lancrally037classic', 12, 'body_0'],
+] as const;
 const mounts = [
+  ...customMounts,
   ['renars19f1', 4538, 'trim_2'],
   ['mclamcl36gulf', 25539, 'trim_5'],
   ['fordgtlemans', 21749, 'body_8'],
@@ -79,7 +90,7 @@ it.each(mounts)(
       expect(pads).toHaveLength(2);
       for (const pad of pads) {
         const p = pad.geometry.attributes.position;
-        expect(p.count).toBe(126);
+        expect(p.count).toBe(fit.adapter.fixture === 'rear' ? 126 + 3 * 24 : 126);
         for (let i = 0; i < 63; i++) {
           const v = new T.Vector3().fromBufferAttribute(p, i).applyMatrix4(pad.matrixWorld);
           const hit = verify(v, rear);
@@ -131,3 +142,48 @@ it('refuses the entire GT-One cut if the inner endplate faces change', () => {
   expect((body.getObjectByName('body_0') as T.Mesh).geometry).toBe(outer);
   expect((body.getObjectByName('interior_1') as T.Mesh).geometry).toBe(inside);
 });
+
+it.each(customMounts)(
+  '%s keeps the two GT pads after both bumper and sill edits but rejects obstruction',
+  (model, removed, panel) => {
+    const body = decodeRig(model);
+    bindRig(body, model);
+    const c = {
+      ...factory(model),
+      wing: 'GT',
+      headlightStyle: 'Matrix LED',
+      tailStyle: 'Edge line',
+      lamps: true,
+      frontBumper: 'Circuit',
+      rearBumper: 'GT',
+      skirtStyle: 'Vented',
+    } as const;
+    const { spoilerFaces, wingFaces } = preparePanels(body, c);
+    expect(spoilerFaces).toBe(removed);
+    buildOptics(body, c);
+    const axles = ['fl', 'rl'].map((k) => body.getObjectByName('wheel_' + k)!.position.x);
+    const fit = buildAero(body, c, axles, wingFaces);
+    const info = carById(model);
+    const probe = () =>
+      uprightSupport(body, info, wingFoot(c, info.width, c.wingWidth / 100))?.adapter;
+    const seat = probe()!;
+    expect(seat.left.samples).toHaveLength(63);
+    expect(seat.right.samples).toHaveLength(63);
+    const fixed = body.getObjectByName(panel)!;
+    fixed.visible = false;
+    expect(probe()).toBeUndefined();
+    fixed.visible = true;
+    const obstacle = new T.Mesh(new T.BoxGeometry(0.08, 0.08, 0.08));
+    obstacle.name = 'Guide pane';
+    obstacle.position.set(seat.x, seat.y + 0.12, 0.1);
+    body.add(obstacle);
+    expect(probe()).toBeUndefined();
+    obstacle.removeFromParent();
+    expect(probe()?.station).toBe(seat.station);
+    const retained = shellParts(body);
+    bodyKit(body, c, axles, fit?.mounts);
+    body.updateMatrixWorld(true);
+    const blade = new T.Box3().setFromObject(body.getObjectByName('GT blade')!);
+    expect(obstructed(retained, [blade])).toBe(false);
+  },
+);

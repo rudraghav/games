@@ -1,4 +1,6 @@
 import { dressRecovered, recoveredSurface, retireRecovered } from './RecoveredLamps';
+import { sectionBank } from './LampSections';
+import { sectionSources } from './LampSectionSources';
 import { rearCastings, r32Banks, r33Banks } from './StockRear';
 import { stockCorner, stockPair } from './StockLights';
 import { headlampTint } from './LampTint';
@@ -793,7 +795,21 @@ export function buildOptics(body: T.Group, c: Car): LampMotion | undefined {
       const guide = guides.some((g) => g === c.headlightStyle);
       lamps(body, c, 'front', socket, side, tint, {}, guide ? surface : undefined);
     });
-  const splitFront = superCab || (head && cluster('front'));
+  // A wraparound can have multiple independent lenses, such as one on
+  // the boot and another around the wing. Keep separate seats and never
+  // bridge the painted gap or draw a second strip on a rejected fit.
+  const sections = (end: 'front' | 'rear') => {
+    if (!sectionSources[c.model]?.[end]) return false;
+    const bank = sectionBank(body, c.model, end);
+    if (!bank) return true;
+    bank.lens.visible = false;
+    for (const { contour } of bank.pairs)
+      for (const side of [-1, 1]) lamps(body, c, end, fit[end], side, tint, {}, contour);
+    return true;
+  };
+  const crossedFront = head && sections('front');
+  const crossedRear = tail && sections('rear');
+  const splitFront = crossedFront || superCab || (head && cluster('front'));
   const drawRear = (stage: T.Group, socket: Socket) =>
     lamps(
       stage,
@@ -823,7 +839,8 @@ export function buildOptics(body: T.Group, c: Car): LampMotion | undefined {
     : undefined;
   const splitTail =
     tail &&
-    ((emira && !emiraSeat) ||
+    (crossedRear ||
+      (emira && !emiraSeat) ||
       roundRear ||
       cluster('rear') ||
       replaceRogueTail(body, c) ||
@@ -921,6 +938,7 @@ export function buildOptics(body: T.Group, c: Car): LampMotion | undefined {
     roundRear || (tail && c.model === 'r34' && !!openings.rear && replaceSkylineTail(body, c));
   const retired = c.model === 'r34' ? skylineLights(body, c) : undefined;
   for (const { node, kind } of originals) {
+    if ((kind === 'front' && crossedFront) || (kind === 'rear' && crossedRear)) continue;
     if (emira && kind === 'rear') {
       if (emiraSeat && node.name === 'taillight_emira') node.visible = false;
       continue;

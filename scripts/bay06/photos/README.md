@@ -12,7 +12,7 @@ D=.vercel/study
 mkdir -p "$D"
 python3 -m venv .vercel/vision
 P=.vercel/vision/bin/python
-"$P" -m pip install numpy==2.3.5 scipy==1.17.0 opencv-python-headless==5.1.0.95 onnxruntime==1.32.0
+"$P" -m pip install numpy==2.3.5 scipy==1.17.0 opencv-python-headless==5.1.0.95 onnxruntime==1.32.0 requests==2.32.5
 export OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 OMP_NUM_THREADS=1
 "$P" -B -m unittest discover -s scripts/bay06/photos
 node scripts/bay06/photos/rig.mjs "$D" lada2111standard
@@ -91,3 +91,35 @@ Use a fresh result directory on every run. The shared stock and photo prediction
 | `study/<id>.labels.npz`                    | `label` is strict consensus in original triangle order. `suggested` adds one adjacent face step. Use `seen`, `votes` and the geometry digest to audit it. |
 
 To inspect the geometry search separately, use `rig.mjs <empty-directory> --all` or `--lamp-sources`. Run `BAY06_LAMP_SCAN=islands pnpm --filter @games/bay06 exec vitest run src/LampSearch.test.ts --maxWorkers=1 --reporter=verbose --silent=false` for the paired lens survey. Validate any new source against independent first-hit rays. A predicted mask may miss a real lamp, include the painted surround, or merge two objects. Never route it directly into the stock removal path.
+
+## From walkarounds to editable meshes
+
+Use the catalogue, indexed captures, vehicle mask and pinned CPU weights above. Keep the study inside the ignored `.vercel` directory. See the [trial results](../../../docs/evidence/bay06-refine/README.md) for what passed and what remains uncertain.
+
+```sh
+umask 077
+R=.vercel/orbit-study
+S=scripts/bay06/photos
+# The plan covers the entire catalogue. Download only this bounded batch.
+"$P" -B "$S/harvest.py" "$D" "$R/raw" --captures 12 --views 24
+# Optional, discover Commons categories and file-page references separately.
+"$P" -B "$S/commons.py" "$R/raw/plan.json" "$R/commons" --sample 20
+"$P" -B "$S/workbench.py" "$D" "$R" "$R/shortlist.html"
+```
+
+With no `--captures`, the harvest only writes the plan. Use `--bases checruze cadxt4 lamburusstandard` to narrow downloads. Each round tries the next ranked candidate per body. Known captures from the archive are excluded by default. A named follow-up such as `--supplement urus --bases lamburusstandard --captures 2` skips previously scheduled captures. Keep names unique. Retry the same command after an interrupted download. An incomplete capture has no published manifest and cannot enter the screen. Use a new study if the catalogue, settings, source bytes or bound rigs change.
+
+The shortlist compares every matching base, including competing generations. The camera pass rejects cropped, small, blurred or heavily clipped views, penalises near duplicates and reserves three or more different directions. Review the actual side windows, doors, rear deck, lights, accessories and roof against the game thumbnail. Skip ambiguous bodies. Preserve the capture ID, body and evidence in the selection format above. For a second independent capture include a complete nested `confirmation` record with the same model ID. Camera scores alone cannot verify the body. Commons file titles are reference leads only.
+
+```sh
+"$P" -B "$S/workbench.py" "$D" "$R" "$R/study-01" \
+  --reviewed "$R/selection.json" --weights "$W"
+BAY06_FIT_REVIEW="$PWD/$R/study-01/fit/report.json" pnpm --filter @games/bay06 \
+  exec vitest run src/FleetFit.test.ts --maxWorkers=1
+```
+
+Open `study-01/gallery/index.html` locally. The pages reference the original JPEGs and overlay the nearest visible triangles at each camera. Toggle the original and fitted outlines, the game’s tagged lamps and independent photo detections. `sources.csv` maps each catalogue choice to its base and available leads. `lamps.csv` compares projected and detected masks per end using intersection over union. Blank cells mean too few tagged pixels. The detector can miss or merge nearby lights.
+
+The second pass verifies capture and model hashes, estimates depth and parts only for selected frames, fits the existing rig, checks a silhouette-only control and replays accepted results through the actual editor binding. `fit/report.json` explains rejected candidates. Only accepted profiles get an OBJ. Use `review.mjs <report> --check` for a CPU comparison, or omit `--check` for a separate local research build. Never put the photos, weights, profiles or review build in public assets.
+
+For part discovery, run `BAY06_SECTION_SCAN=1 pnpm --filter @games/bay06 exec vitest run src/LampContours.test.ts --maxWorkers=1 --silent=false`. A comma-separated list of IDs also scans untagged glass and trim. It reports visible candidates. Verify both sides and neighbouring geometry before adding a section key. Run `LampSections.test.ts` for the physical contact and restoration checks.

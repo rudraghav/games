@@ -20,9 +20,57 @@ type Fixture = {
   compact?: [min: number, max: number];
 } & (
   | { kind: 'cab' | 'flatbed'; maxFeet?: number }
-  | { kind: 'bank' | 'cowling' | 'gearbox' | 'deck'; halfSpacing: number; setback: number }
+  | { kind: 'bank' | 'cowling' | 'gearbox' | 'deck' | 'rear'; halfSpacing: number; setback: number }
 );
 const fixtures: Partial<Record<string, Fixture>> = {
+  // The Model T's fabric top cannot carry the wing. Bolt through
+  // the exposed back panel either side of the spare below the roof.
+  formodelt: { panel: 'trim_62', kind: 'rear', station: 1.312, halfSpacing: 0.43, setback: 0.415 },
+  // Avoid the Baja's spare and deck hardware. The cab ends just behind
+  // the 126 mm station, leaving two verified flats on the metal roof.
+  'forf-150baja': { panel: 'body_14', kind: 'cab', station: 0.126, rise: 0.145 },
+  // The Nomad carrier lands either side of the spare on the engine
+  // cover. Keep the stay feet outboard of the tyre, inside the cage.
+  arinomad: {
+    panel: 'trim_engine',
+    kind: 'deck',
+    station: 1.192,
+    halfSpacing: 0.395,
+    setback: 0.063,
+    rise: 0.41,
+    compact: [0.902, 0.95],
+  },
+  // Use the Speedster's narrow central tail, clear of the rear rack.
+  fordmodeltspeedster: {
+    panel: 'body_3',
+    kind: 'deck',
+    station: 1.242,
+    halfSpacing: 0.095,
+    setback: 0.086,
+    rise: 0.18,
+    compact: [1.09, 1.14],
+  },
+  // After removing the 037 lip the glass ends at x=1.662 on the
+  // centreline. The reinforced shoulder is wider outboard of the glass.
+  lancrally037classic: {
+    panel: 'body_0',
+    kind: 'deck',
+    station: 1.682,
+    halfSpacing: 0.395,
+    setback: 0.075,
+    rise: 0.1,
+    compact: [0.812, 0.86],
+  },
+  // Place the blade aft of the R18's retained dorsal fin.
+  audr18: {
+    panel: 'body_8',
+    kind: 'deck',
+    station: 2.034,
+    halfSpacing: 0.325,
+    setback: 0.335,
+    rise: 0.526,
+    compact: [0.35, 0.43],
+  },
   // The Silverado's height puts the usual truck threshold well
   // above its 917 mm deck. Fit only the measured rear plate.
   cmu000598: { panel: 'trim_1', station: 2.99, kind: 'flatbed' },
@@ -328,7 +376,7 @@ function readShell(parent: T.Group, info: Info, fixture?: Fixture) {
   const entry = {
     size,
     parts,
-    deck: project(parts, info, false, fixture),
+    deck: project(parts, info, fixture?.kind === 'rear', fixture),
     gate:
       !fixture && info.type === 'Truck'
         ? project(parts, info, true)
@@ -592,15 +640,18 @@ function fixtureSeat(
   const feet = span * dz;
   if (feet < nominal * 0.8 - 1e-7 || feet > nominal * 1.2 + 1e-7 || span + nz > grid.mid) return;
   const row = nu * grid.stride + grid.mid;
-  const min = bank
-    ? 0.49
-    : cowling
-      ? info.height * 0.55
-      : gearbox
-        ? (f.compact?.[0] ?? 0.415)
-        : f.kind === 'flatbed'
-          ? 0.907
-          : info.height * 0.9;
+  const min =
+    f.kind === 'rear'
+      ? info.length / 2 - 0.19
+      : bank
+        ? 0.49
+        : cowling
+          ? info.height * 0.55
+          : gearbox
+            ? (f.compact?.[0] ?? 0.415)
+            : f.kind === 'flatbed'
+              ? 0.907
+              : info.height * 0.9;
   const left = patch(grid, row - span, min, bank ? -1 : undefined);
   const right = patch(grid, row + span, min, bank ? 1 : undefined);
   if (!left || !right || Math.abs(left.height - right.height) > 0.016) return;
@@ -617,6 +668,25 @@ function fixtureSeat(
   // Swept envelope includes end plates at the lowest ride height,
   // full 205 cm span, maximum pitch and the riser's rear offset.
   const blade = (x: number, y: number) => box(x - 0.245, x + 0.3, y - 0.085, 0, 1.05);
+  if (f.kind === 'rear') {
+    const x = peak + f.setback,
+      y = station + 0.12;
+    const envelopes = [blade(x, y)];
+    for (const side of [-1, 1]) {
+      // Check the full twin-rail run beneath the overhanging fabric
+      // separately from the outer shelf, gussets and upright above it.
+      const z = side * feet;
+      envelopes.push(
+        new T.Box3(
+          new T.Vector3(peak + 0.008, station - 0.06, z - 0.03),
+          new T.Vector3(x - 0.09, station + 0.06, z + 0.03),
+        ),
+        box(x - 0.1, x + 0.09, station - 0.062, z, 0.042),
+      );
+    }
+    if (obstructed(parts, envelopes)) return;
+    return { fixture: f.kind, rear: true, x, y, station, feet, left, right };
+  }
   if (!('halfSpacing' in f)) {
     // Require an unbroken deck or cab crown, with a separate clearance
     // envelope including the twin-plane blade behind the mount.
@@ -683,6 +753,8 @@ export function shoeGeometry(pair: Adapter, pad: Pad) {
   const { samples } = pad;
   const { du, dz } = shoePitch(pair.compact);
   const stride = 2 * nz + 1;
+  const plate =
+    pair.fixture === 'rear' ? Math.max(pair.left.high, pair.right.high) + 0.015 - pair.x : -0.093;
   for (const outer of [false, true]) {
     for (let i = 0; i <= 2 * nu; i++)
       for (let j = 0; j <= 2 * nz; j++) {
@@ -690,7 +762,7 @@ export function shoeGeometry(pair: Adapter, pad: Pad) {
           z = (j - nz) * dz;
         const surface = samples[i * stride + j] - 0.003;
         if (pair.rear)
-          points.push(outer ? -0.093 : surface - pair.x, pair.station + a - pair.y + 0.009, z);
+          points.push(outer ? plate : surface - pair.x, pair.station + a - pair.y + 0.009, z);
         else
           points.push(
             a + (pair.station - pair.x),
@@ -728,6 +800,23 @@ export function shoeGeometry(pair: Adapter, pad: Pad) {
         if (j === 2 * nz) face(a, b, v, u);
       }
     }
+  if (pair.fixture === 'rear') {
+    // A pair of rails bridges the gap to the existing tailgate gussets.
+    // Keep the 63 body contacts and the machined outer face separate.
+    const centre = pair.station - pair.y + 0.009;
+    const section = (x: number, y: number, length: number, height: number, width: number) => {
+      const block = new T.BoxGeometry(length, height, width);
+      block.translate(x, y, 0);
+      const start = points.length / 3;
+      points.push(...block.attributes.position.array);
+      uv.push(...block.attributes.uv.array);
+      for (const i of block.index!.array) triangles.push(start + i);
+      block.dispose();
+    };
+    for (const dy of [-0.036, 0.036])
+      section((plate - 0.1) / 2, centre + dy, -0.096 - plate, 0.026, 0.032);
+    section(-0.1, centre, 0.014, 0.12, 0.06);
+  }
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position', new T.Float32BufferAttribute(points, 3));
   geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));

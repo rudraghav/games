@@ -27,6 +27,7 @@ try {
   writeFileSync(resolve(out, 'catalogue.json'), JSON.stringify({ cars, variants }));
   const { decodeRig } = await server.ssrLoadModule('/src/Rig.test-utils.ts');
   const { bindRig } = await server.ssrLoadModule('/src/vehicle.ts');
+  const { lensType } = await server.ssrLoadModule('/src/OpticsFit.ts');
   const { rigAsset } = await server.ssrLoadModule('/src/RigAsset.ts');
   for (const id of ids) {
     const car = cars.find((c) => c.id === id);
@@ -49,6 +50,7 @@ try {
       for (const i of o.geometry.index.array) faces.push(start + i);
       nodes.push({
         name: o.name,
+        lens: lensType(o.name),
         parent: o.parent.name,
         start,
         count: position.count,

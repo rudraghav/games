@@ -200,7 +200,7 @@ def errors(points, rows):
     )
 
 
-def regression(points, space, train):
+def regression(points, space, train, planes=None):
     # Only the training views influence the displacement coefficients. Recompute
     # the support points after the first solve in case a vertex moved past them.
     center = np.array([0, space["height"] / 2, 0])
@@ -215,6 +215,8 @@ def regression(points, space, train):
         def residual(x, p=p, small=small):
             fitted = warp(p, small, x) - center
             loss = [support(project(fitted, v.pose)) - v.target for v in train]
+            if planes is not None:
+                loss.append(planes[0] @ x - planes[1])
             # Damping and neighbouring stations discourage distortions from
             # small mask errors, foreshortening, shadows and highlights.
             return np.concatenate(

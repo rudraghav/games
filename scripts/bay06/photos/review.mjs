@@ -18,48 +18,72 @@ assert.equal(report.researchOnly, true);
 const require = createRequire(root + '/package.json');
 const { build, createServer } = await import(pathToFileURL(require.resolve('vite')));
 const read = async (p) => server.ssrLoadModule('/src/' + p + '.ts');
+const profiles = Object.create(null);
+function checkView(test, depth) {
+  assert.ok(
+    test.n >= 3 &&
+      test.after < 0.98 * test.before &&
+      test.improved > test.n / 2 &&
+      test.worstChange <= 0.3,
+  );
+  if (depth) {
+    assert.ok(
+      test.depth.length >= 3 && test.afterDepth < Math.min(test.beforeDepth, test.silhouetteDepth),
+    );
+  }
+}
+for (const row of report.results) {
+  if (row.accepted !== true) continue;
+  const { id, space, offsets, test } = row;
+  assert.match(id, /^[a-z0-9_-]+$/);
+  assert.ok(!profiles[id] && row.folds === 0 && row.training.after < row.training.before);
+  checkView(test, report.method === 'depth');
+  if (report.method === 'depth') {
+    assert.ok(row.registered >= 5 && row.captures.length === (row.independent ? 2 : 1));
+    if (row.independent) checkView(row.independent, true);
+  }
+  profiles[id] = { space, offsets };
+}
+assert.ok(Object.keys(profiles).length, 'No reviewable fits');
+const define = { __BAY06_PHOTO_FITS__: JSON.stringify(profiles) };
 const server = await createServer({
   root,
+  define,
   configFile: false,
   appType: 'custom',
   server: { middlewareMode: true, watch: null, hmr: false },
 });
-const profiles = Object.create(null);
 try {
   const { decodeRig } = await read('Rig.test-utils');
   const { rigAsset } = await read('RigAsset');
   const { bindRig } = await read('vehicle');
-  const { applyPhotoFit } = await read('PhotoFit');
   for (const row of report.results) {
     if (row.accepted !== true) continue;
-    const { id, space, offsets, test } = row;
-    assert.match(id, /^[a-z0-9_-]+$/);
-    assert.ok(
-      !profiles[id] &&
-        row.folds === 0 &&
-        test.n >= 3 &&
-        test.after < 0.98 * test.before &&
-        test.improved > test.n / 2 &&
-        test.worstChange <= 0.3 &&
-        row.training.after < row.training.before,
-    );
+    const { id } = row;
     const hash = createHash('sha256')
       .update(readFileSync(resolve(root, 'public', rigAsset(id))))
       .digest('hex');
     assert.equal(row.hash, hash);
     // Cross-check every decoded vertex with the actual fitted OBJ, in metres.
-    const expected = readFileSync(join(dirname(file), id + '.fit.obj'), 'utf8')
-      .split('\n')
-      .filter((line) => line.startsWith('v '));
-    const scene = decodeRig(id),
-      profile = { space, offsets };
+    const lines = readFileSync(join(dirname(file), id + '.fit.obj'), 'utf8').split('\n');
+    const expected = lines.filter((line) => line.startsWith('v '));
+    const faces = lines.filter((line) => line.startsWith('f '));
+    const scene = decodeRig(id);
     bindRig(scene, id);
-    applyPhotoFit(scene, profile);
     let max = 0,
-      i = 0;
+      i = 0,
+      face = 0;
     const p = scene.position.clone();
     scene.traverseVisible((o) => {
       if (!o.isMesh) return;
+      const index = o.geometry.index.array;
+      for (let j = 0; j < index.length; j += 3) {
+        assert.equal(
+          faces[face++],
+          'f ' + (i + index[j] + 1) + ' ' + (i + index[j + 1] + 1) + ' ' + (i + index[j + 2] + 1),
+          'Triangle order changed on ' + id,
+        );
+      }
       const attr = o.geometry.getAttribute('position');
       for (let j = 0; j < attr.count; j++) {
         const [, x, y, z] = expected[i++].split(' ').map(Number);
@@ -68,16 +92,15 @@ try {
       }
     });
     assert.equal(i, expected.length);
+    assert.equal(face, faces.length);
     assert.ok(max < 1e-5, 'Offline and editor meshes disagree');
-    console.log(id, i, 'vertices checked, max error', max);
-    profiles[id] = profile;
+    console.log(id, i, 'vertices and', face, 'faces checked, max error', max);
   }
 } finally {
   await server.close();
 }
-assert.ok(Object.keys(profiles).length, 'No reviewable fits');
+if (process.argv.includes('--check')) process.exit(0);
 const outDir = mkdtempSync(join(scratch, 'photo-review-'));
-const define = { __BAY06_PHOTO_FITS__: JSON.stringify(profiles) };
 const result = await build({ root, define, build: { outDir, emptyOutDir: false } });
 assert.ok(
   [result]

@@ -163,7 +163,8 @@ it.each(['merw14study', 'merw196', 'fordmodeltspeedster'])(
   },
 );
 
-it.each(['rbrb19', 'ferf2001f1', 'astonamr23'])(
+const raisedFloors = ['alpa522', 'lola05study', 'renars19f1', 'mclamcl36gulf'];
+it.each(['rbrb19', 'ferf2001f1', 'astonamr23', ...raisedFloors])(
   '%s fits front supports to the nose and leaves the gearbox intact',
   (model) => {
     const source = decodeRig(model);
@@ -211,7 +212,7 @@ it.each(['rbrb19', 'ferf2001f1', 'astonamr23'])(
           Math.abs(x - start) < 1e-5 &&
           side * z > spine &&
           side * z < span &&
-          Math.abs(y - entry) > 1e-4;
+          (raisedFloors.includes(model) ? y > entry + 0.015 : Math.abs(y - entry) > 1e-4);
         if ((nose || !byPost) && (floor || !byLip)) continue;
         if (
           !ray(x, y - 0.001, z, 0.002)
@@ -229,6 +230,24 @@ it.each(['rbrb19', 'ferf2001f1', 'astonamr23'])(
       // The F2001 has two thin vertical supports instead of a continuous entrance.
       if (model === 'ferf2001f1') {
         expect(cuts).toHaveLength(0);
+        const web = body.getObjectByName('aero_trim')!;
+        const across = (y: number) =>
+          new T.Raycaster(
+            new T.Vector3(start + 0.092, y, side * 0.16),
+            new T.Vector3(0, 0, side),
+            0,
+            0.048,
+          );
+        const removed = across(ceiling - 0.005);
+        expect(removed.intersectObjects(before, false).length).toBeGreaterThan(0);
+        expect(removed.intersectObjects(after, false)).toHaveLength(0);
+        expect(removed.intersectObject(web).length).toBeGreaterThan(0);
+        const retained = across(ceiling + 0.001).intersectObjects(after, false);
+        expect(retained.length).toBeGreaterThan(1);
+        for (const hit of retained) {
+          const lower = removed.intersectObject(web);
+          expect(lower.some((q) => Math.abs(q.point.z - hit.point.z) < 0.0002)).toBe(true);
+        }
         continue;
       }
       expect(floor).toBe(true);
@@ -236,6 +255,20 @@ it.each(['rbrb19', 'ferf2001f1', 'astonamr23'])(
       for (const cut of cuts) {
         expect(Math.min(Math.abs(cut.low[2]), Math.abs(cut.high[2]))).toBeGreaterThan(spine);
         expect(cut.high[1]).toBeLessThanOrEqual(ceiling);
+        if (raisedFloors.includes(model)) {
+          for (const dx of [0, 0.016]) {
+            const touches = new Set<number>();
+            for (let j = p.count - 1; j >= 0 && touches.size < 2; j--) {
+              const x = p.getX(j),
+                y = p.getY(j),
+                z = p.getZ(j);
+              if (Math.abs(x - start - dx) > 1e-5 || z < cut.low[2] || z > cut.high[2]) continue;
+              if (ray(x - 1e-6, y - 0.0001, z, 0.0002).intersectObjects(after, false).length)
+                touches.add(z);
+            }
+            expect(touches.size).toBeGreaterThanOrEqual(2);
+          }
+        }
         expect(
           cut.rim!.some((q, i, row) => {
             if (!i) return false;
@@ -259,6 +292,46 @@ it.each(['rbrb19', 'ferf2001f1', 'astonamr23'])(
       });
   },
 );
+
+it('M23 seats every undertray on the gearbox without clipping the rear linkage', () => {
+  const id = 'mclm23';
+  const source = decodeRig(id);
+  bindRig(source, id);
+  const [start, entry] = tailSeats[id]!;
+  for (const style of aeroOptions.rearBumper) {
+    const c = { ...factory(id), rearBumper: style, diffuser: 75 };
+    const body = source.clone();
+    preparePanels(body, c);
+    const engine = body.getObjectByName('trim_engine') as T.Mesh;
+    const original = engine.geometry;
+    const fit = buildAero(
+      body,
+      c,
+      ['wheel_fl', 'wheel_rl'].map((n) => body.getObjectByName(n)!.position.x),
+    );
+    body.updateMatrixWorld(true);
+    expect(fit!.cuts!.filter((q) => q.part === 'rearBumper')).toHaveLength(0);
+    expect(engine.visible).toBe(true);
+    expect(engine.geometry).toBe(original);
+    const mount = body.getObjectByName('aero_trim') as T.Mesh;
+    const tray = body.getObjectByName('aero_aero')!;
+    for (const side of [-1, 1]) {
+      const up = new T.Raycaster(
+        new T.Vector3(start + 0.061, entry - 0.02, side * 0.048),
+        new T.Vector3(0, 1, 0),
+        0,
+        0.05,
+      );
+      const contacts = up.intersectObject(mount);
+      const deck = up.intersectObject(tray);
+      expect(contacts.length).toBeGreaterThanOrEqual(2);
+      expect(deck.length).toBeGreaterThanOrEqual(2);
+      expect(contacts[0].point.y).toBeGreaterThan(deck[0].point.y);
+      expect(contacts[0].point.y).toBeLessThan(deck.at(-1)!.point.y);
+      expect(contacts.at(-1)!.point.y).toBeCloseTo(up.intersectObject(engine)[0].point.y, 5);
+    }
+  }
+});
 
 it('anchors every ZIL rear guard to the crossmember without touching the lamp carrier', () => {
   const id = 'zil130';

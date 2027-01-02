@@ -74,6 +74,9 @@ it.skipIf(!process.env.BAY06_AUDIT_LAMPS)(
     const samples = cars.map((c) => c.id);
     for (const id of samples) {
       const source = decodeRig(id);
+      // Shared trim becomes separate factory lenses during editor binding.
+      // An unbound file has neither the lens nodes nor their measured seats.
+      bindRig(source, id);
       const model = source.clone();
       const originals: { node: T.Mesh; geometry: T.BufferGeometry; kind: 'front' | 'rear' }[] = [];
       model.traverse((node) => {
@@ -102,9 +105,10 @@ it.skipIf(!process.env.BAY06_AUDIT_LAMPS)(
       }
     }
     console.log('survey', samples.length, JSON.stringify(tally));
-    expect(tally.front.measured).toBeGreaterThanOrEqual(251);
-    expect(tally.front.replaced).toBeGreaterThanOrEqual(302);
-    expect(tally.rear.replaced).toBeGreaterThanOrEqual(260);
+    expect(tally.front.measured).toBeGreaterThanOrEqual(349);
+    expect(tally.rear.measured).toBeGreaterThanOrEqual(264);
+    expect(tally.front.replaced).toBeGreaterThanOrEqual(385);
+    expect(tally.rear.replaced).toBeGreaterThanOrEqual(309);
   },
   120000,
 );

@@ -5,6 +5,7 @@ import { reflectorGlass, markerGlass } from './SealedLens';
 import { measureLens, type Contour } from './LensSurface';
 import { screenPair, lampIslands, visibleSamples } from './LampIslands';
 import { lampSources } from './LampSources';
+import { bindSections } from './LampSections';
 import { matchesCut, splitReviewedParts, type Cut, type Partition } from './FactorySpoiler';
 import { lensType } from './OpticsFit';
 export { screenPair } from './LampIslands';
@@ -100,6 +101,10 @@ function bindIslands(body: T.Group, id: string, assigned: Set<string>) {
   }
 }
 export function bindRecoveredLamps(body: T.Group, id: string) {
+  bindOriginalPairs(body, id);
+  bindSections(body, id);
+}
+function bindOriginalPairs(body: T.Group, id: string) {
   const spec = candidates[id];
   if (!spec && !lampSources[id]) return;
   const assigned = new Set<string>();

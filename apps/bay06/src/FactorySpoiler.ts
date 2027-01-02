@@ -14,6 +14,22 @@ export type Cut = [
   projection?: 'xy' | 'xz' | 'strip',
 ];
 const cuts: Record<string, Cut[]> = {
+  // The 037 already has six painted deck faces beneath its integral lip.
+  lancrally037classic: [['body_0', 1528, 812, 2412996387, [206, 208, 233, 243]]],
+  // Close the dorsal fin where its tip joined the upper assembly. The
+  // painted lower plane and side plates are part of the main body buffer.
+  audr18: [
+    [
+      'body_8',
+      21342,
+      34414,
+      3897632074,
+      [3180, 4380],
+      [[3350, 3363, 3362, 3361, 3360, 3359, 3357, 3356, 3355, 3354, 3352, 3351]],
+      'xz',
+    ],
+    ['spoiler_9', 72, 120, 3658579641, [0, 120]],
+  ],
   // Connected-island survey on the aligned rigs. Include mounting shoes,
   // adjustment hardware, endplates and inserts, not just the main blade.
   mach1: [

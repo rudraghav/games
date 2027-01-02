@@ -10,6 +10,8 @@ The [multi-angle reconstruction study](evidence/bay06-photos/README.md) tracks s
 
 The [depth and replacement study](evidence/bay06-depth/README.md) distinguishes a visible part candidate, a measured fitting and a verified removal. Any automatic replacement must preserve neighbouring parts, remove the original from view, fit both sides and restore the stock version. Window surround choices follow the measured glazing regions. Uncertain detections remain in private review. Catalogue totals count trims separately from distinct bodies.
 
+The [multi-angle fit review](evidence/bay06-refine/README.md) scores the editable mesh against reserved photos. A proposed shape must preserve the wheel positions, triangle orientation, UVs and existing replacement mounts. Record evidence from a second walkaround separately. A better outline cannot establish accurate lamp pockets, panel edges or factory detail. Keep private research assets out of the public game.
+
 See [product journeys and the 39-entry inventory](handoff/PRODUCT.md) for the V29.1 baseline.
 
 Choose a game before choosing how to play. Tarot opens directly into a private

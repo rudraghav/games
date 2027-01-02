@@ -89,7 +89,7 @@ export function screenPair(body: T.Group, id: string, end: End, node: T.Mesh) {
 // A shared material can include both pairs, indicators, panes and unrelated
 // trim. Weld coincident positions at hard normal / UV seams, but never join
 // merely adjacent pieces. Preserve the source triangle numbers throughout.
-function connected(source: T.BufferGeometry) {
+export function connected(source: T.BufferGeometry) {
   const indices = source.index!.array;
   const p = source.attributes.position;
   const parent = new Int32Array(p.count);
