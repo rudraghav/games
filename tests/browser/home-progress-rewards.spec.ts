@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import type { components } from '../../packages/api-client/src/generated/schema';
 import { homeGameCount } from './home-catalogue';
+import { browserGames } from '../../apps/web/src/games/browser-games';
 import { openCreateRoom, openGameSetup, requestAs, roomAs, type RoomView } from './helpers';
 import { matchPlayer } from './fullmatch-player';
 
@@ -575,14 +576,15 @@ test('one row of occasions filters the grid, and it holds at 320px', async ({ pa
   await expect(library.getByRole('link', { name: 'Open Pop Tarot', exact: true })).toHaveCount(0);
   await chip('Solo').focus();
   await page.keyboard.press('Enter');
-  expect((await tileNames(page)).sort()).toEqual([
+  const soloNames = [
     'Open Blackjack',
-    'Open Last Local',
     'Open Pop Tarot',
     'Open Roulette',
     'Open Slots',
-  ]);
-  await expect(library.getByRole('status')).toHaveText('5 games');
+    ...browserGames.map((game) => 'Open ' + game.name),
+  ].sort();
+  expect((await tileNames(page)).sort()).toEqual(soloNames);
+  await expect(library.getByRole('status')).toHaveText(`${soloNames.length} games`);
   // Under a chip there is no featured card: Pop Tarot is an ordinary tile where it belongs.
   // The one large card: Pop Tarot, or house parties where the lounges are open.
   const featured = page.locator('.game-tile[data-variant="featured"], .party-feature');

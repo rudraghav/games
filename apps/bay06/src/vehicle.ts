@@ -18,6 +18,7 @@ import { removeZenHardware } from './ZenHardware';
 import { dressE36 } from './E36Optics';
 import { faceE34Panels } from './E34Panels';
 import { removeStockSpoiler } from './FactorySpoiler';
+import { groundContact } from './GroundContact';
 import { dressFastback } from './Fastback';
 import { dressRoadster } from './RoadsterTrim';
 import { dressCoupe } from './Coachwork';
@@ -916,7 +917,7 @@ export function prepare(source: T.Group, c: Car) {
     o.castShadow = true;
     o.receiveShadow = true;
   });
-  halo(root, 0, 0, info.length * 1.33, info.width * 1.69, '#000000', 0.92);
+  root.add(groundContact(body, info.length, info.width));
   if (c.lighting.under)
     for (const s of [-1, 1])
       halo(root, 0, s * (info.width / 2 - 0.12), 3.64, 1.18, c.lighting.neon, 0.93, 0.011);

@@ -3,9 +3,10 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Search, X } from 'lucide-react';
 import { Button, ChoiceGroup, GameTile } from '@games/ui';
 import { games } from '@games/api-client/catalog';
-import { GameArt } from '@/shared/GameArt';
+import { browserGame } from '@/games/browser-games';
+import { CoverPicture, GameArt } from '@/shared/GameArt';
 import { gamePath } from '@/shared/game-paths';
-import { homeGames, lastLocal } from './home-games';
+import { homeGames } from './home-games';
 import { teamsNote } from './catalogue-search';
 import { browseGames, occasions, opensWithBots, type Occasion } from './occasions';
 
@@ -105,28 +106,28 @@ export function GameLibrary({
         {shown.length ? (
           <div className="catalogue-grid">
             {leading}
-            {shown.map((game) => (
-              <GameTile
-                key={game.id}
-                name={game.name}
-                minPlayers={game.minPlayers}
-                maxPlayers={game.maxPlayers}
-                minutes={game.minutes}
-                tone={game.color}
-                variant={wide === game ? 'featured' : 'standard'}
-                subtitle={wide === game ? game.subtitle : undefined}
-                actionLabel={wide === game ? 'Start reading' : undefined}
-                groupLabel={game.family === 'organiser' ? 'Any group' : undefined}
-                soloMode={opensWithBots(occasion, game)}
-                edition={game.rulesVersion.startsWith('house-') ? 'house' : 'standard'}
-                artwork={game.id === lastLocal.id ? <LastLocalCover /> : <GameArt game={game} />}
-                href={
-                  game.id === lastLocal.id
-                    ? lastLocal.href
-                    : `${gamePath(game.id)}${opensWithBots(occasion, game) ? '?mode=bots' : ''}`
-                }
-              />
-            ))}
+            {shown.map((game) => {
+              const local = browserGame(game.id);
+              const bots = opensWithBots(occasion, game);
+              return (
+                <GameTile
+                  key={game.id}
+                  name={game.name}
+                  minPlayers={game.minPlayers}
+                  maxPlayers={game.maxPlayers}
+                  minutes={game.minutes}
+                  tone={game.color}
+                  variant={wide === game ? 'featured' : 'standard'}
+                  subtitle={wide === game ? game.subtitle : undefined}
+                  actionLabel={wide === game ? 'Start reading' : undefined}
+                  groupLabel={game.family === 'organiser' ? 'Any group' : undefined}
+                  soloMode={bots}
+                  edition={game.rulesVersion.startsWith('house-') ? 'house' : 'standard'}
+                  artwork={local ? <CoverPicture src={local.cover} /> : <GameArt game={game} />}
+                  href={local?.href ?? `${gamePath(game.id)}${bots ? '?mode=bots' : ''}`}
+                />
+              );
+            })}
           </div>
         ) : (
           <div className="library-empty">
@@ -139,21 +140,5 @@ export function GameLibrary({
         )}
       </div>
     </section>
-  );
-}
-
-function LastLocalCover() {
-  return (
-    <span
-      className="game-art game-art--last-local"
-      aria-hidden="true"
-      style={{
-        backgroundImage: 'url(/game-art/last-local.webp)',
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        position: 'absolute',
-        inset: 0,
-      }}
-    />
   );
 }

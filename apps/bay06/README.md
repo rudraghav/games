@@ -1,6 +1,14 @@
 # Bay 06
 
-Open [the garage](https://games-seven-black.vercel.app/bay06) from the Games home page. A connected Games account opens a solo 3D editor. Choose **Cars**, pick a model or engine trim, change the car, then choose **Save**. Use **My builds** to reopen a car, open a copy or inspect earlier versions. **Garage** edits the room. Save cars individually before assigning them to parking spots. Photo mode exports a PNG.
+Open [the garage](https://games-seven-black.vercel.app/bay06) from **All** or **Solo** on Games home, or search for “Bay 06”, “cars” or “garage”. A connected Games account opens a solo 3D editor. Choose **Cars**, pick a model or engine trim, change the car, then choose **Save**. Use **My builds** to reopen a car, open a copy or inspect earlier versions. **Garage** edits the room. Save cars individually before assigning them to parking spots.
+
+**Photo mode → Export PNG** renders a fresh frame with the current framing and exposure. The export can raise the resolution up to 2,560 pixels on the long edge and four megapixels, or 1,920 pixels and 2.1 megapixels on touch devices. It preserves larger native frames. The interactive canvas returns to its original size immediately.
+
+## Body and part detail
+
+The soft chassis shadow follows the fitted body, ride height and open panels. The tyres retain separate contact patches. New builds of twelve more models, including the Corolla E90, Skyline R32 and Lexus LFA, use Crisp body shading. Original remains selectable. The smoother surface keeps the source panel corners and treats reversed copies of two-sided panels independently.
+
+The Ford P69, Buick GSX, Skyline Kenmeri, Fiero GT and Toyota Mark II have reviewed factory wing meshes. Delete or replace removes that assembly before mounting the new part. Stock restores the source assembly. Check the topology and mount tests against the pinned models before adjusting the cut list.
 
 ## Privacy and limits
 

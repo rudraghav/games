@@ -1,6 +1,6 @@
 # Application flow
 
-The **Bay 06 · Customise a car** link on the home page opens `/bay06`. The alternate `/games/bay06` address redirects there. Signed-out visitors and guests can sign in and return. A connected account can use Cars → customise → Save → My builds to reopen or copy a version in the same browser. Back to Games returns home. See [Bay 06](../apps/bay06/README.md) for device storage and model coverage.
+Find **Bay 06** in **All** or **Solo**, or search the home library for “bay06”, “garage” or “car customisation”. Its tile opens `/games/bay06`, which redirects to `/bay06`. Signed-out visitors and guests can sign in and return. A connected account can use Cars → customise → Save → My builds to reopen or copy a version in the same browser. Back to Games returns home. See [Bay 06](../apps/bay06/README.md) for device storage and model coverage.
 
 [The handover](handoff/PRODUCT.md) follows a visitor through these routes. [The QA queue](handoff/VERIFICATION.md) lists the remaining live checks.
 

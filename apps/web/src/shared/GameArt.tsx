@@ -34,21 +34,26 @@ function card(
     ...face,
   };
 }
+/** A cover that is one finished picture, filling its poster. */
+export function CoverPicture({ src }: { src: string }) {
+  return (
+    <span
+      className="game-art"
+      aria-hidden="true"
+      style={{
+        backgroundImage: `url(${src})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        position: 'absolute',
+        inset: 0,
+      }}
+    />
+  );
+}
+
 export function GameArt({ game }: { game: Game }) {
   if (game.id === 'roulette' || game.id === 'slots')
-    return (
-      <span
-        className="game-art game-art--chance"
-        aria-hidden="true"
-        style={{
-          backgroundImage: `url(/game-art/${game.id}-cover.webp)`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          position: 'absolute',
-          inset: 0,
-        }}
-      />
-    );
+    return <CoverPicture src={`/game-art/${game.id}-cover.webp`} />;
   if (game.id === 'shithead')
     return (
       <div className="game-art game-art--palace" aria-hidden="true">

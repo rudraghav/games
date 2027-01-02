@@ -35,6 +35,7 @@ import { browseGames, occasionGames, occasions, quickBotPicks } from '@/features
 import { ContinueLine, gamesInProgress } from '@/features/lounge/ContinueLine';
 import { GameLibrary } from '@/features/lounge/GameLibrary';
 import { homeGames } from '@/features/lounge/home-games';
+import { browserGames } from '@/games/browser-games';
 import { InvitationList } from '@/features/lounge/Invitations';
 import { BadgeGrid } from '@/features/rewards/BadgeGrid';
 import { RewardCoupon, removeLabel, rewardStateLabel } from '@/features/rewards/RewardCoupon';
@@ -641,7 +642,9 @@ describe('occasions and the team picks', () => {
     }
   });
   it('Solo: the games that need nobody else', () => {
-    expect(ids('solo').sort()).toEqual(['blackjack', 'last-local', 'roulette', 'slots', 'tarot']);
+    expect(ids('solo').sort()).toEqual(
+      ['blackjack', 'roulette', 'slots', 'tarot', ...browserGames.map((game) => game.id)].sort(),
+    );
   });
   it('For teams is the documented allowlist, in order, with nothing unsuitable in it', () => {
     expect(teamGames).toEqual([
@@ -751,9 +754,9 @@ describe('the home library', () => {
   it('lists every catalogue game exactly once by default, with nothing repeated around it', () => {
     const html = renderToStaticMarkup(<GameLibrary includeSoloArcade />);
     expect([...tiles(html)].sort()).toEqual(
-      [...games.map((game) => game.name), 'Last Local'].sort(),
+      [...games, ...browserGames].map((game) => game.name).sort(),
     );
-    expect(html.match(/class="game-tile"/g)).toHaveLength(games.length + 1);
+    expect(html.match(/class="game-tile"/g)).toHaveLength(homeGames.length);
     expect(html).toContain('<section id="games" class="game-library" aria-label="Games">');
     expect(html).toContain('role="group" aria-label="Occasion"');
     expect(html).toContain('<button type="button" aria-pressed="true">All</button>');
@@ -778,7 +781,7 @@ describe('the home library', () => {
       'game-rail-tile',
     ])
       expect(html).not.toContain(gone);
-    expect(html).toContain('>39 games</p>');
+    expect(html).toContain(`>${homeGames.length} games</p>`);
   });
   it('features Pop Tarot only in the default view, and as an ordinary tile elsewhere', () => {
     const featured = renderToStaticMarkup(<GameLibrary includeSoloArcade />).match(

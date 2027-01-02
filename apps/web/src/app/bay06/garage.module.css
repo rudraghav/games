@@ -1,38 +1,3 @@
-.feature {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-pine-dark);
-  color: var(--color-surface);
-  min-height: 52px;
-  text-decoration: none;
-  font-size: 0.9375rem;
-}
-
-.feature:focus-visible {
-  outline: 3px solid var(--color-ochre-light);
-  outline-offset: -4px;
-}
-
-.feature:hover strong,
-.feature:focus-visible strong {
-  text-decoration: underline;
-}
-
-.feature strong {
-  font:
-    700 1.25rem/1 var(--font-heading),
-    serif;
-}
-
-.cover {
-  background: url('/bay06/thumbnail.webp') center / cover;
-  width: clamp(4.25rem, 12vw, 8rem);
-  height: 52px;
-  mask-image: linear-gradient(to right, transparent, black 14%, black 86%, transparent);
-}
-
 .studio {
   display: block;
   width: 100%;

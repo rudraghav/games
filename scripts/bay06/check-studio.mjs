@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 const { withGraphicsBrowser } = createRequire(import.meta.url)(
   join(homedir(), '.codex/tools/graphics-browser.cjs'),
 );
@@ -56,9 +56,20 @@ await withGraphicsBrowser(async (browser, check) => {
     await page.screenshot({ path: join(output, 'editor.jpg'), quality: 90 });
     await click('Photo mode');
     await rendered();
+    const editorSize = () =>
+      f.locator('canvas.stage').evaluate((canvas) => [canvas.width, canvas.height]);
+    const [w, h] = await editorSize();
     const download = page.waitForEvent('download');
     await click('Export PNG');
     await (await download).saveAs(join(output, 'skyline.png'));
+    const png = await readFile(join(output, 'skyline.png'));
+    const width = png.readUInt32BE(16);
+    const height = png.readUInt32BE(20);
+    assert.ok(width > w && height > h);
+    assert.ok(width * height <= 4_000_000 && Math.max(width, height) <= 2560);
+    assert.ok(Math.abs(width / height - w / h) < 0.005);
+    assert.deepEqual(await editorSize(), [w, h]);
+    console.log(`PNG ${width}×${height}, restored ${w}×${h}`);
     await click('Close');
     await click('Headlights');
     await click('Save');

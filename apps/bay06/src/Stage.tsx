@@ -19,6 +19,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { LoaderCircle, TriangleAlert } from 'lucide-react';
 import { buildRoom, type RoomSpec } from './room';
 import { FloorReflection } from './FloorReflection';
+import { photoRatio } from './PhotoResolution';
 import { fitWindows, type WindowLayout } from './WindowFit';
 import { prepare, releaseSources, source } from './vehicle';
 import { locateStamp, type Stamp } from './PrintPlacement';
@@ -769,16 +770,35 @@ function openStage(canvas: HTMLCanvasElement, current: () => Props, loading: (s:
     };
   }
   current().camera(() => {
-    view();
-    canvas.toBlob((blob) => {
-      if (!blob) return;
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download =
-        'Bay06-' + (current().cars[0]?.car.model ?? 'garage') + '-' + Date.now() + '.png';
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    }, 'image/png');
+    if (disposed) return;
+    const { x, y } = renderer.getSize(new T.Vector2());
+    const editor = renderer.getPixelRatio();
+    const gl = renderer.getContext();
+    const limit = Math.min(
+      gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
+      ...gl.getParameter(gl.MAX_VIEWPORT_DIMS),
+    );
+    const ratio = photoRatio(x, y, editor, window.matchMedia('(pointer: coarse)').matches, limit);
+    const name = current().cars[0]?.car.model ?? 'garage';
+    try {
+      if (ratio > editor) renderer.setDrawingBufferSize(x, y, ratio);
+      view();
+      // toBlob snapshots the pixels before returning. Restore the editor
+      // immediately, without waiting for the asynchronous PNG encoder.
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'Bay06-' + name + '-' + Date.now() + '.png';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      }, 'image/png');
+    } finally {
+      if (ratio > editor) {
+        renderer.setDrawingBufferSize(x, y, editor);
+        view();
+      }
+    }
   });
   return {
     update,

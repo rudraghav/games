@@ -13,6 +13,11 @@ export type Cut = [
   sideLoops?: number[][],
 ];
 const cuts: Record<string, Cut[]> = {
+  forp69: [['body_wing', 2071, 2173, 4239293371, [0, 2173]]],
+  buigsx455: [['spoiler_29', 3440, 6876, 1941899376, [0, 6876]]],
+  niskenmeri: [['spoiler_28', 1375, 2688, 2933467661, [0, 2688]]],
+  ponfierogt: [['spoiler_39', 3126, 6240, 173769543, [0, 6240]]],
+  toymarkii: [['spoiler_5', 220, 336, 2967219749, [0, 336]]],
   lamdiablosv: [['spoiler_sv', 7950, 13440, 2217502265, [0, 13440]]],
   dmiprobe: [['body_wing', 64, 92, 108603158, [0, 92]]],
   cityrs: [['body_wing', 32, 24, 236083228, [0, 24]]],

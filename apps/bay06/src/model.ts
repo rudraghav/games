@@ -651,6 +651,19 @@ const crispPaint = new Set([
   'toyocorollaae92',
   'vaz2102',
   'rena4lclassic',
+  // Same-paint studio comparisons of the decoded shallow-edge survey.
+  'rena8gordini',
+  'toycorollae90',
+  'zil130',
+  'chevbiscayneclassic',
+  'fordfiestaxr2',
+  'pors911rwb',
+  'lancrally037classic',
+  'saabsonettiii',
+  'lexulfastandard',
+  'ferr512trstandard',
+  'nissskyliner32gt-r',
+  'ferrf430standard',
 ]);
 export function factory(id: string): Car {
   const spec = specById(id),

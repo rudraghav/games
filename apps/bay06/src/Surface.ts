@@ -70,6 +70,7 @@ export function resurface(source: T.BufferGeometry, mode: BodySurface) {
     }
   }
   const edges = new Map<number, number>();
+  const previous = new Int32Array(count).fill(-1);
   const twins = new Int32Array(count).fill(-1);
   const u = new T.Vector3(),
     v = new T.Vector3();
@@ -84,19 +85,39 @@ export function resurface(source: T.BufferGeometry, mode: BodySurface) {
     if (i % 3 === 0) faces[i / 3] = new T.Vector3().crossVectors(u, v).normalize();
     if (keys[a] === keys[b]) continue;
     const e = Math.min(keys[a], keys[b]) * points.length + Math.max(keys[a], keys[b]);
-    const prev = edges.get(e);
-    if (prev === undefined) edges.set(e, i);
-    else if (prev >= 0) {
-      if (twins[prev] !== -1) {
-        // Three or more incident faces form an ambiguous seam.
-        twins[twins[prev]] = -1;
-        twins[prev] = -1;
-        edges.set(e, -1);
-      } else if (keys[at(prev)] === keys[b]) {
-        twins[i] = prev;
-        twins[prev] = i;
-      } else edges.set(e, -1);
+    previous[i] = edges.get(e) ?? -1;
+    edges.set(e, i);
+  }
+  const start = (i: number) => keys[at(i)];
+  const tip = (i: number) => keys[at(next(next(i)))];
+  function pair(i: number, j: number) {
+    twins[i] = j;
+    twins[j] = i;
+  }
+  for (const a of edges.values()) {
+    const b = previous[a];
+    if (b < 0) continue;
+    const c = previous[b];
+    if (c < 0) {
+      if (start(a) !== start(b)) pair(a, b);
+      continue;
     }
+    // Some two-sided panels (Corolla E90) include both windings of
+    // each triangle. Require exactly two distinct tips, each with its
+    // exact reverse. Pair along each skin, never through it. Leave all
+    // other multi-face junctions and open boundaries unpaired.
+    const d = previous[c];
+    if (d < 0 || previous[d] >= 0) continue;
+    const sameDirection = [b, c, d].filter((i) => start(i) === start(a));
+    if (sameDirection.length !== 1) continue;
+    const other = sameDirection[0];
+    if (tip(a) === tip(other)) continue;
+    const reverse = [b, c, d].filter((i) => i !== other);
+    const back = reverse.find((i) => tip(i) === tip(a));
+    const across = reverse.find((i) => tip(i) === tip(other));
+    if (back === undefined || across === undefined) continue;
+    pair(a, across);
+    pair(other, back);
   }
   const face = (i: number) => faces[Math.floor(i / 3)];
   const continuous = new Uint8Array(count);
