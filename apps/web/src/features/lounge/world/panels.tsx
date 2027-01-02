@@ -115,7 +115,7 @@ export function PersonPanel({
   blocked,
   moderator,
   pending,
-  photoError,
+  error,
   onClose,
   onMute,
   onBlock,
@@ -130,8 +130,8 @@ export function PersonPanel({
   blocked: boolean;
   moderator: boolean;
   pending: boolean;
-  /** Why the photo could not be taken down. */
-  photoError?: string | null;
+  /** Why the last moderator action on this person failed. */
+  error?: string | null;
   onClose: () => void;
   onMute: () => void;
   onBlock: () => void;
@@ -186,7 +186,7 @@ export function PersonPanel({
           </Button>
         </div>
       ) : null}
-      <ErrorNote>{photoError}</ErrorNote>
+      <ErrorNote>{error}</ErrorNote>
     </Panel>
   );
 }

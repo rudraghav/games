@@ -320,7 +320,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
   // Arrivals: "Asha arrived" with a one-tap wave, one card at a time.
   const [arrivals, setArrivals] = useState<Arrival[]>([]);
   const [pending, setPending] = useState(false);
-  const [photoError, setPhotoError] = useState<{ id: string; message: string } | null>(null);
+  const [personError, setPersonError] = useState<{ id: string; message: string } | null>(null);
   const [level, setLevel] = useState<ZoomLevel>('room');
   const [toast, setToast] = useState<string | null>(null);
   const [anonymous, setAnonymous] = useState(true);
@@ -928,10 +928,13 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
 
   async function removeFromZone(id: string) {
     setPending(true);
+    setPersonError(null);
     try {
       await loungeApi.kickFromZone(zone, id);
       world.forget(id);
       setSelection(null);
+    } catch (error) {
+      setPersonError({ id, message: errorWords(error, 'They weren’t removed. Try again.') });
     } finally {
       setPending(false);
     }
@@ -939,14 +942,14 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
 
   async function removePhotoOf(id: string) {
     setPending(true);
-    setPhotoError(null);
+    setPersonError(null);
     try {
       await loungeApi.removePhotoOf(id);
       const known = world.server.get(id);
       if (known) world.server.set(id, { ...known, photo: null });
       world.version += 1;
     } catch (error) {
-      setPhotoError({ id, message: errorWords(error, 'The photo wasn’t taken down. Try again.') });
+      setPersonError({ id, message: errorWords(error, 'The photo wasn’t taken down. Try again.') });
     } finally {
       setPending(false);
     }
@@ -1641,7 +1644,7 @@ export default function LoungeApp({ zone, demo = 0 }: { zone: Destination; demo?
               blocked={world.blocked.has(selectedPerson.id)}
               moderator={world.moderator}
               pending={pending}
-              photoError={photoError?.id === selectedPerson.id ? photoError.message : null}
+              error={personError?.id === selectedPerson.id ? personError.message : null}
               onClose={() => setSelection(null)}
               onMute={() => {
                 world.mute(selectedPerson.id, !world.muted.has(selectedPerson.id));

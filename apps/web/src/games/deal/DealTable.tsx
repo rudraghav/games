@@ -434,17 +434,6 @@ export function DealTable(props: TableProps) {
               onInspect={setInspected}
               paid={paid}
               onPaid={setPayment}
-              stageChoice={
-                choiceKey ??
-                (candidate && ['choose', 'keep', 'give'].includes(candidate.value.type)
-                  ? optionKey(candidate)
-                  : null)
-              }
-              onStageChoice={(key) => {
-                const option = match.actions.find((item) => optionKey(item) === key);
-                setSelected(option?.value.card || null);
-                setChoiceKey(key);
-              }}
             />
           ) : null}
           {card && !pay && !counter.length && !staged ? (

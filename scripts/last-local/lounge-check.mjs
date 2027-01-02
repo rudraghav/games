@@ -1,12 +1,11 @@
 // Local WebGL checks. Run with node scripts/last-local/lounge-check.mjs OUT.html.
 // Serve the result with apps/web/public/lounge at /lounge. No account or server API.
 // Examples: ?zone=frat&view=dj&zoom=85, ?zone=dunes&view=palace, ?zone=reef&view=t2
-import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { findEsbuild, inlineScript } from '../lib/game-bundle.mjs';
 
-const require = createRequire(import.meta.url);
-const { build } = require(require.resolve('esbuild', { paths: [require.resolve('vitest')] }));
+const { build } = findEsbuild();
 const path = process.argv[2];
 if (!path?.endsWith('.html')) throw new Error('Specify a new local .html file');
 const { outputFiles } = await build({
@@ -54,7 +53,7 @@ if (!window.__graphicsGuardInstalled) {
   document.title = 'Render blocked';
   document.querySelector('output').textContent = 'Use node scripts/graphics-browser.cjs with this local URL.';
 } else {
-${outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}
+${inlineScript(outputFiles[0].text)}
 }
 </script>`,
   { flag: 'wx' },

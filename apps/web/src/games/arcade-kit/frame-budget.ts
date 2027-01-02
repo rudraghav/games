@@ -65,7 +65,7 @@ export function adaptiveScale(scales: readonly number[]) {
         level = Math.min(level + 1, scales.length - 1);
         if (raised) best = level;
       } else level = Math.max(level - 1, best);
-      raised = change > 0;
+      raised = level < before;
       return level !== before;
     },
   };

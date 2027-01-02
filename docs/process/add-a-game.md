@@ -22,8 +22,10 @@ or wording). Paths below use `<id>` for the game id (`twenty-nine`) and
    (`quiz_night/questions.py` + `PACK.md`).
 2. **M** Register the engine in `backend/app/games/registry.py` (`ALL_ENGINES`).
 3. **J** Bots, when the game is multiplayer:
-   - **M** add the id to `BOT_GAMES` in `backend/app/bots/policy.py`, and to
-     `OWN_LEVEL_GAMES` when the policy applies easy/medium itself;
+   - **M** add the id to the policy table at the end of the matching module in
+     `backend/app/bots/` (`BotPolicy(_my_game)`), with `own_level=True` when the
+     policy applies easy/medium itself and `observe=` when it must remember other
+     players' moves;
    - **J** write the policy in the matching module (`cards.py`, `tricks.py`,
      `parlour.py`, `modern.py`, …) from the bot's own projection and durable
      observations only, never private engine state; document it in
@@ -73,8 +75,8 @@ at load: `apps/web/src/games/registry.ts` maps every catalogue game.
 ## 3. Web
 
 1. **M** `apps/web/src/games/registry.ts`: map the family in `familyTables`, or
-   route by game id when a game shares a family but not a table (`two-truths`,
-   `roulette`, `slots`).
+   the game id in `gameTables` when it shares a family but not a table
+   (`two-truths`, `roulette`, `slots`).
 2. **J** A strict zod parser for the README's `detail` keys in
    `packages/api-client/src/<id>-details.ts`; **M** export it from
    `packages/api-client/src/index.ts`.

@@ -39,3 +39,12 @@ it('steps back up when there is room, and does not retry a step that was too muc
   expect(draw(picture, 16, 3600)).toEqual([]);
   expect(picture.scale).toBe(0.6);
 });
+
+it('returns to full sharpness after one slow spell that follows a smooth start', () => {
+  const picture = adaptiveScale(SCALES);
+  draw(picture, 16, 400);
+  draw(picture, 60, 16);
+  expect(picture.scale).toBe(0.8);
+  draw(picture, 16, 400);
+  expect(picture.scale).toBe(1);
+});

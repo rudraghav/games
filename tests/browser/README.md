@@ -269,6 +269,12 @@ without one, search that is empty, failing or rate-limited, and a non-host's
 read-only view. Room codes read from `.room-code` are grouped ("482 913"); the
 join field accepts them as they are.
 
+`rooms.ts` has the room steps: `ownRooms()` at the top of a spec closes each test's
+room and contexts afterwards, `closeRoom(id, actors)` closes one room, and `joinRoom`
+and `seatFriend` bring a friend in by code. `midgame.ts` opens a saved table on the
+local review page, `question-table.ts` checks the question tables, and `party.ts`
+signs in test players, opens a party and serves the offline previews.
+
 `secret-santa.spec.ts` covers Secret Santa on both device projects. Mocked
 tests render states a real run cannot reach on demand: the private link page
 (name hidden until tapped, one request with the token only in its path, the

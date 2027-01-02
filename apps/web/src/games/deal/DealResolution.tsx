@@ -73,9 +73,6 @@ interface Props {
   onInspect: (id: string) => void;
   paid: string[];
   onPaid: (cards: string[]) => void;
-  /** Accepted for existing callers; complete staged moves now commit directly. */
-  stageChoice: string | null;
-  onStageChoice: (key: string | null) => void;
 }
 
 /** The pending effect for every seat: responder controls, or what others wait for. */

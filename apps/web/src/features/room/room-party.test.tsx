@@ -186,7 +186,7 @@ describe('independent tables in one private gathering', () => {
     );
     cache.clear();
     expect(invite).toBe('');
-    const join = joinLine('https://example.test', table.code, String);
+    const join = joinLine('https://example.test', table.code);
     expect(join).toEqual({ link: '', code: '', url: '' });
     const html = renderToStaticMarkup(<LobbyScreen room={table} join={join} qr />);
     expect(html).toContain('Guests join this table from the private party.');

@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { ButtonLink } from '@/shared/ButtonLink';
 import { SiteHeader } from '@/shared/SiteHeader';
 
 export const metadata = { title: 'Privacy · Games' };
@@ -114,9 +114,9 @@ export default function Page() {
             verified before private records can be changed or disclosed.
           </p>
         </section>
-        <Link href="/" className="button button--secondary button--md">
+        <ButtonLink href="/" variant="secondary">
           Back to the lounge
-        </Link>
+        </ButtonLink>
       </main>
     </>
   );

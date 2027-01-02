@@ -19,7 +19,7 @@ vi.mock('@/features/room/useRoom', () => ({
       isFetching: false,
     },
     mutation: { isPending: false },
-    live: false,
+    connection: 'connected',
   }),
 }));
 const room = mapRoom(
