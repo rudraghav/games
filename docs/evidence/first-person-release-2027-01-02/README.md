@@ -23,3 +23,16 @@ Local, for shared code across the repo, and then to "push them and deploy".
 - Product code is 1,351 lines shorter, new shared files and their comments included. Left alone with reasons: copies that
   only look alike (different wording, limits or fall-backs).
 - `check_boundaries.py` now also refuses imports between web games and from the shared packages into the app.
+
+## Checks before the release
+
+- Web tests, types, lint, production build and size limits; tooling; contracts; 9,648 backend tests; access
+  rules; migrations; 582 multiplayer tests; load. All pass.
+- Browser: 92 of 92 desktop specs and 90 of 91 phone specs, all in a separate guarded Chrome.
+- The phone spec `crowded-deal` did not pass: it pressed Escape milliseconds before the new dialog had the focus. It now
+  waits for the focus, and that version has not been run. Neither dialog component changed.
+- To cover it, all 750 saved positions of all games were drawn with the live and the new code. The 140 Deal positions
+  have identical HTML, and the only style rules removed were overridden or unused. The other 86 differences are class names and
+  how text is split.
+- Both games: 60 to 61 frames a second in Chrome on this Mac, on desktop and both phone orientations.
+- Not checked: a physical phone, Safari, Firefox or Edge, recovery after lost graphics.

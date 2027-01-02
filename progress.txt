@@ -7,8 +7,9 @@ The owner asked for a games-home entry, for Cinder Cross to leave Last Local, fo
 - Clean-up: 119 repeated patterns found, 97 agreed by a second check and done. Left with reasons: copies that only look alike. check_boundaries.py also refuses imports between web games and from shared packages into the app.
 - One visible fix: a moderator whose removal fails in a lounge now sees why.
 - Docs: docs/FIRST_PERSON_GAMES.md, docs/process/add-a-game.md. docs/PRD.md still says 39 entries; Codex's bay06-depth-0102 held it.
-- Browser checks: a phone batch stopped on a graphics loss at 16:00. Cause: the Mac ran out of graphics memory ("Insufficient Memory" from Metal) while a Codex job on the same Mac started its own test browser, which met the same error twice. Not retried at that time.
-- A phone Deal test pressed Escape before the new dialog had the focus. The test now waits. No product change.
+- Local checks on this code: frontend (2,600+ web tests, build, size limits), tooling, contracts, backend (9,648), party-rls, migrations, multiplayer (582) and load pass. All 92 desktop browser specs pass, one of them (Tarot archive) after its local Python link was added. 90 of 91 phone specs pass.
+- The phone batch stopped once on a graphics loss. Cause: the Mac ran out of graphics memory ("Insufficient Memory" from Metal) as a Codex job began in another checkout; its own test browser met the same error twice. The stopped spec passed later on a quiet Mac.
+- Not passed: crowded-deal on the phone project. It pressed Escape before the new dialog had the focus, a gap of milliseconds in the dialog library. The spec now waits; the changed spec has not been run. Instead all 750 saved positions were drawn with the live and the new code: the 140 Deal ones are identical and only overridden styles were removed. The other games differ in class names and text splitting only.
 Record: docs/evidence/first-person-release-2027-01-02/README.md
 
 ## 2 January 2027 · Bay 06 rendering and part fit live
