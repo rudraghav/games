@@ -1,4 +1,5 @@
 import catalogue from '../../packages/api-client/src/generated/catalog.json' with { type: 'json' };
+import { browserGames } from '../../apps/web/src/games/browser-games';
 
-// The home library includes Last Local alongside every server game.
-export const homeGameCount = catalogue.length + 1;
+// The home library lists every server game and every browser-only one.
+export const homeGameCount = catalogue.length + browserGames.length;

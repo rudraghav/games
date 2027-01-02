@@ -6,7 +6,7 @@ import { guns } from './weapons';
 import { gunArt } from './weapon-art';
 import type { SimState } from './sim-model';
 import type { Gun, Input } from './types';
-import icons from './icons.json';
+import icons from '../arcade-kit/icons.json';
 
 export function inviteCode(value: string) {
   const key = value.trim().split('#duo=').pop()!.toUpperCase().replace(/[\s-]/g, '');

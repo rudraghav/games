@@ -290,7 +290,7 @@ Pop Tarot is the product's featured game (`FEATURED_GAME` in
   empty search box. It is the first item of the grid and spans its full width.
   The other 38 games follow in discovery order, starting with The Gang,
   Shithead, Sea Salt & Paper, boop. and Last Local. The default home view
-  shows each of the 39 games exactly once.
+  shows each of the 41 games exactly once.
 - **What**: the shared `GameTile` with `variant="featured"`: Tarot's cover on
   one side; a small "Featured" label (sentence case, no tracking), the name, one line ("Choose three cards
   for a personal reading"), the same quiet meta line as every tile ("Solo ·

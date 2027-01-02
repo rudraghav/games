@@ -1,4 +1,4 @@
-import { type Kit, type Paint, finish, ink, shade, sides, teak } from './scenery-kit';
+import { type Kit, type Paint, finish, ink, shade, sides, teak } from '../arcade-kit/scenery-kit';
 import type { Side, Street } from './street-kit';
 
 // Nine streets of the wider world. Each building is two or three strong shapes in a few dark

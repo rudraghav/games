@@ -1,5 +1,5 @@
 import { Matrix4 } from 'three';
-import type { Rig } from './actors-rig';
+import type { Rig } from '../arcade-kit/actors-rig';
 import { actionDuration, ejectsBrass } from './combat-motion';
 import type { Player, Slot } from './types';
 

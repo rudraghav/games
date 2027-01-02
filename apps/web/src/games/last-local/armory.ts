@@ -6,7 +6,7 @@ import { roles } from './threat-roles';
 import { guns } from './weapons';
 import { shotPower, triggerRate, reloadSeconds } from './weapon-stats';
 import type { EnemyKind, Gun } from './types';
-import icons from './icons.json';
+import icons from '../arcade-kit/icons.json';
 
 const number = (n: number) => String(n).padStart(2, '0');
 const format = (v: number) => String(Number(v.toFixed(2)));

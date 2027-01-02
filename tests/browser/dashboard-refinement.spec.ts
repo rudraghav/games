@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openGameSetup, requestAs, roomAs, openRoomOptions, roomTool } from './helpers';
+import { browserGames } from '../../apps/web/src/games/browser-games';
 import { homeGameCount } from './home-catalogue';
 
 test.use({ trace: 'off', screenshot: 'off' });
@@ -96,9 +97,11 @@ test('compact discovery preserves solo intent and clear private setup', async ({
   await expect(library.getByRole('link', { name: 'Open Roulette', exact: true })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(uno).toHaveCount(0);
-  const shooter = library.getByRole('link', { name: 'Open Last Local', exact: true });
-  await expect(shooter).toHaveAttribute('href', '/games/last-local');
-  await expect(shooter.locator('.game-tile-meta')).toHaveText('Solo · 5–10 min');
+  for (const game of browserGames) {
+    const tile = library.getByRole('link', { name: `Open ${game.name}`, exact: true });
+    await expect(tile).toHaveAttribute('href', game.href);
+    await expect(tile.locator('.game-tile-meta')).toHaveText('Solo · 5–10 min');
+  }
 });
 
 test('private room shortcuts and pasted invite links stay membership-scoped', async ({

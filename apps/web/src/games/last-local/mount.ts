@@ -28,7 +28,7 @@ import { waitingRoom } from './duo-room';
 import { carriedGuns, navigatePack, runMenu } from './run-menu';
 import { drawPrimary, empty, gunName, owned } from './inventory';
 import { bossFor } from './bosses';
-import icons from './icons.json';
+import icons from '../arcade-kit/icons.json';
 import atlas from './atlas.json';
 
 type HostAudio = {
@@ -162,7 +162,7 @@ export function mount(host: HTMLElement, shared?: HostAudio) {
     opts = { signal: abort.signal },
     bank = soundBank();
   const app = document.createElement('div');
-  app.className = 'll';
+  app.className = 'arcade ll';
   app.innerHTML =
     '<div class="ll-home"></div><div class="ll-field" aria-label="Solo survival" hidden></div><section class="ll-overlay" role="dialog" aria-modal="true" aria-labelledby="ll-heading" hidden></section>';
   host.replaceChildren(app);

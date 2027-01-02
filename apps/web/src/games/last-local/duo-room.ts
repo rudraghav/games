@@ -3,7 +3,7 @@ import type { DuoSession } from './duo-client';
 import { crewTalk, hostRun, joinRun, lostReason, type Crew } from './duo-crew';
 import { crewSize } from './duo-sim';
 import type { Pace } from './duo-wire';
-import icons from './icons.json';
+import icons from '../arcade-kit/icons.json';
 import { crew as colours } from './operator-art';
 import type { SimState } from './sim-model';
 import type { Gun } from './types';

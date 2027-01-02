@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { GameTile } from '@games/ui';
@@ -5,7 +6,8 @@ import { gameById, games } from '@games/api-client/catalog';
 import { roomInvite } from '@/shared/room-invite';
 import { GameArt } from '@/shared/GameArt';
 import { findGames } from '@/features/lounge/catalogue-search';
-import { homeGames, lastLocal } from '@/features/lounge/home-games';
+import { homeGames } from '@/features/lounge/home-games';
+import { browserGame, browserGames } from '@/games/browser-games';
 import { browseGames } from '@/features/lounge/occasions';
 import { RoomShortcut } from '@/features/lounge/RoomShortcut';
 import { GameLibrary } from '@/features/lounge/GameLibrary';
@@ -16,8 +18,8 @@ describe('Dashboard discovery and private room entry', () => {
     const choices = [...html.matchAll(/aria-label="Open ([^"]+)"/g)].map((match) =>
       match[1].replaceAll('&amp;', '&'),
     );
-    expect(choices).toHaveLength(games.length + 1);
-    expect(new Set(choices).size).toBe(games.length + 1);
+    expect(choices).toHaveLength(homeGames.length);
+    expect(new Set(choices).size).toBe(homeGames.length);
     // One featured card leads; it is Pop Tarot's only appearance.
     expect(choices[0]).toBe('Pop Tarot');
     expect(html.match(/data-variant="featured"/g)).toHaveLength(1);
@@ -31,7 +33,7 @@ describe('Dashboard discovery and private room entry', () => {
     expect(html).toContain('The Fool');
     // The first four discovery slots follow it, and the rest keep their order.
     expect(choices.slice(1, 5)).toEqual(['The Gang', 'Shithead', 'Sea Salt & Paper', 'boop.']);
-    expect(choices[5]).toBe('Last Local');
+    expect(choices.slice(5, 8)).toEqual(['Last Local', 'Cinder Cross', 'Tanker Yard']);
     expect(choices.slice(1)).toEqual(
       findGames(homeGames, '', 0, 'all')
         .map((game) => game.name)
@@ -39,32 +41,31 @@ describe('Dashboard discovery and private room entry', () => {
     );
     for (const game of homeGames) expect(html).toContain(`href="/games/${game.id}"`);
   });
-  it('keeps Last Local discoverable for solo play and out of server game flows', () => {
-    expect(games.some((game) => game.id === lastLocal.id)).toBe(false);
-    for (const query of [
-      'Last Local',
-      'lastlocal',
-      'zombie',
-      'twin stick',
-      'shooter',
-      'horde',
-      'last locl',
-    ]) {
-      expect(browseGames(homeGames, query, 'all')).toContain(lastLocal);
+  it.each([
+    ['last-local', ['Last Local', 'lastlocal', 'twin stick', 'horde', 'last locl']],
+    ['cinder-cross', ['Cinder Cross', 'cindercross', 'first person', 'fps', 'cinder cros']],
+    ['tanker-yard', ['Tanker Yard', 'tankeryard', 'first person', 'dhaba', 'tanker yrd']],
+  ])('keeps %s discoverable for solo play and out of server game flows', (id, queries) => {
+    const game = browserGame(id);
+    expect(game).toBeDefined();
+    expect(games.some((other) => other.id === id)).toBe(false);
+    for (const query of [...queries, 'zombie', 'shooter']) {
+      expect(browseGames(homeGames, query, 'all')).toContain(game);
     }
-    expect(browseGames(homeGames, 'solo', 'solo')).toContain(lastLocal);
-    expect(browseGames(homeGames, 'bots', 'all')).not.toContain(lastLocal);
+    expect(browseGames(homeGames, 'solo', 'solo')).toContain(game);
+    expect(browseGames(homeGames, 'bots', 'all')).not.toContain(game);
     for (const occasion of ['quick-bots', 'friends', 'two-players', 'teams'] as const) {
-      expect(browseGames(homeGames, '', occasion)).not.toContain(lastLocal);
+      expect(browseGames(homeGames, '', occasion)).not.toContain(game);
     }
     const html = renderToStaticMarkup(<GameLibrary includeSoloArcade preset="solo" />);
-    expect(html).toContain('aria-label="Open Last Local" href="/games/last-local"');
-    expect(html).toContain('/game-art/last-local.webp');
+    expect(html).toContain(`aria-label="Open ${game?.name}" href="/games/${id}"`);
+    expect(html).toContain(`/game-art/${id}.webp`);
+    expect(existsSync(`apps/web/public/game-art/${id}.webp`)).toBe(true);
   });
   it('keeps the lounge Quick join grid on the original server catalogue', () => {
     const html = renderToStaticMarkup(<GameLibrary />);
     expect(html.match(/aria-label="Open /g)).toHaveLength(games.length);
-    expect(html).not.toContain('last-local');
+    for (const game of browserGames) expect(html).not.toContain(game.id);
     for (const game of games) expect(html).toContain(`href="/games/${game.id}"`);
   });
   it('accepts raw codes and shared invite links without following the URL', () => {

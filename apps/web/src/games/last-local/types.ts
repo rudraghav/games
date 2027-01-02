@@ -1,3 +1,4 @@
+import type { EnemyKind } from '../arcade-kit/actor-gait';
 import type { Blast } from './blast';
 import type { Mob } from './sim-model';
 
@@ -79,7 +80,7 @@ export type Body = Point & {
   maxHp: number;
   hit: number; // seconds left in hit flash
 };
-export type EnemyKind = 'walker' | 'runner' | 'brute' | 'charger' | 'spitter' | 'boss';
+export type { EnemyKind };
 export type Enemy = Body & {
   kind: EnemyKind;
   // A windup commits the attack. Only its release can expose the boss.

@@ -2,7 +2,7 @@
 
 ## Start, interrupt and recover
 
-The shooter owns one frame request per playfield. [play-clock.ts](play-clock.ts)
+The shooter owns one frame request per playfield. [play-clock.ts](../arcade-kit/play-clock.ts)
 checks visibility at start and before stepping, stops on page hide, and keeps
 restored pages paused. A resume has a fresh timestamp. Never advance combat
 with a background interval. Only an actual LAN human pair can trade keyboard
@@ -23,7 +23,7 @@ It runs only in diagnostic exports. Close the server and remove those two
 generated pages after testing. Use the [test record](../../../../../docs/evidence/lastlocal-safari-2026-12-29/README.md)
 to distinguish rendering availability from game logic.
 
-V29. The fixed 256 × 256 surface atlas in `scenery-surfaces.ts` supplies the
+V29. The fixed 256 × 256 surface atlas in [scenery-surfaces.ts](../arcade-kit/scenery-surfaces.ts) supplies the
 lit geometry and fallback bake. Keep its face routes and gutters in sync.
 The actor rig still shares seven batches. `fx-threat.ts` prioritizes paths
 by predicted contact and leaves committed trajectories in the simulation.
@@ -48,7 +48,7 @@ From the Games workspace root, use `pnpm dev` and visit `/games/last-local`. The
 
 Choose **Classic**, **Swarm** or **Siege** with either renderer. **World Tour** links three destinations across 15 rounds. Turn it off to stay on one map: a score run in Arcade 2D, rounds in Modern 3D. Both editions offer the 28 shared destinations. Arcade adds six straight-down maps under **All maps → Top-down**. Ward Nine, Fort Kestrel, Red Harvest and Black Hollow support single-map survival and World Tour. Signal Yard has barricades, and Open Field runs endless waves without interacting with the environment. The field ignores the tour setting and keeps the previous route choice for other maps.
 
-V25 shares enemy stride profiles in `actor-gait.ts` and weapon finishes in `kill-art.ts`. `district-light.ts` supplies both the WebGL rig and the baked Light graphics scene. `label-space.ts` measures control bounds on layout changes. Run the three `last-local-v25` suites and use `scripts/last-local/render-check.mjs` with `?id=wedding&gun=32&three&verify` and `?id=field&gun=0&verify` to check actual changing pixels in each renderer. Remove `verify` to measure frame intervals separately.
+V25 shares enemy stride profiles in [actor-gait.ts](../arcade-kit/actor-gait.ts) and weapon finishes in `kill-art.ts`. `district-light.ts` supplies both the WebGL rig and the baked Light graphics scene. `label-space.ts` measures control bounds on layout changes. Run the three `last-local-v25` suites and use `scripts/last-local/render-check.mjs` with `?id=wedding&gun=32&three&verify` and `?id=field&gun=0&verify` to check actual changing pixels in each renderer. Remove `verify` to measure frame intervals separately.
 
 V22 adds the solo freeze and shatter mechanic in `ice.ts`. The Armory uses a separate simulation with the same cooldown, swapping and projectile code. Only shots reaching a chilled target can trigger the bonus. Both views consume the same contact events. Keep the model batch count, hit direction, demo pair coverage and flash budget under test with `last-local-v22-*`.
 
@@ -119,7 +119,7 @@ The pause menu reads the renderer actually in use. Retry rebuilds the view only.
 
 ## Art and sound
 
-The 28 menu pictures in `atlas.json` follow the order in `maps.ts`. Original generated 2 × 2 landscape sheets were split at their midpoints with a nine-pixel inner crop on each edge, then packed as embedded WebP. See [art notes](ART.md). The playable spaces use a separate mesh and painted floor for each theme. `weapon-art.ts` and `weapon-exotics.ts` draw 80 base weapons, 80 transformations and Keepsake. The in-menu firing range runs a separate simulation against fixed targets and stops on selection change, close, resize or loss of visibility. The audio bank synthesizes weapon, forge, event and boss cues on demand. A twelve-voice limit bounds busy encounters. A separate scene loop stops on pause and mute. The portable builds start with audio and blood enabled, subject to saved preferences. The web entry respects the Games sound setting. `icons.json` contains bundled Lucide icons. The export includes the installed Three.js and Lucide license texts.
+The 28 menu pictures in `atlas.json` follow the order in `maps.ts`. Original generated 2 × 2 landscape sheets were split at their midpoints with a nine-pixel inner crop on each edge, then packed as embedded WebP. See [art notes](ART.md). The playable spaces use a separate mesh and painted floor for each theme. `weapon-art.ts` and `weapon-exotics.ts` draw 80 base weapons, 80 transformations and Keepsake. The in-menu firing range runs a separate simulation against fixed targets and stops on selection change, close, resize or loss of visibility. The audio bank synthesizes weapon, forge, event and boss cues on demand. A twelve-voice limit bounds busy encounters. A separate scene loop stops on pause and mute. The portable builds start with audio and blood enabled, subject to saved preferences. The web entry respects the Games sound setting. [icons.json](../arcade-kit/icons.json) contains bundled Lucide icons. The export includes the installed Three.js and Lucide license texts.
 
 ## Reload and input
 

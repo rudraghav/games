@@ -1,6 +1,6 @@
 import { Mesh, Scene, Vector3 } from 'three';
 import { expect, it } from 'vitest';
-import { Kit } from '@/games/last-local/scenery-kit';
+import { Kit } from '@/games/arcade-kit/scenery-kit';
 import { maps } from '@/games/last-local/maps';
 import { buildEventStages } from '@/games/last-local/event-stages';
 import { lightEvent } from '@/games/last-local/event-light';

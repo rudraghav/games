@@ -1,4 +1,4 @@
-import { gaits } from './actor-gait';
+import { gaits } from '../arcade-kit/actor-gait';
 import { recoil, footwork, actionTravel } from './combat-motion';
 import { falls, type splatter } from './splatter';
 import type { Cue, Player, Point } from './types';

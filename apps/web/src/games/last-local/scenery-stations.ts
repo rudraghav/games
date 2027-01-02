@@ -13,7 +13,7 @@ import {
   slate,
   steel,
   teak,
-} from './scenery-kit';
+} from '../arcade-kit/scenery-kit';
 import type { Arena } from './types';
 
 const copper = 0xc97b41,

@@ -1,4 +1,4 @@
-import type { Kit } from './scenery-kit';
+import type { Kit } from '../arcade-kit/scenery-kit';
 
 /** The three built sides of the square. The camera stands on the south side, so nothing goes there. */
 export type Side = 'north' | 'east' | 'west';

@@ -1,4 +1,4 @@
-import type { Kit } from './scenery-kit';
+import type { Kit } from '../arcade-kit/scenery-kit';
 import type { Arena, Hazard } from './types';
 
 // All pieces sit inside an existing event footprint. Low lips and recessed

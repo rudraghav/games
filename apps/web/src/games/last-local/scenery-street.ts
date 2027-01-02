@@ -11,7 +11,7 @@ import {
   SRGBColorSpace,
   type Material,
 } from 'three';
-import { Kit } from './scenery-kit';
+import { Kit } from '../arcade-kit/scenery-kit';
 import type { SimState } from './sim-model';
 import type { Side, Street } from './street-kit';
 import { outward, warningLight } from './gates';

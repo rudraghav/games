@@ -1,0 +1,409 @@
+/* Cinder Cross. Needs arcade-base.css before it. */
+.cc {
+  --edge: clamp(16px, 3vw, 52px);
+  --coal: #090c11;
+  touch-action: none;
+}
+.cc-world,
+.cc-screen,
+.cc-hud,
+.cc-bleed,
+.cc-hud::before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.cc-world {
+  display: block;
+  touch-action: none;
+}
+.cc-screen {
+  display: flex;
+  align-items: flex-start;
+  background: linear-gradient(90deg, #090b10f5 0%, #0b0d12df 23%, #0b0d1222 65%, #17111b22);
+  overflow-y: auto;
+  touch-action: pan-y;
+  padding: var(--edge) clamp(22px, 6vw, 108px);
+}
+.cc-box {
+  width: min(430px, 100%);
+  margin: auto 0;
+}
+.cc .cc-mark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  color: var(--gold);
+  margin-bottom: 18px;
+  font-size: 16px;
+}
+.cc h1 {
+  font: 900 clamp(48px, 7.8vw, 118px)/0.9 var(--block);
+  letter-spacing: -0.055em;
+  text-transform: uppercase;
+  margin: 0 0 24px -3px;
+  text-wrap: balance;
+}
+.cc-box p {
+  font-size: 16px;
+  line-height: 1.5;
+  margin-bottom: 16px;
+  text-shadow: 0 1px 4px var(--coal);
+  color: #dedbd4;
+}
+.cc-box p b {
+  color: var(--paper);
+}
+.cc .cc-actions,
+.cc .cc-options {
+  display: flex;
+  gap: 8px 16px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.cc .cc-actions {
+  margin: 24px 0 8px;
+}
+.cc .cc-options {
+  color: var(--mute);
+  font-size: 14px;
+}
+.cc .cc-actions button {
+  min-height: 48px;
+  font-size: 16px;
+  padding: 0 4px;
+}
+.cc button.cc-primary {
+  padding: 0 24px;
+  background: var(--gold);
+  color: var(--coal);
+  border-radius: var(--radius-small, 8px);
+}
+.cc .cc-primary:hover {
+  background: var(--paper);
+  color: var(--coal);
+}
+.cc .cc-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--mute);
+  text-decoration: none;
+  margin-bottom: 24px;
+}
+.cc .cc-back:hover {
+  color: var(--paper);
+  text-decoration: underline;
+}
+.cc a:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+.cc-guide {
+  margin-top: 16px;
+  background: #11141ae6;
+  padding: 16px 16px 1px;
+  border-radius: 8px;
+}
+.cc-guide p {
+  font-size: 14px;
+}
+.cc-hud {
+  pointer-events: none;
+  color: var(--paper);
+  text-shadow:
+    0 2px 4px var(--coal),
+    0 0 14px var(--coal);
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  font-weight: 650;
+}
+.cc-hud::before,
+.cc-bleed {
+  content: '';
+  background: radial-gradient(ellipse at center, transparent 39%, #0c0c1550 82%, #0c0c158f);
+}
+.cc-bleed {
+  background: radial-gradient(ellipse at center, transparent 29%, #9b180f85 66%, #a4130cf7);
+  opacity: 0;
+}
+.cc-direction {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  margin: -85px;
+  border-radius: 50%;
+  width: 170px;
+  height: 170px;
+  background: conic-gradient(from -32deg, transparent, #ff572c 32deg, transparent 64deg);
+  mask-image: radial-gradient(closest-side, transparent 83%, #333 90%, transparent 100%);
+}
+.cc-hud button,
+.cc-ring {
+  pointer-events: auto;
+  touch-action: none;
+}
+.cc-hud .cc-menu {
+  position: absolute;
+  right: var(--edge);
+  top: var(--edge);
+  border-radius: 50%;
+  width: 44px;
+  background: #11141ab8;
+}
+.cc-wave,
+.cc-gun,
+.cc-life,
+.cc-party {
+  position: absolute;
+}
+.cc-wave,
+.cc-life {
+  left: var(--edge);
+}
+.cc-gun {
+  right: var(--edge);
+  text-align: right;
+}
+.cc-party {
+  left: 50%;
+  top: var(--edge);
+  transform: translateX(-50%);
+  color: #a8ebfb;
+  white-space: pre-wrap;
+  text-align: center;
+}
+.cc-wave {
+  top: var(--edge);
+}
+.cc-wave b,
+.cc-gun b,
+.cc-life b {
+  font: 800 clamp(24px, 2.6vw, 44px)/1.12 var(--block);
+  letter-spacing: -0.03em;
+}
+.cc-wave b {
+  display: block;
+  color: var(--gold);
+}
+.cc-life,
+.cc-gun {
+  bottom: var(--edge);
+}
+.cc-life strong {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.cc-life svg {
+  color: #ff8d78;
+}
+.cc-life meter {
+  display: block;
+  width: clamp(118px, 14vw, 220px);
+  height: 12px;
+  margin: 1px 0 3px;
+  appearance: none;
+}
+.cc-life meter::-webkit-meter-bar {
+  background: #2c1a1bd9;
+  border: none;
+  border-radius: 0;
+}
+.cc-life meter::-webkit-meter-optimum-value {
+  background: #ff8d78;
+}
+.cc-gun div {
+  color: var(--gold);
+}
+.cc-gun span {
+  font-size: 19px;
+}
+.cc-target,
+.cc-target::before,
+.cc-target::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  background: currentColor;
+  box-shadow: 0 0 3px #0d0f14d4;
+}
+.cc-target {
+  width: 4px;
+  height: 4px;
+  margin: -2px;
+  border-radius: 50%;
+}
+.cc-target::before,
+.cc-target::after {
+  content: '';
+  width: 8px;
+  height: 2px;
+  margin: -1px 0 0 -15px;
+  box-shadow:
+    22px 0 currentColor,
+    0 0 2px var(--coal);
+}
+.cc-target::after {
+  transform: rotate(90deg);
+  transform-origin: 15px 1px;
+}
+.cc-target.hit {
+  transform: rotate(45deg) scale(1.5);
+}
+.cc-target.head {
+  color: #ffaa53;
+}
+.cc-target.aim {
+  opacity: 0.5;
+}
+.cc-target.aim::before,
+.cc-target.aim::after {
+  display: none;
+}
+.cc-hud .cc-use,
+.cc-call {
+  position: absolute;
+  left: 50%;
+  top: 64%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+.cc-hud .cc-use {
+  background: #11141ade;
+  border-radius: 8px;
+  padding: 4px 16px;
+  top: 71%;
+  color: var(--gold);
+}
+.cc-mobile {
+  display: none;
+}
+.cc-touch .cc-mobile {
+  display: block;
+}
+.cc-mobile button,
+.cc-mobile .cc-ring {
+  position: absolute;
+  border-radius: 50%;
+  background: #15141a80;
+  border: 1px solid #faf5e567;
+  width: 48px;
+  height: 48px;
+  bottom: calc(var(--edge) + 82px);
+}
+.cc-mobile .cc-ring {
+  width: 110px;
+  height: 110px;
+  left: calc(var(--edge) + 10px);
+  display: grid;
+  place-items: center;
+}
+.cc-pad {
+  width: 46px;
+  height: 46px;
+  background: #f6f2e773;
+  border-radius: 50%;
+}
+.cc-mobile [data-control='fire'] {
+  right: var(--edge);
+  bottom: calc(var(--edge) + 143px);
+  width: 70px;
+  height: 70px;
+  color: var(--gold);
+  background: #392019b8;
+}
+.cc-mobile [data-control='fire'] svg {
+  width: 34px;
+  height: 34px;
+}
+.cc-mobile [data-control='reload'] {
+  right: var(--edge);
+}
+.cc-mobile [data-control='swap'] {
+  right: calc(var(--edge) + 58px);
+}
+.cc-mobile [data-control='aim'] {
+  right: calc(var(--edge) + 84px);
+  bottom: calc(var(--edge) + 151px);
+}
+@media (max-width: 820px), (max-height: 590px) {
+  .cc-box p {
+    font-size: 14px;
+  }
+  .cc h1 {
+    font-size: clamp(40px, 11vw, 62px);
+    margin-bottom: 16px;
+  }
+  .cc .cc-actions {
+    margin: 12px 0 4px;
+  }
+  .cc .cc-back {
+    margin: 0 0 6px;
+  }
+  .cc-hud,
+  .cc-party {
+    font-size: 13px;
+  }
+  .cc-hud .cc-use {
+    top: 31%;
+    width: max-content;
+    max-width: 75%;
+  }
+  .cc-call {
+    top: 56%;
+  }
+}
+@media (max-width: 650px) {
+  .cc-screen {
+    background: linear-gradient(0deg, #080a0efc 0%, #080a0eed 40%, #080a0e33 93%);
+  }
+  .cc-box {
+    margin: auto 0 0;
+  }
+  .cc .cc-actions {
+    gap: 4px 12px;
+  }
+  .cc .cc-actions button {
+    font-size: 14px;
+  }
+  .cc .cc-primary {
+    padding: 0 14px;
+  }
+  .cc-party {
+    top: calc(var(--edge) + 60px);
+    width: 90%;
+  }
+}
+@media (max-height: 490px) {
+  .cc {
+    --edge: 12px;
+  }
+  .cc .cc-mark {
+    display: none;
+  }
+  .cc h1 {
+    font-size: 36px;
+    margin-bottom: 12px;
+  }
+  .cc-mobile .cc-ring {
+    width: 92px;
+    height: 92px;
+    bottom: 78px;
+  }
+  .cc-mobile [data-control='fire'] {
+    bottom: 122px;
+    width: 60px;
+    height: 60px;
+  }
+  .cc-mobile [data-control='aim'] {
+    bottom: 128px;
+  }
+  .cc-mobile [data-control='reload'],
+  .cc-mobile [data-control='swap'] {
+    bottom: 64px;
+  }
+}

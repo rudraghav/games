@@ -24,7 +24,7 @@ import {
   steel,
   tau,
   teak,
-} from './scenery-kit';
+} from '../arcade-kit/scenery-kit';
 
 function car(k: Kit, taxi: boolean) {
   // Darker than the player's yellow, so nobody gets lost against a parked cab.

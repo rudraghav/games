@@ -1,6 +1,6 @@
 import { Matrix4, Vector3 } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
-import { Rig } from '@/games/last-local/actors-rig';
+import { Rig } from '@/games/arcade-kit/actors-rig';
 import { atmosphere } from '@/games/last-local/atmosphere';
 import { combatFeedback, impactBearing, runningLow } from '@/games/last-local/combat-feedback';
 import { controls } from '@/games/last-local/input';

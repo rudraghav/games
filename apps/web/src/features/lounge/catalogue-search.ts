@@ -1,5 +1,6 @@
 import type { Game } from '@games/api-client/catalog';
 import Fuse from 'fuse.js';
+import { browserGame } from '@/games/browser-games';
 
 /**
  * Kinds of game. They are the search vocabulary ("cards", "board games") and
@@ -130,6 +131,8 @@ const discoveryOrder = [
   'sea-salt-paper',
   'boop',
   'last-local',
+  'cinder-cross',
+  'tanker-yard',
   'six-nimmt',
   'flip-7',
   'trio',
@@ -145,8 +148,6 @@ export function discoveryRank(id: string) {
   return rank < 0 ? discoveryOrder.length : rank;
 }
 const aliases: Record<string, string> = {
-  'last-local':
-    'lastlocal zombies shooter shooting arcade twin stick top down survival hordes siege guns swarms action 2d 3d world tour',
   holdem: 'poker texas hold em',
   'teen-patti': 'poker flush',
   roulette: 'european roulette wheel single zero red black straight up',
@@ -183,6 +184,8 @@ const aliases: Record<string, string> = {
   'two-truths':
     '2 truths 1 lie two truths one lie 2 truths and a lie truth lie icebreaker ice breaker team building office get to know guess the lie',
 };
+/** Other names and words for a game. A browser-only game carries its own. */
+const aliasesOf = (id: string) => browserGame(id)?.words ?? aliases[id] ?? '';
 function searchableText(value: string) {
   return value
     .normalize('NFKD')
@@ -215,7 +218,7 @@ function shelfWords(game: Game) {
     )
     .map(({ label }) => label);
   if (game.playMode === 'cooperative') words.push('cooperative');
-  if (game.id === 'last-local') words.push('solo');
+  if (browserGame(game.id)) words.push('solo');
   else if (game.minPlayers === 1 || game.botsSupported) words.push('solo', 'bots');
   return words.join(' ');
 }
@@ -223,7 +226,7 @@ function shelfWords(game: Game) {
 export function matchesGame(game: Game, query: string, players: number, category: Category) {
   const casino = game.family === 'casino';
   const text = searchableText(
-    `${game.name} ${game.subtitle} ${aliases[game.id] || ''} ${shelfWords(game)}`,
+    `${game.name} ${game.subtitle} ${aliasesOf(game.id)} ${shelfWords(game)}`,
   );
   const casinoCards = category === 'cards' && casino && casinoCardTables.includes(game.id);
   return (
@@ -270,7 +273,7 @@ export function findGames(
     eligible.map((game) => ({
       game,
       name: searchableText(game.name),
-      aliases: searchableText(aliases[game.id] || ''),
+      aliases: searchableText(aliasesOf(game.id)),
     })),
     {
       keys: [

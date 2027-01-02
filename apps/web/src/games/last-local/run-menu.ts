@@ -1,5 +1,5 @@
 import { unavailable, type Graphics } from './graphics';
-import type { Interruption } from './play-clock';
+import type { Interruption } from '../arcade-kit/play-clock';
 import { eliteFor } from './elites';
 import { formation } from './siege';
 import { itinerary, tourStops } from './tour';
@@ -7,7 +7,7 @@ import { maps } from './maps';
 import atlas from './atlas.json';
 import { powerFor, needed } from './special';
 import { bossFor } from './bosses';
-import icons from './icons.json';
+import icons from '../arcade-kit/icons.json';
 import { eventClock, radar } from './radar';
 import { decision, skipScrap } from './survival';
 import { gainOf, MODS } from './upgrades';

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { Mesh, Scene } from 'three';
 import { maps, grass } from '@/games/last-local/maps';
-import { Kit } from '@/games/last-local/scenery-kit';
+import { Kit } from '@/games/arcade-kit/scenery-kit';
 import { buildEventStages, eventFootprints, stageDesign } from '@/games/last-local/event-stages';
 import { lightEvent } from '@/games/last-local/event-light';
 

@@ -1,4 +1,4 @@
-import { gaits } from './actor-gait';
+import { gaits } from '../arcade-kit/actor-gait';
 import { fallenCast } from './actors-fall';
 import { lootCast } from './actor-loot';
 import type { splatter } from './splatter';
@@ -10,7 +10,7 @@ import { Matrix4, Vector3, type Scene } from 'three';
 import { carriedGun, brassCast } from './actors-gun';
 import { headwear, appearanceCode, jacket as coat, locks, pallor } from './actors-wardrobe';
 import type { View } from './world';
-import { Rig } from './actors-rig';
+import { Rig } from '../arcade-kit/actors-rig';
 import { bossFor, bossPhase, bossRushing, bossWarnings } from './bosses';
 import type { Arena, Body, Enemy, EnemyKind, Player, State } from './types';
 

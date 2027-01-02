@@ -23,7 +23,9 @@ const {
   legalComments: 'inline',
 });
 const read = (path) => readFileSync(path, 'utf8');
-const css = read('packages/ui/src/styles/last-local.css');
+const css = ['arcade-base', 'last-local']
+  .map((name) => read(`packages/ui/src/styles/${name}.css`))
+  .join('\n');
 const modules = existsSync('apps/web/node_modules/three/LICENSE')
   ? 'apps/web/node_modules/'
   : 'node_modules/';

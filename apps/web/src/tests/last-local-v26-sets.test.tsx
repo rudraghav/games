@@ -3,7 +3,7 @@ import { Mesh, Scene, Vector3 } from 'three';
 import { maps } from '@/games/last-local/maps';
 import { buildSet } from '@/games/last-local/scenery';
 import { asianScenes } from '@/games/last-local/scenery-asia';
-import { Kit } from '@/games/last-local/scenery-kit';
+import { Kit } from '@/games/arcade-kit/scenery-kit';
 import { shadeGeometry, shadowWidth } from '@/games/last-local/scenery-shadow';
 import { barrier } from '@/games/last-local/scenery-stations';
 

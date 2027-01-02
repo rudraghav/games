@@ -1,6 +1,6 @@
 import type { Matrix4 } from 'three';
 import { costumes, headdress } from './actors-costume';
-import type { Rig } from './actors-rig';
+import type { Rig } from '../arcade-kit/actors-rig';
 
 // Clothing reads mainly from above. Give each crowd its own fabric swatches
 // and two local profiles alongside the district's signature headpiece.

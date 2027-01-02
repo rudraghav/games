@@ -577,12 +577,14 @@ test('one row of occasions filters the grid, and it holds at 320px', async ({ pa
   await page.keyboard.press('Enter');
   expect((await tileNames(page)).sort()).toEqual([
     'Open Blackjack',
+    'Open Cinder Cross',
     'Open Last Local',
     'Open Pop Tarot',
     'Open Roulette',
     'Open Slots',
+    'Open Tanker Yard',
   ]);
-  await expect(library.getByRole('status')).toHaveText('5 games');
+  await expect(library.getByRole('status')).toHaveText('7 games');
   // Under a chip there is no featured card: Pop Tarot is an ordinary tile where it belongs.
   // The one large card: Pop Tarot, or house parties where the lounges are open.
   const featured = page.locator('.game-tile[data-variant="featured"], .party-feature');

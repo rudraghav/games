@@ -1,5 +1,5 @@
 import type { Matrix4 } from 'three';
-import type { Rig } from './actors-rig';
+import type { Rig } from '../arcade-kit/actors-rig';
 
 type Style = 'wreath' | 'fin' | 'cans' | 'ears' | 'cap' | 'visor' | 'plume' | 'ice';
 type Costume = { style: Style; coat: string; trim: string; inlay: string };

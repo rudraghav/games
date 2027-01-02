@@ -21,7 +21,7 @@ import {
   slate,
   steel,
   teak,
-} from './scenery-kit';
+} from '../arcade-kit/scenery-kit';
 import { nightScenes } from './scenery-night';
 import { streetSet } from './scenery-street';
 import { worldScenes } from './scenery-world';

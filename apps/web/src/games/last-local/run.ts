@@ -1,4 +1,4 @@
-import { playClock, type Interruption } from './play-clock';
+import { playClock, type Interruption } from '../arcade-kit/play-clock';
 import { labelSpace } from './label-space';
 import { graphicsLabel, watchSurface } from './graphics';
 import { configureGear, nextPrimary } from './inventory';
@@ -17,7 +17,7 @@ import { resolveChoice, tourStops } from './tour';
 import { decision, skipScrap, type Choice } from './survival';
 import { MODS } from './upgrades';
 import { bossFor, bossPhase } from './bosses';
-import icons from './icons.json';
+import icons from '../arcade-kit/icons.json';
 import { makeWorld, View } from './world';
 import { makeFallback } from './fallback';
 import { effects } from './hud';

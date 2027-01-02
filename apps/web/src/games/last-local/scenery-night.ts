@@ -24,7 +24,7 @@ import {
   steel,
   tau,
   teak,
-} from './scenery-kit';
+} from '../arcade-kit/scenery-kit';
 
 const red = 0xb12433,
   lacquer = 0x8a2635,

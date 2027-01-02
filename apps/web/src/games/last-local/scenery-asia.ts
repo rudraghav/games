@@ -28,7 +28,7 @@ import {
   steel,
   tau,
   teak,
-} from './scenery-kit';
+} from '../arcade-kit/scenery-kit';
 
 type Builder = (k: Kit, variant?: number) => void;
 export type District = [Builder, Builder, Builder];
