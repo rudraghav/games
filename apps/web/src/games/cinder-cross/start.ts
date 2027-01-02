@@ -184,6 +184,7 @@ export function startTown(host: HTMLElement, sound?: HostSound) {
       `<p>Round ${world.round} &nbsp; / &nbsp; ${p.kills} ${p.kills === 1 ? 'kill' : 'kills'} &nbsp; / &nbsp; ${clockTime(world.time)} survived</p>`,
       goButton(mode, net ? 'Rejoin LAN' : 'Try again', true) + goButton('menu', 'Main menu'),
     );
+    if (shell.soundOn) bank.over();
   }
   function pause() {
     const p = world.players[seat];

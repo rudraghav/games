@@ -125,6 +125,14 @@ ${headsUpMarkup(setup.buttons)}<div class="fp-screen"></div>`;
     screen.innerHTML = `<div class="fp-box">${back}<h1>Graphics unavailable</h1><p>${setup.name} needs WebGL 2. Try a browser with hardware acceleration.</p><div class="fp-actions">${goButton('reload', 'Reload', true)}</div></div>`;
   }
 
+  // Space also fires. Held past the end of a run, its repeats must not press the focused button.
+  root.addEventListener(
+    'keydown',
+    (event) => {
+      if (!playing && event.repeat && event.code === 'Space') event.preventDefault();
+    },
+    opts,
+  );
   root.addEventListener(
     'click',
     (event) => {

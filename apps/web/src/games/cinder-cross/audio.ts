@@ -78,7 +78,6 @@ export function effects() {
     if (old && me.hp < old.hp) cue('hurt');
     if (old && me.cash < old.cash) cue('buy');
     if (old?.forge && me.forge === 0) cue('forged');
-    if (w.over) cue('over');
   }
   /** Warns of an enemy approaching outside the view. */
   function behind(w: World, me: Player) {
@@ -97,6 +96,8 @@ export function effects() {
     unlock: output.open,
     silence: output.silence,
     close: output.close,
+    /** The end of a run. Play it after the result screen, which silences everything else. */
+    over: () => cue('over'),
     reset() {
       before = [];
       round = alertAt = 0;

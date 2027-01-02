@@ -36,6 +36,16 @@ for (const game of games) {
     await expect(page.getByRole('heading', { name: 'Paused', exact: true })).toBeVisible();
     await page.getByRole('button', { name: game.resume, exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Paused', exact: true })).toBeHidden();
+    if (!touch) {
+      // Space held from firing into a screen must not press the button that takes the focus.
+      await page.keyboard.down('Space');
+      await pause();
+      await page.keyboard.down('Space');
+      await page.keyboard.up('Space');
+      await expect(page.getByRole('heading', { name: 'Paused', exact: true })).toBeVisible();
+      await page.keyboard.press('Space');
+      await expect(page.getByRole('heading', { name: 'Paused', exact: true })).toBeHidden();
+    }
     await pause();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
