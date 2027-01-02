@@ -1,3 +1,14 @@
+## 2 January 2027 · House party 19 is live: people who refresh the page stay visible
+
+Start from 3dc825a. The owner answered "Yes, go live".
+- Pushed: main 1c31160 to 3dc825a, two commits. Deployed: dpl_HNFXqqFS4f3bvoV5LtHuqUZpehNy, one deployment, database and settings unchanged. Live-verified: pages, 123 web checks, all 38 games, guests meeting, walking and talking in four lounges, empty error logs.
+- Measured with four live guests, two refreshing together: before, 2 of 378 views stayed hidden about four seconds later. After, 0 of 324, although the message order that caused it came up 11 times. Three guests arriving together: 0 of 72 vanished.
+- Corrected: the entry below reads as if any refresh in a quiet lounge could do it. One guest refreshing alone never stayed hidden in 54 views. It needed two people coming back at about the same time.
+- Not checked: a physical phone, Safari, Firefox or Edge, real voice, hosting a party on the live site.
+- This record is committed on this Mac and is not pushed.
+- Kept: .vercel/golive19.py and goback19.py with the private records. Deleted: the staged copy, the scripts of release 18, live test scripts and guest sign-ins.
+Record: docs/evidence/houseparty19-release-2027-01-02/README.md
+
 ## 2 January 2027 · House party 18 is live, and the page-refresh case is fixed locally
 
 Start from 1c31160. The owner answered "Yes, go live".

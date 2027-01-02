@@ -8,7 +8,8 @@ address. Local development uses its own database and never touches either.
 
 ## House party 19
 
-**State: approved by the owner on 2 January 2027.** One change for players: someone who refreshes the page in
+**State: live since 2 January 2027** as `dpl_HNFXqqFS4f3bvoV5LtHuqUZpehNy` at `3dc825a`; see the
+[release record](evidence/houseparty19-release-2027-01-02/README.md). One change for players: someone who refreshes the page in
 a lounge stays visible. No database update, setting or dependency changes. The steps are those of house party 17,
 without step 3.
 
@@ -17,7 +18,7 @@ database needs repair. Vercel then stops giving new deployments the public addre
 
 ## House party 18
 
-**State: live since 2 January 2027** as `dpl_DWHDRCmUrdWDNmTNuQMZcLacsRTw` at `1c31160`; see the
+**State: live on 2 January 2027, until house party 19 the same day,** as `dpl_DWHDRCmUrdWDNmTNuQMZcLacsRTw` at `1c31160`; see the
 [release record](evidence/houseparty18-release-2027-01-02/README.md). One change for players: someone who has just arrived in
 a lounge stays visible. No database update, setting or dependency changes. Look, stage, push, deploy once and
 verify as in the table below, without step 3.
