@@ -83,12 +83,25 @@ function project(mesh: T.Mesh, inverse: T.Matrix4, grid: Projection, sign: numbe
   }
 }
 
-function pair(grid: Projection, waist: number, width: number, rear: boolean) {
+function pair(grid: Projection, waist: number, width: number, rear: boolean, segmented: boolean) {
   const { left, right, floor, step, base } = grid;
   const mean = new Float32Array(n * n);
   for (let i = 0; i < mean.length; i++) {
     if (left[i] && right[i] && Math.abs(left[i] - right[i]) < 0.041)
       mean[i] = Math.max(left[i], right[i]);
+  }
+  // Only bridge narrow panel dividers between the verified components
+  // of one multi-cell unit, never across unrelated bulbs or side markers.
+  if (segmented) {
+    for (const stride of [1, n]) {
+      for (let i = 0; i < mean.length - 3 * stride; i++) {
+        if (!mean[i] || mean[i + stride] || (stride === 1 && i % n >= n - 3)) continue;
+        const run = mean[i + 2 * stride] ? 2 : 3;
+        const far = mean[i + run * stride];
+        if (!far || Math.abs(mean[i] - far) > 0.015) continue;
+        for (let j = 1; j < run; j++) mean[i + j * stride] = mix(mean[i], far, j / run);
+      }
+    }
   }
   const mark = new Uint8Array(n * n);
   let score = 0,
@@ -299,7 +312,13 @@ export function measureLens(
         kind === 'front' ? -1 : 1,
         info.length * 0.5 - Math.max(0.51, info.length * 0.174),
       );
-  const shape = pair(samples, info.waist, info.width, kind === 'rear');
+  const shape = pair(
+    samples,
+    info.waist,
+    info.width,
+    kind === 'rear',
+    id === 'volv240classic' && kind === 'rear' && meshes.length === 3,
+  );
   if (entries.size >= 8) entries.clear();
   entries.set(tag, shape ?? null);
   results.set(key, entries);

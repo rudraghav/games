@@ -74,6 +74,9 @@ import { dressNeonLights } from './NeonLights';
 import { dressLfaBody } from './LfaBody';
 import { bindR32Windows, dressR32Body } from './R32Body';
 import { bindRecoveredGlass } from './RecoveredGlass';
+import { bindRecoveredLamps } from './RecoveredLamps';
+import { applyPhotoFit, type PhotoFit } from './PhotoFit';
+declare const __BAY06_PHOTO_FITS__: Record<string, PhotoFit> | undefined;
 import { freeLadaHubs } from './SportCast';
 import { dressCamryLights } from './CamryLights';
 import { dressM6 } from './M6Cabin';
@@ -121,6 +124,10 @@ export function bindRig(scene: T.Group, id: string) {
   bindPlateRoles(scene, id);
   bindR32Windows(scene, id);
   bindRecoveredGlass(scene, id);
+  // Only the isolated offline review build supplies this constant.
+  if (typeof __BAY06_PHOTO_FITS__ !== 'undefined' && __BAY06_PHOTO_FITS__?.[id])
+    applyPhotoFit(scene, __BAY06_PHOTO_FITS__[id]);
+  bindRecoveredLamps(scene, id);
   scene.updateMatrixWorld(true);
   scene.traverse((obj) => {
     if (!(obj instanceof T.Mesh)) return;
@@ -586,7 +593,14 @@ export function prepare(source: T.Group, c: Car) {
           ? o.material.map
           : undefined;
       o.material = unique('paint' + panel + (art?.uuid ?? ''), () =>
-        paintMat(c, color, panel, vinyl, art),
+        paintMat(
+          c,
+          color,
+          panel,
+          vinyl,
+          art,
+          panel === 'Body' ? fitWindows(source, info).rails : undefined,
+        ),
       );
       mark('Paint', panel);
     } else if (glazed(key)) {

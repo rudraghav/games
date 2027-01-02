@@ -9,6 +9,7 @@ import { formulaTail, tailSeats } from './FormulaTail';
 import { formulaSeats } from './FormulaSeats';
 import {
   shoulder,
+  backedReturn,
   flangeCurve,
   lampClearance,
   lampLimit,
@@ -29,7 +30,7 @@ import { diabloRear } from './DiabloBumper';
 import { r34Bumper } from './R34Fit';
 import { gtoValance, gtoGrille } from './GtoValance';
 import { paintMat } from './Finish';
-import { sillSheets, sillLift, sillSection, sillSpan, sillRim } from './SillFit';
+import { sillSheets, sillLift, sillSection, sillSpan, sillRim, sillSeats } from './SillFit';
 import { intakeSeat, panelMap, bondedRoof, type Skin } from './IntakeFit';
 import { flareSeat } from './ArchLiner';
 import { archProbe, archSeat, archSeam } from './ArchFit';
@@ -1323,6 +1324,23 @@ function fascia(
             : landing === undefined && !e36
               ? 0.048
               : 0.012;
+    const top = (u: number) => face(u, 1, 0);
+    const useSupport = !!(
+      e36 ||
+      sculptedNose ||
+      (!front && info.id === 'bmwm6e63') ||
+      (utility && !utility.brace)
+    );
+    const support = useSupport
+      ? (joint ??
+        shoulder(body, sign, y1, edge, inner, fit.half, roll, {
+          stop: inner,
+          width: (u) => top(u)[2],
+        }))
+      : undefined;
+    const fixed = support
+      ? backedReturn(top, support, inner, y1 - lap, utility || sculptedNose ? 0.024 : 0.008)
+      : undefined;
     if (sv) retireInserts(body, ['body_bumper_rear', 'trim_sv_backs', 'trim_sv_fogs']);
     else if (!gto && !sedan)
       p.replacement.cut(
@@ -1336,7 +1354,7 @@ function fascia(
           smart?.cut ?? skyline?.cut ?? (turboTail ? 0.479 : y1 - lap),
           edge * 1.045,
         ],
-        followRim && roll ? bumperRim((u) => face(u, 1, 0), lap, edge * 1.045) : undefined,
+        followRim && roll ? bumperRim(top, lap, edge * 1.045) : fixed?.rim,
       );
     // Sculpt the lower kick, shoulder and tucked-under lip as one shell.
     if (!ports) p.patch('bumper', gto?.sections ?? 80, 16, (u, v) => face(u * 2 - 1, v, 0));
@@ -1354,8 +1372,8 @@ function fascia(
         // The first inward ring meets the surviving stock panel at its
         // measured X, Y and Z. Keep the last two rings inside the body.
         // The previous return fell straight down past the 4 mm overlap.
-        if (edge && followRim && v === 1 / 3) {
-          const seat = joint.seat(u, x, z);
+        if (edge && v === 1 / 3) {
+          const seat = followRim ? joint.seat(u, x, z) : fixed?.seats[Math.round(u * 80)];
           if (seat !== undefined) return [seat, y, z];
         }
         return [
@@ -1813,6 +1831,37 @@ function fascia(
   const brace = utility?.brace;
   if (brace) {
     for (const side of sides) p.patch('trim', 6, 12, (u, v) => brace(side, u, v));
+    if (info.id === 'zil130') {
+      // A dropside has a lamp bar, not a low stock bumper. Clamp each
+      // tube with a pair of 5 mm cheeks. The top bites into the last
+      // crossmember (X 3015–3090, underside Y 761 mm). The bottom passes
+      // through the upper return. Keep the lamp carrier at X 3137 clear.
+      for (const side of sides)
+        for (const cheek of sides) {
+          const plate = (u: number, v: number, t: number): XYZ => [
+            3.046 + 0.04 * u + 0.091 * v,
+            0.772 - 0.12 * v,
+            side * 0.32 + cheek * (0.015 + 0.005 * t),
+          ];
+          for (const end of [0, 1]) {
+            p.patch('trim', 1, 1, (u, v) => plate(u, v, end));
+            p.patch('trim', 1, 1, (u, v) => plate(end, u, v));
+            p.patch('trim', 1, 1, (u, v) => plate(u, end, v));
+          }
+          for (const h of [0.26, 0.61])
+            p.ring(
+              'alloy',
+              'z',
+              plate(0.5, h, 1),
+              [
+                [-cheek * 0.002, 0.009],
+                [cheek * 0.005, 0.009],
+                [cheek * 0.005, 0],
+              ],
+              6,
+            );
+        }
+    }
     return 'frame braces';
   }
 }
@@ -1920,16 +1969,22 @@ function skirts(p: Panels, body: T.Group, c: Car, info: Vehicle, fit: Fit, axles
     // cut to the outer 110 mm of that pod and leave its floor intact.
     const width = board?.reach ?? rail(0.5, 0.5, 0).z;
     const inner = Math.min(fit.rockerWidth * 0.735, Math.max(0.19 * fit.width, width - 0.11));
+    let seats: ReturnType<typeof sillSeats> | undefined;
     // The stock tread projects 25 mm past the cab into the tank gap.
     if (utility) for (const cut of utility.cuts(side)) p.replacement.cut('skirtStyle', ...cut);
     else if (cab)
       p.replacement.cut('skirtStyle', [a, 0.46, side * 0.938], [0.076, 0.557, side * 1.257]);
     else if (!sill) {
       const threshold = y0 + (board ? board.height - 0.012 : vented ? 0.144 : 0.081);
-      const rim =
-        step || pod || info.type === 'Race' || b - a <= 0.034
-          ? undefined
-          : sillRim(face, sheets[side === 1 ? 1 : 0], threshold);
+      const sheet = sheets[side === 1 ? 1 : 0];
+      // Open chassis have an exposed floor or suspension where a road
+      // car has a rocker. Require an uninterrupted measured wall before
+      // extending the cut up to the replacement lip.
+      if (!step && !pod && b - a > 0.034)
+        seats = sillSeats(face, sheet.fixed, side, inner, fit.rockerWidth * 1.22, threshold);
+      const rim = seats
+        ? sillRim(face, sheet, threshold, info.type === 'Race' ? seats : undefined)
+        : undefined;
       p.replacement.cut(
         'skirtStyle',
         [a + 0.017, y0 + 0.011, side * inner],
@@ -1950,7 +2005,17 @@ function skirts(p: Panels, body: T.Group, c: Car, info: Vehicle, fit: Fit, axles
       for (const t of [0, 1]) p.patch('sill', 1, 8, (u, v) => underside(t, v, u));
     } else
       for (const t of [0, 1]) {
-        p.patch(step ? 'alloy' : 'sill', 44, 1, (u, v) => face(u, t, -v * 0.18));
+        if (t && seats?.some(Boolean)) {
+          // Seat the first fold on surviving sheet metal, then turn
+          // down inside the overlap instead of through the cockpit.
+          p.patch('sill', 44, 2, (u, v) => {
+            const inset = seats![Math.round(u * 44)];
+            if (!inset) return face(u, 1, -v * 0.18);
+            const point = face(u, 1, v === 0 ? 0 : v === 0.5 ? -inset : -inset - 0.012);
+            if (v === 1) point[1] -= 0.005;
+            return point;
+          });
+        } else p.patch(step ? 'alloy' : 'sill', 44, 1, (u, v) => face(u, t, -v * 0.18));
         p.patch('sill', 1, 8, (u, v) => face(t, v, -u * 0.18));
       }
     if (style === 'Gills') {

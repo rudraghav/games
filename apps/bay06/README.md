@@ -6,6 +6,8 @@ Open [the garage](https://games-seven-black.vercel.app/bay06) from **All** or **
 
 ## Body and part detail
 
+The [multi-angle study](../../docs/evidence/bay06-photos/README.md) records local lamp, door and part improvements, including measured source cuts and the eight outstanding wing mounts. The [photo workbench](../../scripts/bay06/photos/README.md) runs separately on CPU. Its preview build is private. Production builds exclude the fitted profiles and research photos.
+
 See [photo comparisons and the per-model fit report](../../docs/evidence/bay06-fit/README.md). The target is a browser garage where a new part follows the car's original seams and replaces the visible factory part. The editor uses Three.js and loads the selected models on demand. Attachment methods vary with the source.
 
 Try the LFA, R32 or GR Supra. Compare the standard lights with Matrix LED and check the rear with Edge line. With the R32, change the wing between Stock, Delete and GT. Refined wheels rebuild the rubber and castings on these three, the RWB 911, Ranger and Lada 2111. Original returns to the imported wheel geometry. A saved aftermarket wheel or lamp stays selected.

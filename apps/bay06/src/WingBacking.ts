@@ -20,7 +20,7 @@ type Fixture = {
   compact?: [min: number, max: number];
 } & (
   | { kind: 'cab' | 'flatbed'; maxFeet?: number }
-  | { kind: 'bank' | 'cowling' | 'gearbox'; halfSpacing: number; setback: number }
+  | { kind: 'bank' | 'cowling' | 'gearbox' | 'deck'; halfSpacing: number; setback: number }
 );
 const fixtures: Partial<Record<string, Fixture>> = {
   // The Silverado's height puts the usual truck threshold well
@@ -46,6 +46,53 @@ const fixtures: Partial<Record<string, Fixture>> = {
     setback: 0.19,
   },
   merw196: { panel: 'body_0', station: 1.72, kind: 'cowling', halfSpacing: 0.12, setback: 0.154 },
+  ferr512trstandard: {
+    panel: 'body_0',
+    kind: 'deck',
+    station: 1.964,
+    halfSpacing: 0.435,
+    setback: 0.07,
+    rise: 0.24,
+    compact: [0.799, 0.822],
+  },
+  // The 919 fin rises to 1.078 m. Clear it with a raised shelf aft
+  // of the stays. The GT-One's mounting surface slopes toward the tail.
+  p919: {
+    panel: 'body_12',
+    kind: 'deck',
+    station: 2.154,
+    halfSpacing: 0.31,
+    setback: 0.24,
+    rise: 0.77,
+    compact: [0.34, 0.4],
+  },
+  'toyogt-onets020': {
+    panel: 'body_0',
+    kind: 'deck',
+    station: 2.1,
+    halfSpacing: 0.2,
+    setback: 0.15,
+    rise: 0.48,
+    compact: [0.3, 0.53],
+  },
+  renar26f1: {
+    panel: 'body_0',
+    kind: 'gearbox',
+    station: 1.872,
+    halfSpacing: 0.12,
+    setback: 0.275,
+    rise: 0.26,
+    compact: [0.47, 0.53],
+  },
+  mclmp46f1: {
+    panel: 'body_0',
+    kind: 'gearbox',
+    station: 1.99,
+    halfSpacing: 0.16,
+    setback: 0.19,
+    rise: 0.22,
+    compact: [0.47, 0.53],
+  },
   rbrb19: {
     panel: 'body_2',
     station: 2.06,
@@ -209,10 +256,18 @@ export function shellParts(parent: T.Group, panel?: string) {
   return parts;
 }
 
+// Some steep hatchbacks and short tails have no horizontal plate-sized
+// deck. Allow the same rear-facing gussets used on trucks only on a
+// reviewed outer panel. Trim, glass and lamps still occlude the rays.
+const rearPanels: Partial<Record<string, string>> = {
+  bmw320igranturismo: 'body_0',
+  catsuper7: 'body_0',
+  tesmodelx: 'body_17',
+};
 function readShell(parent: T.Group, info: Info, fixture?: Fixture) {
   const parts = shellParts(parent, fixture?.panel);
   if (!parts.some((p) => p.backing)) return;
-  const size = [info.width, info.height, info.length, info.type, fixture?.panel].join('/');
+  const size = [info.id, info.width, info.height, info.length, info.type, fixture?.panel].join('/');
   const saved = cache.get(parent);
   if (
     saved?.size === size &&
@@ -229,11 +284,17 @@ function readShell(parent: T.Group, info: Info, fixture?: Fixture) {
     })
   )
     return saved;
+  const rearPanel = rearPanels[info.id ?? ''];
   const entry = {
     size,
     parts,
     deck: project(parts, info, false, fixture),
-    gate: !fixture && info.type === 'Truck' ? project(parts, info, true) : undefined,
+    gate:
+      !fixture && info.type === 'Truck'
+        ? project(parts, info, true)
+        : rearPanel
+          ? project(shellParts(parent, rearPanel), info, true)
+          : undefined,
   };
   cache.set(parent, entry);
   return entry;
@@ -248,7 +309,9 @@ function project(parts: Surface[], info: Info, rear: boolean, fixture?: Fixture)
   const origin = fixture
     ? fixture.station - nu * du
     : rear
-      ? info.height * 0.42
+      ? // Move the BMW grid 5 mm up to seat the 120 mm backplate
+        // between the trim and the lower edge of the hatch glass.
+        info.height * 0.42 + (info.id === 'bmw320igranturismo' ? 0.005 : 0)
       : info.length * 0.5 - Math.min(1.36, Math.max(0.98, 0.28 * info.length));
   const end = rear ? info.height * 0.87 : info.length * 0.5;
   const rows = fixture ? 2 * nu + 1 : Math.ceil((end - origin) / du);
@@ -482,7 +545,7 @@ function fixtureSeat(
     { dz } = grid;
   const bank = f.kind === 'bank';
   const cowling = f.kind === 'cowling';
-  const gearbox = f.kind === 'gearbox';
+  const gearbox = f.kind === 'gearbox' || f.kind === 'deck';
   const span = Math.round(
     ('halfSpacing' in f ? f.halfSpacing : Math.min(nominal, f.maxFeet ?? nominal)) / dz,
   );

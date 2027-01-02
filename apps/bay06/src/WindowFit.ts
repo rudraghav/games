@@ -90,8 +90,70 @@ function islands(mesh: T.Mesh<T.BufferGeometry>) {
 }
 
 type Placement = { piece: Piece; zone: number };
+// Only reviewed closed shells with three separate panes down each side.
+// Other three-pane vehicles include two-door coupes and sliding doors.
+function doorRails(parts: Placement[], info: Vehicle, source: T.Group) {
+  const pulls: Record<string, string> = {
+    lada2111standard: 'trim_6',
+    volv240classic: 'trim_0',
+    volkpassatb3: 'trim_9',
+  };
+  if (!Object.hasOwn(pulls, info.id)) return;
+  const handle = source.getObjectByName(pulls[info.id]),
+    axle = source.getObjectByName('wheel_rl');
+  if (!(handle instanceof T.Mesh) || !axle) return;
+  const rails = [2, 3].map((zone) =>
+    parts
+      .filter((p) => p.zone === zone && p.piece.mesh.name === 'glass_recovered')
+      .map(({ piece }) => piece.box)
+      .sort((a, b) => a.min.x - b.min.x),
+  );
+  const [visible, opposite] = rails;
+  if (visible.length !== 3 || opposite.length !== 3) return;
+  for (const [i, box] of visible.entries()) {
+    const other = opposite[i];
+    if (
+      box.max.x - box.min.x < 0.28 ||
+      box.max.y - box.min.y < 0.18 ||
+      Math.abs(box.min.x - other.min.x) > 0.035 ||
+      Math.abs(box.max.x - other.max.x) > 0.035 ||
+      Math.abs(box.min.y - other.min.y) > 0.025
+    )
+      return;
+  }
+  const [front, rear, quarter] = visible;
+  // Some handles project past the dividing pillar. Leave a return behind
+  // the actual pull and bend the lower rear edge around the wheel opening.
+  const pos = handle.geometry.attributes.position,
+    v = new T.Vector3();
+  const last = [-Infinity, -Infinity];
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(handle.matrixWorld);
+    if (Math.abs(v.z) < info.width * 0.407 || v.y < front.min.y - 0.21 || v.y > front.min.y - 0.035)
+      continue;
+    for (const [j, pane] of [front, rear].entries()) {
+      if (Math.abs(v.x - pane.max.x) < 0.29) last[j] = Math.max(last[j], v.x);
+    }
+  }
+  if (!last.every(Number.isFinite)) return;
+  const from = front.min.x - 0.058,
+    divider = Math.max(last[0] + 0.052, (front.max.x + rear.min.x) / 2);
+  const end = Math.max(last[1] + 0.064, (rear.max.x + quarter.min.x) / 2 + 0.07);
+  if (divider - from < 0.65 || end - divider < 0.65) return;
+  return {
+    doors: new T.Vector4(from, divider, end, info.arch + 0.047),
+    returnX: Math.min(end, axle.position.x - info.arch - 0.089),
+    belt: new T.Vector4(
+      front.min.y - 0.014,
+      quarter.min.y - 0.014,
+      quarter.max.x,
+      info.width * 0.348,
+    ),
+  };
+}
 export type WindowLayout = {
   id: string;
+  rails?: ReturnType<typeof doorRails>;
   areas: readonly Pane[];
   bounds: readonly T.Vector4[];
   meshes: T.Mesh<T.BufferGeometry>[];
@@ -234,6 +296,7 @@ export function fitWindows(source: T.Group, info: Vehicle): WindowLayout {
   }
   const layout = {
     id: info.id,
+    rails: doorRails(parts, info, source),
     inward,
     areas: panes.filter((_, i) => bounds[i].z > 0),
     bounds,

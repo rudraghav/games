@@ -103,6 +103,11 @@ function inspect(id: string) {
   const { spoilerFaces } = preparePanels(body, c);
   row.wingDelete = canDeleteWing(id);
   row.wingCut = spoilerFaces > 0;
+  // Match the renderer's visibility rule before searching for a deck.
+  // A hidden factory blade cannot support a replacement post.
+  body.traverse((node) => {
+    if (node instanceof T.Mesh && node.name.startsWith('spoiler')) node.visible = false;
+  });
   const originals = capture(body);
   const identified = { front: stockPair(body, id)?.lens, rear: rearPair(body, c)?.node };
   buildOptics(body, c);
@@ -165,7 +170,13 @@ it(
       expect(totals.frontBumperCut).toBe(rows.length);
       expect(totals.rearBumperCut).toBeGreaterThanOrEqual(548);
       expect(totals.skirtStyleCut).toBe(rows.length);
-      expect(totals.wingFootprint + totals.wingSpecial).toBeGreaterThanOrEqual(526);
+      expect(totals.frontBumperRim).toBeGreaterThanOrEqual(527);
+      expect(totals.rearBumperRim).toBeGreaterThanOrEqual(522);
+      expect(totals.skirtStyleRim).toBeGreaterThanOrEqual(536);
+      expect(totals.wingFootprint + totals.wingSpecial).toBeGreaterThanOrEqual(541);
+      expect(totals.wingCut).toBeGreaterThanOrEqual(65);
+      expect(totals.frontCut).toBeGreaterThanOrEqual(332);
+      expect(totals.rearCut).toBeGreaterThanOrEqual(280);
     }
     expect(results.forp69.wingCut).toBe(true);
     expect(results.lamdiablosv.wingCut).toBe(true);

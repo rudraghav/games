@@ -1,11 +1,13 @@
 import { expect, it } from 'vitest';
 import * as T from 'three';
-import { buildAero } from './Aero';
+import { aeroOptions, buildAero } from './Aero';
 import { factory } from './model';
-import { clip, isStockSurface } from './Replace';
+import { clip, isStockSurface, type Replacement } from './Replace';
 import { decodeRig } from './Rig.test-utils';
 import { sillRim } from './SillFit';
 import { shapeBody } from './Surface';
+import { bindRig, preparePanels } from './vehicle';
+import { utilityBumper } from './UtilitySeats';
 
 it('clips a long stock quad at the rising skirt edge and discards detached points', () => {
   const source = new T.PlaneGeometry(2, 1).translate(0, 0.5, 0.8);
@@ -57,6 +59,130 @@ it('does not extend a sill cut through an opening or on one isolated support', (
   expect(Math.max(...rim.map((p) => p.y))).toBeCloseTo(0.332);
 });
 
+// Probe the additional metal removed above the old rectangular cutoff.
+function checkStockCut(
+  cut: Replacement['cuts'][number],
+  donor: T.Group,
+  body: T.Group,
+  minimum = 0.001,
+) {
+  const side = cut.rimAxis === 0;
+  const axis = side ? 2 : 0;
+  const sign = Math.sign(cut.high[axis]);
+  const outer = sign > 0 ? cut.high[axis] : cut.low[axis];
+  const hit = (i: T.Intersection) => i.object.visible && isStockSurface(i.object.name);
+  const good = cut.rim!.some((p, i, arr) => {
+    if (!i) return false;
+    const along = (p.along + arr[i - 1].along) / 2,
+      top = (p.y + arr[i - 1].y) / 2;
+    if (top < cut.high[1] + minimum || along < cut.low[2 - axis] || along > cut.high[2 - axis])
+      return false;
+    const ray = new T.Raycaster(
+      new T.Vector3(side ? along : outer, (top + cut.high[1]) / 2, side ? outer : along),
+      new T.Vector3(side ? 0 : -sign, 0, side ? -sign : 0),
+      0,
+      cut.high[axis] - cut.low[axis] - 0.0002,
+    );
+    return ray.intersectObject(donor).some(hit) && !ray.intersectObject(body).some(hit);
+  });
+  expect(good).toBe(true);
+}
+
+it.each([
+  ['audr8lmsgt3', 'skirtStyle'],
+  ['rbrb19', 'skirtStyle'],
+  ['fordgt40mk2', 'skirtStyle'],
+  ['bmwm3e36', 'rearBumper'],
+  ['bmwm6e63', 'rearBumper'],
+  ['rangerxp', 'frontBumper'],
+  ['cheblazerk5', 'frontBumper'],
+] as const)('%s removes original metal above the former flat %s cut', (model, part) => {
+  const source = decodeRig(model);
+  bindRig(source, model);
+  const body = source.clone();
+  const c = {
+    ...factory(model),
+    [part]: part === 'skirtStyle' ? 'Vented' : part === 'rearBumper' ? 'GT' : 'Circuit',
+  };
+  preparePanels(body, c);
+  const axles = ['wheel_fl', 'wheel_rl'].map((n) => body.getObjectByName(n)!.position.x);
+  const donor = body.clone();
+  donor.updateMatrixWorld(true);
+  const fit = buildAero(body, c, axles);
+  body.updateMatrixWorld(true);
+  const cuts = fit!.cuts!.filter((x) => x.part === part);
+  expect(cuts.length).toBe(part === 'skirtStyle' ? 2 : 1);
+  for (const cut of cuts) checkStockCut(cut, donor, body);
+  body.traverse((o) => {
+    if (o instanceof T.Mesh) o.geometry.dispose();
+  });
+  source.traverse((o) => {
+    if (o instanceof T.Mesh) o.geometry.dispose();
+  });
+});
+
+it('anchors every ZIL rear guard to the crossmember without touching the lamp carrier', () => {
+  const id = 'zil130';
+  const source = decodeRig(id);
+  bindRig(source, id);
+  const brace = utilityBumper(id, false)!.brace!;
+  for (const style of aeroOptions.rearBumper) {
+    if (style === 'Stock') continue;
+    const c = { ...factory(id), rearBumper: style };
+    const body = source.clone();
+    preparePanels(body, c);
+    const axles = ['wheel_fl', 'wheel_rl'].map((n) => body.getObjectByName(n)!.position.x);
+    const bar = body.getObjectByName('trim_rear') as T.Mesh;
+    const before = bar.geometry;
+    buildAero(body, c, axles);
+    body.updateMatrixWorld(true);
+    expect(bar.geometry).toBe(before);
+    expect(bar.visible).toBe(true);
+    const frame = body.getObjectByName('trim_chassis')!;
+    const guard = body.getObjectByName('aero_bumper')!;
+    const trim = body.getObjectByName('aero_trim') as T.Mesh;
+    const p = trim.geometry.attributes.position;
+    const points = Array.from({ length: p.count }, (_, j) =>
+      new T.Vector3().fromBufferAttribute(p, j),
+    );
+    const attached = (a: T.Vector3, b: T.Vector3) => {
+      const ray = new T.Raycaster(a, b.clone().sub(a).normalize(), 0, a.distanceTo(b));
+      expect(ray.intersectObject(frame).length).toBeGreaterThan(0);
+      expect(ray.intersectObject(guard).length).toBeGreaterThan(0);
+      expect(ray.intersectObject(bar)).toHaveLength(0);
+    };
+    for (const side of [1, -1]) {
+      for (let i = 0; i < 12; i++) {
+        const a = new T.Vector3(...brace(side, 0, i / 12)),
+          b = new T.Vector3(...brace(side, 1, i / 12));
+        expect([a, b].every((p) => points.some((q) => q.distanceTo(p) < 1e-6))).toBe(true);
+        attached(a, b);
+      }
+      // Check each new clamp plate independently of the central tube.
+      for (const cheek of [-1, 1]) {
+        const z = side * 0.32 + cheek * 0.02;
+        const a = new T.Vector3(3.066, 0.772, z),
+          b = new T.Vector3(3.157, 0.652, z);
+        const midpoint = a.clone().lerp(b, 0.5);
+        const probe = new T.Raycaster(
+          midpoint.clone().add(new T.Vector3(0, 0, cheek * 0.03)),
+          new T.Vector3(0, 0, -cheek),
+          0,
+          0.031,
+        );
+        expect(probe.intersectObject(trim)[0]?.point.distanceTo(midpoint)).toBeLessThan(0.0001);
+        attached(a, b);
+      }
+    }
+    body.traverse((o) => {
+      if (o instanceof T.Mesh && o.name.startsWith('aero_')) o.geometry.dispose();
+    });
+  }
+  source.traverse((o) => {
+    if (o instanceof T.Mesh) o.geometry.dispose();
+  });
+});
+
 it.each(['lexulfastandard', 'pors911rwb', 'nissskyliner32gt-r', 'toycorollae90'])(
   '%s seats both bumper returns on retained metal and cuts both skirt contours',
   (model) => {
@@ -76,28 +202,7 @@ it.each(['lexulfastandard', 'pors911rwb', 'nissskyliner32gt-r', 'toycorollae90']
     expect(sills).toHaveLength(2);
     for (const cut of sills) {
       expect(cut.rimAxis).toBe(0);
-      // Between the old rectangular cutoff and the new seam there must
-      // be a real hit on the donor that disappears on the fitted shell.
-      const side = Math.sign(cut.low[2]);
-      const outer = side > 0 ? cut.high[2] : cut.low[2];
-      const stockHit = (hit: T.Intersection) =>
-        hit.object.visible && isStockSurface(hit.object.name);
-      const cleared = cut.rim!.some((p, i, rim) => {
-        if (!i) return false;
-        const x = (p.along + rim[i - 1].along) / 2;
-        const top = (p.y + rim[i - 1].y) / 2;
-        if (top <= cut.high[1] + 0.003 || x <= cut.low[0] || x >= cut.high[0]) return false;
-        const probe = new T.Raycaster(
-          new T.Vector3(x, (top + cut.high[1]) / 2, outer),
-          new T.Vector3(0, 0, -side),
-          0,
-          cut.high[2] - cut.low[2] - 0.0003,
-        );
-        return (
-          probe.intersectObject(uncut).some(stockHit) && !probe.intersectObject(body).some(stockHit)
-        );
-      });
-      expect(cleared).toBe(true);
+      checkStockCut(cut, uncut, body, 0.003);
     }
     const panel = body.getObjectByName('aero_bumper') as T.Mesh;
     const p = panel.geometry.attributes.position;

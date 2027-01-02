@@ -1,4 +1,5 @@
 import * as T from 'three';
+import type { WindowLayout } from './WindowFit';
 import { formulaSeats } from './FormulaSeats';
 import { pickup } from './TruckSpecs';
 import {
@@ -16,6 +17,7 @@ export function paintMat(
   panel: Panel | 'Sills',
   map?: T.CanvasTexture,
   art?: T.Texture,
+  rails?: WindowLayout['rails'],
 ) {
   const [metalness, roughness, coat] = {
     Gloss: [0.21, 0.24, 1],
@@ -49,7 +51,7 @@ export function paintMat(
     m.map = art;
     m.color.set('#ffffff');
   }
-  applyFinish(m, c, panel, map);
+  applyFinish(m, c, panel, map, rails);
   return m;
 }
 
@@ -60,6 +62,7 @@ export function applyFinish(
   c: Car,
   panel: Panel | 'Sills',
   vinyl?: T.CanvasTexture,
+  rails?: WindowLayout['rails'],
 ) {
   const v = carById(c.model);
   m.userData.bayPaint = true;
@@ -81,6 +84,11 @@ export function applyFinish(
     return { value: new T.Vector4(tint.r, tint.g, tint.b, Number(selected(p))) };
   };
   m.onBeforeCompile = (shader) => {
+    if (rails) {
+      shader.uniforms.doorCuts = { value: rails.doors };
+      shader.uniforms.beltLine = { value: rails.belt };
+      shader.uniforms.returnX = { value: rails.returnX };
+    }
     Object.assign(shader.uniforms, {
       flake: { value: c.finish === 'Flake' ? 1 : c.finish === 'Metallic' ? 0.14 : 0 },
       candy: { value: c.finish === 'Candy' },
@@ -139,6 +147,7 @@ export function applyFinish(
         '#include <begin_vertex>\nposCar=localCar; cavity=bayShade;',
       );
     shader.fragmentShader =
+      (rails ? 'uniform vec4 doorCuts, beltLine; uniform float returnX;\n' : '') +
       `
       varying vec3 posCar;
       varying float cavity;
@@ -336,8 +345,35 @@ export function applyFinish(
       }
     `,
         );
+    if (rails)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+      // Measure shut lines in metres after the wrap and reflection passes.
+      // The rear return curves in ahead of the tyre as it meets the sill.
+      float pxDoor=clamp(length(fwidth(posCar.xy)),.0008,.024);
+      float uDoor=clamp((posCar.x-doorCuts.x)/(beltLine.z-doorCuts.x),0.,1.);
+      float rail=mix(beltLine.x,beltLine.y,uDoor);
+      float hDoor=clamp((posCar.y-doorCuts.w)/(rail-doorCuts.w),0.,1.);
+      float lead=doorCuts.x-.022*sin(hDoor*3.14159)+.046*pow(1.-hDoor,6.);
+      float tail=mix(returnX,doorCuts.z,smoothstep(.01,.66,hDoor));
+      float center=doorCuts.y+.016*(1.-hDoor);
+      float base=posCar.y-doorCuts.w;
+      float line=10.;
+      if(abs(posCar.z)>beltLine.w && posCar.x>lead-.012 && posCar.x<beltLine.z+.028){
+        line=max(abs(posCar.y-rail)-.006,.0);
+        if(posCar.x<tail+.012 && base>-.004 && posCar.y<rail)
+          line=min(line,min(abs(base),min(abs(posCar.x-center),min(abs(posCar.x-lead),abs(posCar.x-tail)))));
+      }
+      float shade=1.-smoothstep(.0009,.003+pxDoor*.52,line);
+      float bevel=1.-smoothstep(.0005,.002+pxDoor*.3,abs(line-.005));
+      outgoingLight=outgoingLight*(1.-.85*shade)+.028*bevel*(1.-shade);
+      #include <opaque_fragment>
+    `,
+      );
   };
   m.customProgramCacheKey = () =>
     (vinyl ? 'wrap-v7' : 'paint-v6') +
+    (rails ? '-doors' : '') +
     (panel === 'Body' && ['checamarozl1', 'niss240sxclassic'].includes(v.id) ? '-' + v.id : '');
 }

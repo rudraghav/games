@@ -1,3 +1,4 @@
+import { dressRecovered, recoveredSurface, retireRecovered } from './RecoveredLamps';
 import { rearCastings, r32Banks } from './StockRear';
 import { stockCorner, stockPair } from './StockLights';
 import { headlampTint } from './LampTint';
@@ -668,6 +669,7 @@ export function buildOptics(body: T.Group, c: Car): LampMotion | undefined {
     tail = c.tailStyle !== 'Stock',
     fog = c.fogStyle !== 'Off',
     mirror = c.mirrorStyle !== 'Stock';
+  dressRecovered(body, c);
   if (!head) stockCorner(body, c);
   const rearCast = rearCastings(body, c);
   if (c.model === 'km420') {
@@ -751,6 +753,10 @@ export function buildOptics(body: T.Group, c: Car): LampMotion | undefined {
   });
   const measured = (kind: 'front' | 'rear') => {
     const style = kind === 'front' ? c.headlightStyle : c.tailStyle;
+    if (style !== 'Stock') {
+      const recovered = recoveredSurface(body, kind);
+      if (recovered) return recovered;
+    }
     if (
       (kind === 'front' ? frontMount : rearMount) &&
       !['hyuix35', 'cmu000207', 'cmu000492', 'cmu000780', 'cmu000580'].includes(c.model)
@@ -899,6 +905,13 @@ export function buildOptics(body: T.Group, c: Car): LampMotion | undefined {
     roundRear || (tail && c.model === 'r34' && !!openings.rear && replaceSkylineTail(body, c));
   const retired = c.model === 'r34' ? skylineLights(body, c) : undefined;
   for (const { node, kind } of originals) {
+    if (
+      (node.name === 'headlight_recovered' && nose) ||
+      (node.name === 'taillight_recovered' && deck)
+    ) {
+      retireRecovered(body, c.model, node);
+      continue;
+    }
     if ((node === clearLens && nose) || (node === rearCast && deck)) {
       node.visible = false;
       continue;

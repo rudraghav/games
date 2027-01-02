@@ -6,6 +6,8 @@
 
 The garage benchmark is recognisable factory detail and reversible customisation at close range. Compare real-car photographs with a matched view in the garage. Check the stock part, the fitted replacement and restoration independently. Track partial cuts, estimated placements and shared-body trims separately in the [fit report](evidence/bay06-fit/README.md).
 
+The [multi-angle reconstruction study](evidence/bay06-photos/README.md) tracks source matches, physical cuts and independent photo comparisons separately. A family match or an improved silhouette alone does not qualify a new public model.
+
 See [product journeys and the 39-entry inventory](handoff/PRODUCT.md) for the V29.1 baseline.
 
 Choose a game before choosing how to play. Tarot opens directly into a private

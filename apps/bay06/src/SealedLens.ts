@@ -411,6 +411,10 @@ export function reflectorGlass(c: Car, lenses: Lens[], localRectangle = false) {
       value:
         localRectangle ||
         [
+          'volv240classic',
+          'vol740',
+          'volkpassatb3',
+          'mer300cec124',
           'wrangleryj',
           'cmu000223',
           'bulldog80',

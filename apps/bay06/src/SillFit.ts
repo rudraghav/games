@@ -6,15 +6,100 @@ import type { Vehicle } from './model';
 const { lerp, clamp } = MathUtils;
 
 type Sheet = (x: number, y: number) => number;
+type Face = (u: number, v: number, d: number) => [number, number, number];
+
+// Probe the actual side wall, not the smoothed map used for styling. Test
+// halfway between stations as well, so one pair of ribs with empty space
+// between them cannot be mistaken for a continuous racing sidepod.
+export function sillSeats(
+  face: Face,
+  parts: Skin[],
+  side: number,
+  inner: number,
+  outer: number,
+  nominal: number,
+) {
+  const n = 88;
+  const row = Array.from({ length: n + 1 }, (_, i) => {
+    const [x, y, z] = face(i / n, 1, 0);
+    return {
+      x,
+      top: y,
+      edge: side * z,
+      heights: [y, y + 0.012, y - 0.012, nominal + 0.002],
+      depths: [0, 0, 0, 0],
+    };
+  });
+  const start = row[0].x,
+    scale = n / (row[n].x - start);
+  const ymax = Math.max(...row.map((s) => s.top)) + 0.012;
+  const ymin = Math.min(nominal, ...row.map((s) => s.top)) - 0.012;
+  for (const { position: p, index } of parts) {
+    const ix = index?.array;
+    for (let i = 0; i + 2 < (ix?.length ?? p.count); i += 3) {
+      const a = ix?.[i] ?? i,
+        b = ix?.[i + 1] ?? i + 1,
+        c = ix?.[i + 2] ?? i + 2;
+      const ay = p.getY(a),
+        by = p.getY(b),
+        cy = p.getY(c);
+      if (Math.max(ay, by, cy) < ymin || Math.min(ay, by, cy) > ymax) continue;
+      const az = side * p.getZ(a),
+        bz = side * p.getZ(b),
+        cz = side * p.getZ(c);
+      if (Math.max(az, bz, cz) < inner) continue;
+      const ax = p.getX(a),
+        bx = p.getX(b),
+        cx = p.getX(c);
+      const lo = Math.max(0, Math.ceil((Math.min(ax, bx, cx) - start) * scale));
+      const hi = Math.min(n, Math.floor((Math.max(ax, bx, cx) - start) * scale));
+      const det = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+      if (Math.abs(det) < 1e-10) continue;
+      for (let k = lo; k <= hi; k++) {
+        const { x, heights, depths } = row[k];
+        for (let j = 0; j < heights.length; j++) {
+          const y = heights[j];
+          const u = ((x - ax) * (cy - ay) - (y - ay) * (cx - ax)) / det;
+          const v = ((y - ay) * (bx - ax) - (x - ax) * (by - ay)) / det;
+          if (u < 0 || v < 0 || u + v > 1) continue;
+          depths[j] = Math.max(depths[j], az + (bz - az) * u + (cz - az) * v);
+        }
+      }
+    }
+  }
+  const widths = row.map(({ edge, depths }) => {
+    const [seat, above, below, foot] = depths;
+    if (Math.min(...depths) <= inner || Math.max(...depths) >= outer) return;
+    if (
+      edge - seat < 0.001 ||
+      edge - seat > 0.056 ||
+      Math.abs(above - seat) > 0.018 ||
+      Math.abs(below - seat) > 0.018 ||
+      Math.abs(foot - seat) > 0.048
+    )
+      return;
+    return edge - seat;
+  });
+  // Three contiguous stations must agree before changing a return.
+  return widths
+    .filter((_, i) => !(i % 2))
+    .map((inset, i) => {
+      if (!inset || i === 0 || i === 44) return;
+      for (let k = i * 2 - 2; k <= i * 2 + 2; k++)
+        if (!widths[k] || Math.abs(row[k].depths[0] - row[2 * i].depths[0]) > 0.04) return;
+      return inset;
+    });
+}
 
 // Use the same 44 bays as the skirt surface. The old rectangular cut misses
 // the high portions of tapered or vented skirts. Enlarge it only where
 // continuous metal sits behind the new flange. A narrow bracket, missing
 // sheet or deep opening must not authorize a higher cut.
 export function sillRim(
-  face: (u: number, v: number, d: number) => [number, number, number],
+  face: Face,
   sheet: Sheet,
   nominal: number,
+  seats?: ReturnType<typeof sillSeats>,
 ) {
   const stations = Array.from({ length: 45 }, (_, i) => {
     const [along, top, lateral] = face(i / 44, 1, 0);
@@ -23,6 +108,7 @@ export function sillRim(
     const under = sheet(along, top - 0.012);
     const over = sheet(along, top + 0.012);
     const supported =
+      (!seats || !!seats[i]) &&
       seat > 0 &&
       outside - seat >= 0.001 &&
       outside - seat < 0.056 &&
@@ -105,7 +191,11 @@ export function sillSpan(
   return [lerp(start, end, a / n), lerp(start, end, b / n)];
 }
 
-const cached = new WeakMap<Skin['position'], { parts: Skin[]; info: Vehicle; sheets: Sheet[] }>();
+type SillSheet = Sheet & { fixed: Skin[] };
+const cached = new WeakMap<
+  Skin['position'],
+  { parts: Skin[]; info: Vehicle; sheets: SillSheet[] }
+>();
 export function sillSheets(body: Group, info: Vehicle) {
   // The side map for wheel arches stops at the outer quarter panel.
   // Here the chassis of a buggy or open-wheeler can be far inboard.
@@ -113,13 +203,20 @@ export function sillSheets(body: Group, info: Vehicle) {
   body.updateWorldMatrix(true, true);
   const inverse = body.matrixWorld.clone().invert();
   const parts: Skin[] = [];
+  const fixed: Skin[] = [];
   body.traverseVisible((o) => {
     if (!(o instanceof Mesh) || !isStockSurface(o.name)) return;
     // Measure closed doors too. Their skin can overlap a high vent on
     // the 458. Replacement cuts still exclude the moving assembly.
-    for (let n = o.parent; n && n !== body; n = n.parent) if (/^wheel_/.test(n.name)) return;
+    let movable = false;
+    for (let n = o.parent; n && n !== body; n = n.parent) {
+      if (/^wheel_/.test(n.name)) return;
+      if (/^door_/.test(n.name)) movable = true;
+    }
     const position = stockCoordinates(o, inverse);
-    parts.push({ position, index: o.geometry.index });
+    const panel = { position, index: o.geometry.index };
+    parts.push(panel);
+    if (!movable) fixed.push(panel);
   });
   const key = parts[0]?.position;
   const prior = key && cached.get(key);
@@ -134,7 +231,7 @@ export function sillSheets(body: Group, info: Vehicle) {
   )
     return prior.sheets;
   const sheets = [-1, 1].map((sign) =>
-    panelMap(parts, info.length, info.width / 2, info.height, sign, 0.18),
+    Object.assign(panelMap(parts, info.length, info.width / 2, info.height, sign, 0.18), { fixed }),
   );
   if (key) cached.set(key, { info, parts, sheets });
   return sheets;

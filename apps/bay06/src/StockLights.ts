@@ -195,6 +195,14 @@ export function reflectorFinish(id: string, spec: ProjectorProfile) {
    diffuseColor.rgb+=vec3(.68,.78,.89)*guide;
  `
     );
+  if (spec.lens === 'headlight_recovered')
+    return (
+      common +
+      `
+   diffuseColor.rgb+=shadow*border*vec3(.1,.13,.16)*(.12+.5*flute+.33*grid);
+   guide*=.3;
+  `
+    );
   return (
     common +
     `

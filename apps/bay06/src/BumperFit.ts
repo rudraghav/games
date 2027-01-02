@@ -242,7 +242,7 @@ export function shoulder(
     );
     return T.MathUtils.lerp(corners[a] || nominal, corners[b] || nominal, w);
   };
-  function seat(u: number, x: number, z: number) {
+  function seat(u: number, x: number, z: number, reach = 0.04) {
     const i = Math.round(u * last);
     if (i < 2 || i > last - 2 || Math.abs(z - stations[i]) > 1e-6) return;
     const distance = sign * x - skin[i];
@@ -252,7 +252,7 @@ export function shoulder(
     if (
       !skin[i] ||
       distance < 0.00015 ||
-      distance > 0.04 ||
+      distance > reach ||
       Math.abs(skin[i] - skin[i - 1]) > 0.046 ||
       Math.abs(skin[i] - skin[i + 1]) > 0.046
     )
@@ -260,6 +260,43 @@ export function shoulder(
     return sign * skin[i];
   }
   return Object.assign(profile, { seat });
+}
+
+// Some hand-fitted caps use a known top profile but a flat stock cut.
+// Follow only supported portions of this profile. Keep the original lap
+// over ducts, the end caps and isolated posts. The first return must
+// land before the second ring turns down inside the car.
+export function backedReturn(
+  point: (u: number) => [number, number, number],
+  sample: NonNullable<ReturnType<typeof shoulder>>,
+  inner: number,
+  base: number,
+  overlap: number,
+) {
+  const row = Array.from({ length: 81 }, (_, i) => {
+    const [x, y, z] = point(i / 40 - 1);
+    const reach = Math.min(0.112, (Math.abs(x) - inner) * 0.58);
+    const seat = sample.seat(i / 80, x, z, reach);
+    return { along: z, top: y, seat };
+  });
+  const rim = row.map(({ along, top, seat }, i) => {
+    const wall =
+      seat !== undefined && row[i - 1]?.seat !== undefined && row[i + 1]?.seat !== undefined;
+    return { along, y: wall ? T.MathUtils.clamp(top - overlap, base, base + 0.032) : base };
+  });
+  for (const step of [1, -1]) {
+    for (let i = step > 0 ? 1 : 79; i >= 0 && i <= 80; i += step) {
+      const near = rim[i - step];
+      const span = Math.abs(rim[i].along - near.along);
+      rim[i].y = Math.min(rim[i].y, near.y + 0.5 * span);
+    }
+  }
+  return {
+    seats: row.map((s) => s.seat),
+    rim: rim.some((r) => r.y > base + 0.002)
+      ? rim.filter((r, i) => !i || i === 80 || r.y !== rim[i - 1].y || r.y !== rim[i + 1].y)
+      : undefined,
+  };
 }
 
 // Follow gradual changes across the measured panel without drawing every

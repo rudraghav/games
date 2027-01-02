@@ -113,6 +113,14 @@ export function mapWeave(geometry: T.BufferGeometry) {
   }
 }
 
+const originalSpacing: Partial<Record<string, number>> = {
+  alpia110classic: 0.29,
+  bmw320igranturismo: 0.38,
+  fia126p: 0.21,
+  'mazrx-7imsagto': 0.33,
+  ulster31: 0.12,
+};
+
 export function wingFoot(c: Car, width: number, span: number) {
   const mount = hasUprights(c.wing) ? c.wingOptions.mount : 'Original';
   const ratio = { Original: 0.28, Fork: 0.235, Pedestal: 0.34, 'Centre pair': 0.098 }[mount];
@@ -120,6 +128,12 @@ export function wingFoot(c: Car, width: number, span: number) {
   if (fixed !== undefined && hasUprights(c.wing)) return fixed;
   if (hasRaceMast(c.model) && hasUprights(c.wing)) {
     return { Original: 0.14, Fork: 0.115, Pedestal: 0.17, 'Centre pair': 0.078 }[mount];
+  }
+  // Original uprights on narrow engine covers, a short roof or a rear
+  // mounting panel. Keep the span independent of the two shoe centres.
+  if (mount === 'Original' && hasUprights(c.wing)) {
+    const max = originalSpacing[c.model];
+    if (max !== undefined) return Math.min(span * ratio, max);
   }
   // The Ulster narrows to a central tail between the separate mudguards.
   // The Auburn's rear deck ends in a point between the mudguards.

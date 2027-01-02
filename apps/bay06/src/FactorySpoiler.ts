@@ -13,6 +13,48 @@ export type Cut = [
   sideLoops?: number[][],
 ];
 const cuts: Record<string, Cut[]> = {
+  // The RX-7's side fasteners and the GT-One's inside endplate faces
+  // share material with the rest of the car. Retain the window and tub.
+  'mazrx-7imsagto': [
+    ['body_26', 15359, 20100, 2386225881, [2677, 3892, 20092, 20093]],
+    [
+      'glass_11',
+      18547,
+      18689,
+      3882109491,
+      [3425, 3607, 3871, 4205, 4480, 4700, 18647, 18651, 18656, 18660],
+    ],
+  ],
+  'toyogt-onets020': [
+    ['body_0', 3856, 3322, 273034502, [294, 350]],
+    // Aligned mesh after the stationary arch inserts have been separated.
+    ['interior_1', 864, 570, 3225608359, [170, 221, 565, 566]],
+  ],
+  p919: [['trim_16', 366, 448, 3796897610, [0, 448]]],
+  // The Veneno's vertical central stop lamp and its lens live inside
+  // the wing spine. Leave both tail clusters on the retained rear fascia.
+  lamveneno: [
+    ['spoiler_25', 2336, 4312, 3472950929, [0, 4312]],
+    ['spoiler_26', 1087, 1594, 1336748923, [0, 1594]],
+    ['spoiler_27', 2334, 3887, 2481764135, [0, 3887]],
+    ['taillight_69', 330, 608, 2942482235, [0, 608]],
+    ['glass_70', 810, 1568, 3240160215, [0, 1568]],
+    ['trim_71', 9600, 4800, 3526853941, [0, 4800]],
+  ],
+  bmw320igranturismo: [
+    ['spoiler_4', 273, 480, 1163123854, [0, 480]],
+    ['spoiler_47', 1162, 2304, 3375582632, [0, 2304]],
+  ],
+  // Both race cars combine a painted pylon assembly with a second
+  // material for the wing surfaces or thin upper edges of the endplates.
+  mclmp46f1: [
+    ['body_2', 6212, 5745, 2626442190, [1496, 1747, 5732, 5737]],
+    ['glass_22', 360, 328, 3596731214, [0, 328]],
+  ],
+  renar26f1: [
+    ['body_0', 613, 341, 3542669891, [60, 87, 317, 341]],
+    ['trim_20', 2141, 2826, 2481170565, [24, 40]],
+  ],
   // Retained deck or hatch glazing below the removed parts, verified
   // on the full assemblies, including the Gallardo's inset hardware.
   fiatpuntomkii: [['spoiler_22', 89, 98, 4117607091, [0, 98]]],

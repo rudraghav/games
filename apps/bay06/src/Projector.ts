@@ -1,3 +1,4 @@
+import { recoveredProjectors, removeInnerBowls } from './RecoveredLamps';
 import * as T from 'three';
 import { stockCover, stockPair, reflectorFinish } from './StockLights';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -124,7 +125,7 @@ export function fitProjectors(body: T.Group, c: Car) {
   if (c.headlightStyle !== 'Stock') return;
   const original = !style || style === 'Original' || !projectorLimit(c.model);
   const profile = original ? stockPair(body, c.model) : undefined;
-  const spec = original ? profile?.spec : seats[c.model];
+  const spec = original ? (profile?.spec ?? recoveredProjectors(body, c.model)) : seats[c.model];
   if (!spec) return;
   const skyline = original && c.model === 'nissskyliner32gt-r';
   const supra = original && c.model === 'toyogrsupraa90';
@@ -168,7 +169,7 @@ export function fitProjectors(body: T.Group, c: Car) {
   });
   const batches = new Map<T.Material, number[]>();
   function lathe({ centre, side, rings, aim, r }: ProjectorSeat, index: number) {
-    const reflector = original && !supra && index === 0;
+    const reflector = original && !supra && count > 1 && index === 0;
     const stretch = skyline && reflector ? 1.32 : 1;
     const matrix = style === 'Matrix' || reflector || supra;
     const point = (k: number, f: number, mm: number) => {
@@ -265,6 +266,7 @@ export function fitProjectors(body: T.Group, c: Car) {
   lens.material = backing.shell;
   lens.geometry = original ? stockCover(group, backing.skin, spec, c) : backing.skin;
   if (original) {
+    removeInnerBowls(body, c.model);
     group.userData.count = count;
     for (const seat of fitted.slice(-2)) {
       const source = new T.Object3D();

@@ -217,7 +217,7 @@ export const crossbar = {
   height: 0.038,
   footLength: 0.108,
 } as const;
-type Bed = { length: number; height: number; width: number; type: string };
+type Bed = { length: number; height: number; width: number; type: string; id?: string };
 type RailPair = {
   x: number;
   y: number;
@@ -264,7 +264,7 @@ export function railContact(parent: T.Group, info: Bed, feet: number, flatbed = 
   if (!parts.length) return;
   // The span slider changes foot spacing but not the bed. Discard cached
   // samples when a stock buffer, trim pose, or visible panel changes.
-  const size = [info.length, info.width, info.height, flatbed].join('/');
+  const size = [info.id, info.length, info.width, info.height, flatbed].join('/');
   let cache = bedCache.get(parent);
   if (
     !cache ||
@@ -366,11 +366,13 @@ function bedRails(parts: Surface[], info: Bed, flatbed: boolean) {
       }
     return { y, dx, dz };
   }
+  // The Model B's steps and fenders extend beyond the narrow box sides.
+  const minRadius = info.id === 'fordmodelbpickup' ? 0.62 : 0.68;
   const choices: (RailPair & { cost: number })[] = [];
   for (let i = 5; i < rows - 5; i++) {
     const row = i * cols + mid,
       x = origin + i * sx;
-    for (let j = Math.ceil(mid * 0.68); j <= mid - 2; j++) {
+    for (let j = Math.ceil(mid * minRadius); j <= mid - 2; j++) {
       for (const edge of [2, 1]) {
         const left = pad(row - j, edge);
         if (!left) continue;
@@ -582,11 +584,7 @@ function lolaBridge(parent: T.Group, feet: number) {
 
 // One decision path for the garage, the span picker and the fleet audit.
 // Preserve the original mount or measured bed bridge wherever possible.
-export function uprightSupport(
-  parent: T.Group,
-  info: Bed & { deck: number; id?: string },
-  feet: number,
-) {
+export function uprightSupport(parent: T.Group, info: Bed & { deck: number }, feet: number) {
   if (hasRaceMast(info.id)) {
     const mast = mastContact(parent, info.id, feet);
     if (mast) return { seat: mast, direct: mast, mast };
@@ -606,7 +604,7 @@ export function uprightSupport(
   }
   // The thin top of a closed, hinged gate can pass the deck test. Never
   // attach a fixed wing there. Both shoes must land on the bed sides.
-  if (info.id && pickup(info.id)) {
+  if ((info.id && pickup(info.id)) || info.id === 'c10step66' || info.id === 'fordmodelbpickup') {
     const rail = railContact(parent, info, feet) ?? railContact(parent, info, feet, true);
     if (rail) return { seat: rail, rail };
     return;

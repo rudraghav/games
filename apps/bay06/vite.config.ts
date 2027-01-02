@@ -9,6 +9,7 @@ export default defineConfig({
     emptyOutDir: true,
   },
   define: {
+    __BAY06_PHOTO_FITS__: 'undefined',
     __BAY06_BODY_FACES__: JSON.stringify(
       detailedBodies(fileURLToPath(new URL('./public/cars/', import.meta.url)), 0),
     ),
