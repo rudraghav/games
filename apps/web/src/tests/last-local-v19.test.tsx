@@ -31,6 +31,7 @@ function room(...ids: string[]) {
   const world = new LoungeWorld();
   world.setProfile(person('viewer'));
   world.setPeople(ids.map(person), false);
+  world.setPresenceKeys(ids);
   world.walkTo(approach, true);
   for (const id of ids) world.receive(id, position, 0);
   return world;

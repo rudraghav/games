@@ -410,7 +410,9 @@ bundle; the home page and the room only carry an entry link from `shared/lounge-
   (`whos-here`); and the
   dev-only demo crowd (`walkers`, `random`).
 - `lounge-world.ts`: what the lounge knows (you, the people the server confirmed, bubbles,
-  mute and block, listed rooms), ticked by the frame loop.
+  mute and block, listed rooms), ticked by the frame loop. Where people stand and the live list
+  of who is connected arrive separately and in any order. Only someone that list has had leaves by
+  being missing from it; a voice it never confirms is let go after six seconds of silence.
 - `transport.ts`: `PresenceChannel` on Supabase Realtime (hosted) or BroadcastChannel
   (local, tests). `lounge-session.ts`: enter, renew, refresh, reconnect and leave.
 - `SalonScene.tsx`: the three.js renderer, reading only the scene descriptor.

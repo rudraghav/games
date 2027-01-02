@@ -45,7 +45,10 @@ arrives in between, `setPresenceKeys` in `lounge-world.ts` removes them. Nothing
 until they send a position again. A small test reproduces the rule, and it
 fits the failed Beach house run, where the other guest was gone at the moment of reading. The same lines
 are in `ef4b2aa`, and `transport.ts` did not change. In the repeat run the guest was never missing in six seconds.
-Likely fix: send your position once more when the live service confirms your own arrival.
+
+Update, 2 January 2027: fixed in the code on `claude/last-train`, not live yet. The list may now only
+remove someone it has had before. Sending the position a second time, the fix first suggested here,
+would not have been enough: an older list can still arrive after the second message.
 
 ## Not checked
 

@@ -1,3 +1,15 @@
+## 2 January 2027 · New arrivals in a lounge stay visible (branch claude/last-train, not pushed)
+
+Start from 486177b. The owner answered "Yes, fix it" to the fault found while house party 17 went live.
+- Fault: where someone stands and the live list of who is connected arrive separately. A list made before someone came in removed them for the others until they next moved.
+- Fix, in lounge-world.ts only: the list may remove only someone it has had before. A voice it never confirms is let go after six seconds of silence. Before, a last message sent while leaving could stay in memory until another list came.
+- Not chosen: the newcomer sending their position a second time. An older list can still arrive after it.
+- Tests: four new ones in lounge-world.test.tsx, three of which failed before the fix. The set-up in last-local-v19.test.tsx now puts its guests on the list first, as the real service does.
+- Checks: frontend group (types, lint, 2,554 tests in 219 files, production build, size limits), contracts, tooling. Browser, Chromium on this Mac: all lounge, party, friends, destination and salon table specs at desktop and phone size. The Salon with 50 people: 60 frames a second, no gap over 50 ms.
+- First results that were wrong and why: fifteen browser failures came from a build without the local sign-in, public lounge and test crowd settings; all pass on the right build. One tooling test ran out of time beside the build and passes alone.
+- Not checked: the real live service with this fix. The fault depends on its timing, which local tests can only imitate. It needs a release, which needs the owner's yes.
+- Cleanup: test servers, the throwaway database, both builds, browser output and the backend/.venv link are deleted.
+
 ## 31 December 2026 · House party 17 is live
 
 Start from 7ef17e3. The owner answered "Yes, go live" to one release of the 31 waiting commits.

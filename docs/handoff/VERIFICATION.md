@@ -5,9 +5,12 @@
 ## What is live
 
 **House party 17**, since 31 December 2026: `dpl_9XYJLK6wjtX43e4JZ71KovnyqsRs` at `7ef17e3`, database
-`c3e7a51d9b46`. Results, limits and one open fault are in its
+`c3e7a51d9b46`. Results and limits are in its
 [release record](../evidence/houseparty17-release-2026-12-31/README.md). The way back is in
 [Deployment](../DEPLOYMENT.md#house-party-17).
+
+One fault is still live: someone who has just arrived in a lounge can be missing for another person
+until they next move. It is fixed on `claude/last-train` since 2 January 2027 and waits for a release.
 
 ### The release before it, V29.1
 

@@ -78,6 +78,8 @@ interface Peer {
   held: Drink | null;
   lastSeen: number;
   accepted: { x: number; z: number; at: number } | null;
+  /** The list of who is connected has had them. Until then, being missing from it means nothing. */
+  listed: boolean;
 }
 
 export type WorldEvent = 'snap' | 'release' | 'chip';
@@ -258,14 +260,21 @@ export class LoungeWorld {
     this.server = new Map(people.filter((person) => person.id !== this.selfId).map((person) => [person.id, person]));
     this.moderator = moderator;
     for (const id of this.dancers.keys()) if (id !== this.selfId && !this.server.has(id)) this.dancers.delete(id);
-    for (const id of [...this.peers.keys()]) if (!this.server.has(id) && !this.presenceKeys.has(id)) this.peers.delete(id);
     this.version += 1;
   }
 
+  /**
+   * Who is connected now. This list and people's positions arrive separately, so someone who
+   * has just come in can say where they are before a list made without them lands. Only a
+   * person the list has had leaves by being missing; the rest time out in `tick`.
+   */
   setPresenceKeys(ids: readonly string[]) {
     this.presenceKeys = new Set(ids);
     for (const id of this.dancers.keys()) if (id !== this.selfId && !this.presenceKeys.has(id)) this.dancers.delete(id);
-    for (const id of [...this.peers.keys()]) if (!this.presenceKeys.has(id)) this.peers.delete(id);
+    for (const [id, peer] of this.peers) {
+      if (this.presenceKeys.has(id)) peer.listed = true;
+      else if (peer.listed) this.peers.delete(id);
+    }
     this.version += 1;
   }
 
@@ -274,9 +283,9 @@ export class LoungeWorld {
     if (userId === this.selfId) return;
     let peer = this.peers.get(userId);
     if (!peer) {
-      peer = { track: new RemoteTrack(), seat: null, held: null, lastSeen: now, accepted: null };
+      const listed = this.presenceKeys.has(userId);
+      peer = { track: new RemoteTrack(), seat: null, held: null, lastSeen: now, accepted: null, listed };
       this.peers.set(userId, peer);
-      this.presenceKeys.add(userId);
       this.version += 1;
     }
     peer.lastSeen = now;
