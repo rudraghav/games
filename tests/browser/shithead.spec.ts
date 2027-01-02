@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { openGameSetup, requestAs, roomAs, type RoomView } from './helpers';
+import { joinRoom } from './rooms';
 
 test('Shithead tables keep setup, public and blind cards distinct at both seat limits', async ({
   page,
@@ -111,12 +112,7 @@ test('friends choose real table cards, play a hand card and restore the saved ta
     await expect(page).toHaveURL(/\/rooms\/[\da-f-]+$/);
     id = new URL(page.url()).pathname.split('/').at(-1)!;
     const code = await page.locator('.room-code').innerText();
-    await friend.goto('/');
-    await friend.getByRole('button', { name: 'Join a room', exact: true }).click();
-    await friend.getByRole('textbox', { name: 'Your name', exact: true }).fill('Palace Friend');
-    await friend.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
-    await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
-    await expect(friend).toHaveURL(page.url());
+    await joinRoom(friend, code, 'Palace Friend', page.url());
     for (const actor of players)
       await expect(actor.getByRole('button', { name: /You’re ready/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeEnabled();

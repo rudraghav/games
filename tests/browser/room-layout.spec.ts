@@ -1,31 +1,15 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { openGameSetup, requestAs, roomAs, openRoomOptions, roomTool } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import {
+  expectPageFits,
+  openGameSetup,
+  requestAs,
+  roomAs,
+  openRoomOptions,
+  roomTool,
+} from './helpers';
+import { joinRoom, ownRooms } from './rooms';
 
-type OwnedRoom = { id?: string; actors: Page[]; contexts: BrowserContext[] };
-const cleanup = new WeakMap<Page, OwnedRoom>();
-
-// Hook teardown has a fresh budget after a timed-out test body. Keep the known
-// test room and its own contexts alive until membership cleanup has completed.
-test.afterEach(async ({ page }) => {
-  test.setTimeout(45000);
-  const owned = cleanup.get(page);
-  if (!owned) return;
-  try {
-    if (!owned.id) return;
-    const response = await requestAs(page, `rooms/${owned.id}`);
-    if (response.status() === 404) return;
-    expect(response.status()).toBe(200);
-    const state = await response.json();
-    if (state.status === 'playing')
-      expect((await requestAs(page, `rooms/${owned.id}/abandon`, 'POST')).ok()).toBe(true);
-    for (const actor of [...owned.actors].reverse())
-      expect((await requestAs(actor, `rooms/${owned.id}/leave`, 'POST')).ok()).toBe(true);
-    expect((await requestAs(page, `rooms/${owned.id}`)).status()).toBe(404);
-  } finally {
-    await Promise.all(owned.contexts.map((context) => context.close()));
-    cleanup.delete(page);
-  }
-});
+const own = ownRooms(45_000);
 
 test('room controls, turn notices and a natural result stay clear on narrow layouts', async ({
   page,
@@ -35,16 +19,11 @@ test('room controls, turn notices and a natural result stay clear on narrow layo
   const friendContext = await browser.newContext({ baseURL, viewport: page.viewportSize()! });
   const friend = await friendContext.newPage();
   let id: string | undefined;
-  const owned: OwnedRoom = { actors: [page], contexts: [friendContext] };
-  cleanup.set(page, owned);
+  const owned = own(page);
+  owned.contexts.push(friendContext);
   const hostName = 'Layout Host with a long name';
   const friendName = 'Layout Friend with long name';
   const phone = test.info().project.name === 'phone';
-  async function fits() {
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-      true,
-    );
-  }
   async function wholeRows(selector: string) {
     expect(
       await page.locator(selector).evaluateAll(
@@ -70,13 +49,8 @@ test('room controls, turn notices and a natural result stay clear on narrow layo
   id = new URL(page.url()).pathname.split('/').at(-1)!;
   owned.id = id;
   const code = await page.locator('.room-code').innerText();
-  await friend.goto('/');
-  await friend.getByRole('button', { name: 'Join a room', exact: true }).click();
-  await friend.getByRole('textbox', { name: 'Your name', exact: true }).fill(friendName);
-  await friend.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
-  await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
-  await expect(friend).toHaveURL(page.url());
-  owned.actors.push(friend);
+  await joinRoom(friend, code, friendName, page.url());
+  owned.players.push(friend);
   await expect(
     friend
       .locator('.seat')
@@ -89,7 +63,7 @@ test('room controls, turn notices and a natural result stay clear on narrow layo
       .locator('.lobby-seats .seat-name')
       .evaluateAll((names) => names.every((name) => name.scrollWidth <= name.clientWidth + 1)),
   ).toBe(true);
-  await fits();
+  await expectPageFits(page);
   if (phone) {
     await wholeRows('.lobby-start > .button');
     await wholeRows('.invite-actions > .button');
@@ -149,7 +123,7 @@ test('room controls, turn notices and a natural result stay clear on narrow layo
   ).toHaveCount(2);
   await page.reload();
   await expect(page.getByRole('heading', { name: `${hostName} wins!`, exact: true })).toBeVisible();
-  await fits();
+  await expectPageFits(page);
   if (phone) await wholeRows('.lobby-start > .button');
   await page.screenshot({
     path: test.info().outputPath('results-rematch.png'),
@@ -209,8 +183,7 @@ test('phone move rows and actor seats remain usable during pending and paused st
 test('compact lobby artwork leaves room for players and phone actions', async ({ page }) => {
   test.skip(test.info().project.name !== 'phone', 'Phone poster composition.');
   let id: string | undefined;
-  const owned: OwnedRoom = { actors: [page], contexts: [] };
-  cleanup.set(page, owned);
+  const owned = own(page);
   await page.goto('/');
   await openGameSetup(page, 'The Gang');
   await page.getByRole('textbox', { name: 'Your name', exact: true }).fill('Artwork Review');
@@ -269,8 +242,8 @@ test('late pre-join player response cannot erase the newly joined identity', asy
   );
   const context = await browser.newContext({ baseURL, viewport: page.viewportSize()! });
   const friend = await context.newPage();
-  const owned: OwnedRoom = { actors: [page], contexts: [context] };
-  cleanup.set(page, owned);
+  const owned = own(page);
+  owned.contexts.push(context);
   let release!: () => void;
   const lateResponse = new Promise<void>((resolve) => {
     release = resolve;
@@ -314,7 +287,7 @@ test('late pre-join player response cannot erase the newly joined identity', asy
     await friend.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
     await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
     await expect(friend).toHaveURL(page.url());
-    owned.actors.push(friend);
+    owned.players.push(friend);
     expect(freshProfileRead).toBe(true);
     const ownSeat = friend
       .locator('.lobby-seats .seat')
@@ -339,8 +312,7 @@ test('committed room entry recovers from a profile read failure without creating
   page,
 }) => {
   test.skip(Boolean(process.env.GAMES_TEST_URL), 'Deterministic error scheduling is local-only.');
-  const owned: OwnedRoom = { actors: [page], contexts: [] };
-  cleanup.set(page, owned);
+  const owned = own(page);
   let initial = true;
   let initialLoaded!: () => void;
   const loaded = new Promise<void>((resolve) => {

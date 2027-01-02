@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { openGameSetup, requestAs, roomAs } from './helpers';
+import { joinRoom } from './rooms';
 
 for (const [id, name] of [
   ['spill-or-chill', 'Spill or Chill'],
@@ -29,14 +30,7 @@ for (const [id, name] of [
       roomId = new URL(page.url()).pathname.split('/').at(-1)!;
       const code = await page.locator('.room-code').innerText();
       for (const [i, friend] of players.slice(1).entries()) {
-        await friend.goto('/');
-        await friend.getByRole('button', { name: 'Join a room', exact: true }).click();
-        await friend
-          .getByRole('textbox', { name: 'Your name', exact: true })
-          .fill(`Party Friend ${i + 1}`);
-        await friend.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
-        await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
-        await expect(friend).toHaveURL(page.url());
+        await joinRoom(friend, code, `Party Friend ${i + 1}`, page.url());
       }
       for (const player of players)
         await expect(player.getByRole('button', { name: /You’re ready/ })).toBeVisible();

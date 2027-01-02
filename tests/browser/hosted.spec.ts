@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { openGameSetup, requestAs, roomAs, openRoomOptions } from './helpers';
+import { joinRoom } from './rooms';
 import type { components } from '../../packages/api-client/src/generated/schema';
 import { homeGameCount } from './home-catalogue';
 
@@ -60,14 +61,9 @@ test('personal cloud: all games, private views, revisions and a saved reading', 
     id = new URL(page.url()).pathname.split('/').at(-1)!;
     const code = await page.locator('.room-code').innerText();
     for (const [index, friend] of players.slice(1).entries()) {
-      await friend.goto('/');
-      await friend.getByRole('button', { name: 'Join a room', exact: true }).click();
-      await friend
-        .getByRole('textbox', { name: 'Your name', exact: true })
-        .fill(`Cloud Test Friend ${index + 1}`);
-      await friend.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
-      await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
-      await expect(friend).toHaveURL(page.url(), { timeout: 45000 });
+      await joinRoom(friend, code, `Cloud Test Friend ${index + 1}`, page.url(), {
+        timeout: 45000,
+      });
     }
     const identities = await Promise.all(
       players.map(async (player) => (await checked(player, 'me', 'GET')).profile.id),

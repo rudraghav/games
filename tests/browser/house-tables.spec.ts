@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
-import { requestAs, type RoomView } from './helpers';
+import { openParty } from './party';
 
 // Run against the unseeded local app. Rules and turns are checked in backend/tests/test_house_tables.py.
 test.use({
@@ -29,27 +29,6 @@ function atDarts(request: Request): Spot | undefined {
     : undefined;
 }
 
-/** Mira's private party in one space, with Ravi in it. Returns its id. */
-async function party(mira: Page, ravi: Page, zone: 'frat' | 'fair') {
-  for (const [page, name] of [
-    [mira, 'Mira'],
-    [ravi, 'Ravi'],
-  ] as const) {
-    expect((await page.request.post('/api/dev-session?linked=1')).status()).toBe(200);
-    expect((await requestAs(page, 'profile', 'PUT', { name, avatar: 1 })).status()).toBe(200);
-  }
-  const created = await requestAs(mira, 'rooms', 'POST', {
-    game_id: 'uno',
-    capacity: 4,
-    name: 'Mira',
-    room_name: 'House games',
-  });
-  const { id, code }: RoomView = await created.json();
-  await requestAs(mira, `rooms/${id}/party`, 'PUT', { zone, locked: false });
-  await requestAs(ravi, 'rooms/join', 'POST', { invite: code, name: 'Ravi', avatar: 1 });
-  return id;
-}
-
 test('two friends play a game of pool and see the same table', async ({ browser, baseURL }) => {
   test.setTimeout(60_000);
   const contexts = await Promise.all(
@@ -58,7 +37,7 @@ test('two friends play a game of pool and see the same table', async ({ browser,
   try {
     for (const context of contexts) context.setDefaultTimeout(20_000);
     const [mira, ravi] = await Promise.all(contexts.map((c) => c.newPage()));
-    const id = await party(mira, ravi, 'frat');
+    const id = await openParty(mira, ravi, { zone: 'frat', roomName: 'House games' });
     await Promise.all([mira, ravi].map((page) => page.goto(`/party/${id}?view=list`)));
     await expect(mira.getByText('2 here')).toBeVisible();
 
@@ -110,7 +89,7 @@ test('at the night fair two friends meet at the darts stall and play there', asy
     const [mira, ravi] = await Promise.all(contexts.map((c) => c.newPage()));
     const errors: string[] = [];
     for (const page of [mira, ravi]) page.on('pageerror', (error) => errors.push(String(error)));
-    const id = await party(mira, ravi, 'fair');
+    const id = await openParty(mira, ravi, { zone: 'fair', roomName: 'House games' });
     // Where each phone says its person stands, once they are at the stall.
     let mine: Spot | undefined;
     let his: Spot | undefined;

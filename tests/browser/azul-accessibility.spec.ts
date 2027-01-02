@@ -4,6 +4,7 @@ import {
   midgameScenarios,
   type MidgameScenario,
 } from '../../apps/web/src/stories/generated/midgame-scenarios';
+import { openMidgame, showScenario } from './midgame';
 
 test.skip(Boolean(process.env.GAMES_TEST_URL), 'Local legal-projection accessibility checks.');
 test.use({ trace: 'off', screenshot: 'only-on-failure', reducedMotion: 'reduce' });
@@ -13,8 +14,7 @@ const penalties = [1, 1, 2, 2, 2, 3, 3];
 
 async function scenario(page: Page, id: string) {
   const fixture = midgameScenarios.find((entry) => entry.id === id)!;
-  await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption('azul');
-  await page.getByRole('combobox', { name: 'Mid-game scenario', exact: true }).selectOption(id);
+  await showScenario(page, fixture);
   return fixture;
 }
 
@@ -56,7 +56,7 @@ async function recordedKeyboardMove(page: Page, fixture: MidgameScenario, button
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/design/midgame');
+  await openMidgame(page);
 });
 
 test('Azul exposes drafted colours, existing lines and every floor penalty before placement', async ({

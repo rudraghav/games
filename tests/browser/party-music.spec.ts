@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { requestAs, type RoomView } from './helpers';
+import { openParty } from './party';
 
 // Run against the unseeded local app. Sound itself is checked in party-speaker.test.tsx.
 test.use({
@@ -24,22 +24,7 @@ test('one guest puts a record on and everyone at the party gets it', async ({
   try {
     for (const context of contexts) context.setDefaultTimeout(20_000);
     const [host, guest] = await Promise.all(contexts.map((c) => c.newPage()));
-    for (const [page, name] of [
-      [host, 'Mira'],
-      [guest, 'Ravi'],
-    ] as const) {
-      expect((await page.request.post('/api/dev-session?linked=1')).status()).toBe(200);
-      expect((await requestAs(page, 'profile', 'PUT', { name, avatar: 1 })).status()).toBe(200);
-    }
-    const created = await requestAs(host, 'rooms', 'POST', {
-      game_id: 'uno',
-      capacity: 4,
-      name: 'Mira',
-      room_name: 'Record party',
-    });
-    const { id, code }: RoomView = await created.json();
-    await requestAs(host, `rooms/${id}/party`, 'PUT', { zone: 'garden', locked: false });
-    await requestAs(guest, 'rooms/join', 'POST', { invite: code, name: 'Ravi', avatar: 1 });
+    const id = await openParty(host, guest, { zone: 'garden', roomName: 'Record party' });
     const party = `/party/${id}?view=list`;
 
     // The party opens with music chosen, and asks before making a sound.

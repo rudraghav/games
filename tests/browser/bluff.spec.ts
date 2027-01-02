@@ -1,36 +1,13 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../../packages/api-client/src/generated/schema';
 import { attachPreviewAccess, openGameSetup, requestAs, roomAs, type RoomView } from './helpers';
+import { joinRoom, ownRooms } from './rooms';
 
 type Card = components['schemas']['CardView'];
 
 test.use({ trace: 'off', screenshot: 'off' });
 
-/** Rooms this test made, with every human who must leave before the room closes. */
-const owned = new Map<Page, { id?: string; humans: Page[]; contexts: BrowserContext[] }>();
-
-async function closeRoom(host: Page, id: string, humans: Page[]) {
-  const response = await requestAs(host, `rooms/${id}`);
-  if (response.status() === 404) return;
-  expect(response.status()).toBe(200);
-  if (((await response.json()) as RoomView).status === 'playing')
-    expect((await requestAs(host, `rooms/${id}/abandon`, 'POST')).status()).toBe(200);
-  for (const human of [...humans].reverse())
-    expect([200, 404]).toContain((await requestAs(human, `rooms/${id}/leave`, 'POST')).status());
-  expect((await requestAs(host, `rooms/${id}`)).status()).toBe(404);
-}
-
-test.afterEach(async ({ page }) => {
-  test.setTimeout(60000);
-  const run = owned.get(page);
-  if (!run) return;
-  try {
-    if (run.id) await closeRoom(page, run.id, run.humans);
-  } finally {
-    for (const context of run.contexts) await context.close();
-    owned.delete(page);
-  }
-});
+const own = ownRooms();
 
 async function act(actor: Page, roomId: string, action: components['schemas']['Action']) {
   const view = await roomAs(actor, roomId);
@@ -94,12 +71,9 @@ test('two friends play, follow, call, reveal and pass with every hidden card kep
     isMobile: test.info().project.use.isMobile,
   });
   const friend = await friendContext.newPage();
-  const run = {
-    id: undefined as string | undefined,
-    humans: [page, friend],
-    contexts: [friendContext],
-  };
-  owned.set(page, run);
+  const run = own(page);
+  run.players.push(friend);
+  run.contexts.push(friendContext);
   await attachPreviewAccess(page);
   await attachPreviewAccess(friend);
   await page.goto('/');
@@ -111,12 +85,7 @@ test('two friends play, follow, call, reveal and pass with every hidden card kep
   const roomId = new URL(page.url()).pathname.split('/').at(-1)!;
   run.id = roomId;
   const code = await page.locator('.room-code').innerText();
-  await friend.goto('/');
-  await friend.getByRole('button', { name: 'Join a room', exact: true }).click();
-  await friend.getByRole('textbox', { name: 'Your name', exact: true }).fill('Bluff Friend');
-  await friend.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
-  await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
-  await expect(friend).toHaveURL(page.url());
+  await joinRoom(friend, code, 'Bluff Friend', page.url());
   for (const actor of [page, friend])
     expect((await requestAs(actor, `rooms/${roomId}/ready`, 'PUT', { ready: true })).ok()).toBe(
       true,
@@ -234,8 +203,7 @@ test('two friends play, follow, call, reveal and pass with every hidden card kep
 
 test('one player finishes a match against a bot', async ({ page }) => {
   test.setTimeout(600000);
-  const run = { id: undefined as string | undefined, humans: [page], contexts: [] };
-  owned.set(page, run);
+  const run = own(page);
   await attachPreviewAccess(page);
   await page.goto('/');
   await openGameSetup(page, 'Bluff');

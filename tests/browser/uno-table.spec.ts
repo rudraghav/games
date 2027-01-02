@@ -1,46 +1,22 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { openGameSetup, openRoomOptions, requestAs, roomAs, type RoomView } from './helpers';
+import { ownRooms } from './rooms';
 import {
   midgameScenarios,
   type MidgameScenario,
 } from '../../apps/web/src/stories/generated/midgame-scenarios';
+import { openMidgame, showScenario } from './midgame';
 
 test.use({ trace: 'off', screenshot: 'only-on-failure', reducedMotion: 'reduce' });
 
-type OwnedRoom = { id?: string; actors: Page[]; contexts: BrowserContext[] };
-const cleanup = new WeakMap<Page, OwnedRoom>();
-
-// A timed-out body must not consume the budget needed to close its room.
-test.afterEach(async ({ page }) => {
-  test.setTimeout(45000);
-  const owned = cleanup.get(page);
-  if (!owned) return;
-  try {
-    if (!owned.id) return;
-    const response = await requestAs(page, `rooms/${owned.id}`);
-    if (response.status() === 404) return;
-    expect(response.status()).toBe(200);
-    if (((await response.json()) as RoomView).status === 'playing')
-      expect((await requestAs(page, `rooms/${owned.id}/abandon`, 'POST')).status()).toBe(200);
-    for (const actor of [...owned.actors].reverse())
-      expect((await requestAs(actor, `rooms/${owned.id}/leave`, 'POST')).status()).toBe(200);
-    expect((await requestAs(page, `rooms/${owned.id}`)).status()).toBe(404);
-  } finally {
-    await Promise.all(owned.contexts.map((context) => context.close()));
-    cleanup.delete(page);
-  }
-});
+const own = ownRooms(45_000);
 
 test.describe('Local Uno fixtures', () => {
   test.skip(Boolean(process.env.GAMES_TEST_URL), 'Legally reached Uno scenarios are local-only.');
 
   async function scenario(page: Page, item: MidgameScenario) {
-    await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption(item.game);
-    await page
-      .getByRole('combobox', { name: 'Mid-game scenario', exact: true })
-      .selectOption(item.id);
-    await expect(page.locator('.midgame-review-table')).toHaveAttribute('data-midgame', item.id);
+    await showScenario(page, item);
     await page.evaluate(
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
     );
@@ -51,9 +27,7 @@ test.describe('Local Uno fixtures', () => {
       .sort((a, b) => b.room.game!.hand.length - a.room.game!.hand.length)[0];
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/design/midgame');
-    await expect(page.getByRole('heading', { name: 'Mid-game workspace review' })).toBeVisible();
-    await page.evaluate(() => document.fonts.ready);
+    await openMidgame(page);
   });
 
   test('long hands lead with playable cards and show many corners on a small phone', async ({
@@ -331,8 +305,7 @@ test('room setup and the in-room options offer the stacking toggle with each gam
   page,
 }) => {
   test.setTimeout(60000);
-  const owned: OwnedRoom = { actors: [page], contexts: [] };
-  cleanup.set(page, owned);
+  const owned = own(page);
   page.setDefaultTimeout(15000);
   // Off for Uno, on for No Mercy; classic also keeps its 7/0 option.
   const offered = async (dialog: ReturnType<Page['getByRole']>, game: string) => {
@@ -376,8 +349,8 @@ test('failed Uno saves preserve the exact selection through refresh and a delibe
   test.setTimeout(120000);
   const context = await browser.newContext({ baseURL, viewport: page.viewportSize()! });
   const friend = await context.newPage();
-  const owned: OwnedRoom = { actors: [page], contexts: [context] };
-  cleanup.set(page, owned);
+  const owned = own(page);
+  owned.contexts.push(context);
   for (const actor of [page, friend]) actor.setDefaultTimeout(15000);
   let roomId: string | undefined;
   await page.goto('/');
@@ -403,7 +376,7 @@ test('failed Uno saves preserve the exact selection through refresh and a delibe
   );
   await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
   expect((await joining).status()).toBe(200);
-  owned.actors.push(friend);
+  owned.players.push(friend);
   await expect(friend).toHaveURL(page.url());
 
   for (const game of ['uno', 'uno-no-mercy']) {

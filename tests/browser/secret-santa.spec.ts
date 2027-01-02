@@ -5,7 +5,8 @@ import {
   santaRoomId,
   type SantaFixtureState,
 } from '../../apps/web/src/stories/fixtures/secret-santa';
-import { attachPreviewAccess, requestAs, roomAs, type RoomView } from './helpers';
+import { expectPageFits, attachPreviewAccess, requestAs, roomAs, type RoomView } from './helpers';
+import { closeRoom } from './rooms';
 
 // Secret Santa: one organiser, typed names, a private link per person.
 // The first group renders states a real run cannot reach on demand (an impossible
@@ -23,25 +24,12 @@ test.afterEach(async ({ page }) => {
   const owned = cleanup.get(page);
   if (!owned) return;
   try {
-    if (!owned.id) return;
-    const response = await requestAs(page, `rooms/${owned.id}`);
-    if (response.status() === 404) return;
-    expect(response.status()).toBe(200);
-    if (((await response.json()) as RoomView).status === 'playing')
-      expect((await requestAs(page, `rooms/${owned.id}/abandon`, 'POST')).status()).toBe(200);
-    expect([200, 404]).toContain(
-      (await requestAs(page, `rooms/${owned.id}/leave`, 'POST')).status(),
-    );
-    expect((await requestAs(page, `rooms/${owned.id}`)).status()).toBe(404);
+    if (owned.id) await closeRoom(owned.id, [page]);
   } finally {
     await Promise.all(owned.contexts.map((context) => context.close()));
     cleanup.delete(page);
   }
 });
-
-async function fitsViewport(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-}
 
 /** Every visible control inside `scope` offers at least a 44px target. */
 async function expectTouchTargets(page: Page, scope: string) {
@@ -123,7 +111,7 @@ test.describe('the private link page (mocked responses)', () => {
       await expect(link).toHaveAttribute('href', '/');
     }
     await expectTouchTargets(page, '.santa-page');
-    await fitsViewport(page);
+    await expectPageFits(page);
 
     await show.click();
     const name = page.getByRole('heading', { name: 'Priya', level: 1 });
@@ -135,7 +123,7 @@ test.describe('the private link page (mocked responses)', () => {
     await expect(details).toContainText('Saturday 19 December 2026');
     await expect(details).toContainText('The canteen, third floor');
     await expect(details).toContainText('Around 10 each');
-    await fitsViewport(page);
+    await expectPageFits(page);
     await page.getByRole('button', { name: 'Hide the name', exact: true }).click();
     await expect(page.getByText('Priya')).toHaveCount(0);
     await expect(show).toBeFocused();
@@ -172,12 +160,12 @@ test.describe('the private link page (mocked responses)', () => {
     ]);
     await page.goto(`/santa/${TOKEN}`);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Hi Bartholomew');
-    await fitsViewport(page);
+    await expectPageFits(page);
     await page.getByRole('button', { name: 'Show who I’m buying for', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Wilhelmina');
     await expect(page.locator('.santa-page__details dt')).toHaveText(['Event']);
     await expectTouchTargets(page, '.santa-page');
-    await fitsViewport(page);
+    await expectPageFits(page);
   });
 
   test('an outdated link gets one plain message and is asked for once', async ({ page }) => {
@@ -200,7 +188,7 @@ test.describe('the private link page (mocked responses)', () => {
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await page.waitForTimeout(2500);
     expect(asked).toHaveLength(1);
-    await fitsViewport(page);
+    await expectPageFits(page);
   });
 
   test('too many wrong links gets its own message, and a malformed link asks nothing', async ({
@@ -340,7 +328,7 @@ test.describe('the organiser page (mocked responses)', () => {
     await expect(page.getByRole('region', { name: 'Tutorial coach' })).toHaveCount(0);
     await expect(page.locator('.table-announcement')).toHaveCount(0);
     await expectTouchTargets(page, '.santa-table');
-    await fitsViewport(page);
+    await expectPageFits(page);
     expect(moves).toEqual([]);
   });
 
@@ -375,7 +363,7 @@ test.describe('the organiser page (mocked responses)', () => {
       ['add_name', 'Aisha'],
     ]);
     await expect(page.getByRole('button', { name: 'Draw names', exact: true })).toBeEnabled();
-    await fitsViewport(page);
+    await expectPageFits(page);
   });
 
   test('Share hands the person’s own link to the share sheet; Copy confirms in words', async ({
@@ -437,11 +425,11 @@ test.describe('the organiser page (mocked responses)', () => {
     expect(text).not.toContain('/santa/');
     expect(text).not.toContain('→');
     await expectTouchTargets(page, '.santa-table');
-    await fitsViewport(page);
+    await expectPageFits(page);
     // Three actions per person still fit the narrowest phone.
     await page.setViewportSize({ width: 320, height: 640 });
     await expectTouchTargets(page, '.santa-table');
-    await fitsViewport(page);
+    await expectPageFits(page);
   });
 
   test('without a share sheet or clipboard the link can still be selected by hand', async ({
@@ -464,10 +452,10 @@ test.describe('the organiser page (mocked responses)', () => {
     await expect(links.getByRole('textbox', { name: 'Link for Sam', exact: true })).toHaveValue(
       `${new URL(baseURL!).origin}/santa/mocked-private-link-token-for-p1`,
     );
-    await fitsViewport(page);
+    await expectPageFits(page);
     await page.setViewportSize({ width: 320, height: 640 });
     await expectTouchTargets(page, '.santa-table');
-    await fitsViewport(page);
+    await expectPageFits(page);
   });
 
   test('pass the phone: the name appears only after the person confirms, and Hide removes it at once', async ({
@@ -485,7 +473,7 @@ test.describe('the organiser page (mocked responses)', () => {
     await card.getByRole('button', { name: 'I’m Jo, show who I drew', exact: true }).click();
     await expect(card.locator('.santa-pass__name')).toHaveText('Zebedee-Recipient');
     await expect(card.getByText('Jo, you’re buying a gift for')).toBeVisible();
-    await fitsViewport(page);
+    await expectPageFits(page);
     await card.getByRole('button', { name: 'Hide', exact: true }).click();
     await expect(page.getByText('Zebedee-Recipient')).toHaveCount(0);
     await expect(card).toHaveCount(0);
@@ -540,14 +528,14 @@ test.describe('the organiser page (mocked responses)', () => {
     await page.goto(`/games/secret-santa/play/${santaRoomId}`);
     await expect(page.locator('.santa-person')).toHaveCount(5);
     await expectTouchTargets(page, '.santa-table');
-    await fitsViewport(page);
+    await expectPageFits(page);
     await page.getByRole('button', { name: 'Choose who Sam can’t draw', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Who can’t Sam draw?', exact: true });
     await expect(dialog.getByRole('checkbox')).toHaveCount(4);
     await expect(dialog.getByRole('checkbox', { name: /^Priya/ })).toBeChecked();
     for (const box of await dialog.locator('.santa-check').all())
       expect((await box.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await fitsViewport(page);
+    await expectPageFits(page);
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(
       page.getByRole('button', { name: 'Choose who Sam can’t draw', exact: true }),
@@ -664,7 +652,7 @@ test('an organiser sets up, draws, shares private links, passes the phone, redra
   await expect(row('Jo').locator('.santa-chip')).toHaveText(['Group: Household']);
   await expect(row('Mateo').locator('.santa-chip')).toHaveText(['Group: Household']);
   await expectTouchTargets(page, '.santa-table');
-  await fitsViewport(page);
+  await expectPageFits(page);
   await page.screenshot({ path: info.outputPath('setup.png'), fullPage: true });
 
   // Draw, after one confirmation.
@@ -755,7 +743,7 @@ test('an organiser sets up, draws, shares private links, passes the phone, redra
       );
   await page.screenshot({ path: info.outputPath('drawn.png'), fullPage: true });
   await expectTouchTargets(page, '.santa-table');
-  await fitsViewport(page);
+  await expectPageFits(page);
 
   // Pass the phone: confirm, see one name, hide it.
   await page.getByRole('button', { name: 'Show on this phone for Aisha', exact: true }).click();
@@ -822,7 +810,7 @@ test('an organiser sets up, draws, shares private links, passes the phone, redra
   await expect(page.getByRole('button', { name: /^Show on this phone/ })).toHaveCount(0);
   await expect(links.locator('.santa-link')).toHaveCount(6);
   await expect(page.locator('.results')).toHaveCount(0);
-  await fitsViewport(page);
+  await expectPageFits(page);
   await guest.reload();
   await expect(guest.getByRole('heading', { name: 'Hi Sam', level: 1 })).toBeVisible();
 });

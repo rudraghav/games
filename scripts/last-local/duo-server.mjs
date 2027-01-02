@@ -5,27 +5,14 @@ import { createServer } from 'node:http';
 import { randomBytes, randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
-const root = fileURLToPath(new URL('../../', import.meta.url));
+import { exportAll, loadGameModules, repoRoot } from '../lib/game-bundle.mjs';
+
 const require = createRequire(import.meta.url);
 const { WebSocketServer } = require(
-  require.resolve('next/dist/compiled/ws', { paths: [resolve(root, 'apps/web')] }),
+  require.resolve('next/dist/compiled/ws', { paths: [resolve(repoRoot, 'apps/web')] }),
 );
-const { buildSync } = require(
-  require.resolve('esbuild', { paths: [require.resolve('vitest'), root] }),
-);
-const code = buildSync({
-  stdin: {
-    resolveDir: resolve(root, 'apps/web/src/games/last-local'),
-    contents:
-      'export * from "./duo-wire";export * from "./duo-seat";export * from "./duo-sim";export {guns} from "./weapons";',
-  },
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  write: false,
-}).outputFiles[0].contents;
 const {
   createDuo,
   stepDuo,
@@ -39,7 +26,10 @@ const {
   projectDuo,
   receiveDuo,
   validInvite,
-} = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
+} = await loadGameModules({
+  dir: 'apps/web/src/games/last-local',
+  contents: exportAll(['duo-wire', 'duo-seat', 'duo-sim', 'weapons']),
+});
 const weapons = new Map(guns.map((g) => [g.id, g]));
 const bots = new Map([['field', botInput]]);
 const stepMs = 1000 / 60;
@@ -82,7 +72,10 @@ function pages(html, web) {
   if (!web) {
     const page = marked(
       html ??
-        readFileSync(process.env.DUO_HTML ?? resolve(root, 'releases/Last-Local-V15.html'), 'utf8'),
+        readFileSync(
+          process.env.DUO_HTML ?? resolve(repoRoot, 'releases/Last-Local-V15.html'),
+          'utf8',
+        ),
     );
     return async (path, response) => {
       if (path !== '/' && path !== '/games/last-local') return response.writeHead(404).end();

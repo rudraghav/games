@@ -1,26 +1,21 @@
 // Deterministic in-process replay of the same 60 Hz game code used in the exports.
 // Run from the project root. Pass a starting map ID followed by optional integer seeds.
-import { createRequire } from 'node:module';
-import { resolve } from 'node:path';
 import { strict as assert } from 'node:assert';
-const require = createRequire(import.meta.url);
-const { buildSync } = require(
-  require.resolve('esbuild', { paths: [require.resolve('vitest'), process.cwd()] }),
-);
-const code = buildSync({
-  stdin: {
-    resolveDir: resolve('apps/web/src/games/last-local'),
-    contents: ['maps', 'simulation', 'sim-geometry', 'weapons', 'tour', 'survival', 'special']
-      .map((file) => "export * from './" + file + "'")
-      .join(';'),
-  },
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  write: false,
-}).outputFiles[0].contents;
-const game = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
-const { maps, createState, step, guns, decision, resolveChoice, clear, distance, ready } = game;
+import { exportAll, loadGameModules } from '../lib/game-bundle.mjs';
+
+const { maps, createState, step, guns, decision, resolveChoice, clear, distance, ready } =
+  await loadGameModules({
+    dir: 'apps/web/src/games/last-local',
+    contents: exportAll([
+      'maps',
+      'simulation',
+      'sim-geometry',
+      'weapons',
+      'tour',
+      'survival',
+      'special',
+    ]),
+  });
 const [origin = 'charminar', ...seeds] = process.argv.slice(2);
 const start = maps.find((a) => a.id === origin);
 assert(start, 'Use a map ID from maps.ts');

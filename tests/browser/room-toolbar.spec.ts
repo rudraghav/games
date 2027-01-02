@@ -1,15 +1,16 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import catalogue from '../../packages/api-client/src/generated/catalog.json' with { type: 'json' };
 import {
+  expectPageFits,
   attachPreviewAccess,
   entryAction,
   hideDevIndicator,
-  requestAs,
   roomAs,
   roomTool,
   startBotTable,
   type RoomView,
 } from './helpers';
+import { closeRoom } from './rooms';
 
 test.use({ trace: 'off', screenshot: 'only-on-failure', reducedMotion: 'reduce' });
 
@@ -47,12 +48,6 @@ async function botTable(page: Page, game: string) {
   return room;
 }
 
-async function close(page: Page, room: RoomView) {
-  if ((await roomAs(page, room.id)).status === 'playing')
-    expect((await requestAs(page, `rooms/${room.id}/abandon`, 'POST')).ok()).toBe(true);
-  expect((await requestAs(page, `rooms/${room.id}/leave`, 'POST')).ok()).toBe(true);
-}
-
 /** Every pinned part of the viewer's area is wholly on screen and clear of the sheet. */
 async function dockInView(page: Page) {
   const parts = page.locator('.room-table-frame [data-room-pin]');
@@ -72,10 +67,6 @@ async function dockInView(page: Page) {
       }),
     )
     .toBe(true);
-}
-
-async function fitsWidth(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 
 /** Escape folds the panel: back to the toolbar on wide screens, the peek bar on phones. */
@@ -127,7 +118,7 @@ test('room tools open, fold, widen and remember their state while the dock stays
           'true',
         );
         await dockInView(page);
-        await fitsWidth(page);
+        await expectPageFits(page);
         if (tool.name === 'Open chat') {
           await page.screenshot({ path: info.outputPath(`chat-${size.width}.png`) });
           if (rail) {
@@ -141,7 +132,7 @@ test('room tools open, fold, widen and remember their state while the dock stays
             // The table reflows beside the panel; nothing sits under it.
             expect(tableBox.x + tableBox.width).toBeLessThanOrEqual(panelBox.x + 1);
             await dockInView(page);
-            await fitsWidth(page);
+            await expectPageFits(page);
             await panel.getByRole('button', { name: 'Restore panel', exact: true }).click();
             await expect(page.locator('.room-tools')).not.toHaveAttribute('data-maximised');
           } else {
@@ -214,7 +205,7 @@ test('room tools open, fold, widen and remember their state while the dock stays
       }),
     ).toBe(true);
   } finally {
-    await close(page, room);
+    await closeRoom(room.id, [page]);
   }
 });
 
@@ -234,7 +225,7 @@ for (const game of ['quiz-night', 'housie', 'deal', 'liars-dice', 'holdem']) {
         await (await roomTool(page, /^Rules|^Game rules/)).click();
         await expect(page.locator('.room-tools-panel')).toBeVisible();
         await dockInView(page);
-        await fitsWidth(page);
+        await expectPageFits(page);
         await page.keyboard.press('Escape');
         await expect(page.locator('.room-tools-panel')).toHaveCount(0);
         // Scrolled to the end of a long table, the pinned parts are still on screen.
@@ -243,7 +234,7 @@ for (const game of ['quiz-night', 'housie', 'deal', 'liars-dice', 'holdem']) {
         await page.evaluate(() => window.scrollTo(0, 0));
       }
     } finally {
-      await close(page, room);
+      await closeRoom(room.id, [page]);
     }
   });
 }
@@ -282,7 +273,7 @@ for (const game of ['rummy', 'bluff']) {
         // The viewer sits first, so the first turn starts a round and names its rank.
         if (game === 'bluff') await expect(page.locator('.bluff-rank')).toHaveCount(13);
         await dockInView(page);
-        await fitsWidth(page);
+        await expectPageFits(page);
         const faults = await page.evaluate(() => {
           const box = (node: Element) => node.getBoundingClientRect();
           const shown = (node: Element) =>
@@ -351,7 +342,7 @@ for (const game of ['rummy', 'bluff']) {
         expect(faults, `${size.width}×${size.height}`).toEqual([]);
       }
     } finally {
-      await close(page, room);
+      await closeRoom(room.id, [page]);
     }
   });
 }

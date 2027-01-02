@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { midgameScenarios } from '../../apps/web/src/stories/generated/midgame-scenarios';
+import { openMidgame, showScenario } from './midgame';
 
 test.skip(Boolean(process.env.GAMES_TEST_URL), 'Local legal-projection accessibility checks.');
 test.use({ trace: 'off', screenshot: 'only-on-failure', reducedMotion: 'reduce' });
@@ -8,15 +9,12 @@ async function scenario(page: Page, seats: number, phase = 'revealing') {
   const fixture = midgameScenarios.find(
     (entry) => entry.game === 'trio' && entry.seats === seats && entry.room.game!.phase === phase,
   )!;
-  await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption('trio');
-  await page
-    .getByRole('combobox', { name: 'Mid-game scenario', exact: true })
-    .selectOption(fixture.id);
+  await showScenario(page, fixture);
   return fixture;
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/design/midgame');
+  await openMidgame(page);
 });
 
 for (const seats of [3, 6]) {

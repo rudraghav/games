@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { rouletteDetails, slotsDetails } from '../../packages/api-client/src/chance-details';
-import { attachPreviewAccess, requestAs, roomAs, type RoomView } from './helpers';
+import { expectPageFits, attachPreviewAccess, requestAs, roomAs, type RoomView } from './helpers';
+import { closeRoom } from './rooms';
 
 type Game = 'roulette' | 'slots';
 type Owned = { page: Page; id: string };
@@ -34,17 +35,6 @@ async function launch(page: Page, game: Game, owned: Owned[], tutorial = false) 
   return room;
 }
 
-async function close(owned: Owned) {
-  const { page, id } = owned;
-  const current = await requestAs(page, 'rooms/' + id);
-  if (current.status() === 404) return;
-  expect(current.status()).toBe(200);
-  if ((await current.json()).status === 'playing')
-    expect((await requestAs(page, 'rooms/' + id + '/abandon', 'POST')).status()).toBe(200);
-  expect((await requestAs(page, 'rooms/' + id + '/leave', 'POST')).status()).toBe(200);
-  expect((await requestAs(page, 'rooms/' + id)).status()).toBe(404);
-}
-
 async function spin(page: Page, room: RoomView) {
   const saved = page.waitForResponse(
     (r) =>
@@ -61,7 +51,7 @@ async function spin(page: Page, room: RoomView) {
 }
 
 async function fits(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expectPageFits(page);
   const wager = page.getByRole('button', { name: 'Spin', exact: true });
   if (await wager.count()) {
     const box = await wager.boundingBox();
@@ -184,7 +174,7 @@ for (const game of ['roulette', 'slots'] as const) {
           await expect(coach.locator('.turn-coach__feedback')).toBeVisible();
         }
         expect(tutorial.game!.detail.history).toHaveLength(2);
-        await close(owned[1]);
+        await closeRoom(owned[1].id, [owned[1].page]);
         expect((await requestAs(page, archive)).status()).toBe(404);
         const odds = page.locator('details').filter({
           has: page.locator('summary', {
@@ -261,7 +251,7 @@ for (const game of ['roulette', 'slots'] as const) {
         expect(newRoom.match_id).not.toBe(originalId);
         expect(newRoom.game!.detail.history).toEqual([]);
         expect(newRoom.game!.players[0].chips).toBe(100);
-        await close(owned[0]);
+        await closeRoom(owned[0].id, [owned[0].page]);
         await page.goto('/profile');
         const route = '/games/' + game + '/results/' + originalId;
         await page.locator('a.history-row[href="' + route + '"]').click();
@@ -281,7 +271,7 @@ for (const game of ['roulette', 'slots'] as const) {
         expect((await requestAs(other, archive)).status()).toBe(404);
       } finally {
         try {
-          for (const target of owned.reverse()) await close(target);
+          for (const target of owned.reverse()) await closeRoom(target.id, [target.page]);
         } finally {
           await otherContext.close();
         }

@@ -9,10 +9,10 @@
 //   still   stands in one place with perfect aim
 //   circle  runs in a circle with perfect aim
 //   player  slow, unsteady aim; backs away from the crowd; dodges when boxed in; takes powers
-import { createRequire } from 'node:module';
 import { availableParallelism } from 'node:os';
 import { resolve } from 'node:path';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { bundleForNode, exportAll, importCode } from '../lib/game-bundle.mjs';
 
 const LIMIT = 12 * 60;
 const LAST_ROUND = 15;
@@ -24,24 +24,19 @@ const list = (name, fallback) => {
   return at < 0 ? fallback : process.argv[at + 1].split(',');
 };
 
-function bundle() {
-  const require = createRequire(import.meta.url);
-  const { buildSync } = require(
-    require.resolve('esbuild', { paths: [require.resolve('vitest'), process.cwd()] }),
-  );
-  return buildSync({
-    stdin: {
-      resolveDir: resolve(list('source', ['apps/web/src/games/last-local'])[0]),
-      contents: ['maps', 'simulation', 'sim-geometry', 'weapons', 'survival', 'special', 'tour']
-        .map((f) => "export * from './" + f + "'")
-        .join(';'),
-    },
-    bundle: true,
-    platform: 'node',
-    format: 'esm',
-    write: false,
-  }).outputFiles[0].text;
-}
+const bundle = () =>
+  bundleForNode({
+    dir: resolve(list('source', ['apps/web/src/games/last-local'])[0]),
+    contents: exportAll([
+      'maps',
+      'simulation',
+      'sim-geometry',
+      'weapons',
+      'survival',
+      'special',
+      'tour',
+    ]),
+  });
 
 function noise(seed) {
   let n = seed >>> 0 || 1;
@@ -184,12 +179,10 @@ const median = (values) => {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted.length ? sorted[Math.floor(sorted.length / 2)] : NaN;
 };
-const load = (code) =>
-  import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
 
 if (isMainThread) {
   const code = bundle();
-  const game = await load(code);
+  const game = await importCode(code);
   const maps = list(
     'maps',
     game.maps.map((m) => m.id),
@@ -294,6 +287,6 @@ if (isMainThread) {
     console.log('In order: Classic, Swarm, Siege.');
   }
 } else {
-  const game = await load(workerData);
+  const game = await importCode(workerData);
   parentPort.on('message', (job) => parentPort.postMessage(play(game, job)));
 }

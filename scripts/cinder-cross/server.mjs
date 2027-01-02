@@ -5,23 +5,16 @@ import { createRequire } from 'node:module';
 import { isIPv4 } from 'node:net';
 import { randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { loadGameModules, repoRoot } from '../lib/game-bundle.mjs';
 
 const require = createRequire(import.meta.url);
-const web = fileURLToPath(new URL('../../apps/web/', import.meta.url));
+const web = resolve(repoRoot, 'apps/web');
 const { WebSocketServer } = require(require.resolve('next/dist/compiled/ws', { paths: [web] }));
-const { buildSync } = require(require.resolve('esbuild', { paths: [require.resolve('vitest')] }));
 
-export async function loadModule(contents) {
-  const js = buildSync({
-    stdin: { resolveDir: web + 'src/games/cinder-cross', contents },
-    bundle: true,
-    platform: 'node',
-    format: 'esm',
-    write: false,
-  }).outputFiles[0].contents;
-  return import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
-}
+export const loadModule = (contents) =>
+  loadGameModules({ dir: 'apps/web/src/games/cinder-cross', contents });
 
 const { createGame, stepGame, decodeInput, inputBuffer, lanPath, maxPlayers } = await loadModule(
   'export * from "./engine"; export * from "./network-wire";',

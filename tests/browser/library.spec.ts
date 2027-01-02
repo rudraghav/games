@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { homeGameCount } from './home-catalogue';
 import { openGameSetup, requestAs, roomAs } from './helpers';
+import { joinRoom } from './rooms';
 
 test('catalogue ranks fit their poster and browser icons load', async ({ page }) => {
   await page.goto('/');
@@ -92,12 +93,7 @@ for (const name of ['Checkers', 'Mancala']) {
       await expect(page).toHaveURL(/\/rooms\/[\da-f-]+$/);
       id = new URL(page.url()).pathname.split('/').at(-1)!;
       const code = await page.locator('.room-code').innerText();
-      await friend.goto('/');
-      await friend.getByRole('button', { name: 'Join a room', exact: true }).click();
-      await friend.getByRole('textbox', { name: 'Your name', exact: true }).fill('Board Friend');
-      await friend.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
-      await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
-      await expect(friend).toHaveURL(page.url());
+      await joinRoom(friend, code, 'Board Friend', page.url());
       for (const player of [page, friend])
         await expect(player.getByRole('button', { name: /You’re ready/ })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeEnabled();

@@ -1,7 +1,8 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import path from 'node:path';
 import { openGameSetup, requestAs, roomAs, type RoomView } from './helpers';
+import { atWidths, expectReadable, shot } from './question-table';
+import { ownRooms, seatFriend } from './rooms';
 
 /**
  * Two truths and a lie at a real table: three friends write at once (the form
@@ -11,33 +12,9 @@ import { openGameSetup, requestAs, roomAs, type RoomView } from './helpers';
  * round, and an early reveal scores the unvoted seat nothing; and one person
  * plays a whole match against bots. Every room created here is closed again.
  */
-type Owned = { id?: string; players: Page[]; contexts: BrowserContext[] };
-const owned = new WeakMap<Page, Owned>();
+const own = ownRooms();
 
 test.use({ trace: 'off', screenshot: 'off' });
-
-test.afterEach(async ({ page }) => {
-  test.setTimeout(60000);
-  const run = owned.get(page);
-  if (!run) return;
-  try {
-    if (run.id) {
-      const response = await requestAs(page, `rooms/${run.id}`);
-      if (response.status() !== 404) {
-        expect(response.status()).toBe(200);
-        if (((await response.json()) as RoomView).status === 'playing')
-          expect((await requestAs(page, `rooms/${run.id}/abandon`, 'POST')).status()).toBe(200);
-        for (const actor of run.players)
-          expect([200, 404]).toContain(
-            (await requestAs(actor, `rooms/${run.id}/leave`, 'POST')).status(),
-          );
-        expect((await requestAs(page, `rooms/${run.id}`)).status()).toBe(404);
-      }
-    }
-  } finally {
-    for (const context of run.contexts) await context.close();
-  }
-});
 
 const detailKeys = [
   'correct_counts',
@@ -53,79 +30,11 @@ const detailKeys = [
   'voted',
 ].sort();
 
-const shot = (page: Page, name: string) =>
-  page.screenshot({
-    path: process.env.ICEBREAKER_SHOTS
-      ? path.join(process.env.ICEBREAKER_SHOTS, `${name}.png`)
-      : test.info().outputPath(`${name}.png`),
-    fullPage: true,
-  });
-
-/** No sideways page scroll, nothing under 12px, four weights, enabled controls 44px on a phone. */
-async function fits(page: Page, root: string) {
-  await page.evaluate(() => document.fonts.ready);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  const problems = await page.locator(root).evaluate((node) => {
-    const found: string[] = [];
-    for (const element of node.querySelectorAll<HTMLElement>('*')) {
-      if (!element.offsetParent || element.closest('svg, .sr-only')) continue;
-      const own = [...element.childNodes].some(
-        (child) => child.nodeType === 3 && child.textContent!.trim(),
-      );
-      if (own && parseFloat(getComputedStyle(element).fontSize) < 12)
-        found.push(`text ${element.className}`);
-      const weight = Number(getComputedStyle(element).fontWeight);
-      if (own && ![400, 500, 600, 700].includes(weight)) found.push(`weight ${weight}`);
-    }
-    if (innerWidth >= 768) return found;
-    for (const control of node.querySelectorAll<HTMLElement>(
-      'button:not(:disabled), input:not(:disabled), textarea:not(:disabled)',
-    )) {
-      if (!control.offsetParent || control.closest('.horizontal-rail')) continue;
-      const box = control.getBoundingClientRect();
-      if (box.height < 44) found.push(`target ${control.textContent?.trim()} ${box.height}`);
-    }
-    return found;
-  });
-  expect(problems).toEqual([]);
-}
-
-async function atWidths(page: Page, root: string, name: string) {
-  const phone = test.info().project.name === 'phone';
-  for (const [width, height] of phone
-    ? ([
-        [320, 720],
-        [390, 844],
-      ] as const)
-    : ([[1440, 1000]] as const)) {
-    await page.setViewportSize({ width, height });
-    await fits(page, root);
-    await shot(page, `two-truths-${name}-${width}`);
-  }
-}
-
-async function join(browser: Browser, page: Page, baseURL: string, run: Owned, name: string) {
-  const code = await page.locator('.room-code').innerText();
-  const use = test.info().project.use;
-  const context = await browser.newContext({
-    baseURL,
-    viewport: page.viewportSize()!,
-    userAgent: use.userAgent,
-    deviceScaleFactor: use.deviceScaleFactor,
-    isMobile: use.isMobile,
-    hasTouch: use.hasTouch,
-  });
-  run.contexts.push(context);
-  const friend = await context.newPage();
-  run.players.push(friend);
-  await friend.goto('/');
-  await friend.getByRole('button', { name: 'Join a room', exact: true }).click();
-  await friend.getByRole('textbox', { name: 'Your name', exact: true }).fill(name);
-  await friend.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
-  await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
-  await expect(friend).toHaveURL(page.url());
-  return friend;
-}
+/** What this table's text and controls are checked for. */
+const readable = {
+  controls: 'button:not(:disabled), input:not(:disabled), textarea:not(:disabled)',
+  weights: true,
+};
 
 /** Types a field the way a person does: fill it, then leave it. */
 async function type(page: Page, slot: number, text: string) {
@@ -201,11 +110,9 @@ const cyLines = [
 test('three friends write at once, then each round hides the lie until it is revealed', async ({
   page,
   browser,
-  baseURL,
 }) => {
   test.setTimeout(360000);
-  const run: Owned = { players: [page], contexts: [] };
-  owned.set(page, run);
+  const run = own(page);
   await page.goto('/');
   const dialog = await openGameSetup(page, 'two-truths');
   await dialog.getByRole('textbox', { name: 'Your name', exact: true }).fill('Host Asha');
@@ -213,8 +120,8 @@ test('three friends write at once, then each round hides the lie until it is rev
   await expect(page).toHaveURL(/\/rooms\/[\da-f-]+$/);
   run.id = new URL(page.url()).pathname.split('/').at(-1)!;
   const roomId = run.id;
-  const ben = await join(browser, page, baseURL!, run, 'Friend Ben');
-  const cy = await join(browser, page, baseURL!, run, 'Friend Cy');
+  const ben = await seatFriend(browser, page, run, 'Friend Ben');
+  const cy = await seatFriend(browser, page, run, 'Friend Cy');
   const players = [page, ben, cy];
   for (const actor of players)
     expect((await requestAs(actor, `rooms/${roomId}/ready`, 'PUT', { ready: true })).status()).toBe(
@@ -265,7 +172,7 @@ test('three friends write at once, then each round hides the lie until it is rev
   // Nothing typed is ever a move label in history.
   for (const event of (await roomAs(page, roomId)).activity ?? [])
     for (const line of hostLines) expect(event.label).not.toContain(line);
-  await atWidths(page, '.tt-game', 'writing');
+  await atWidths(page, '.tt-game', 'two-truths-writing', readable);
 
   // Before the host locks in, the friends and the big screen know nothing of it.
   for (const actor of [ben, cy]) {
@@ -341,7 +248,7 @@ test('three friends write at once, then each round hides the lie until it is rev
   // Ben votes by tapping a statement; Cy then sees one tick and Reveal now.
   await ben.reload();
   await expect(ben.locator('button.tt-statement__body')).toHaveCount(3);
-  await atWidths(ben, '.tt-game', 'voting');
+  await atWidths(ben, '.tt-game', 'two-truths-voting', readable);
   await ben
     .getByRole('button', { name: `I think this is the lie: ${round.statements[0]}`, exact: true })
     .click();
@@ -377,7 +284,7 @@ test('three friends write at once, then each round hides the lie until it is rev
   await expect(tv.locator('.screen-statements li[data-lie="true"]')).toContainText(hostLines[1]);
   await shot(tv, `two-truths-screen-reveal-1280-${test.info().project.name}`);
   await tv.close();
-  await atWidths(cy, '.tt-game', 'reveal');
+  await atWidths(cy, '.tt-game', 'two-truths-reveal', readable);
 
   // Anyone moves on: round 2 is Ben's, and Cy's set is still nowhere.
   await expect(cy.locator('.tt-game .button--primary')).toHaveCount(1);
@@ -395,8 +302,7 @@ test('three friends write at once, then each round hides the lie until it is rev
 
 test('one person plays Two truths and a lie against bots to the final result', async ({ page }) => {
   test.setTimeout(480000);
-  const run: Owned = { players: [page], contexts: [] };
-  owned.set(page, run);
+  const run = own(page);
   await page.goto('/');
   const dialog = await openGameSetup(page, 'two-truths');
   await dialog.getByRole('textbox', { name: 'Your name', exact: true }).fill('Solo Ira');
@@ -452,6 +358,6 @@ test('one person plays Two truths and a lie against bots to the final result', a
   await expect(page.locator('.tt-board tbody').getByText('Winner')).toHaveCount(
     final.game!.winners.length,
   );
-  await fits(page, '.tt-game');
+  await expectReadable(page, '.tt-game', readable);
   await shot(page, `two-truths-final-${test.info().project.name}`);
 });

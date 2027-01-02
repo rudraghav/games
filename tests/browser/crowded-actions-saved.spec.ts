@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Locator } from '@playwright/test';
 import { blackjackDetails } from '../../packages/api-client/src/casino-details';
 import {
+  expectPageFits,
   openGameSetup,
   attachPreviewAccess,
   openRoomOptions,
@@ -38,9 +39,6 @@ async function keyboard(actor: Page, control: Locator) {
   await expect(control).toBeEnabled();
   await control.focus();
   await actor.keyboard.press('Enter');
-}
-async function noOverflow(actor: Page) {
-  expect(await actor.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 const publicDeal = (room: RoomView) =>
   room.game!.players.map((player) => ({
@@ -153,7 +151,7 @@ test('saved crowded-action families preserve exact moves, public state and narro
       const fresh = await roomAs(actor, roomId!);
       expect(fresh.match_id).toBe(expected.match_id);
       expect(fresh.match_version).toBe(expected.match_version);
-      await noOverflow(actor);
+      await expectPageFits(actor);
       return fresh;
     }
 
@@ -323,7 +321,7 @@ test('saved crowded-action families preserve exact moves, public state and narro
     const word = guessing.game!.community.find((card) => card.id === guess.action.choice)!;
     for (const width of info.project.name === 'phone' ? [320, 390] : [1440]) {
       await operative.setViewportSize({ width, height: 900 });
-      await noOverflow(operative);
+      await expectPageFits(operative);
       expect(
         await operative.locator('.word-tile strong').evaluateAll((labels) =>
           labels.every((label) => {

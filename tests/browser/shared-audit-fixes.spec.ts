@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { midgameScenarios } from '../../apps/web/src/stories/generated/midgame-scenarios';
 import { requestAs, transportTelemetry } from './helpers';
+import { openMidgame, showScenario } from './midgame';
 
 test.skip(Boolean(process.env.GAMES_TEST_URL), 'Bounded local verification only.');
 test.use({ trace: 'off', screenshot: 'off', reducedMotion: 'reduce' });
@@ -17,9 +18,8 @@ test('all four Uno colours fit the decision dock at narrow, phone, tablet and de
   )!;
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/design/midgame');
-    await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption(item.game);
-    await page.getByLabel('Mid-game scenario').selectOption(item.id);
+    await openMidgame(page);
+    await showScenario(page, item);
     await page.evaluate(() => document.fonts.ready);
     const choices = page.locator('.action-panel .action-choices button');
     await expect(choices).toHaveCount(4);

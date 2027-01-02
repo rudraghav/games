@@ -13,7 +13,7 @@ import {
 } from '../../apps/web/src/stories/fixtures/astrology';
 import dstChart from '../../apps/web/src/stories/fixtures/astrology-dst-synthetic.json' with { type: 'json' };
 import { tarotReadingExample } from '../../apps/web/src/stories/fixtures/tarot-reading';
-import { drawTarotCard, requestAs, roomAs } from './helpers';
+import { expectPageFits, drawTarotCard, requestAs, roomAs } from './helpers';
 
 test.use({ trace: 'off', screenshot: 'off' });
 test.skip(!!process.env.GAMES_TEST_URL, 'Synthetic provider tests use local development only.');
@@ -245,9 +245,6 @@ async function details(page: Page) {
     .getByRole('combobox', { name: 'Choose birthplace', exact: true })
     .selectOption(syntheticPlace.id);
 }
-async function noOverflow(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-}
 async function capture(page: Page, name: string) {
   await page.evaluate(() => document.fonts.ready);
   const scroll = await page.evaluate(() => ({ x: scrollX, y: scrollY }));
@@ -322,7 +319,7 @@ test('opting out of Fun preserves Classic across refresh and shows all three rea
     expect(requests[0]).not.toHaveProperty('astrology');
     expect(requests[0]).not.toHaveProperty('reuse_saved_astrology');
     await expect(page.getByRole('region', { name: 'Saved astrology reading' })).toHaveCount(0);
-    await noOverflow(page);
+    await expectPageFits(page);
   });
 });
 
@@ -374,7 +371,7 @@ test('Fun style survives refresh and retry, then opens the same character scenes
     await expect(fun).toBeChecked();
     await page.reload();
     await expect(fun).toBeChecked();
-    await noOverflow(page);
+    await expectPageFits(page);
 
     const room = await roomAs(page, roomId);
     const failures: string[] = [];
@@ -449,7 +446,7 @@ test('Fun style survives refresh and retry, then opens the same character scenes
     await expect(fun).toBeChecked();
     await page.locator('.tarot-image-credits summary').click();
     await expect(page.locator('.tarot-image-credits li').first()).toBeVisible();
-    await noOverflow(page);
+    await expectPageFits(page);
     archiveStyle = undefined;
     await page.reload();
     await expect(page.getByText('Saved Tarot reading', { exact: true })).toBeVisible();
@@ -482,7 +479,7 @@ for (const system of ['western', 'vedic'] as const)
         charts.locator(system === 'western' ? '.astrology-wheel' : '.astrology-diamond'),
       ).toBeVisible();
       expect(chartInputs[0].system).toBe(system);
-      await noOverflow(page);
+      await expectPageFits(page);
       await capture(page, `${system}-only-preview-320`);
       await page
         .getByRole('textbox', { name: 'What’s on your mind?' })
@@ -640,7 +637,7 @@ test('the reading CTA morphs in place into progress and returns keyboard focus o
       await expect(page.locator('.tarot-reading')).toBeVisible();
       expect(posts).toBe(2);
       expect(requests).toHaveLength(1);
-      await noOverflow(page);
+      await expectPageFits(page);
     } finally {
       release();
     }
@@ -784,7 +781,7 @@ for (const motion of ['no-preference', 'reduce'] as const) {
           }),
         );
         expect(posts).toBe(1);
-        await noOverflow(page);
+        await expectPageFits(page);
         release();
         await expect(page.locator('.tarot-reading')).toBeVisible();
         expect(requests).toHaveLength(1);
@@ -883,7 +880,7 @@ test('a held request polls actual stages and provider fallbacks without another 
         await expect(meter).toHaveAttribute('aria-valuenow', String(percent));
         expect(await page.evaluate(() => scrollY)).toBe(0);
         expect(Number(await meter.getAttribute('aria-valuenow'))).toBeLessThan(100);
-        await noOverflow(page);
+        await expectPageFits(page);
         await panel.screenshot({ path: test.info().outputPath(`progress-${provider}-320.png`) });
       }
       for (const [stage, percent, label] of [
@@ -993,7 +990,7 @@ test('saved progress survives refresh and slow estimates never claim completion'
     await expect(panel).toContainText(retryDetail);
     await expect(panel).not.toContainText('0 sec remaining');
     await expect(panel).not.toContainText('100%');
-    await noOverflow(page);
+    await expectPageFits(page);
     await panel.screenshot({ path: test.info().outputPath('progress-slow-320.png') });
     setView({
       ...saved,
@@ -1108,7 +1105,7 @@ test('an unavailable provider and a paused room keep the spread readable without
     await expect(read).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Retry reading', exact: true })).toHaveCount(0);
     await expect(page.locator('.tarot-spread .tarot-name')).toHaveText(names);
-    await noOverflow(page);
+    await expectPageFits(page);
     await capture(page, 'provider-unavailable-320');
 
     setView({ status: 'ready', reading: null, api_tier: 'paid', question: '', message: '' });
@@ -1120,7 +1117,7 @@ test('an unavailable provider and a paused room keep the spread readable without
     await expect(read).toBeDisabled();
     await expect(page.locator('.tarot-spread .tarot-name')).toHaveText(names);
     expect(requests).toHaveLength(0);
-    await noOverflow(page);
+    await expectPageFits(page);
   });
 });
 
@@ -1274,7 +1271,7 @@ test('a failed request checks saved status before offering a manual retry', asyn
       await expect(page.getByRole('textbox', { name: 'What’s on your mind?' })).toHaveValue(
         question,
       );
-      await noOverflow(page);
+      await expectPageFits(page);
       await capture(page, 'retry-after-status-check-320');
       await retry.click();
       await expect(page.locator('.tarot-reading')).toBeVisible();
@@ -1323,7 +1320,7 @@ for (const code of ['rate_limited', 'daily_limit'] as const)
       await expect(
         page.getByRole('checkbox', { name: 'Include astrology', exact: true }),
       ).toBeChecked();
-      await noOverflow(page);
+      await expectPageFits(page);
       await capture(page, `${code}-cooldown-320`);
       await expect(retry).toBeEnabled({ timeout: 15000 });
       expect(requests).toHaveLength(0);
@@ -1404,7 +1401,7 @@ test('a lost generation response recovers the saved reading without a second sub
     await page.reload();
     await expect.poll(() => page.locator('.tarot-reading').innerText()).toBe(rendered);
     expect(submissions).toBe(1);
-    await noOverflow(page);
+    await expectPageFits(page);
     await capture(page, 'recovered-lost-response');
   });
 });
@@ -1464,10 +1461,10 @@ test('both calculated charts are inspectable, saved and hideable without regener
     await expect(
       charts.getByRole('table', { name: 'Whole-sign houses' }).locator('tbody tr'),
     ).toHaveCount(12);
-    await noOverflow(page);
+    await expectPageFits(page);
     await capture(page, 'both-vedic-preview');
     await page.setViewportSize({ width: 320, height: 740 });
-    await noOverflow(page);
+    await expectPageFits(page);
     await capture(page, 'both-vedic-320');
     await charts.getByRole('tab', { name: 'Western', exact: true }).click();
     const inspector = charts.getByRole('combobox', { name: 'Inspect chart' }).first();
@@ -1551,7 +1548,7 @@ test('changed inputs reject stale places and chart previews; opting out omits bi
     await expect(page.locator('.tarot-reading')).toBeVisible();
     expect(requests[0]).not.toHaveProperty('astrology');
     expect(requests[0]).not.toHaveProperty('reuse_saved_astrology');
-    await noOverflow(page);
+    await expectPageFits(page);
   });
 });
 
@@ -1581,7 +1578,7 @@ test('historical preview shows resolved offset seconds and clears them when deta
     const resolution = page.getByRole('status', { name: 'Calculated time zone', exact: true });
     await expect(resolution).toHaveText('Calculated using Asia/Kolkata · UTC+05:21:10');
     await expect(page.getByRole('note')).toContainText('Check the calculated UTC offset');
-    await noOverflow(page);
+    await expectPageFits(page);
     await page.getByLabel('Birth time', { exact: true }).fill('12:01');
     await expect(resolution).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Calculated birth charts' })).toHaveCount(0);
@@ -1627,7 +1624,7 @@ test('ambiguous local time requires an explicit occurrence and nonexistent times
     await page.getByRole('button', { name: 'Preview chart', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Read my cards', exact: true })).toBeDisabled();
     await page.setViewportSize({ width: 320, height: 740 });
-    await noOverflow(page);
+    await expectPageFits(page);
     await capture(page, 'ambiguous-time-320');
     await page.getByRole('button', { name: 'Second occurrence (UTC-05:00)' }).click();
     await page.getByRole('button', { name: 'Preview chart', exact: true }).click();
@@ -1648,7 +1645,7 @@ test('ambiguous local time requires an explicit occurrence and nonexistent times
     ).toBeVisible();
     await expect(page.getByRole('region', { name: 'Calculated birth charts' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Read my cards', exact: true })).toBeDisabled();
-    await noOverflow(page);
+    await expectPageFits(page);
     await capture(page, 'invalid-time');
   });
 });
@@ -1751,7 +1748,7 @@ if (process.env.GAMES_ASTROLOGY_LIVE === '1')
       await expect(charts.locator('.astrology-diamond')).toBeVisible();
       await expect(charts).toContainText('Astronomy Engine');
       await expect(page.getByRole('button', { name: 'Read my cards', exact: true })).toBeEnabled();
-      await noOverflow(page);
+      await expectPageFits(page);
       await capture(page, 'real-calculator-preview');
     });
   });

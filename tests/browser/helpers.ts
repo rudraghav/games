@@ -153,6 +153,17 @@ export async function roomAs(page: Page, id: string): Promise<RoomView> {
   return response.json();
 }
 
+/** The page has no sideways scroll; a failure says how wide it is. */
+export async function expectPageFits(page: Page): Promise<void> {
+  const { content, screen } = await page.evaluate(() => ({
+    content: document.documentElement.scrollWidth,
+    screen: innerWidth,
+  }));
+  expect(content, `the page is ${content}px wide on a ${screen}px screen`).toBeLessThanOrEqual(
+    screen,
+  );
+}
+
 /** Explicit setup remains useful for saved-game fixtures with custom seats/rules.
  * Public game entry and quick play are exercised separately in game-entry.spec.
  */

@@ -13,6 +13,7 @@ import {
   type RoomView,
   openRoomOptions,
 } from './helpers';
+import { joinRoom } from './rooms';
 import { matchPlayer } from './fullmatch-player';
 
 // Explicit long-running acceptance, separate from quick UI regressions. Decisions
@@ -174,14 +175,7 @@ test('every game finishes at both seat limits, renders results, rematches and ke
       friend.setDefaultNavigationTimeout(30000);
       players.push(friend);
       await attachPreviewAccess(friend);
-      await friend.goto('/');
-      await friend.getByRole('button', { name: 'Join a room', exact: true }).click();
-      await friend
-        .getByRole('textbox', { name: 'Your name', exact: true })
-        .fill(`Full Match Friend ${seat}`);
-      await friend.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
-      await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
-      await expect(friend).toHaveURL(page.url(), { timeout: 45000 });
+      await joinRoom(friend, code, `Full Match Friend ${seat}`, page.url(), { timeout: 45000 });
     }
     const identities: string[] = await Promise.all(
       players.map(async (player) => (await checked(player, 'me', 'GET')).profile.id),

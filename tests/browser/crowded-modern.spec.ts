@@ -1,21 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import {
-  midgameScenarios,
-  type MidgameScenario,
-} from '../../apps/web/src/stories/generated/midgame-scenarios';
+import { midgameScenarios } from '../../apps/web/src/stories/generated/midgame-scenarios';
+import { openMidgame, showScenario } from './midgame';
 
 const games = ['flip-7', 'trio', 'azul', 'gem-market', 'sea-salt-paper', 'the-gang', 'six-nimmt'];
 const scenarios = midgameScenarios.filter((item) => games.includes(item.game));
 test.skip(Boolean(process.env.GAMES_TEST_URL), 'Engine projection review is local-only.');
 test.use({ trace: 'off', screenshot: 'off', reducedMotion: 'reduce' });
-
-async function show(page: Page, item: MidgameScenario) {
-  await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption(item.game);
-  await page
-    .getByRole('combobox', { name: 'Mid-game scenario', exact: true })
-    .selectOption(item.id);
-  await expect(page.locator('.midgame-review-table')).toHaveAttribute('data-midgame', item.id);
-}
 
 async function expandCollections(page: Page) {
   // Index stable details, not the shrinking set of closed details.
@@ -28,9 +18,7 @@ async function expandCollections(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/design/midgame');
-  await expect(page.getByRole('heading', { name: 'Mid-game workspace review' })).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
+  await openMidgame(page);
 });
 
 test('all seven modern families keep expanded collections within rows at compact and wide widths', async ({
@@ -42,7 +30,7 @@ test('all seven modern families keep expanded collections within rows at compact
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
     for (const item of scenarios) {
-      await show(page, item);
+      await showScenario(page, item);
       await expandCollections(page);
       const measured = await page.locator('.midgame-review-table').evaluate((root) => {
         const visible = (element: Element) => (element as HTMLElement).checkVisibility();
@@ -137,7 +125,7 @@ test('private Paper choices have keyboard navigation and explicit selection whil
 }, info) => {
   await page.setViewportSize({ width: info.project.name === 'phone' ? 320 : 768, height: 900 });
   const item = scenarios.find((entry) => entry.id === 'sea-salt-paper-4-31-63')!;
-  await show(page, item);
+  await showScenario(page, item);
   const rail = page.locator('.paper-choice-rail');
   const viewport = rail.getByRole('group', { name: 'Discard cards to choose', exact: true });
   const choices = rail.locator('.paper-playing-card');
@@ -196,7 +184,7 @@ test('legally cleared Trio positions keep their names and are never reveal contr
   for (const item of scenarios.filter(
     (entry) => entry.game === 'trio' && entry.id.endsWith('-crowded'),
   )) {
-    await show(page, item);
+    await showScenario(page, item);
     const current = page.locator('.trio-player[data-current="true"]');
     await expect(current).toContainText(
       (await current.getAttribute('data-own')) === 'true' ? 'your turn' : 'their turn',

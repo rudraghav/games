@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { drawTarotCard, openGameSetup, attachPreviewAccess, requestAs, roomAs } from './helpers';
+import { closeRoom } from './rooms';
 
 // Explicit live evaluation: two guests, two bounded provider calls, three owned rooms.
 test.skip(
@@ -60,11 +61,7 @@ test('live charts, private saved readings, opt-out and Deal inspection', async (
     return id;
   }
   async function close(actor: Page, id: string) {
-    const state = await roomAs(actor, id);
-    if (state.status === 'playing')
-      expect((await requestAs(actor, `rooms/${id}/abandon`, 'POST')).status()).toBe(200);
-    expect((await requestAs(actor, `rooms/${id}/leave`, 'POST')).status()).toBe(200);
-    expect((await requestAs(actor, `rooms/${id}`)).status()).toBe(404);
+    await closeRoom(id, [actor]);
     counts.roomsClosed++;
   }
   try {

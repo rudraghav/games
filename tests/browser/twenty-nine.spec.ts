@@ -1,7 +1,8 @@
 import path from 'node:path';
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../../packages/api-client/src/generated/schema';
-import { openGameSetup, openRoomOptions, requestAs, roomAs, type RoomView } from './helpers';
+import { expectPageFits, openGameSetup, openRoomOptions, requestAs, roomAs } from './helpers';
+import { ownRooms, seatFriend } from './rooms';
 
 /**
  * 29 at a real table, on both projects. One person with three bots plays a short
@@ -17,33 +18,9 @@ import { openGameSetup, openRoomOptions, requestAs, roomAs, type RoomView } from
  * the reveal, the deal summary and the final table.
  */
 type Card = components['schemas']['CardView'];
-type Owned = { id?: string; players: Page[]; contexts: BrowserContext[] };
-const owned = new WeakMap<Page, Owned>();
+const own = ownRooms(90_000);
 
 test.use({ trace: 'off', screenshot: 'off' });
-
-test.afterEach(async ({ page }) => {
-  test.setTimeout(90000);
-  const run = owned.get(page);
-  if (!run) return;
-  try {
-    if (run.id) {
-      const response = await requestAs(page, `rooms/${run.id}`);
-      if (response.status() !== 404) {
-        expect(response.status()).toBe(200);
-        if (((await response.json()) as RoomView).status === 'playing')
-          expect((await requestAs(page, `rooms/${run.id}/abandon`, 'POST')).status()).toBe(200);
-        for (const actor of [...run.players].reverse())
-          expect([200, 404]).toContain(
-            (await requestAs(actor, `rooms/${run.id}/leave`, 'POST')).status(),
-          );
-        expect((await requestAs(page, `rooms/${run.id}`)).status()).toBe(404);
-      }
-    }
-  } finally {
-    for (const context of run.contexts) await context.close();
-  }
-});
 
 /** Craft-check screenshots: 390 and 320 on a phone, 1440 on desktop, carpet in view. */
 const taken = new Set<string>();
@@ -73,7 +50,7 @@ async function shot(page: Page, name: string) {
 /** No sideways scroll, no interface text under 12px, 44px enabled targets on a phone. */
 async function fits(page: Page) {
   await page.evaluate(() => document.fonts.ready);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expectPageFits(page);
   const problems = await page.locator('.trick-game').evaluate((node) => {
     const found: string[] = [];
     for (const element of node.querySelectorAll<HTMLElement>('*')) {
@@ -179,35 +156,11 @@ async function waitMoved(page: Page, roomId: string, version: number | null) {
     .not.toBe(version);
 }
 
-async function join(browser: Browser, page: Page, baseURL: string, run: Owned, name: string) {
-  const code = await page.locator('.room-code').innerText();
-  const use = test.info().project.use;
-  const context = await browser.newContext({
-    baseURL,
-    viewport: page.viewportSize()!,
-    userAgent: use.userAgent,
-    deviceScaleFactor: use.deviceScaleFactor,
-    isMobile: use.isMobile,
-    hasTouch: use.hasTouch,
-  });
-  run.contexts.push(context);
-  const friend = await context.newPage();
-  run.players.push(friend);
-  await friend.goto('/');
-  await friend.getByRole('button', { name: 'Join a room', exact: true }).click();
-  await friend.getByRole('textbox', { name: 'Your name', exact: true }).fill(name);
-  await friend.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
-  await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
-  await expect(friend).toHaveURL(page.url());
-  return friend;
-}
-
 test('one player bids, sets a trump, plays tricks and finishes a short match against three bots', async ({
   page,
 }) => {
   test.setTimeout(900000);
-  const run: Owned = { players: [page], contexts: [] };
-  owned.set(page, run);
+  const run = own(page);
   await page.goto('/');
   const dialog = await openGameSetup(page, 'twenty-nine');
   await dialog.getByRole('textbox', { name: 'Your name', exact: true }).fill('Twenty Nine Solo');
@@ -358,11 +311,9 @@ test('one player bids, sets a trump, plays tricks and finishes a short match aga
 test('two friends with two bots play a deal and never see each other’s hand or hidden trump', async ({
   page,
   browser,
-  baseURL,
 }) => {
   test.setTimeout(600000);
-  const run: Owned = { players: [page], contexts: [] };
-  owned.set(page, run);
+  const run = own(page);
   await page.goto('/');
   const dialog = await openGameSetup(page, 'twenty-nine');
   await dialog.getByRole('textbox', { name: 'Your name', exact: true }).fill('Host Asha');
@@ -372,7 +323,7 @@ test('two friends with two bots play a deal and never see each other’s hand or
   await expect(page).toHaveURL(/\/rooms\/[\da-f-]+$/);
   const roomId = new URL(page.url()).pathname.split('/').at(-1)!;
   run.id = roomId;
-  const friend = await join(browser, page, baseURL!, run, 'Friend Ben');
+  const friend = await seatFriend(browser, page, run, 'Friend Ben');
   for (const actor of [page, friend])
     expect((await requestAs(actor, `rooms/${roomId}/ready`, 'PUT', { ready: true })).ok()).toBe(
       true,

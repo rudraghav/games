@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openGameSetup, requestAs, roomAs, type RoomView, openRoomOptions } from './helpers';
+import { joinRoom } from './rooms';
 
 test('modern covers and every modern table fit with readable touch controls', async ({ page }) => {
   await page.goto('/');
@@ -65,14 +66,7 @@ test('friends click modern game decisions and refresh the saved table', async ({
       contexts.push(context);
       const friend = await context.newPage();
       players.push(friend);
-      await friend.goto('/');
-      await friend.getByRole('button', { name: 'Join a room', exact: true }).click();
-      await friend
-        .getByRole('textbox', { name: 'Your name', exact: true })
-        .fill(`Modern Friend ${seat}`);
-      await friend.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
-      await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
-      await expect(friend).toHaveURL(page.url());
+      await joinRoom(friend, code, `Modern Friend ${seat}`, page.url());
     }
     const identities: string[] = await Promise.all(
       players.map(async (actor) => (await checked(actor, 'me', 'GET')).profile.id),

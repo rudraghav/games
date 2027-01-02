@@ -6,20 +6,17 @@ import {
   teenPattiDetails,
   gangDetails,
 } from '../../packages/api-client/src/index';
-import { openGameSetup, openRoomOptions, requestAs, roomAs } from './helpers';
+import { expectPageFits, openGameSetup, openRoomOptions, requestAs, roomAs } from './helpers';
+import { openMidgame, showScenario } from './midgame';
 
 test.use({ reducedMotion: 'reduce', trace: 'off' });
 
 async function scenario(page: Page, id: string) {
   test.skip(Boolean(process.env.GAMES_TEST_URL), 'Deterministic fixtures run on the local app.');
   const fixture = midgameScenarios.find((item) => item.id === id)!;
-  await page.goto('/design/midgame');
-  await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption(fixture.game);
-  await page.getByRole('combobox', { name: 'Mid-game scenario', exact: true }).selectOption(id);
+  await openMidgame(page);
+  await showScenario(page, fixture);
   return fixture;
-}
-async function fits(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 
 test('Rummy explains a legal declaration before committing and the resulting points after it', async ({
@@ -50,7 +47,7 @@ test('Rummy explains a legal declaration before committing and the resulting poi
   await witness.locator('summary').click();
   await expect(witness).toContainText('The sequence requirement is met');
   await expect(witness).toContainText('pure sequence');
-  await fits(page);
+  await expectPageFits(page);
   await page.getByRole('button', { name: `Declare · discard ${card.label}`, exact: true }).click();
   const ledger = page.getByRole('region', { name: 'Rummy score explanation', exact: true });
   await expect(ledger).toBeVisible();
@@ -59,7 +56,7 @@ test('Rummy explains a legal declaration before committing and the resulting poi
   ).toBeVisible();
   await expect(ledger.getByRole('listitem')).toHaveCount(fixture.seats);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await fits(page);
+  await expectPageFits(page);
 });
 
 test('Rummy warns before an invalid declaration and keeps the selection when cancelled', async ({
@@ -94,7 +91,7 @@ test('Rummy warns before an invalid declaration and keeps the selection when can
     page.getByRole('button', { name: `Discard ${card.label}`, exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel('Submitted action')).toHaveText('No action submitted');
-  await fits(page);
+  await expectPageFits(page);
 });
 
 test('Teen Patti names both sideshow parties and public seen status', async ({ page }) => {
@@ -126,7 +123,7 @@ test('Teen Patti names both sideshow parties and public seen status', async ({ p
         seen ? 'Seen' : 'Blind',
       );
   }
-  await fits(page);
+  await expectPageFits(page);
 });
 
 test('casino docks show every choice, its cost and why a wager cannot be sent yet', async ({
@@ -182,7 +179,7 @@ test('casino docks show every choice, its cost and why a wager cannot be sent ye
   const splitButton = dock.getByRole('button', { name: splitOption.label, exact: true });
   await expect(splitButton).toHaveText(/\+\d+$/);
   await expect(dock.locator('.action-context')).toContainText('Split adds');
-  await fits(page);
+  await expectPageFits(page);
 });
 
 test('casino chip previews stay local until a bet is committed', async ({ page }, info) => {
@@ -198,7 +195,7 @@ test('casino chip previews stay local until a bet is committed', async ({ page }
   await dock.getByRole('button', { name: 'Min 4', exact: true }).click();
   await expect(dock).toContainText('Add 2 chips · 196 left unbet');
   await expect(submitted).toHaveText('No action submitted');
-  await fits(page);
+  await expectPageFits(page);
 
   await scenario(page, 'blackjack-7-31-2');
   const presets = dock.getByRole('group', { name: 'Place bet amounts' }).getByRole('button');
@@ -235,7 +232,7 @@ test('casino chip previews stay local until a bet is committed', async ({ page }
   await expect(dock.getByRole('button', { name: 'See my cards' })).toHaveAccessibleDescription(
     /2–4 chips/,
   );
-  await fits(page);
+  await expectPageFits(page);
   await direct.click();
   expect(JSON.parse((await submitted.textContent())!)).toMatchObject({ type: 'bet', amount: 2 });
 });
@@ -257,7 +254,7 @@ test('Skyjo exposes remaining final turns and the settled round calculation', as
   const ledger = page.getByRole('region', { name: 'Skyjo round score explanation', exact: true });
   await expect(ledger.getByRole('listitem')).toHaveCount(review.seats);
   await expect(ledger).toContainText(/removed columns/i);
-  await fits(page);
+  await expectPageFits(page);
 });
 
 test('Gang switches privacy copy after reveal and explains the public hand order', async ({
@@ -283,7 +280,7 @@ test('Gang switches privacy copy after reveal and explains the public hand order
   ).toHaveCount(fixture.seats);
   await page.getByText('Best five cards', { exact: true }).first().click();
   await expect(page.locator('.gang-revealed details[open] .playing-card')).toHaveCount(5);
-  await fits(page);
+  await expectPageFits(page);
 });
 
 test('a natural Blackjack round shows a saved per-hand ledger after refresh', async ({ page }) => {
@@ -343,7 +340,7 @@ test('a natural Blackjack round shows a saved per-hand ledger after refresh', as
     const text = await ledger.innerText();
     await page.reload();
     await expect(ledger).toHaveText(text, { useInnerText: true });
-    await fits(page);
+    await expectPageFits(page);
   } finally {
     if (id) {
       const room = await roomAs(page, id);

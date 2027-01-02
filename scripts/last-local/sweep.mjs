@@ -2,17 +2,13 @@
 // need their own device tests. Run from the project root.
 // node scripts/last-local/sweep.mjs [--all | <map-id> ...]
 // The per-gun opening matrix lives in last-local-v18.test.tsx.
-import { resolve } from 'node:path';
 import { strict as assert } from 'node:assert';
-import { createRequire } from 'node:module';
-const req = createRequire(import.meta.url);
-const { buildSync } = req(
-  req.resolve('esbuild', { paths: [req.resolve('vitest'), process.cwd()] }),
-);
-const code = buildSync({
-  stdin: {
-    resolveDir: resolve('apps/web/src/games/last-local'),
-    contents: [
+import { exportAll, loadGameModules } from '../lib/game-bundle.mjs';
+
+const { arcadeMaps, createState, guns, step, decision, choose, clear, ready, reloadMeter } =
+  await loadGameModules({
+    dir: 'apps/web/src/games/last-local',
+    contents: exportAll([
       'maps',
       'simulation',
       'sim-geometry',
@@ -20,17 +16,8 @@ const code = buildSync({
       'survival',
       'special',
       'sim-ballistics',
-    ]
-      .map((f) => "export * from './" + f + "'")
-      .join(';'),
-  },
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  write: false,
-}).outputFiles[0].contents;
-const { arcadeMaps, createState, guns, step, decision, choose, clear, ready, reloadMeter } =
-  await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
+    ]),
+  });
 const requested = process.argv.slice(2);
 const arenas =
   requested.length === 1 && requested[0] === '--all'

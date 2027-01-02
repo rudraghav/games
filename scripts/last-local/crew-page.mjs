@@ -1,11 +1,9 @@
 // The team waiting room and game for tests, without the party, the server or the relay.
 // Prints one HTML page. Open it twice in the same browser as ?me=asha and ?me=bo: the two tabs
 // find each other through a BroadcastChannel. Asha hosts. Nothing leaves the computer.
-import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
+import { findEsbuild, inlineScript } from '../lib/game-bundle.mjs';
 
-const require = createRequire(import.meta.url);
-const { build } = require(require.resolve('esbuild', { paths: [require.resolve('vitest')] }));
 const page = `
 import { mount } from './apps/web/src/games/last-local/arcade-entry';
 const names = { asha: 'Asha', bo: 'Bo', chi: 'Chi', dev: 'Dev' };
@@ -58,7 +56,7 @@ mount(document.querySelector('main'), {
     },
   },
 });`;
-const { outputFiles } = await build({
+const { outputFiles } = await findEsbuild().build({
   stdin: { contents: page, resolveDir: resolve('.'), loader: 'js' },
   bundle: true,
   write: false,
@@ -76,4 +74,4 @@ process.stdout.write(`<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">
 <title>Team run check</title>
 <style>body{margin:0;background:#121519}main{position:fixed;inset:0}${text('.css')}</style><main></main>
-<script>${text('.js').replace(/<\/script/gi, '<\\/script')}</script></html>`);
+<script>${inlineScript(text('.js'))}</script></html>`);

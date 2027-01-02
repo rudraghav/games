@@ -1,27 +1,18 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { openGameSetup, requestAs, roomAs, type RoomView } from './helpers';
+import { openGameSetup, requestAs, roomAs } from './helpers';
+import { closeRoom, friendContext, joinRoom } from './rooms';
 
 /** Rooms this file creates, with every human who must leave for each to close. */
 const owned = new Map<string, Page[]>();
 
-async function closeRoom(id: string, humans: Page[]) {
-  const [host] = humans;
-  const before = await requestAs(host, `rooms/${id}`);
-  if (before.status() === 404) return void owned.delete(id);
-  expect(before.status()).toBe(200);
-  if (((await before.json()) as RoomView).status === 'playing')
-    expect((await requestAs(host, `rooms/${id}/abandon`, 'POST')).status()).toBe(200);
-  for (const human of [...humans].reverse())
-    expect([200, 404]).toContain((await requestAs(human, `rooms/${id}/leave`, 'POST')).status());
-  expect((await requestAs(host, `rooms/${id}`)).status()).toBe(404);
-  owned.delete(id);
-}
-
 test.use({ trace: 'off' });
 test.afterEach(async () => {
   test.setTimeout(60000);
-  for (const [id, humans] of [...owned]) await closeRoom(id, humans);
+  for (const [id, humans] of [...owned]) {
+    await closeRoom(id, humans);
+    owned.delete(id);
+  }
 });
 
 /** Optional evidence screenshots for the release notes, outside the test output. */
@@ -89,7 +80,6 @@ async function savedAfter(actor: Page, roomId: string, version: number) {
 test('two friends bid, raise, call and roll on while each sees only their own dice', async ({
   page,
   browser,
-  baseURL,
 }) => {
   test.setTimeout(180000);
   const contexts: BrowserContext[] = [];
@@ -105,24 +95,11 @@ test('two friends bid, raise, call and roll on while each sees only their own di
     roomId = new URL(page.url()).pathname.split('/').at(-1)!;
     owned.set(roomId, humans);
     const code = await page.locator('.room-code').innerText();
-    const use = test.info().project.use;
-    const context = await browser.newContext({
-      baseURL,
-      viewport: page.viewportSize()!,
-      isMobile: use.isMobile,
-      hasTouch: use.hasTouch,
-      userAgent: use.userAgent,
-      deviceScaleFactor: use.deviceScaleFactor,
-    });
+    const context = await friendContext(browser, page);
     contexts.push(context);
     const friend = await context.newPage();
     humans.push(friend);
-    await friend.goto('/');
-    await friend.getByRole('button', { name: 'Join a room', exact: true }).click();
-    await friend.getByRole('textbox', { name: 'Your name', exact: true }).fill('Dice Friend');
-    await friend.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
-    await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
-    await expect(friend).toHaveURL(page.url());
+    await joinRoom(friend, code, 'Dice Friend', page.url());
     for (const actor of humans)
       expect((await requestAs(actor, `rooms/${roomId}/ready`, 'PUT', { ready: true })).ok()).toBe(
         true,
@@ -194,7 +171,10 @@ test('two friends bid, raise, call and roll on while each sees only their own di
     for (const actor of humans) await onlyOwnDice(actor, roomId);
     await expect(roller.locator('.liars-dice-bid h2')).toHaveText('No bid yet');
   } finally {
-    if (roomId && owned.has(roomId)) await closeRoom(roomId, humans);
+    if (roomId) {
+      await closeRoom(roomId, humans);
+      owned.delete(roomId);
+    }
     for (const context of contexts) await context.close();
   }
 });
@@ -241,4 +221,5 @@ test('one player plays Liar’s Dice against a bot to the finish', async ({ page
     'the last player with dice',
   );
   await closeRoom(roomId, [page]);
+  owned.delete(roomId);
 });

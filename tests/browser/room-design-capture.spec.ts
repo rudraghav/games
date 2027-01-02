@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { openGameSetup, requestAs, roomAs, openRoomOptions } from './helpers';
+import { joinRoom } from './rooms';
 
 const captureOnly = process.env.GAMES_DESIGN_CAPTURE === '1';
 test.skip(!captureOnly, 'Capture-only design audit, explicitly opt in.');
@@ -99,14 +100,7 @@ test('capture production lobby and representative human game tables', async ({
       contexts.push(context);
       const friend = await context.newPage();
       players.push(friend);
-      await friend.goto('/');
-      await friend.getByRole('button', { name: 'Join a room', exact: true }).click();
-      await friend
-        .getByRole('textbox', { name: 'Your name', exact: true })
-        .fill(`Audit Friend ${i} with long name`);
-      await friend.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
-      await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
-      await expect(friend).toHaveURL(page.url());
+      await joinRoom(friend, code, `Audit Friend ${i} with long name`, page.url());
       await call(friend, `rooms/${id}/heartbeat`);
     }
     await capture(page, '02-lobby-four');
@@ -197,12 +191,7 @@ test('capture a natural local result and rematch arrangement', async ({
     await expect(page).toHaveURL(/\/rooms\/[\da-f-]+$/);
     id = new URL(page.url()).pathname.split('/').at(-1)!;
     const code = await page.locator('.room-code').innerText();
-    await friend.goto('/');
-    await friend.getByRole('button', { name: 'Join a room', exact: true }).click();
-    await friend.getByRole('textbox', { name: 'Your name', exact: true }).fill('Layout Friend');
-    await friend.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
-    await friend.getByRole('button', { name: 'Join the room', exact: true }).click();
-    await expect(friend).toHaveURL(page.url());
+    await joinRoom(friend, code, 'Layout Friend', page.url());
     for (const actor of [page, friend])
       expect((await requestAs(actor, `rooms/${id}/ready`, 'PUT', { ready: true })).ok()).toBe(true);
     expect((await requestAs(page, `rooms/${id}/start`, 'POST')).ok()).toBe(true);

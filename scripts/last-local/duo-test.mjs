@@ -3,28 +3,17 @@
 import assert from 'node:assert/strict';
 import { setImmediate as next } from 'node:timers/promises';
 import { createRequire } from 'node:module';
+import { exportAll, loadGameModules } from '../lib/game-bundle.mjs';
 import { startDuo } from './duo-server.mjs';
+
 const require = createRequire(import.meta.url);
 const { WebSocket: WS } = require(
   require.resolve('next/dist/compiled/ws', { paths: ['apps/web'] }),
 );
-const { buildSync } = require(
-  require.resolve('esbuild', { paths: [require.resolve('vitest'), process.cwd()] }),
-);
-const js = buildSync({
-  stdin: {
-    resolveDir: process.cwd() + '/apps/web/src/games/last-local',
-    contents:
-      'export * from "./duo-client";export * from "./duo-wire";export {guns} from "./weapons";',
-  },
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  write: false,
-}).outputFiles[0].contents;
-const { connectDuo, guns, duoPath, validInvite, idle } = await import(
-  'data:text/javascript;base64,' + Buffer.from(js).toString('base64')
-);
+const { connectDuo, guns, duoPath, validInvite, idle } = await loadGameModules({
+  dir: 'apps/web/src/games/last-local',
+  contents: exportAll(['duo-client', 'duo-wire', 'weapons']),
+});
 const game = await startDuo({
   port: 0,
   html: '<head></head>',

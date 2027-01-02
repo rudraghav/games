@@ -8,6 +8,7 @@ import {
   roomAs,
   type RoomView,
 } from './helpers';
+import { closeRoom } from './rooms';
 
 /*
  * The Persian salon look (apps/web/src/games/table-themes.ts, salon-table.css) on the
@@ -46,12 +47,6 @@ async function botTable(page: Page, game: string, bots: number) {
   await expect(page.locator('.room-table-frame')).toBeVisible();
   await hideDevIndicator(page);
   return room;
-}
-
-async function close(page: Page, room: RoomView) {
-  if ((await roomAs(page, room.id)).status === 'playing')
-    expect((await requestAs(page, `rooms/${room.id}/abandon`, 'POST')).ok()).toBe(true);
-  expect((await requestAs(page, `rooms/${room.id}/leave`, 'POST')).ok()).toBe(true);
 }
 
 /** One legal move by the viewer, so the table is mid-game: a blind bet, a draw, a play. */
@@ -247,7 +242,7 @@ for (const { game, bots } of salon) {
         expect(backs.every(Boolean), 'Persian backs on the pile').toBe(true);
       }
     } finally {
-      await close(page, room);
+      await closeRoom(room.id, [page]);
     }
   });
 }
@@ -273,7 +268,7 @@ test('an earned card back wins over the Persian back at a salon table', async ({
     expect(report.carpet.every(Boolean)).toBe(true);
     expect(report.cushions.every(Boolean)).toBe(true);
   } finally {
-    await close(page, room);
+    await closeRoom(room.id, [page]);
   }
 });
 
@@ -306,6 +301,6 @@ test('a table outside the salon keeps its felt and standard back', async ({ page
     );
     expect(requested).toEqual([]);
   } finally {
-    await close(page, room);
+    await closeRoom(room.id, [page]);
   }
 });

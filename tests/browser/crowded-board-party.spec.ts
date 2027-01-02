@@ -1,8 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import {
-  midgameScenarios,
-  type MidgameScenario,
-} from '../../apps/web/src/stories/generated/midgame-scenarios';
+import { midgameScenarios } from '../../apps/web/src/stories/generated/midgame-scenarios';
+import { openMidgame, showScenario } from './midgame';
 
 const games = [
   'four-in-a-row',
@@ -20,13 +18,6 @@ const scenarios = midgameScenarios.filter((item) => games.includes(item.game));
 test.skip(Boolean(process.env.GAMES_TEST_URL), 'Legal projection review is local-only.');
 test.use({ trace: 'off', screenshot: 'off', reducedMotion: 'reduce' });
 
-async function show(page: Page, item: MidgameScenario) {
-  await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption(item.game);
-  await page
-    .getByRole('combobox', { name: 'Mid-game scenario', exact: true })
-    .selectOption(item.id);
-  await expect(page.locator('.midgame-review-table')).toHaveAttribute('data-midgame', item.id);
-}
 async function reset(page: Page) {
   await page.getByRole('checkbox', { name: 'Saving a move', exact: true }).uncheck();
   await page.getByRole('checkbox', { name: 'Disconnected', exact: true }).uncheck();
@@ -42,9 +33,7 @@ async function recorded(page: Page, action: unknown) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/design/midgame');
-  await expect(page.getByRole('heading', { name: 'Mid-game workspace review' })).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
+  await openMidgame(page);
 });
 
 test('crowded board, party and Tarot projections keep readable labels and full-size reachable controls', async ({
@@ -55,7 +44,7 @@ test('crowded board, party and Tarot projections keep readable labels and full-s
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
     for (const item of scenarios) {
-      await show(page, item);
+      await showScenario(page, item);
       const result = await page.locator('.midgame-review-table').evaluate((root) => {
         const visible = (node: Element) => (node as HTMLElement).checkVisibility();
         const controls = [
@@ -138,7 +127,7 @@ test('crowded decisions support keyboard selection, clear, blocked states and ex
   await page.setViewportSize({ width, height: 900 });
   for (const game of ['four-in-a-row', 'reversi', 'mancala']) {
     const item = midgameScenarios.find((entry) => entry.game === game)!;
-    await show(page, item);
+    await showScenario(page, item);
     const action = item.room.game!.actions![0];
     const name =
       game === 'four-in-a-row'
@@ -158,7 +147,7 @@ test('crowded decisions support keyboard selection, clear, blocked states and ex
   const board = midgameScenarios.find(
     (item) => item.game === 'checkers' && item.room.game!.actions!.length > 1,
   )!;
-  await show(page, board);
+  await showScenario(page, board);
   const [source] = board.next.action.choice.split(':');
   // Squares are found by board index: the second seat sees the board turned.
   const sourceControl = page.locator(`.board-grid > button[data-cell="${source}"]`);
@@ -179,7 +168,7 @@ test('crowded decisions support keyboard selection, clear, blocked states and ex
   const placement = midgameScenarios.find(
     (item) => item.game === 'boop' && item.room.game!.phase === 'placing',
   )!;
-  await show(page, placement);
+  await showScenario(page, placement);
   const place = placement.room.game!.actions!.find(
     (option) =>
       option.action.type === 'place' &&
@@ -195,7 +184,7 @@ test('crowded decisions support keyboard selection, clear, blocked states and ex
   const boop = midgameScenarios.find(
     (item) => item.game === 'boop' && item.room.game!.phase === 'graduating',
   )!;
-  await show(page, boop);
+  await showScenario(page, boop);
   const geometry = () =>
     page.locator('.boop-table').evaluate((root) => {
       const bed = root.querySelector('.boop-bed')!.getBoundingClientRect();
@@ -224,7 +213,7 @@ test('crowded decisions support keyboard selection, clear, blocked states and ex
   const clueScenario = midgameScenarios.find(
     (item) => item.game === 'word-agents' && item.seats === 10 && item.room.game!.phase === 'clue',
   )!;
-  await show(page, clueScenario);
+  await showScenario(page, clueScenario);
   await page
     .getByRole('textbox', { name: 'Your one-word clue', exact: true })
     .fill('Constellation');
@@ -244,7 +233,7 @@ test('crowded decisions support keyboard selection, clear, blocked states and ex
   const words = midgameScenarios.find(
     (item) => item.game === 'word-agents' && item.seats === 10 && item.room.game!.phase === 'guess',
   )!;
-  await show(page, words);
+  await showScenario(page, words);
   const word = words.room.game!.actions!.filter((item) => item.action.type === 'guess').at(-1)!;
   // Use the public board identity rather than any hidden role from another viewer.
   const card = words.room.game!.community!.find((item) => item.id === word.action.choice)!;
@@ -271,7 +260,7 @@ test('crowded decisions support keyboard selection, clear, blocked states and ex
     const item = midgameScenarios.find(
       (entry) => entry.game === game && entry.seats >= 10 && entry.room.game!.phase !== 'reveal',
     )!;
-    await show(page, item);
+    await showScenario(page, item);
     const choices = page.locator('.party-choice');
     const last = choices.last();
     await last.focus();
@@ -292,7 +281,7 @@ test('crowded decisions support keyboard selection, clear, blocked states and ex
     await recorded(page, expected.action);
   }
   const tarot = midgameScenarios.find((item) => item.game === 'tarot')!;
-  await show(page, tarot);
+  await showScenario(page, tarot);
   const deck = page.locator('.tarot-deck-content button');
   const last = deck.last();
   await last.focus();

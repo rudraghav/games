@@ -2,32 +2,12 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import { dealScenarios } from '../../apps/web/src/stories/generated/deal-scenarios';
 import { midgameScenarios } from '../../apps/web/src/stories/generated/midgame-scenarios';
+import { exposedAction } from './deal-panel';
+import { openMidgame, showScenario } from './midgame';
 
 test.skip(Boolean(process.env.GAMES_TEST_URL), 'Synthetic review routes are local only.');
 test.use({ trace: 'off', screenshot: 'off', reducedMotion: 'reduce' });
 const panel = (page: Page) => page.locator('.table-decision-panel');
-
-async function exposedAction(action: Locator) {
-  // Scroll boundaries round by fractions of a pixel. Keep the actual control
-  // inside its panel and hit-test both ends so footer occlusion still fails.
-  await expect(action).toBeInViewport({ ratio: 0.99 });
-  expect(
-    await action.evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      const panel = element.closest('.table-decision-panel')!.getBoundingClientRect();
-      return (
-        box.top >= panel.top &&
-        box.bottom <= panel.bottom &&
-        box.left >= panel.left &&
-        box.right <= panel.right &&
-        [box.top + 2, box.bottom - 2].every((y) =>
-          element.contains(document.elementFromPoint(box.left + box.width / 2, y)),
-        )
-      );
-    }),
-    'The complete action is inside the panel and unobscured',
-  ).toBe(true);
-}
 
 async function collectionBounds(root: Locator) {
   return root.evaluate((node) => {
@@ -301,13 +281,9 @@ test('both Deal editions keep every legal midgame collection inside its board at
   expect(new Set(cases.map((entry) => entry.game)).size).toBe(2);
   for (const width of info.project.name === 'phone' ? [320, 390] : [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/design/midgame');
+    await openMidgame(page);
     for (const item of cases) {
-      await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption(item.game);
-      await page
-        .getByRole('combobox', { name: 'Mid-game scenario', exact: true })
-        .selectOption(item.id);
-      await expect(page.locator('.midgame-review-table')).toHaveAttribute('data-midgame', item.id);
+      await showScenario(page, item);
       const report = await collectionBounds(page.locator('.deal-board-scroll'));
       expect(report, `${item.id} at ${width}`).toMatchObject({
         horizontalOverflow: false,
