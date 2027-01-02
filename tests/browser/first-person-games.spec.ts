@@ -16,25 +16,27 @@ for (const game of games) {
     page.on('pageerror', (error) => errors.push(error.message));
     const touch = !!info.project.use.hasTouch;
     if (touch) await page.setViewportSize({ width: 320, height: 700 });
-    const pause = () =>
-      touch
-        ? page.getByRole('button', { name: 'Pause', exact: true }).tap()
-        : page.keyboard.press('KeyP');
+    // The game follows what last touched it, so a phone must tap: a click would bring mouse controls.
+    const press = (name: string) => {
+      const button = page.getByRole('button', { name, exact: true });
+      return touch ? button.tap() : button.click();
+    };
+    const pause = () => (touch ? press('Pause') : page.keyboard.press('KeyP'));
 
     await page.goto('/');
     await page.locator(`a[href="/games/${game.id}"]`).first().click();
     await expect(page.getByRole('heading', { name: game.name, exact: true })).toBeVisible();
-    await page.getByRole('button', { name: game.start, exact: true }).click();
+    await press(game.start);
 
     const rounds = page.locator('.fp-gun b');
     await expect(rounds).toHaveText('24');
-    if (touch) await page.getByRole('button', { name: 'Fire', exact: true }).tap();
+    if (touch) await press('Fire');
     else await page.keyboard.press('Space');
     await expect(rounds).toHaveText('23');
 
     await pause();
     await expect(page.getByRole('heading', { name: 'Paused', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: game.resume, exact: true }).click();
+    await press(game.resume);
     await expect(page.getByRole('heading', { name: 'Paused', exact: true })).toBeHidden();
     if (!touch) {
       // Space held from firing into a screen must not press the button that takes the focus.
