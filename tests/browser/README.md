@@ -32,7 +32,7 @@ generated check in an ordinary browser leaves the workload blocked.
   deliberately reports one failure. Verify the WebGL stop message, nonzero exit,
   one unstarted case and no leftover test browser or profile.
 
-The Last Local spec checks the home link, Solo filter, search, both renderers, controls and return to Games. The 39 home entries include the local shooter alongside 38 server entries.
+The Last Local spec checks the home link, Solo filter, search, both renderers, controls and return to Games. The 42 home entries are 38 server games and the four in `browser-games.ts`; `home-catalogue.ts` counts them. `first-person-games.spec.ts` opens Cinder Cross and Tanker Yard from the home, fires, pauses, resumes and goes back, with keys on desktop and taps on a phone.
 
 Routine `pnpm test:browser` checks independent sessions and responsive controls.
 

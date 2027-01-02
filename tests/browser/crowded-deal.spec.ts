@@ -9,6 +9,14 @@ test.skip(Boolean(process.env.GAMES_TEST_URL), 'Synthetic review routes are loca
 test.use({ trace: 'off', screenshot: 'off', reducedMotion: 'reduce' });
 const panel = (page: Page) => page.locator('.table-decision-panel');
 
+/** Escape reaches the newest dialog only once that dialog has taken the focus. */
+async function closeCardInfo(page: Page) {
+  const info = page.getByRole('dialog', { name: 'Card info', exact: true });
+  await expect(info.getByRole('button', { name: 'Close dialog', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(info).toHaveCount(0);
+}
+
 async function collectionBounds(root: Locator) {
   return root.evaluate((node) => {
     const collections = node.querySelector('.deal-collections')!;
@@ -69,8 +77,7 @@ for (const edition of ['classic', 'no-mercy']) {
       const lastInfo = own.getByRole('button', { name: /^Inspect / }).last();
       await lastInfo.focus();
       await lastInfo.press('Enter');
-      await expect(page.getByRole('dialog', { name: 'Card info', exact: true })).toBeVisible();
-      await page.keyboard.press('Escape');
+      await closeCardInfo(page);
       await expect(lastInfo).toBeFocused();
       await expect(lastInfo).toBeInViewport();
       await expect(page.getByLabel('Submitted action')).toHaveText('No action submitted');
@@ -237,8 +244,7 @@ test('a pending steal shows the actual wild, permits inspection and commits only
     await panel(page)
       .getByRole('button', { name: `Card info: ${target.label}`, exact: true })
       .click();
-    await expect(page.getByRole('dialog', { name: 'Card info', exact: true })).toBeVisible();
-    await page.keyboard.press('Escape');
+    await closeCardInfo(page);
     await panel(page).getByRole('button', { name: 'View table', exact: true }).click();
     await expect(
       panel(page).getByRole('button', { name: 'Resume move', exact: true }),

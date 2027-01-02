@@ -2,7 +2,7 @@
 
 [Start the Games handover](docs/handoff/README.md) for product journeys, the complete catalogue, Last Local, lounges, UI, engineering, references and open verification work.
 
-The Games library has **39 entries**, including [Last Local](docs/LAST_LOCAL.md), a browser-only solo shooter. For multiplayer games, sign in as a guest or with Google and share a private room code. All 34 multiplayer games support rule-based bots. The
+The Games library has **42 entries**. Four run wholly in the browser: the shooters [Last Local](docs/LAST_LOCAL.md), [Cinder Cross and Tanker Yard](docs/FIRST_PERSON_GAMES.md), and the car garage [Bay 06](apps/bay06/README.md). For multiplayer games, sign in as a guest or with Google and share a private room code. All 34 multiplayer games support rule-based bots. The
 catalogue covers card games (Uno, Rummy, Teen Patti, 29, Monopoly Deal, Shithead),
 casino tables, board games (Four in a Row, Reversi, Azul, Gem Market), party and
 icebreaker games, Quiz night and Housie for up to 20 seats with a big-screen host

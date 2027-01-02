@@ -1,3 +1,16 @@
+## 2 January 2027 · Cinder Cross and Tanker Yard on the home page, and shared code across the repo (branch claude/shooters)
+
+The owner asked for a games-home entry, for Cinder Cross to leave Last Local, for shared code across the repo, then to "push them and deploy".
+- Players: Cinder Cross and Tanker Yard each have a tile, page and search words beside Last Local. browser-games.ts is the one list of browser-only games, Bay 06 included. 42 home entries.
+- Cinder Cross is Codex's work (town, actors, guns, network play; worktree cinder-cross). It sat inside Last Local because its task ruled out changes to the shared catalogue. It is its own game now.
+- Both games share games/arcade-kit and one stylesheet. Fixed on the way: Cinder's end sound is heard, and holding Space no longer presses a menu button.
+- Clean-up: 119 repeated patterns found, 97 agreed by a second check and done. Left with reasons: copies that only look alike. check_boundaries.py also refuses imports between web games and from shared packages into the app.
+- One visible fix: a moderator whose removal fails in a lounge now sees why.
+- Docs: docs/FIRST_PERSON_GAMES.md, docs/process/add-a-game.md. docs/PRD.md still says 39 entries; Codex's bay06-depth-0102 held it.
+- Browser checks: a phone batch stopped on a graphics loss at 16:00. Cause: the Mac ran out of graphics memory ("Insufficient Memory" from Metal) while a Codex job on the same Mac started its own test browser, which met the same error twice. Not retried at that time.
+- A phone Deal test pressed Escape before the new dialog had the focus. The test now waits. No product change.
+Record: docs/evidence/first-person-release-2027-01-02/README.md
+
 ## 2 January 2027 · Bay 06 rendering and part fit live
 
 Pushed d1ed3d1 to main and deployed once as dpl_6wZ4s41QhARdvA7Fua7fS2C5XYn6 in bom1. Live-verified games-seven-black.vercel.app/bay06, desktop and phone discovery and account return, 38 hosted games, 123 HTTP checks, the studio JS, CSS and 23 garage files. The QA room closed with zero active memberships. Owner and runtime checks matched. The database remains at c3e7a51d9b46. No runtime warnings or errors, no 5xx. Previous deployment dpl_43FC5WERaPHT4SgMDTACTAWpXTK4.
