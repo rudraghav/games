@@ -10,11 +10,6 @@ test.use({
   permissions: [],
 });
 
-// The rooms seen from above need the map drawn.
-test.use({
-  launchOptions: { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] },
-});
-
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: typeof name === 'string' });
 const scores = (page: Page) => page.locator('.hg-seat b');

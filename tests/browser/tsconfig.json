@@ -1,0 +1,7 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "paths": { "@playwright/test": ["../graphics-test.ts"] }
+  }
+}

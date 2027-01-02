@@ -1,5 +1,10 @@
 # Workflow ownership, handoffs and local verification
 
+Use the [guarded Chrome runner](../tests/browser/README.md#graphics-safety) for
+browser graphics, including local scenes and hosted captures. Full and selected
+browser checks run serially. A GPU loss stops the batch even if the app recovered.
+A failed isolated launch blocks verification. Never use the user's session.
+
 Run `python3 -B scripts/task.py list` before substantial work. Claim one outcome
 with this chat's `CODEX_THREAD_ID` (or actual `--owner`), literal affected paths,
 observable acceptance and root `progress.txt`. Existing active/blocked/pending

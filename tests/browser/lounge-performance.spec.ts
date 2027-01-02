@@ -2,7 +2,6 @@ import { expect, test, type CDPSession, type Page } from '@playwright/test';
 
 // Opt in against a local NEXT_PUBLIC_LOUNGE_DEMO=1 production build. Never use a live account.
 test.skip(process.env.GAMES_LOUNGE_PERF !== '1', 'Set GAMES_LOUNGE_PERF=1 for a local measurement build.');
-test.use({ launchOptions: { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } });
 test.setTimeout(180000);
 
 type Stats = {

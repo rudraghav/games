@@ -35,6 +35,17 @@ const diagnostic =
   process.argv[4] === '--check-clock'
     ? readFileSync(new URL('./clock-check.js', import.meta.url), 'utf8')
     : '';
+// Guard the whole diagnostic page, including the game boot. Ordinary exports
+// remain independent of the test runner.
+const game = output.text.replace(/<\/script/gi, '<\\/script');
+const boot = diagnostic
+  ? `if (window.__graphicsGuardInstalled) {
+${game}
+${diagnostic}
+} else {
+  document.getElementById('stage').textContent = 'Use the guarded Chrome test runner.';
+}`
+  : game;
 const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -44,8 +55,8 @@ const html = `<!doctype html>
 <style>html,body{margin:0;background:#090b10;color:white} ${css}</style>
 </head><body><main id="stage" data-edition="${edition}">Loading Last Local…</main>
 <script>/* ${licenses.replaceAll('*/', '* /')} */
-${output.text.replace(/<\/script/gi, '<\\/script')}</script>
-${diagnostic ? '<script>' + diagnostic + '</script>' : ''}</body></html>`;
+${boot}</script>
+</body></html>`;
 const path = resolve(
   process.argv[2] ??
     (edition === 'siege'

@@ -9,8 +9,6 @@ import { resetView, zoomStep } from './helpers';
  * replaced in the browser; the server's flag modes are covered by backend tests.
  */
 
-// Draw with the machine's GPU where there is one; software WebGL is too slow to walk with.
-test.use({ launchOptions: { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } });
 test.setTimeout(150000);
 
 type Point = { x: number; z: number };

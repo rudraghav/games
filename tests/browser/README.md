@@ -1,5 +1,37 @@
 # Browser verification
 
+## Graphics safety
+
+Run `pnpm test:browser` or the selected-spec verifier. The browser directory's
+tsconfig routes Playwright imports through `tests/graphics-test.ts`. Use the
+fixture's browser for extra contexts, pages and popups. The runner enforces one
+worker, zero retries, and a stop on the first test failure, including non-GPU
+failures. Remote connections, reused contexts and a replacement tsconfig are
+blocked. On macOS the launcher uses installed Chrome. Elsewhere it uses
+Playwright's full Chromium. Playwright owns the new profile and private pipe.
+The launcher supplies its own arguments and checks isolation before opening pages.
+
+All ad hoc graphics checks and captures must use `withGraphicsBrowser` from
+`scripts/graphics-browser.cjs`. Await the callback, propagate failures and
+keep browser operations inside it. If launch fails, stop. Never attach to
+another browser or use a personal profile. The guard observes WebGL, canvas and
+WebGPU loss in pages and frames, plus page crashes and changes to Chrome's GPU
+process. Explicit WebGL release and WebGPU destruction are intentional. After
+any unexpected loss record the case and reason, check cleanup and investigate
+before another run. Do not retry on another renderer.
+
+For the Last Local and Lounge check generators, pass the generated scene's
+file or loopback URL to `node scripts/graphics-browser.cjs`. A Lounge check
+needs the public lounge assets on the same local server. Directly opening a
+generated check in an ordinary browser leaves the workload blocked.
+
+- `node --test scripts/tests/graphics-browser.test.cjs` exercises simulated losses.
+- `python3 -B scripts/verify.py browser --browser-file tests/browser/graphics-guard.spec.ts`
+  checks the launch, disposal and secondary contexts without an application server.
+- `GAMES_GRAPHICS_FAULT_TEST=1 pnpm exec playwright test tests/browser/graphics-guard.spec.ts --project=desktop --trace=off`
+  deliberately reports one failure. Verify the WebGL stop message, nonzero exit,
+  one unstarted case and no leftover test browser or profile.
+
 The Last Local spec checks the home link, Solo filter, search, both renderers, controls and return to Games. The 39 home entries include the local shooter alongside 38 server entries.
 
 Routine `pnpm test:browser` checks independent sessions and responsive controls.

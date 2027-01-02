@@ -2,6 +2,11 @@
 
 ## Required task cleanup
 
+Graphics tests and visual captures must launch a separate Chrome with temporary
+browser data through the [guarded runner](tests/browser/README.md#graphics-safety).
+Stop the entire batch on the first unexpected context or device loss, GPU process
+restart or crash. Never retry on the personal browser or override GPU safeguards.
+
 Before marking a task done, delete its verified disposable temporary scripts,
 exports, superseded test/render files, automatic browser replay frames/videos/
 traces and unused test caches. Review growth at checkpoints; reuse scratch paths.

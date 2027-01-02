@@ -56,7 +56,7 @@ if args.browser_file:
             parser.error("Browser files must be existing tests/browser/*.spec.ts paths")
     GROUPS["browser"] = (f"Browser types and {len(args.browser_file)} selected responsive specs", [
         ["pnpm", "exec", "tsc", "-p", "tests/tsconfig.json"],
-        ["pnpm", "exec", "playwright", "test", *args.browser_file, "--workers=2"],
+        ["pnpm", "exec", "playwright", "test", *args.browser_file, "--workers=1"],
     ])
 if args.list:
     for name, (description, _) in GROUPS.items():
