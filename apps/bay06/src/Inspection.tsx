@@ -72,6 +72,7 @@ export function Comparison({
 }
 
 export const neutralPhoto = {
+  tone: 'Filmic' as 'Filmic' | 'Neutral',
   exposure: 0,
   rotation: 0,
   zoom: 100,
@@ -110,6 +111,12 @@ export function PhotoTools({
             options={['As set', ...lightRigs]}
             value={value.lightRig}
             onChange={(lightRig) => change({ lightRig })}
+          />
+          <Select
+            label="Tone mapping"
+            options={['Filmic', 'Neutral']}
+            value={value.tone}
+            onChange={(tone) => change({ tone })}
           />
           <Range
             label="Exposure"

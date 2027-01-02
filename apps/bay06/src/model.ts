@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { recoveredGlass } from './RecoveredGlass';
 import { lighting, defaultLighting } from './BeamFields';
 import { bedFields, guardField, pickup, ranger, truckBed } from './TruckSpecs';
 import { formulaSeats } from './FormulaSeats';
@@ -225,7 +226,12 @@ const original = [
   },
 ];
 export type Vehicle = (typeof original)[number] & { artwork?: boolean; glass?: boolean };
-export const cars: Vehicle[] = [...original, ...fleet];
+export const cars: Vehicle[] = [
+  ...original,
+  ...fleet.map((car) =>
+    recoveredGlass(car.id) || car.id === 'nissskyliner32gt-r' ? { ...car, glass: true } : car,
+  ),
+];
 const byId = new Map(cars.map((c) => [c.id, c]));
 export const carById = (id: string) => byId.get(id) ?? cars[0];
 export const colors = [
@@ -701,29 +707,31 @@ export function factory(id: string): Car {
           : '#c2c3c6',
     // These closed scale bodies and two exterior studies have no interior tub.
     // Smoke the factory glass, leaving the player's per-window film editable.
-    tint: [
-      '280z',
-      'toyogrsupraa90',
-      'nisssilvias13',
-      'merc560secclassic',
-      'fiapanda',
-      'cheblazerk5',
-      'dodgpolarastandard',
-      'mitsfusocanter',
-      'mahroxx',
-      'mahthar3custom',
-      'linmarkiv',
-      'por907lh',
-      'biz5300',
-      'chap2d',
-      'chap2h',
-      'dmi406',
-      'honds2000standard',
-    ].includes(model)
-      ? 88
-      : model === 'dmc12classic'
-        ? 80
-        : 39,
+    tint:
+      recoveredGlass(model) ||
+      [
+        '280z',
+        'toyogrsupraa90',
+        'nisssilvias13',
+        'merc560secclassic',
+        'fiapanda',
+        'cheblazerk5',
+        'dodgpolarastandard',
+        'mitsfusocanter',
+        'mahroxx',
+        'mahthar3custom',
+        'linmarkiv',
+        'por907lh',
+        'biz5300',
+        'chap2d',
+        'chap2h',
+        'dmi406',
+        'honds2000standard',
+      ].includes(model)
+        ? 88
+        : model === 'dmc12classic'
+          ? 80
+          : 39,
     ...formulaSeats[model]?.accents,
     ...(hasEngineeringPanels(model) || pickup(model) ? { tint: 32, plate: 'BAY 06' } : {}),
     ...(model === 'silver33'
@@ -749,6 +757,13 @@ export function factory(id: string): Car {
         }
       : {}),
     ...(model === 'senna18' ? { rim: '#4e5053', caliper: '#bd251b', lug: '#828487' } : {}),
+    ...(model === 'nissskyliner32gt-r'
+      ? { rim: '#6b6b6b', caliper: '#474849', lip: { color: '#787a7e' } }
+      : model === 'toyogrsupraa90'
+        ? { rim: '#292c33', caliper: '#b31017', lip: { color: '#c5c8ce' } }
+        : model === 'lexulfastandard'
+          ? { rim: '#64676a', caliper: '#b7201c', lip: { color: '#747679' } }
+          : {}),
     ...(model === 'bmwm6e63' ? { carbon: 'Roof', tint: 22 } : {}),
     ...(model === 'ferr312f1'
       ? { tint: 12, stitch: '#a08560', dash: '#282827', engine: '#474343', hose: '#942518' }
@@ -791,15 +806,6 @@ export function factory(id: string): Car {
       : {}),
     ...(model === 'volpassat' ? { lampFit: { insert: 'Crystal', count: 2 } } : {}),
     ...(model === 'toyc-hr' ? { lampFit: { insert: 'Matrix', count: 3 } } : {}),
-    ...(model === 'toyogrsupraa90'
-      ? {
-          wheel: 'Y forged',
-          tyreTread: 'Sport',
-          rimSize: 97,
-          rim: '#55545b',
-          lampFit: { insert: 'Matrix' },
-        }
-      : {}),
     ...(model === 'mgbgtstudy' ? { wingWidth: 116 } : {}),
     // The early 240SX import has a faceted tyre and blank rim inserts.
     ...(model === 'niss240sxclassic'

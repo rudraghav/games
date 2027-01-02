@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { contourBeams, beamStyles } from './ContourBeams';
+import { contourBeams, beamStyles, rearStyles, contourTails } from './ContourBeams';
 import type { Contour } from './LensSurface';
 
 export const bezels = [
@@ -47,7 +47,7 @@ export function domedGlass(w: number, h: number, round: boolean) {
 
 export function lightGuides(
   face: T.Group,
-  style: (typeof guides)[number] | (typeof beamStyles)[number],
+  style: (typeof guides)[number] | (typeof beamStyles)[number] | (typeof rearStyles)[number],
   rear: boolean,
   lit: boolean,
   smoke: boolean,
@@ -151,7 +151,11 @@ export function lightGuides(
   };
   for (let i = 0; i < 6; i++) rail('trim', 0.04, 0.96, () => 0.15 + 0.139 * i, 0.011, 0.0007);
   const beam = beamStyles.find((s) => s === style);
-  if (beam) {
+  const tail = rear && rearStyles.find((s) => s === style);
+  if (tail) {
+    if (tail === 'Blackout' && !lit) emitter.color.multiplyScalar(0.13);
+    contourTails(tail, point, recess, sample, rail);
+  } else if (beam) {
     if (beam === 'Blackout' && !lit) emitter.color.multiplyScalar(0.13);
     contourBeams(beam, w, point, recess, sample, rail);
   } else if (style === 'Orbital' || style === 'Afterburner') {

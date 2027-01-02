@@ -1,3 +1,11 @@
+## 2 January 2027 · Bay 06 rendering and part fit live
+
+Pushed d1ed3d1 to main and deployed once as dpl_6wZ4s41QhARdvA7Fua7fS2C5XYn6 in bom1. Live-verified games-seven-black.vercel.app/bay06, desktop and phone discovery and account return, 38 hosted games, 123 HTTP checks, the studio JS, CSS and 23 garage files. The QA room closed with zero active memberships. Owner and runtime checks matched. The database remains at c3e7a51d9b46. No runtime warnings or errors, no 5xx. Previous deployment dpl_43FC5WERaPHT4SgMDTACTAWpXTK4.
+
+See docs/evidence/bay06-fit/README.md for front, rear, stock and kit images and coverage.csv for all 549 direct rigs. Reports verify-261389b64292471eb3f9022ee4e95dcc and verify-b66ad83337b94a9a8b0f8cdd0dd6a144 passed. A memory warning interrupted an earlier browser type-check before Chrome launched. Only resumed after normal readings. Signed-in visual and save checks used the local fixture. The 709 trims share bodies. Still open are visual fidelity across the collection, incomplete lamp and wing removals, 23 unconfirmed GT mounts and the ZIL rear.
+
+Cleanup for bay06-fit-0102 removed the verified upload stage and isolated build, redundant pinned downloads, temporary reference captures, scripts and test output, about 1.69 GB in logical bytes. The temporary Next server and guarded Chrome sessions exited. Chosen images, coverage and release receipts retained in Games .vercel/bay06-fit-20270102 with a restore note for codex/bay06-fit. Retire the isolated checkout after confirming ancestry and no live references. Preserve the primary and private research checkouts.
+
 ## 2 January 2027 · House party 19 is live: people who refresh the page stay visible
 
 Start from 3dc825a. The owner answered "Yes, go live".
@@ -6063,3 +6071,11 @@ Local work uses the common browser-game registry from the coordinated shooter br
 Pushed ab67fdd to Games main and deployed once to games-seven-black.vercel.app, dpl_43FC5WERaPHT4SgMDTACTAWpXTK4 in bom1. Rollback reference dpl_2qa2xucj3Qrv1owZzcnus5cYMEQp. The normal home tile, All, Solo, search and the guest sign-in return passed on desktop and phone. Confirmed studio JS, CSS, 19 garage files, both voice files and 123 HTTP checks. All 38 hosted server games passed. One test room closed with zero active members. No migration, changes to owner fingerprints, runtime warnings or 5xx responses. Real Google sign-in was not exercised. See docs/evidence/bay06-catalog/README.md for the visual comparison, wing checks and remaining geometry gaps.
 
 Frontend and tooling report verify-704c5b5e15674a12899c67d31fac20dc and browser report verify-e5b70711230045d49e73a1fe09f345ca passed. The machine briefly reported memory pressure after local captures. Browser checks resumed after it cleared, with no GPU loss. No headless test children or local test server left. Removed the verified upload stage, local build outputs, duplicate rig files checked against the artwork commit, temporary renders and scripts (1,627,960,627 logical bytes). Kept the final renders, release receipts and recovery instructions in the original checkout's ignored .vercel/bay06-catalog-20270102. The release checkout is disposable after the evidence push and task closure. Preserve codex/bay06-catalog, the art branch, primary edits and private research tree.
+
+## 2 January 2027 · Bay 06 photo matching and replacement fitting
+
+The task register recorded the goal and acceptance checks for bay06-fit-0102 before implementation. Improve real-car identity, retire stock geometry before fitting kits, check across the pinned catalogue, document research and publish one verified update. Preserve account isolation and existing builds.
+
+Local changes cover measured bumper returns, skirt cuts, lamp apertures, deck support, six additional spoiler removals, paint occlusion, Neutral photo rendering, recovered glass and refined wheel assemblies. Matched real LFA, R32 and GR Supra photos against local Chrome captures and used Most Wanted and Heat garage images for visual reference. The rear pass caught duplicate R32 lights and an LFA lamp mounted below its opening. See docs/evidence/bay06-fit/README.md and coverage.csv for the comparisons, exact coverage and open work. The 1,258 choices share 549 direct models. Visual parity remains open.
+
+Local studio, account separation, versions and PNG checks passed with a synthetic player. A 2560 × 1457 Neutral export restored the 1440 × 820 canvas. Reviewed Filmic and Neutral at the same exposure and tested reset at 320 px. Prettier, catalogue checks, type-check, 79 garage tests including the optional raw lamp scan, and the full 549-body fit audit passed. Production still pending at this checkpoint.

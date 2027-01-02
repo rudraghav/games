@@ -12,8 +12,8 @@ export const beamStyles = [
   'Quad sport',
 ] as const;
 type Beam = (typeof beamStyles)[number];
-export function formedBeam(id: string, style: string) {
-  if (id === 'r34') return beamStyles.find((s) => s === style);
+export function formedBeam(style: string) {
+  return beamStyles.find((s) => s === style);
 }
 type Finish = 'metal' | 'signal' | 'low' | 'trim' | 'amber' | 'housing';
 type Point = Contour['point'];
@@ -179,5 +179,73 @@ export function contourBeams(
       );
     });
     rail('amber', 0.093, 0.116, () => 0.5, 0.307, 0.004, 0, 5);
+  }
+}
+
+export const rearStyles = [
+  'Twin rings',
+  'Sequential LED',
+  'Louvres',
+  'Blackout',
+  'Heritage',
+  'Triple fin',
+  'Circuit',
+  'Infinity',
+  'Chevron',
+] as const;
+
+// The LFA wraps sharply around the quarter. Keep even the short segments
+// on the traced face instead of running a straight bar between two sockets.
+export function contourTails(
+  style: (typeof rearStyles)[number],
+  point: Point,
+  bed: number,
+  sample: Grid,
+  rail: Rail,
+) {
+  if (style === 'Twin rings' || style === 'Heritage') {
+    for (const centre of [0.27, 0.69]) {
+      for (const [key, r, depth] of [
+        ['metal', 1, 0.002],
+        ['low', 0.88, 0.003],
+        ['signal', 0.76, 0.005],
+      ] as const)
+        sample(key, 48, 4, (u, v) => {
+          const angle = u * 2 * Math.PI;
+          const radius = r * (1 - (style === 'Heritage' ? 0.93 : 0.21) * v);
+          return point(
+            centre + 0.158 * radius * Math.cos(angle),
+            0.5 + 0.387 * radius * Math.sin(angle),
+            bed + depth + 0.001 * Math.sin(v * Math.PI),
+          );
+        });
+    }
+  } else if (style === 'Infinity' || style === 'Chevron') {
+    for (const sign of [-1, 1]) {
+      const path = (u: number) =>
+        0.5 +
+        sign *
+          0.29 *
+          (style === 'Infinity'
+            ? Math.sin(((u - 0.08) * Math.PI * 2) / 0.84)
+            : Math.abs(2 * u - 1));
+      rail('low', 0.08, 0.92, path, 0.18, 0.002);
+      rail('signal', 0.08, 0.92, path, 0.088, 0.005);
+    }
+  } else if (style === 'Louvres' || style === 'Blackout') {
+    for (const y of style === 'Blackout' ? [0.33] : [0.23, 0.5, 0.77]) {
+      rail('signal', 0.07, 0.93, () => y, 0.084, 0.004);
+      rail('trim', 0.07, 0.93, () => y + 0.086, 0.07, 0.007);
+    }
+  } else {
+    const n = style === 'Triple fin' ? 3 : style === 'Circuit' ? 5 : 9;
+    for (let i = 0; i < n; i++) {
+      const left = 0.09 + (i * 0.82) / n;
+      const slant = style === 'Triple fin' ? 0.1 : 0.035;
+      const mid = style === 'Circuit' ? 0.4 + 0.18 * (i % 2) : 0.5;
+      rail('metal', left, left + 0.72 / n, () => mid, 0.62, 0.002, slant, 14);
+      rail('signal', left + 0.1 / n, left + 0.62 / n, () => mid, 0.52, 0.005, slant, 14);
+    }
+    if (style === 'Circuit') rail('signal', 0.08, 0.93, () => 0.51, 0.07, 0.007);
   }
 }

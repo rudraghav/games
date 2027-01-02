@@ -45,6 +45,7 @@ import { seatTreadCaps, splitSidewalls } from './TreadCaps';
 import { bakeBrakeLight } from './WheelShade';
 import { spokeMaterial } from './WheelStyles';
 import { paintMat } from './Finish';
+import { panelShade } from './PanelShade';
 import { pickSedanPanels, isSedanInsert, dressStockSills } from './SedanFit';
 import { detachFormulaWing } from './FormulaWing';
 import { buildAero, dressSupraGrille } from './Aero';
@@ -70,6 +71,10 @@ import { dressBMWSedanLights } from './BMWSedanLights';
 import { dressGTOneFenders } from './GTOneFenders';
 import { dressPrototypeHardware } from './GTOneHardware';
 import { dressNeonLights } from './NeonLights';
+import { dressLfaBody } from './LfaBody';
+import { bindR32Windows, dressR32Body } from './R32Body';
+import { bindRecoveredGlass } from './RecoveredGlass';
+import { freeLadaHubs } from './SportCast';
 import { dressCamryLights } from './CamryLights';
 import { dressM6 } from './M6Cabin';
 import { dressChevelle } from './ChevelleCabin';
@@ -91,10 +96,51 @@ import {
 import { reflectedLayer } from './FloorReflection';
 
 const rad = Math.PI / 180;
-const draco = new DRACOLoader().setDecoderPath(import.meta.env.BASE_URL + 'draco/').setWorkerLimit(2);
+const draco = new DRACOLoader()
+  .setDecoderPath(import.meta.env.BASE_URL + 'draco/')
+  .setWorkerLimit(2);
 const loader = new GLTFLoader().setDRACOLoader(draco);
 const sources = new Map<string, Promise<T.Group>>();
 const unused = new Map<string, number>();
+// Keep CPU fit checks and the browser on the same corrected axles, panel
+// roles and local coordinates before any user part changes the rig.
+export function bindRig(scene: T.Group, id: string) {
+  if (alignMach1(scene, id)) closeMachDoor(scene, id);
+  levelMonteCarlo(scene, id);
+  freeTankerAxles(scene, id);
+  correctIx35(scene, id);
+  prepareFormulaAxles(scene, id);
+  freeTailgate(scene, id);
+  freeArchParts(scene, id);
+  freeLadaHubs(scene, id);
+  bindPanels(scene, id);
+  fitS10Panels(scene, id);
+  bindS10Lights(scene, id);
+  freeCanterAxles(scene, id);
+  bindLensRoles(scene, id);
+  bindPlateRoles(scene, id);
+  bindR32Windows(scene, id);
+  bindRecoveredGlass(scene, id);
+  scene.updateMatrixWorld(true);
+  scene.traverse((obj) => {
+    if (!(obj instanceof T.Mesh)) return;
+    obj.geometry.userData.shared = true;
+    const mat = obj.material as T.MeshStandardMaterial;
+    mat.userData.shared = true;
+    if (mat.map) mat.map.userData.shared = true;
+    if (
+      obj.name.startsWith('body') ||
+      obj.name.startsWith('mirror') ||
+      glazed(obj.name) ||
+      ((hasEngineeringPanels(id) || hasStudyCabin(id) || pickup(id)) && isSedanInsert(obj.name))
+    ) {
+      const coords = obj.geometry.attributes.position.clone();
+      coords.applyMatrix4(obj.matrixWorld);
+      obj.geometry.setAttribute('localCar', coords);
+    }
+  });
+}
+
 export function source(id: string): Promise<T.Group> {
   clearTimeout(unused.get(id));
   unused.delete(id);
@@ -105,38 +151,7 @@ export function source(id: string): Promise<T.Group> {
         .loadAsync(import.meta.env.BASE_URL + rigAsset(carById(id).id))
         .then(async ({ scene, animations }) => {
           if (!animations.length) restorePartNames(scene);
-          if (alignMach1(scene, id)) closeMachDoor(scene, id);
-          levelMonteCarlo(scene, id);
-          freeTankerAxles(scene, id);
-          correctIx35(scene, id);
-          prepareFormulaAxles(scene, id);
-          freeTailgate(scene, id);
-          freeArchParts(scene, id);
-          bindPanels(scene, id);
-          fitS10Panels(scene, id);
-          bindS10Lights(scene, id);
-          freeCanterAxles(scene, id);
-          bindLensRoles(scene, id);
-          bindPlateRoles(scene, id);
-          scene.updateMatrixWorld(true);
-          scene.traverse((obj) => {
-            if (!(obj instanceof T.Mesh)) return;
-            obj.geometry.userData.shared = true;
-            const mat = obj.material as T.MeshStandardMaterial;
-            mat.userData.shared = true;
-            if (mat.map) mat.map.userData.shared = true;
-            if (
-              obj.name.startsWith('body') ||
-              obj.name.startsWith('mirror') ||
-              glazed(obj.name) ||
-              ((hasEngineeringPanels(id) || hasStudyCabin(id) || pickup(id)) &&
-                isSedanInsert(obj.name))
-            ) {
-              const coords = obj.geometry.attributes.position.clone();
-              coords.applyMatrix4(obj.matrixWorld);
-              obj.geometry.setAttribute('localCar', coords);
-            }
-          });
+          bindRig(scene, id);
           bakeBrakeLight(scene);
           fitWindows(scene, carById(id));
           splitSidewalls(scene, id);
@@ -419,6 +434,20 @@ function halo(
   return m;
 }
 type Picker = { tab: Tab; panel?: Panel };
+export function preparePanels(body: T.Group, c: Car) {
+  retirePlates(body, c);
+  removeBumperLamps(body, c);
+  removeRearMarkers(body, c);
+  removeZenHardware(body, c);
+  const spoilerFaces = removeStockSpoiler(body, c);
+  const wingFaces = detachFormulaWing(body, c);
+  shapeBody(body, c.model, c.bodySurface);
+  recessFrontWells(body, c.model, c.wheelDetail);
+  fitWells(body, c.model, c.bodySurface, c.widebody === 'Stock');
+  installPanels(body, c);
+  return { wingFaces, spoilerFaces };
+}
+
 export function prepare(source: T.Group, c: Car) {
   const root = new T.Group(),
     body = source.clone(),
@@ -426,16 +455,7 @@ export function prepare(source: T.Group, c: Car) {
     vinyl = wrap(c),
     glassInk = printGlass(c);
   root.add(body);
-  retirePlates(body, c);
-  removeBumperLamps(body, c);
-  removeRearMarkers(body, c);
-  removeZenHardware(body, c);
-  removeStockSpoiler(body, c);
-  const wingFaces = detachFormulaWing(body, c);
-  shapeBody(body, c.model, c.bodySurface);
-  recessFrontWells(body, c.model, c.wheelDetail);
-  fitWells(body, c.model, c.bodySurface, c.widebody === 'Stock');
-  installPanels(body, c);
+  const { wingFaces } = preparePanels(body, c);
   const material = new Map<string, T.Material>();
   const glassViews: Array<(inside: boolean) => void> = [];
   const unique = (key: string, create: () => T.Material) => {
@@ -898,6 +918,8 @@ export function prepare(source: T.Group, c: Car) {
   dressRogueLights(body, c);
   dressBMWSedanLights(body, c);
   dressNeonLights(body, c);
+  dressLfaBody(body, c);
+  dressR32Body(body, c);
   dressGTOneFenders(body, c);
   dressPrototypeHardware(body, c);
   dressNeonCabin(body, c);
@@ -914,6 +936,7 @@ export function prepare(source: T.Group, c: Car) {
   body.traverseVisible((o) => {
     if (typeof o.userData.previewSpeed === 'function') meters.push(o.userData.previewSpeed);
     if (!(o instanceof T.Mesh) || o.material.transparent) return;
+    if (o.material.userData.bayPaint) panelShade(o.geometry);
     o.castShadow = true;
     o.receiveShadow = true;
   });

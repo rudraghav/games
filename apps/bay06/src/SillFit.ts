@@ -7,6 +7,51 @@ const { lerp, clamp } = MathUtils;
 
 type Sheet = (x: number, y: number) => number;
 
+// Use the same 44 bays as the skirt surface. The old rectangular cut misses
+// the high portions of tapered or vented skirts. Enlarge it only where
+// continuous metal sits behind the new flange. A narrow bracket, missing
+// sheet or deep opening must not authorize a higher cut.
+export function sillRim(
+  face: (u: number, v: number, d: number) => [number, number, number],
+  sheet: Sheet,
+  nominal: number,
+) {
+  const stations = Array.from({ length: 45 }, (_, i) => {
+    const [along, top, lateral] = face(i / 44, 1, 0);
+    const outside = Math.abs(lateral);
+    const seat = sheet(along, top);
+    const under = sheet(along, top - 0.012);
+    const over = sheet(along, top + 0.012);
+    const supported =
+      seat > 0 &&
+      outside - seat >= 0.001 &&
+      outside - seat < 0.056 &&
+      Math.abs(under - seat) < 0.018 &&
+      Math.abs(over - seat) < 0.018;
+    return { along, top, supported };
+  });
+  const row = stations.map(({ along, top, supported }, i) => {
+    // Always leave at least a 10 mm overlap against the retained edge.
+    // Do not raise the cut into the doors of a lifted vehicle.
+    const increase = Math.min(0.092, Math.max(0, top - 0.01 - nominal));
+    const backed = supported && stations[i - 1]?.supported && stations[i + 1]?.supported;
+    return { along, y: nominal + (backed ? increase : 0) };
+  });
+  // Taper back down before a discontinuity. Bound the slope at 1:1 so
+  // the old and new cuts meet without notching the stock side panel.
+  for (const step of [1, -1]) {
+    for (let i = step > 0 ? 1 : row.length - 2; i >= 0 && i < row.length; i += step) {
+      const previous = row[i - step];
+      row[i].y = Math.min(row[i].y, previous.y + Math.abs(row[i].along - previous.along));
+    }
+  }
+  if (!row.some(({ y }) => y > nominal + 0.002)) return;
+  // Coalesce straight runs to avoid needless splits across low-poly doors.
+  return row.filter(
+    (p, i) => !i || i === row.length - 1 || Math.abs(row[i - 1].y + row[i + 1].y - 2 * p.y) > 1e-8,
+  );
+}
+
 // Measure across the middle of the wheelbase. An isolated exhaust or
 // suspension link below a lifted cab is not the datum for its steps.
 export function sillLift(start: number, end: number, base: number, sheets: Sheet[]) {

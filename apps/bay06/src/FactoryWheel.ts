@@ -4,11 +4,13 @@ import { secSection } from './SecWheel';
 import { carById, type Car } from './model';
 import { sidewallFace } from './Tread';
 import { lipMaterial, spokeMaterial } from './WheelStyles';
+import { hasSportCast } from './SportCast';
 
 // From the offline survey of decoded factory axles. Front then rear, in mm.
 // Each row holds rolling radius, half-width, shift, bead, lip, rim face
 // and maximum gap in degrees. Both sides must pass the survey.
 export const machinedWheel = (id: string) =>
+  hasSportCast(id) ||
   id === 'r34' ||
   id === 'lamdiablosv' ||
   id === 'fiapanda' ||

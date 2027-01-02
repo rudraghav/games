@@ -10,6 +10,7 @@ import { alloys, alloySpoke } from './Alloy';
 import { customWheel } from './hardware';
 import { fitDiabloWheel } from './DiabloWheel';
 import { shadeBrakes } from './WheelShade';
+import { sportAxle, supraSpoke } from './SportCast';
 import type { Car } from './model';
 import { faces, discFaces, type Face } from './WheelStyles';
 
@@ -458,6 +459,41 @@ const twins = new Map<string, [number, number?]>([
 ]);
 
 export function buildWheel(wheel: T.Object3D, c: Car, sign: number, radius: number, width: number) {
+  const axle = sportAxle(wheel, c);
+  if (axle) {
+    const stock = c.wheel === 'Stock';
+    const supra = stock && c.model === 'toyogrsupraa90';
+    const replacement: Car = {
+      ...c,
+      wheel: stock ? axle.style : c.wheel,
+      rimSize: stock ? (100 * axle.bead) / 0.765 : c.rimSize,
+      tyreTread: c.tyreTread === 'Stock' ? roadPattern(c.model) : c.tyreTread,
+    };
+    for (const node of wheel.children) node.visible = false;
+    fittedRubber(
+      wheel,
+      replacement,
+      sign,
+      axle.radius,
+      axle.half,
+      0,
+      stock ? axle.bead : beadRatio(c),
+    );
+    const mount = customWheel(
+      wheel,
+      supra ? { ...replacement, wheel: 'Stock' } : replacement,
+      sign,
+      axle.radius,
+      axle.half * 2,
+    );
+    seatRim(mount, axle.radius, false);
+    if (supra) {
+      ringOfParts(mount.g, supraSpoke(mount.r, false), mount.rim, 5, 'A90 face');
+      ringOfParts(mount.g, supraSpoke(mount.r, true), mount.lip, 5, 'A90 cut');
+    } else if (Object.hasOwn(faces, replacement.wheel)) cast(mount, replacement.wheel as Face);
+    shadeBrakes(mount.g, mount.r, supra ? 'Stock' : replacement.wheel);
+    return;
+  }
   const refined =
     (c.model === 'r34' && !skylineAssembly(wheel)) ||
     (c.model === 'merc560secclassic' && !secAssembly(wheel))

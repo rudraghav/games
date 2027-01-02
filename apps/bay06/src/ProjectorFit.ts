@@ -62,7 +62,7 @@ export function lampFrame(geometry: T.BufferGeometry, axis: number[]) {
 }
 type Frame = NonNullable<ReturnType<typeof lampFrame>>;
 export function projectorSeat(frame: Frame, [x, y, r]: number[], side: number) {
-  if (!(r >= 0.013 && r <= 0.05)) return;
+  if (!(r >= 0.013 && r <= 0.07)) return;
   const centre = frame.project(x, y, side);
   if (!centre) return;
   const aim = frame.d.clone();

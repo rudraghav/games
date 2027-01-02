@@ -1,5 +1,7 @@
 import * as T from 'three';
-import type { Socket, Mount } from './OpticsFit';
+import type { Contour } from './LensSurface';
+import { cutLampWindow } from './LampAperture';
+import { lensType, type Socket, type Mount } from './OpticsFit';
 import fleet from './FleetDimensions';
 
 export type Aperture = {
@@ -7,7 +9,7 @@ export type Aperture = {
   width: number;
   height: number;
   round: boolean;
-  footprint?: (x: number, y: number, z: number) => boolean;
+  contour?: Contour;
 };
 export function aperture(face: T.Group, width: number, height: number, round: boolean): Aperture {
   const holder = face.parent!;
@@ -16,8 +18,8 @@ export function aperture(face: T.Group, width: number, height: number, round: bo
   return { inverse: holder.matrix.clone().multiply(face.matrix).invert(), width, height, round };
 }
 
-function inside(p: T.Vector3, { width: w, height: h, round, footprint }: Aperture) {
-  if (footprint) return footprint(p.x, p.y, p.z);
+function inside(p: T.Vector3, { width: w, height: h, round, contour }: Aperture) {
+  if (contour) return contour.inside(p.x, p.y, p.z);
   if (p.x < -0.078 || p.x > 0.056) return false;
   if (round) return p.y * p.y + p.z * p.z < (0.482 * Math.min(w, h)) ** 2;
   const bevel = Math.min(0.022, h * 0.21);
@@ -26,9 +28,8 @@ function inside(p: T.Vector3, { width: w, height: h, round, footprint }: Apertur
   return dx * dx + dy * dy < bevel * bevel;
 }
 
-// Restrict cuts to tagged light surfaces. A source triangle is removed
-// only if the same opaque housing covers all three corners. Never edit
-// the cached GLB or any paint, glass or neighbouring indicator geometry.
+// Fast path for whole triangles inside a single housing. Leave the
+// shared GLB untouched when cutting the remaining perimeter faces.
 export function replaceLens(node: T.Mesh, body: T.Group, opening: Aperture, back: T.Material) {
   const geom = node.geometry;
   const pos = geom.attributes.localCar ?? geom.attributes.position;
@@ -56,7 +57,7 @@ export function replaceLens(node: T.Mesh, body: T.Group, opening: Aperture, back
     )
       near++;
   }
-  if (!count || Array.isArray(node.material)) return;
+  if (Array.isArray(node.material)) return;
   if (near === pos.count && count >= pos.count * 0.24) node.material = back;
   const idx = geom.index;
   const n = idx?.count ?? pos.count;
@@ -68,7 +69,13 @@ export function replaceLens(node: T.Mesh, body: T.Group, opening: Aperture, back
       c = idx ? idx.getX(i + 2) : i + 2;
     if (!flags[a] || flags[a] !== flags[b] || flags[a] !== flags[c]) keep.push(a, b, c);
   }
-  if (keep.length === n) return;
+  // Once the completely covered triangles are gone, clip any coarse
+  // faces crossing the mouth. Fog lenses retain their own geometry rules.
+  const crossing = () => {
+    const kind = lensType(node.name);
+    if (kind === 'front' || kind === 'rear') cutLampWindow(node, local, opening);
+  };
+  if (keep.length === n) return crossing();
   if (!keep.length) {
     node.visible = false;
     return;
@@ -77,6 +84,7 @@ export function replaceLens(node: T.Mesh, body: T.Group, opening: Aperture, back
   node.geometry.userData = { ...geom.userData, shared: false };
   node.geometry.clearGroups();
   node.geometry.setIndex(keep);
+  crossing();
 }
 
 // A swept source lens can be taller than it is wide. Maintain the actual

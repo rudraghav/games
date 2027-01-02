@@ -62,6 +62,7 @@ export function applyFinish(
   vinyl?: T.CanvasTexture,
 ) {
   const v = carById(c.model);
+  m.userData.bayPaint = true;
   const carbon = c.carbon;
   const segmented =
     hasAtlasPanels(v.id) ||
@@ -132,14 +133,15 @@ export function applyFinish(
       showBumper: { value: !!c.Bumpers || selected('Bumpers') },
     });
     shader.vertexShader =
-      'attribute vec3 localCar; varying vec3 posCar;\n' +
+      'attribute vec3 localCar; attribute float bayShade; varying float cavity; varying vec3 posCar;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nposCar=localCar;',
+        '#include <begin_vertex>\nposCar=localCar; cavity=bayShade;',
       );
     shader.fragmentShader =
       `
       varying vec3 posCar;
+      varying float cavity;
       uniform sampler2D vinyl;
       uniform vec2 printLimit;
       uniform vec3 boundsCar;
@@ -153,6 +155,20 @@ export function applyFinish(
       uniform bool fusedBody, hasRoof, projectBumper, showRoof, showFront, showRear, showSide, showBumper;
     ` +
       shader.fragmentShader
+        .replace(
+          '#include <aomap_fragment>',
+          `
+      #include <aomap_fragment>
+      // Attenuate skylight and broad reflections in the recess, leaving
+      // the direct light and the paint or vinyl pigment unchanged.
+      float visibility = 1. - 0.74 * clamp(cavity,0.,1.);
+      reflectedLight.indirectDiffuse *= visibility;
+      reflectedLight.indirectSpecular *= mix(visibility, 1., .23);
+      #ifdef USE_CLEARCOAT
+        clearcoatSpecularIndirect *= mix(visibility, 1., .39);
+      #endif
+    `,
+        )
         .replace(
           '#include <color_fragment>',
           `
@@ -322,6 +338,6 @@ export function applyFinish(
         );
   };
   m.customProgramCacheKey = () =>
-    (vinyl ? 'wrap-v6' : 'paint-v5') +
+    (vinyl ? 'wrap-v7' : 'paint-v6') +
     (panel === 'Body' && ['checamarozl1', 'niss240sxclassic'].includes(v.id) ? '-' + v.id : '');
 }
