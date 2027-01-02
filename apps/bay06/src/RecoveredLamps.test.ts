@@ -93,8 +93,9 @@ it.each(Object.keys(candidates))('fits and retires measured lens pairs on %s', (
       expect(body.getObjectByName('rwb_reflector')?.visible).toBe(true);
     }
     const groups = body.children.filter((o) => o.userData.lamp === end);
-    expect(groups).toHaveLength(1);
-    expect(groups[0].userData.seat).toBe('measured');
+    // The Giulietta has separate tailgate and quarter-panel lenses.
+    expect(groups).toHaveLength(id === 'alfgiulietta' && end === 'rear' ? 2 : 1);
+    for (const group of groups) expect(group.userData.seat).toBe('measured');
   }
 });
 

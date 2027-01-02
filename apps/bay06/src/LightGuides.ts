@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { contourBeams, beamStyles, rearStyles, contourTails } from './ContourBeams';
 import type { Contour } from './LensSurface';
+import { reflectorCells, type CellFinish, type SectionGrid } from './ReflectorCells';
 
 export const bezels = [
   'Graphite',
@@ -20,8 +21,8 @@ export const guides = [
 ] as const;
 type Material = T.MeshStandardMaterial;
 type P = [number, number, number];
-type Batch = { points: number[]; indices: number[] };
-type Paint = 'amber' | 'housing' | 'trim' | 'metal' | 'signal' | 'low' | 'pane';
+type Batch = { points: number[]; indices: number[]; vertices?: Map<P, number> };
+type Paint = 'amber' | CellFinish;
 type Colours = Record<Paint, Material>;
 
 export function bezelColour(bezel: Bezel, paint: string) {
@@ -55,7 +56,7 @@ export function lightGuides(
   h: number,
   round: boolean,
   emitter: Material,
-  surface?: Pick<Contour, 'point'>,
+  surface?: Pick<Contour, 'point'> & { sectionGrid?: SectionGrid; flushCover?: boolean },
   bezel: Bezel = 'Graphite',
   paint = '#ffffff',
 ) {
@@ -68,6 +69,14 @@ export function lightGuides(
     }),
     trim: new T.MeshStandardMaterial({ color: '#333843', metalness: 0.68, roughness: 0.29 }),
     metal: new T.MeshStandardMaterial({ color: '#b1bfcb', metalness: 0.93, roughness: 0.19 }),
+    reflector: new T.MeshStandardMaterial({
+      color: rear ? '#e65b55' : '#c6d2dd',
+      metalness: 0.86,
+      roughness: 0.15,
+      flatShading: true,
+      emissive: tint,
+      emissiveIntensity: lit ? 0.2 : 0.006,
+    }),
     signal: emitter,
     amber: new T.MeshStandardMaterial({
       color: '#ffaa22',
@@ -106,9 +115,13 @@ export function lightGuides(
   // A non-scanned opening keeps the standard lamp socket but gets a
   // purpose-built return, recessed bed and a curved clear lens.
   const point = surface?.point ?? domedGlass(w, h, round);
-  const sample = (paint: Paint, nx: number, ny: number, at: (i: number, j: number) => P) => {
+  const batchFor = (paint: Paint): Batch => {
     const batch = batches.get(paint) ?? { points: [], indices: [] };
     batches.set(paint, batch);
+    return batch;
+  };
+  const sample = (paint: Paint, nx: number, ny: number, at: (i: number, j: number) => P) => {
+    const batch = batchFor(paint);
     const start = batch.points.length / 3;
     for (let j = 0; j <= ny; j++)
       for (let i = 0; i <= nx; i++) {
@@ -121,7 +134,40 @@ export function lightGuides(
       }
   };
   const cols = surface ? T.MathUtils.clamp(Math.ceil(w / 0.007), 24, 86) : 36;
-  const recess = surface ? ('inside' in surface ? 0.008 : 0.006) : 0.009;
+  // On a cut shell, depth zero is the outside of the original glass.
+  // Seat the reflector bed just inside the opening, leaving room for
+  // the original bowls behind it and the clear lens in front.
+  const recess = surface?.sectionGrid
+    ? surface.flushCover
+      ? -0.009
+      : -0.003
+    : surface
+      ? 'inside' in surface
+        ? 0.008
+        : 0.006
+      : 0.009;
+  if (
+    surface?.sectionGrid &&
+    (style === 'Matrix LED' || style === 'Edge line' || style === 'Pixel array')
+  ) {
+    // The insert has a different finish per facet. Index its shared points
+    // once per material to keep the dome smooth and the mirror facets sharp.
+    finishes.pane.forceSinglePass = true;
+    reflectorCells(style, surface.sectionGrid, w, round, point, recess, sample, (key, a, b, c) => {
+      const batch = batchFor(key);
+      const vertices = (batch.vertices ??= new Map<P, number>());
+      for (const p of [a, b, c]) {
+        let index = vertices.get(p);
+        if (index === undefined) {
+          index = batch.points.length / 3;
+          vertices.set(p, index);
+          batch.points.push(...p);
+        }
+        batch.indices.push(index);
+      }
+    });
+    return finish();
+  }
   sample('housing', cols, 10, (u, v) => point(u, v, recess));
   for (const end of [0, 1]) {
     sample('trim', cols, 2, (u, j) => point(u, end, recess - 0.027 * j));
@@ -256,15 +302,18 @@ export function lightGuides(
   sample('pane', cols, 10, (u, v) =>
     point(u, v, recess + 0.009 + 0.004 * Math.sin(u * Math.PI) * Math.sin(v * Math.PI)),
   );
-  for (const [key, batch] of batches) {
-    const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.Float32BufferAttribute(batch.points, 3));
-    g.setIndex(batch.indices);
-    g.computeVertexNormals();
-    finishes[key].side = T.DoubleSide;
-    const node = new T.Mesh(g, finishes[key]);
-    node.name = 'Guide ' + key;
-    node.userData.tab = 'Lights';
-    face.add(node);
+  finish();
+  function finish() {
+    for (const [key, batch] of batches) {
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(batch.points, 3));
+      g.setIndex(batch.indices);
+      g.computeVertexNormals();
+      finishes[key].side = T.DoubleSide;
+      const node = new T.Mesh(g, finishes[key]);
+      node.name = 'Guide ' + key;
+      node.userData.tab = 'Lights';
+      face.add(node);
+    }
   }
 }

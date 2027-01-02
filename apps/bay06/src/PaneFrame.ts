@@ -5,7 +5,7 @@ import { hasSurrounds } from './ReplacementGlass';
 
 // Follow only free edges of an actual pane. Weld UV seams in vehicle metres.
 // Reject open runs and branching edges rather than bridging them across paint.
-function loops(geometry: T.BufferGeometry, zone: number) {
+function loops(geometry: T.BufferGeometry, zone: number, skin?: 'outside' | 'face') {
   const { windowUV: uv, localCar: points } = geometry.attributes;
   const idx = geometry.index;
   if (!uv || !points || !idx || points.count > 70000) return [];
@@ -31,6 +31,19 @@ function loops(geometry: T.BufferGeometry, zone: number) {
     const key = Math.min(a, b) * points.count + Math.max(a, b);
     edges.set(key, (edges.get(key) ?? 0) + 1);
   };
+  // Solid panes have no free edges, and duplicated opposite faces can
+  // cover every edge twice. Separate the exterior by projected winding
+  // only when both skins have matching area and a plausible separation.
+  const outward =
+    zone < 2 ? new T.Vector3(zone ? 1 : -1, 0.8, 0) : new T.Vector3(0, 0.24, zone === 2 ? 1 : -1);
+  outward.normalize();
+  const u = new T.Vector3(),
+    v = new T.Vector3();
+  const selected: number[] = [];
+  let front = 0,
+    back = 0,
+    frontDepth = 0,
+    backDepth = 0;
   for (let k = 0; k < idx.count; k += 3) {
     const a = idx.getX(k),
       b = idx.getX(k + 1),
@@ -40,9 +53,48 @@ function loops(geometry: T.BufferGeometry, zone: number) {
       j = vertex(b),
       l = vertex(c);
     if (i === j || j === l || l === i) continue;
+    if (skin) {
+      u.subVectors(vertices[j], vertices[i]);
+      v.subVectors(vertices[l], vertices[i]);
+      const projected = u.cross(v).dot(outward);
+      if (Math.abs(projected) < 1e-12) continue;
+      const depth =
+        (vertices[i].dot(outward) + vertices[j].dot(outward) + vertices[l].dot(outward)) / 3;
+      if (projected > 0) {
+        front += projected;
+        frontDepth += projected * depth;
+      } else {
+        back -= projected;
+        backDepth -= projected * depth;
+      }
+      // A rounded glass return can double back on the exterior and
+      // branch at the rim. A second pass excludes edge-on returns.
+      if (skin === 'face' && Math.abs(projected) < 0.28 * u.length()) continue;
+      selected.push(i, j, l, projected);
+      continue;
+    }
     edge(i, j);
     edge(j, l);
     edge(l, i);
+  }
+  if (skin) {
+    const area = (front + back) / 2;
+    if (area < 0.095 || Math.abs(front - back) > area * 0.01) return [];
+    const thickness = frontDepth / front - backDepth / back;
+    if (Math.abs(thickness) > 0.066) return [];
+    let covered = 0;
+    for (let k = 0; k < selected.length; k += 4) {
+      const side = selected[k + 3];
+      if (thickness < -0.0001 ? side > 0 : side < 0) continue;
+      covered += Math.abs(side);
+      const a = selected[k],
+        b = selected[k + 1],
+        c = selected[k + 2];
+      edge(a, b);
+      edge(b, c);
+      edge(c, a);
+    }
+    if (covered < 0.975 * area) return [];
   }
   const links = vertices.map(() => [] as number[]);
   for (const [key, count] of edges) {
@@ -137,6 +189,7 @@ function swept(path: T.Vector3[], zone: number) {
 export function bindPaneFrames(scene: T.Group, layout: WindowLayout): readonly Pane[] {
   if (hasSurrounds(layout.id)) return layout.areas;
   const areas = new Set<Pane>();
+  const rims = panes.map(() => [] as T.Box3[]);
   scene.updateMatrixWorld(true);
   for (const glass of layout.meshes) {
     if (
@@ -149,9 +202,24 @@ export function bindPaneFrames(scene: T.Group, layout: WindowLayout): readonly P
     const inverse = glass.matrixWorld.clone().invert();
     for (const area of layout.areas) {
       const zone = panes.indexOf(area);
-      for (const loop of loops(glass.geometry, zone)) {
-        const g = swept(loop, zone);
-        if (!g) continue;
+      let outlines: T.BufferGeometry[] = [];
+      for (const skin of [undefined, 'outside', 'face'] as const) {
+        outlines = loops(glass.geometry, zone, skin).flatMap((loop) => swept(loop, zone) ?? []);
+        if (outlines.length) break;
+      }
+      for (const g of outlines) {
+        // Some exports repeat a pane at a tint or coating boundary.
+        // Avoid duplicate strips and visible depth fighting on that edge.
+        const box = new T.Box3().setFromBufferAttribute(g.attributes.localCar as T.BufferAttribute);
+        if (
+          rims[zone].some(
+            (old) => old.min.distanceTo(box.min) < 0.035 && old.max.distanceTo(box.max) < 0.035,
+          )
+        ) {
+          g.dispose();
+          continue;
+        }
+        rims[zone].push(box);
         g.applyMatrix4(inverse);
         const frame = new T.Mesh(g, glass.material);
         frame.name = 'trim_windowtrim_' + regions[zone] + '_' + glass.name;

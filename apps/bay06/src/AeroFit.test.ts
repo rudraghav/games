@@ -130,6 +130,79 @@ it.each([
   });
 });
 
+it.each(['p930', 'lamdiablosv'])(
+  '%s removes both projecting guards or the complete apron and seats the return on stock metal',
+  (model) => {
+    const source = decodeRig(model);
+    bindRig(source, model);
+    const body = source.clone();
+    const c = { ...factory(model), rearBumper: 'GT' } as const;
+    preparePanels(body, c);
+    const donor = body.clone();
+    donor.updateMatrixWorld(true);
+    const axles = ['wheel_fl', 'wheel_rl'].map((n) => body.getObjectByName(n)!.position.x);
+    const fit = buildAero(body, c, axles)!;
+    body.updateMatrixWorld(true);
+    const turbo = model === 'p930';
+    if (turbo) {
+      const caps = fit.cuts!.filter((q) => q.part === 'rearBumper' && q.rim);
+      expect(caps).toHaveLength(2);
+      for (const cut of caps) {
+        expect(Math.max(...cut.rim!.map((r) => r.y))).toBeLessThanOrEqual(0.483);
+        checkStockCut(cut, donor, body);
+      }
+      const tips = (node: T.Group) => {
+        const mesh = node.getObjectByName('trim_0') as T.Mesh;
+        const { position } = mesh.geometry.attributes;
+        const vertices = new Set(mesh.geometry.index!.array);
+        let count = 0;
+        for (const i of vertices) {
+          const p = new T.Vector3().fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
+          if (p.x > 1.99 && p.y > 0.479 && p.y < 0.483) count++;
+        }
+        return count;
+      };
+      expect(tips(donor)).toBeGreaterThan(10);
+      expect(tips(body)).toBe(0);
+      expect(tips(source)).toBe(tips(donor));
+    } else {
+      expect(body.getObjectByName('body_bumper_rear')!.visible).toBe(false);
+      expect(source.getObjectByName('body_bumper_rear')!.visible).toBe(true);
+    }
+    const metal: T.Mesh[] = [];
+    body.traverseVisible((m) => {
+      if (m instanceof T.Mesh && isStockSurface(m.name)) metal.push(m);
+    });
+    const panel = body.getObjectByName('aero_bumper') as T.Mesh;
+    const p = panel.geometry.attributes.position;
+    const contacts = new Set<number>();
+    // A real return reaches the surviving shelf on the second inward
+    // fold. Count distinct transverse stations on each side of the car.
+    for (let j = 0; j < p.count; j++) {
+      const x = p.getX(j),
+        y = p.getY(j),
+        z = p.getZ(j);
+      if (x < 1.55 || x > (turbo ? 2 : 2.09) || y < 0.483 || y > 0.4881 || contacts.has(z))
+        continue;
+      const ray = new T.Raycaster(
+        new T.Vector3(x + 0.0001, y, z),
+        new T.Vector3(-1, 0, 0),
+        0,
+        0.0002,
+      );
+      if (ray.intersectObjects(metal, false).length) contacts.add(z);
+    }
+    for (const side of [-1, 1])
+      expect([...contacts].filter((z) => z * side > 0).length).toBeGreaterThanOrEqual(
+        turbo ? 29 : 38,
+      );
+    for (const group of [source, body])
+      group.traverse((m) => {
+        if (m instanceof T.Mesh) m.geometry.dispose();
+      });
+  },
+);
+
 it.each(['merw14study', 'merw196', 'fordmodeltspeedster'])(
   '%s follows both upright walls away from the flared wheel guards',
   (model) => {
@@ -332,6 +405,43 @@ it('M23 seats every undertray on the gearbox without clipping the rear linkage',
     }
   }
 });
+
+it.each(['rangerxp', 'rangerev'])(
+  '%s anchors both carrier tubes to the frame, clear of the driveline',
+  (id) => {
+    const source = decodeRig(id);
+    bindRig(source, id);
+    const tube = utilityBumper(id, false)!.brace!;
+    for (const style of aeroOptions.rearBumper) {
+      if (style === 'Stock') continue;
+      const body = source.clone();
+      const c = { ...factory(id), rearBumper: style };
+      preparePanels(body, c);
+      const axles = ['wheel_fl', 'wheel_rl'].map((n) => body.getObjectByName(n)!.position.x);
+      buildAero(body, c, axles);
+      body.updateMatrixWorld(true);
+      const frame = body.getObjectByName('trim_chassis')!;
+      const guard = body.getObjectByName('aero_bumper')!;
+      const driveline = body.getObjectByName('trim_driveline')!;
+      const trim = body.getObjectByName('aero_trim') as T.Mesh;
+      const p = trim.geometry.attributes.position;
+      const points = Array.from({ length: p.count }, (_, j) =>
+        new T.Vector3().fromBufferAttribute(p, j),
+      );
+      for (const side of [-1, 1])
+        for (let i = 0; i < 12; i++) {
+          const a = new T.Vector3(...tube(side, 0, i / 12)),
+            b = new T.Vector3(...tube(side, 1, i / 12));
+          expect([a, b].every((p) => points.some((q) => q.distanceTo(p) < 1e-6))).toBe(true);
+          const length = a.distanceTo(b);
+          const ray = new T.Raycaster(a, b.clone().sub(a).normalize(), 0, length);
+          expect(ray.intersectObject(frame)[0]?.distance).toBeLessThan(0.006);
+          expect(ray.intersectObject(guard)[0]?.distance).toBeGreaterThan(length - 0.016);
+          expect(ray.intersectObject(driveline)).toHaveLength(0);
+        }
+    }
+  },
+);
 
 it('anchors every ZIL rear guard to the crossmember without touching the lamp carrier', () => {
   const id = 'zil130';

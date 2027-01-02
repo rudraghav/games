@@ -42,7 +42,8 @@ it.skipIf(!query)(
       const parts = leads.get(id);
       let body: T.Group | undefined;
       for (const end of ['front', 'rear'] as const) {
-        if (sectionSources[id]?.[end] || row[headers.indexOf(end + 'Measured')] === '1') continue;
+        if (sectionSources[id]?.[end] || (!focus && row[headers.indexOf(end + 'Measured')] === '1'))
+          continue;
         const part = parts?.[end + 'Light']?.node;
         if (!part && !focus && row[headers.indexOf(end + 'Tagged')] !== '1') continue;
         if (!body) {
@@ -90,11 +91,12 @@ it.skipIf(!query)(
             const seed = a.faces[0],
               pair = sectionPair(g, groups, end, seed);
             if (!pair) continue;
-            const { contour: f, theta, pitch, faces } = pair;
+            const { contour, opposite, theta, pitch, faces } = pair;
             let hits = 0;
             for (const side of [1, -1])
               for (const u of [0.2, 0.5, 0.8])
                 for (const v of [0.36, 0.64]) {
+                  const f = side < 0 ? opposite : contour;
                   const [x, y, z] = f.point(u, v, 0);
                   const d = new T.Vector3(
                     Math.cos(theta) * sign * Math.cos(pitch),
@@ -118,7 +120,7 @@ it.skipIf(!query)(
               g.attributes.position.count,
               g.index.count / 3,
               signature >>> 0,
-              [seed, ...[f.x, f.y, f.z].map((x) => Math.round(x * 1000))],
+              [seed, ...[contour.x, contour.y, contour.z].map((x) => Math.round(x * 1000))],
             ];
             exposed++;
             console.log(JSON.stringify({ id, end, photo: part === mesh.name, key }));

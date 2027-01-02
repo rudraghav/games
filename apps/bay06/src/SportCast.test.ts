@@ -59,6 +59,7 @@ it.each([
   'forranger',
   'lada2111standard',
   'pors911rwb',
+  'toyogt86standard',
   'volkpassatb3',
   'volv240classic',
 ])('projects independent panes on recovered %s trim', (id) => {

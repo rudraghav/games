@@ -9,6 +9,8 @@ import { formulaTail, tailSeats } from './FormulaTail';
 import { formulaSeats } from './FormulaSeats';
 import {
   shoulder,
+  overriderCaps,
+  turboLampEdge,
   backedReturn,
   flangeCurve,
   lampClearance,
@@ -1389,6 +1391,29 @@ function fascia(
         [sign * (fit.half + 0.29), baseCut, edge * 1.045],
         followRim && roll ? bumperRim(top, lap, edge * 1.045) : fixed?.rim,
       );
+    if (turboTail) {
+      // At this height the quarter panel ends at X=1.975. Both rubber
+      // blocks stand proud of the panel and stop below the primary lenses.
+      const depth = 1.99;
+      for (const rim of overriderCaps(body, depth, baseCut, turboLampEdge))
+        p.replacement.cut(
+          'rearBumper',
+          [depth, baseCut - 0.0001, rim[0].along],
+          [fit.half + 0.29, baseCut, rim.at(-1)!.along],
+          rim,
+        );
+    }
+    // Both rear aprons stand well away from the retained panel. Read
+    // the shelf after detaching the Diablo apron or just above the 930
+    // guards, otherwise the first ray hits the part we are replacing.
+    const rise = turboTail ? turboLampEdge + 0.0001 - top(0)[1] : 0;
+    const ledge =
+      turboTail || sv
+        ? shoulder(body, sign, top(0)[1] + rise, edge, inner, fit.half, top(1)[1] - top(0)[1], {
+            stop: inner,
+            width: (u) => top(u)[2],
+          })
+        : undefined;
     // Sculpt the lower kick, shoulder and tucked-under lip as one shell.
     if (!ports) p.patch('bumper', gto?.sections ?? 80, 16, (u, v) => face(u * 2 - 1, v, 0));
     if (sedan) p.stitch('bumper', (batch) => sedan.stitch(batch, face));
@@ -1401,6 +1426,15 @@ function fascia(
       }
       p.patch('bumper', gto?.sections ?? 80, 3, (u, v) => {
         const [x, y, z] = face(2 * u - 1, edge, 0);
+        if (ledge && edge) {
+          const seat = ledge.seat(u, x, z, sv ? 0.25 : 0.18);
+          if (seat !== undefined) {
+            // Turn in under the lamp before stepping up onto the shelf.
+            // Keep the last fold behind it to hide the underside.
+            if (v === 1) return [seat - 0.012, y + rise - 0.009, z];
+            return [mix(x, seat, v * 1.5), y + (v > 0.5 ? rise : 0), z];
+          }
+        }
         if (sv) return sv.flange([x, y, z], edge, v);
         // The first inward ring meets the surviving stock panel at its
         // measured X, Y and Z. Keep the last two rings inside the body.

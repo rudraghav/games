@@ -230,7 +230,7 @@ it(
       expect(ids.filter((id) => !results[id].rearBumperCut).sort()).toEqual(['mclm23', 'zil130']);
       expect(totals.skirtStyleCut).toBe(rows.length);
       expect(totals.frontBumperRim).toBeGreaterThanOrEqual(529);
-      expect(totals.rearBumperRim).toBeGreaterThanOrEqual(541);
+      expect(totals.rearBumperRim).toBeGreaterThanOrEqual(542);
       expect(totals.skirtStyleRim).toBe(rows.length);
       expect(ids.filter((id) => !(results[id].wingFootprint || results[id].wingSpecial))).toEqual(
         [],
@@ -238,11 +238,11 @@ it(
       expect(totals.wingCut).toBeGreaterThanOrEqual(98);
       expect(totals.wingDelete).toBeGreaterThanOrEqual(99);
       expect(totals.frontCut).toBeGreaterThanOrEqual(386);
-      expect(totals.rearCut).toBeGreaterThanOrEqual(312);
-      expect(totals.frontMeasured).toBeGreaterThanOrEqual(349);
-      expect(totals.rearMeasured).toBeGreaterThanOrEqual(264);
-      expect(totals.frameEligible).toBeGreaterThanOrEqual(395);
-      expect(totals.allPanesFramed).toBeGreaterThanOrEqual(279);
+      expect(totals.rearCut).toBeGreaterThanOrEqual(313);
+      expect(totals.frontMeasured).toBeGreaterThanOrEqual(350);
+      expect(totals.rearMeasured).toBeGreaterThanOrEqual(265);
+      expect(totals.frameEligible).toBeGreaterThanOrEqual(450);
+      expect(totals.allPanesFramed).toBeGreaterThanOrEqual(326);
     }
     expect(results.forp69.wingCut).toBe(true);
     expect(results.lamdiablosv.wingCut).toBe(true);

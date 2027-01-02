@@ -60,7 +60,7 @@ it.each(Object.keys(sectionSources))(
       const banks = body.children.filter((o) => o.name === label && o.userData.seat === 'measured');
       expect(banks.length).toBe(2 * pairs.length);
       const sign = end === 'front' ? -1 : 1;
-      for (const [i, { contour: f, theta, pitch }] of pairs.entries()) {
+      for (const [i, { contour, opposite, theta, pitch }] of pairs.entries()) {
         const active = new Set<T.Object3D>();
         banks.slice(i * 2, i * 2 + 2).forEach((bank) => bank.traverseVisible((o) => active.add(o)));
         const blockers: string[] = [];
@@ -68,6 +68,7 @@ it.each(Object.keys(sectionSources))(
         for (const side of [-1, 1])
           for (const u of [0.2, 0.5, 0.8])
             for (const v of [0.36, 0.64]) {
+              const f = side < 0 ? opposite : contour;
               const [x, y, z] = f.point(u, v, 0);
               const dir = new T.Vector3(
                 Math.cos(theta) * sign * Math.cos(pitch),
@@ -91,44 +92,78 @@ it.each(Object.keys(sectionSources))(
           console.log('ray', id, end, i, Math.round(max * 1000), blockers.join(','));
         expect(blockers).toEqual([]);
         expect(max).toBeLessThan(0.03);
+        if (node === 'headlight_recovered' && id !== 'alfgiulietta')
+          expect(max).toBeLessThan(0.006);
+        if (id === 'toyogt86standard' || id === 'nissentrab17') expect(max).toBeLessThan(0.012);
       }
     }
   },
 );
 
-it.each(['280z', 'checruze', 'toyc-hr', 'cadeldoradobiarritz', 'cadxt4'])(
-  'seats all styles and restores the stock geometry on %s',
-  (id) => {
-    const source = decodeRig(id);
-    bindRig(source, id);
-    for (const end of ['front', 'rear'] as const) {
-      const bank = sectionBank(source, id, end);
-      if (!bank) continue;
-      const original = bank.lens.geometry;
-      const other = sectionBank(source, id, end === 'front' ? 'rear' : 'front');
-      for (let i = 1; i < headlights.length; i++) {
-        const changed = source.clone();
-        buildOptics(changed, {
-          ...factory(id),
-          headlightStyle: end === 'front' ? headlights[i] : 'Stock',
-          tailStyle: end === 'rear' ? taillights[i] : 'Stock',
+it.each([
+  '280z',
+  'checruze',
+  'toyc-hr',
+  'cadeldoradobiarritz',
+  'cadxt4',
+  'toyogt86standard',
+  'nissentrab17',
+  'volxc90',
+  'alfgiulietta',
+  'honds2000standard',
+])('seats all styles and restores the stock geometry on %s', (id) => {
+  const source = decodeRig(id);
+  bindRig(source, id);
+  for (const end of ['front', 'rear'] as const) {
+    const bank = sectionBank(source, id, end);
+    if (!bank) continue;
+    const original = bank.lens.geometry;
+    const other = sectionBank(source, id, end === 'front' ? 'rear' : 'front');
+    for (let i = 1; i < headlights.length; i++) {
+      const changed = source.clone();
+      buildOptics(changed, {
+        ...factory(id),
+        headlightStyle: end === 'front' ? headlights[i] : 'Stock',
+        tailStyle: end === 'rear' ? taillights[i] : 'Stock',
+      });
+      expect(changed.getObjectByName(bank.lens.name)?.visible).toBe(false);
+      for (const lamp of changed.children.filter(
+        (o) => o.name.startsWith(end + ' ') && o.userData.seat === 'measured',
+      ))
+        lamp.traverseVisible((child) => {
+          if (child instanceof T.Mesh)
+            expect(child.geometry.attributes.position.array.every(Number.isFinite)).toBe(true);
         });
-        expect(changed.getObjectByName(bank.lens.name)?.visible).toBe(false);
-        expect(
-          changed.children.filter(
-            (o) => o.name.startsWith(end + ' ') && o.userData.seat === 'measured',
-          ),
-        ).toHaveLength(bank.pairs.length * 2);
-        if (other) expect(changed.getObjectByName(other.lens.name)?.visible).toBe(true);
-      }
-      const restored = source.clone();
-      buildOptics(restored, factory(id));
-      const lens = restored.getObjectByName(bank.lens.name) as T.Mesh;
-      expect(lens.visible).toBe(true);
-      expect(lens.geometry).toBe(original);
+      if (id === 'toyogt86standard')
+        expect(changed.getObjectByName('headlight_5')?.visible).toBe(false);
+      expect(
+        changed.children.filter(
+          (o) => o.name.startsWith(end + ' ') && o.userData.seat === 'measured',
+        ),
+      ).toHaveLength(bank.pairs.length * 2);
+      if (other) expect(changed.getObjectByName(other.lens.name)?.visible).toBe(true);
     }
-  },
-);
+    const restored = source.clone();
+    buildOptics(restored, factory(id));
+    const lens = restored.getObjectByName(bank.lens.name) as T.Mesh;
+    expect(lens.visible).toBe(true);
+    expect(lens.geometry).toBe(original);
+    if (id === 'toyogt86standard')
+      expect(restored.getObjectByName('headlight_5')?.visible).toBe(true);
+  }
+});
+
+it('leaves both GT86 assemblies intact when the projector no longer fits', () => {
+  const id = 'toyogt86standard',
+    source = decodeRig(id);
+  bindRig(source, id);
+  const bank = sectionBank(source, id, 'front')!;
+  bank.backing!.position.x += 0.12;
+  buildOptics(source, { ...factory(id), headlightStyle: 'Edge line' });
+  expect(bank.backing!.visible).toBe(true);
+  expect(bank.lens.visible).toBe(true);
+  expect(source.children.some((o) => o.userData.lamp === 'front')).toBe(false);
+});
 
 it.each(['shift', 'topology'])(
   'refuses a new %s without cutting the Cruze or stacking an extra lamp',

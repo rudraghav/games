@@ -5,10 +5,13 @@ import { writeFileSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import { replay } from './lamp_replay.mjs';
 const root = resolve('apps/bay06');
 const require = createRequire(root + '/package.json');
 const { createServer } = await import(pathToFileURL(require.resolve('vite')));
 const [out, ...ids] = process.argv.slice(2);
+const probe = ids[0] === '--replay';
+if (probe) ids.shift();
 if (!out) throw Error('Expected output directory and optional model IDs');
 const server = await createServer({
   root,
@@ -24,7 +27,7 @@ try {
     const { lampSources } = await server.ssrLoadModule('/src/LampSources.ts');
     ids.splice(0, 1, ...Object.keys(lampSources));
   }
-  writeFileSync(resolve(out, 'catalogue.json'), JSON.stringify({ cars, variants }));
+  if (!probe) writeFileSync(resolve(out, 'catalogue.json'), JSON.stringify({ cars, variants }));
   const { decodeRig } = await server.ssrLoadModule('/src/Rig.test-utils.ts');
   const { bindRig } = await server.ssrLoadModule('/src/vehicle.ts');
   const { lensType } = await server.ssrLoadModule('/src/OpticsFit.ts');
@@ -75,6 +78,14 @@ try {
       triangles: faces.length / 3,
     };
     const path = resolve(out, id);
+    if (probe) {
+      const record = JSON.parse(readFileSync(resolve(out, '..', id + '.json'), 'utf8'));
+      if (record.id !== id || record.hash !== hash || record.geometryHash !== geometryHash)
+        throw Error('Stale lamp checks for ' + id);
+      const rows = await replay(server, await server.ssrLoadModule('three'), body, record);
+      console.log(JSON.stringify({ id, rows }));
+      continue;
+    }
     writeFileSync(path + '.bin', raw);
     writeFileSync(path + '.json', JSON.stringify(data));
     console.log(id, data.vertices, data.triangles);

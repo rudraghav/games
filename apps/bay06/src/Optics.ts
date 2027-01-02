@@ -803,8 +803,10 @@ export function buildOptics(body: T.Group, c: Car): LampMotion | undefined {
     const bank = sectionBank(body, c.model, end);
     if (!bank) return true;
     bank.lens.visible = false;
-    for (const { contour } of bank.pairs)
-      for (const side of [-1, 1]) lamps(body, c, end, fit[end], side, tint, {}, contour);
+    if (bank.backing) bank.backing.visible = false;
+    for (const { contour, opposite } of bank.pairs)
+      for (const side of [-1, 1])
+        lamps(body, c, end, fit[end], side, tint, {}, side < 0 ? opposite : contour);
     return true;
   };
   const crossedFront = head && sections('front');

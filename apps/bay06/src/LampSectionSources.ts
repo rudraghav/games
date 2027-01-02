@@ -12,6 +12,17 @@ export const sectionSources: Record<string, Partial<Record<'front' | 'rear', Sec
     front: ['trim_280z_lens', 1442, 2346, 1706617785, [1283, 1578, 616, 642]],
     rear: ['trim_280z_lens', 1442, 2346, 1706617785, [226, 2204, 658, 518]],
   },
+  alfgiulietta: {
+    front: ['headlight_recovered', 2852, 3315, 3102094553, [0, 1808, 787, 687]],
+    rear: [
+      'taillight_recovered',
+      1449,
+      2080,
+      618640731,
+      [797, 1888, 941, 722],
+      [1596, 2021, 966, 484],
+    ],
+  },
   audrs6avant: { front: ['headlight_35', 460, 266, 2389077605, [133, 2230, 675, 690]] },
   bentflyspur: { rear: ['taillight_27', 469, 882, 3516516073, [413, 2302, 832, 805]] },
   bmwm5cs: {
@@ -31,7 +42,10 @@ export const sectionSources: Record<string, Partial<Record<'front' | 'rear', Sec
     rear: ['glass_20', 10630, 5861, 2582057299, [3548, 1966, 1254, 619], [3906, 2158, 1045, 538]],
   },
   cheblazerk5: { front: ['headlight_lenses', 964, 1920, 1711276013, [959, 2250, 1012, 766]] },
-  checruze: { rear: ['glass_11', 76, 92, 2326655961, [0, 2175, 906, 529], [15, 2041, 900, 825]] },
+  checruze: {
+    front: ['headlight_recovered', 46, 54, 2126501138, [0, 1995, 732, 746]],
+    rear: ['glass_11', 76, 92, 2326655961, [0, 2175, 906, 529], [15, 2041, 900, 825]],
+  },
   cheequinox: {
     rear: ['glass_3', 5314, 7679, 3323835541, [5095, 2245, 1056, 519], [6283, 2085, 1080, 802]],
   },
@@ -70,6 +84,14 @@ export const sectionSources: Record<string, Partial<Record<'front' | 'rear', Sec
   'nisgt-rnismo': { front: ['headlight_20', 28, 24, 1548899912, [12, 1829, 784, 743]] },
   nismicrak14: { front: ['headlight_32', 1071, 1472, 2318187294, [712, 1692, 785, 661]] },
   niss240sxclassic: { rear: ['taillight_11', 16, 8, 2793665874, [0, 2044, 741, 554]] },
+  honds2000standard: {
+    front: ['headlight_s2000', 14, 10, 1670985307, [5, 1745, 643, 559]],
+    rear: ['taillight_s2000', 16, 8, 2793665874, [4, 1927, 736, 553]],
+  },
+  nissentrab17: {
+    front: ['headlight_recovered', 62, 86, 3713598746, [43, 2043, 720, 629]],
+    rear: ['glass_6', 1454, 2668, 3675573691, [0, 2083, 995, 681], [956, 2182, 898, 475]],
+  },
   nissylphyev: {
     rear: ['glass_29', 2355, 2843, 1771858830, [2014, 2186, 874, 540], [2217, 2011, 891, 783]],
   },
@@ -109,6 +131,10 @@ export const sectionSources: Record<string, Partial<Record<'front' | 'rear', Sec
   swift: { front: ['headlight_mesh63', 4792, 4045, 1915949574, [4, 1641, 781, 696]] },
   tesmodelx: { front: ['trim_13', 112, 170, 2389140345, [85, 2187, 862, 764]] },
   'toyc-hr': { rear: ['taillight_13', 646, 1022, 1048428752, [372, 1933, 1054, 640]] },
+  toyogt86standard: {
+    front: ['glass_1', 6966, 12712, 2406963820, [10366, 1852, 644, 613]],
+  },
+  volxc90: { front: ['headlight_recovered', 336, 586, 272663197, [0, 2147, 849, 707]] },
   toycresta: {
     rear: ['taillight_33', 82, 82, 795368105, [41, 2289, 665, 582], [64, 2306, 665, 304]],
   },

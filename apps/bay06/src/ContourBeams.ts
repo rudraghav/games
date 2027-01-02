@@ -94,8 +94,8 @@ export function contourBeams(
           ? 0.71
           : 0.44
         : 0.5 + (i - (count - 1) / 2) * (0.864 / count);
-    const [, bottom] = point(u, 0, 0),
-      [, top] = point(u, 1, 0);
+    const bottom = point(u, 0, 0),
+      top = point(u, 1, 0);
     const ry =
       count === 4
         ? 0.285
@@ -104,18 +104,34 @@ export function contourBeams(
           : style === 'Projector' || (style === 'Sealed beam' && !i)
             ? 0.331
             : 0.393;
-    // Project the horizontal tangent perpendicular to the rising glass.
-    // The contour's v axis also shifts with the height of the two lips.
-    const [left, low] = point(u - 0.04, 0.5, 0);
-    const [right, high] = point(u + 0.04, 0.5, 0);
-    const rake = (point(u, 1, 0)[0] - point(u, 0, 0)[0]) / (top - bottom);
-    const gradient = (right - left - rake * (high - low)) / (width * 0.08 * (1 + rake * rake));
-    const aspect = Math.hypot(1, rake) / Math.hypot(1, gradient, rake * gradient);
-    const rx = Math.min(0.382 / count, (ry * (top - bottom) * aspect) / width);
+    // Use the two actual tangents. On a near-vertical cluster the short
+    // axis can run across the car, with zero change in vehicle height.
+    const left = point(u - 0.04, 0.5, 0),
+      right = point(u + 0.04, 0.5, 0);
+    const dv = top.map((v, k) => v - bottom[k]);
+    const du = right.map((v, k) => (v - left[k]) / 0.08);
+    const height = Math.hypot(...dv);
+    const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const skew = dot(du, dv) / Math.max(1e-12, height * height);
+    const span = Math.hypot(...du.map((v, k) => v - skew * dv[k]));
+    const rx = Math.min(
+      0.382 / count,
+      u - 0.01,
+      0.99 - u,
+      (ry * height) / (span > 1e-6 ? span : width),
+    );
+    if (!(rx > 1e-6)) continue;
+    const centre = point(u, 0.5, 0);
     const centreLine = (x: number) => {
-      const y = (top + bottom) * 0.5 - (x - u) * width * rake * gradient;
-      const base = point(x, 0, 0)[1];
-      return (y - base) / (point(x, 1, 0)[1] - base);
+      const a = point(x, 0, 0),
+        b = point(x, 1, 0);
+      const axis = b.map((v, k) => v - a[k]);
+      const t =
+        dot(
+          centre.map((v, k) => v - a[k]),
+          axis,
+        ) / Math.max(1e-12, dot(axis, axis));
+      return Math.min(1 - ry, Math.max(ry, t));
     };
     const arc = (key: Finish, inner: number, outer: number, depth: number, dome = 0.001) =>
       sample(key, 48, 4, (a, b) => {

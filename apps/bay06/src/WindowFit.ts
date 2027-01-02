@@ -93,18 +93,24 @@ type Placement = { piece: Piece; zone: number };
 // Only reviewed closed shells with three separate panes down each side.
 // Other three-pane vehicles include two-door coupes and sliding doors.
 function doorRails(parts: Placement[], info: Vehicle, source: T.Group) {
-  const pulls: Record<string, string> = {
-    lada2111standard: 'trim_6',
-    volv240classic: 'trim_0',
-    volkpassatb3: 'trim_9',
+  // The Tucson and Countryman's rear pulls sit further back over the arch.
+  // Bring the lower return forward to keep the curve on the outer skin.
+  const pulls: Record<string, [handle: string, glass: string, clearance: number]> = {
+    dacduster: ['trim_32', 'glass_34', 0.089],
+    hyutucson: ['chrome_37', 'glass_48', 0.254],
+    mincountryman: ['chrome_40', 'glass_42', 0.254],
+    lada2111standard: ['trim_6', 'glass_recovered', 0.089],
+    volv240classic: ['trim_0', 'glass_recovered', 0.089],
+    volkpassatb3: ['trim_9', 'glass_recovered', 0.089],
   };
   if (!Object.hasOwn(pulls, info.id)) return;
-  const handle = source.getObjectByName(pulls[info.id]),
+  const [name, glass, clearance] = pulls[info.id];
+  const handle = source.getObjectByName(name),
     axle = source.getObjectByName('wheel_rl');
   if (!(handle instanceof T.Mesh) || !axle) return;
   const rails = [2, 3].map((zone) =>
     parts
-      .filter((p) => p.zone === zone && p.piece.mesh.name === 'glass_recovered')
+      .filter((p) => p.zone === zone && p.piece.mesh.name === glass)
       .map(({ piece }) => piece.box)
       .sort((a, b) => a.min.x - b.min.x),
   );
@@ -142,7 +148,7 @@ function doorRails(parts: Placement[], info: Vehicle, source: T.Group) {
   if (divider - from < 0.65 || end - divider < 0.65) return;
   return {
     doors: new T.Vector4(from, divider, end, info.arch + 0.047),
-    returnX: Math.min(end, axle.position.x - info.arch - 0.089),
+    returnX: Math.min(end, axle.position.x - info.arch - clearance),
     belt: new T.Vector4(
       front.min.y - 0.014,
       quarter.min.y - 0.014,

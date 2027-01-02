@@ -123,3 +123,20 @@ Open `study-01/gallery/index.html` locally. The pages reference the original JPE
 The second pass verifies capture and model hashes, estimates depth and parts only for selected frames, fits the existing rig, checks a silhouette-only control and replays accepted results through the actual editor binding. `fit/report.json` explains rejected candidates. Only accepted profiles get an OBJ. Use `review.mjs <report> --check` for a CPU comparison, or omit `--check` for a separate local research build. Never put the photos, weights, profiles or review build in public assets.
 
 For part discovery, run `BAY06_SECTION_SCAN=1 pnpm --filter @games/bay06 exec vitest run src/LampContours.test.ts --maxWorkers=1 --silent=false`. A comma-separated list of IDs also scans untagged glass and trim. It reports visible candidates. Verify both sides and neighbouring geometry before adding a section key. Run `LampSections.test.ts` for the physical contact and restoration checks.
+
+## Surface detail and replacement checks
+
+The reviewed workbench also writes `study-01/boundaries/index.html`. Open this file locally and select a body. Switch between the reserved photographs and flat-shaded geometry under the same cameras. Each layer can be hidden. Dashed proposals are off by default. The [results and limits](../../../docs/evidence/bay06-boundaries/README.md) explain what the colours and counts mean.
+
+To reuse a reviewed batch after changing the garage, run the following from the repo root with the same environment and inputs. Choose an unused output directory. Add `--only` followed by base IDs for a smaller replay. Repeat `--extra RUN POSES` to merge disjoint batches. Each base must appear once, with any independent confirmation inside that job.
+
+```sh
+umask 077
+"$P" -B "$S/boundaries.py" "$D" "$R" "$R/study-01/poses.json" "$R/check-02"
+pnpm --filter @games/bay06 exec vitest run src/LampSections.test.ts src/ReflectorCells.test.ts src/PaneFrame.test.ts src/AeroFit.test.ts --maxWorkers=1
+"$P" -B -m unittest discover -s "$S" -p 'test_*.py'
+```
+
+Keep all outputs private. The review uses the pinned detections, depth, camera lists and original images in place. It verifies source digests, re-exports the game rigs and accepts a changed partition only if the source hash, height and multiset of oriented triangles are unchanged. Recalibrate after any vertex moves. `queue.csv` maps trim choices to their actual base. Its counters repeat for shared bodies. Count unique bases for fleet coverage.
+
+Each body JSON stores attribution, checks and positions on the current rig. Address a point using the triangle in `faces` and the two stored weights `u,v` as `(1-u-v)A + uB + vC`. The OBJ contains line groups for passing fragments in garage metres, Y up. These remain partial guides. No part is cut from a detector mask. The replay in `report.json` uses Matrix LED or Edge line on one end at a time with Circuit and GT bumpers. The root page lists every checked pair, including misses. Inspect `swaps[body][index].views` for per-camera results and the recorded pair index to locate its original seed faces.

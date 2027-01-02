@@ -6,7 +6,9 @@ Open [the garage](https://games-seven-black.vercel.app/bay06) from **All** or **
 
 ## Body and part detail
 
-For the [latest local checks](../../docs/evidence/bay06-refine/README.md), start with the Cadillac XT4. Change the headlights to Matrix LED and the tail lights to Edge line. Check the two rear sections on each side, then restore each end independently. The Cruze and C-HR also have separate rear lens sections. On the R18 and 037, compare the original spoiler with Delete and GT. The M23 undertray attaches to the gearbox without cutting the suspension.
+For the [latest local checks](../../docs/evidence/bay06-boundaries/README.md), open the Sentra B17, choose **Matrix LED** and **Edge line**, then look across the car from each front corner. The lamp pockets sit at different offsets. The rear lamps split at the trunk gap. Change the rear bumper to **GT** and restore the lights independently. On the GT86, compare the new headlight with Stock and check the window surrounds. The glass, mirrors and black strip at the base of the windscreen should remain separate.
+
+The [earlier fit review](../../docs/evidence/bay06-refine/README.md) covers the XT4, Cruze and C-HR. Compare the separate rear sections on each side, then restore each end independently. On the R18 and 037, compare the original spoiler with Delete and GT. The M23 undertray attaches to the gearbox without cutting the suspension.
 
 The [offline photo workbench](../../scripts/bay06/photos/README.md) compares the original and candidate bodies against the same cameras. The catalogue and public build keep the original shapes. The new lamp, bumper and wing fittings use the decoded game geometry.
 

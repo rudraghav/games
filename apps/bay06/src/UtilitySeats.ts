@@ -63,15 +63,18 @@ function beam(
   };
 }
 
-// The factory carrier tubes leave with the removable rear guard. Replace
-// them from the frame rails up to the return under the new bumper.
-function carrier(start: number, end: number, base: number): NonNullable<Beam['brace']> {
+// The factory carrier tubes leave with the removable rear guard. The XP
+// has two low frame rails and the EV has a much higher centre crossmember.
+// Both measured footprints fit a 36 mm tube. Mitre its far end to the
+// slope of the upper return instead of stopping below the guard.
+function carrier(start: Point, end: Point): NonNullable<Beam['brace']> {
   return (side, u, v) => {
     const angle = 2 * Math.PI * v;
+    const rise = 0.018 * Math.sin(angle);
     return [
-      start + (end - start) * u,
-      base + 0.032 * (1 - u) + 0.032 * Math.sin(angle),
-      side * (0.233 + 0.079 * u + 0.032 * Math.cos(angle)),
+      start[0] + (end[0] - rise - start[0]) * u,
+      start[1] + rise + (end[1] - start[1] - 1.15 * rise) * u,
+      side * (start[2] + (end[2] - start[2]) * u + 0.018 * Math.cos(angle)),
     ];
   };
 }
@@ -117,14 +120,14 @@ export function utilityBumper(id: string, front: boolean): Beam | undefined {
     if (front) return beam(true, 0.422, 0.932, 0.541, 1.207, (t) => 1.451 - 0.023 * t ** 4);
     return {
       ...beam(false, 0.483, 0.782, 0.762, 1.329, (t) => 1.486 - 0.027 * t ** 6),
-      brace: carrier(1.024, 1.401, 0.745),
+      brace: carrier([1.112, 0.47, 0.212], [1.388, 0.774, 0.3]),
     };
   }
   if (id === 'rangerev') {
     if (front) return beam(true, 0.369, 0.84, 0.445, 1.126, (t) => 1.342 - 0.069 * t ** 4);
     return {
       ...beam(false, 0.448, 0.752, 0.646, 1.175, (t) => 1.364 - 0.029 * t ** 6),
-      brace: carrier(0.715, 1.261, 0.716),
+      brace: carrier([1.059, 0.664, 0.064], [1.245, 0.743, 0.266]),
     };
   }
 }

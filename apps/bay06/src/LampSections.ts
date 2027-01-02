@@ -161,7 +161,8 @@ function slice(
       high = lerp(l.high, r.high, f);
     return { low, high, depth: lerp(depth(l.face), depth(r.face), f) };
   };
-  const contour: Contour = {
+  const contour: Contour & { sectionGrid: readonly [number, number] } = {
+    sectionGrid: [cols, rows],
     x,
     y,
     z,
@@ -197,9 +198,19 @@ export function sectionPair(g: T.BufferGeometry, groups: Island[], end: End, see
   const { min, max } = a.bounds;
   const minB = new T.Vector3(min.x, min.y, -max.z),
     maxB = new T.Vector3(max.x, max.y, -min.z);
-  const choices = groups.filter(
-    (p) => p.bounds.min.distanceTo(minB) < 0.018 && p.bounds.max.distanceTo(maxB) < 0.018,
-  );
+  const choices = groups.filter((p) => {
+    const low = p.bounds.min.clone().sub(minB);
+    const high = p.bounds.max.clone().sub(maxB);
+    if (low.length() < 0.018 && high.length() < 0.018) return true;
+    // A shifted tailgate can offset the entire matching shell. Require
+    // the same topology size and agreement of both ends of the offset.
+    return (
+      p.faces.length === a.faces.length &&
+      low.length() < 0.045 &&
+      high.length() < 0.045 &&
+      low.distanceTo(high) < 0.003
+    );
+  });
   if (choices.length !== 1) return;
   const b = choices[0],
     sign = end === 'front' ? -1 : 1;
@@ -218,16 +229,37 @@ export function sectionPair(g: T.BufferGeometry, groups: Island[], end: End, see
       xz += x * z;
     }
   const yaw = clamp(0.5 * Math.atan2(-2 * xz, zz - xx), -0.35, 1.31);
+  const motion = b.bounds.min.clone().sub(minB);
+  const shifted =
+    motion.length() >= 0.018 ||
+    b.bounds.max.distanceTo(maxB) >= 0.018 ||
+    (motion.length() > 0.003 &&
+      a.faces.length === b.faces.length &&
+      motion.distanceTo(b.bounds.max.clone().sub(maxB)) < 0.003);
   for (const turn of [false, true])
     for (const pitch of [0, 0.3, -0.3, 0.66])
       for (const theta of new Set([yaw, yaw * 0.65, 0])) {
-        const pair = slice(g, a, b, sign, theta, pitch, turn);
-        if (pair) return { ...pair, faces: a.faces.concat(b.faces) };
+        const pair = slice(g, a, shifted ? a : b, sign, theta, pitch, turn);
+        if (!pair) continue;
+        const opposite = shifted ? slice(g, b, b, sign, theta, pitch, turn) : pair;
+        if (!opposite) continue;
+        if (shifted && !sameShape(pair.contour, opposite.contour)) continue;
+        return { ...pair, opposite: opposite.contour, faces: a.faces.concat(b.faces) };
       }
 }
 
+function sameShape(a: Contour, b: Contour) {
+  for (const u of [0, 0.25, 0.5, 0.75, 1])
+    for (const v of [0, 0.5, 1]) {
+      const p = a.point(u, v, 0),
+        q = b.point(u, v, 0);
+      if (Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 0.005) return false;
+    }
+  return true;
+}
+
 type Pair = NonNullable<ReturnType<typeof sectionPair>>;
-type Data = { contour: Contour; theta: number; pitch: number };
+type Data = { contour: Contour; opposite: Contour; theta: number; pitch: number };
 const bank = new WeakMap<T.BufferGeometry, Data[]>();
 function rangesFor(pairs: Pair[]) {
   const faces = pairs.flatMap((p) => p.faces).sort((a, b) => a - b);
@@ -293,9 +325,21 @@ export function bindSections(body: T.Group, id: string) {
   for (const { node, label, whole, pairs } of fits) {
     if (whole) node.name = label;
     const lens = body.getObjectByName(label) as T.Mesh;
+    // Only recessed cavities can accept the whole 9 mm insert. The
+    // Giulietta keeps a separate chrome liner behind the front sheet.
+    const flushCover =
+      whole &&
+      ((label === 'headlight_recovered' && id !== 'alfgiulietta') ||
+        label === 'headlight_s2000' ||
+        (id === 'alfgiulietta' && label === 'taillight_recovered'));
     bank.set(
       lens.geometry,
-      pairs.map(({ contour, theta, pitch }) => ({ contour, theta, pitch })),
+      pairs.map(({ contour, opposite, theta, pitch }) => ({
+        contour: { ...contour, flushCover },
+        opposite: { ...opposite, flushCover },
+        theta,
+        pitch,
+      })),
     );
   }
 }
@@ -306,6 +350,22 @@ export function sectionBank(body: T.Group, id: string, end: End) {
     const lens = body.getObjectByName(label);
     if (!(lens instanceof T.Mesh) || !lens.visible) continue;
     const pairs = bank.get(lens.geometry);
-    if (pairs) return { lens, pairs };
+    if (!pairs) continue;
+    // On the GT86 the stock projectors and bowls are a separate primitive
+    // behind the clear cover. Replace both together or leave both intact.
+    if (id === 'toyogt86standard' && end === 'front') {
+      const backing = body.getObjectByName('headlight_5');
+      if (
+        !(backing instanceof T.Mesh) ||
+        !backing.visible ||
+        !matchesCut(backing.geometry, ['headlight_5', 10004, 12224, 2300043432, []])
+      )
+        return;
+      backing.updateWorldMatrix(true, false);
+      if (!body.matrixWorld.clone().invert().multiply(backing.matrixWorld).equals(new T.Matrix4()))
+        return;
+      return { lens, pairs, backing };
+    }
+    return { lens, pairs };
   }
 }

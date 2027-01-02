@@ -262,6 +262,73 @@ export function shoulder(
   return Object.assign(profile, { seat });
 }
 
+// The 930's two rubber guards crest just below the stop lenses. The
+// straight valance cut leaves their tips suspended. Trace each crown in
+// the space behind the quarter panel, keeping the main ledge intact.
+export function overriderCaps(body: T.Group, depth: number, base: number, lens: number) {
+  const trim = body.getObjectByName('trim_0');
+  if (!(trim instanceof T.Mesh) || !trim.visible) return [];
+  body.updateWorldMatrix(true, true);
+  const p = stockCoordinates(trim, body.matrixWorld.clone().invert());
+  const ix = trim.geometry.index?.array;
+  type Sample = { along: number; y: number };
+  const sides: Sample[][] = [[], []];
+  function record(x: number, y: number, z: number) {
+    if (x < depth || y < base || y > lens) return;
+    sides[z < 0 ? 0 : 1].push({ along: z, y: Math.min(lens, y + 0.0001) });
+  }
+  // Include the intersections with the old cut plane. The widest part of
+  // the remaining rubber can lie halfway along a coarse triangle edge.
+  for (let i = 0; i + 2 < (ix?.length ?? p.count); i += 3) {
+    const a = ix?.[i] ?? i,
+      b = ix?.[i + 1] ?? i + 1,
+      c = ix?.[i + 2] ?? i + 2;
+    if (
+      Math.max(p.getX(a), p.getX(b), p.getX(c)) < depth ||
+      Math.max(p.getY(a), p.getY(b), p.getY(c)) < base ||
+      Math.min(p.getY(a), p.getY(b), p.getY(c)) > lens
+    )
+      continue;
+    for (let j = 0; j < 3; j++) {
+      const k = i + j,
+        l = i + ((j + 1) % 3),
+        u = ix?.[k] ?? k,
+        v = ix?.[l] ?? l;
+      const y = p.getY(u);
+      record(p.getX(u), y, p.getZ(u));
+      if ((y - base) * (p.getY(v) - base) >= 0) continue;
+      const t = (base - y) / (p.getY(v) - y);
+      record(
+        T.MathUtils.lerp(p.getX(u), p.getX(v), t),
+        base,
+        T.MathUtils.lerp(p.getZ(u), p.getZ(v), t),
+      );
+    }
+  }
+  const rims = sides.map((points) => {
+    const rim: Sample[] = [];
+    for (const c of points.sort((a, b) => a.along - b.along || b.y - a.y)) {
+      if (rim.at(-1)?.along === c.along) continue;
+      // Upper convex chain encloses all referenced rubber without
+      // extending a horizontal cut through the lens or engine lid.
+      while (rim.length > 1) {
+        const b = rim.at(-1)!,
+          a = rim.at(-2)!;
+        if ((b.y - a.y) * (c.along - b.along) > (c.y - b.y) * (b.along - a.along)) break;
+        rim.pop();
+      }
+      rim.push(c);
+    }
+    return rim;
+  });
+  for (const rim of rims) {
+    if (rim.length < 3) return [];
+    const width = rim.at(-1)!.along - rim[0].along;
+    if (width < 0.04 || width > 0.16) return [];
+  }
+  return rims;
+}
+
 // Some hand-fitted caps use a known top profile but a flat stock cut.
 // Follow only supported portions of this profile. Keep the original lap
 // over ducts, the end caps and isolated posts. The first return must
@@ -387,8 +454,9 @@ export function e36Seam(front: boolean) {
 // Measured lower edges of the primary lens assemblies. The 930 shares a
 // lamp mesh with the two lower reflectors. The spare wheel on these Gs
 // pushes the nominal rear plane beyond the real mounting panel.
+export const turboLampEdge = 0.483;
 const rearEdges: Partial<Record<string, number>> = {
-  p930: 0.483,
+  p930: turboLampEdge,
   bmwm6e63: 0.71,
   cmu000764: 0.625,
   cmu000690: 0.696,

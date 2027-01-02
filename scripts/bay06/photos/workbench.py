@@ -4,6 +4,7 @@ import argparse
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -100,5 +101,17 @@ if __name__ == "__main__":
         parser.error("Specify both --reviewed and --weights for depth fitting")
     if args.reviewed:
         study(args.photo, args.run, args.output, args.weights, args.reviewed)
+        subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(Path(__file__).with_name("boundaries.py")),
+                str(args.photo),
+                str(args.run),
+                str(args.output / "poses.json"),
+                str(args.output / "boundaries"),
+            ],
+            check=True,
+        )
     else:
         scan(args.photo, args.run, args.output)

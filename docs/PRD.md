@@ -12,6 +12,8 @@ The [depth and replacement study](evidence/bay06-depth/README.md) distinguishes 
 
 The [multi-angle fit review](evidence/bay06-refine/README.md) scores the editable mesh against reserved photos. A proposed shape must preserve the wheel positions, triangle orientation, UVs and existing replacement mounts. Record evidence from a second walkaround separately. A better outline cannot establish accurate lamp pockets, panel edges or factory detail. Keep private research assets out of the public game.
 
+The [surface detail review](evidence/bay06-boundaries/README.md) checks lamp and reflector cues, window edges, door seams and bumper joins on the first visible surface. Keep partial curves separate from replaceable parts. For a lamp swap, test the original and modified assemblies under the same cameras, including angled views. Confirm both sides, the retained body and the stock restore. Photos help locate the visible cover. Use the actual mesh and clearance tests to seat housings and reflectors.
+
 See [product journeys and the 39-entry inventory](handoff/PRODUCT.md) for the V29.1 baseline.
 
 Choose a game before choosing how to play. Tarot opens directly into a private
