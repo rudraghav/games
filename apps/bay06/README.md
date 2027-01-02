@@ -1,5 +1,7 @@
 # Bay 06
 
+See [the visual target and research findings](BENCHMARK.md) for the Skyline comparison, current coverage, unresolved fit problems and the next visual checks.
+
 Open [the garage](https://games-seven-black.vercel.app/bay06) from **All** or **Solo** on Games home, or search for “Bay 06”, “cars” or “garage”. A connected Games account opens a solo 3D editor. Choose **Cars**, pick a model or engine trim, change the car, then choose **Save**. Use **My builds** to reopen a car, open a copy or inspect earlier versions. **Garage** edits the room. Save cars individually before assigning them to parking spots.
 
 **Photo mode → Export PNG** renders a fresh frame with the current framing and exposure. The export can raise the resolution up to 2,560 pixels on the long edge and four megapixels, or 1,920 pixels and 2.1 megapixels on touch devices. It preserves larger native frames. The interactive canvas returns to its original size immediately.

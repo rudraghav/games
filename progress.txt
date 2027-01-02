@@ -1,3 +1,11 @@
+## 2 January 2027 · Bay 06 branch publication and Skyline reference
+
+Task bay06-push-0102 covers the branch push and [visual benchmark](apps/bay06/BENCHMARK.md). The game README links to the actual browser export, the gap to the generated R34 concept, research choices, measured coverage and next visual checks. The pinned R34 has 145 mesh definitions, 511,248 indexed triangles and no material normal or occlusion maps in the GLB. Preserve the existing in-game surface shading. Start the next visual test on one matched front corner before scaling it to other bodies.
+
+Publication target is origin/codex/bay06-photos, previously absent. Merge a45f1fd1 brings the five Bay 06 changes through 72ca6093 together with origin/main e76e3dd5. Both sets of journal entries were preserved. The remote head receipt belongs to the task record. No main push, production deploy, migration or new browser check in this task. The earlier graphics safety stop still applies. The private studies remain local.
+
+Frontend and tooling passed after the merge in verify-78c2154c204142f49d15d7382c82bd61 with 2,663 web tests, types, lint, production build and lounge budgets. The garage and photo code is unchanged from the 516 garage and 57 photo tests at the previous checkpoint. The catalogue and bundle isolation checks passed. The R34 link points to its verified immutable artwork revision. All 77 local references across nine changed Markdown files, formatting and diff checks passed. Removed the temporary environment link and 738,407,997 bytes of verified build and log copies after checking all 1,119 source files, references, links and open handles. No retained temporary artifacts.
+
 ## 2 January 2027 · Bay 06 close-ups, lamp depth and Urus bumper replacement, local
 
 Task bay06-closeups-0102 recorded the outcome and acceptance criteria before implementation. Isolated local work on codex/bay06-photos. No push, deployment, browser retry or live verification. The earlier guarded graphics session stopped after a Metal out-of-memory failure. Ordinary usage remained available and no extra credits or paid inference were used. Most Wanted visual parity remains open.
