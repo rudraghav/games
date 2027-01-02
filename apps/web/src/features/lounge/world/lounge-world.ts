@@ -80,6 +80,10 @@ interface Peer {
   accepted: { x: number; z: number; at: number } | null;
   /** The list of who is connected has had them. Until then, being missing from it means nothing. */
   listed: boolean;
+  /** Their last message, believed or not. */
+  said: PresenceState;
+  /** Put back from that message: their next position counts as a first one. */
+  recalled: boolean;
 }
 
 export type WorldEvent = 'snap' | 'release' | 'chip';
@@ -126,6 +130,8 @@ export class LoungeWorld {
   readonly keys = new Set<Direction>();
   joystick: Point = { x: 0, z: 0 };
   readonly peers = new Map<string, Peer>();
+  /** People the list dropped moments ago, in case it has them again. */
+  private readonly left = new Map<string, Peer>();
   /** The server's people list: who may be drawn, with their verified names. */
   server = new Map<string, LoungePerson>();
   presenceKeys = new Set<string>();
@@ -267,13 +273,29 @@ export class LoungeWorld {
    * Who is connected now. This list and people's positions arrive separately, so someone who
    * has just come in can say where they are before a list made without them lands. Only a
    * person the list has had leaves by being missing; the rest time out in `tick`.
+   *
+   * Someone who refreshes the page speaks first. Then the list ends their old visit, and can
+   * take a second or more to have the new one. They are put back where they said they are:
+   * nobody asks them again. An empty list clears the room.
    */
   setPresenceKeys(ids: readonly string[]) {
     this.presenceKeys = new Set(ids);
     for (const id of this.dancers.keys()) if (id !== this.selfId && !this.presenceKeys.has(id)) this.dancers.delete(id);
     for (const [id, peer] of this.peers) {
       if (this.presenceKeys.has(id)) peer.listed = true;
-      else if (peer.listed) this.peers.delete(id);
+      else if (peer.listed) {
+        this.peers.delete(id);
+        this.left.set(id, peer);
+      }
+    }
+    if (!ids.length) this.left.clear();
+    for (const [id, peer] of this.left) {
+      if (!this.presenceKeys.has(id)) continue;
+      if (!this.peers.has(id)) {
+        this.receive(id, peer.said, peer.lastSeen);
+        this.peers.get(id)!.recalled = true;
+      }
+      this.left.delete(id);
     }
     this.version += 1;
   }
@@ -284,11 +306,12 @@ export class LoungeWorld {
     let peer = this.peers.get(userId);
     if (!peer) {
       const listed = this.presenceKeys.has(userId);
-      peer = { track: new RemoteTrack(), seat: null, held: null, lastSeen: now, accepted: null, listed };
+      peer = { track: new RemoteTrack(), seat: null, held: null, lastSeen: now, accepted: null, listed, said: state, recalled: false };
       this.peers.set(userId, peer);
       this.version += 1;
     }
     peer.lastSeen = now;
+    peer.said = state;
     // What they hold changes with or without a believable position.
     if (peer.held !== state.held) {
       peer.held = state.held;
@@ -298,8 +321,9 @@ export class LoungeWorld {
     // ride has carried them round since then.
     const same = peer.accepted?.x === state.x && peer.accepted.z === state.z;
     if (same && !state.seat && !peer.seat && rideAt(this.zone, state)) return;
-    const at = admitPosition(this.zone.bounds, peer.accepted, state, now);
+    const at = admitPosition(this.zone.bounds, peer.recalled ? null : peer.accepted, state, now);
     if (!at) return;
+    peer.recalled = false;
     peer.accepted = { ...at, at: now };
     peer.track.push(at, now, state.drift, this.zone);
     if (peer.seat?.anchor !== state.seat?.anchor) this.version += 1;
@@ -324,6 +348,7 @@ export class LoungeWorld {
   /** A moderator removed someone (confirmed by the server's list or a refused renewal). */
   forget(userId: string) {
     this.peers.delete(userId);
+    this.left.delete(userId);
     this.server.delete(userId);
     this.dancers.delete(userId);
     this.bubbles.delete(userId);
@@ -513,6 +538,7 @@ export class LoungeWorld {
       this.version += 1;
     }
     this.look = lookAhead(this.look, this.motion.velocity, step_, reducedMotion);
+    for (const [id, peer] of this.left) if (now - peer.lastSeen > PEER_TIMEOUT_MS) this.left.delete(id);
     for (const [id, peer] of this.peers) {
       // Quiet is not gone: a still person sends nothing, but stays while present.
       if (now - peer.lastSeen > PEER_TIMEOUT_MS && !this.presenceKeys.has(id)) {

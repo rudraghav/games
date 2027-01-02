@@ -57,4 +57,45 @@ describe('people arriving and leaving', () => {
     world.tick(11 + PEER_TIMEOUT_MS, 0.02, false);
     expect(world.peers.has('ravi')).toBe(false);
   });
+
+  // Refreshing the page: the new visit speaks, the old visit ends, and only then is the new one listed.
+  it('brings back someone whose old visit ended after they came in again', () => {
+    const { world, here } = room();
+    world.setPresenceKeys(['me', 'ravi']);
+    world.receive('ravi', here, 0);
+    world.setPresenceKeys(['me']);
+    expect(world.shown('ravi')).toBe(false);
+    world.tick(1400, 0.02, false);
+    world.setPresenceKeys(['me', 'ravi']);
+    expect(world.shown('ravi')).toBe(true);
+    world.tick(PEER_TIMEOUT_MS * 3, 0.02, false);
+    expect(world.shown('ravi')).toBe(true);
+  });
+
+  it('believes the first position of a new visit, however far from the old one', () => {
+    const { world, here } = room();
+    const bounds = world.zone.bounds;
+    const far = { ...here, x: here.x > (bounds.minX + bounds.maxX) / 2 ? bounds.minX : bounds.maxX };
+    world.setPresenceKeys(['me', 'ravi']);
+    world.receive('ravi', far, 0);
+    world.receive('ravi', here, 100); // too far to walk in that time: the old visit is still listed
+    world.setPresenceKeys(['me']);
+    world.setPresenceKeys(['me', 'ravi']);
+    expect(world.peers.get('ravi')?.accepted).toMatchObject({ x: here.x, z: here.z });
+    world.receive('ravi', far, 200);
+    expect(world.peers.get('ravi')?.accepted).toMatchObject({ x: far.x, z: far.z });
+  });
+
+  it('does not bring back someone removed, a cleared room, or an old position', () => {
+    for (const end of ['removed', 'cleared', 'old'] as const) {
+      const { world, here } = room();
+      world.setPresenceKeys(['me', 'ravi']);
+      world.receive('ravi', here, 0);
+      world.setPresenceKeys(end === 'cleared' ? [] : ['me']);
+      if (end === 'removed') world.forget('ravi');
+      if (end === 'old') world.tick(PEER_TIMEOUT_MS + 1, 0.02, false);
+      world.setPresenceKeys(['me', 'ravi']);
+      expect(world.peers.has('ravi'), end).toBe(false);
+    }
+  });
 });
