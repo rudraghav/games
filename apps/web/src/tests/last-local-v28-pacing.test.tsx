@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { frameBudget } from '@/games/last-local/presentation';
+import { frameBudget } from '@/games/arcade-kit/frame-budget';
 
 it('keeps the same recovery time across refresh rates', () => {
   for (const hz of [60, 90, 120, 144, 240]) {

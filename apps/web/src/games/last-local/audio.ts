@@ -9,7 +9,8 @@ import {
   type Layer,
   deathCry,
   crunch,
-} from './sound-synthesis';
+} from '../arcade-kit/sound-synthesis';
+import { soundOutput } from '../arcade-kit/sound-output';
 import { payloadFor } from './forge-volley';
 import { shot, reload, reflections, strike } from './sound-weapons';
 import { soundscape } from './sound-scene';
@@ -451,55 +452,41 @@ function mixer<T>(encode: (data: Float32Array) => T, arcade: boolean, blood: boo
 const volume = 0.65;
 
 export function soundBank(initialArcade = false) {
-  let ctx: AudioContext | undefined;
-  let output: GainNode | undefined;
-  const active = new Map<AudioBufferSourceNode, StereoPannerNode | undefined>();
+  const output = soundOutput({ volume, threshold: -12 });
   let arena: Arena | undefined,
     arcade = initialArcade,
     blood = false;
   let ambience: AudioBufferSourceNode | undefined;
   let loop: AudioBuffer | undefined;
   let awake = false;
-  let resuming: Promise<void> | undefined;
   let loopOffset = 0,
     loopStart = 0;
   let mix: ReturnType<typeof mixer<AudioBuffer>> | undefined;
 
-  function encode(samples: Float32Array) {
-    if (!ctx) throw new Error('Audio is disabled');
-    const buffer = ctx.createBuffer(1, samples.length, sampleRate);
-    buffer.getChannelData(0).set(samples);
-    return buffer;
-  }
   function startScene() {
-    if (!awake || !ctx || !output || !arena || ambience) return;
-    loop ??= encode(soundscape(arena.id, arcade));
-    ambience = ctx.createBufferSource();
+    const { context, gain } = output;
+    if (!awake || !context || !gain || !arena || ambience) return;
+    loop ??= output.encode(soundscape(arena.id, arcade));
+    ambience = context.createBufferSource();
     ambience.buffer = loop;
     ambience.loop = true;
-    ambience.connect(output);
-    loopStart = ctx.currentTime;
+    ambience.connect(gain);
+    loopStart = context.currentTime;
     ambience.start(0, loopOffset);
   }
   function stopScene() {
-    if (ctx && ambience && loop) {
+    const { context } = output;
+    if (context && ambience && loop) {
       const duration = loop.duration;
-      loopOffset = (loopOffset + Math.max(0, ctx.currentTime - loopStart)) % duration;
+      loopOffset = (loopOffset + Math.max(0, context.currentTime - loopStart)) % duration;
     }
     ambience?.stop();
     ambience?.disconnect();
     ambience = undefined;
   }
+  // The new level gets a clean mix.
   function clearVoices() {
-    // onended callbacks can arrive after the next arena has already started.
-    // Release their reservations immediately so the new level gets a clean mix.
-    for (const [source, panner] of active) {
-      source.onended = null;
-      source.stop();
-      source.disconnect();
-      panner?.disconnect();
-    }
-    active.clear();
+    output.silence();
     mix = undefined;
   }
   function configure(map: Arena, retro: boolean, wet: boolean) {
@@ -519,41 +506,19 @@ export function soundBank(initialArcade = false) {
     stopScene();
   }
   function unlock() {
-    if (typeof window === 'undefined' || !window.AudioContext) return;
-    if (!ctx) {
-      try {
-        ctx = new window.AudioContext({ latencyHint: 'interactive' });
-        output = ctx.createGain();
-        output.gain.value = volume;
-        const limit = ctx.createDynamicsCompressor();
-        if (limit.threshold) limit.threshold.value = -12;
-        output.connect(limit);
-        limit.connect(ctx.destination);
-      } catch {
-        close();
-        return;
-      }
-    }
-    if ((ctx.state === 'suspended' || ctx.state === 'interrupted') && !resuming) {
-      const target = ctx;
-      resuming = target
-        .resume()
-        .catch(() => undefined)
-        .finally(() => {
-          if (ctx === target) resuming = undefined;
-        });
-    }
+    if (!output.open()) return;
     awake = true;
     startScene();
   }
 
   function play(cue: Cue, gun: Gun, upgraded: boolean, map?: Location, listener?: Point) {
-    if (!ctx || !output || (cue.signal && !awake)) return;
+    const { context } = output;
+    if (!context || (cue.signal && !awake)) return;
     // An opening wave can arrive on the unlock gesture itself. Schedule it
     // alongside the loop while the context wakes, without queuing combat noise.
-    const opening = awake && resuming && ctx.state === 'suspended' && cue.type === 'wave';
-    if (ctx.state !== 'running' && !opening) return;
-    mix ??= mixer(encode, arcade, blood);
+    const opening = awake && output.waking && cue.type === 'wave';
+    if (context.state !== 'running' && !opening) return;
+    mix ??= mixer(output.encode, arcade, blood);
     // The fixed camera keeps +X on screen right regardless of weapon facing.
     let pan = 0;
     const incoming = cue.type === 'hurt' && cue.to;
@@ -569,7 +534,7 @@ export function soundBank(initialArcade = false) {
           Math.hypot(cue.x - listener.x, cue.y - listener.y) > 1)) &&
       cue.signal !== 'contract' &&
       cue.signal !== 'quick' &&
-      typeof ctx.createStereoPanner === 'function'
+      typeof context.createStereoPanner === 'function'
     ) {
       const source = incoming || cue;
       const dx = source.x - listener.x;
@@ -578,23 +543,8 @@ export function soundBank(initialArcade = false) {
         ((contact ? 0.51 : incoming ? 0.62 : 0.82) * dx) /
         Math.hypot(dx, source.y - listener.y, incoming ? 0.45 : 2);
     }
-    const clip = mix(ctx.currentTime, active.size, cue, gun, upgraded, map ?? arena, pan);
-    if (!clip) return;
-    const source = ctx.createBufferSource();
-    source.buffer = clip;
-    const panner = pan ? ctx.createStereoPanner() : undefined;
-    if (panner) {
-      panner.pan.value = pan;
-      panner.connect(output);
-    }
-    source.connect(panner ?? output);
-    active.set(source, panner);
-    source.onended = () => {
-      active.delete(source);
-      source.disconnect();
-      panner?.disconnect();
-    };
-    source.start();
+    const clip = mix(context.currentTime, output.voices, cue, gun, upgraded, map ?? arena, pan);
+    if (clip) output.play(clip, pan);
   }
 
   function close() {
@@ -602,11 +552,7 @@ export function soundBank(initialArcade = false) {
     loop = undefined;
     loopOffset = 0;
     clearVoices();
-    output?.disconnect();
-    output = undefined;
-    void ctx?.close().catch(() => undefined);
-    ctx = undefined;
-    resuming = undefined;
+    output.close();
   }
   return { configure, unlock, suspend, play, close };
 }

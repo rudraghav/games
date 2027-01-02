@@ -1,4 +1,4 @@
-import { grit, render, sampleRate, tone, type Layer } from './sound-synthesis';
+import { grit, render, sampleRate, tone, type Layer } from '../arcade-kit/sound-synthesis';
 
 // Two bars repeat with a different answer on the fourth. The quiet continuous
 // layer is filtered air, surf or machinery depending on the two cutoff frequencies.

@@ -10,48 +10,6 @@ export function surfaceRatio(w: number, h: number, dpr: number, quality = 0) {
   return Math.max(Math.min(0.85, target), target * [1, 0.78, 0.6, 0.48][quality]);
 }
 
-// Isolated stalls and tab suspension tell us little about sustained load.
-// A clean recovery window takes at least 120 frames AND 1.92 seconds, so
-// high-refresh displays do not rush the next expensive buffer allocation.
-export function frameBudget() {
-  let n = 0,
-    late = 0,
-    severe = 0,
-    elapsed = 0,
-    clean = 0;
-  function reset() {
-    n = late = severe = elapsed = clean = 0;
-  }
-  return {
-    reset,
-    sample(ms: number) {
-      if (!Number.isFinite(ms) || ms <= 0 || ms >= 1000) {
-        reset();
-        return 0;
-      }
-      // A single faster frame in an otherwise saturated fight should
-      // not delay the emergency reduction by a full 120-frame window.
-      severe = ms >= 48 ? severe + 1 : Math.max(0, severe - 2);
-      if (severe >= 16) {
-        reset();
-        return -1;
-      }
-      if (ms > 25) late++;
-      elapsed += ms;
-      if (++n < 120 || (elapsed < 1920 && late <= 19)) return 0;
-      const overloaded = late > 19;
-      clean = late < 4 ? clean + 1 : 0;
-      n = late = elapsed = 0;
-      if (overloaded) return -1;
-      if (clean === 3) {
-        clean = 0;
-        return 1;
-      }
-      return 0;
-    },
-  };
-}
-
 // Keep a stable set of display objects as ranks thin and refill. Each
 // destination can change roles (or become a boss) between adjacent frames.
 // Copy optional fields even when missing so an old shield never survives.

@@ -7,7 +7,7 @@ import { cue } from '@/games/last-local/sim-model';
 import { createArena } from '@/games/last-local/simulation';
 import { spawn } from '@/games/last-local/sim-horde';
 import { soundPreview } from '@/games/last-local/audio';
-import { sampleRate, render } from '@/games/last-local/sound-synthesis';
+import { sampleRate, render } from '@/games/arcade-kit/sound-synthesis';
 import { reflections, shot } from '@/games/last-local/sound-weapons';
 import { falls, splatter } from '@/games/last-local/splatter';
 import { guns } from '@/games/last-local/weapons';

@@ -1,4 +1,6 @@
 import * as T from 'three';
+import { adaptiveScale } from '../arcade-kit/frame-budget';
+import { freeRenderer, freeScenes } from '../arcade-kit/free-scene';
 import { createActors, type ActorPose } from './actors';
 import { createWeapon } from './weapon';
 import { buildTown } from './town';
@@ -88,20 +90,19 @@ export function createView(canvas: HTMLCanvasElement, still: boolean) {
     vfx = embers(scene),
     actors = createActors(scene),
     weapon = createWeapon(armCam);
-  let scale = 1,
-    lastWalk = 0,
+  const sharpness = adaptiveScale([1, 0.88, 0.76, 0.62]);
+  let lastWalk = 0,
     lastShot = 0,
     kick = 0,
     zoom = 0,
     base = 0,
-    speed = 0,
-    average = 0,
-    samples = 0;
+    speed = 0;
 
   function resize() {
     const width = canvas.clientWidth || 1,
       height = canvas.clientHeight || 1;
-    const ratio = Math.min(1.75, devicePixelRatio, Math.sqrt(1700000 / (width * height))) * scale;
+    const ratio =
+      Math.min(1.75, devicePixelRatio, Math.sqrt(1700000 / (width * height))) * sharpness.scale;
     renderer.setSize(
       Math.max(1, Math.floor(width * ratio)),
       Math.max(1, Math.floor(height * ratio)),
@@ -122,20 +123,6 @@ export function createView(canvas: HTMLCanvasElement, still: boolean) {
     preview = false,
   ) {
     const p = w.players[seat];
-    if (dt > 0 && dt < 0.11 && !preview) {
-      average += dt;
-      if (++samples === 90) {
-        const next = Math.min(
-          1,
-          Math.max(0.62, scale + (average > 2.12 ? -0.12 : average < 1.66 ? 0.06 : 0)),
-        );
-        if (scale !== next) {
-          scale = next;
-          resize();
-        }
-        average = samples = 0;
-      }
-    }
     if (w.time === 0) {
       lastShot = p.shots;
       lastWalk = p.walk;
@@ -187,24 +174,16 @@ export function createView(canvas: HTMLCanvasElement, still: boolean) {
       renderer.render(hands, armCam);
     }
   }
-  function dispose() {
-    const materials = new Set<T.Material>(),
-      buffers = new Set<T.BufferGeometry>();
-    for (const s of [scene, hands])
-      s.traverse((obj) => {
-        if (obj instanceof T.InstancedMesh) obj.dispose();
-        if (obj instanceof T.Mesh || obj instanceof T.Points || obj instanceof T.Sprite) {
-          buffers.add(obj.geometry);
-          for (const m of [obj.material].flat()) materials.add(m);
-        }
-      });
-    for (const m of materials) {
-      for (const v of Object.values(m)) if (v instanceof T.Texture) v.dispose();
-      m.dispose();
-    }
-    for (const b of buffers) b.dispose();
-    renderer.dispose();
-    renderer.forceContextLoss();
-  }
-  return { draw, resize, dispose };
+  return {
+    draw,
+    resize,
+    /** Counts the length of a frame, and trades sharpness for speed when needed. */
+    pace(ms: number) {
+      if (sharpness.sample(ms)) resize();
+    },
+    dispose() {
+      freeScenes(scene, hands);
+      freeRenderer(renderer);
+    },
+  };
 }

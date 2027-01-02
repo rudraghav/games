@@ -1,0 +1,22 @@
+/* Tanker Yard. Needs first-person.css before it. Warm firelight, and a solid panel like a shutter. */
+.ty {
+  --paper: #efe6d2;
+  --gold: #e3a54b;
+  --mute: #c9bda3;
+  --ground: #0e0a08;
+  --panel: #17120e;
+  --good: #efe6d2;
+  --party: #8fc7b4;
+  --screen: linear-gradient(90deg, #17120e 0 min(560px, 50%), #17120e00 min(720px, 72%));
+  --screen-tall: linear-gradient(0deg, #17120e 0 62%, #17120e00 96%);
+  --heading: 650 clamp(36px, 5vw, 60px) / 1.05 var(--font-body, system-ui), sans-serif;
+  --readout: 650 clamp(24px, 2.6vw, 36px) / 1.15 var(--font-body, system-ui), sans-serif;
+  background: var(--panel);
+}
+.ty h1 {
+  letter-spacing: -0.02em;
+}
+/* The picture darkens its own corners. */
+.ty .fp-hud::before {
+  display: none;
+}

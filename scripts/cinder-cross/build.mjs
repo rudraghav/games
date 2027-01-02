@@ -27,7 +27,7 @@ const licenses = ['three', 'lucide-react']
 export const html = `<!DOCTYPE html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:,"><title>Cinder Cross</title>
-<style>body{background:#090b12;color:#f6f2e7;margin:0}${read('packages/ui/src/styles/arcade-base.css')}${read('packages/ui/src/styles/cinder-cross.css')}</style>
+<style>body{background:#090b12;color:#f6f2e7;margin:0}${['arcade-base', 'first-person', 'cinder-cross'].map((name) => read(`packages/ui/src/styles/${name}.css`)).join('\n')}</style>
 </head><body><main id="stage">Loading Cinder Cross…</main>
 <script>/* ${licenses.replaceAll('*/', '* /')} */
 ${js.replace(/<\/script/gi, '<\\/script')}</script></body></html>`;

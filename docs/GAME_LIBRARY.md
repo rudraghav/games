@@ -1,6 +1,6 @@
 # Games library
 
-The home catalogue has 39 entries. It combines 34 multiplayer games, Pop Tarot, Roulette, Slots and the Secret Santa organiser with [Last Local](LAST_LOCAL.md), a single-player shooter. The 38 server entries use the generated registry. Last Local runs entirely in the browser. The owner authorized
+The home catalogue has 41 entries. It combines 34 multiplayer games, Pop Tarot, Roulette, Slots and the Secret Santa organiser with three single-player shooters: [Last Local](LAST_LOCAL.md), [Cinder Cross](FIRST_PERSON_GAMES.md#cinder-cross) and [Tanker Yard](FIRST_PERSON_GAMES.md#tanker-yard). The 38 server entries use the generated registry. The shooters run entirely in the browser and are listed in `apps/web/src/games/browser-games.ts`. The owner authorized
 main/production and the expanded acceptance run on 1 November 2026.
 Additions reuse private rooms, profiles, action retries, chat,
 presence, results and rematches, with independent rules engines and renderers.
