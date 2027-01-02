@@ -27,6 +27,9 @@ amount steps/payment eligibility. Shared visual vocabulary lives in `@games/ui`.
 Adding a game touches server, contracts, web, browser tests and docs in a fixed
 order; follow [the add-a-game checklist](../../../../docs/process/add-a-game.md).
 
+Last Local, Cinder Cross and Tanker Yard run wholly in the browser and have no table here. They are listed
+in `browser-games.ts`, opened by `BrowserGame.tsx` and share [arcade-kit](arcade-kit/README.md).
+
 Typed detail parsers in the API client validate new-family metadata. The renderer
 registry fails on an unknown family. PlayerStrip accepts a caption variant for
 discs, team roles and prestige; existing compositions retain their defaults.

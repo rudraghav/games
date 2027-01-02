@@ -4,14 +4,14 @@ Cinder Cross and Tanker Yard are two separate single-player zombie shooters that
 browser. They sit beside [Last Local](LAST_LOCAL.md) on the home page, each with its own cover, page
 and rules. None of the three saves a result to an account, and none needs a room or the server.
 
-| | Last Local | Cinder Cross | Tanker Yard |
-| --- | --- | --- | --- |
-| Page | `/games/last-local` | `/games/cinder-cross` | `/games/tanker-yard` |
-| View | From above, 2D or 3D | First person | First person |
-| Place | 34 destinations | A burning market town | One room of a highway dhaba |
-| What you do | Keep moving and change guns | Circle the streets, open the roof, forge a gun | Board up three ways in and hold the room |
-| Partner | Bot or team run in some modes | Mira, a bot | None |
-| Code | `apps/web/src/games/last-local` | `apps/web/src/games/cinder-cross` | `apps/web/src/games/tanker-yard` |
+|             | Last Local                      | Cinder Cross                                   | Tanker Yard                              |
+| ----------- | ------------------------------- | ---------------------------------------------- | ---------------------------------------- |
+| Page        | `/games/last-local`             | `/games/cinder-cross`                          | `/games/tanker-yard`                     |
+| View        | From above, 2D or 3D            | First person                                   | First person                             |
+| Place       | 34 destinations                 | A burning market town                          | One room of a highway dhaba              |
+| What you do | Keep moving and change guns     | Circle the streets, open the roof, forge a gun | Board up three ways in and hold the room |
+| Partner     | Bot or team run in some modes   | Mira, a bot                                    | None                                     |
+| Code        | `apps/web/src/games/last-local` | `apps/web/src/games/cinder-cross`              | `apps/web/src/games/tanker-yard`         |
 
 All places, characters, guns, sounds and art are original.
 

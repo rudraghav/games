@@ -10,7 +10,13 @@
   --panel: #11141a;
   --good: #ff8d78;
   --party: #a8ebfb;
-  --screen: linear-gradient(90deg, #090b10f5 0%, #0b0d12df 23%, #0b0d1222 65%, #17111b22);
+  --screen: linear-gradient(
+    90deg,
+    #090b10f5 0%,
+    #0b0d12df max(23%, 440px),
+    #0b0d1222 max(65%, 700px),
+    #17111b22
+  );
   --screen-tall: linear-gradient(0deg, #080a0efc 0%, #080a0eed 40%, #080a0e33 93%);
   --heading: 900 clamp(48px, 7.8vw, 118px) / 0.9 var(--block);
   --readout: 800 clamp(24px, 2.6vw, 44px) / 1.12 var(--block);
@@ -435,7 +441,7 @@
   text-wrap: balance;
   font: var(--readout);
 }
-.fp-keys {
+.fp .fp-keys {
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: 8px 20px;

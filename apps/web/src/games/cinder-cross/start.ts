@@ -181,7 +181,7 @@ export function startTown(host: HTMLElement, sound?: HostSound) {
     const p = world.players[seat];
     show(
       'Overrun',
-      `<p>Round ${world.round} &nbsp; / &nbsp; ${p.kills} kills &nbsp; / &nbsp; ${clockTime(world.time)} survived</p>`,
+      `<p>Round ${world.round} &nbsp; / &nbsp; ${p.kills} ${p.kills === 1 ? 'kill' : 'kills'} &nbsp; / &nbsp; ${clockTime(world.time)} survived</p>`,
       goButton(mode, net ? 'Rejoin LAN' : 'Try again', true) + goButton('menu', 'Main menu'),
     );
   }

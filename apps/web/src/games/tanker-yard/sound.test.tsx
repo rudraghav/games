@@ -24,6 +24,7 @@ class StubNode {
 
 class StubAudioContext {
   static made: StubAudioContext[] = [];
+  state = 'suspended';
   currentTime = 0;
   sampleRate = 100;
   destination = new StubNode();
@@ -99,7 +100,7 @@ function useEverything(sound: Sound) {
 describe('Tanker Yard sound', () => {
   beforeEach(() => {
     StubAudioContext.made = [];
-    vi.stubGlobal('AudioContext', StubAudioContext);
+    vi.stubGlobal('window', { AudioContext: StubAudioContext });
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -166,7 +167,7 @@ describe('Tanker Yard sound', () => {
   });
 
   it('stays silent where the browser has no audio', () => {
-    vi.stubGlobal('AudioContext', undefined);
+    vi.stubGlobal('window', {});
     const sound = createSound();
     sound.wake();
     useEverything(sound);

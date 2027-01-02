@@ -177,7 +177,9 @@ export const startYard: StartGame = (host, hostSound) => {
   }
   function menu() {
     game = titleScene();
-    Object.assign(view, { yaw: 0.42, pitch: 0.02 });
+    // Keep the zombies clear of the panel, which is below the picture on an upright phone.
+    const upright = innerWidth <= 650;
+    Object.assign(view, upright ? { yaw: -0.4, pitch: -0.34 } : { yaw: 0.42, pitch: 0.02 });
     fallen = 0;
     stage?.set(game);
     shell.show(
