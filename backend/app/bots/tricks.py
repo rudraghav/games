@@ -8,17 +8,16 @@ is kept beyond the shared decision cursor.
 
 from typing import Any
 
-from app.bots.context import Context
+from app.bots.context import SLIP_CHANCE, BotPolicy, Context
+from app.core.cards import SUIT_SYMBOL, SUITS
 from app.core.contracts import Action
-from app.games.twenty_nine.engine import MIN_BID, SUITS, deck, points, power, suit, trick_winner
+from app.games.twenty_nine.engine import MIN_BID, deck, points, power, suit, trick_winner
 
-SYMBOL_SUIT = {"♠": "S", "♥": "H", "♦": "D", "♣": "C"}
+SYMBOL_SUIT = {symbol: letter for letter, symbol in SUIT_SYMBOL.items()}
 # Bidding: the most a bot will bid is this base plus its hand's value (see `max_bid`).
 BID_BASE = 6
 # A bot raises its own partner only with a clearly stronger hand than this margin.
 PARTNER_MARGIN = 3
-# How often a lower level plays a uniformly random legal card instead of its choice.
-PLAY_SLIP = {"medium": 0.18, "easy": 0.5}
 
 
 def best_suit(cards: list[str]) -> str:
@@ -153,9 +152,7 @@ def _follow(t: Table, plays: list[str]) -> str:
     return t.low(plays)
 
 
-def trick_action(ctx: Context) -> Action | None:
-    if ctx.view.game_id != "twenty-nine":
-        return None
+def _twenty_nine(ctx: Context) -> Action:
     if moves := ctx.of("next_round"):
         return ctx.action(moves[0])
     if pairs := ctx.of("declare_pair"):
@@ -169,10 +166,13 @@ def trick_action(ctx: Context) -> Action | None:
         return ctx.action(asks[0])
     plays = [o.action.card for o in ctx.of("play")]
     card = _lead(t, plays) if not t.trick else _follow(t, plays)
-    # The level is applied here (OWN_LEVEL_GAMES): a lower level sometimes plays
+    # The level is applied here (own_level): a lower level sometimes plays
     # another legal card, drawn after the decision from the same seeded cursor.
     # Bids, the trump choice, asking and the pair are never slipped: a weak
     # player's card play, not a reckless contract, keeps matches a normal length.
-    if ctx.random.random() < PLAY_SLIP.get(ctx.level, 0.0):
+    if ctx.random.random() < SLIP_CHANCE.get(ctx.level, 0.0):
         card = ctx.random.choice(plays)
     return ctx.action(next(o for o in ctx.of("play") if o.action.card == card))
+
+
+TRICK_POLICIES = {"twenty-nine": BotPolicy(_twenty_nine, own_level=True)}

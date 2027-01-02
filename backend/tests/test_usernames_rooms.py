@@ -5,21 +5,12 @@ import secrets
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from fastapi.testclient import TestClient
-from room_helpers import create, player, require_isolated
+from room_helpers import create, player
 from sqlalchemy import select
 
 from app.db import sessions
-from app.main import app
 from app.models import Profile, RateBucket
 from app.rooms.service import RESERVED_USERNAMES, RoomService
-
-
-@pytest.fixture
-def client():
-    require_isolated()
-    with TestClient(app) as client:
-        yield client
 
 
 def named(client, name="Player", avatar=0):

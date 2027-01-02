@@ -179,7 +179,7 @@ Voting, it reads only its own view: with a level chance (easy 0.3, medium 0.6,
 hard 0.85) it follows a "tall tale" hunch, picking the shown statement with
 the most absolute or boastful words (never, always, once, first, record,
 million…) or digits, the longer on a tie; otherwise it guesses at random. The
-level is applied by the policy itself (`OWN_LEVEL_GAMES`); the generic slip is
+level is applied by the policy itself (`own_level`); the generic slip is
 not added. A bot whose only move is `reveal` reveals, and presses `next` in a
 reveal.
 

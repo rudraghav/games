@@ -5,12 +5,10 @@ from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
 import pytest
-from fastapi.testclient import TestClient
-from room_helpers import create, player, require_isolated
+from room_helpers import create, player
 from sqlalchemy import select
 
 from app.db import sessions
-from app.main import app
 from app.models import Member, Room
 from app.rooms import service
 from app.rooms.service import guessable, retired_code, room_code
@@ -20,13 +18,6 @@ LEGACY = re.compile(r"^[ABCDEFGHJKMNPQRSTVWXYZ23456789]{8}$")
 WRONG = "This invite is invalid or has been replaced."
 NO_LOOKUP = "No room of yours matches that code or invite."
 SLOW_DOWN = "Too many wrong codes. Wait ten minutes, then try again."
-
-
-@pytest.fixture
-def client():
-    require_isolated()
-    with TestClient(app) as client:
-        yield client
 
 
 def join(client, headers, invite, name="Guest"):

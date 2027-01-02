@@ -9,8 +9,8 @@ removed player never returns, so the room service decides instead, per game:
   that the removed player's id is replaced by the bot's (`hand_seat`), so the
   hand, score and turn order carry over and nobody learns anything new.
 - "end": the match ends as abandoned, exactly as the host's "abandon" (and the
-  last person's leave) records it: `{"abandoned": True, "winners": [], "scores": {}}`,
-  the room back in the lobby. Used where a bot cannot stand in fairly.
+  last person's leave) records it (`abandoned_result`), the room back in the
+  lobby. Used where a bot cannot stand in fairly.
 
 Games register an exception here, as `adult_content.py` registers 18+ editions.
 """
@@ -31,6 +31,11 @@ def seat_rule(game_id: str) -> SeatRule:
     from app.bots import supports_bots
 
     return "end" if game_id in ENDS_ON_REMOVAL or not supports_bots(game_id) else "bot"
+
+
+def abandoned_result() -> dict[str, Any]:
+    """The saved result of a match nobody finished. A new one each time, as the column keeps it."""
+    return {"abandoned": True, "winners": [], "scores": {}}
 
 
 def hand_seat(value: Any, old: str, new: str) -> Any:

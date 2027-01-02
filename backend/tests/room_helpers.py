@@ -77,3 +77,54 @@ def seated_room(client, game="uno", capacity=2):
     response = client.post(f"/v1/rooms/{room['id']}/start", headers=headers[0])
     assert response.status_code == 200, response.text
     return response.json(), headers
+
+
+def begin(client, room, header):
+    path = f"/v1/rooms/{room['id']}"
+    assert client.put(path + "/ready", headers=header, json={"ready": True}).status_code == 200
+    response = client.post(path + "/start", headers=header)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def drive(client, room, header):
+    return client.post(
+        f"/v1/rooms/{room['id']}/bots/drive",
+        headers=header,
+        json={"match_id": room["match_id"], "expected_version": room["match_version"]},
+    )
+
+
+def unpaced(monkeypatch):
+    """Drive bots without waiting; pacing has its own focused tests."""
+    monkeypatch.setattr("app.rooms.service.BOT_DELAY_SECONDS", 0)
+    monkeypatch.setattr("app.rooms.bots.BOT_REVIEW_DELAY_SECONDS", {})
+    monkeypatch.setattr("app.rooms.bots.BOT_CATCH_GRACE_SECONDS", 0)
+    monkeypatch.setattr("app.rooms.bots.TRICK_PACE", {})
+    monkeypatch.setattr("app.rooms.bots.QUIZ_ANSWER_SECONDS", (0.0, 0.0))
+    monkeypatch.setattr("app.rooms.bots.QUIZ_REVEAL_SECONDS", 0)
+    monkeypatch.setattr("app.rooms.bots.TWO_TRUTHS_WRITE_SECONDS", (0.0, 0.0))
+    monkeypatch.setattr("app.rooms.bots.TWO_TRUTHS_VOTE_SECONDS", (0.0, 0.0))
+
+
+def move(client, room, header, action):
+    return client.post(
+        f"/v1/rooms/{room['id']}/actions",
+        headers=header,
+        json={
+            "match_id": room["match_id"],
+            "expected_version": room["match_version"],
+            "action_id": str(uuid4()),
+            "action": action,
+        },
+    )
+
+
+def draw_spread(client):
+    """A solo tarot room with its three cards picked."""
+    room, (header,) = seated_room(client, "tarot", 1)
+    for index in range(3):
+        response = move(client, room, header, {"type": "pick", "choice": str(index)})
+        assert response.status_code == 200
+        room = response.json()
+    return room, header

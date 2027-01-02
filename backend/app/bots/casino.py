@@ -3,7 +3,7 @@
 from itertools import combinations
 from math import comb
 
-from app.bots.context import Context
+from app.bots.context import BotPolicy, Context
 from app.core.cards import RANKS, blackjack_total, poker_rank, standard_deck, teen_rank
 from app.core.contracts import Action
 
@@ -165,6 +165,8 @@ def _teen(ctx: Context) -> Action:
     return ctx.action(ctx.options[0])
 
 
-def casino_action(ctx: Context) -> Action | None:
-    policy = {"blackjack": _blackjack, "holdem": _holdem, "teen-patti": _teen}.get(ctx.view.game_id)
-    return policy(ctx) if policy else None
+CASINO_POLICIES = {
+    "blackjack": BotPolicy(_blackjack),
+    "holdem": BotPolicy(_holdem),
+    "teen-patti": BotPolicy(_teen),
+}

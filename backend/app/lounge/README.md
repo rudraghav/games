@@ -8,10 +8,10 @@ on Realtime only. Text passes through the server for sender verification, blocks
 and a brief report buffer. See `docs/LOUNGE_ARCHITECTURE.md` for the design and
 `app/rooms/README.md` for room removal and bans.
 
-Files: `zones.py` (the one zone registry), `access.py` (the feature flag and
-`is_lounge_moderator`), `schemas.py`, `router.py`, `service.py` (authorization and
-transactions), `repository.py` (SQL; extends the room repository). Tables and
-policies: migration `c2055535c88c`.
+Files: `zones.py` (the one zone registry), `access.py` (the feature flag, by
+session or by user id, and `is_lounge_moderator`), `schemas.py`, `router.py`,
+`service.py` (authorization and transactions), `repository.py` (SQL; extends the
+room repository). Tables and policies: migration `c2055535c88c`.
 
 ## The feature flag
 

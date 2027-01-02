@@ -5,9 +5,8 @@ media provider is simulated. This exercises grants and revocation, not audio.
 """
 
 import time
-from uuid import uuid4
 
-from room_helpers import linked_player, user_of
+from room_helpers import linked_player, move, user_of
 from test_party_circles import empty, join_voice, pair, post, send
 from test_party_tables import group as group
 from test_party_tables import member, open_table, path, start, tables, visit
@@ -31,10 +30,7 @@ def drop(client, table, actor, column):
         item["action"] for item in room["game"]["actions"]
         if item["action"]["type"] == "drop" and item["action"]["choice"] == str(column)
     )
-    result = client.post(path(table) + "/actions", headers=actor, json={
-        "match_id": room["match_id"], "expected_version": room["match_version"],
-        "action_id": str(uuid4()), "action": action,
-    })
+    result = move(client, room, actor, action)
     assert result.status_code == 200
     updated = result.json()
     assert updated["match_version"] == room["match_version"] + 1

@@ -5,7 +5,17 @@ import time
 from typing import Any, Literal, TypeVar
 from uuid import uuid4
 
-from sqlalchemy import Select, SQLColumnExpression, and_, delete, func, or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    SQLColumnExpression,
+    and_,
+    delete,
+    func,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased, load_only
 
@@ -35,17 +45,39 @@ _space = func.coalesce(PartyPresence.annex, Room.party_zone)
 _Query = TypeVar("_Query", bound="Select[Any]")
 
 
+def ban_in_force(now: float) -> ColumnElement[bool]:
+    return or_(LoungeBan.expires_at.is_(None), LoungeBan.expires_at > now)
+
+
+def blocked_between(
+    a: str | SQLColumnExpression[str], b: str | SQLColumnExpression[str],
+) -> ColumnElement[bool]:
+    """Either of these two people has blocked the other."""
+    return or_(
+        and_(LoungeBlock.blocker_id == a, LoungeBlock.blocked_id == b),
+        and_(LoungeBlock.blocker_id == b, LoungeBlock.blocked_id == a),
+    )
+
+
+def _advisory_key(name: str) -> int:
+    """Postgres advisory locks take a signed 64-bit number."""
+    return int.from_bytes(hashlib.sha256(name.encode()).digest()[:8], signed=True)
+
+
 class Repository:
     def __init__(self, session: Session):
         self.session = session
+
+    def _lock(self, name: str) -> None:
+        """Hold this name until the transaction ends."""
+        self.session.execute(select(func.pg_advisory_xact_lock(_advisory_key(name))))
 
     def profile(self, user_id: str) -> Profile | None:
         return self.session.get(Profile, user_id)
 
     def lock_quick_play(self, room_id: str) -> None:
         """Serialize one launch intent, even before its room exists."""
-        key = int.from_bytes(hashlib.sha256(room_id.encode()).digest()[:8], signed=True)
-        self.session.execute(select(func.pg_advisory_xact_lock(key)))
+        self._lock(room_id)
 
     def ensure_player(self, user_id: str, default_name: str) -> Profile:
         """Create a first-time player without overwriting a saved profile."""
@@ -126,10 +158,8 @@ class Repository:
             )).correlate(Profile).exists()
         )
         blocked = (
-            select(LoungeBlock.blocker_id).where(or_(
-                and_(LoungeBlock.blocker_id == viewer, LoungeBlock.blocked_id == Profile.id),
-                and_(LoungeBlock.blocker_id == Profile.id, LoungeBlock.blocked_id == viewer),
-            )).correlate(Profile).exists()
+            select(LoungeBlock.blocker_id).where(blocked_between(viewer, Profile.id))
+            .correlate(Profile).exists()
         )
         return list(self.session.scalars(
             select(ProfilePhoto).join(Profile, Profile.photo == ProfilePhoto.id)
@@ -168,8 +198,7 @@ class Repository:
         waits: a code another transaction is claiming right now counts as taken, so
         the caller simply draws another and no two claims can block each other.
         """
-        digest = hashlib.sha256(("room-code:" + code).encode()).digest()
-        key = int.from_bytes(digest[:8], signed=True)
+        key = _advisory_key("room-code:" + code)
         if not self.session.scalar(select(func.pg_try_advisory_xact_lock(key))):
             return False
         return self.session.scalar(select(Room.id).where(Room.code == code).limit(1)) is None
@@ -363,7 +392,7 @@ class Repository:
                 and_(LoungeBan.scope == "room", LoungeBan.scope_id == room.id),
                 and_(LoungeBan.scope == "zone", LoungeBan.scope_id == zone),
             ),
-            or_(LoungeBan.expires_at.is_(None), LoungeBan.expires_at > now),
+            ban_in_force(now),
         )
         return set(self.session.scalars(banned.union(
             select(LoungeBlock.blocked_id).where(LoungeBlock.blocker_id.in_(ids)),
@@ -385,10 +414,7 @@ class Repository:
         # Serialize consent with blocks and zone moderation, even when no
         # voice session exists yet. Acquire every user lock in the same order.
         for user_id in sorted(set(users)):
-            key = hashlib.sha256(("party-voice:" + user_id).encode()).digest()[:8]
-            self.session.execute(select(func.pg_advisory_xact_lock(
-                int.from_bytes(key, signed=True)
-            )))
+            self._lock("party-voice:" + user_id)
 
     def party_position(self, room_id: str, user_id: str) -> PartyPresence | None:
         return self.session.get(PartyPresence, (room_id, user_id), with_for_update=True)
@@ -404,9 +430,7 @@ class Repository:
         )
         removals = []
         for entry, zone in rows:
-            if zone and entry.voice_id:
-                removals.append(VoiceRemoval(entry.room_id, zone, entry.voice_id, entry.voice_circle))
-            entry.voice_id = entry.voice_seen_at = entry.voice_circle = None
+            removals.extend(entry.end_voice(zone))
         return removals
 
     def evict_party_voice(
@@ -481,9 +505,7 @@ class Repository:
                 cut = entry.user_id == withdraw or (ban and target == owner)
             if not cut:
                 continue
-            if zone and entry.voice_id:
-                removals.append(VoiceRemoval(entry.room_id, zone, entry.voice_id, entry.voice_circle))
-            entry.voice_id = entry.voice_seen_at = entry.voice_circle = None
+            removals.extend(entry.end_voice(zone))
         for key, goes_on in ended.items():
             group_rows = circles[key]
             left, is_open = remaining(group_rows) if goes_on else ([], False)
@@ -828,7 +850,7 @@ class Repository:
             select(LoungeBan).where(
                 LoungeBan.scope == scope, LoungeBan.scope_id == scope_id,
                 LoungeBan.user_id == user_id,
-                or_(LoungeBan.expires_at.is_(None), LoungeBan.expires_at > now),
+                ban_in_force(now),
             )
         )
 

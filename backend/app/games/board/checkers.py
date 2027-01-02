@@ -42,6 +42,25 @@ def moves(s: State, seat: int) -> list[tuple[int, int, int | None]]:
     return jumps or ([] if s["forced"] is not None else steps)
 
 
+def advance(
+    board: list[int | None], seat: int, move: tuple[int, int, int | None]
+) -> tuple[list[int | None], int, int | None]:
+    """Make one legal move: the new board, the seat to move next and the piece that must jump."""
+    start, end, captured = move
+    after = board.copy()
+    piece = after[start]
+    assert piece is not None
+    after[start], after[end] = None, piece
+    if captured is not None:
+        after[captured] = None
+    crowned = piece < 2 and end // 8 == (0 if seat == 0 else 7)
+    if crowned:
+        after[end] = piece + 2
+    if captured is not None and not crowned and moves({"board": after, "forced": end}, seat):
+        return after, seat, end
+    return after, 1 - seat, None
+
+
 # Seat 0 plays coral men from the bottom, seat 1 ivory men from the top.
 COLOURS = ("Coral", "Ivory")
 
@@ -95,22 +114,14 @@ class CheckersEngine(BaseEngine):
         start, end = map(int, action.choice.split(":"))
         captured = next(c for a, b, c in moves(s, s["turn"]) if (a, b) == (start, end))
         piece = s["board"][start]
-        s["board"][start], s["board"][end] = None, piece
         s["last_move"] = end
         s["last_from"] = start
         s["last_captured"] = captured
         s["quiet"] = 0 if captured is not None or piece < 2 else s["quiet"] + 1
-        if captured is not None:
-            s["board"][captured] = None
-        crowned = piece < 2 and end // 8 == (0 if s["turn"] == 0 else 7)
-        if crowned:
-            s["board"][end] = piece + 2
-        s["forced"] = end if captured is not None and not crowned else None
-        if s["forced"] is not None and moves(s, s["turn"]):
+        s["board"], s["turn"], s["forced"] = advance(s["board"], s["turn"], (start, end, captured))
+        if s["forced"] is not None:
             s["message"] = f"Keep jumping: continue with the piece on {square(end)}."
             return s
-        s["forced"] = None
-        s["turn"] = 1 - s["turn"]
         if not moves(s, s["turn"]):
             remaining = any(v is not None and v % 2 == s["turn"] for v in s["board"])
             loser, winner = COLOURS[s["turn"]], COLOURS[1 - s["turn"]]

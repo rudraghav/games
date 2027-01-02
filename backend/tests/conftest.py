@@ -6,6 +6,26 @@ from app.ai_logging import get_ai_logger
 from app.core.event_log import event_logger
 from app.settings import settings
 
+# Shared room helpers assert too; keep pytest's detailed failure output for them.
+pytest.register_assert_rewrite("room_helpers")
+
+
+@pytest.fixture
+def client():
+    """The whole app on the disposable database; refuses to run on any other.
+
+    Imported here so suites without this fixture do not load the app. A suite that
+    needs more set-up defines its own `client`.
+    """
+    from fastapi.testclient import TestClient
+    from room_helpers import require_isolated
+
+    from app.main import app
+
+    require_isolated()
+    with TestClient(app) as value:
+        yield value
+
 
 @pytest.fixture(autouse=True)
 def isolated_reading_credentials(monkeypatch):

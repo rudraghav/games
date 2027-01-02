@@ -8,7 +8,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from room_helpers import player, require_isolated
+from room_helpers import player
 from sqlalchemy import func, select
 
 from app.auth import identity
@@ -18,13 +18,6 @@ from app.main import app
 from app.models import Match, Member, Profile, RateBucket, Room, TarotReading
 from app.rooms.repository import Repository
 from app.rooms.service import RoomService
-
-
-@pytest.fixture
-def client():
-    require_isolated()
-    with TestClient(app) as value:
-        yield value
 
 
 def play(client, headers, game="tarot", request_id=None, **options):

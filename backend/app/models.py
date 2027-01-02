@@ -29,6 +29,7 @@ from app.rooms.party_types import (
     PartyQuestionSaved,
     PartyRunSaved,
     PartyZone,
+    VoiceRemoval,
 )
 
 
@@ -160,6 +161,11 @@ class Room(Base):
         """Whether people nobody here invited may be, or have been, in this room."""
         return bool(self.was_listed) or self.listed_at is not None
 
+    def unlist(self) -> None:
+        """End the public listing and give up its lounge table."""
+        self.listed_at = None
+        self.lounge_spot = None
+
 
 class Member(Base):
     __tablename__ = "room_members"
@@ -181,6 +187,10 @@ class Member(Base):
     # When this person said they are 18 or older for this room's adult edition.
     # NULL until then; the room view holds adult text back from them while NULL.
     adult_confirmed_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+    def stand_down(self) -> None:
+        """Out of the room: not here, not seated and not ready."""
+        self.active = self.seated = self.ready = False
 
 
 class PartyPresence(Base):
@@ -232,6 +242,15 @@ class PartyPresence(Base):
     circle_state: Mapped[dict[str, Any] | None] = mapped_column(
         JSON(none_as_null=True), nullable=True,
     )
+
+    def end_voice(self, zone: str | None) -> list[VoiceRemoval]:
+        """Clear this guest's voice lease. Returns what the relay must now disconnect, if anything."""
+        ended = (
+            [VoiceRemoval(self.room_id, zone, self.voice_id, self.voice_circle)]
+            if zone and self.voice_id else []
+        )
+        self.voice_id = self.voice_seen_at = self.voice_circle = None
+        return ended
 
 
 class RoomInvite(Base):

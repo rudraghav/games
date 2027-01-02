@@ -8,6 +8,7 @@ import random
 import re
 import secrets
 import time
+from collections.abc import Iterable
 from typing import Literal, cast
 from uuid import UUID, uuid4, uuid5
 
@@ -50,7 +51,7 @@ from app.games.tarot.reading import (
     reading_failure,
 )
 from app.games.tarot.style import ReadingStyle, saved_style
-from app.lounge.access import lounge_open_to
+from app.lounge.access import lounge_open_to, lounge_open_to_id
 from app.lounge.zones import ZONES, zone_of
 from app.models import (
     LoungeBan,
@@ -64,8 +65,16 @@ from app.models import (
     RoomInvite,
     TarotReading,
 )
+from app.rooms.access import active_member, require_host
 from app.rooms.adult_content import REFUSED, adult_room, held_back
-from app.rooms.bots import BOT_DELAY_SECONDS, BOT_NAMES, bot_delay, joins_batch, next_bot_view
+from app.rooms.bots import (
+    BOT_DELAY_SECONDS,
+    BOT_NAMES,
+    bot_delay,
+    joins_batch,
+    next_bot_view,
+    seated_bots,
+)
 from app.rooms.circles import CircleFloor
 from app.rooms.house_tables import HouseTables, tables_in
 from app.rooms.party_questions import QUESTIONS, AnswerFloor, agreement
@@ -83,7 +92,8 @@ from app.rooms.party_types import (
     VoiceRemoval,
 )
 from app.rooms.party_walls import within_hearing
-from app.rooms.photos import BAD_PHOTO, BadPhoto, photo_for, read_photo, write_photo
+from app.rooms.people import shown
+from app.rooms.photos import BAD_PHOTO, BadPhoto, read_photo, write_photo
 from app.rooms.progress import (
     REWARD_BY_ID,
     Cosmetics,
@@ -96,7 +106,7 @@ from app.rooms.progress import (
 )
 from app.rooms.public_actions import PUBLIC_ACTIONS, public_action
 from app.rooms.public_history import public_move
-from app.rooms.removal import hand_seat, seat_rule
+from app.rooms.removal import abandoned_result, hand_seat, seat_rule
 from app.rooms.repository import CHANCE_GAME_IDS, Repository
 from app.rooms.santa_links import link_token, opens, read_token
 from app.rooms.schemas import (
@@ -168,7 +178,7 @@ from app.rooms.schemas import (
     UpdateBot,
     clean_username,
 )
-from app.rooms.views import COUNTDOWN_SECONDS, bot_level, room_view, screen_view
+from app.rooms.views import COUNTDOWN_SECONDS, bot_level, connected, room_view, screen_view
 from app.rooms.voice import (
     VOICE_SECONDS,
     revocations,
@@ -267,8 +277,12 @@ MAX_PENDING_INVITES = 20
 # Inviting the same friend again soon does not alert them again.
 ALERT_QUIET_SECONDS = 10 * 60
 ROOM_BANNED = "You can't join this room."
-# A member seen this recently is "connected", as the room view shows it.
-CONNECTED_SECONDS = 45
+# A bot's saved memory of one match, as JSON characters.
+BOT_MEMORY_LIMIT = 16384
+# Allowances that several routes share: scope, maximum, seconds.
+CREATE = ("create", 12, 3600)
+START = ("start", 20, 60)
+SLOW_DOWN = "Please slow down and try again shortly."
 RESERVED_USERNAMES = frozenset(
     {
         "admin",
@@ -312,7 +326,7 @@ def spend_rate(
     with session.begin():
         count = repo.rate(actor.id + ":" + scope, seconds)
     if count > maximum:
-        raise HTTPException(429, "Please slow down and try again shortly.")
+        raise HTTPException(429, SLOW_DOWN)
 
 
 class RoomService:
@@ -324,6 +338,11 @@ class RoomService:
 
     def _rate(self, actor: Identity, scope: str, maximum: int = 60, seconds: int = 60) -> None:
         spend_rate(self.session, self.repo, actor, scope, maximum, seconds)
+
+    def _rate_inside(self, actor: Identity, scope: str, maximum: int, seconds: int) -> None:
+        """Spend inside the caller's transaction, so a refused launch gives its count back."""
+        if self.repo.rate(actor.id + ":" + scope, seconds) > maximum:
+            raise HTTPException(429, SLOW_DOWN)
 
     def _check_wrong_invites(
         self, actor: Identity, scope: str = "wrong-invite", slow_down: str = WRONG_CODES
@@ -362,10 +381,14 @@ class RoomService:
         room.party_record = room.party_record_at = room.party_record_by = None
         room.party_doors = []
 
-    def _replace_invite(self, room: Room) -> None:
+    def _mint_invite(self) -> tuple[str, str]:
+        """A new secret link, as a room stores it: its hash and its encrypted token."""
         token, hashed = invite()
+        return hashed, self.cipher.encrypt(token.encode()).decode()
+
+    def _replace_invite(self, room: Room) -> None:
         room.invite_hash, room.invite_ciphertext, room.code = (
-            hashed, self.cipher.encrypt(token.encode()).decode(), self._fresh_code(),
+            *self._mint_invite(), self._fresh_code(),
         )
         room.party_requests = {}
 
@@ -378,8 +401,7 @@ class RoomService:
         if room.party_zone is not None:
             revoked.extend(self.repo.clear_party(room))
             room.party_zone, room.party_locked = None, False
-        room.listed_at = None
-        room.lounge_spot = None
+        room.unlist()
 
     @staticmethod
     def _solo_refusal(room: Room) -> str | None:
@@ -410,14 +432,11 @@ class RoomService:
             parent, _ = self._party_guest(actor, parent_id, None)
             assert parent.party_zone is not None
             excluded = self._party_access(actor, parent, parent.party_zone, time.time())
-        room = self.repo.room(room_id, lock)
-        member = self.repo.member(room_id, actor.id)
-        if room is None or member is None or not member.active or member.is_bot:
-            raise HTTPException(404, "This room is unavailable to your player session.")
+        room, _ = active_member(self.repo, room_id, actor.id, lock=lock)
         if room.owner_id in excluded:
             raise HTTPException(403, "This table is unavailable.")
-        if host and room.owner_id != actor.id:
-            raise HTTPException(403, "Only the host can do that.")
+        if host:
+            require_host(room, actor.id)
         return room
 
     def _settings(self, game_id: str, capacity: int, values: dict[str, bool]) -> dict[str, bool]:
@@ -490,11 +509,8 @@ class RoomService:
             raise HTTPException(422, f"Someone at this table is already called {name}.")
 
     def _connected(self, room_id: str, match: Match) -> bool:
-        available = {
-            m.user_id
-            for m, _ in self.repo.members(room_id)
-            if m.is_bot or time.time() - m.seen_at < 45
-        }
+        now = time.time()
+        available = {m.user_id for m, _ in self.repo.members(room_id) if connected(m, now)}
         return set(match.participants) <= available
 
     def _apply_action(
@@ -523,25 +539,18 @@ class RoomService:
             for member, _ in self.repo.members(room.id)
             if member.is_bot and member.user_id in match.participants
         ]
-        observing_bots = match_bots if match.game_id in {"trio", "flip-7"} else []
-        if observing_bots:
-            from app.bots import observe_view
+        if match_bots:
+            from app.bots import observe_view, observes
 
-            memories = dict(match.bot_memory)
-            for member in observing_bots:
-                view = after_views[member.user_id]
-                memory = observe_view(view, member.user_id, self._bot_memory(match, member.user_id))
-                if len(json.dumps(memory, allow_nan=False)) > 16384:
-                    raise HTTPException(
-                        503, "This bot could not finish its move. Please try again."
-                    )
-                memories[member.user_id] = memory
-            match.bot_memory = memories
+            if observes(match.game_id):
+                memories = dict(match.bot_memory)
+                for member in match_bots:
+                    view = after_views[member.user_id]
+                    memory = observe_view(view, member.user_id, self._bot_memory(match, member.user_id))
+                    memories[member.user_id] = self._checked_memory(memory)
+                match.bot_memory = memories
         match.version += 1
-        # Reviews and fresh UNO calls get time to be read or answered before a bot acts.
-        match.bot_due_at = time.time() + bot_delay(
-            engine, match.state, [m for m in match_bots if m.seated], BOT_DELAY_SECONDS
-        )
+        self._schedule_bots(match, [m for m in match_bots if m.seated])
         room.revision += 1
         if match.state["phase"] == "finished":
             view = after_views[player_id]
@@ -571,8 +580,21 @@ class RoomService:
         # from public identifiers without sharing the engine's shuffle seed.
         return saved if saved is not None else {"seed": secrets.randbits(128)}
 
+    @staticmethod
+    def _checked_memory(memory: dict) -> dict:
+        if len(json.dumps(memory, allow_nan=False)) > BOT_MEMORY_LIMIT:
+            raise HTTPException(503, "This bot could not finish its move. Please try again.")
+        return memory
+
+    @staticmethod
+    def _schedule_bots(match: Match, bots: list[Member]) -> None:
+        """Reviews and fresh UNO calls get time to be read or answered before a bot acts."""
+        match.bot_due_at = time.time() + bot_delay(
+            ENGINES[match.game_id], match.state, bots, BOT_DELAY_SECONDS
+        )
+
     def create(self, actor: Identity, data: CreateRoom) -> RoomView:
-        self._rate(actor, "create", 12, 3600)
+        self._rate(actor, *CREATE)
         with self.session.begin():
             room = self.create_in_transaction(actor, data)
             return room_view(self.repo, room, actor.id, self.cipher)
@@ -592,7 +614,7 @@ class RoomService:
         values = self._settings(data.game_id, data.capacity, data.settings)
         if parent_id is None:
             self.repo.save_profile(actor.id, data.name, data.avatar)
-        token, hashed = invite()
+        invite_hash, invite_ciphertext = self._mint_invite()
         room = Room(
             id=str(uuid4()),
             name=data.room_name.strip() or "Game night",
@@ -605,8 +627,8 @@ class RoomService:
             game_id=data.game_id,
             capacity=data.capacity,
             settings=values,
-            invite_hash=hashed,
-            invite_ciphertext=self.cipher.encrypt(token.encode()).decode(),
+            invite_hash=invite_hash,
+            invite_ciphertext=invite_ciphertext,
         )
         if parent_id is not None and (party := self.repo.room(parent_id)):
             # The same people sit down here.
@@ -671,18 +693,16 @@ class RoomService:
 
             # Retries have their own request throttle above; only a new committed
             # launch consumes the existing room-creation and start allowances.
-            if self.repo.rate(actor.id + ":create", 3600) > 12:
-                raise HTTPException(429, "Please slow down and try again shortly.")
-            if self.repo.rate(actor.id + ":start", 60) > 20:
-                raise HTTPException(429, "Please slow down and try again shortly.")
+            self._rate_inside(actor, *CREATE)
+            self._rate_inside(actor, *START)
             profile = self.repo.ensure_player(actor.id, "Guest")
-            token, hashed = invite()
+            invite_hash, invite_ciphertext = self._mint_invite()
             room = Room(
                 id=room_id, name=f"{profile.name}'s {manifest.name}"[:60],
                 code=self._fresh_code(retired=manifest.play_mode == "solo"),
                 owner_id=actor.id, game_id=game_id,
-                capacity=capacity, settings=values, invite_hash=hashed,
-                invite_ciphertext=self.cipher.encrypt(token.encode()).decode(),
+                capacity=capacity, settings=values,
+                invite_hash=invite_hash, invite_ciphertext=invite_ciphertext,
             )
             self.repo.add(room)
             self.repo.flush()
@@ -737,7 +757,7 @@ class RoomService:
                 if room.party_hangout:
                     # A gathering with no game cannot leave behind an ordinary open lobby.
                     for member, _ in self.repo.members(room.id):
-                        member.active = member.ready = member.seated = False
+                        member.stand_down()
                     self._close(room, revoked)
                     room.revision += 1
                     self.repo.flush()
@@ -823,9 +843,9 @@ class RoomService:
         """Retire the room permanently. Only the last human leaving can end a live game."""
         assert table.parent_party_id and not table.party_zone
         if table.status == "playing" and (match := self.repo.match(table.match_id)):
-            match.result = {"abandoned": True, "winners": [], "scores": {}}
+            match.result = abandoned_result()
         for member, _ in self.repo.members(table.id):
-            member.active = member.seated = member.ready = False
+            member.stand_down()
         table.starting_at = None
         table.revision += 1
         self._close(table, [])
@@ -841,7 +861,7 @@ class RoomService:
         if switching and match and user_id in match.participants:
             raise HTTPException(409, "Finish your game or leave its seat before switching tables.")
         if member and member.active:
-            member.active = member.seated = member.ready = False
+            member.stand_down()
             table.starting_at = None
             self.repo.flush()
         humans = [m for m, _ in self.repo.members(table.id) if not m.is_bot]
@@ -894,7 +914,7 @@ class RoomService:
     def open_party_table(
         self, actor: Identity, room_id: str, data: PartyTableOpen,
     ) -> RoomView:
-        self._rate(actor, "create", 12, 3600)
+        self._rate(actor, *CREATE)
         with self.session.begin():
             parent, member = self._party_guest(actor, room_id, data.zone, lock=True)
             self._party_access(actor, parent, data.zone, time.time())
@@ -978,7 +998,7 @@ class RoomService:
             member.user_id: entry for member, _, entry in rows
             if member.user_id not in excluded and not held_back(
                 room.game_id, room.settings, member.adult_confirmed_at, member.is_bot
-            ) and lounge_open_to(Identity(member.user_id, False))
+            ) and lounge_open_to_id(member.user_id)
         }
         return CircleFloor(entries, self.repo.circle_blocks(list(entries)), now, settings().app_secret)
 
@@ -1012,10 +1032,7 @@ class RoomService:
         for uid in changed:
             entry = floor.entries[uid]
             if entry.voice_id and entry.voice_circle != floor.scope(uid):
-                revoked.append(VoiceRemoval(
-                    entry.room_id, cls._standing_in(room, entry), entry.voice_id, entry.voice_circle,
-                ))
-                entry.voice_id = entry.voice_seen_at = entry.voice_circle = None
+                revoked.extend(entry.end_voice(cls._standing_in(room, entry)))
 
     def enter_party_space(self, actor: Identity, room_id: str, data: PartyArrival) -> None:
         """Walk through a door. Nobody in the space you left can hear you or read your circle."""
@@ -1032,11 +1049,7 @@ class RoomService:
                 left = self._standing_in(room, entry)
                 if actor.id in floor.entries:
                     self._reset_circle_voice(room, floor, floor.depart(actor.id), revoked)
-                if entry.voice_id:
-                    revoked.append(VoiceRemoval(
-                        room_id, self._standing_in(room, entry), entry.voice_id, entry.voice_circle,
-                    ))
-                entry.voice_id = entry.voice_seen_at = entry.voice_circle = None
+                revoked.extend(entry.end_voice(left))
                 entry.circle_id = entry.circle_state = None
                 entry.dance = entry.cue = entry.cue_id = entry.cue_at = entry.cue_to = None
                 entry.annex, entry.x, entry.z, entry.seen_at = annex, data.x, data.z, now
@@ -1049,9 +1062,15 @@ class RoomService:
                     room_id=room.id, user_id=actor.id, annex=annex, x=data.x, z=data.z, seen_at=now,
                 ))
             self.repo.flush()
-            others = [uid for uid in floor.entries if uid != actor.id]
-            if others:
-                self.repo.notify_party_change(room.id, room.party_zone, actor.id, others)
+            self._tell_party(room, actor, floor.entries)
+
+    def _tell_party(self, room: Room, actor: Identity, people: Iterable[str]) -> None:
+        """Ask these people's screens to refresh, except the actor and anyone the lounge is closed to."""
+        told = sorted(uid for uid in set(people) if uid != actor.id and lounge_open_to_id(uid))
+        if told:
+            # Hints are addressed to the party by its main space, wherever people stand.
+            assert room.party_zone
+            self.repo.notify_party_change(room.id, room.party_zone, actor.id, told)
 
     def _house(
         self, room: Room, zone: PartyZone, rows: list[tuple[Member, Profile, PartyPresence]],
@@ -1087,13 +1106,8 @@ class RoomService:
             table = house.tables.get(data.table)
             at_table = {*table["seats"], *table["queue"]} if table else set()
             # A throw wakes the people in the game. Anything else is news for the whole house.
-            told = [
-                uid for uid in (at_table if data.action == "shoot" else house.present)
-                if uid and uid != actor.id and lounge_open_to(Identity(uid, False))
-            ]
-            if told:
-                assert room.party_zone
-                self.repo.notify_party_change(room.id, room.party_zone, actor.id, sorted(told))
+            news = at_table if data.action == "shoot" else house.present
+            self._tell_party(room, actor, (uid for uid in news if uid))
             return house.view(data.table, house.present - excluded)
 
     def _run_views(self, room: Room, viewer: str, excluded: set[str], now: float) -> list[PartyRun]:
@@ -1132,13 +1146,8 @@ class RoomService:
             revoked.extend(runs.revoked)
             room.arcade_runs = runs.runs
             self.repo.flush()
-            told = sorted(
-                guest.user_id for guest, _, _ in self.repo.party_people(room.id, now - PARTY_VISIBLE)
-                if guest.user_id != actor.id and lounge_open_to(Identity(guest.user_id, False))
-            )
-            if told:
-                assert room.party_zone
-                self.repo.notify_party_change(room.id, room.party_zone, actor.id, told)
+            rows = self.repo.party_people(room.id, now - PARTY_VISIBLE)
+            self._tell_party(room, actor, (guest.user_id for guest, _, _ in rows))
             if run is None:
                 return None
             view = next(
@@ -1185,8 +1194,7 @@ class RoomService:
             scope = str(data.circle_id) if data.circle_id else None
             if floor.scope(actor.id) != scope:
                 raise HTTPException(409, "Your audience changed. Check who’s here and rejoin.")
-            if entry.voice_id:
-                revoked.append(VoiceRemoval(room_id, data.zone, entry.voice_id, entry.voice_circle))
+            revoked.extend(entry.end_voice(data.zone))
             entry.voice_id, entry.voice_seen_at = str(uuid4()), time.time()
             entry.voice_circle = scope
             return voice_grant(room_id, data.zone, entry.voice_id, scope)
@@ -1205,10 +1213,7 @@ class RoomService:
                     entry and entry.voice_id == str(data.voice_id)
                     and self._standing_in(room, entry) == data.zone
                 ):
-                    revoked.append(
-                        VoiceRemoval(room_id, data.zone, entry.voice_id, entry.voice_circle),
-                    )
-                    entry.voice_id = entry.voice_seen_at = entry.voice_circle = None
+                    revoked.extend(entry.end_voice(data.zone))
 
     def party_pulse(self, actor: Identity, room_id: str, data: PartyPulse) -> PartyView:
         """Move within one private room. No match, ticket or public topic is read or written."""
@@ -1286,8 +1291,7 @@ class RoomService:
                 )
                 if entry.annex != annex:
                     elsewhere.append(PartyElsewhere(
-                        id=profile.id, name=profile.name, avatar=profile.avatar,
-                        frame=worn_frame(profile.cosmetics), photo=photo_for(profile, room.met_strangers),
+                        **shown(profile, strangers=room.met_strangers),
                         zone=self._standing_in(room, entry),
                         calling=entry.cue_id if active and entry.cue == "gather" else None,
                     ))
@@ -1301,10 +1305,7 @@ class RoomService:
                             entry.voice_seen_at = max(entry.voice_seen_at, now)
                             consent = True
                         else:
-                            revoked.append(
-                                VoiceRemoval(room_id, data.zone, entry.voice_id, entry.voice_circle),
-                            )
-                            entry.voice_id = entry.voice_seen_at = entry.voice_circle = None
+                            revoked.extend(entry.end_voice(data.zone))
                     elif (
                         guest.user_id != actor.id
                         and entry.voice_circle == private
@@ -1312,12 +1313,11 @@ class RoomService:
                             guest.user_id in circle.member_ids if private
                             else within_hearing(data.zone, entry.x, entry.z, origin.x, origin.z)
                         )
-                        and lounge_open_to(Identity(guest.user_id, False))
+                        and lounge_open_to_id(guest.user_id)
                     ):
                         nearby.append(PartyVoicePeer(user_id=guest.user_id, voice_id=entry.voice_id))
                 people.append(PartyGuest(
-                    id=profile.id, name=profile.name, avatar=profile.avatar,
-                    frame=worn_frame(profile.cosmetics), photo=photo_for(profile, room.met_strangers),
+                    **shown(profile, strangers=room.met_strangers),
                     x=entry.x, z=entry.z, held=entry.held,
                     dance=entry.dance, cue=entry.cue if active else None,
                     cue_id=entry.cue_id if active else None,
@@ -1330,7 +1330,7 @@ class RoomService:
                 if sender:
                     eligible = [
                         person for person in people
-                        if person.id != actor.id and lounge_open_to(Identity(person.id, False))
+                        if person.id != actor.id and lounge_open_to_id(person.id)
                     ]
                     if change == "motion":
                         eligible = motion_targets(sender, eligible, int(now))
@@ -1338,7 +1338,7 @@ class RoomService:
                     if data.cue == "gather":
                         recipients += [
                             person.id for person in elsewhere
-                            if lounge_open_to(Identity(person.id, False))
+                            if lounge_open_to_id(person.id)
                         ]
                     if recipients:
                         # Hints are addressed to the party by its main space, wherever people stand.
@@ -1425,13 +1425,8 @@ class RoomService:
                 question.allow(actor.id, room.owner_id, data.action == "allow")
             room.party_question = question.saved
             self.repo.flush()
-            others = sorted(
-                guest.user_id for guest, _, _ in self.repo.party_people(room.id, now - PARTY_VISIBLE)
-                if guest.user_id != actor.id and lounge_open_to(Identity(guest.user_id, False))
-            )
-            if others:
-                assert room.party_zone
-                self.repo.notify_party_change(room.id, room.party_zone, actor.id, others)
+            rows = self.repo.party_people(room.id, now - PARTY_VISIBLE)
+            self._tell_party(room, actor, (guest.user_id for guest, _, _ in rows))
             return question.view(actor.id, room.owner_id, {}, [], set())
 
     def party_keepsake(self, actor: Identity, room_id: str) -> PartyKeepsake:
@@ -1496,10 +1491,7 @@ class RoomService:
                 raise HTTPException(409, "Someone just picked this one. Give it a moment.")
             room.party_record = data.record or SILENCE
             room.party_record_at, room.party_record_by = now, actor.id
-            others = [uid for uid in present if uid != actor.id and lounge_open_to(Identity(uid, False))]
-            if others:
-                assert room.party_zone
-                self.repo.notify_party_change(room.id, room.party_zone, actor.id, others)
+            self._tell_party(room, actor, present)
             self.repo.flush()
             return self._party_deck(room, present | {actor.id})
 
@@ -1640,7 +1632,7 @@ class RoomService:
             # Friends can replace a lobby bot; never alter a running match.
             replacement = next((m for m, _ in reversed(members) if m.is_bot and m.seated), None)
             if replacement:
-                replacement.active, replacement.seated, replacement.ready = False, False, False
+                replacement.stand_down()
                 seated = True
         if existing:
             if not existing.active:
@@ -1672,9 +1664,16 @@ class RoomService:
         for member, _ in members:
             if free <= 0:
                 break
-            if member.ready and not member.seated and not member.is_bot and now - member.seen_at < CONNECTED_SECONDS:
+            if member.ready and not member.seated and not member.is_bot and connected(member, now):
                 member.seated = True
                 free -= 1
+
+    def _back_to_lobby(self, room: Room) -> None:
+        """A match stopped early: seat the people waiting, and everyone readies up again."""
+        room.status, room.match_id = "lobby", None
+        self._seat_saved(room)
+        for member, _ in self.repo.members(room.id):
+            member.ready = member.is_bot and member.seated
 
     def invite_card(self, token: str) -> InviteCard:
         """Where a host's secret invite link leads, for its link preview (C11).
@@ -1812,8 +1811,7 @@ class RoomService:
             # A host agreed to one audience. Moving the game to another destination
             # needs a fresh listing, and never carries over the old table reservation.
             if zone_of(room.game_id) != zone_of(data.game_id):
-                room.listed_at = None
-                room.lounge_spot = None
+                room.unlist()
             room.game_id, room.capacity, room.settings = data.game_id, data.capacity, values
             room.starting_at = None
             room.status, room.match_id = "lobby", None
@@ -1846,7 +1844,7 @@ class RoomService:
             return room_view(self.repo, room, actor.id, self.cipher)
 
     def start(self, actor: Identity, room_id: str) -> RoomView:
-        self._rate(actor, "start", 20)
+        self._rate(actor, *START)
         with self.session.begin():
             room = self._room(room_id, actor, lock=True, host=True)
             self._start_match(room)
@@ -1858,7 +1856,7 @@ class RoomService:
         Everyone in the room sees the same countdown in their room view (`starts_in`). When
         it ends, the host's page starts the match through `start`, which checks again.
         """
-        self._rate(actor, "start", 20)
+        self._rate(actor, *START)
         with self.session.begin():
             room = self._room(room_id, actor, lock=True, host=True)
             if cancel:
@@ -1878,8 +1876,9 @@ class RoomService:
             raise HTTPException(409, "A match is already in progress.")
         seated = [m for m, _ in self.repo.members(room.id) if m.seated]
         engine = ENGINES[room.game_id]
+        now = time.time()
         if not engine.manifest.min_players <= len(seated) <= room.capacity or not all(
-            (m.is_bot or m.ready and time.time() - m.seen_at < 45) for m in seated
+            m.is_bot or m.ready and connected(m, now) for m in seated
         ):
             raise HTTPException(
                 409,
@@ -1990,11 +1989,7 @@ class RoomService:
             self._member(room_id, actor.id).seen_at = time.time()
             if time.time() < match.bot_due_at or not self._connected(room_id, match):
                 return room_view(self.repo, room, actor.id, self.cipher)
-            bots = [
-                m
-                for m, _ in self.repo.members(room_id)
-                if m.is_bot and m.seated and m.user_id in match.participants
-            ]
+            bots = seated_bots(self.repo.members(room_id), match)
             from app.bots import choose_action
 
             engine = ENGINES[match.game_id]
@@ -2017,12 +2012,9 @@ class RoomService:
                     if level == "hard"
                     else choose_action(view, bot_id, memory, level)
                 )
-                serialized = json.dumps(decision.memory, allow_nan=False)
-                if len(serialized) > 16384:
-                    raise HTTPException(
-                        503, "This bot could not finish its move. Please try again."
-                    )
-                match.bot_memory = {**match.bot_memory, bot_id: decision.memory}
+                match.bot_memory = {
+                    **match.bot_memory, bot_id: self._checked_memory(decision.memory),
+                }
                 action_id = str(uuid5(UUID(match.id), f"bot:{match.version}:{bot_id}"))
                 fingerprint = hashlib.sha256(
                     decision.action.model_dump_json().encode()
@@ -2046,12 +2038,17 @@ class RoomService:
             self.repo.flush()
             return room_view(self.repo, room, actor.id, self.cipher)
 
+    def _tarot_match(self, actor: Identity, room_id: str, *, lock: bool = False) -> Match:
+        """This room's spread, for the one person it belongs to. Inside a transaction."""
+        room = self._room(room_id, actor, lock=lock)
+        match = self.repo.match(room.match_id)
+        if not match or match.game_id != "tarot" or match.participants != [actor.id]:
+            raise HTTPException(404, "Your Tarot spread is unavailable.")
+        return match
+
     def _astrology_match(self, actor: Identity, room_id: str, match_id: str) -> None:
         with self.session.begin():
-            room = self._room(room_id, actor)
-            match = self.repo.match(room.match_id)
-            if not match or match.game_id != "tarot" or match.participants != [actor.id]:
-                raise HTTPException(404, "Your Tarot spread is unavailable.")
+            match = self._tarot_match(actor, room_id)
             if match.id != match_id:
                 raise HTTPException(409, "This spread has changed. Open your current spread.")
 
@@ -2146,34 +2143,37 @@ class RoomService:
             "reading_style": style, "original_reading_style": original.reading_style, "reading": alternate,
         })
 
+    def _settled_reading(self, saved: TarotReading | None, style: ReadingStyle) -> ReadingView | None:
+        """The finished reading, or the one being written now. None when a new one may start."""
+        if saved and saved.status == "complete":
+            return ReadingView(
+                reading_style=style,
+                status="complete",
+                question=saved.question,
+                reading=Reading.model_validate(saved.payload),
+            )
+        if saved and saved.status == "generating" and saved.lease_until > time.time():
+            return ReadingView(
+                reading_style=style,
+                status="generating",
+                question=saved.question,
+                message="Writing your reading…",
+                astrology_chart=self._saved_astrology_chart(saved),
+                progress=self._saved_reading_progress(saved),
+            )
+        return None
+
     def reading(
         self, actor: Identity, room_id: str, data: ReadingInput | None = None
     ) -> ReadingView:
         with self.session.begin():
-            room = self._room(room_id, actor, lock=bool(data))
-            match = self.repo.match(room.match_id)
-            if not match or match.game_id != "tarot" or match.participants != [actor.id]:
-                raise HTTPException(404, "Your Tarot spread is unavailable.")
+            match = self._tarot_match(actor, room_id, lock=bool(data))
             if data and (match.id != data.match_id or len(match.state["picks"]) != 3):
                 raise HTTPException(409, "Choose all three cards in your current spread first.")
             saved = self.repo.reading(match.id)
             style = saved_style(match.state, submitted=saved is not None)
-            if saved and saved.status == "complete":
-                return ReadingView(
-                    reading_style=style,
-                    status="complete",
-                    question=saved.question,
-                    reading=Reading.model_validate(saved.payload),
-                )
-            if saved and saved.status == "generating" and saved.lease_until > time.time():
-                return ReadingView(
-                    reading_style=style,
-                    status="generating",
-                    question=saved.question,
-                    message="Writing your reading…",
-                    astrology_chart=self._saved_astrology_chart(saved),
-                    progress=self._saved_reading_progress(saved),
-                )
+            if (settled := self._settled_reading(saved, style)) is not None:
+                return settled
             if not data:
                 available = reading_available()
                 failure = self._saved_reading_failure(saved) if available else None
@@ -2219,14 +2219,8 @@ class RoomService:
                 raise HTTPException(409, "This spread has changed. Open your current spread.")
             saved = self.repo.reading(match_id)
             style = saved_style(match.state, submitted=saved is not None)
-            if saved and saved.status == "complete":
-                return ReadingView(status="complete", question=saved.question, reading_style=style,
-                                   reading=Reading.model_validate(saved.payload))
-            if saved and saved.status == "generating" and saved.lease_until > time.time():
-                return ReadingView(status="generating", question=saved.question, reading_style=style,
-                                   message="Writing your reading…",
-                                   astrology_chart=self._saved_astrology_chart(saved),
-                                   progress=self._saved_reading_progress(saved))
+            if (settled := self._settled_reading(saved, style)) is not None:
+                return settled
             self._check_reading_retry(saved, question)
             # The private match outlives its room and keeps completed reading JSON backwards compatible.
             reading_style = data.reading_style if "reading_style" in data.model_fields_set else style
@@ -2306,19 +2300,19 @@ class RoomService:
         self.session.expire_all()
         with self.session.begin():
             room = self._room(room_id, actor, lock=True)
-            match = self.repo.match(match_id)
+            finished = self.repo.match(match_id)
             saved = self.repo.reading(match_id)
             if (
                 room.match_id != match_id
                 or saved is None
-                or match is None
+                or finished is None
                 or saved.attempt_id != attempt
             ):
                 raise HTTPException(409, "This spread has changed. Open your current spread.")
             saved.status, saved.payload = "complete", result.model_dump(mode="json")
-            match.state = {**match.state, "phase": "finished", "message": "Your reading is ready."}
-            match.version += 1
-            match.result = {"winners": [], "scores": {actor.id: 0}}
+            finished.state = {**finished.state, "phase": "finished", "message": "Your reading is ready."}
+            finished.version += 1
+            finished.result = {"winners": [], "scores": {actor.id: 0}}
             room.status, room.revision = "finished", room.revision + 1
             return ReadingView(status="complete", question=question, reading_style=reading_style, reading=result)
 
@@ -2396,8 +2390,7 @@ class RoomService:
                     raise HTTPException(409, "The host can still reconnect.")
                 if room.owner_id != actor.id:
                     # A listing is the host's own choice; a new host lists again if they wish.
-                    room.listed_at = None
-                    room.lounge_spot = None
+                    room.unlist()
                 room.owner_id = actor.id
             elif action == "invite":
                 if room.parent_party_id:
@@ -2406,11 +2399,8 @@ class RoomService:
             elif action == "abandon":
                 match = self.repo.match(room.match_id)
                 if match and room.status == "playing":
-                    match.result = {"abandoned": True, "winners": [], "scores": {}}
-                room.status, room.match_id = "lobby", None
-                self._seat_saved(room)
-                for member, _ in members:
-                    member.ready = member.is_bot and member.seated
+                    match.result = abandoned_result()
+                self._back_to_lobby(room)
             elif action == "leave":
                 if room.parent_party_id:
                     self._depart_table(room, actor.id)
@@ -2440,21 +2430,17 @@ class RoomService:
                 if not humans:
                     match = self.repo.match(room.match_id)
                     if match and room.status == "playing":
-                        match.result = {"abandoned": True, "winners": [], "scores": {}}
+                        match.result = abandoned_result()
                     self._close(room, revoked)
                     for member, _ in members:
                         if member.is_bot:
-                            member.active, member.seated, member.ready = False, False, False
+                            member.stand_down()
                 elif room.owner_id == actor.id:
-                    remaining = [
-                        m
-                        for m, _ in members
-                        if not m.is_bot and m.user_id != actor.id and time.time() - m.seen_at < 45
-                    ]
+                    now = time.time()
+                    remaining = [m for m in humans if connected(m, now)]
                     if remaining or room.party_zone:
                         room.owner_id = (remaining or humans)[0].user_id
-                        room.listed_at = None
-                        room.lounge_spot = None
+                        room.unlist()
             if room.party_zone and previous_owner != room.owner_id:
                 # A different host has different blocks and admission rights.
                 room.party_requests = {}
@@ -2501,7 +2487,7 @@ class RoomService:
                 else:
                     existing.by_user_id, existing.expires_at = actor.id, None
             if victim and victim.active:
-                victim.active, victim.seated, victim.ready = False, False, False
+                victim.stand_down()
                 if room.party_zone is not None:
                     self._leave_children(room, target)
                     revoked.extend(self.repo.clear_party(room, target))
@@ -2547,11 +2533,8 @@ class RoomService:
     def _release_seat(self, room: Room, match: Match, removed: str) -> str:
         """Hand a removed player's seat to a new bot, or end the match. Inside the lock."""
         if seat_rule(match.game_id) == "end":
-            match.result = {"abandoned": True, "winners": [], "scores": {}}
-            room.status, room.match_id = "lobby", None
-            self._seat_saved(room)
-            for member, _ in self.repo.members(room.id):
-                member.ready = member.is_bot and member.seated
+            match.result = abandoned_result()
+            self._back_to_lobby(room)
             return "end"
         (bot_id,) = self._add_bots(room, [BotSeat()])
         match.state = hand_seat(match.state, removed, bot_id)
@@ -2559,21 +2542,14 @@ class RoomService:
         match.bot_memory = {k: v for k, v in match.bot_memory.items() if k != removed}
         # Clients holding the old version refresh before their next move.
         match.version += 1
-        bots = [
-            m for m, _ in self.repo.members(room.id)
-            if m.is_bot and m.seated and m.user_id in match.participants
-        ]
-        match.bot_due_at = time.time() + bot_delay(
-            ENGINES[match.game_id], match.state, bots, BOT_DELAY_SECONDS
-        )
+        self._schedule_bots(match, seated_bots(self.repo.members(room.id), match))
         return "bot"
 
     @staticmethod
     def _own_profile(profile: Profile) -> OwnProfileView:
         return OwnProfileView(
-            id=profile.id, name=profile.name, avatar=profile.avatar, username=profile.username,
-            frame=worn_frame(profile.cosmetics), card_back=worn_card_back(profile.cosmetics),
-            photo=profile.photo, photo_public=profile.photo_public,
+            **shown(profile, strangers=False), username=profile.username,
+            card_back=worn_card_back(profile.cosmetics), photo_public=profile.photo_public,
         )
 
     def profile(self, actor: Identity, data: ProfileInput) -> OwnProfileView:
@@ -2742,7 +2718,7 @@ class RoomService:
                     invite or member and member.active
                     # Never say who is banned: this friend is just not marked as invited.
                     or self.repo.active_ban("room", room.id, user_id, now)
-                    or not lounge_open_to(Identity(user_id, False))
+                    or not lounge_open_to_id(user_id)
                 ):
                     continue
                 if self._pending_invites(room, now, user_id) >= MAX_PENDING_INVITES:

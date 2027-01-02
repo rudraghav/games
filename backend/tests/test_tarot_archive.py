@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from room_helpers import player, require_isolated, seated_room
+from room_helpers import draw_spread, move, player, require_isolated, seated_room
 from test_tarot import example_reading
 
 from app.db import sessions
@@ -25,18 +25,6 @@ def client(monkeypatch):
     monkeypatch.setattr("app.rooms.service.generate_reading", no_provider)
     with TestClient(app) as client:
         yield client
-
-
-def spread(client):
-    room, headers = seated_room(client, "tarot", 1)
-    for index in range(3):
-        response = client.post(f"/v1/rooms/{room['id']}/actions", headers=headers[0], json={
-            "match_id": room["match_id"], "expected_version": room["match_version"],
-            "action_id": str(uuid4()), "action": {"type": "pick", "choice": str(index)},
-        })
-        assert response.status_code == 200
-        room = response.json()
-    return room, headers[0]
 
 
 def store(room, *, status="complete", payload=None, lease_until=0, legacy_style=False):
@@ -61,7 +49,7 @@ def store(room, *, status="complete", payload=None, lease_until=0, legacy_style=
 
 
 def test_archive_is_exact_private_read_only_and_excludes_unpicked_cards(client):
-    room, owner = spread(client)
+    room, owner = draw_spread(client)
     payload = store(room)
     path = f"/v1/readings/{room['match_id']}"
     assert client.get(path).status_code == 401
@@ -88,7 +76,7 @@ def test_archive_is_exact_private_read_only_and_excludes_unpicked_cards(client):
 
 
 def test_a_solo_reading_cannot_be_joined_and_stays_private_to_its_owner(client):
-    room, owner = spread(client)
+    room, owner = draw_spread(client)
     store(room)
     path = f"/v1/rooms/{room['id']}"
     outsider = player(client)
@@ -113,7 +101,7 @@ def test_a_solo_reading_cannot_be_joined_and_stays_private_to_its_owner(client):
 
 
 def test_archive_and_profile_history_survive_rematch_closure_and_absent_membership(client):
-    room, owner = spread(client)
+    room, owner = draw_spread(client)
     store(room, legacy_style=True)
     path = f"/v1/readings/{room['match_id']}"
     original = client.get(path, headers=owner).json()
@@ -141,7 +129,7 @@ def test_archive_and_profile_history_survive_rematch_closure_and_absent_membersh
 
 
 def test_legacy_reading_keeps_its_saved_text_without_fabricating_new_layers(client):
-    room, owner = spread(client)
+    room, owner = draw_spread(client)
     payload = example_reading([card["id"] for card in room["game"]["community"]])
     for card in payload["cards"]:
         card.pop("characters")
@@ -166,7 +154,7 @@ def test_legacy_reading_keeps_its_saved_text_without_fabricating_new_layers(clie
     ("complete", 0, "unavailable"),
 ])
 def test_incomplete_or_unreadable_archive_is_explicit_and_never_rewritten(client, caplog, stored, lease, status):
-    room, owner = spread(client)
+    room, owner = draw_spread(client)
     payload = {"private_invalid_payload_canary": "keep the original"}
     if stored:
         store(room, status=stored, payload=payload, lease_until=time.time() + lease)
@@ -186,7 +174,7 @@ def test_incomplete_or_unreadable_archive_is_explicit_and_never_rewritten(client
 
 
 def test_archived_v13_fun_comparisons_keep_their_original_words(client):
-    room, owner = spread(client)
+    room, owner = draw_spread(client)
     payload = store(room)
     with sessions()() as session, session.begin():
         match = session.get(Match, room["match_id"])
@@ -212,7 +200,7 @@ def test_unmarked_older_spreads_resolve_style_before_first_submission_and_retry(
 ):
     from app.settings import settings
 
-    room, owner = spread(client)
+    room, owner = draw_spread(client)
     if previous_attempt:
         store(room, status="failed", legacy_style=True)
     else:
@@ -252,7 +240,7 @@ def test_alternate_style_is_a_private_read_only_projection_of_the_saved_cards(cl
     from app.games.tarot.characters import editorial_portrait, reference_candidates
     from app.models import RateBucket
 
-    room, owner = spread(client)
+    room, owner = draw_spread(client)
     ids = [card["id"] for card in room["game"]["community"]]
     payload = example_reading(ids)
     chart = synthetic_chart("both")
@@ -313,7 +301,7 @@ def test_alternate_style_is_a_private_read_only_projection_of_the_saved_cards(cl
 
 
 def test_unavailable_alternate_never_hides_or_changes_the_saved_reading(client, monkeypatch, caplog):
-    room, owner = spread(client)
+    room, owner = draw_spread(client)
     path = f"/v1/readings/{room['match_id']}"
     def broken(*args, **kwargs):
         raise ValueError("PRIVATE-LOOKUP-CANARY")
@@ -344,10 +332,7 @@ def seeded_spread(client, monkeypatch, *, settings=None):
     room = client.post(f"/v1/rooms/{room['id']}/start", headers=owner).json()
     views = [room]
     for index in range(3):
-        response = client.post(f"/v1/rooms/{room['id']}/actions", headers=owner, json={
-            "match_id": room["match_id"], "expected_version": room["match_version"],
-            "action_id": str(uuid4()), "action": {"type": "pick", "choice": str(index)},
-        })
+        response = move(client, room, owner, {"type": "pick", "choice": str(index)})
         assert response.status_code == 200
         room = response.json()
         views.append(room)
@@ -450,7 +435,7 @@ def test_a_table_with_reversals_off_draws_and_reads_every_card_upright(client, m
 
 
 def test_a_match_saved_before_reversals_still_opens_upright(client):
-    room, owner = spread(client)
+    room, owner = draw_spread(client)
     payload = store(room)
     with sessions()() as session, session.begin():
         match = session.get(Match, room["match_id"])

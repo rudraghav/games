@@ -9,6 +9,10 @@ from typing import Any
 
 from app.core.contracts import Action, GameView, LegalAction
 
+# "hard" is each game's policy, untouched. The other levels make a deliberate slip
+# this often: a uniformly random ordinary move instead of the policy's choice.
+SLIP_CHANCE: dict[str, float] = {"medium": 0.18, "easy": 0.5}
+
 
 @dataclass(frozen=True)
 class BotDecision:
@@ -21,7 +25,7 @@ class Context:
         self, view: GameView, player: str, memory: dict[str, Any] | None, level: str = "hard"
     ) -> None:
         self.view, self.player = view, player
-        # Only policies that apply their own difficulty read this (see OWN_LEVEL_GAMES).
+        # Only policies that apply their own difficulty read this (see BotPolicy.own_level).
         self.level = level
         self.memory = deepcopy(memory or {})
         self.step = int(self.memory.get("step", 0)) + 1
@@ -55,3 +59,18 @@ class Context:
         elif option.input == "cards":
             action.cards = list(option.eligible_cards)
         return action
+
+
+@dataclass(frozen=True)
+class BotPolicy:
+    """Everything the bots need to know about one game."""
+
+    act: Callable[[Context], Action | None]
+    # Remembers public information from every view, even while another player acts.
+    observe: Callable[[Context], None] | None = None
+    # Corrects that memory when a slip replaced the move `act` chose.
+    after_slip: Callable[[Context, Action], None] | None = None
+    # Narrows the ordinary moves a slip may land on.
+    slip_filter: Callable[[Context, list[LegalAction]], list[LegalAction]] | None = None
+    # The policy applies the level itself, so the generic slip is not added on top.
+    own_level: bool = False

@@ -79,11 +79,12 @@ from app.models import (
     Profile,
     Room,
 )
+from app.rooms.access import active_member, require_host
 from app.rooms.adult_content import adult_room
-from app.rooms.photos import photo_for
+from app.rooms.people import shown
 from app.rooms.progress import worn_frame
 from app.rooms.schemas import CreateRoom, ProfileView, ScreenView
-from app.rooms.service import RoomService, spend_rate
+from app.rooms.service import CREATE, RoomService, spend_rate
 from app.rooms.views import screen_view
 from app.rooms.voice import revocations
 
@@ -188,10 +189,8 @@ class LoungeService:
             zone=ticket.zone, instance=ticket.instance, topic=ticket.topic,
             inbox=inbox(ticket.topic, ticket.user_id),
             expires_at=ticket.expires_at, renew_after=RENEW_AFTER_SECONDS,
-            profile=ProfileView(
-                id=profile.id, name=profile.name, avatar=profile.avatar,
-                frame=worn_frame(profile.cosmetics), photo=profile.photo,
-            ),
+            # Their own pass, so their own photo even when it is private.
+            profile=ProfileView(**shown(profile, strangers=False)),
         )
 
     def _remove_from_zone(self, user_id: str, zone: str) -> int:
@@ -229,9 +228,7 @@ class LoungeService:
         day) when it is within a day of the server's, else on the server's day.
         """
         self._rate(actor, "lounge-enter", 30)
-        zone = self._zone(zone_id)
-        if not lounge_open_to(actor):
-            raise self._refused(zone.id, "closed", CLOSED)
+        zone = self._open_zone(actor, zone_id)
         now = time.time()
         with self.session.begin():
             self.repo.lock_ticket(actor.id)
@@ -294,6 +291,13 @@ class LoungeService:
             self.repo.lock_ticket(actor.id)
             self.repo.delete_tickets(actor.id, zone.id)
 
+    def _open_zone(self, actor: Identity, zone_id: str) -> Zone:
+        """The zone, when the lounge is open to this person. A refusal is counted in the log."""
+        zone = self._zone(zone_id)
+        if not lounge_open_to(actor):
+            raise self._refused(zone.id, "closed", CLOSED)
+        return zone
+
     def _live_ticket(self, actor: Identity, zone: Zone, now: float) -> LoungeTicket:
         """The caller's unexpired ticket for this zone; inside a transaction."""
         ticket = self.repo.ticket(actor.id)
@@ -321,10 +325,7 @@ class LoungeService:
             ticket = self._live_ticket(actor, zone, now)
             hidden = self.repo.block_partners(actor.id)
             people = [
-                ProfileView(
-                    id=profile.id, name=profile.name, avatar=profile.avatar,
-                    frame=worn_frame(profile.cosmetics), photo=photo_for(profile, strangers=True),
-                )
+                ProfileView(**shown(profile, strangers=True))
                 for profile in self.repo.instance_people(ticket.topic, now)
                 if profile.id not in hidden
             ]
@@ -341,14 +342,10 @@ class LoungeService:
         speaker blocked) could receive it. Receivers show it only within earshot.
         """
         self._rate(actor, "lounge-say", SAY_LIMIT, SAY_WINDOW)
-        zone = self._zone(zone_id)
-        if not lounge_open_to(actor):
-            raise self._refused(zone.id, "closed", CLOSED)
+        zone = self._open_zone(actor, zone_id)
         now = time.time()
         with self.session.begin():
-            ticket = self._live_ticket(actor, zone, now)
-            if self.repo.active_ban("zone", zone.id, actor.id, now):
-                raise self._refused(zone.id, "banned", BANNED)
+            ticket = self._in_zone(actor, zone, now)
             # A toy's result is drawn here, at send time; the client sends only the command.
             toy = toy_result(data.body)
             last = self.repo.last_message(ticket.topic, actor.id)
@@ -392,11 +389,12 @@ class LoungeService:
             mine=entry.user_id == reader,
         )
 
-    def _in_zone(self, actor: Identity, zone: Zone, now: float) -> None:
-        """The guestbook is read and signed in the zone: a live ticket and no zone ban."""
-        self._live_ticket(actor, zone, now)
+    def _in_zone(self, actor: Identity, zone: Zone, now: float) -> LoungeTicket:
+        """Chat and the guestbook happen in the zone: a live ticket and no zone ban."""
+        ticket = self._live_ticket(actor, zone, now)
         if self.repo.active_ban("zone", zone.id, actor.id, now):
             raise self._refused(zone.id, "banned", BANNED)
+        return ticket
 
     def guestbook(self, actor: Identity, zone_id: str, today: date | None) -> GuestbookView:
         """How many people came on each of the last seven days, and the newest lines.
@@ -405,9 +403,7 @@ class LoungeService:
         anyone who shares a block with the reader, both ways.
         """
         self._rate(actor, "lounge-guestbook", 30)
-        zone = self._zone(zone_id)
-        if not lounge_open_to(actor):
-            raise self._refused(zone.id, "closed", CLOSED)
+        zone = self._open_zone(actor, zone_id)
         now = time.time()
         day = near_today(today, now) or server_day(now)
         days = [day - timedelta(days=back) for back in range(GUESTBOOK_DAYS)]
@@ -431,9 +427,7 @@ class LoungeService:
     def sign(self, actor: Identity, zone_id: str, data: GuestbookInput) -> GuestbookEntryView:
         """Sign the guestbook for the signer's own day; signing again that day replaces the line."""
         self._rate(actor, "lounge-sign", SIGN_LIMIT, SIGN_WINDOW)
-        zone = self._zone(zone_id)
-        if not lounge_open_to(actor):
-            raise self._refused(zone.id, "closed", CLOSED)
+        zone = self._open_zone(actor, zone_id)
         now = time.time()
         day = near_today(data.day, now)
         if day is None:
@@ -455,9 +449,7 @@ class LoungeService:
     def unsign(self, actor: Identity, zone_id: str, entry_id: str) -> None:
         """Remove a line: the signer's own, or any line for a lounge moderator."""
         self._rate(actor, "lounge-sign", SIGN_LIMIT, SIGN_WINDOW)
-        zone = self._zone(zone_id)
-        if not lounge_open_to(actor):
-            raise self._refused(zone.id, "closed", CLOSED)
+        zone = self._open_zone(actor, zone_id)
         try:
             entry_id = str(UUID(entry_id))
         except ValueError:
@@ -552,7 +544,7 @@ class LoungeService:
         if data.capacity > table.cushions or manifest.min_players > table.cushions:
             raise HTTPException(422, f"This table has {table.cushions} cushions.")
         rooms = RoomService(self.session)
-        rooms._rate(actor, "create", 12, 3600)
+        rooms._rate(actor, *CREATE)
         now = time.time()
         with self.session.begin():
             self.repo.lock_zone(zone.id)
@@ -620,12 +612,8 @@ class LoungeService:
     def set_watching(self, actor: Identity, room_id: str, allowed: bool) -> ListingView:
         self._rate(actor, "listing", 20)
         with self.session.begin():
-            room = self.repo.room(room_id, lock=True)
-            member = self.repo.member(room_id, actor.id) if room else None
-            if room is None or member is None or not member.active or member.is_bot:
-                raise HTTPException(404, "This room is unavailable to your player session.")
-            if room.owner_id != actor.id:
-                raise HTTPException(403, "Only the host can do that.")
+            room, _ = active_member(self.repo, room_id, actor.id, lock=True)
+            require_host(room, actor.id)
             if room.parent_party_id:
                 raise HTTPException(409, "This table belongs to a private party.")
             if room.watchable != allowed:
@@ -642,12 +630,8 @@ class LoungeService:
         self._rate(actor, "listing", 20)
         now = time.time()
         with self.session.begin():
-            room = self.repo.room(room_id, lock=True)
-            member = self.repo.member(room_id, actor.id) if room else None
-            if room is None or member is None or not member.active or member.is_bot:
-                raise HTTPException(404, "This room is unavailable to your player session.")
-            if room.owner_id != actor.id:
-                raise HTTPException(403, "Only the host can do that.")
+            room, _ = active_member(self.repo, room_id, actor.id, lock=True)
+            require_host(room, actor.id)
             zone = zone_of(room.game_id)
             if listed:
                 self._may_list(actor, room, zone, now)
@@ -657,9 +641,8 @@ class LoungeService:
                     room.lounge_spot = zone.spot_key()
                     room.revision += 1
             elif room.listed_at is not None:
-                room.listed_at = None
                 # Listed again later, it takes whichever table is free then.
-                room.lounge_spot = None
+                room.unlist()
                 room.revision += 1
             self.repo.flush()
             return ListingView(
@@ -793,10 +776,7 @@ class LoungeService:
 
     def _room_context(self, actor: Identity, room_id: str, target: str) -> list[dict]:
         """The room's own last text messages, so a room report cannot be invented."""
-        room = self.repo.room(room_id)
-        member = self.repo.member(room_id, actor.id) if room else None
-        if room is None or member is None or not member.active or member.is_bot:
-            raise HTTPException(404, "This room is unavailable to your player session.")
+        active_member(self.repo, room_id, actor.id)
         if self.repo.member(room_id, target) is None:
             raise HTTPException(404, "That player hasn't been in this room.")
         return [
@@ -888,7 +868,5 @@ class LoungeService:
         self._rate(actor, "lounge-moderate", 60)
         zone = self._zone(zone_id)
         with self.session.begin():
-            ban = self.repo.ban("zone", zone.id, user_id)
-            if ban is not None:
-                self.repo.delete_ban(ban)
+            self.repo.lift_ban("zone", zone.id, user_id)
         log.info("games.lounge.unban zone=%s", zone.id)

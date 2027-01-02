@@ -8,7 +8,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from room_helpers import require_isolated, seated_room
+from room_helpers import seated_room
 from sqlalchemy import select
 
 from app.bots import choose_action
@@ -17,13 +17,6 @@ from app.db import sessions
 from app.games.registry import ENGINES
 from app.main import app
 from app.models import Match, Receipt
-
-
-@pytest.fixture
-def client():
-    require_isolated()
-    with TestClient(app) as client:
-        yield client
 
 
 @pytest.mark.parametrize('seats', [2, 6])

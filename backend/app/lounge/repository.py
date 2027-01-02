@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import json
 from datetime import date
 
@@ -22,7 +21,7 @@ from app.models import (
     Profile,
     Room,
 )
-from app.rooms.repository import Repository
+from app.rooms.repository import Repository, ban_in_force
 
 # A listed room with no human seen for this long gives up its lounge table.
 QUIET_SECONDS = 600
@@ -30,10 +29,6 @@ QUIET_SECONDS = 600
 
 class LoungeRepository(Repository):
     """Lounge SQL. Profiles, rooms, members and rate buckets come from the room repository."""
-
-    def _lock(self, name: str) -> None:
-        key = int.from_bytes(hashlib.sha256(name.encode()).digest()[:8], signed=True)
-        self.session.execute(select(func.pg_advisory_xact_lock(key)))
 
     def lock_zone(self, zone: str) -> None:
         """Serialize instance assignment within one zone until the transaction ends."""
@@ -162,7 +157,7 @@ class LoungeRepository(Repository):
             self.session.execute(
                 select(LoungeBan.scope_id, LoungeBan.expires_at).where(
                     LoungeBan.scope == scope, LoungeBan.user_id == user_id,
-                    or_(LoungeBan.expires_at.is_(None), LoungeBan.expires_at > now),
+                    ban_in_force(now),
                 )
             ).all()
         )
@@ -176,15 +171,11 @@ class LoungeRepository(Repository):
                 .join(Profile, Profile.id == LoungeBan.user_id)
                 .where(
                     LoungeBan.scope == "zone", LoungeBan.scope_id == zone,
-                    or_(LoungeBan.expires_at.is_(None), LoungeBan.expires_at > now),
+                    ban_in_force(now),
                 )
                 .order_by(LoungeBan.created_at.desc(), LoungeBan.user_id)
             )
         ]
-
-    def delete_ban(self, ban: LoungeBan) -> None:
-        self.session.delete(ban)
-        self.session.flush()
 
     # Blocks
     def block(self, blocker: str, blocked: str) -> LoungeBlock | None:
@@ -289,7 +280,7 @@ class LoungeRepository(Repository):
             .where(
                 LoungeBan.scope == "zone", LoungeBan.scope_id == zone.id,
                 LoungeBan.user_id == Room.owner_id,
-                or_(LoungeBan.expires_at.is_(None), LoungeBan.expires_at > now),
+                ban_in_force(now),
             )
             .correlate(Room)
             .exists()

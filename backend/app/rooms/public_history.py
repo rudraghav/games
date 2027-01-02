@@ -257,6 +257,15 @@ def _destination(group: str, action: Action, before: GameView, after: GameView) 
     return None
 
 
+def _agreed(views: Mapping[str, GameView], actor: str, key: str) -> Any:
+    """The actor's own value for `key`, only when every player was shown the same one.
+
+    A value the views disagree on is private to someone, so it never enters the history.
+    """
+    value = views[actor].detail.get(key)
+    return value if all(view.detail.get(key) == value for view in views.values()) else None
+
+
 def public_move(
     before_views: Mapping[str, GameView], after_views: Mapping[str, GameView],
     actor: str, action: Action, version: int,
@@ -270,8 +279,8 @@ def public_move(
     label = LABELS.get(group, {}).get(kind, "Made a move")
     targets = [action.target] if action.type in TARGET_MOVES.get(group, set()) and action.target in before_views else []
     if group == "deal" and kind in {"pay", "no", "accept"}:
-        effect = before.detail.get("pending_action")
-        if isinstance(effect, dict) and all(view.detail.get("pending_action") == effect for view in before_views.values()):
+        effect = _agreed(before_views, actor, "pending_action")
+        if isinstance(effect, dict):
             other = effect.get("actor") if effect.get("actor") != actor else effect.get("target")
             targets = [other] if isinstance(other, str) and other in before_views else []
     if group == "teen-patti" and kind == "sideshow" and isinstance(after.current_player, str) and after.current_player in after_views:
@@ -296,10 +305,8 @@ def public_move(
                     label += " and broke even"
         return PublicMoveView(version=version, actor_id=actor, type=kind, label=label, amount=amount)
     if group == "deal":
-        source = after if kind == "play" else before
-        effect = source.detail.get("pending_action")
-        views = after_views if kind == "play" else before_views
-        if kind in {"play", "pay", "no", "accept"} and isinstance(effect, dict) and all(v.detail.get("pending_action") == effect for v in views.values()):
+        effect = _agreed(after_views if kind == "play" else before_views, actor, "pending_action")
+        if kind in {"play", "pay", "no", "accept"} and isinstance(effect, dict):
             value = effect.get("amount")
             if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
                 amount = value
@@ -317,8 +324,8 @@ def public_move(
         if group == "deal" and kind == "accept":
             # An accepted steal moves public table cards: their faces never change,
             # so name them from the public transfer list everyone already sees.
-            effect = before.detail.get("pending_action")
-            if isinstance(effect, dict) and all(v.detail.get("pending_action") == effect for v in before_views.values()):
+            effect = _agreed(before_views, actor, "pending_action")
+            if isinstance(effect, dict):
                 transfers = effect.get("transfers")
                 for transfer in transfers if isinstance(transfers, list) else []:
                     moved = transfer.get("cards") if isinstance(transfer, dict) else None
@@ -357,14 +364,12 @@ def public_move(
         count = len(cards)
         label = "Everyone’s numbers were revealed"
     if group == "flip-7" and kind == "target_effect":
-        effect_name = before.detail.get("pending_card")
-        if effect_name in ("Freeze", "Flip Three", "Second Chance") and all(
-            view.detail.get("pending_card") == effect_name for view in before_views.values()
-        ):
+        effect_name = _agreed(before_views, actor, "pending_card")
+        if effect_name in ("Freeze", "Flip Three", "Second Chance"):
             label = f"Gave {effect_name}"
     if group == "azul" and kind == "draft_tiles":
-        draft = after.detail.get("draft")
-        if isinstance(draft, list) and all(view.detail.get("draft") == draft for view in after_views.values()):
+        draft = _agreed(after_views, actor, "draft")
+        if isinstance(draft, list):
             label = f"Drafted {len(draft)} {'tile' if len(draft) == 1 else 'tiles'}"
     if group == "gem-market":
         colors = action.choice.split(",")
@@ -379,8 +384,8 @@ def public_move(
     if group == "boop" and kind == "place" and action.color in {"cat", "kitten"}:
         label = f"Placed a {action.color}"
     if group == "shithead":
-        last = after.detail.get("last_play")
-        if isinstance(last, dict) and all(view.detail.get("last_play") == last for view in after_views.values()):
+        last = _agreed(after_views, actor, "last_play")
+        if isinstance(last, dict):
             if kind == "flip" and last.get("type") == "failed_flip":
                 label = "Flipped a card and took the pile"
             elif kind == "play" and last.get("type") == "burn":
@@ -389,27 +394,26 @@ def public_move(
                 picked = last.get("count")
                 count = picked if isinstance(picked, int) and picked >= 0 else count
     if group == "housie":
-        number = after.detail.get("last_called")
+        number = _agreed(after_views, actor, "last_called")
         if (kind == "call_number" and isinstance(number, int) and not isinstance(number, bool)
-                and 1 <= number <= 90
-                and all(view.detail.get("last_called") == number for view in after_views.values())):
+                and 1 <= number <= 90):
             label = f"Called {number}"
         elif kind == "claim" and action.choice in HOUSIE_PRIZES:
             label = f"Claimed {HOUSIE_PRIZES[action.choice]}"
     if group == "liars-dice":
-        bid, reveal = after.detail.get("bid"), after.detail.get("reveal")
-        if kind == "bid" and isinstance(bid, dict) and all(
-                view.detail.get("bid") == bid for view in after_views.values()):
+        bid, reveal = (_agreed(after_views, actor, key) for key in ("bid", "reveal"))
+        if kind == "bid" and isinstance(bid, dict):
             quantity, face = bid.get("quantity"), bid.get("face")
             if (isinstance(quantity, int) and 1 <= quantity <= 30
                     and isinstance(face, int) and face in DICE_FACES):
                 label = f"Bid {quantity} × {DICE_FACES[face]}"
-        elif kind == "call_liar" and isinstance(reveal, dict) and all(
-                view.detail.get("reveal") == reveal for view in after_views.values()):
+        elif kind == "call_liar" and isinstance(reveal, dict):
             # The table has just seen every die; only who was right is recorded.
             label = "Called liar and was wrong" if reveal.get("held") is True else "Called liar and was right"
     if group == "bluff":
-        laid, rank, reveal = (after.detail.get(key) for key in ("last_play", "rank", "reveal"))
+        laid, rank = after.detail.get("last_play"), after.detail.get("rank")
+        reveal = _agreed(after_views, actor, "reveal")
+        # Checked as a pair: when the views disagree on either, nothing about the play is recorded.
         if kind == "play" and isinstance(laid, dict) and all(
                 view.detail.get("last_play") == laid and view.detail.get("rank") == rank
                 for view in after_views.values()):
@@ -420,14 +424,12 @@ def public_move(
             elif (isinstance(size, int) and 1 <= size <= 4
                   and isinstance(rank, str) and rank in BLUFF_RANKS):
                 label, count = f"Played {size} as {BLUFF_RANKS[rank]}", size
-        elif kind == "call_bluff" and isinstance(reveal, dict) and all(
-                view.detail.get("reveal") == reveal for view in after_views.values()):
+        elif kind == "call_bluff" and isinstance(reveal, dict):
             label = "Called bluff and was wrong" if reveal.get("truthful") is True else "Called bluff and was right"
     if group == "twenty-nine":
-        def agreed(key: str) -> Any:
-            value = after.detail.get(key)
-            return value if all(v.detail.get(key) == value for v in after_views.values()) else None
-        high, symbol, last = agreed("high_bid"), agreed("trump_suit"), agreed("last_trick")
+        high, symbol, last = (
+            _agreed(after_views, actor, key) for key in ("high_bid", "trump_suit", "last_trick")
+        )
         if kind == "bid" and isinstance(high, dict) and high.get("player") == actor:
             bid = high.get("amount")
             if isinstance(bid, int) and not isinstance(bid, bool) and 16 <= bid <= 28:
@@ -450,8 +452,8 @@ def public_move(
     if group == "truth-or-dare" and kind == "pick" and action.choice in PROMPT_KINDS:
         label = PROMPT_KINDS[action.choice]
     if group == "word-agents" and kind == "clue":
-        clue = after.detail.get("clue")
-        if isinstance(clue, str) and all(v.detail.get("clue") == clue for v in after_views.values()):
+        clue = _agreed(after_views, actor, "clue")
+        if isinstance(clue, str):
             label = f'Gave clue “{clue}” for {action.amount}'
     return PublicMoveView(
         version=version, actor_id=actor, type=kind, label=label, targets=targets,

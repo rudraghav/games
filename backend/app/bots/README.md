@@ -14,6 +14,13 @@ Trio and Flip7, whose policies remember public reveals. Memory is bounded to 16K
 and policy randomness uses a separate private bot seed plus decision cursor, never the
 engine's shuffle seed. No projection is saved wholesale.
 
+Each policy module ends with a table from game id to `BotPolicy` (`context.py`):
+the function that acts and, only where a game needs them, `observe`,
+`after_slip`, `slip_filter` and `own_level`. `policy.py` merges the tables into
+`POLICIES`, which is the one list of games with bots (`BOT_GAMES`). `observes(game_id)`
+says whether a game's bots must be shown every move. A new bot is one entry in its
+module's table.
+
 ## Levels
 
 `choose_action(view, player_id, memory, level="hard")`. `hard` is each game's
@@ -38,7 +45,7 @@ The Gang it only takes a free chip, never a crewmate's. Amount inputs use the
 option's minimum, as `Context.action` already does. When a Trio slip turns a
 different card, the bot's memory records the card it actually turned.
 
-Quiz night is the exception (`OWN_LEVEL_GAMES`): its policy applies the level
+Quiz night is the exception (`own_level`): its policy applies the level
 itself, as how often the bot knows the answer, and no slip is added on top.
 29 applies its own level too: easy and medium play a random legal card with
 the same chances (0.5, 0.18), but never slip a bid, the trump choice, an ask or
@@ -241,7 +248,7 @@ come. If a question were missing from the pack, it would guess.
 **Accuracy.** The bot knows the answer with chance 0.45 (easy), 0.70 (medium)
 or 0.88 (hard) per question, drawn from its private decision cursor; when it
 does not, it picks uniformly among the three wrong options. Because the level
-is the accuracy, the generic slip is not applied (`OWN_LEVEL_GAMES`).
+is the accuracy, the generic slip is not applied (`own_level`).
 
 **Other moves.** A bot that can still answer always answers. A bot whose only
 move is `reveal` (it has answered, a person has not) reveals; the scheduler
@@ -318,7 +325,7 @@ writes any slot that differs from its set, then marks its lie, then locks in.
 for the statement with the most absolute or boastful words (never, always,
 once, first, record, million, …) or digits, the longer one on a tie; otherwise
 it votes at random. Because the level is the hunch rate, the generic slip is
-not added (`OWN_LEVEL_GAMES`). A bot whose only move is `reveal` (it voted or
+not added (`own_level`). A bot whose only move is `reveal` (it voted or
 is in the spotlight) reveals; in a reveal it presses `next`.
 
 **Pacing** (`app/rooms/bots.py`). A bot starts writing 4 to 10 seconds after

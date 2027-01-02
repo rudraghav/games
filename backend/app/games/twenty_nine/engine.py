@@ -10,7 +10,7 @@ from typing import Any
 
 from pydantic import JsonValue
 
-from app.core.cards import SUIT_SYMBOL, card_view, rng, shuffle_saved
+from app.core.cards import SUIT_SYMBOL, SUITS, card_view, rng, shuffle_saved
 from app.core.contracts import (
     Action,
     BaseEngine,
@@ -26,7 +26,6 @@ from app.core.contracts import (
     validate_action,
 )
 
-SUITS = "SHDC"
 SUIT_NAME = {"S": "Spades", "H": "Hearts", "D": "Diamonds", "C": "Clubs"}
 # Within a suit, high to low. Card ids use the shared deck spelling ("T" is the ten).
 POWER_ORDER = "J9ATKQ87"

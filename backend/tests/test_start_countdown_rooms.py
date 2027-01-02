@@ -1,20 +1,10 @@
 """Ready by default and the host's shared 3-2-1 start countdown."""
 
-import pytest
-from fastapi.testclient import TestClient
-from room_helpers import player, require_isolated
+from room_helpers import player
 from sqlalchemy import update
 
 from app.db import sessions
-from app.main import app
 from app.models import Room
-
-
-@pytest.fixture
-def client():
-    require_isolated()
-    with TestClient(app) as client:
-        yield client
 
 
 def two_seat_room(client, seats=3):

@@ -3,21 +3,12 @@
 from uuid import uuid4
 
 import pytest
-from fastapi.testclient import TestClient
-from room_helpers import player, require_isolated
+from room_helpers import player
 from sqlalchemy import select
 
 from app import bots as bot_policies
 from app.db import sessions
-from app.main import app
 from app.models import Member, Profile
-
-
-@pytest.fixture
-def client():
-    require_isolated()
-    with TestClient(app) as client:
-        yield client
 
 
 def table(client, headers, game="uno", capacity=4, **extra):

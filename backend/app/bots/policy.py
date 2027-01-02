@@ -3,22 +3,18 @@
 import json
 from typing import Any, Literal
 
-from app.bots.boards import board_action
-from app.bots.cards import card_action
-from app.bots.casino import casino_action
-from app.bots.context import BotDecision, Context
-from app.bots.modern import forget_plan, modern_action, observe_modern
-from app.bots.palace import palace_action
-from app.bots.parlour import parlour_action
-from app.bots.tricks import trick_action
-from app.bots.words import word_action
+from app.bots.boards import BOARD_POLICIES
+from app.bots.cards import CARD_POLICIES
+from app.bots.casino import CASINO_POLICIES
+from app.bots.context import SLIP_CHANCE, BotDecision, BotPolicy, Context
+from app.bots.modern import MODERN_POLICIES
+from app.bots.palace import PALACE_POLICIES
+from app.bots.parlour import PARLOUR_POLICIES
+from app.bots.tricks import TRICK_POLICIES
+from app.bots.words import WORD_POLICIES
 from app.core.contracts import Action, GameView, LegalAction, RuleError
 
 Level = Literal["easy", "medium", "hard"]
-
-# "hard" is each game's policy, untouched. The other levels make a deliberate slip
-# this often: a uniformly random ordinary move instead of the policy's choice.
-SLIP_CHANCE: dict[str, float] = {"medium": 0.18, "easy": 0.5}
 
 # A slip never replaces these. They advance a review or round, are a courtesy or
 # reaction with no real choice, or are built by the policy from several cards.
@@ -50,52 +46,29 @@ STEADY_ACTIONS = frozenset(
 # A slip never lands on these either. They leave the hand or deal, stake a whole
 # stack, or are free moves that would only stall or undo the table's progress.
 SLIP_AVOIDS = STEADY_ACTIONS | {"fold", "all_in", "rearrange", "return_chip"}
-# These policies apply the level themselves (Quiz night: how often a bot knows the
-# answer), so the generic slip is not added on top.
-OWN_LEVEL_GAMES = frozenset({"quiz-night", "twenty-nine", "two-truths"})
 
-BOT_GAMES = frozenset(
-    {
-        "uno",
-        "uno-no-mercy",
-        "deal",
-        "deal-no-mercy",
-        "holdem",
-        "rummy",
-        "teen-patti",
-        "blackjack",
-        "skyjo",
-        "four-in-a-row",
-        "reversi",
-        "word-agents",
-        "gem-market",
-        "checkers",
-        "mancala",
-        "flip-7",
-        "trio",
-        "azul",
-        "spill-or-chill",
-        "most-likely",
-        "hot-seat",
-        "would-you-rather",
-        "the-gang",
-        "six-nimmt",
-        "sea-salt-paper",
-        "boop",
-        "shithead",
-        "housie",
-        "liars-dice",
-        "bluff",
-        "truth-or-dare",
-        "quiz-night",
-        "twenty-nine",
-        "two-truths",
-    }
-)
+# Each module lists its own games, so a new bot is one entry beside its policy.
+POLICIES: dict[str, BotPolicy] = {
+    **BOARD_POLICIES,
+    **CARD_POLICIES,
+    **CASINO_POLICIES,
+    **MODERN_POLICIES,
+    **PALACE_POLICIES,
+    **PARLOUR_POLICIES,
+    **WORD_POLICIES,
+    **TRICK_POLICIES,
+}
+BOT_GAMES = frozenset(POLICIES)
 
 
 def supports_bots(game_id: str) -> bool:
     return game_id in BOT_GAMES
+
+
+def observes(game_id: str) -> bool:
+    """Whether this game's bots must be shown every move, not only their own turns."""
+    policy = POLICIES.get(game_id)
+    return policy is not None and policy.observe is not None
 
 
 def observe_view(
@@ -105,7 +78,9 @@ def observe_view(
     ctx = Context(view, player_id, memory)
     # Observation is not a decision and must not advance the policy RNG cursor.
     ctx.memory["step"] = int((memory or {}).get("step", 0))
-    observe_modern(ctx)
+    policy = POLICIES.get(view.game_id)
+    if policy and policy.observe:
+        policy.observe(ctx)
     return ctx.memory
 
 
@@ -118,12 +93,8 @@ def slip_options(ctx: Context) -> list[LegalAction]:
         and o.action.choice != "pass"  # sitting a party prompt out is not a move
         and o.input in (None, "amount")  # cards and text need the policy to compose them
     ]
-    if ctx.view.game_id == "the-gang":
-        # A wrong estimate takes a free chip; it never takes one from a crewmate.
-        chips = ctx.detail.get("chips")
-        held = set(chips.values()) if isinstance(chips, dict) else set()
-        options = [o for o in options if o.action.amount not in held]
-    return options
+    slip_filter = POLICIES[ctx.view.game_id].slip_filter
+    return slip_filter(ctx, options) if slip_filter else options
 
 
 def _slip(ctx: Context, chosen: Action, level: Level) -> Action:
@@ -140,8 +111,9 @@ def _slip(ctx: Context, chosen: Action, level: Level) -> Action:
     if ctx.random.random() >= chance:
         return chosen
     action = ctx.action(ctx.pick(options))
-    if action != chosen:
-        forget_plan(ctx, action)
+    after_slip = POLICIES[ctx.view.game_id].after_slip
+    if action != chosen and after_slip:
+        after_slip(ctx, action)
     return action
 
 
@@ -155,21 +127,14 @@ def choose_action(
         raise RuleError("This experience does not use bot players.")
     if not view.actions:
         raise RuleError("This bot has no legal decision.")
+    policy = POLICIES[view.game_id]
     ctx = Context(view, player_id, memory, level)
-    observe_modern(ctx)
-    action = (
-        board_action(ctx)
-        or card_action(ctx)
-        or casino_action(ctx)
-        or modern_action(ctx)
-        or palace_action(ctx)
-        or parlour_action(ctx)
-        or word_action(ctx)
-        or trick_action(ctx)
-    )
+    if policy.observe:
+        policy.observe(ctx)
+    action = policy.act(ctx)
     if action is None:
         raise RuleError("This bot's game policy is unavailable.")
-    if level != "hard" and view.game_id not in OWN_LEVEL_GAMES:
+    if level != "hard" and not policy.own_level:
         action = _slip(ctx, action, level)
     if len(json.dumps(ctx.memory)) > 16384:
         raise RuleError("Bot observation memory exceeded its bound.")

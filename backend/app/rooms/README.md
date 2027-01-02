@@ -4,6 +4,11 @@ Room services authorize human identities, lock the current room/match and apply
 the pure engine. State, version, result, action receipt and public notification
 commit atomically. Repository methods own SQL; the projection owns visibility.
 
+Rules that more than one service needs have one home. `access.py` decides who is
+in a room and who is its host. `people.py` builds the name, avatar, frame and photo
+others see. `PartyPresence.end_voice` ends a voice lease, and `RoomService._tell_party`
+decides which guests are asked to refresh; only the pulse picks its own.
+
 Tarot generation reserves the selected Classic/Fun style as private match metadata with the request. The current and saved reading endpoints return it as `reading_style`. Fresh spreads use Fun. Older submitted readings without a recorded choice retain Classic. Reopening the archive reads the original result without another provider call.
 
 ## Private house parties
@@ -584,6 +589,8 @@ Targets and destination fields have per-family action allowlists. Private or
 uncommitted free text, engine messages, deck order, bot memory and random state
 are never copied. A Word Agents clue is recorded only from the authoritative
 published clue after every participant projection agrees on the same text.
+`_agreed` is that check, and a new label built from a `detail` value reads it
+through `_agreed` too.
 
 Verification lives in `test_public_history.py` (the full catalogue and secrecy
 canaries), `test_public_actions.py` (unchanged casino amounts) and

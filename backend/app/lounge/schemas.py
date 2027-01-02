@@ -1,13 +1,13 @@
 """Wire types for `/v1/lounge`. The web client's types are generated from these."""
 
 from datetime import date
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, Field, field_validator
 
 from app.core.plain_text import collapse, has_hidden_characters, has_link
-from app.rooms.schemas import ProfileView, RoomView
+from app.rooms.schemas import ProfileView, Reaction, Request, RoomView
 
 ReportReason = Literal["harassment", "hate", "sexual", "spam", "cheating", "other"]
 REPORT_MESSAGES = 20
@@ -19,16 +19,15 @@ GUESTBOOK_LENGTH = 80
 GUESTBOOK_DAYS = 7
 
 
-class Request(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
 def _user_id(value: str) -> str:
     """A person's id in its canonical form. Bots (`bot:…`) are not people here."""
     try:
         return str(UUID(value))
     except ValueError:
         raise ValueError("Choose a person.") from None
+
+
+PersonId = Annotated[str, Field(min_length=1, max_length=64), AfterValidator(_user_id)]
 
 
 class ZoneTableView(BaseModel):
@@ -147,12 +146,7 @@ class StartedTableView(BaseModel):
 
 
 class BlockInput(Request):
-    user_id: str = Field(min_length=1, max_length=64)
-
-    @field_validator("user_id")
-    @classmethod
-    def person(cls, value: str) -> str:
-        return _user_id(value)
+    user_id: PersonId
 
 
 class BlockedView(BaseModel):
@@ -175,7 +169,7 @@ class ReportMessage(Request):
 
 
 class ReportInput(Request):
-    user_id: str = Field(min_length=1, max_length=64)
+    user_id: PersonId
     # Exactly one of zone or room_id: where it happened.
     zone: str | None = Field(default=None, max_length=32)
     room_id: str | None = Field(default=None, max_length=36)
@@ -184,11 +178,6 @@ class ReportInput(Request):
     # Zone reports only: up to 20 recent nearby text messages, oldest first. A room
     # report ignores this and stores the room's own last 20 messages instead.
     messages: list[ReportMessage] = Field(default_factory=list, max_length=REPORT_MESSAGES)
-
-    @field_validator("user_id")
-    @classmethod
-    def person(cls, value: str) -> str:
-        return _user_id(value)
 
 
 class ReportReceipt(BaseModel):
@@ -267,12 +256,7 @@ class SayView(BaseModel):
 
 
 class ZoneMemberInput(Request):
-    user_id: str = Field(min_length=1, max_length=64)
-
-    @field_validator("user_id")
-    @classmethod
-    def person(cls, value: str) -> str:
-        return _user_id(value)
+    user_id: PersonId
 
 
 class ZoneBanInput(ZoneMemberInput):
@@ -317,7 +301,7 @@ class ZoneKickView(BaseModel):
 class CheerInput(Request):
     """A cheer from the rail: one of the room's six reactions, sent to a lounge table."""
 
-    emoji: Literal["❤️", "😂", "🔥", "👏", "😮", "🎉"]
+    emoji: Reaction
 
 
 class EnterInput(Request):
