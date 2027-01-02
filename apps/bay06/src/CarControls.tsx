@@ -128,6 +128,7 @@ const icons = {
 };
 type Props = {
   areas: readonly Pane[];
+  frameAreas: readonly Pane[];
   shot: Shot;
   rearView?: boolean;
   testSpeed?: number | null;
@@ -498,6 +499,7 @@ function AxleEditor({
 
 export function CarControls({
   areas,
+  frameAreas,
   rearView,
   shot,
   testSpeed,
@@ -669,7 +671,14 @@ export function CarControls({
               />
             )}
             {info.artwork && toggle('graphics', 'Original graphics')}
-            <WindowControls key={c.model} car={c} areas={areas} change={change} aim={aim} />
+            <WindowControls
+              key={c.model}
+              car={c}
+              areas={areas}
+              frameAreas={frameAreas}
+              change={change}
+              aim={aim}
+            />
             {spec && (
               <details className="trim-info">
                 <summary>About this trim</summary>

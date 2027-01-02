@@ -8,6 +8,8 @@ The garage benchmark is recognisable factory detail and reversible customisation
 
 The [multi-angle reconstruction study](evidence/bay06-photos/README.md) tracks source matches, physical cuts and independent photo comparisons separately. A family match or an improved silhouette alone does not qualify a new public model.
 
+The [depth and replacement study](evidence/bay06-depth/README.md) distinguishes a visible part candidate, a measured fitting and a verified removal. Any automatic replacement must preserve neighbouring parts, remove the original from view, fit both sides and restore the stock version. Window surround choices follow the measured glazing regions. Uncertain detections remain in private review. Catalogue totals count trims separately from distinct bodies.
+
 See [product journeys and the 39-entry inventory](handoff/PRODUCT.md) for the V29.1 baseline.
 
 Choose a game before choosing how to play. Tarot opens directly into a private

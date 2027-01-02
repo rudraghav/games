@@ -19,6 +19,11 @@ const server = await createServer({
 try {
   const { cars } = await server.ssrLoadModule('/src/model.ts');
   const { variants } = await server.ssrLoadModule('/src/specs.ts');
+  if (ids.length === 1 && ids[0] === '--all') ids.splice(0, 1, ...cars.map((c) => c.id));
+  if (ids.length === 1 && ids[0] === '--lamp-sources') {
+    const { lampSources } = await server.ssrLoadModule('/src/LampSources.ts');
+    ids.splice(0, 1, ...Object.keys(lampSources));
+  }
   writeFileSync(resolve(out, 'catalogue.json'), JSON.stringify({ cars, variants }));
   const { decodeRig } = await server.ssrLoadModule('/src/Rig.test-utils.ts');
   const { bindRig } = await server.ssrLoadModule('/src/vehicle.ts');

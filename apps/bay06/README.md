@@ -6,7 +6,9 @@ Open [the garage](https://games-seven-black.vercel.app/bay06) from **All** or **
 
 ## Body and part detail
 
-The [multi-angle study](../../docs/evidence/bay06-photos/README.md) records local lamp, door and part improvements, including measured source cuts and the eight outstanding wing mounts. The [photo workbench](../../scripts/bay06/photos/README.md) runs separately on CPU. Its preview build is private. Production builds exclude the fitted profiles and research photos.
+See the [depth study and garage comparisons](../../docs/evidence/bay06-depth/README.md) for the local replacement audit. It follows the [first multi-angle study](../../docs/evidence/bay06-photos/README.md). The [photo workbench](../../scripts/bay06/photos/README.md) runs separately on CPU. Production builds exclude the neural networks, fitted profiles and research photos.
+
+In the local editor, try the DB9, R33 or 911 GT3 R. Compare Stock, Delete and GT for the wing, then try Matrix LED. Circuit intake openings follow the measured front section on supported noses. On the Lada 2111, choose **Paint → Window area → Left windows**, then choose **Polished** under **Window surround**. Delete hides that moulding. Factory glass resets the window edits. The surround control appears only where a fitted frame exists. Previously saved settings remain valid.
 
 See [photo comparisons and the per-model fit report](../../docs/evidence/bay06-fit/README.md). The target is a browser garage where a new part follows the car's original seams and replaces the visible factory part. The editor uses Three.js and loads the selected models on demand. Attachment methods vary with the source.
 

@@ -11,8 +11,158 @@ export type Cut = [
   topology: number,
   ranges: number[],
   sideLoops?: number[][],
+  projection?: 'xy' | 'xz' | 'strip',
 ];
 const cuts: Record<string, Cut[]> = {
+  // Connected-island survey on the aligned rigs. Include mounting shoes,
+  // adjustment hardware, endplates and inserts, not just the main blade.
+  mach1: [
+    ['body_2', 46264, 64236, 2003481927, [1544, 5358, 64232, 64234]],
+    ['spoiler_29', 644, 1280, 3588183742, [0, 1280]],
+  ],
+  nissilvias15: [['trim_4', 5149, 8097, 4118668537, [0, 8097]]],
+  koenregerastandard: [
+    ['body_9', 5857, 2956, 1530688109, [270, 453, 2953, 2954]],
+    ['trim_28', 4418, 2336, 4272418525, [0, 70, 2334, 2336]],
+  ],
+  mercmontegoclassic: [
+    ['body_24', 12260, 21921, 2004244023, [0, 5309, 21918, 21921]],
+    ['trim_40', 14769, 22682, 3106425173, [19431, 20453, 22499, 22501]],
+  ],
+  mitslancerevolutionix: [
+    ['body_0', 2542, 2558, 3525948219, [0, 190, 2556, 2558]],
+    ['trim_1', 2374, 2459, 1263777914, [186, 219, 262, 297, 2454, 2455, 2456, 2457]],
+  ],
+  masegranturismomcstradale: [['body_47', 8016, 10476, 83846115, [0, 635, 10475, 10476]]],
+  bugveyron: [['body_0', 42420, 70080, 2594111100, [43661, 44348, 70076, 70077]]],
+  toymr2w20: [
+    [
+      'body_0',
+      7136,
+      7698,
+      4240050246,
+      [684, 939, 1753, 2008, 2628, 2632, 3324, 3645, 7684, 7685, 7688, 7689, 7693, 7694],
+    ],
+  ],
+  audr8lmsgt3: [
+    ['body_0', 11242, 9732, 3746145122, [657, 689, 2383, 2579, 3418, 3536, 9708, 9709, 9710, 9713]],
+  ],
+  por911gt3r: [
+    [
+      'body_9',
+      9168,
+      8434,
+      2779773413,
+      [1321, 1561, 2444, 2617, 3879, 4186, 8404, 8407, 8413, 8414],
+    ],
+  ],
+  formustanggt500kr: [['body_0', 219494, 425380, 236058175, [244481, 256484, 425359, 425360]]],
+  plymroadrunnerclassic: [['trim_4', 153, 198, 2656095704, [0, 99, 197, 198]]],
+  hennvenomgt: [
+    ['body_8', 228972, 144803, 4226137671, [25842, 26933, 27975, 29365, 144797, 144799]],
+  ],
+  paganizondac12: [
+    ['body_17', 86715, 166872, 3310833413, [6027, 6411, 128983, 139955, 166855, 166859]],
+    ['trim_37', 5122, 8934, 2959127673, [2399, 3028, 8926, 8927]],
+  ],
+  fer599gto: [['spoiler_14', 4659, 9274, 3129387275, [0, 9274]]],
+  mclap1gtr: [
+    ['trim_9', 4993, 8013, 230351572, [1449, 1831, 6480, 6592, 8006, 8008]],
+    ['spoiler_62', 419, 804, 1827849773, [0, 804]],
+  ],
+  maz787b: [
+    ['trim_11', 11750, 10880, 3437244127, [8714, 9088, 9198, 9327, 10861, 10864, 10874, 10876]],
+  ],
+  mer190eevolution: [
+    ['trim_15', 5664, 6077, 2373554924, [5587, 6067]],
+    ['body_16', 34138, 54559, 1129794430, [47753, 54548]],
+  ],
+  audr8lmp: [
+    ['body_8', 22902, 40447, 2242904823, [37275, 37359, 40396, 40400]],
+    ['trim_19', 2555, 3713, 346588880, [3570, 3706]],
+  ],
+  toycelica: [['body_1', 11780, 16683, 2744786078, [2, 98, 4444, 5479, 16680, 16681]]],
+  mcla720scoupe: [
+    ['spoiler_14', 54, 40, 4133474599, [0, 40]],
+    ['spoiler_15', 206, 216, 1849635546, [0, 216]],
+    ['spoiler_16', 20, 14, 2198816508, [0, 14]],
+    ['spoiler_17', 12, 14, 105057795, [0, 14]],
+  ],
+  fordgtlemans: [
+    ['body_8', 126707, 236616, 624490854, [212742, 234397, 236576, 236585]],
+    ['glass_10', 2547, 4633, 1762112404, [4546, 4631]],
+  ],
+  'nisgtpzx-t': [['trim_28', 80, 68, 1888391925, [0, 68]]],
+  audiquattrour: [['body_15', 16653, 22962, 3110790998, [12190, 12289, 22953, 22954]]],
+  z240: [['body_8', 22944, 29147, 1810570030, [18188, 18503, 29107, 29108]]],
+  chap2h: [['body_wing', 1544, 2308, 481174808, [0, 2308]]],
+  renars19f1: [
+    [
+      'trim_2',
+      41171,
+      46167,
+      2297052972,
+      [
+        4595, 4962, 10465, 10744, 11585, 11952, 17495, 17497, 17498, 17763, 19285, 20385, 46059,
+        46064, 46071, 46073, 46111, 46112, 46114, 46115, 46153, 46154,
+      ],
+    ],
+    ['trim_5', 2801, 2822, 3811012962, [1865, 1899]],
+    ['body_8', 17157, 25133, 1849600760, [0, 810, 1045, 2118, 25129, 25131, 25132, 25133]],
+    ['trim_19', 16, 8, 803356585, [0, 8]],
+    ['spoiler_20', 12, 8, 3438892978, [0, 8]],
+    ['trim_21', 204, 212, 2676023983, [0, 212]],
+  ],
+  mclamcl36gulf: [
+    ['trim_5', 35138, 58269, 625782753, [18944, 18990, 22430, 22729, 58255, 58259]],
+    ['chrome_6', 2384, 2299, 869193382, [0, 10, 651, 661, 1358, 1957, 1997, 2179, 2274, 2281]],
+    ['body_17', 27881, 53214, 336043558, [28831, 53213]],
+  ],
+  astodb9standard: [['trim_10', 1382, 1760, 3570653080, [0, 1760]]],
+  // The R33 shares its uprights with the boot lid. Keep the centre brake
+  // light and boot seam, close the two tapered channels along their contours.
+  'nisskyliner33gt-r': [
+    ['trim_35', 11564, 6362, 275975078, [780, 936, 1469, 2393]],
+    ['trim_54', 568, 341, 2488279682, [0, 4, 111, 341]],
+    [
+      'body_41',
+      6941,
+      11854,
+      3022964261,
+      [
+        0, 50, 3914, 3968, 4245, 4412, 4930, 4966, 5018, 5036, 5106, 5135, 5199, 5211, 5289, 5312,
+        11850, 11851,
+      ],
+      [
+        [
+          2928, 3067, 2480, 3142, 2481, 3141, 2653, 3140, 2654, 3139, 3050, 3227, 3051, 3221, 3129,
+          3222,
+        ],
+        [
+          3095, 2723, 3178, 2722, 3179, 2618, 3180, 2737, 3181, 2736, 3182, 2735, 3183, 2734, 3102,
+          2741,
+        ],
+      ],
+      'strip',
+    ],
+  ],
+  // The RWB blade and endplates sit on two uprights continuous with
+  // the engine cover. Close both six-corner openings at its 971 mm lip.
+  pors911rwb: [
+    [
+      'body_2',
+      3058,
+      1544,
+      3205789543,
+      [0, 142, 1069, 1081, 1157, 1164, 1171, 1176, 1542, 1544],
+      [
+        [2240, 2236, 2264, 2258, 2252, 2246],
+        [2435, 2442, 2448, 2457, 2475, 2468],
+      ],
+      'xz',
+    ],
+    ['trim_6', 427, 230, 4033119874, [22, 134]],
+  ],
   // The RX-7's side fasteners and the GT-One's inside endplate faces
   // share material with the rest of the car. Retain the window and tub.
   'mazrx-7imsagto': [
@@ -230,6 +380,27 @@ function strip(source: T.BufferGeometry, cut: Cut, cache = true) {
     }
     next.push(remap[v]);
   }
+  // The outer edge of a moulded stay can lose every incident triangle.
+  // Recover each pair of original vertices and its UVs. Derive the new
+  // normal from the lid slope rather than the removed upright's side.
+  const capStart = keep.length,
+    normals: T.Vector3[] = [];
+  if (cut[6] === 'strip')
+    for (const strip of cut[5] ?? []) {
+      const point = (i: number) =>
+        new T.Vector3().fromBufferAttribute(source.attributes.position, strip[i]);
+      for (let j = 0; j < strip.length; j += 2) {
+        const a = keep.length;
+        keep.push(strip[j], strip[j + 1]);
+        const tangent = point(Math.min(j + 2, strip.length - 2)).sub(point(Math.max(0, j - 2)));
+        const normal = point(j + 1)
+          .sub(point(j))
+          .cross(tangent)
+          .normalize();
+        normals.push(normal, normal);
+        if (j) next.push(a - 2, a - 1, a, a, a - 1, a + 1);
+      }
+    }
   const geometry = new T.BufferGeometry();
   for (const [name, attr] of Object.entries(source.attributes)) {
     const data = new T.BufferAttribute(
@@ -239,20 +410,24 @@ function strip(source: T.BufferGeometry, cut: Cut, cache = true) {
     for (let i = 0; i < keep.length; i++)
       for (let j = 0; j < attr.itemSize; j++)
         data.setComponent(i, j, attr.getComponent(keep[i], j));
+    if (name === 'normal') normals.forEach((v, i) => data.setXYZ(capStart + i, v.x, v.y, v.z));
     geometry.setAttribute(name, data);
   }
   // A side exit can leave a real opening. Reuse the panel's rim vertices,
   // including their paint coordinates, normals and UVs. Input loops have
   // the required exterior winding, while the triangulator emits CCW.
-  for (const rim of cut[5] ?? []) {
-    const p = source.attributes.position;
-    const outline = rim.map((v) => new T.Vector2(p.getX(v), p.getY(v)));
-    const reverse = T.ShapeUtils.isClockWise(outline);
-    for (const tri of T.ShapeUtils.triangulateShape(outline, [])) {
-      if (reverse) tri.reverse();
-      for (const i of tri) next.push(remap[rim[i]]);
+  if (cut[6] !== 'strip')
+    for (const rim of cut[5] ?? []) {
+      const p = source.attributes.position;
+      const outline = rim.map(
+        (v) => new T.Vector2(p.getX(v), cut[6] === 'xz' ? p.getZ(v) : p.getY(v)),
+      );
+      const reverse = T.ShapeUtils.isClockWise(outline);
+      for (const tri of T.ShapeUtils.triangulateShape(outline, [])) {
+        if (reverse) tri.reverse();
+        for (const i of tri) next.push(remap[rim[i]]);
+      }
     }
-  }
   geometry.setIndex(next);
   if (cache && source.userData.shared) {
     geometry.userData.shared = true;

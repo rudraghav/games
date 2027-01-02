@@ -10,6 +10,12 @@ import { uprightSupport, mountContact } from './WingFit';
 import { removeStockSpoiler } from './FactorySpoiler';
 
 const mounts = [
+  ['renars19f1', 4538, 'trim_2'],
+  ['mclamcl36gulf', 25539, 'trim_5'],
+  ['fordgtlemans', 21749, 'body_8'],
+  ['audr8lmp', 224, 'body_8'],
+  ['nisskyliner33gt-r', 1704, 'body_41'],
+  ['astodb9standard', 1760, 'body_5'],
   ['alpia110classic', 0, 'body_6'],
   ['bmw320igranturismo', 2784, 'body_0'],
   ['c10step66', 0, 'body_bed'],

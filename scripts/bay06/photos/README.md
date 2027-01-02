@@ -63,3 +63,31 @@ node scripts/bay06/photos/review.mjs "$D/run-01/report.json"
 Start each run in a new directory. The report records skipped, rejected and reviewable fits. Errors in one job leave the rest of the batch available and give a failing exit code. A `.hull.obj` is an untextured reference surface. A `.fit.obj` preserves source groups and triangles for comparison. Only the approved-for-review displacement field is evaluated by the separate Vite build under `.vercel/photo-review-*`. It checks the GLB digest and all fitted vertex positions before building. The regular Vite configuration eliminates this code and ignores the reports. Do not publish the review directory. Use the repo's isolated graphics guard for browser checks.
 
 Treat acceptance as a screening step. Inspect multi-angle overlays, hinge alignment, paint seams, wheel clearance, standard fittings, modified fittings and reversibility. A fit against the convex envelope cannot identify a lamp pocket or door joint. The actual component boundaries must still come from the editable rig or additional measured geometry.
+
+## Depth and automatic part review
+
+The [measured results](../../../docs/evidence/bay06-depth/README.md) separate game changes from experiments. Use Python 3.11 or newer, the packages above, a local C11 compiler and the pinned game assets. Run at the repository root. Keep all data in a private ignored directory outside public asset paths. Allow about 2 GB of scratch space for the decoded fleet. The CPU rasteriser builds in a temporary directory. It uses inverse camera distance to credit only the nearest triangle at a pixel.
+
+After the local setup above, put the pinned [ColCar vehicle parts network](https://huggingface.co/beaunix/colcar-vision/blob/e7339008e63e60891ad7d030735561072439a362/car_parts_model.onnx) at `$W/parts.onnx`. For walkarounds, also put [Depth Anything V2 Small](https://huggingface.co/onnx-community/depth-anything-v2-small/blob/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx/model.onnx) at `$W/depth.onnx` and use the vehicle segmenter in `$D/car.onnx`. The runner checks the model digests before use. It never downloads data or submits an image to a service.
+
+```sh
+W=.vercel/depth
+mkdir -p "$W"
+# With weights in place, run the catalogue only.
+"$P" -B scripts/bay06/photos/batch.py "$D" "$W" "$W/catalogue-01"
+# Or include the calibrated, reviewed walkarounds prepared in run-01.
+"$P" -B scripts/bay06/photos/batch.py "$D" "$W" "$W/combined-01" --report "$D/run-01/report.json"
+```
+
+Use a fresh result directory on every run. The shared stock and photo prediction caches are keyed to the image, model digests and pipeline revision. Changed inputs require a fresh work directory. Capture IDs, frames and camera splits must agree with the approved jobs. Only training images can change the shell or face assignments. A calibration from a different mesh revision must be repeated. Trims inherit the base report and still require separate clearance checks when a dimension changes.
+
+| Output in the run directory                | What to inspect                                                                                                                                           |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fleet/coverage.csv`                       | One row per catalogue choice, with source body, alignment and counts by part family.                                                                      |
+| `fleet/inventory.json`, `fleet/<id>.npz`   | Camera, source nodes, part support and face labels. Check the geometry digest before interpreting indices.                                                |
+| `fleet/lamps.json`                         | Reprojected recovered lenses on the reviewed lamp-source bodies. Poor visibility and missing detections are explicit.                                     |
+| `study/inspect.html`                       | Open locally with the source photo directory still in place. Select car, withheld angle, photo overlay and optional neighbouring faces.                   |
+| `study/depth.json`, `study/<id>.depth.obj` | Held-out checks, registration failures and the outer reference surface grouped by part. These are coarse, untextured research meshes.                     |
+| `study/<id>.labels.npz`                    | `label` is strict consensus in original triangle order. `suggested` adds one adjacent face step. Use `seen`, `votes` and the geometry digest to audit it. |
+
+To inspect the geometry search separately, use `rig.mjs <empty-directory> --all` or `--lamp-sources`. Run `BAY06_LAMP_SCAN=islands pnpm --filter @games/bay06 exec vitest run src/LampSearch.test.ts --maxWorkers=1 --reporter=verbose --silent=false` for the paired lens survey. Validate any new source against independent first-hit rays. A predicted mask may miss a real lamp, include the painted surround, or merge two objects. Never route it directly into the stock removal path.

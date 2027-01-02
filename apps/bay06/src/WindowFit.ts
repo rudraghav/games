@@ -155,6 +155,7 @@ export type WindowLayout = {
   id: string;
   rails?: ReturnType<typeof doorRails>;
   areas: readonly Pane[];
+  frameAreas: readonly Pane[];
   bounds: readonly T.Vector4[];
   meshes: T.Mesh<T.BufferGeometry>[];
   inward: ReadonlySet<string>;
@@ -299,6 +300,7 @@ export function fitWindows(source: T.Group, info: Vehicle): WindowLayout {
     rails: doorRails(parts, info, source),
     inward,
     areas: panes.filter((_, i) => bounds[i].z > 0),
+    frameAreas: [],
     bounds,
     meshes,
   };

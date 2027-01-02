@@ -1,5 +1,5 @@
 import { dressRecovered, recoveredSurface, retireRecovered } from './RecoveredLamps';
-import { rearCastings, r32Banks } from './StockRear';
+import { rearCastings, r32Banks, r33Banks } from './StockRear';
 import { stockCorner, stockPair } from './StockLights';
 import { headlampTint } from './LampTint';
 import { seatSilviaMirrors } from './SilviaPanels';
@@ -357,7 +357,9 @@ function lamps(
   }
   const guide =
     guides.find((g) => g === style) ??
-    (tail && contour ? rearStyles.find((g) => g === style) : undefined) ??
+    (tail && (contour || c.model === 'nisskyliner33gt-r')
+      ? rearStyles.find((g) => g === style)
+      : undefined) ??
     (kind === 'front' && (contour || c.frontBezel !== 'Graphite') ? formedBeam(style) : undefined);
   if (guide && !fog) {
     holder.userData.formed = !!profile;
@@ -805,15 +807,29 @@ export function buildOptics(body: T.Group, c: Car): LampMotion | undefined {
   const roundRear =
     tail &&
     ((c.model === 'nissskyliner32gt-r' && rearCast && r32Banks(body, c, rearCast, drawRear)) ||
+      r33Banks(body, c, rearCast, drawRear) ||
       (c.model === diablo && replaceDiabloTail(body, c, drawRear)) ||
       (c.model === 'r34' &&
         !guides.some((g) => g === c.tailStyle) &&
         replaceSkylineTail(body, c, drawRear)));
+  const emira = tail && c.model === 'lotemira';
+  const emiraSeat = emira
+    ? openingLens(
+        body,
+        c.model,
+        'rear',
+        originals.filter((o) => o.kind === 'rear').map((o) => o.node),
+      )
+    : undefined;
   const splitTail =
     tail &&
-    (roundRear || cluster('rear') || replaceRogueTail(body, c) || replacePriusTail(body, c));
+    ((emira && !emiraSeat) ||
+      roundRear ||
+      cluster('rear') ||
+      replaceRogueTail(body, c) ||
+      replacePriusTail(body, c));
   const nose = splitFront ? undefined : measured('front'),
-    deck = splitTail ? undefined : measured('rear');
+    deck = splitTail ? undefined : (emiraSeat ?? measured('rear'));
   const profile = (kind: 'front' | 'rear') => {
     const front = kind === 'front';
     if (front ? nose : deck) return;
@@ -905,6 +921,10 @@ export function buildOptics(body: T.Group, c: Car): LampMotion | undefined {
     roundRear || (tail && c.model === 'r34' && !!openings.rear && replaceSkylineTail(body, c));
   const retired = c.model === 'r34' ? skylineLights(body, c) : undefined;
   for (const { node, kind } of originals) {
+    if (emira && kind === 'rear') {
+      if (emiraSeat && node.name === 'taillight_emira') node.visible = false;
+      continue;
+    }
     if (
       (node.name === 'headlight_recovered' && nose) ||
       (node.name === 'taillight_recovered' && deck)

@@ -8,6 +8,8 @@ import { sillRim } from './SillFit';
 import { shapeBody } from './Surface';
 import { bindRig, preparePanels } from './vehicle';
 import { utilityBumper } from './UtilitySeats';
+import { formulaSeats } from './FormulaSeats';
+import { tailSeats } from './FormulaTail';
 
 it('clips a long stock quad at the rising skirt edge and discards detached points', () => {
   const source = new T.PlaneGeometry(2, 1).translate(0, 0.5, 0.8);
@@ -96,6 +98,13 @@ it.each([
   ['bmwm6e63', 'rearBumper'],
   ['rangerxp', 'frontBumper'],
   ['cheblazerk5', 'frontBumper'],
+  ['r34', 'frontBumper'],
+  ['r34', 'rearBumper'],
+  ['lotusseven', 'frontBumper'],
+  ['scsmart16', 'rearBumper'],
+  ['zil130', 'skirtStyle'],
+  ['lola05study', 'skirtStyle'],
+  ['porterbox', 'skirtStyle'],
 ] as const)('%s removes original metal above the former flat %s cut', (model, part) => {
   const source = decodeRig(model);
   bindRig(source, model);
@@ -120,6 +129,136 @@ it.each([
     if (o instanceof T.Mesh) o.geometry.dispose();
   });
 });
+
+it.each(['merw14study', 'merw196', 'fordmodeltspeedster'])(
+  '%s follows both upright walls away from the flared wheel guards',
+  (model) => {
+    const source = decodeRig(model);
+    bindRig(source, model);
+    const body = source.clone();
+    const c = { ...factory(model), skirtStyle: 'Vented' } as const;
+    preparePanels(body, c);
+    const donor = body.clone();
+    donor.updateMatrixWorld(true);
+    const fit = buildAero(
+      body,
+      c,
+      ['wheel_fl', 'wheel_rl'].map((n) => body.getObjectByName(n)!.position.x),
+    );
+    body.updateMatrixWorld(true);
+    for (const side of [-1, 1]) {
+      const cuts = fit!.cuts!.filter(
+        (q) => q.rim && q.part === 'skirtStyle' && Math.sign(q.low[2]) === side,
+      );
+      expect(cuts.length).toBeGreaterThan(0);
+      for (const cut of cuts) {
+        expect(cut.high[2] - cut.low[2]).toBeLessThan(0.15);
+        checkStockCut(cut, donor, body);
+      }
+    }
+    for (const group of [source, body])
+      group.traverse((o) => {
+        if (o instanceof T.Mesh) o.geometry.dispose();
+      });
+  },
+);
+
+it.each(['rbrb19', 'ferf2001f1', 'astonamr23'])(
+  '%s fits front supports to the nose and leaves the gearbox intact',
+  (model) => {
+    const source = decodeRig(model);
+    bindRig(source, model);
+    const body = source.clone();
+    const c = { ...factory(model), frontBumper: 'Circuit', rearBumper: 'GT' } as const;
+    const { wingFaces } = preparePanels(body, c);
+    expect(wingFaces).toBeGreaterThan(0);
+    const donor = body.clone();
+    donor.updateMatrixWorld(true);
+    const fit = buildAero(
+      body,
+      c,
+      ['wheel_fl', 'wheel_rl'].map((n) => body.getObjectByName(n)!.position.x),
+      wingFaces,
+    );
+    body.updateMatrixWorld(true);
+    const stock = (group: T.Group) => {
+      const meshes: T.Mesh[] = [];
+      group.traverseVisible((m) => {
+        if (m instanceof T.Mesh && isStockSurface(m.name)) meshes.push(m);
+      });
+      return meshes;
+    };
+    const before = stock(donor),
+      after = stock(body);
+    const [start, entry, , span, ceiling, spine] = tailSeats[model]!;
+    const { postX, postY, postZ } = formulaSeats[model]!;
+    const p = (body.getObjectByName('aero_aero') as T.Mesh).geometry.attributes.position;
+    const ray = (x: number, y: number, z: number, length: number) =>
+      new T.Raycaster(new T.Vector3(x, y, z), new T.Vector3(0, 1, 0), 0, length);
+    for (const side of [-1, 1]) {
+      let nose = false,
+        floor = false;
+      for (let i = 0; i < p.count && (!nose || !floor); i++) {
+        const x = p.getX(i),
+          y = p.getY(i),
+          z = p.getZ(i);
+        if (side * z < 0) continue;
+        const byPost =
+          Math.abs(x - postX) < 0.038 &&
+          Math.abs(side * z - postZ) < 0.022 &&
+          Math.abs(y - postY) < 0.03;
+        const byLip =
+          Math.abs(x - start) < 1e-5 &&
+          side * z > spine &&
+          side * z < span &&
+          Math.abs(y - entry) > 1e-4;
+        if ((nose || !byPost) && (floor || !byLip)) continue;
+        if (
+          !ray(x, y - 0.001, z, 0.002)
+            .intersectObjects(after, false)
+            .some((h) => Math.abs(h.point.y - y) < 0.0001)
+        )
+          continue;
+        if (byPost) nose = true;
+        if (byLip) floor = true;
+      }
+      expect(nose).toBe(true);
+      const cuts = fit!.cuts!.filter(
+        (q) => q.rim && q.part === 'rearBumper' && Math.sign(q.low[2]) === side,
+      );
+      // The F2001 has two thin vertical supports instead of a continuous entrance.
+      if (model === 'ferf2001f1') {
+        expect(cuts).toHaveLength(0);
+        continue;
+      }
+      expect(floor).toBe(true);
+      expect(cuts.length).toBeGreaterThan(0);
+      for (const cut of cuts) {
+        expect(Math.min(Math.abs(cut.low[2]), Math.abs(cut.high[2]))).toBeGreaterThan(spine);
+        expect(cut.high[1]).toBeLessThanOrEqual(ceiling);
+        expect(
+          cut.rim!.some((q, i, row) => {
+            if (!i) return false;
+            const prev = row[i - 1];
+            const r = ray(
+              start + 0.027,
+              cut.low[1],
+              (q.along + prev.along) / 2,
+              (q.y + prev.y) / 2 - cut.low[1] - 0.0001,
+            );
+            return (
+              r.intersectObjects(before, false).length && !r.intersectObjects(after, false).length
+            );
+          }),
+        ).toBe(true);
+      }
+    }
+    for (const group of [source, body])
+      group.traverse((o) => {
+        if (o instanceof T.Mesh) o.geometry.dispose();
+      });
+  },
+);
 
 it('anchors every ZIL rear guard to the crossmember without touching the lamp carrier', () => {
   const id = 'zil130';

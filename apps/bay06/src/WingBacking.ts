@@ -75,6 +75,43 @@ const fixtures: Partial<Record<string, Fixture>> = {
     rise: 0.48,
     compact: [0.3, 0.53],
   },
+  // Exposed tail flats after the factory wing and stays are removed.
+  renars19f1: {
+    panel: 'trim_2',
+    kind: 'gearbox',
+    station: 2.016,
+    halfSpacing: 0.345,
+    setback: 0.46,
+    rise: 0.5,
+    compact: [0.32, 0.38],
+  },
+  mclamcl36gulf: {
+    panel: 'trim_5',
+    kind: 'gearbox',
+    station: 2.328,
+    halfSpacing: 0.125,
+    setback: 0.172,
+    rise: 0.49,
+    compact: [0.32, 0.398],
+  },
+  fordgtlemans: {
+    panel: 'body_8',
+    kind: 'deck',
+    station: 1.914,
+    halfSpacing: 0.145,
+    setback: 0.245,
+    rise: 0.28,
+    compact: [0.69, 0.75],
+  },
+  audr8lmp: {
+    panel: 'body_8',
+    kind: 'deck',
+    station: 1.945,
+    halfSpacing: 0.24,
+    setback: 0.25,
+    rise: 0.48,
+    compact: [0.407, 0.47],
+  },
   renar26f1: {
     panel: 'body_0',
     kind: 'gearbox',
@@ -237,6 +274,9 @@ export function shellParts(parent: T.Group, panel?: string) {
         : 0;
     if (
       !backing &&
+      // A fitted guide can extend past the factory lens into a rear
+      // plate footprint. It obstructs the plate but cannot carry it.
+      node.name !== 'Guide pane' &&
       !/^(window|glass|chrome|interior|cargo|rack|headlight|taillight|exhaust|spoiler|wing_)/i.test(
         node.name,
       )

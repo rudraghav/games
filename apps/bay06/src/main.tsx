@@ -321,7 +321,11 @@ function Garage({ player }: { player: Player }) {
     year = spec?.year ?? info.year;
   const [split, compare] = useState<number | null>(null);
   const [selectedLayer, setLayer] = useState(0);
-  const [glazing, setGlazing] = useState<{ id: string; areas: readonly Pane[] }>();
+  const [glazing, setGlazing] = useState<{
+    id: string;
+    areas: readonly Pane[];
+    frameAreas: readonly Pane[];
+  }>();
   const layerAt = Math.max(0, Math.min(car.layers.length - 1, selectedLayer));
   const [cameraOptions, setCameraOptions] = useState(neutralPhoto);
   const [roomTab, setRoomTab] = useState<RoomTab>('Room');
@@ -710,6 +714,7 @@ function Garage({ player }: { player: Player }) {
                 <CarControls
                   rearView={rearView}
                   areas={glazing?.id === car.model ? glazing.areas : []}
+                  frameAreas={glazing?.id === car.model ? glazing.frameAreas : []}
                   shot={shot}
                   testSpeed={testSpeed}
                   preview={(speed) => {

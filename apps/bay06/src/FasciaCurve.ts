@@ -1,3 +1,35 @@
+// Locate the break towards the wheel well along the measured front section.
+// Deep noses turn sooner. Keep a painted pier on each side of the grille and
+// leave enough metal beyond the outer brake ducts for the arch return.
+export function circuitPorts(section: (u: number) => number, halfWidth: number, height: number) {
+  const limit = (n: number) => Math.max(0, Math.min(1, n));
+  const tip = section(0);
+  let bend = 0;
+  for (let i = 0; i < 8; i++) {
+    const t = 0.46 + i * 0.046;
+    // Average both ends of a small interval so a plate recess doesn't
+    // decide how far around the corner a duct should run.
+    const rake = (section(t - 0.06) - section(t + 0.06)) / (0.12 * halfWidth);
+    const setback = (tip - section(t)) / halfWidth;
+    bend += limit(0.65 * (rake - 0.07) + 2.4 * (setback - 0.02)) / 8;
+  }
+  const tall = limit((height / halfWidth - 0.27) / 0.32);
+  const bottom = 0.61 - 0.185 * bend - 0.044 * tall;
+  const top = 0.475 - 0.099 * bend + 0.056 * tall;
+  const outer = 0.899 - 0.068 * bend;
+  return {
+    bottom,
+    top,
+    outer,
+    low: bottom + 0.079,
+    high: top + 0.099,
+    grilleHeight: 0.784 - 0.141 * tall,
+    ductHeight: 0.765 + 0.112 * bend - 0.063 * tall,
+    ribs: Math.max(3, Math.min(8, Math.round((height * (0.63 - 0.14 * tall)) / 0.035))),
+    ridge: 0.016 + 0.029 * bend,
+  };
+}
+
 // The upper flange can cross a grille opening, a lamp socket or a number
 // plate recess. Following each ray with the visible paint produces sharp
 // ripples in the reflections. Fair the transverse section across the

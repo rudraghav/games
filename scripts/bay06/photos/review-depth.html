@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file:"
+  />
+  <title>Bay 06 · Depth study</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #111416;
+      color: #f6f4ef;
+      margin: auto;
+      padding: 32px 4vw;
+      max-width: 1390px;
+      font: 15px/1.45 system-ui;
+    }
+    header,
+    nav,
+    #legend {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    header {
+      justify-content: space-between;
+      border-bottom: 1px solid #404446;
+      padding-bottom: 20px;
+    }
+    h1 {
+      font-weight: 600;
+      letter-spacing: -0.035em;
+      font-size: 32px;
+      margin: 0;
+    }
+    small {
+      font-size: 12px;
+      color: #f8af72;
+      font-weight: 650;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+    select {
+      font: inherit;
+      max-width: 100%;
+      padding: 10px 14px;
+      border: 1px solid #585d60;
+      border-radius: 6px;
+      color: inherit;
+      background: #1b2024;
+    }
+    input {
+      accent-color: #f99b54;
+    }
+    main {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px 18px;
+    }
+    figure {
+      margin: 0;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      background: #1b2024;
+      border-radius: 5px;
+    }
+    figcaption {
+      margin-top: 9px;
+      font-weight: 600;
+    }
+    span,
+    p,
+    footer,
+    a {
+      color: #b6bec2;
+      font-size: 14px;
+    }
+    figcaption span {
+      margin-left: 7px;
+      font-weight: 400;
+    }
+    #legend {
+      margin: 16px 0 22px;
+      gap: 6px 15px;
+    }
+    i {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      margin-right: 7px;
+      border-radius: 50%;
+    }
+    footer {
+      border-top: 1px solid #404446;
+      margin-top: 22px;
+      padding: 14px 0;
+    }
+    a {
+      color: #f8af72;
+    }
+    #stats {
+      font-variant-numeric: tabular-nums;
+    }
+    @media (max-width: 740px) {
+      body {
+        padding: 18px;
+      }
+      main {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      nav {
+        gap: 10px;
+      }
+      figcaption span {
+        display: block;
+        margin: 0;
+      }
+      h1 {
+        font-size: 26px;
+      }
+    }
+  </style>
+  <header>
+    <div>
+      <small>Bay 06 &nbsp; / &nbsp; Local research</small>
+      <h1>Reconstructing the body</h1>
+    </div>
+    <nav>
+      <select id="car" aria-label="Car"></select
+      ><select id="view" aria-label="Withheld view"></select>
+      <label><input id="overlay" type="checkbox" /> Show detections</label>
+      <label><input id="extend" type="checkbox" /> Include neighbours</label>
+    </nav>
+  </header>
+  <p id="stats" aria-live="polite"></p>
+  <main>
+    <figure>
+      <canvas aria-label="Reference photograph"></canvas>
+      <figcaption>Withheld photograph <span id="source"></span></figcaption>
+    </figure>
+    <figure>
+      <canvas aria-label="Estimated depth"></canvas>
+      <figcaption>Relative depth <span>Warm colours are nearer.</span></figcaption>
+    </figure>
+    <figure>
+      <canvas aria-label="Rebuilt outer surface"></canvas>
+      <figcaption>Reconstructed surface <span>Silhouettes refined with depth</span></figcaption>
+    </figure>
+    <figure>
+      <canvas aria-label="Original mesh with part assignments"></canvas>
+      <figcaption>
+        Parts on the original mesh <span>Grey regions have no assignment.</span>
+      </figcaption>
+    </figure>
+  </main>
+  <div id="legend"></div>
+  <a id="mesh">Open reconstructed OBJ</a>
+  <footer>
+    Private research with Yandex MAD-Cars photographs under <span id="license"></span>. The selected
+    view was withheld during reconstruction. Errors compare each surface with a depth estimate
+    calibrated against the original car. The errors measure consistency with that estimate. Parts on
+    the original mesh require agreement across training images. Include neighbours to preview less
+    certain matches along a shared edge. The photo overlay shows detections from the selected image
+    alone.
+  </footer>
+  <script type="application/json" id="data">
+    <!--PAYLOAD-->
+  </script>
+  <script>
+    const { cars, parts } = JSON.parse(document.getElementById('data').textContent);
+    const byId = (id) => document.getElementById(id);
+    const car = byId('car'),
+      view = byId('view'),
+      overlay = byId('overlay'),
+      extend = byId('extend');
+    const canvases = document.querySelectorAll('canvas');
+    const palette = [
+      '919191',
+      'ff9250',
+      'aa87fa',
+      '84caff',
+      'ff465c',
+      'ffb457',
+      'ea87cf',
+      '569cff',
+      'ffec76',
+      'c9ed86',
+      '57dcc3',
+      'f3a791',
+      '7bbd5b',
+      '47cbc9',
+    ].map((s) => s.match(/../g).map((n) => parseInt(n, 16)));
+    const heat = [
+      [24, 32, 76],
+      [58, 96, 193],
+      [52, 192, 191],
+      [248, 183, 94],
+      [255, 248, 220],
+    ];
+    let generation = 0;
+    async function render() {
+      const ticket = ++generation;
+      const item = cars[car.selectedIndex],
+        shot = item.shots[view.selectedIndex];
+      const img = new Image();
+      img.src = shot.file;
+      await img.decode();
+      if (ticket !== generation) return;
+      const { left, top, w, h } = shot,
+        raw = atob(shot.raw),
+        active = new Set();
+      const width = Math.max(w, Math.ceil(h * 1.92)),
+        height = Math.round(width / 1.92);
+      const dx = Math.round((width - w) / 2),
+        dy = Math.round((height - h) / 2);
+      const scale = Math.min(640 / img.width, 480 / img.height),
+        iw = Math.round(img.width * scale),
+        ih = Math.round(img.height * scale);
+      for (const [i, canvas] of Array.from(canvases).entries()) {
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!i) {
+          ctx.drawImage(
+            img,
+            dx - left + Math.floor((640 - iw) / 2),
+            dy - top + Math.floor((480 - ih) / 2),
+            iw,
+            ih,
+          );
+          if (!overlay.checked) continue;
+        }
+        const layer = ctx.createImageData(w, h);
+        for (let j = 0; j < w * h; j++) {
+          const v = raw.charCodeAt(j * 6 + i);
+          if (!v) continue;
+          let c;
+          if (!i) {
+            active.add(v);
+            c = palette[v];
+          } else if (i === 1) {
+            const t = v / 64,
+              k = Math.floor(t);
+            c = heat[k].map((x, n) => x + (heat[k + 1][n] - x) * (t - k));
+          } else {
+            const label = i === 3 ? raw.charCodeAt(j * 6 + (extend.checked ? 5 : 4)) : 0;
+            if (label) active.add(label);
+            c = label
+              ? palette[label].map((n) => n * (0.64 + (0.4 * v) / 255))
+              : [v * 0.88, v * 0.95, v];
+          }
+          layer.data.set([...c, i ? 255 : 140], 4 * j);
+        }
+        if (i) ctx.putImageData(layer, dx, dy);
+        else {
+          const mask = document.createElement('canvas');
+          mask.width = w;
+          mask.height = h;
+          mask.getContext('2d').putImageData(layer, 0, 0);
+          ctx.drawImage(mask, dx, dy);
+        }
+      }
+      const legend = byId('legend');
+      legend.replaceChildren();
+      parts.forEach((key, i) => {
+        if (!active.has(i)) return;
+        const label = document.createElement('span'),
+          dot = document.createElement('i');
+        dot.style.backgroundColor = 'rgb(' + palette[i].join(',') + ')';
+        label.append(dot, key.replace(/[A-Z]/g, (x) => ' ' + x).toLowerCase());
+        legend.append(label);
+      });
+      const cm = (n) => (n * 100).toFixed(1) + ' cm';
+      byId('stats').textContent =
+        'Mean depth error   ·   Silhouette ' +
+        cm(shot.before) +
+        '   →   Refined surface ' +
+        cm(shot.after) +
+        '    /    ' +
+        (100 * (extend.checked ? item.extended : item.fraction)).toFixed(1) +
+        '% of original surface area assigned';
+      byId('source').textContent = 'MAD-Cars ' + item.capture + ' / ' + shot.view;
+      byId('license').textContent = item.license;
+      byId('mesh').href = item.id + '.depth.obj';
+      document.body.dataset.rendered = car.value + '-' + view.value + '-' + overlay.checked;
+    }
+    function select() {
+      view.replaceChildren(
+        ...cars[car.selectedIndex].shots.map((s) => new Option('Angle ' + s.view, s.view)),
+      );
+      render();
+    }
+    car.replaceChildren(...cars.map((item) => new Option(item.name, item.id)));
+    car.onchange = select;
+    view.onchange = render;
+    overlay.onchange = render;
+    extend.onchange = render;
+    select();
+  </script>
+</html>

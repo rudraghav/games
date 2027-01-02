@@ -11,6 +11,10 @@ import { panelShade } from './PanelShade';
 import { variants, sizeFor } from './specs';
 import { bindRig, preparePanels } from './vehicle';
 import { wingFoot } from './Wing';
+import { fitWindows } from './WindowFit';
+import { bindPaneFrames } from './PaneFrame';
+import { panes } from './WindowFields';
+import { surroundRegion } from './ReplacementGlass';
 import { uprightSupport } from './WingFit';
 import { stockPair } from './StockLights';
 import { rearPair } from './StockRear';
@@ -35,6 +39,23 @@ function inspect(id: string) {
   bindRig(source, id);
   const stock = factory(id);
   const row: Record<string, boolean> = {};
+  const windows = fitWindows(source, carById(id));
+  const frames = bindPaneFrames(source, windows);
+  row.frameEligible = !!frames.length;
+  row.panesMeasured = !!windows.areas.length;
+  row.allPanesFramed = row.frameEligible && windows.areas.every((p) => frames.includes(p));
+  for (const area of panes) row['frame' + area.replace(' ', '')] = frames.includes(area);
+  source.traverse((node) => {
+    if (!(node instanceof T.Mesh) || !surroundRegion(node.name)) return;
+    const g = node.geometry;
+    if (!g.index || g.index.count % 3 || !g.index.count)
+      throw new Error('Missing frame indices ' + id);
+    const pos = g.attributes.position;
+    for (const k of g.index.array) {
+      if (k >= pos.count || !Number.isFinite(pos.getX(k) + pos.getY(k) + pos.getZ(k)))
+        throw new Error('Invalid frame ' + id);
+    }
+  });
   const initial = capture(source);
   const wheelbase =
     source.getObjectByName('wheel_rl')!.position.x - source.getObjectByName('wheel_fl')!.position.x;
@@ -170,13 +191,18 @@ it(
       expect(totals.frontBumperCut).toBe(rows.length);
       expect(totals.rearBumperCut).toBeGreaterThanOrEqual(548);
       expect(totals.skirtStyleCut).toBe(rows.length);
-      expect(totals.frontBumperRim).toBeGreaterThanOrEqual(527);
-      expect(totals.rearBumperRim).toBeGreaterThanOrEqual(522);
-      expect(totals.skirtStyleRim).toBeGreaterThanOrEqual(536);
-      expect(totals.wingFootprint + totals.wingSpecial).toBeGreaterThanOrEqual(541);
-      expect(totals.wingCut).toBeGreaterThanOrEqual(65);
-      expect(totals.frontCut).toBeGreaterThanOrEqual(332);
-      expect(totals.rearCut).toBeGreaterThanOrEqual(280);
+      expect(totals.frontBumperRim).toBeGreaterThanOrEqual(529);
+      expect(totals.rearBumperRim).toBeGreaterThanOrEqual(537);
+      expect(totals.skirtStyleRim).toBe(rows.length);
+      expect(totals.wingFootprint + totals.wingSpecial).toBeGreaterThanOrEqual(543);
+      expect(totals.wingCut).toBeGreaterThanOrEqual(96);
+      expect(totals.wingDelete).toBeGreaterThanOrEqual(97);
+      expect(totals.frontCut).toBeGreaterThanOrEqual(383);
+      expect(totals.rearCut).toBeGreaterThanOrEqual(300);
+      expect(totals.frontMeasured).toBeGreaterThanOrEqual(331);
+      expect(totals.rearMeasured).toBeGreaterThanOrEqual(229);
+      expect(totals.frameEligible).toBeGreaterThanOrEqual(395);
+      expect(totals.allPanesFramed).toBeGreaterThanOrEqual(279);
     }
     expect(results.forp69.wingCut).toBe(true);
     expect(results.lamdiablosv.wingCut).toBe(true);

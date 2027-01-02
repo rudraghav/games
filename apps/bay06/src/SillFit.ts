@@ -18,21 +18,29 @@ export function sillSeats(
   inner: number,
   outer: number,
   nominal: number,
+  slope = 0,
+  reach = 0.056,
 ) {
   const n = 88;
   const row = Array.from({ length: n + 1 }, (_, i) => {
     const [x, y, z] = face(i / n, 1, 0);
+    // An exposed running board turns up into the cab. Transform both
+    // samples and triangles to Y + slope * outward distance so each
+    // probe follows the fold, stopping exactly on the fixed sheet.
+    const edge = side * z;
+    const axis = y + slope * edge;
+    const spacing = slope ? 0.004 : 0.012;
     return {
       x,
       top: y,
-      edge: side * z,
-      heights: [y, y + 0.012, y - 0.012, nominal + 0.002],
+      edge,
+      heights: [axis, axis + spacing, axis - spacing, nominal + 0.002 + slope * edge],
       depths: [0, 0, 0, 0],
     };
   });
   const start = row[0].x,
     scale = n / (row[n].x - start);
-  const ymax = Math.max(...row.map((s) => s.top)) + 0.012;
+  const ymax = Math.max(...row.map((s) => s.top)) + (slope ? 0.028 : 0.012);
   const ymin = Math.min(nominal, ...row.map((s) => s.top)) - 0.012;
   for (const { position: p, index } of parts) {
     const ix = index?.array;
@@ -40,7 +48,7 @@ export function sillSeats(
       const a = ix?.[i] ?? i,
         b = ix?.[i + 1] ?? i + 1,
         c = ix?.[i + 2] ?? i + 2;
-      const ay = p.getY(a),
+      let ay = p.getY(a),
         by = p.getY(b),
         cy = p.getY(c);
       if (Math.max(ay, by, cy) < ymin || Math.min(ay, by, cy) > ymax) continue;
@@ -48,6 +56,11 @@ export function sillSeats(
         bz = side * p.getZ(b),
         cz = side * p.getZ(c);
       if (Math.max(az, bz, cz) < inner) continue;
+      if (slope) {
+        ay += az * slope;
+        by += bz * slope;
+        cy += cz * slope;
+      }
       const ax = p.getX(a),
         bx = p.getX(b),
         cx = p.getX(c);
@@ -72,7 +85,7 @@ export function sillSeats(
     if (Math.min(...depths) <= inner || Math.max(...depths) >= outer) return;
     if (
       edge - seat < 0.001 ||
-      edge - seat > 0.056 ||
+      edge - seat > (slope ? 0.04 : reach) ||
       Math.abs(above - seat) > 0.018 ||
       Math.abs(below - seat) > 0.018 ||
       Math.abs(foot - seat) > 0.048
@@ -89,6 +102,22 @@ export function sillSeats(
         if (!widths[k] || Math.abs(row[k].depths[0] - row[2 * i].depths[0]) > 0.04) return;
       return inset;
     });
+}
+
+// Fold the replacement into the retained sheet, preserving the original
+// six-millimetre lap after the vertical rise. No metal behind a station
+// means no higher cut there, including the ends of the tread.
+export const stepRise = 0.42;
+export function stepRim(face: Face, seats: ReturnType<typeof sillSeats>, stop: number) {
+  const stations = seats.map((inset, i) => {
+    const [along, top] = face(i / 44, 1, 0);
+    const backed = inset && seats[i - 1] && seats[i + 1];
+    return { along, y: backed ? top + stepRise * inset - 0.006 : stop };
+  });
+  if (!stations.some((r) => r.y > stop + 0.001)) return;
+  return stations.filter(
+    (p, i) => !i || i === 44 || Math.abs(stations[i - 1].y + stations[i + 1].y - 2 * p.y) > 1e-7,
+  );
 }
 
 // Use the same 44 bays as the skirt surface. The old rectangular cut misses
@@ -136,6 +165,43 @@ export function sillRim(
   return row.filter(
     (p, i) => !i || i === row.length - 1 || Math.abs(row[i - 1].y + row[i + 1].y - 2 * p.y) > 1e-8,
   );
+}
+
+// A narrow tub and a flared wheel guard can differ by 200 mm. When the
+// normal rocker box misses the upright wall, isolate the top strip of
+// that wall on its own. Do not widen the existing cut through the floor.
+export function recessedSill(face: Face, parts: Skin[], side: number, threshold: number) {
+  const seats = sillSeats(face, parts, side, 0.12, Infinity, threshold, 0, 0.082);
+  const strips = [];
+  for (let i = 0; i < seats.length;) {
+    if (!seats[i]) {
+      i++;
+      continue;
+    }
+    const first = i;
+    while (seats[i]) i++;
+    if (i - first < 4) continue;
+    const surface = seats.slice(first, i).map((d, j) => {
+      const [along, top, z] = face((first + j) / 44, 1, 0);
+      return { along, y: Math.min(top - 0.01, threshold + 0.092), width: z * side - d! };
+    });
+    for (let a = 0; a + 3 < surface.length;) {
+      let low = surface[a].width,
+        high = low;
+      let b = a + 1;
+      for (; b < surface.length; b++) {
+        const depth = surface[b].width;
+        if (Math.max(high, depth) - Math.min(low, depth) > 0.1) break;
+        high = Math.max(high, depth);
+        low = Math.min(low, depth);
+      }
+      const rim = surface.slice(a, b).map(({ along, y }) => ({ along, y }));
+      if (rim.length >= 4 && rim.every((q) => q.y > threshold + 0.002))
+        strips.push({ low: low - 0.024, high: high + 0.024, rim });
+      a = Math.max(a + 1, b - 1);
+    }
+  }
+  return { seats, strips };
 }
 
 // Measure across the middle of the wheelbase. An isolated exhaust or

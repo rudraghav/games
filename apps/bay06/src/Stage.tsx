@@ -38,7 +38,7 @@ import {
 type Props = {
   cars: ShownCar[];
   testSpeed?: number | null;
-  onGlazing?: (info: Pick<WindowLayout, 'areas' | 'id'>) => void;
+  onGlazing?: (info: Pick<WindowLayout, 'areas' | 'frameAreas' | 'id'>) => void;
   tyreProbe?: React.RefObject<TyreProbe | null>;
   wingProbe?: React.RefObject<WingProbe | null>;
   stamping?: { index: number; put: (point?: Stamp) => void };
@@ -646,8 +646,12 @@ function openStage(canvas: HTMLCanvasElement, current: () => Props, loading: (s:
       const loaded = await Promise.all(p.cars.map((x) => source(x.car.model)));
       if (disposed || gen !== generation) return;
       if (loaded[0] && loaded[0] !== modelSource && p.onGlazing) {
-        const { id: model, areas } = fitWindows(loaded[0], carById(p.cars[0].car.model));
-        p.onGlazing({ id: model, areas });
+        const {
+          id: model,
+          areas,
+          frameAreas,
+        } = fitWindows(loaded[0], carById(p.cars[0].car.model));
+        p.onGlazing({ id: model, areas, frameAreas });
       }
       modelSource = loaded[0];
       const old = models;

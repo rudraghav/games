@@ -206,12 +206,27 @@ const formed: Sockets = {
   // along the sloping panel. Keep clear of the adjustable outer vanes.
   rbrb19: { front: [2.12, 0.442, 0.05, 0.075, 0.085, 0.01, 1.347] },
   merw14study: { front: [2.122, 0.388, 0.05, 0.075, 0.085, 0.01, 1.243] },
-  fersf23: { front: [2.12, 0.409, 0.05, 0.075, 0.085, 0.01, 1.276] },
-  mclmcl60: { front: [2.12, 0.407, 0.05, 0.075, 0.085, 0.01, 1.192] },
+  // Keep the two rain-light elements on the narrow centre casting below
+  // the wing. Outboard road-car lamp positions are empty space here.
+  fersf23: {
+    front: [2.12, 0.409, 0.05, 0.075, 0.085, 0.01, 1.276],
+    rear: [2.591, 0.3, 0.032, 0.058, 0.051, 0, 0],
+  },
+  mclmcl60: {
+    front: [2.12, 0.407, 0.05, 0.075, 0.085, 0.01, 1.192],
+    rear: [2.663, 0.418, 0.032, 0.058, 0.051, 0, 0],
+  },
   lotus97t: { front: [1.65, 0.382, 0.055, 0.075, 0.108, 0.078, 1.084] },
   sauberc34: { front: [2.12, 0.384, 0.06, 0.084, 0.112, 0.012, 1.19] },
-  brawnbgp001: { front: [2.045, 0.501, 0.036, 0.05, 0.085, 0.01, 1.118] },
-  alpa522: { front: [1.89, 0.395, 0.055, 0.084, 0.109, 0.01, 1.096] },
+  // Brawn's casting is asymmetric. Use the crossmember below the stay roots.
+  brawnbgp001: {
+    front: [2.045, 0.501, 0.036, 0.05, 0.085, 0.01, 1.118],
+    rear: [2.121, 0.362, 0.268, 0.124, 0.051, 0, 0],
+  },
+  alpa522: {
+    front: [1.89, 0.395, 0.055, 0.084, 0.109, 0.01, 1.096],
+    rear: [2.392, 0.39, 0.032, 0.058, 0.072, 0, 0],
+  },
   mclm23: { front: [1.792, 0.33, 0.094, 0.124, 0.123, 0, 1.135] },
   mclmp44: { front: [1.726, 0.278, 0.06, 0.086, 0.105, 0.12, 1.198] },
   lot72: { front: [1.733, 0.27, 0.105, 0.143, 0.134, 0, 1.315] },

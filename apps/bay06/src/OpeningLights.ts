@@ -55,6 +55,35 @@ function stations(rows: Section[]) {
 }
 
 const apertures: Record<string, Partial<Record<End, Aperture>>> = {
+  // The Emira's two nested light pipes share a clear wraparound cover.
+  // Trace the outer emitter every 20 mm rather than sampling the empty
+  // centre of the loop, or using the bumper insert beneath the lamps.
+  lotemira: {
+    rear: {
+      centre: [1960, 862, 560],
+      size: [320, 120],
+      names: ['taillight_emira', 'glass_tail_cover'],
+      outline: stations([
+        [906, 920],
+        [904, 920],
+        [901, 917],
+        [898, 914],
+        [895, 910],
+        [892, 907],
+        [844, 903],
+        [829, 899],
+        [823, 896],
+        [819, 892],
+        [816, 888],
+        [812, 884],
+        [809, 879],
+        [806, 874],
+        [804, 868],
+        [804, 860],
+        [816, 844],
+      ]),
+    },
+  },
   // The GT86 lens wraps around an open centre and the Roadster is a
   // narrow wedge. One connected rectangular sample cannot trace either.
   toyogt86standard: {

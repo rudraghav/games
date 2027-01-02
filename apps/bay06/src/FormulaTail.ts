@@ -1,6 +1,8 @@
 import type { Car } from './model';
 import type { AeroKey } from './AeroFields';
 import type { Replacement } from './Replace';
+import type { Group } from 'three';
+import { diffuserSeat } from './FormulaBumperFit';
 
 type Point = [number, number, number];
 type Surface = (u: number, v: number) => Point;
@@ -62,7 +64,7 @@ export const tunnels: Record<Tail['rearBumper'], [number, number, number, number
   Heritage: [1, 0.065, 0.005, 0.009, false],
 };
 
-export function formulaTail(p: Panels, car: Tail) {
+export function formulaTail(p: Panels, car: Tail, body: Group) {
   const seat = tailSeats[car.model];
   if (!seat || (car.rearBumper === 'Stock' && !car.diffuser)) return;
   const [start, entry, exit, span, cut, spine] = seat;
@@ -80,6 +82,15 @@ export function formulaTail(p: Panels, car: Tail) {
   for (const s of sides) {
     p.replacement.cut('rearBumper', [start + 0.046, 0, s * spine], [exit + 0.02, cut, s * span]);
   }
+  const rows = channels * 16;
+  const join = diffuserSeat(body, seat, rows);
+  for (const rim of join.rims)
+    p.replacement.cut(
+      'rearBumper',
+      [start + 0.016, Math.max(0, entry - 0.063), rim[0].along],
+      [start + 0.046, Math.max(...rim.map((r) => r.y)), rim.at(-1)!.along],
+      rim,
+    );
 
   // The same stations define both skins, the return lips and the strakes.
   // Strakes spread out as the tunnels widen. Only the exit moves with the
@@ -90,9 +101,9 @@ export function formulaTail(p: Panels, car: Tail) {
     const z = span * t * (0.908 + 0.092 * u);
     const channel = Math.sin(t * channels * Math.PI) ** 2;
     const y = entry + lift * (rise + depth * (0.17 * channel - spanwise ** 3)) * u ** 1.68;
-    return [x, y + dy, z];
+    const taper = Math.max(0, 1 - u / 0.32);
+    return [x, y + dy + join.offset(t) * taper * taper, z];
   }
-  const rows = channels * 16;
   for (const offset of [-0.012, 0])
     p.patch('aero', rows, 16, (v, u) => station(u, 2 * v - 1, offset));
   for (const end of [0, 1])

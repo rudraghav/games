@@ -1,20 +1,44 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Car } from './model';
-import { matchesCut, type Cut } from './FactorySpoiler';
+import { matchesCut, removeReviewedParts, type Cut } from './FactorySpoiler';
 import { roundTail, type DrawLamp } from './RoundTail';
 
 const skyline: Cut = ['trim_14', 288, 176, 2197718855, [0, 176]];
+// Four 48-face dishes share one primitive with the 22-face centre brake strip.
+const r33: Cut = ['trim_42', 156, 214, 3566521914, [0, 188, 210, 214]];
 const lexus: Cut = ['trim_11', 40, 20, 4222891237, [0, 20]];
 
 // Dedicated but unlabelled lamps. Keep the factory shell for stock,
 // including the full return around the LFA's rear quarter.
 export function rearPair(body: T.Group, c: Car) {
   const cut =
-    c.model === 'nissskyliner32gt-r' ? skyline : c.model === 'lexulfastandard' ? lexus : undefined;
+    c.model === 'nisskyliner33gt-r'
+      ? r33
+      : c.model === 'nissskyliner32gt-r'
+        ? skyline
+        : c.model === 'lexulfastandard'
+          ? lexus
+          : undefined;
   if (!cut) return;
   const node = body.getObjectByName(cut[0]);
   if (!(node instanceof T.Mesh) || !node.visible || !matchesCut(node.geometry, cut)) return;
+  if (cut === r33) {
+    // Verify both lateral offsets and source depths independently of the
+    // index signature. Reject a shifted or re-exported assembly.
+    node.updateWorldMatrix(true, false);
+    const inverse = body.matrixWorld.clone().invert();
+    for (const side of [-1, 1])
+      for (const [x, y, z] of [
+        [2.229, 0.839, 0.448],
+        [2.192, 0.837, 0.617],
+      ]) {
+        const ray = new T.Raycaster(new T.Vector3(4, y, z * side), new T.Vector3(-1, 0, 0));
+        ray.ray.applyMatrix4(body.matrixWorld);
+        const hit = ray.intersectObject(node, false)[0];
+        if (!hit || Math.abs(hit.point.applyMatrix4(inverse).x - x) > 0.003) return;
+      }
+  }
   return { node, cut };
 }
 export function rearCastings(body: T.Group, c: Car) {
@@ -42,8 +66,13 @@ export function rearCastings(body: T.Group, c: Car) {
         '#include <begin_vertex>\nrearPoint=vec2(abs(position.z),position.y);',
       );
     const rounds = `
-      vec2 localLens=rearPoint-vec2(rearPoint.x < .535 ? .425 : .6465,.7476);
-      float radius=length(localLens)/.0745;
+      ${
+        cut === r33
+          ? `vec2 localLens=rearPoint-(rearPoint.x<.53 ? vec2(.448,.839) : vec2(.617,.837));
+      float radius=rearPoint.y>.98 ? .74 : length(localLens*vec2(rearPoint.x<.53 ? 1. : 1.04,1.))/.069;`
+          : `vec2 localLens=rearPoint-vec2(rearPoint.x < .535 ? .425 : .6465,.7476);
+      float radius=length(localLens)/.0745;`
+      }
       float ridge=.5+.5*cos(radius*112.)*(1.-smoothstep(.015,.055,fwidth(radius)));
       float rim=1.-smoothstep(.89,.975,radius);
       float ring=smoothstep(.41,.53,radius)*rim;
@@ -66,7 +95,7 @@ export function rearCastings(body: T.Group, c: Car) {
       'varying vec2 rearPoint;\n' +
       s.fragmentShader.replace(
         '#include <color_fragment>',
-        '#include <color_fragment>\n' + (cut === skyline ? rounds : bank),
+        '#include <color_fragment>\n' + (cut === lexus ? bank : rounds),
       );
   };
   node.material = lens;
@@ -114,6 +143,26 @@ export function r32Banks(body: T.Group, c: Car, source: T.Mesh, draw: DrawLamp) 
     [
       [2.189, 0.7475, 0.4248, 0.149, 0.08, 0.114],
       [2.172, 0.7475, 0.6465, 0.149, 0.126, 0.141],
+    ],
+    draw,
+  );
+}
+
+export function r33Banks(body: T.Group, c: Car, source: T.Mesh | undefined, draw: DrawLamp) {
+  if (c.model !== 'nisskyliner33gt-r') return false;
+  // When the pinned geometry changes, retain the original assembly without
+  // drawing a fallback strip over the rectangular indicators below it.
+  if (!source || !removeReviewedParts(body, [r33])) return true;
+  return roundTail(
+    body,
+    c,
+    'R33',
+    new T.Vector3(2.2045, 0.838, 0.5325),
+    0,
+    0.071,
+    [
+      [2.223, 0.839, 0.448, 0.14, 0.118, 0.165],
+      [2.186, 0.837, 0.617, 0.14, 0.273, 0.169],
     ],
     draw,
   );

@@ -18,7 +18,7 @@ import {
   e36Seam,
   e66Nose,
 } from './BumperFit';
-import { fairSection, fasciaNormal } from './FasciaCurve';
+import { circuitPorts, fairSection, fasciaNormal } from './FasciaCurve';
 import type { PartRange } from './PartFocus';
 import { sedanBumper, sedanSills, retireInserts } from './SedanFit';
 import { priusGrille, priusInsert } from './PriusGrille';
@@ -30,7 +30,17 @@ import { diabloRear } from './DiabloBumper';
 import { r34Bumper } from './R34Fit';
 import { gtoValance, gtoGrille } from './GtoValance';
 import { paintMat } from './Finish';
-import { sillSheets, sillLift, sillSection, sillSpan, sillRim, sillSeats } from './SillFit';
+import {
+  sillSheets,
+  sillLift,
+  sillSection,
+  sillSpan,
+  sillRim,
+  sillSeats,
+  stepRim,
+  stepRise,
+  recessedSill,
+} from './SillFit';
 import { intakeSeat, panelMap, bondedRoof, type Skin } from './IntakeFit';
 import { flareSeat } from './ArchLiner';
 import { archProbe, archSeat, archSeam } from './ArchFit';
@@ -1210,6 +1220,7 @@ function fascia(
         });
   // All grille, duct and trim vertices share the same two fair curves.
   const section = joint ? fairSection((t) => profile(edge * t)) : undefined;
+  const intake = front && circuit && section ? circuitPorts(section, edge, y1 - y0) : undefined;
   const seam = joint
     ? flangeCurve((u) => {
         const t = Math.abs(u);
@@ -1235,8 +1246,19 @@ function fascia(
           : drift
             ? 0.03 * (1 - v)
             : 0;
+    // Carry the painted pier into the splitter, fading the crease out
+    // before it reaches the measured attachment row or the wheel opening.
+    const ridge = intake
+      ? intake.ridge *
+        Math.exp(-(((t - mix(intake.low, intake.high, v) + 0.041) / 0.071) ** 2)) *
+        (1 - v * v)
+      : 0;
     const bow =
-      reach + sculpt + 0.023 * Math.exp(-((v - 0.16) ** 2) / 0.015) - 0.038 * Math.pow(v, 6);
+      reach +
+      sculpt +
+      ridge +
+      0.023 * Math.exp(-((v - 0.16) ** 2) / 0.015) -
+      0.038 * Math.pow(v, 6);
     // All ducts and trim use this same surface. Fade before the shoulder
     // so the extension never pulls the attachment row away from the shell.
     const lip =
@@ -1325,7 +1347,16 @@ function fascia(
               ? 0.048
               : 0.012;
     const top = (u: number) => face(u, 1, 0);
+    const baseCut = smart?.cut ?? skyline?.cut ?? (turboTail ? 0.479 : y1 - lap);
+    // A short upturned flange on the inset grilles follows the panel
+    // above the old bumper edge. Measure there, not on the deleted lip.
+    const upturn = smart || skyline || seven ? 0.004 : 0;
+    const contact = (u: number): XYZ => {
+      const [x, y, z] = top(u);
+      return [x, y + upturn, z];
+    };
     const useSupport = !!(
+      upturn ||
       e36 ||
       sculptedNose ||
       (!front && info.id === 'bmwm6e63') ||
@@ -1333,13 +1364,19 @@ function fascia(
     );
     const support = useSupport
       ? (joint ??
-        shoulder(body, sign, y1, edge, inner, fit.half, roll, {
+        shoulder(body, sign, contact(0)[1], edge, inner, fit.half, smart || skyline ? 0 : roll, {
           stop: inner,
           width: (u) => top(u)[2],
         }))
       : undefined;
     const fixed = support
-      ? backedReturn(top, support, inner, y1 - lap, utility || sculptedNose ? 0.024 : 0.008)
+      ? backedReturn(
+          contact,
+          support,
+          inner,
+          baseCut,
+          upturn ? top(0)[1] - baseCut : utility || sculptedNose ? 0.024 : 0.008,
+        )
       : undefined;
     if (sv) retireInserts(body, ['body_bumper_rear', 'trim_sv_backs', 'trim_sv_fogs']);
     else if (!gto && !sedan)
@@ -1349,11 +1386,7 @@ function fascia(
         // limit is independent of the replacement's ride height. Keep the
         // wheel-side stop and the upper ledge for the folded returns.
         [sign * inner, -0.1, -edge * 1.045],
-        [
-          sign * (fit.half + 0.29),
-          smart?.cut ?? skyline?.cut ?? (turboTail ? 0.479 : y1 - lap),
-          edge * 1.045,
-        ],
+        [sign * (fit.half + 0.29), baseCut, edge * 1.045],
         followRim && roll ? bumperRim(top, lap, edge * 1.045) : fixed?.rim,
       );
     // Sculpt the lower kick, shoulder and tucked-under lip as one shell.
@@ -1374,7 +1407,7 @@ function fascia(
         // The previous return fell straight down past the 4 mm overlap.
         if (edge && v === 1 / 3) {
           const seat = followRim ? joint.seat(u, x, z) : fixed?.seats[Math.round(u * 80)];
-          if (seat !== undefined) return [seat, y, z];
+          if (seat !== undefined) return [seat, y + upturn, z];
         }
         return [
           mix(x, sign * Math.min(inner, Math.abs(x) - 0.052), v),
@@ -1466,7 +1499,7 @@ function fascia(
                 : classic
                   ? 0.357
                   : circuit
-                    ? 0.6
+                    ? (intake?.bottom ?? 0.6)
                     : rally
                       ? 0.39
                       : 0.495,
@@ -1481,7 +1514,7 @@ function fascia(
                 : classic
                   ? 0.31
                   : circuit
-                    ? 0.49
+                    ? (intake?.top ?? 0.49)
                     : rally
                       ? 0.406
                       : 0.405;
@@ -1492,7 +1525,15 @@ function fascia(
         [-lo, lo],
         [-hi, hi],
         rally ? 0.26 : touring ? 0.237 : 0.155,
-        classic ? 0.503 : touring ? 0.512 : drift ? 0.82 : gt ? 0.839 : 0.738,
+        classic
+          ? 0.503
+          : touring
+            ? 0.512
+            : drift
+              ? 0.82
+              : gt
+                ? 0.839
+                : (intake?.grilleHeight ?? 0.738),
         circuit ? 'aero' : 'bumper',
         0.033,
         ports,
@@ -1507,7 +1548,14 @@ function fascia(
       else if (sprint) grille(p, centre, 'Honeycomb');
       else if (classic) grille(p, centre, 'Vertical');
       else {
-        fins(p, centre, rally ? 3 : 6, false, rally ? 'alloy' : 'trim', rally ? 0.054 : 0.019);
+        fins(
+          p,
+          centre,
+          rally ? 3 : (intake?.ribs ?? 6),
+          false,
+          rally ? 'alloy' : 'trim',
+          rally ? 0.054 : 0.019,
+        );
         if (circuit) fins(p, centre, 3, true, 'aero', 0.009);
       }
       p.part = 'frontBumper';
@@ -1610,10 +1658,13 @@ function fascia(
           const cavity = duct(
             p,
             face,
-            [s * (circuit ? 0.682 : 0.593), s * 0.854],
-            [s * (circuit ? 0.581 : 0.528), s * 0.888],
+            [
+              s * (intake?.low ?? (circuit ? 0.682 : 0.593)),
+              s * (intake ? intake.outer - 0.029 : 0.854),
+            ],
+            [s * (intake?.high ?? (circuit ? 0.581 : 0.528)), s * (intake?.outer ?? 0.888)],
             0.207,
-            circuit ? 0.865 : 0.705,
+            circuit ? (intake?.ductHeight ?? 0.865) : 0.705,
             circuit ? 'aero' : 'trim',
             0.033,
             ports,
@@ -1635,7 +1686,7 @@ function fascia(
             for (const h of [0.225, 0.414]) {
               p.patch('aero', 16, 3, (u, v) =>
                 face(
-                  s * (0.72 + u * 0.263),
+                  s * mix(intake ? intake.low + 0.039 : 0.72, 0.983, u),
                   h + 0.184 * u * u + 0.038 * v,
                   0.025 + 0.095 * v * Math.sin(u * pi),
                 ),
@@ -1970,17 +2021,34 @@ function skirts(p: Panels, body: T.Group, c: Car, info: Vehicle, fit: Fit, axles
     const width = board?.reach ?? rail(0.5, 0.5, 0).z;
     const inner = Math.min(fit.rockerWidth * 0.735, Math.max(0.19 * fit.width, width - 0.11));
     let seats: ReturnType<typeof sillSeats> | undefined;
+    const sheet = sheets[side === 1 ? 1 : 0];
     // The stock tread projects 25 mm past the cab into the tank gap.
-    if (utility) for (const cut of utility.cuts(side)) p.replacement.cut('skirtStyle', ...cut);
-    else if (cab)
+    if (utility) {
+      const cuts = utility.cuts(side);
+      if (!step) {
+        const depths = cuts.flatMap((pair) => pair.map((point) => side * point[2]));
+        seats = sillSeats(
+          face,
+          sheet.fixed,
+          side,
+          Math.min(...depths),
+          Math.max(...depths),
+          cuts[0][1][1],
+          stepRise,
+        );
+      }
+      for (const [lo, hi] of cuts) {
+        const rim = seats ? stepRim(face, seats, hi[1]) : undefined;
+        p.replacement.cut('skirtStyle', lo, hi, rim, 0);
+      }
+    } else if (cab)
       p.replacement.cut('skirtStyle', [a, 0.46, side * 0.938], [0.076, 0.557, side * 1.257]);
     else if (!sill) {
       const threshold = y0 + (board ? board.height - 0.012 : vented ? 0.144 : 0.081);
-      const sheet = sheets[side === 1 ? 1 : 0];
       // Open chassis have an exposed floor or suspension where a road
       // car has a rocker. Require an uninterrupted measured wall before
       // extending the cut up to the replacement lip.
-      if (!step && !pod && b - a > 0.034)
+      if (!step && b - a > 0.034)
         seats = sillSeats(face, sheet.fixed, side, inner, fit.rockerWidth * 1.22, threshold);
       const rim = seats
         ? sillRim(face, sheet, threshold, info.type === 'Race' ? seats : undefined)
@@ -1992,6 +2060,18 @@ function skirts(p: Panels, body: T.Group, c: Car, info: Vehicle, fit: Fit, axles
         rim,
         0,
       );
+      if (!rim && seats) {
+        const recess = recessedSill(face, sheet.fixed, side, threshold);
+        if (recess.strips.length) seats = recess.seats;
+        for (const strip of recess.strips)
+          p.replacement.cut(
+            'skirtStyle',
+            [strip.rim[0].along, threshold - 0.012, side * strip.low],
+            [strip.rim.at(-1)!.along, threshold, side * strip.high],
+            strip.rim,
+            0,
+          );
+      }
     }
     p.patch('sill', 44, 8, (u, v) => face(u, v, 0));
     if (sill) {
@@ -2012,6 +2092,7 @@ function skirts(p: Panels, body: T.Group, c: Car, info: Vehicle, fit: Fit, axles
             const inset = seats![Math.round(u * 44)];
             if (!inset) return face(u, 1, -v * 0.18);
             const point = face(u, 1, v === 0 ? 0 : v === 0.5 ? -inset : -inset - 0.012);
+            if (utility && v > 0) point[1] += stepRise * inset;
             if (v === 1) point[1] -= 0.005;
             return point;
           });
@@ -3244,9 +3325,9 @@ export function buildAero(body: T.Group, c: Car, axles: number[], wingFaces = 0)
   }
   const seat = formulaSeats[c.model];
   if (seat) {
-    if (wingFaces) formulaWing(p, c, seat);
+    if (wingFaces) formulaWing(p, c, seat, body);
   } else fascia(body, p, c, info, fit, axles, true, nose);
-  if (tailSeats[c.model]) formulaTail(p, c);
+  if (tailSeats[c.model]) formulaTail(p, c, body);
   else supports.rearBumper = fascia(body, p, c, info, fit, axles, false, tail);
   p.part = 'skirtStyle';
   const rail = skirts(p, body, c, info, fit, axles);

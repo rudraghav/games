@@ -134,6 +134,7 @@ def fit(job, session, root, captures, out, carve):
     report = dict(
         **job,
         hash=meta["hash"],
+        geometryHash=meta["geometryHash"],
         space=space,
         source=data["source"],
         license=data["license"],

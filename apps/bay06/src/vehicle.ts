@@ -40,6 +40,7 @@ import { panes, windowSurround } from './WindowFields';
 import { surroundRegion } from './ReplacementGlass';
 import { fitWindows } from './WindowFit';
 import { releaseWindowMask } from './WindowMask';
+import { bindPaneFrames } from './PaneFrame';
 import { drawDecal } from './DecalArt';
 import { seatTreadCaps, splitSidewalls } from './TreadCaps';
 import { bakeBrakeLight } from './WheelShade';
@@ -160,7 +161,8 @@ export function source(id: string): Promise<T.Group> {
           if (!animations.length) restorePartNames(scene);
           bindRig(scene, id);
           bakeBrakeLight(scene);
-          fitWindows(scene, carById(id));
+          const windows = fitWindows(scene, carById(id));
+          windows.frameAreas = bindPaneFrames(scene, windows);
           splitSidewalls(scene, id);
           if (id.startsWith('cmu')) seatTreadCaps(scene);
           return scene;

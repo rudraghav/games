@@ -11,7 +11,6 @@ import {
   type Glass,
   type Pane,
 } from './WindowFields';
-import { hasSurrounds } from './ReplacementGlass';
 
 export const windowView: Record<Pane, Shot> = {
   Windscreen: 'Front',
@@ -23,11 +22,13 @@ export const windowView: Record<Pane, Shot> = {
 export function WindowControls({
   car,
   areas,
+  frameAreas,
   change,
   aim,
 }: {
   car: Car;
   areas: readonly Pane[];
+  frameAreas: readonly Pane[];
   change: (patch: Partial<Car>) => void;
   aim: (shot: Shot) => void;
 }) {
@@ -88,7 +89,7 @@ export function WindowControls({
         value={settings.colour}
         onChange={(colour) => edit({ colour })}
       />
-      {hasSurrounds(car.model) && (
+      {(area === 'All windows' ? frameAreas.length > 0 : frameAreas.includes(area)) && (
         <Select
           label="Window surround"
           options={surrounds}

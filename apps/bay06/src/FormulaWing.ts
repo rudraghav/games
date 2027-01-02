@@ -2,6 +2,7 @@ import type { AeroKey } from './AeroFields';
 import type { Group } from 'three';
 import { removeReviewedParts } from './FactorySpoiler';
 import { formulaSeats } from './FormulaSeats';
+import { postSeat } from './FormulaBumperFit';
 import type { Car } from './model';
 
 type Point = [number, number, number];
@@ -91,18 +92,26 @@ const curve = (x: number) => Math.sin(Math.PI * x);
 
 // A plate has two skins and four returns. Keeping separate patch boundaries
 // gives the thin rolled edges crisp normals even at close camera distances.
-function plate(p: Panels, finish: Skin, depth: number, n: number, s: Surface) {
+function plate(
+  p: Panels,
+  finish: Skin,
+  depth: number,
+  n: number,
+  s: Surface,
+  seat?: (u: number, edge: number) => number,
+) {
   const face =
     (d: number) =>
     (u: number, v: number): Point => {
       const [x, y, z] = s(u, v);
-      return [x, y, z + (d * depth) / 2];
+      return [x, v === 1 && seat ? seat(u, d) : y, z + (d * depth) / 2];
     };
   p.patch(finish, n, 2, face(1));
   p.patch(finish, n, 2, (u, v) => face(-1)(u, 1 - v));
+  const width = seat ? 2 : 1;
   for (const h of [0, 1]) {
-    p.patch(finish, n, 1, (u, v) => face((v * 2 - 1) * (h ? 1 : -1))(u, h));
-    p.patch(finish, 2, 1, (u, v) => face((v * 2 - 1) * (h ? -1 : 1))(h, u));
+    p.patch(finish, n, width, (u, v) => face((v * 2 - 1) * (h ? 1 : -1))(u, h));
+    p.patch(finish, 2, width, (u, v) => face((v * 2 - 1) * (h ? -1 : 1))(h, u));
   }
 }
 
@@ -127,7 +136,7 @@ export function wingLimit(s: Seat) {
   return Math.min(s.trailing, axle - Math.hypot(radius, halfWidth * 1.25) - 0.012);
 }
 
-export function formulaWing(p: Panels, c: Car, s: Seat) {
+export function formulaWing(p: Panels, c: Car, s: Seat, body: Group) {
   const [count, rise, sweep, droop] = sections[c.frontBumper];
   const h = s.height,
     span = s.halfSpan;
@@ -145,16 +154,24 @@ export function formulaWing(p: Panels, c: Car, s: Seat) {
   ];
   p.part = 'frontBumper';
   foil(p, 'bumper', 0.028, 48, (u, v) => section(u, 2 * v - 1));
+  const seat = postSeat(body, s);
   for (const side of [-1, 1]) {
     const r = s.postZ / span;
     const foot = Math.min(0.84, Math.max(0.18, (s.postX - nose(r)) / ((aft(r) - nose(r)) * 0.56)));
     const [x, y] = section(foot, r);
     const dir = s.postY < y ? -1 : 1;
-    plate(p, 'aero', 0.042, 8, (u, v) => [
-      mix(x, s.postX, v) + (u - 0.5) * mix(0.11, 0.075, v),
-      mix(y - 0.006 * dir, s.postY, v),
-      s.postZ * side,
-    ]);
+    plate(
+      p,
+      'aero',
+      0.042,
+      8,
+      (u, v) => [
+        mix(x, s.postX, v) + (u - 0.5) * mix(0.11, 0.075, v),
+        mix(y - 0.006 * dir, s.postY, v),
+        s.postZ * side,
+      ],
+      (u, d) => seat(side, d, u),
+    );
     // The end plate follows the measured tyre-side limit. A small foot
     // wraps under the outer end of the main plane.
     const end = span - 0.005;

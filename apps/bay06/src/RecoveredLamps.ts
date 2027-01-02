@@ -3,66 +3,12 @@ import { lampFrame, projectorSeat, type ProjectorProfile } from './ProjectorFit'
 import type { Car } from './model';
 import { reflectorGlass, markerGlass } from './SealedLens';
 import { measureLens, type Contour } from './LensSurface';
-import dimensions from './FleetDimensions';
-import { matchesCut, splitReviewedParts, type Cut } from './FactorySpoiler';
+import { screenPair, lampIslands, visibleSamples } from './LampIslands';
+import { lampSources } from './LampSources';
+import { matchesCut, splitReviewedParts, type Cut, type Partition } from './FactorySpoiler';
 import { lensType } from './OpticsFit';
+export { screenPair } from './LampIslands';
 type End = 'front' | 'rear';
-const sizes = new Map(dimensions.map((i) => [i.id, i]));
-export function screenPair(body: T.Group, id: string, end: End, node: T.Mesh) {
-  const info = sizes.get(id);
-  if (!info || !node.visible || !/^trim_\d+$/.test(node.name)) return;
-  const g = node.geometry;
-  const position = g.attributes.position;
-  if (!g.index || !position || position.count < 6 || position.count > 6000 || g.groups.length > 1)
-    return;
-  node.updateWorldMatrix(true, false);
-  const local = body.matrixWorld.clone().invert().multiply(node.matrixWorld);
-  const p = new T.Vector3(),
-    left = new T.Box3(),
-    right = new T.Box3();
-  const sign = end === 'front' ? -1 : 1;
-  for (let i = 0; i < position.count; i++) {
-    p.fromBufferAttribute(position, i).applyMatrix4(local);
-    const b = p.z > 0 ? left : right;
-    p.x *= sign;
-    p.z = Math.abs(p.z);
-    if (
-      p.x < info.length * 0.3 ||
-      p.y < info.waist * 0.42 ||
-      p.y > info.waist * 1.26 ||
-      p.z < info.width * 0.128
-    )
-      return;
-    b.expandByPoint(p);
-  }
-  if (
-    left.isEmpty() ||
-    right.isEmpty() ||
-    left.max.distanceTo(right.max) > 0.024 ||
-    left.min.distanceTo(right.min) > 0.024
-  )
-    return;
-  const span = left.getSize(p);
-  if (
-    span.x > 0.6 ||
-    span.y < 0.055 ||
-    span.y > 0.34 ||
-    span.z < 0.112 ||
-    span.z > 0.6 ||
-    left.max.x < info.length * 0.392 ||
-    left.max.z < info.width * 0.297
-  )
-    return;
-  const surface = measureLens(body, id, end, [node]);
-  if (
-    !surface ||
-    surface.width < span.z * 0.86 ||
-    surface.height < span.y * 0.73 ||
-    Math.abs(surface.z - left.getCenter(new T.Vector3()).z) > 0.038
-  )
-    return;
-  return surface;
-}
 // The survey identifies candidates. Pin only the index streams selected for
 // replacement. An ambiguous or changed buffer retains its original role.
 type LensKey = [trim: number, positions: number, faces: number, hash: number];
@@ -113,14 +59,56 @@ function bind(body: T.Group, id: string, end: End, node: T.Mesh) {
   cache.set(node.geometry, contour);
   return true;
 }
+// One GLB primitive can hold the front lenses, the rear lenses and the
+// cabin glass together. Resolve both ends before mutating the shared mesh.
+function bindIslands(body: T.Group, id: string, assigned: Set<string>) {
+  const sources = lampSources[id];
+  if (!sources) return;
+  const splits = new Map<string, Partition>();
+  const pairs: { end: End; source: T.Mesh; whole: boolean; surface: Contour }[] = [];
+  for (const end of ['front', 'rear'] as const) {
+    const key = sources[end];
+    if (!key || assigned.has(end)) continue;
+    const [node, n, total, topology, x, y, z] = key;
+    const source = body.getObjectByName(node);
+    if (!(source instanceof T.Mesh) || !matchesCut(source.geometry, [node, n, total, topology, []]))
+      continue;
+    const options = lampIslands(body, id, source, end).filter(
+      ({ surface }) =>
+        Math.hypot(surface.x * 1000 - x, surface.y * 1000 - y, surface.z * 1000 - z) < 8,
+    );
+    const matches =
+      options.length < 2
+        ? options
+        : options.filter(({ surface, faces }) =>
+            visibleSamples([source], source, faces, surface, end).every((hits) => hits === 6),
+          );
+    if (matches.length !== 1) continue;
+    const { surface, ranges, faces } = matches[0];
+    const whole = faces.length === total;
+    pairs.push({ end, source, whole, surface });
+    if (whole) continue;
+    const job: Partition = splits.get(node) ?? [node, n, total, topology, {}];
+    job[4][name(end)] = ranges;
+    splits.set(node, job);
+  }
+  if (splits.size && !splitReviewedParts(body, [...splits.values()])) return;
+  for (const { end, source, whole, surface } of pairs) {
+    if (whole) source.name = name(end);
+    const lens = body.getObjectByName(name(end)) as T.Mesh;
+    cache.set(lens.geometry, surface);
+  }
+}
 export function bindRecoveredLamps(body: T.Group, id: string) {
   const spec = candidates[id];
-  if (!spec) return;
+  if (!spec && !lampSources[id]) return;
   const assigned = new Set<string>();
   body.traverse((o) => {
     const end = lensType(o.name);
     if (end) assigned.add(end);
   });
+  bindIslands(body, id, assigned);
+  if (!spec) return;
   for (const end of ['front', 'rear'] as const) {
     const key = spec[end];
     if (!key || assigned.has(end)) continue;
@@ -178,7 +166,7 @@ export function bindRecoveredLamps(body: T.Group, id: string) {
     bind(body, id, 'front', body.getObjectByName('trim_115') as T.Mesh);
 }
 export function dressRecovered(body: T.Group, c: Car) {
-  if (!candidates[c.model]) return;
+  if (!candidates[c.model] && !lampSources[c.model]) return;
   const lens = body.getObjectByName(name('front'));
   const surface = recoveredSurface(body, 'front');
   if (lens instanceof T.Mesh && surface && c.headlightStyle === 'Stock') {
@@ -258,6 +246,47 @@ const modern = new Set([
   'maz3',
   'nissentrab17',
   'pors911rwb',
+  // Pairs whose projector centres cleared both sides of the recovered
+  // housing. Leave sealed beams on the classics and on the A8 (second
+  // glass layer) and Scalo (the swept lens exceeds the mask window).
+  'alfgiulietta',
+  'astodb9standard',
+  'audr8lmsgt3',
+  'audrs7',
+  'bmw30cslhommager',
+  'bmw7series',
+  'bmwb10e39',
+  'cadcts',
+  'checruze',
+  'cheequinox',
+  'citc1',
+  'daciloganstandard',
+  'dodchargersrthellcat',
+  'dodgcaliberstandard',
+  'ferrsp38deborah',
+  'fiapuntogt',
+  'honh9',
+  'honintegratyperdb8',
+  'jeecompass',
+  'landrangeroverl322',
+  'lexusc300',
+  'lotemira',
+  'mera45amg',
+  'merglbamg',
+  'nis300zxz32',
+  'nisquestsl',
+  'nissilvias14',
+  'nisskyliner33gt-r',
+  'nissylphyev',
+  'nisszproto',
+  'opelcalibrastandard',
+  'opespeedster',
+  'por911gt3r',
+  'ransportsvr',
+  'rolphantom',
+  'tatnano',
+  'toyhilux',
+  'volxc90',
 ]);
 const profiles = new WeakMap<T.BufferGeometry, ProjectorProfile | null>();
 function autoProfile(geometry: T.BufferGeometry, surface: Contour) {
