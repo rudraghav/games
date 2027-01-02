@@ -6,9 +6,19 @@ FastAPI together, with the dedicated personal Supabase project `games-preview`.
 `games-rudraghavs-projects.vercel.app` is a protected team alias; share the public
 address. Local development uses its own database and never touches either.
 
+## House party 19
+
+**State: approved by the owner on 2 January 2027.** One change for players: someone who refreshes the page in
+a lounge stays visible. No database update, setting or dependency changes. The steps are those of house party 17,
+without step 3.
+
+**Going back:** `vercel rollback dpl_DWHDRCmUrdWDNmTNuQMZcLacsRTw` with the personal login. Nothing in the
+database needs repair. Vercel then stops giving new deployments the public address until one is promoted by hand.
+
 ## House party 18
 
-**State: approved by the owner on 2 January 2027.** One change for players: someone who has just arrived in
+**State: live since 2 January 2027** as `dpl_DWHDRCmUrdWDNmTNuQMZcLacsRTw` at `1c31160`; see the
+[release record](evidence/houseparty18-release-2027-01-02/README.md). One change for players: someone who has just arrived in
 a lounge stays visible. No database update, setting or dependency changes. Look, stage, push, deploy once and
 verify as in the table below, without step 3.
 
@@ -17,7 +27,7 @@ database needs repair. Vercel then stops giving new deployments the public addre
 
 ## House party 17
 
-**State: live since 31 December 2026** as `dpl_9XYJLK6wjtX43e4JZ71KovnyqsRs` at `7ef17e3`; see the
+**State: live from 31 December 2026 to 2 January 2027** as `dpl_9XYJLK6wjtX43e4JZ71KovnyqsRs` at `7ef17e3`; see the
 [release record](evidence/houseparty17-release-2026-12-31/README.md). The steps are kept because
 the next release follows them. The way back below leads to `ef4b2aa`, from before the database updates. It carries everything on `claude/last-train` since live version `ef4b2aa`: the ten lounges
 (three seen from above), photos, friends and invitations, the shared DJ, doors between party spaces, house

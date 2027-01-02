@@ -1,18 +1,19 @@
 # Release evidence, open risks and next assignments
 
-[Handover](README.md) · [Test workflow](../WORKFLOW_VERIFICATION.md) · [Deployment procedure](../DEPLOYMENT.md) · **Snapshot on 29 December 2026, live version updated 31 December**
+[Handover](README.md) · [Test workflow](../WORKFLOW_VERIFICATION.md) · [Deployment procedure](../DEPLOYMENT.md) · **Snapshot on 29 December 2026, live version updated 2 January 2027**
 
 ## What is live
 
-**House party 17**, since 31 December 2026: `dpl_9XYJLK6wjtX43e4JZ71KovnyqsRs` at `7ef17e3`, database
+**House party 18**, since 2 January 2027: `dpl_DWHDRCmUrdWDNmTNuQMZcLacsRTw` at `1c31160`, database
 `c3e7a51d9b46`. Results and limits are in its
-[release record](../evidence/houseparty17-release-2026-12-31/README.md). The way back is in
-[Deployment](../DEPLOYMENT.md#house-party-17).
+[release record](../evidence/houseparty18-release-2027-01-02/README.md). The way back is in
+[Deployment](../DEPLOYMENT.md#house-party-18). It changes one thing since
+[house party 17](../evidence/houseparty17-release-2026-12-31/README.md).
 
-One fault is still live: someone who has just arrived in a lounge can be missing for another person
+One fault is still live: someone who refreshes the page in a lounge can be missing for another person
 until they next move. It is fixed on `claude/last-train` since 2 January 2027 and waits for a release.
 
-### The release before it, V29.1
+### The release before house party 17, V29.1
 
 | Item | Result checked on 29 December |
 | --- | --- |

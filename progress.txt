@@ -1,3 +1,17 @@
+## 2 January 2027 · House party 18 is live, and the page-refresh case is fixed locally
+
+Start from 1c31160. The owner answered "Yes, go live".
+- Pushed: main 7ef17e3 to 1c31160, two commits. Deployed: dpl_DWHDRCmUrdWDNmTNuQMZcLacsRTw, one deployment, database and settings unchanged. Live-verified: pages, web checks, all 38 games, guests meeting, walking and talking in four lounges, empty error logs.
+- Measured with four live guests arriving together: before, 21 of 144 arrivals appeared and then vanished. After, 3 of 312, although the order that caused it came up 47 times.
+- The case left, older than this release: someone who refreshes the page speaks first, then the list ends their old visit and removes them, and has the new visit up to about a second and a half later. Nobody asks them again.
+- Fixed in lounge-world.ts, not pushed or live: the world keeps what someone said for six seconds after the list drops them, and puts them back when the list has them again. Their next position counts as a first one, so a far entrance is believed. Removal by a moderator and an empty list still clear at once. Three new tests; two failed before.
+- Not chosen: sending your position when your own arrival is confirmed. The list reaches other people up to a second and a half after that.
+- Checks on this Mac for that fix: frontend group (2,557 tests, production build, size limits), contracts, tooling. All lounge, party, friends, destination and salon table browser specs at desktop and phone size. The Salon with 50 people stays within its speed limits.
+- One tooling test failed when that group ran beside the contracts check. The group passes alone on the same files. That log was deleted before the test's name was noted. Earlier today the interruption test failed in the same way beside a build.
+- Not checked: that fix on the live service, a physical phone, Safari, Firefox or Edge, real voice.
+- Cleanup: the staged copy, test servers, the throwaway database, builds, live test scripts and guest sign-ins are deleted. The release 17 scripts in .vercel are replaced by golive18.py and goback18.py; the private records stay.
+Record: docs/evidence/houseparty18-release-2027-01-02/README.md
+
 ## 2 January 2027 · New arrivals in a lounge stay visible (branch claude/last-train, not pushed)
 
 Start from 486177b. The owner answered "Yes, fix it" to the fault found while house party 17 went live.
