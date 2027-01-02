@@ -6032,3 +6032,11 @@ Implemented in the isolated codex/graphics-guard checkout from 3dc825a. Installe
 ## 2 January 2027 · Publish the graphics test guard
 
 The owner requested a commit and push to Games main. Publish only the guarded launchers, browser fixtures, tests and instructions from the isolated checkout based on 3dc825a. Keep the older primary checkout's unrelated work intact. Require local tooling and desktop and phone guard checks, then a fast-forward push and remote branch readback. No production release. Only the isolated dependencies, test results and temporary browser profiles are disposable after verification. Shared Mac instructions and the installed launcher remain local.
+
+## 2 January 2027 · Bay 06 live on Games home
+
+Pushed the application to main at ed9f3cd and deployed once to the personal Games production alias. Confirmed the web and backend at dpl_2qa2xucj3Qrv1owZzcnus5cYMEQp, bom1. The subsequent f87fe25 graphics harness commit changes no application inputs. A direct home link opens /bay06 and /games/bay06 redirects there. It is outside the searchable tiles and Solo filter. Release checks and desktop and small-screen captures are in docs/evidence/bay06-release.
+
+Live-verified the home link, gate and alternate URL, studio scripts, exact representative assets, model manifests, voice files and 123 HTTP checks. All 38 server games passed the guarded hosted suite. One closed QA room, no remaining active memberships. Owner and database head c3e7a51d9b46 unchanged. No warning, runtime error or 5xx in the checked window. Local test identities covered signed-in editing, device saves and separation. A personal Google login and hosting a private party were not tested.
+
+Cleanup receipt for bay06-release-0102. Temporary Chrome profiles and the local Next server exited. Removed the clean artwork download copy, upload stage, temporary studio and Next outputs, local auth fixture, replay and helper files (over 1.5 GiB). Five selected images remain with the release evidence. The private release receipts stay in the primary checkout's ignored .vercel/bay06-release-20270102. The clean release worktree is disposable once this record reaches main and ownership closes. Keep the research checkout, its original models, account data and the two release branches. A fresh checkout restores approved artwork with pnpm --filter @games/bay06 build.
