@@ -19,7 +19,9 @@ export function inspectWing(body: Group, car: Car, signal: AbortSignal) {
       );
       if (!cache.has(feet)) {
         const fit = uprightSupport(body, info, feet);
-        cache.set(feet, fit?.rail ? 'rail' : fit ? 'deck' : undefined);
+        // A measured centreline alone is still an estimated plate.
+        const estimated = fit?.direct && 'footprint' in fit.direct && !fit.direct.footprint;
+        cache.set(feet, fit?.rail ? 'rail' : fit && !estimated ? 'deck' : undefined);
       }
       return cache.get(feet);
     },

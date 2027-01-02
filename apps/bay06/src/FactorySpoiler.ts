@@ -13,6 +13,28 @@ export type Cut = [
   sideLoops?: number[][],
 ];
 const cuts: Record<string, Cut[]> = {
+  // Retained deck or hatch glazing below the removed parts, verified
+  // on the full assemblies, including the Gallardo's inset hardware.
+  fiatpuntomkii: [['spoiler_22', 89, 98, 4117607091, [0, 98]]],
+  honciviceg6: [['spoiler_27', 96, 48, 62481212, [0, 48]]],
+  jiotcaspitaclassic: [['spoiler_0', 10, 8, 2637711697, [0, 8]]],
+  koeagerars: [
+    ['spoiler_26', 228, 332, 2647015666, [0, 332]],
+    ['spoiler_27', 1722, 1932, 1217885024, [0, 1932]],
+  ],
+  lamgallardo: [
+    ['spoiler_1', 2008, 3944, 791650304, [0, 3944]],
+    ['spoiler_4', 78, 112, 788771052, [0, 112]],
+    ['spoiler_5', 8, 6, 3757732479, [0, 6]],
+    ['spoiler_20', 786, 1568, 421137986, [0, 1568]],
+    ['spoiler_21', 184, 92, 2175918924, [0, 92]],
+    ['spoiler_22', 1848, 840, 3928387363, [0, 840]],
+  ],
+  opelmanta400: [
+    ['spoiler_23', 152, 128, 2560945084, [0, 128]],
+    ['spoiler_24', 248, 208, 1815833298, [0, 208]],
+    ['spoiler_25', 48, 24, 2942300071, [0, 24]],
+  ],
   forp69: [['body_wing', 2071, 2173, 4239293371, [0, 2173]]],
   buigsx455: [['spoiler_29', 3440, 6876, 1941899376, [0, 6876]]],
   niskenmeri: [['spoiler_28', 1375, 2688, 2933467661, [0, 2688]]],

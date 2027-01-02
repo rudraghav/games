@@ -6,6 +6,12 @@ Open [the garage](https://games-seven-black.vercel.app/bay06) from **All** or **
 
 ## Body and part detail
 
+See [photo comparisons and the per-model fit report](../../docs/evidence/bay06-fit/README.md). The target is a browser garage where a new part follows the car's original seams and replaces the visible factory part. The editor uses Three.js and loads the selected models on demand. Attachment methods vary with the source.
+
+Try the LFA, R32 or GR Supra. Compare the standard lights with Matrix LED and check the rear with Edge line. With the R32, change the wing between Stock, Delete and GT. Refined wheels rebuild the rubber and castings on these three, the RWB 911, Ranger and Lada 2111. Original returns to the imported wheel geometry. A saved aftermarket wheel or lamp stays selected.
+
+In **Photo mode → Camera**, choose **Neutral** to inspect colour under the same exposure and lights. **Filmic** remains the default and returns on reset. The setting applies to the live photo and the PNG. Closing Photo mode returns the editor to Filmic.
+
 The soft chassis shadow follows the fitted body, ride height and open panels. The tyres retain separate contact patches. New builds of twelve more models, including the Corolla E90, Skyline R32 and Lexus LFA, use Crisp body shading. Original remains selectable. The smoother surface keeps the source panel corners and treats reversed copies of two-sided panels independently.
 
 The Ford P69, Buick GSX, Skyline Kenmeri, Fiero GT and Toyota Mark II have reviewed factory wing meshes. Delete or replace removes that assembly before mounting the new part. Stock restores the source assembly. Check the topology and mount tests against the pinned models before adjusting the cut list.
@@ -24,10 +30,11 @@ Run from the repository root after installing the workspace dependencies.
 pnpm --filter @games/bay06 build
 python3 -B scripts/bay06/prepare_catalogue.py --check
 pnpm --filter @games/bay06 test
+BAY06_FLEET=1 pnpm --filter @games/bay06 exec vitest run src/FleetFit.test.ts --maxWorkers=1
 node scripts/bay06/check-studio.mjs
 ```
 
-The final check needs the managed graphics test launcher. It opens a fresh Chrome profile against a local fixture, checks account isolation and saves, and writes temporary captures under the ignored release directory. The Games production build runs the studio build automatically. Run it once before starting the Next development server and after changing studio source. A real account requires the usual Games auth configuration.
+The fleet audit writes per-body results to `.vercel/fleet-fit.json` at the repository root. Inspect cuts, surviving stock material and the support method independently. The final check needs the managed graphics test launcher. It opens a fresh Chrome profile against a local fixture, checks account isolation and saves, and writes temporary captures under the ignored release directory. The Games production build runs the studio build automatically. Run it once before starting the Next development server and after changing studio source. A real account requires the usual Games auth configuration.
 
 ## Artwork
 

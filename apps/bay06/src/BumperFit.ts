@@ -128,6 +128,9 @@ export function shoulder(
   // A hard switch here draws a vertical crease in the clear coat. Use the
   // measured slope at each station and reject isolated steps and fasteners.
   const last = 2 * count;
+  // Preserve the true skin before filling any gaps in the styling curve.
+  // A bridge across a grille opening is not a place to fasten the bumper.
+  const skin = samples.slice();
   // A duct, grille slot or plate pocket can expose a much deeper surface
   // for a few columns. Span the opening only if the adjacent sheets agree.
   // Keep wider openings and the unconnected ends on the fallback contour.
@@ -209,7 +212,7 @@ export function shoulder(
       next = row[i + 1] - row[i];
     return prev * next > 0 ? (2 * prev * next) / (prev + next) : 0;
   }
-  return (z: number, fallback: number) => {
+  const profile = (z: number, fallback: number) => {
     const index = T.MathUtils.clamp(count + (z * count) / edge, 0, last);
     const a = Math.min(last - 1, Math.floor(index)),
       b = a + 1,
@@ -239,6 +242,24 @@ export function shoulder(
     );
     return T.MathUtils.lerp(corners[a] || nominal, corners[b] || nominal, w);
   };
+  function seat(u: number, x: number, z: number) {
+    const i = Math.round(u * last);
+    if (i < 2 || i > last - 2 || Math.abs(z - stations[i]) > 1e-6) return;
+    const distance = sign * x - skin[i];
+    // A deep pocket or a surface proud of the new skin would reverse the
+    // return. Keep the old concealed flange there. Check both neighbours
+    // against unfilled measurements so a projecting badge cannot become a seat.
+    if (
+      !skin[i] ||
+      distance < 0.00015 ||
+      distance > 0.04 ||
+      Math.abs(skin[i] - skin[i - 1]) > 0.046 ||
+      Math.abs(skin[i] - skin[i + 1]) > 0.046
+    )
+      return;
+    return sign * skin[i];
+  }
+  return Object.assign(profile, { seat });
 }
 
 // Follow gradual changes across the measured panel without drawing every

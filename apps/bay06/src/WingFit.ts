@@ -3,16 +3,9 @@ import { pickup } from './TruckSpecs';
 import { adapterContact, obstructed, raceWingSpacing } from './WingBacking';
 import { isStockSurface, stockCoordinates } from './Replace';
 import { hasRaceMast, mastContact } from './RaceWingMast';
+import { fitPlates, plateAngle, type DeckSeat as Seat } from './WingPlate';
 
-type Contact = { y: number; dx: number; dz: number };
-type Seat = {
-  x: number;
-  y: number;
-  feet: number;
-  adjusted: boolean;
-  left: Contact;
-  right: Contact;
-};
+type Contact = Seat['left'];
 
 // Probe matching pairs on the closed shell, independently of the live boot
 // pivot. An indexed triangle can cover both pads with no vertices near them.
@@ -194,9 +187,7 @@ function scan(
 export function mountContact(side: number, seat: Seat | undefined, height: number) {
   const pad = seat && (side < 0 ? seat.left : seat.right);
   const offset = pad && seat ? pad.y - seat.y : 0;
-  const rx = -Math.atan(pad?.dz ?? 0);
-  const rz = Math.atan((pad?.dx ?? 0) * Math.cos(rx));
-  const turn: [number, number, number] = [rx, 0, rz];
+  const turn = plateAngle(pad);
   const rotation = new T.Euler(...turn);
   return {
     offset,
@@ -630,7 +621,13 @@ export function uprightSupport(
       const rail = railContact(parent, info, feet, true);
       if (rail && Math.min(rail.left.y, rail.right.y) > direct.y + 0.2) return { seat: rail, rail };
     }
-    return { seat: direct, direct };
+    const fitted = fitPlates(parent, deckTarget, feet, direct);
+    // A shaped saddle follows contours the full flat plate cannot span.
+    if (!fitted.footprint) {
+      const adapter = adapterContact(parent, info, feet);
+      if (adapter) return { seat: adapter, adapter };
+    }
+    return { seat: fitted, direct: fitted };
   }
   const rail = railContact(parent, info, feet);
   if (rail) return { seat: rail, rail };

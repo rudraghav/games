@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import * as T from 'three';
+import { rigAsset } from './RigAsset.ts';
 
 const read = (path: string) => readFileSync(new URL('../public/' + path, import.meta.url));
 const load = runInNewContext(
@@ -14,7 +15,7 @@ const draco = await load({ wasmBinary: read('draco/draco_decoder.wasm') });
 // Retain the node hierarchy and reject unsupported transforms or primitives.
 export function decodeRig(id: string) {
   assert.match(id, /^[a-z0-9_-]+$/);
-  const file = read('cars/' + id + '.glb');
+  const file = read(rigAsset(id));
   assert.equal(file.readUInt32LE(8), file.length);
   const end = 20 + file.readUInt32LE(12);
   const doc = JSON.parse(file.toString('utf8', 20, end));

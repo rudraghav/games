@@ -56,6 +56,12 @@ await withGraphicsBrowser(async (browser, check) => {
     await page.screenshot({ path: join(output, 'editor.jpg'), quality: 90 });
     await click('Photo mode');
     await rendered();
+    await click('Camera');
+    const tone = f.getByRole('combobox', { name: 'Tone mapping' });
+    assert.equal(await tone.inputValue(), 'Filmic');
+    await tone.selectOption('Neutral');
+    await click('Camera');
+    await rendered();
     const editorSize = () =>
       f.locator('canvas.stage').evaluate((canvas) => [canvas.width, canvas.height]);
     const [w, h] = await editorSize();
@@ -70,6 +76,10 @@ await withGraphicsBrowser(async (browser, check) => {
     assert.ok(Math.abs(width / height - w / h) < 0.005);
     assert.deepEqual(await editorSize(), [w, h]);
     console.log(`PNG ${width}×${height}, restored ${w}×${h}`);
+    await click('Camera');
+    await click('Reset camera settings');
+    assert.equal(await tone.inputValue(), 'Filmic');
+    await click('Camera');
     await click('Close');
     await click('Headlights');
     await click('Save');

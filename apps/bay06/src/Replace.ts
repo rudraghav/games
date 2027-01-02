@@ -1,7 +1,8 @@
 import * as T from 'three';
 
 type Triplet = [number, number, number];
-type Cut = { low: Triplet; high: Triplet; part: string; rim?: { z: number; y: number }[] };
+type Rim = { along: number; y: number }[];
+type Cut = { low: Triplet; high: Triplet; part: string; rim?: Rim; rimAxis?: 0 | 2 };
 type PointSource = T.BufferAttribute | T.InterleavedBufferAttribute;
 type Edge = { a: number; b: number; t: number; position: Triplet };
 type Section = { geometry: T.BufferGeometry | null; removed: number };
@@ -50,7 +51,7 @@ export function stockCoordinates(mesh: T.Mesh, worldToBody: T.Matrix4) {
 // Split intersecting triangles against six planes. Fan triangulation keeps
 // the portion outside each plane and passes only the inside on to the next.
 // This also cuts a hole through a large face with no vertices in the opening.
-function clip(source: T.BufferGeometry, points: PointSource, cuts: Cut[]): Section {
+export function clip(source: T.BufferGeometry, points: PointSource, cuts: Cut[]): Section {
   const count = points.count;
   const extra: Edge[] = [];
   const coord = (id: number, axis: number) =>
@@ -58,7 +59,7 @@ function clip(source: T.BufferGeometry, points: PointSource, cuts: Cut[]): Secti
   let indices: ArrayLike<number> =
     source.index?.array ?? Uint32Array.from({ length: count }, (_, i) => i);
   let removed = 0;
-  for (const { low, high, rim } of cuts) {
+  for (const { low, high, rim, rimAxis = 2 } of cuts) {
     // The curved upper plane ranges between its centre and both sides.
     // Bit 64 means the point falls in this band and needs a chord test.
     const heights = rim?.map((p) => p.y);
@@ -82,9 +83,9 @@ function clip(source: T.BufferGeometry, points: PointSource, cuts: Cut[]): Secti
       const keep: number[] = [],
         pass: number[] = [];
       let prev = poly.at(-1)!;
-      let d0 = (coord(prev, axis) - boundary - slope * coord(prev, 2)) * sign;
+      let d0 = (coord(prev, axis) - boundary - slope * coord(prev, rimAxis)) * sign;
       for (const id of poly) {
-        const d1 = (coord(id, axis) - boundary - slope * coord(id, 2)) * sign;
+        const d1 = (coord(id, axis) - boundary - slope * coord(id, rimAxis)) * sign;
         if ((d0 < 0 && d1 > 0) || (d0 > 0 && d1 < 0)) {
           const t = d0 / (d0 - d1);
           let cutId = prev;
@@ -93,7 +94,7 @@ function clip(source: T.BufferGeometry, points: PointSource, cuts: Cut[]): Secti
             const position: Triplet = [0, 0, 0];
             for (let k = 0; k < 3; k++)
               position[k] = T.MathUtils.lerp(coord(prev, k), coord(id, k), t);
-            position[axis] = boundary + slope * position[2];
+            position[axis] = boundary + slope * position[rimAxis];
             cutId = count + extra.length;
             extra.push({ a: prev, b: id, t, position });
           }
@@ -112,23 +113,24 @@ function clip(source: T.BufferGeometry, points: PointSource, cuts: Cut[]): Secti
     // strip. Testing only the original three corners would miss the crown
     // entirely on a quad spanning the width of a car. Edge widths can
     // differ between the two arches and need not be uniformly spaced.
-    function trimCrown(poly: number[], row: NonNullable<Cut['rim']>) {
-      const zs = poly.map((k) => coord(k, 2));
-      const left = Math.min(...zs),
-        right = Math.max(...zs);
+    function trimCrown(poly: number[], row: Rim) {
+      const distances = poly.map((k) => coord(k, rimAxis));
+      const left = Math.min(...distances),
+        right = Math.max(...distances);
       let first = 0,
         last = row.length - 2;
-      while (first < last && row[first + 1].z <= left) first++;
-      while (last > first && row[last].z >= right) last--;
+      while (first < last && row[first + 1].along <= left) first++;
+      while (last > first && row[last].along >= right) last--;
       let touched = false;
       for (let j = first; j <= last; j++) {
         const a = row[j],
           b = row[j + 1];
-        const { keep, pass } = j === last ? { keep: poly, pass: [] } : split(poly, 2, b.z, 1);
+        const { keep, pass } =
+          j === last ? { keep: poly, pass: [] } : split(poly, rimAxis, b.along, 1);
         poly = pass;
         if (keep.length < 3) continue;
-        const slope = (b.y - a.y) / (b.z - a.z);
-        const strip = split(keep, 1, a.y - slope * a.z, -1, slope);
+        const slope = (b.y - a.y) / (b.along - a.along);
+        const strip = split(keep, 1, a.y - slope * a.along, -1, slope);
         emit(strip.keep);
         if (strip.pass.length >= 3) touched = true;
       }
@@ -173,13 +175,17 @@ function clip(source: T.BufferGeometry, points: PointSource, cuts: Cut[]): Secti
     if (!indices.length) break;
   }
   if (removed === 0 || indices.length === 0) return { geometry: null, removed };
+  // Index-only cuts leave the old extremities in the position attribute.
+  // Bounds, deck and lamp probes can then snap to metal that is no longer
+  // there. Compact all channels together after interpolating the clip tree.
+  const remap = new Int32Array(count + extra.length).fill(-1);
+  let used = 0;
+  for (let j = 0; j < indices.length; j++) remap[indices[j]] = 0;
+  for (let j = 0; j < remap.length; j++) if (remap[j] === 0) remap[j] = used++;
+  const compact = used <= 65535 ? new Uint16Array(indices.length) : new Uint32Array(indices.length);
+  for (let j = 0; j < compact.length; j++) compact[j] = remap[indices[j]];
   const geometry = new T.BufferGeometry();
-  geometry.setIndex(
-    new T.BufferAttribute(
-      count + extra.length <= 65535 ? Uint16Array.from(indices) : Uint32Array.from(indices),
-      1,
-    ),
-  );
+  geometry.setIndex(new T.BufferAttribute(compact, 1));
   for (const [key, attr] of Object.entries(source.attributes)) {
     const stride = attr.itemSize;
     const values = new Float32Array((count + extra.length) * stride);
@@ -196,7 +202,12 @@ function clip(source: T.BufferGeometry, points: PointSource, cuts: Cut[]): Secti
           t,
         );
     });
-    geometry.setAttribute(key, new T.BufferAttribute(values, stride));
+    for (let i = 0; i < remap.length; i++) {
+      const to = remap[i];
+      if (to < 0 || to === i) continue;
+      for (let k = 0; k < stride; k++) values[to * stride + k] = values[i * stride + k];
+    }
+    geometry.setAttribute(key, new T.BufferAttribute(values.slice(0, used * stride), stride));
   }
   geometry.userData.shared = source.userData.shared === true;
   return { geometry, removed };
@@ -279,10 +290,11 @@ function remember(variants: Map<string, Section>, key: string, result: Section) 
 
 export class Replacement {
   readonly cuts: Cut[] = [];
-  cut(part: string, a: Triplet, b: Triplet, rim?: { z: number; y: number }[]) {
+  cut(part: string, a: Triplet, b: Triplet, rim?: Rim, rimAxis: 0 | 2 = 2) {
     this.cuts.push({
       part,
       rim,
+      rimAxis,
       low: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.min(a[2], b[2])],
       high: [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.max(a[2], b[2])],
     });

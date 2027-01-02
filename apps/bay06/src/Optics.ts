@@ -1,3 +1,5 @@
+import { rearCastings, r32Banks } from './StockRear';
+import { stockCorner, stockPair } from './StockLights';
 import { headlampTint } from './LampTint';
 import { seatSilviaMirrors } from './SilviaPanels';
 import { inserts } from './Projector';
@@ -15,7 +17,7 @@ import { onCarrier } from './LampCarrier';
 import { openingLens } from './OpeningLights';
 import { formGuide } from './GuideProfile';
 import { swapSuperCabBeams } from './SuperCabLights';
-import { beamStyles, formedBeam } from './ContourBeams';
+import { beamStyles, formedBeam, rearStyles } from './ContourBeams';
 import { bezels, guides, lightGuides } from './LightGuides';
 import { measureLens, type Contour } from './LensSurface';
 import { roadster } from './Miata';
@@ -53,19 +55,7 @@ import {
 
 export const lampCages = ['Automatic', 'Body colour', 'Satin black', 'Polished', 'None'] as const;
 export const headlights = ['Stock', ...beamStyles, ...guides] as const;
-export const taillights = [
-  'Stock',
-  'Twin rings',
-  'Sequential LED',
-  'Louvres',
-  'Blackout',
-  'Heritage',
-  'Triple fin',
-  'Circuit',
-  'Infinity',
-  'Chevron',
-  ...guides,
-] as const;
+export const taillights = ['Stock', ...rearStyles, ...guides] as const;
 export const tints = [
   'Clear',
   'Smoke',
@@ -360,11 +350,14 @@ function lamps(
 
   if (!fog && side === 1) {
     openings[kind] = aperture(face, w, h, round);
-    if (contour) openings[kind]!.footprint = contour.inside;
+    if (contour) {
+      openings[kind]!.contour = contour;
+    }
   }
   const guide =
     guides.find((g) => g === style) ??
-    (kind === 'front' && contour ? formedBeam(c.model, style) : undefined);
+    (tail && contour ? rearStyles.find((g) => g === style) : undefined) ??
+    (kind === 'front' && (contour || c.frontBezel !== 'Graphite') ? formedBeam(style) : undefined);
   if (guide && !fog) {
     holder.userData.formed = !!profile;
     holder.userData.onPanel = seatDeviation(socket) !== undefined;
@@ -675,6 +668,8 @@ export function buildOptics(body: T.Group, c: Car): LampMotion | undefined {
     tail = c.tailStyle !== 'Stock',
     fog = c.fogStyle !== 'Off',
     mirror = c.mirrorStyle !== 'Stock';
+  if (!head) stockCorner(body, c);
+  const rearCast = rearCastings(body, c);
   if (c.model === 'km420') {
     const cages = body.getObjectByName('trim_lamp_cages');
     if (cages) cages.visible = c.lampCages === 'Automatic' ? !head : c.lampCages !== 'None';
@@ -720,14 +715,16 @@ export function buildOptics(body: T.Group, c: Car): LampMotion | undefined {
   const filter = material(tint, 0.47, 0.124, c.lamps ? 2.44 : 0.03);
   const openings: Partial<Record<'front' | 'rear' | 'fog', Aperture>> = {};
   const originals: { node: T.Mesh; kind: 'front' | 'rear' | 'fog' }[] = [];
-  let namedFront = false;
+  const pair = stockPair(body, c.model);
+  const clearLens = head ? pair?.lens : undefined;
+  let namedFront = !!pair;
   body.traverse((node) => {
     if (!(node instanceof T.Mesh)) return;
     if (mirror) {
       hidePackedMirror(node, c.model, body);
       replacePackedMirror(node, c.model, body, mirrorAnchor);
     }
-    const kind = lensType(node.name);
+    const kind = node === clearLens ? 'front' : node === rearCast ? 'rear' : lensType(node.name);
     if (!kind) return;
     if (kind === 'mirror') {
       if (mirror) node.visible = false;
@@ -760,11 +757,11 @@ export function buildOptics(body: T.Group, c: Car): LampMotion | undefined {
     )
       return;
     if (popup && kind === 'front') return;
-    const formed = kind === 'front' && formedBeam(c.model, style);
-    if (!formed && !guides.some((g) => g === style)) return;
+    const formed = kind === 'front' && formedBeam(style);
+    if (!formed && !(kind === 'rear' && rearCast) && !guides.some((g) => g === style)) return;
     const lenses = originals.filter((o) => o.kind === kind).map((o) => o.node);
     const opening = openingLens(body, c.model, kind, lenses);
-    if (formed) return opening;
+    if (formed && c.model === 'r34') return opening;
     return (
       opening ?? onCarrier(body, c.model, kind, measureLens(body, c.model, kind, lenses), lenses)
     );
@@ -801,7 +798,8 @@ export function buildOptics(body: T.Group, c: Car): LampMotion | undefined {
     );
   const roundRear =
     tail &&
-    ((c.model === diablo && replaceDiabloTail(body, c, drawRear)) ||
+    ((c.model === 'nissskyliner32gt-r' && rearCast && r32Banks(body, c, rearCast, drawRear)) ||
+      (c.model === diablo && replaceDiabloTail(body, c, drawRear)) ||
       (c.model === 'r34' &&
         !guides.some((g) => g === c.tailStyle) &&
         replaceSkylineTail(body, c, drawRear)));
@@ -836,7 +834,8 @@ export function buildOptics(body: T.Group, c: Car): LampMotion | undefined {
   const headlightsProfile = splitFront ? undefined : profile('front'),
     tailProfile = splitTail ? undefined : profile('rear');
   const landing = (kind: 'front' | 'rear', contour?: Contour, base?: Pick<Contour, 'point'>) => {
-    if (!guides.some((g) => g === (kind === 'front' ? c.headlightStyle : c.tailStyle))) return;
+    if (!contour && !guides.some((g) => g === (kind === 'front' ? c.headlightStyle : c.tailStyle)))
+      return;
     return pairSeat(
       body,
       c.model,
@@ -876,7 +875,7 @@ export function buildOptics(body: T.Group, c: Car): LampMotion | undefined {
     const opening = openings[kind];
     if (
       !opening ||
-      opening.footprint ||
+      opening.contour ||
       (seatDeviation(fit[kind]) === undefined && c.model !== 'checamarozl1')
     )
       continue;
@@ -900,6 +899,10 @@ export function buildOptics(body: T.Group, c: Car): LampMotion | undefined {
     roundRear || (tail && c.model === 'r34' && !!openings.rear && replaceSkylineTail(body, c));
   const retired = c.model === 'r34' ? skylineLights(body, c) : undefined;
   for (const { node, kind } of originals) {
+    if ((node === clearLens && nose) || (node === rearCast && deck)) {
+      node.visible = false;
+      continue;
+    }
     if (retired?.has(node) || (rearRetired && kind === 'rear')) continue;
     const opening = openings[kind];
     // The Blazer has three standalone glass nodes. A generic aperture

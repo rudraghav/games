@@ -2,6 +2,8 @@
 
 Find **Bay 06** in **All** or **Solo**, or search the home library for “bay06”, “garage” or “car customisation”. Its tile opens `/games/bay06`, which redirects to `/bay06`. Signed-out visitors and guests can sign in and return. A connected account can use Cars → customise → Save → My builds to reopen or copy a version in the same browser. Back to Games returns home. See [Bay 06](../apps/bay06/README.md) for device storage and model coverage.
 
+Inside Bay 06, compare a new bumper, skirt, lamp or wing with Stock from multiple angles. The R32 and LFA include front and rear lamp replacements. Photo mode → Camera → Tone mapping offers Filmic and Neutral. Export PNG follows the current camera. Reset restores Filmic and closing Photo mode leaves the car recipe unchanged.
+
 [The handover](handoff/PRODUCT.md) follows a visitor through these routes. [The QA queue](handoff/VERIFICATION.md) lists the remaining live checks.
 
 Public board positions remain inspectable through the accessibility tree:

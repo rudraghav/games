@@ -4,6 +4,8 @@
 
 [Bay 06](../apps/bay06/README.md) is a browser-based solo car customiser. One home tile appears in All, Solo and matching searches. An existing signed-in Games player can change a car, arrange their garage, export photos and reopen private versions on the same device. The public selection contains 549 direct model records and 709 additional trims with shared bodies. It creates no game rooms or public posts.
 
+The garage benchmark is recognisable factory detail and reversible customisation at close range. Compare real-car photographs with a matched view in the garage. Check the stock part, the fitted replacement and restoration independently. Track partial cuts, estimated placements and shared-body trims separately in the [fit report](evidence/bay06-fit/README.md).
+
 See [product journeys and the 39-entry inventory](handoff/PRODUCT.md) for the V29.1 baseline.
 
 Choose a game before choosing how to play. Tarot opens directly into a private

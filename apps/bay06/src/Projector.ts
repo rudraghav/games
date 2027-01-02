@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { stockCover, stockPair, reflectorFinish } from './StockLights';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bezelColour } from './LightGuides';
 import { headlampTint } from './LampTint';
@@ -53,7 +54,7 @@ function surround(g: T.BufferGeometry, spec: ProjectorProfile) {
   return { map, skin, uv, u: frame.u, v: frame.v };
 }
 const masks = new WeakMap<T.BufferGeometry, NonNullable<ReturnType<typeof surround>>>();
-function housing(g: T.BufferGeometry, spec: ProjectorProfile, c: Car) {
+function housing(g: T.BufferGeometry, spec: ProjectorProfile, c: Car, original = false) {
   const field = masks.get(g) ?? surround(g, spec);
   if (!field) return;
   masks.set(g, field);
@@ -68,8 +69,14 @@ function housing(g: T.BufferGeometry, spec: ProjectorProfile, c: Car) {
     emissive: headlampTint(c),
     emissiveIntensity: c.lamps ? 2.15 : 0.012,
   });
+  const skyline = original && c.model === 'nissskyliner32gt-r';
+  if (skyline) {
+    shell.color.set('#87919c');
+    shell.metalness = 0.75;
+    shell.envMapIntensity = 0.76;
+  }
   shell.name = 'Projector housing';
-  shell.customProgramCacheKey = () => 'paired projector seal 1';
+  shell.customProgramCacheKey = () => 'paired projector seal 2 ' + (original ? c.model : 'insert');
   shell.onBeforeCompile = (s) => {
     s.uniforms.projectorU = { value: field.u };
     s.uniforms.projectorV = { value: field.v };
@@ -101,6 +108,7 @@ function housing(g: T.BufferGeometry, spec: ProjectorProfile, c: Car) {
    diffuseColor.rgb*=mix(.14,1.,smoothstep(1.,5.,mm));
    float reflector=smoothstep(10.,16.,mm)*(1.-smoothstep(16.,23.,mm));
    diffuseColor.rgb+=vec3(.81,.91,1.)*(.18*chrome+guide*(.25+.21*ribs)+.085*ribs*reflector);
+   ${original ? reflectorFinish(c.model, spec) : ''}
    totalEmissiveRadiance*=guide;
   `,
       );
@@ -113,14 +121,18 @@ function housing(g: T.BufferGeometry, spec: ProjectorProfile, c: Car) {
 // bezel and ends in a domed optical centre. All sockets share six draw calls.
 export function fitProjectors(body: T.Group, c: Car) {
   const style = c.lampFit.insert;
-  if (c.headlightStyle !== 'Stock' || !style || style === 'Original' || !projectorLimit(c.model))
-    return;
-  const spec = seats[c.model];
+  if (c.headlightStyle !== 'Stock') return;
+  const original = !style || style === 'Original' || !projectorLimit(c.model);
+  const profile = original ? stockPair(body, c.model) : undefined;
+  const spec = original ? profile?.spec : seats[c.model];
+  if (!spec) return;
+  const skyline = original && c.model === 'nissskyliner32gt-r';
+  const supra = original && c.model === 'toyogrsupraa90';
   const lens = body.getObjectByName(spec.lens);
   if (!(lens instanceof T.Mesh) || !lens.visible) return;
   const fitted = projectors(lens.geometry, spec);
   if (!fitted) return;
-  const backing = housing(lens.geometry, spec, c);
+  const backing = housing(lens.geometry, spec, c, original);
   if (!backing) return;
   const tint = headlampTint(c);
   const silver = new T.MeshStandardMaterial({ color: '#ccd6e1', metalness: 0.92, roughness: 0.19 });
@@ -155,8 +167,10 @@ export function fitProjectors(body: T.Group, c: Car) {
     emissiveIntensity: c.lamps ? 3.1 : 0.022,
   });
   const batches = new Map<T.Material, number[]>();
-  function lathe({ centre, side, rings, aim, r }: ProjectorSeat) {
-    const matrix = style === 'Matrix';
+  function lathe({ centre, side, rings, aim, r }: ProjectorSeat, index: number) {
+    const reflector = original && !supra && index === 0;
+    const stretch = skyline && reflector ? 1.32 : 1;
+    const matrix = style === 'Matrix' || reflector || supra;
     const point = (k: number, f: number, mm: number) => {
       const angle = (k * 2 * Math.PI) / steps;
       const a = Math.abs(Math.cos(angle)),
@@ -165,10 +179,12 @@ export function fitProjectors(body: T.Group, c: Car) {
       const t = 4 * f * (matrix ? 0.78 / Math.pow(a ** 5 + b ** 5, 0.2) : 1);
       const i = Math.min(3, Math.floor(t));
       const p = i ? rings[i - 1][k] : centre;
-      return p
-        .clone()
-        .lerp(rings[i][k], t - i)
-        .addScaledVector(aim, 0.001 * mm * Math.min(1, r / 0.03));
+      const v = p.clone().lerp(rings[i][k], t - i);
+      if (stretch !== 1) {
+        const axis = new T.Vector3(aim.z, 0, -aim.x).normalize();
+        v.addScaledVector(axis, v.clone().sub(centre).dot(axis) * (stretch - 1));
+      }
+      return v.addScaledVector(aim, 0.001 * mm * Math.min(1, r / 0.03) - (original ? 0.014 : 0));
     };
     let prev = Array.from({ length: steps }, (_, k) => point(k, 1, -1.4));
     function turn(mat: T.Material, f: number, mm: number, alternate?: (k: number) => T.Material) {
@@ -186,14 +202,24 @@ export function fitProjectors(body: T.Group, c: Car) {
     }
     turn(dark, 0.985, 2.5);
     turn(silver, 0.95, 3.3);
-    turn(metal, 0.83, 4.7);
+    turn(original && skyline ? silver : metal, 0.83, 4.7);
+    if (reflector) {
+      turn(metal, 0.78, 4.1);
+      turn(silver, 0.64, 2.8, (k) => (k % 3 === 0 ? metal : silver));
+      turn(silver, 0.35, 0.95, (k) => (k % 3 === 1 ? metal : silver));
+      turn(dark, 0.25, 0.75);
+      turn(silver, 0.18, 2.8);
+      turn(core, 0, 4.7);
+      return;
+    }
     const alternate = (k: number) => {
+      if (original) return k % 4 === 1 ? silver : metal;
       if (style === 'Halo rings') return ring;
       if (style === 'Split arcs') return k % 16 > 2 && k % 16 < 13 ? ring : dark;
       if (matrix) return k % 8 === 0 ? dark : ring;
       return metal;
     };
-    turn(style === 'Crystal' ? silver : metal, 0.8, 5.05);
+    turn(original || style === 'Crystal' ? silver : metal, 0.8, 5.05);
     turn(metal, 0.71, 4.85, alternate);
     turn(dark, 0.66, 2.3);
     turn(silver, 0.515, 4.6);
@@ -205,7 +231,7 @@ export function fitProjectors(body: T.Group, c: Car) {
   }
   // Keep the bank together as its size changes. A pair at opposite
   // ends of a four-pod lens leaves a large blank space in the middle.
-  const count = projectorCount(c);
+  const count = original ? spec.seats.length : projectorCount(c);
   const order = spec.seats.map((_, i) => i).sort((i, j) => spec.seats[i][0] - spec.seats[j][0]);
   let best = -Infinity,
     start = 0;
@@ -222,8 +248,8 @@ export function fitProjectors(body: T.Group, c: Car) {
     }
   }
   for (const index of order.slice(start, start + count)) {
-    lathe(fitted[index * 2]);
-    lathe(fitted[index * 2 + 1]);
+    lathe(fitted[index * 2], index);
+    lathe(fitted[index * 2 + 1], index);
   }
   const group = new T.Group();
   group.name = 'Fitted optics';
@@ -232,12 +258,21 @@ export function fitProjectors(body: T.Group, c: Car) {
     g.setAttribute('position', new T.Float32BufferAttribute(data, 3));
     g.computeVertexNormals();
     const mesh = new T.Mesh(g, material);
-    mesh.name = 'Projector ' + style;
+    mesh.name = 'Projector ' + (original ? 'Original' : style);
     mesh.userData.tab = 'Lights';
     group.add(mesh);
   }
   lens.material = backing.shell;
-  lens.geometry = backing.skin;
+  lens.geometry = original ? stockCover(group, backing.skin, spec, c) : backing.skin;
+  if (original) {
+    group.userData.count = count;
+    for (const seat of fitted.slice(-2)) {
+      const source = new T.Object3D();
+      source.position.copy(seat.centre);
+      source.userData.emitter = true;
+      group.add(source);
+    }
+  }
   lens.add(group);
   return group;
 }

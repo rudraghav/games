@@ -294,6 +294,8 @@ function openStage(canvas: HTMLCanvasElement, current: () => Props, loading: (s:
     camera.updateProjectionMatrix();
     scene.environmentRotation.y =
       environmentYaw + T.MathUtils.degToRad((room?.lightAngle ?? 0) + (photo?.rotation ?? 0));
+    renderer.toneMapping =
+      photo?.tone === 'Neutral' ? T.NeutralToneMapping : T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.93 * 2 ** (photo?.exposure ?? 0);
     function draw() {
       if (room)

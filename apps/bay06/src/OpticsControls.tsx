@@ -90,7 +90,7 @@ export function OpticsControls({ car, change, aim, shot }: Props) {
       )}
       {((canInsert && insert !== 'Original') ||
         guides.some((g) => g === car.headlightStyle) ||
-        formedBeam(car.model, car.headlightStyle)) && (
+        formedBeam(car.headlightStyle)) && (
         <Select
           label="Front bezel"
           options={bezels}
@@ -132,7 +132,8 @@ export function OpticsControls({ car, change, aim, shot }: Props) {
           if (shot !== 'Rear lamp') aim('Rear');
         }}
       />
-      {guides.some((g) => g === car.tailStyle) && (
+      {(guides.some((g) => g === car.tailStyle) ||
+        (car.model === 'lexulfastandard' && car.tailStyle !== 'Stock')) && (
         <Select
           label="Rear bezel"
           options={bezels}

@@ -29,7 +29,7 @@ import { diabloRear } from './DiabloBumper';
 import { r34Bumper } from './R34Fit';
 import { gtoValance, gtoGrille } from './GtoValance';
 import { paintMat } from './Finish';
-import { sillSheets, sillLift, sillSection, sillSpan } from './SillFit';
+import { sillSheets, sillLift, sillSection, sillSpan, sillRim } from './SillFit';
 import { intakeSeat, panelMap, bondedRoof, type Skin } from './IntakeFit';
 import { flareSeat } from './ArchLiner';
 import { archProbe, archSeat, archSeam } from './ArchFit';
@@ -981,9 +981,9 @@ function bumperRim(point: (u: number) => XYZ, lap: number, extent: number) {
   const row = [];
   for (let i = -40; i <= 40; i += i >= -32 && i < 32 ? 8 : 1) {
     const [, y, z] = point(i / 40);
-    row.push({ z, y: y - lap });
+    row.push({ along: z, y: y - lap });
   }
-  return [{ z: -extent, y: row[0].y }, ...row, { z: extent, y: row.at(-1)!.y }];
+  return [{ along: -extent, y: row[0].y }, ...row, { along: extent, y: row.at(-1)!.y }];
 }
 
 function fascia(
@@ -1351,6 +1351,13 @@ function fascia(
       p.patch('bumper', gto?.sections ?? 80, 3, (u, v) => {
         const [x, y, z] = face(2 * u - 1, edge, 0);
         if (sv) return sv.flange([x, y, z], edge, v);
+        // The first inward ring meets the surviving stock panel at its
+        // measured X, Y and Z. Keep the last two rings inside the body.
+        // The previous return fell straight down past the 4 mm overlap.
+        if (edge && followRim && v === 1 / 3) {
+          const seat = joint.seat(u, x, z);
+          if (seat !== undefined) return [seat, y, z];
+        }
         return [
           mix(x, sign * Math.min(inner, Math.abs(x) - 0.052), v),
           y + v * (edge ? -0.025 : 0.014),
@@ -1917,16 +1924,20 @@ function skirts(p: Panels, body: T.Group, c: Car, info: Vehicle, fit: Fit, axles
     if (utility) for (const cut of utility.cuts(side)) p.replacement.cut('skirtStyle', ...cut);
     else if (cab)
       p.replacement.cut('skirtStyle', [a, 0.46, side * 0.938], [0.076, 0.557, side * 1.257]);
-    else if (!sill)
+    else if (!sill) {
+      const threshold = y0 + (board ? board.height - 0.012 : vented ? 0.144 : 0.081);
+      const rim =
+        step || pod || info.type === 'Race' || b - a <= 0.034
+          ? undefined
+          : sillRim(face, sheets[side === 1 ? 1 : 0], threshold);
       p.replacement.cut(
         'skirtStyle',
         [a + 0.017, y0 + 0.011, side * inner],
-        [
-          b - 0.017,
-          y0 + (board ? board.height - 0.012 : vented ? 0.144 : 0.081),
-          side * fit.rockerWidth * 1.22,
-        ],
+        [b - 0.017, threshold, side * fit.rockerWidth * 1.22],
+        rim,
+        0,
       );
+    }
     p.patch('sill', 44, 8, (u, v) => face(u, v, 0));
     if (sill) {
       p.stitch('sill', (batch) => sill.stitch(batch, face, step));
