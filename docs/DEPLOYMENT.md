@@ -6,6 +6,10 @@ FastAPI together, with the dedicated personal Supabase project `games-preview`.
 `games-rudraghavs-projects.vercel.app` is a protected team alias; share the public
 address. Local development uses its own database and never touches either.
 
+## Bay 06 rendering and part fit · 2 January 2027
+
+[Photo study, fit audit and release checks](evidence/bay06-fit/README.md) shipped in `d1ed3d1` on `dpl_6wZ4s41QhARdvA7Fua7fS2C5XYn6`. Verified the public alias in bom1, discovery on desktop and phone, 38 hosted games, JS, CSS and 23 garage files. Private research assets and the local account service remain excluded. No migration. Rollback reference `dpl_43FC5WERaPHT4SgMDTACTAWpXTK4`.
+
 ## Bay 06 catalogue · 2 January 2027
 
 [Bay 06 in All, Solo and search](evidence/bay06-catalog/README.md) shipped in `ab67fdd` on `dpl_43FC5WERaPHT4SgMDTACTAWpXTK4`. The home library uses the shared browser game registry. The garage still runs at `/bay06`. Follow the [garage release procedure](#bay-06-release-procedure) and retain the account redirect.

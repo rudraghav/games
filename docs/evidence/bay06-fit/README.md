@@ -64,3 +64,16 @@ Start with sources that have no distinct lamp geometry or only a few thousand pa
 ## Credits
 
 All screenshots are local Bay 06 browser captures. Adapted rigs, geometry, lighting and material studies use [LFA by yokatann](https://sketchfab.com/3d-models/low-poly-lexus-lfa-56c3a62e5bb645d8afaf1dcfa4b665ea), [R32 by W1ZZERZ](https://sketchfab.com/3d-models/low-poly-nissan-skyline-gt-r-viii-r32-f7865db326074f28a9f08e2b0a8b6540), [A90 by BedoyaCamilo](https://sketchfab.com/3d-models/toyota-gr-supra-low-poly-dde99250ad09409499862d4436523fcf) and [R34 by ARjun.JS](https://sketchfab.com/3d-models/gtr-r34-f040d64eefbb41fc9766aef2fd1f0f0a) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## Release verification
+
+The [application commit](https://github.com/rudraghav/games/commit/d1ed3d146d9fb78f043346ee89421d5f665d67bf) was built from main at `2038337`. Its garage source tree is `0f05fef14102f23810176559a91a57ad4e5b174e`.
+
+| Check | Result |
+| --- | --- |
+| Local | 79 garage tests with the optional raw lamp survey enabled, the separate 549-model audit, formatting and catalogue checks passed. The frontend and tooling report `verify-261389b64292471eb3f9022ee4e95dcc` passed 2,558 web tests, types, lint, builds, size budgets, module boundaries, five graphics guard cases and 58 tooling tests. |
+| Local browser | `verify-b66ad83337b94a9a8b0f8cdd0dd6a144` passed desktop and phone discovery and account return. Six additional home and search checks passed. A prior run was stopped during browser type-checking when the host reported memory pressure. It had yet to launch Chrome. We resumed after normal readings with a fresh temporary profile. |
+| Studio | Local controlled player, account isolation, edits, version saves, reopen and photo export passed. Reset restored Filmic at desktop and 320 px. Neutral produced a 2560 × 1457 PNG and restored the 1440 × 820 canvas. Hosted checks stop at sign-in. No personal session was used. |
+| Production | One 7,909-file upload, deployment `dpl_6wZ4s41QhARdvA7Fua7fS2C5XYn6`. Alias, READY, both source fields, main branch, production project and bom1 verified. Prior deployment `dpl_43FC5WERaPHT4SgMDTACTAWpXTK4` remains the rollback reference. No database change. |
+| Live assets | Home, short route, redirect, 123 HTTP checks including expected denials, JavaScript, CSS, both voice files and 23 byte-matched garage assets passed. The hosted build verified all 549 pinned models and previews. |
+| Hosted suite | Desktop and phone discovery and sign-in checks passed, as did all 38 server games. The test room was closed with no active membership. All 6,990 runtime fingerprints and owner data matched, migration head `c3e7a51d9b46`. No runtime warnings, errors or HTTP 5xx responses appeared in the checked release window. |

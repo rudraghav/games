@@ -1,3 +1,11 @@
+## 2 January 2027 · Bay 06 rendering and part fit live
+
+Pushed d1ed3d1 to main and deployed once as dpl_6wZ4s41QhARdvA7Fua7fS2C5XYn6 in bom1. Live-verified games-seven-black.vercel.app/bay06, desktop and phone discovery and account return, 38 hosted games, 123 HTTP checks, the studio JS, CSS and 23 garage files. The QA room closed with zero active memberships. Owner and runtime checks matched. The database remains at c3e7a51d9b46. No runtime warnings or errors, no 5xx. Previous deployment dpl_43FC5WERaPHT4SgMDTACTAWpXTK4.
+
+See docs/evidence/bay06-fit/README.md for front, rear, stock and kit images and coverage.csv for all 549 direct rigs. Reports verify-261389b64292471eb3f9022ee4e95dcc and verify-b66ad83337b94a9a8b0f8cdd0dd6a144 passed. A memory warning interrupted an earlier browser type-check before Chrome launched. Only resumed after normal readings. Signed-in visual and save checks used the local fixture. The 709 trims share bodies. Still open are visual fidelity across the collection, incomplete lamp and wing removals, 23 unconfirmed GT mounts and the ZIL rear.
+
+Cleanup for bay06-fit-0102 removed the verified upload stage and isolated build, redundant pinned downloads, temporary reference captures, scripts and test output, about 1.69 GB in logical bytes. The temporary Next server and guarded Chrome sessions exited. Chosen images, coverage and release receipts retained in Games .vercel/bay06-fit-20270102 with a restore note for codex/bay06-fit. Retire the isolated checkout after confirming ancestry and no live references. Preserve the primary and private research checkouts.
+
 ## 2 January 2027 · House party 18 is live, and the page-refresh case is fixed locally
 
 Start from 1c31160. The owner answered "Yes, go live".
