@@ -1,0 +1,23 @@
+BAY 06 | Garage lighting and surfaces
+
+All files in this directory are unmodified 1K Poly Haven assets supplied under
+CC0 1.0. Each file was checked against its published asset manifest.
+https://polyhaven.com/license
+https://creativecommons.org/publicdomain/zero/1.0/
+
+industrial_workshop_foundry_1k.hdr
+https://polyhaven.com/a/industrial_workshop_foundry
+
+studio_small_09_1k.hdr
+https://polyhaven.com/a/studio_small_09
+
+shanghai_bund_1k.hdr
+https://polyhaven.com/a/shanghai_bund
+
+garage_floor_diff_1k.jpg
+garage_floor_nor_gl_1k.jpg
+garage_floor_rough_1k.jpg
+https://polyhaven.com/a/garage_floor
+
+concrete_slab_wall_02_diff_1k.jpg
+https://polyhaven.com/a/concrete_slab_wall_02

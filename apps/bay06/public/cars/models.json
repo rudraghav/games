@@ -1,0 +1,695 @@
+{
+  "attribution": "Eight models via Objaverse, Allen Institute for AI (ODC-By 1.0). Ferrari 458 via the Three.js example. Individual artist credits below.",
+  "library": "https://huggingface.co/datasets/allenai/objaverse",
+  "adaptations": "Bay 06 scaled, oriented, segmented, material-tagged and Draco-compressed these models and rendered their previews. Engine geometry exists only on the Cobra and Defender.",
+  "units": "metres",
+  "forward": "-X",
+  "up": "+Y",
+  "left": "+Z",
+  "cars": [
+    {
+      "id": "quattro",
+      "title": "Audi Quattro Rally",
+      "artist": "Matthew Hirst (https://sketchfab.com/Mrhirsty98)",
+      "source": "https://sketchfab.com/3d-models/audi-quattro-rally-10ad6b7608474ec8aac778934723c151",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "adaptation": "Separated wheels and tires. Applied finishes to the untextured paint, glass, rally lights, roll cage and cockpit. The body panels are fixed.",
+      "sizeXYZ": [
+        4.52,
+        1.3613,
+        1.8491
+      ],
+      "bytes": 1018832,
+      "triangles": 129162,
+      "meshPrefixes": {
+        "body_": 1,
+        "carpet_": 1,
+        "exhaust_": 1,
+        "glass_": 1,
+        "headlight_": 2,
+        "interior_": 2,
+        "mirror_": 1,
+        "rim_": 4,
+        "seat_": 1,
+        "steering_": 1,
+        "taillight_": 2,
+        "tire_": 4,
+        "trim_": 18
+      },
+      "pivots": {
+        "wheel_fl": [
+          -1.254,
+          0.3196,
+          0.7228
+        ],
+        "wheel_fr": [
+          -1.254,
+          0.3196,
+          -0.7228
+        ],
+        "wheel_rl": [
+          1.3062,
+          0.3201,
+          0.7536
+        ],
+        "wheel_rr": [
+          1.3062,
+          0.3201,
+          -0.7536
+        ]
+      },
+      "tires": {
+        "wheel_fl": {
+          "diameter": 0.6392,
+          "width": 0.3282,
+          "bottom": 0.0
+        },
+        "wheel_fr": {
+          "diameter": 0.6392,
+          "width": 0.3282,
+          "bottom": 0.0
+        },
+        "wheel_rl": {
+          "diameter": 0.6402,
+          "width": 0.3305,
+          "bottom": 0.0
+        },
+        "wheel_rr": {
+          "diameter": 0.6402,
+          "width": 0.3305,
+          "bottom": 0.0
+        }
+      }
+    },
+    {
+      "id": "cobra",
+      "title": "Shelby Cobra 427",
+      "artist": "dixmp (https://sketchfab.com/dixmp3), originally dmitry04 (https://sketchfab.com/dmitry04)",
+      "source": "https://sketchfab.com/3d-models/shelby-cobra-427-452789440b5e46c682cb827eaed538d2",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "adaptation": "Separated wheels and enabled door, hood and trunk pivots. The source includes basic engine geometry.",
+      "sizeXYZ": [
+        3.96,
+        1.2774,
+        1.7666
+      ],
+      "bytes": 1054248,
+      "triangles": 149607,
+      "meshPrefixes": {
+        "body_": 5,
+        "boot_": 1,
+        "dash_": 5,
+        "engine_": 5,
+        "exhaust_": 1,
+        "glass_": 1,
+        "headlight_": 1,
+        "interior_": 3,
+        "rim_": 4,
+        "seat_": 1,
+        "steering_": 4,
+        "taillight_": 1,
+        "tire_": 8,
+        "trim_": 12
+      },
+      "pivots": {
+        "door_l": [
+          -0.1507,
+          0.5786,
+          0.7032
+        ],
+        "door_r": [
+          -0.1507,
+          0.5786,
+          -0.7032
+        ],
+        "hood": [
+          -0.4268,
+          0.9178,
+          0
+        ],
+        "trunk": [
+          1.4086,
+          0.8187,
+          0
+        ],
+        "wheel_fl": [
+          -1.284,
+          0.3186,
+          0.6842
+        ],
+        "wheel_fr": [
+          -1.284,
+          0.3186,
+          -0.6842
+        ],
+        "wheel_rl": [
+          0.9555,
+          0.3186,
+          0.7346
+        ],
+        "wheel_rr": [
+          0.9555,
+          0.3186,
+          -0.7346
+        ]
+      },
+      "tires": {
+        "wheel_fl": {
+          "diameter": 0.6372,
+          "width": 0.279,
+          "bottom": 0.0
+        },
+        "wheel_fr": {
+          "diameter": 0.6372,
+          "width": 0.279,
+          "bottom": 0.0
+        },
+        "wheel_rl": {
+          "diameter": 0.6372,
+          "width": 0.279,
+          "bottom": 0.0
+        },
+        "wheel_rr": {
+          "diameter": 0.6372,
+          "width": 0.279,
+          "bottom": 0.0
+        }
+      }
+    },
+    {
+      "id": "defender",
+      "title": "Land Rover Defender 110",
+      "artist": "meeww (https://sketchfab.com/meeww)",
+      "source": "https://sketchfab.com/3d-models/land-rover-defender-110-5773ec04488b46148816b5f7a9f3f44f",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "adaptation": "Built a replacement roof rack, hoses and cargo floor. Separated wheels and hinged the front doors, hood and side-opening rear door. The original includes an engine.",
+      "sizeXYZ": [
+        4.7498,
+        2.408,
+        2.3683
+      ],
+      "bytes": 4903056,
+      "triangles": 351778,
+      "meshPrefixes": {
+        "body_": 10,
+        "boot_": 2,
+        "dash_": 2,
+        "engine_": 4,
+        "exhaust_": 2,
+        "gauge_": 16,
+        "glass_": 15,
+        "headlight_": 22,
+        "interior_": 6,
+        "mirror_": 6,
+        "rim_": 10,
+        "seat_": 20,
+        "steering_": 1,
+        "taillight_": 22,
+        "tire_": 4,
+        "trim_": 218
+      },
+      "pivots": {
+        "door_l": [
+          -1.0878,
+          1.2053,
+          0.8571
+        ],
+        "door_r": [
+          -1.087,
+          1.2053,
+          -0.8786
+        ],
+        "hood": [
+          -1.2875,
+          1.3008,
+          0
+        ],
+        "tailgate": [
+          2.0921,
+          1.2954,
+          -0.4804
+        ],
+        "wheel_fl": [
+          -1.7888,
+          0.4015,
+          0.8159
+        ],
+        "wheel_fr": [
+          -1.7795,
+          0.4015,
+          -0.8461
+        ],
+        "wheel_rl": [
+          1.1257,
+          0.4015,
+          0.8159
+        ],
+        "wheel_rr": [
+          1.1349,
+          0.4015,
+          -0.8461
+        ]
+      },
+      "tires": {
+        "wheel_fl": {
+          "diameter": 0.8031,
+          "width": 0.2595,
+          "bottom": 0.0
+        },
+        "wheel_fr": {
+          "diameter": 0.8031,
+          "width": 0.2595,
+          "bottom": 0.0
+        },
+        "wheel_rl": {
+          "diameter": 0.8031,
+          "width": 0.2595,
+          "bottom": 0.0
+        },
+        "wheel_rr": {
+          "diameter": 0.8031,
+          "width": 0.2595,
+          "bottom": 0.0
+        }
+      }
+    },
+    {
+      "id": "r34",
+      "title": "GTR-r34",
+      "artist": "ARjun.JS (https://sketchfab.com/ARjun.JS)",
+      "source": "https://sketchfab.com/3d-models/gtr-r34-f040d64eefbb41fc9766aef2fd1f0f0a",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "adaptation": "Recovered the right-hand-drive cabin from the chassis. Added door liners, instruments and hinged panels. Simplified small parts and straightened the front wheels.",
+      "sizeXYZ": [
+        4.6,
+        1.3401,
+        1.9524
+      ],
+      "bytes": 4865796,
+      "triangles": 511248,
+      "meshPrefixes": {
+        "body_": 11,
+        "brake_": 25,
+        "caliper_": 4,
+        "dash_": 2,
+        "exhaust_": 1,
+        "gauge_": 8,
+        "glass_": 5,
+        "headlight_": 6,
+        "interior_": 4,
+        "leather_": 4,
+        "mirror_": 6,
+        "rim_": 20,
+        "seat_": 2,
+        "spoiler_": 1,
+        "steering_": 2,
+        "taillight_": 4,
+        "tire_": 4,
+        "trim_": 36
+      },
+      "pivots": {
+        "door_l": [
+          -0.7607,
+          0.6657,
+          0.8252
+        ],
+        "door_r": [
+          -0.7607,
+          0.6657,
+          -0.8224
+        ],
+        "hood": [
+          -0.8404,
+          0.9071,
+          0
+        ],
+        "trunk": [
+          1.5151,
+          0.9717,
+          0
+        ],
+        "wheel_fl": [
+          -1.3874,
+          0.347,
+          0.7178
+        ],
+        "wheel_fr": [
+          -1.3756,
+          0.347,
+          -0.7148
+        ],
+        "wheel_rl": [
+          1.2941,
+          0.347,
+          0.7169
+        ],
+        "wheel_rr": [
+          1.2941,
+          0.347,
+          -0.7141
+        ]
+      },
+      "tires": {
+        "wheel_fl": {
+          "diameter": 0.6939,
+          "width": 0.3313,
+          "bottom": 0.0
+        },
+        "wheel_fr": {
+          "diameter": 0.6939,
+          "width": 0.3313,
+          "bottom": 0.0
+        },
+        "wheel_rl": {
+          "diameter": 0.6939,
+          "width": 0.3311,
+          "bottom": 0.0
+        },
+        "wheel_rr": {
+          "diameter": 0.6939,
+          "width": 0.3311,
+          "bottom": 0.0
+        }
+      }
+    },
+    {
+      "id": "mustang",
+      "title": "'67 Mustang (High poly)",
+      "artist": "Nick Broad (https://sketchfab.com/nickbroad)",
+      "source": "https://sketchfab.com/3d-models/67-mustang-high-poly-4223fcc87baa4ac58be2910a5367d7d0",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "adaptation": "Separated the wheel assemblies, seats and steering wheel. Added door, hood and trunk pivots. Added a dashboard, gauges, rails and shifter to the simplified cabin.",
+      "sizeXYZ": [
+        4.66,
+        1.3615,
+        2.0484
+      ],
+      "bytes": 4075980,
+      "triangles": 205250,
+      "meshPrefixes": {
+        "body_": 9,
+        "brake_": 12,
+        "caliper_": 4,
+        "dash_": 2,
+        "exhaust_": 1,
+        "gauge_": 7,
+        "glass_": 4,
+        "headlight_": 26,
+        "interior_": 4,
+        "leather_": 4,
+        "mirror_": 6,
+        "rim_": 16,
+        "seat_": 3,
+        "steering_": 2,
+        "taillight_": 7,
+        "tire_": 8,
+        "trim_": 34
+      },
+      "pivots": {
+        "door_l": [
+          -0.5166,
+          0.6438,
+          0.921
+        ],
+        "door_r": [
+          -0.5166,
+          0.6438,
+          -0.921
+        ],
+        "hood": [
+          -0.689,
+          0.9563,
+          0
+        ],
+        "trunk": [
+          1.7368,
+          1.0497,
+          0
+        ],
+        "wheel_fl": [
+          -1.4458,
+          0.3168,
+          0.8814
+        ],
+        "wheel_fr": [
+          -1.4458,
+          0.3168,
+          -0.8814
+        ],
+        "wheel_rl": [
+          1.3135,
+          0.3271,
+          0.789
+        ],
+        "wheel_rr": [
+          1.3135,
+          0.3271,
+          -0.789
+        ]
+      },
+      "tires": {
+        "wheel_fl": {
+          "diameter": 0.6335,
+          "width": 0.2731,
+          "bottom": 0.0
+        },
+        "wheel_fr": {
+          "diameter": 0.6335,
+          "width": 0.2731,
+          "bottom": 0.0
+        },
+        "wheel_rl": {
+          "diameter": 0.6542,
+          "width": 0.3114,
+          "bottom": 0.0
+        },
+        "wheel_rr": {
+          "diameter": 0.6542,
+          "width": 0.3114,
+          "bottom": 0.0
+        }
+      }
+    },
+    {
+      "id": "swift",
+      "title": "Suzuki Swift",
+      "artist": "Casacade Models (https://sketchfab.com/CasacadeOperations)",
+      "source": "https://sketchfab.com/3d-models/suzuki-swift-218c3c0c6afd4d0eb343bd50d8868fd0",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "adaptation": "Separated tires and wheels. Assigned paint and cabin roles. Panels share the body mesh.",
+      "sizeXYZ": [
+        3.84,
+        1.6241,
+        1.8461
+      ],
+      "bytes": 2798760,
+      "triangles": 424172,
+      "meshPrefixes": {
+        "body_": 10,
+        "brake_": 6,
+        "dash_": 3,
+        "glass_": 2,
+        "headlight_": 9,
+        "interior_": 92,
+        "rim_": 16,
+        "seat_": 2,
+        "steering_": 4,
+        "taillight_": 5,
+        "tire_": 12,
+        "trim_": 23
+      },
+      "pivots": {
+        "wheel_fl": [
+          -1.1229,
+          0.3272,
+          0.747
+        ],
+        "wheel_fr": [
+          -1.1229,
+          0.3272,
+          -0.747
+        ],
+        "wheel_rl": [
+          1.3255,
+          0.3272,
+          0.747
+        ],
+        "wheel_rr": [
+          1.3255,
+          0.3272,
+          -0.747
+        ]
+      },
+      "tires": {
+        "wheel_fl": {
+          "diameter": 0.6544,
+          "width": 0.2028,
+          "bottom": 0.0
+        },
+        "wheel_fr": {
+          "diameter": 0.6544,
+          "width": 0.2028,
+          "bottom": 0.0
+        },
+        "wheel_rl": {
+          "diameter": 0.6544,
+          "width": 0.2028,
+          "bottom": 0.0
+        },
+        "wheel_rr": {
+          "diameter": 0.6544,
+          "width": 0.2028,
+          "bottom": 0.0
+        }
+      }
+    },
+    {
+      "id": "supra",
+      "title": "Toyota Supra",
+      "artist": "Willy Decarpentrie (https://sketchfab.com/skudgee)",
+      "source": "https://sketchfab.com/3d-models/toyota-supra-d316c7fee53d42208c391ea5693ae252",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "adaptation": "Separated rim and tire faces from the artist's combined wheel. Custom rear lights. One interior mesh.",
+      "sizeXYZ": [
+        4.52,
+        1.34,
+        1.8882
+      ],
+      "bytes": 4863060,
+      "triangles": 100969,
+      "meshPrefixes": {
+        "body_": 1,
+        "glass_": 1,
+        "headlight_": 1,
+        "interior_": 1,
+        "rim_": 4,
+        "taillight_": 3,
+        "tire_": 4,
+        "trim_": 6
+      },
+      "pivots": {
+        "wheel_fl": [
+          -1.255,
+          0.3282,
+          0.7619
+        ],
+        "wheel_fr": [
+          -1.255,
+          0.3282,
+          -0.7522
+        ],
+        "wheel_rl": [
+          1.2762,
+          0.3282,
+          0.7619
+        ],
+        "wheel_rr": [
+          1.2762,
+          0.3282,
+          -0.7522
+        ]
+      },
+      "tires": {
+        "wheel_fl": {
+          "diameter": 0.6565,
+          "width": 0.2657,
+          "bottom": 0.0
+        },
+        "wheel_fr": {
+          "diameter": 0.6565,
+          "width": 0.2657,
+          "bottom": 0.0
+        },
+        "wheel_rl": {
+          "diameter": 0.6565,
+          "width": 0.2657,
+          "bottom": 0.0
+        },
+        "wheel_rr": {
+          "diameter": 0.6565,
+          "width": 0.2657,
+          "bottom": 0.0
+        }
+      }
+    },
+    {
+      "id": "280z",
+      "title": "[FREE] Datsun 280Z",
+      "artist": "Martin Trafas (https://sketchfab.com/TinoD2), originally Martin Trafas (https://sketchfab.com/Bexxie)",
+      "source": "https://sketchfab.com/3d-models/free-datsun-280z-0789ab2ece9442de94b3c41595e0ecbd",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "adaptation": "Separated wheels and brakes. Straightened the front wheels. The original includes a blacked-out cabin.",
+      "sizeXYZ": [
+        4.42,
+        1.2559,
+        1.9019
+      ],
+      "bytes": 11112808,
+      "triangles": 106810,
+      "meshPrefixes": {
+        "body_": 1,
+        "brake_": 4,
+        "glass_": 1,
+        "headlight_": 1,
+        "rim_": 4,
+        "taillight_": 1,
+        "tire_": 4,
+        "trim_": 8
+      },
+      "pivots": {
+        "wheel_fl": [
+          -1.0764,
+          0.3334,
+          0.7666
+        ],
+        "wheel_fr": [
+          -1.0765,
+          0.3329,
+          -0.7666
+        ],
+        "wheel_rl": [
+          1.2902,
+          0.3329,
+          0.7675
+        ],
+        "wheel_rr": [
+          1.2902,
+          0.3329,
+          -0.7675
+        ]
+      },
+      "tires": {
+        "wheel_fl": {
+          "diameter": 0.6668,
+          "width": 0.3623,
+          "bottom": 0.0
+        },
+        "wheel_fr": {
+          "diameter": 0.6659,
+          "width": 0.3581,
+          "bottom": 0.0
+        },
+        "wheel_rl": {
+          "diameter": 0.6658,
+          "width": 0.3534,
+          "bottom": 0.0
+        },
+        "wheel_rr": {
+          "diameter": 0.6658,
+          "width": 0.3534,
+          "bottom": 0.0
+        }
+      }
+    },
+    {
+      "id": "458",
+      "title": "Ferrari 458",
+      "artist": "vicent091036",
+      "source": "https://sketchfab.com/models/57bf6cc56931426e87494f554df1dab6",
+      "library": "https://threejs.org/examples/webgl_materials_car.html",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "adaptation": "Separated components, assigned hinges and materials, compressed and rendered preview."
+    }
+  ],
+  "database_license": "https://opendatacommons.org/licenses/by/1-0/"
+}

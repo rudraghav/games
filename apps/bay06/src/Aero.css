@@ -1,0 +1,23 @@
+.choices.aero-styles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.choices.aero-styles button {
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 4px 10px;
+  min-width: 0;
+  background-image: linear-gradient(145deg, #fff1, transparent 65%);
+}
+.choices.aero-styles button svg {
+  display: block;
+  width: 100%;
+  max-width: 129px;
+  height: auto;
+  transition: transform 0.15s ease;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .choices.aero-styles button:hover svg {
+    transform: translateY(-2px);
+  }
+}

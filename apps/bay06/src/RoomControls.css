@@ -1,0 +1,121 @@
+.room-tools .tabs button {
+  flex: 1;
+}
+.room-tools .section {
+  min-width: 0;
+}
+.room-tools .split h2 {
+  margin: 0;
+}
+.room-tools .select-field span {
+  max-width: 68%;
+}
+.room-tools .select-field select {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.room-cards,
+.room-temperature {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.room-cards button,
+.room-temperature button {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  min-width: 0;
+  background: linear-gradient(145deg, #282d34, #191c21 74%);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: #f6f6f4;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.room-cards button:hover,
+.room-temperature button:hover {
+  border-color: #838c97;
+}
+.room-cards button[aria-pressed='true'],
+.room-temperature button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background-color: #33261f;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.room-cards button svg {
+  width: 100%;
+  height: auto;
+}
+.room-cards button span {
+  padding: 7px 0 9px;
+  text-align: center;
+}
+.room-cards button[aria-pressed='true'] span {
+  color: var(--accent);
+}
+.room-card-workshop svg {
+  color: #ffc183;
+  background: linear-gradient(#171619, #2b292a);
+}
+.room-card-studio svg {
+  color: #fff;
+  background: linear-gradient(#777f89, #aeb2b6);
+}
+.room-card-night svg {
+  color: #72caff;
+  background: linear-gradient(#101427, #331934);
+}
+.room-tools .room-add {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 6px 0;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.room-temperature button {
+  min-height: 40px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.room-temperature i {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 100%;
+}
+.room-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.room-actions .secondary {
+  padding-inline: 4px;
+}
+.room-note,
+.room-warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.room-warning {
+  color: #ffb979;
+}
+.room-warning svg {
+  flex: none;
+}

@@ -1,0 +1,45 @@
+.decal-picker {
+  display: grid;
+  gap: 10px;
+}
+.choices.decal-gallery {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.choices.decal-gallery button {
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 2px 7px;
+  font-size: 12px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.choices.decal-gallery canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 76px;
+  border-radius: 3px;
+}
+.decal-gallery[data-dark-ink='true'] canvas {
+  background: var(--fg);
+}
+.choices.decal-gallery button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.row.layer-tools {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.row.layer-tools button {
+  padding-inline: 7px;
+  min-width: 32px;
+}
+.row.layer-tools button[aria-pressed='true'] {
+  color: var(--accent);
+}
+.wrap-fit .field,
+.wrap-fit .action {
+  margin-top: 12px;
+}

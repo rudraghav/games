@@ -3,7 +3,8 @@ import type { Game } from '@games/api-client/catalog';
 /**
  * Games that run wholly in the browser. They belong in discovery, and outside the room, session
  * and server registries. One entry here puts a game on the home page, in search and in Solo;
- * `BrowserGame.tsx` holds the matching code loaders, so this file stays tiny for the home page.
+ * `cover` may point at another picture. `BrowserGame.tsx` holds the matching code loaders, so this
+ * file stays tiny for the home page.
  */
 export type BrowserGame = Game & {
   href: string;
@@ -55,14 +56,25 @@ const entries = {
     words:
       'tankeryard zombies shooter shooting arcade first person fps survival waves guns action 3d dhaba highway soaked boards',
   },
-} satisfies Record<string, Omit<BrowserGame, 'id' | 'href' | 'cover'>>;
+  bay06: {
+    ...solo,
+    name: 'Bay 06',
+    subtitle: 'Customise cars and build your own garage',
+    color: 'sky',
+    scoreLabel: 'Builds',
+    cover: '/bay06/cover.webp',
+    words:
+      'bay06 bay 6 bay6 cars car customisation customization customize tuning tuner garage vehicles mechanic body kits paint decals wraps wheels rims racing simulator automotive',
+  },
+} satisfies Record<string, Omit<BrowserGame, 'id' | 'href' | 'cover'> & { cover?: string }>;
 
-export type BrowserGameId = keyof typeof entries;
+// The garage uses its own account-gated page, separate from the arcade canvas host.
+export type BrowserGameId = Exclude<keyof typeof entries, 'bay06'>;
 
 const byId: ReadonlyMap<string, BrowserGame> = new Map(
   Object.entries(entries).map(([id, entry]) => [
     id,
-    { ...entry, id, href: `/games/${id}`, cover: `/game-art/${id}.webp` },
+    { id, href: `/games/${id}`, cover: `/game-art/${id}.webp`, ...entry },
   ]),
 );
 

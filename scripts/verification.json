@@ -27,6 +27,11 @@
     "tooling": [
       {
         "cwd": ".",
+        "argv": ["node", "--test", "scripts/tests/graphics-browser.test.cjs"],
+        "timeout": 30
+      },
+      {
+        "cwd": ".",
         "argv": [
           "python3",
           "-B",

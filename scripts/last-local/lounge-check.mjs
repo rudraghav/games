@@ -49,6 +49,13 @@ function fail(why) {
 window.addEventListener('error',e=>fail(e.message));
 window.addEventListener('unhandledrejection',e=>fail(e.reason?.message??'Unhandled rejection'));
 </script>
-<script>${outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}</script>`,
+<script>
+if (!window.__graphicsGuardInstalled) {
+  document.title = 'Render blocked';
+  document.querySelector('output').textContent = 'Use node scripts/graphics-browser.cjs with this local URL.';
+} else {
+${outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}
+}
+</script>`,
   { flag: 'wx' },
 );

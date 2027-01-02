@@ -17,3 +17,6 @@ backend/tests
 docs/evidence
 .claude
 generated_images
+apps/web/public/bay06/studio
+apps/bay06/public/cars/*.glb
+apps/bay06/public/cars/*.png

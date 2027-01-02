@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 import { existsSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from '@playwright/test';
+import { withGraphicsBrowser } from './graphics-browser.cjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const web = join(root, 'apps/web');
@@ -70,11 +70,7 @@ const { outputFiles } = await build({
   outfile: 'map.js',
 });
 
-const browser = await chromium.launch({
-  channel: 'chrome',
-  args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'],
-});
-try {
+await withGraphicsBrowser(async (browser) => {
   const page = await browser.newPage();
   // Nothing leaves this computer: the page is empty and its pictures come from the public folder.
   await page.route('**/*', (route) => {
@@ -91,6 +87,4 @@ try {
     writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'));
     console.log(id, Math.round(statSync(file).size / 1024) + ' KB');
   }
-} finally {
-  await browser.close();
-}
+});

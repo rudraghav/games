@@ -1,0 +1,66 @@
+{
+  "c10step66": {
+    "front": 0.372,
+    "back": 2.135,
+    "side": 0.729,
+    "yFront": 1.064,
+    "yBack": 1.095,
+    "floor": 0.69
+  },
+  "carry19": {
+    "front": -0.241,
+    "back": 2.009,
+    "side": 0.863,
+    "yFront": 1.1646,
+    "yBack": 1.1646,
+    "floor": 0.754
+  },
+  "che3100": {
+    "front": 0.345,
+    "back": 2.2675,
+    "side": 0.695,
+    "yFront": 0.9995,
+    "yBack": 0.9996,
+    "floor": 0.5675
+  },
+  "ches-10": {
+    "front": 0.3225,
+    "back": 2.1825,
+    "side": 0.755,
+    "yFront": 1.0965,
+    "yBack": 1.097,
+    "floor": 0.6582
+  },
+  "forranger": {
+    "front": 0.8325,
+    "back": 2.4975,
+    "side": 0.77,
+    "yFront": 1.1902,
+    "yBack": 1.2066,
+    "floor": 0.7142
+  },
+  "nisstitanstandard": {
+    "front": 0.8875,
+    "back": 2.655,
+    "side": 0.79,
+    "yFront": 1.3418,
+    "yBack": 1.3555,
+    "floor": 0.842
+  },
+  "rangerev": {
+    "front": 0.46,
+    "back": 1.25,
+    "side": 0.6125,
+    "yFront": 1.1655,
+    "yBack": 1.1655,
+    "floor": 0.8874
+  },
+  "rangerxp": {
+    "front": 0.48,
+    "back": 1.3775,
+    "side": 0.8175,
+    "yFront": 1.1991,
+    "yBack": 1.1991,
+    "floor": 0.9281
+  }
+}

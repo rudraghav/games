@@ -1,0 +1,17 @@
+{
+  "cars": [
+    {
+      "id": "scgto67",
+      "title": "Pontiac GTO · 1967",
+      "artist": "thecali, converted to Mitsuba by Benedikt Bitterli",
+      "source": "https://blendswap.com/blend/13575",
+      "license": "CC0 1.0",
+      "sha256": "473ea0ff46a7ba29c6c0f00c4f06ef3e96bfaac9ebdc6d9f2a06758f7780f15a",
+      "terms": [
+        "https://creativecommons.org/publicdomain/zero/1.0/"
+      ],
+      "changes": "Adapted the creator’s GTO meshes for Bay 06. Realigned length and wheelbase, reduced trim, fitted material roles, split wheel pivots, added brakes and exhausts. Environment, ground, lights and source images omitted."
+    }
+  ],
+  "database_license": "https://opendatacommons.org/licenses/by/1-0/"
+}

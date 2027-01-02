@@ -6,6 +6,10 @@ FastAPI together, with the dedicated personal Supabase project `games-preview`.
 `games-rudraghavs-projects.vercel.app` is a protected team alias; share the public
 address. Local development uses its own database and never touches either.
 
+## Bay 06 catalogue · 2 January 2027
+
+[Bay 06 in All, Solo and search](evidence/bay06-catalog/README.md) shipped in `ab67fdd` on `dpl_43FC5WERaPHT4SgMDTACTAWpXTK4`. The home library uses the shared browser game registry. The garage still runs at `/bay06`. Follow the [garage release procedure](#bay-06-release-procedure) and retain the account redirect.
+
 ## House party 19
 
 **State: live since 2 January 2027** as `dpl_HNFXqqFS4f3bvoV5LtHuqUZpehNy` at `3dc825a`; see the
@@ -290,3 +294,11 @@ V27 applied the Games party revision `b6f841cd209e` in production.
 V28 has no migration. The temporary builder, its test and its PostgreSQL
 client were removed. Ordinary web builds use Next.js alone again.
 Use the normal Alembic procedure for future schema changes.
+
+## Bay 06 release procedure
+
+[First launch on 2 January 2027](evidence/bay06-release/README.md) at `ed9f3cd`, deployment `dpl_2qa2xucj3Qrv1owZzcnus5cYMEQp`.
+
+The home library links to `/games/bay06`, which redirects to `/bay06`. Test All, Solo, both spellings of car customisation and the sign-in return with `tests/browser/bay06.spec.ts`. The web build also builds the workspace garage with Vite. Keep `apps/bay06`, its five model manifests and `prepare-assets.mjs` in the deployment source. The public GLBs and previews are fetched at build time from the revision pinned in that script. Before changing artwork, review the selection and credits, verify the SHA-256 and run the [garage checks](../apps/bay06/README.md). Keep the heavy models and the built studio out of the source upload. Do not include the experimental account server or its database.
+
+Use the existing personal Games staging process including voice. Check the garage source tree against the release commit separately from the web runtime fingerprint. After rollout verify the home link, account gate, studio entry, GLB and preview checksums, credits, and existing Games checks. No database migration or new provider configuration. The prior deployment at launch was `dpl_HNFXqqFS4f3bvoV5LtHuqUZpehNy` (House party 19 at `3dc825a`).

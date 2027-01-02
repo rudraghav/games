@@ -57,7 +57,7 @@ class GameAdapterTests(WorkflowFixture):
         plan = json.loads(selected.stdout)
         self.assertEqual(plan["groups"], ["browser"])
         self.assertEqual(plan["checks"][-1]["argv"],
-                         ["pnpm", "exec", "playwright", "test", "tests/browser/selected.spec.ts", "--workers=2"])
+                         ["pnpm", "exec", "playwright", "test", "tests/browser/selected.spec.ts", "--workers=1"])
         rejected = self.cli("games_verify.py", "--browser-file", "../selected.spec.ts", "--plan")
         self.assertEqual(rejected.returncode, 2)
         self.assertFalse((self.root / ".git/codex-workflow").exists())

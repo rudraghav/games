@@ -1,9 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 
-test.use({
-  launchOptions: { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] },
-});
-
 // Requires a local, empty lounge with LOUNGE_ACCESS=everyone.
 async function arrive(page: Page, path: string) {
   expect((await page.request.post('/api/dev-session?linked=1')).ok()).toBe(true);
@@ -112,7 +108,12 @@ test('map context loss preserves access to the festival', async ({ page }) => {
   await arrive(page, '/lounge?zone=dunes');
   const map = page.getByRole('application', { name: /Dune Palace map/ });
   await expect(map).toBeVisible();
-  await map.locator('canvas.lounge-canvas').dispatchEvent('webglcontextlost');
+  await map.locator('canvas.lounge-canvas').evaluate((canvas) => {
+    const gl = (canvas as HTMLCanvasElement).getContext('webgl2');
+    const extension = gl?.getExtension('WEBGL_lose_context');
+    if (!extension) throw new Error('Expected a WebGL 2 surface with loss simulation');
+    extension.loseContext();
+  });
   await expect(page.getByRole('main', { name: 'Dune Palace as a list' })).toBeVisible();
   await page.getByRole('button', { name: 'Festival map' }).click();
   await expect(page.getByRole('button', { name: 'Listen at Palace stage' })).toBeVisible();

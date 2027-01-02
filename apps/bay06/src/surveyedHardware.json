@@ -1,0 +1,460 @@
+{
+  "aub851": {
+    "plates": {
+      "names": [
+        [
+          "trim_plate"
+        ],
+        []
+      ],
+      "seats": [
+        [
+          318,
+          382,
+          177,
+          -7
+        ],
+        null
+      ],
+      "cuts": []
+    },
+    "lenses": {
+      "headlight_lenses": [
+        [
+          0.4354,
+          0.9138,
+          0.0925,
+          0.0925
+        ]
+      ]
+    }
+  },
+  "bmwe81": {
+    "plates": {
+      "names": [
+        [
+          "trim_frontplate"
+        ],
+        [
+          "trim_plate"
+        ]
+      ],
+      "seats": [
+        [
+          470,
+          559,
+          103,
+          0
+        ],
+        [
+          472,
+          536,
+          106,
+          0
+        ]
+      ],
+      "cuts": [
+        [
+          "trim_plate",
+          196,
+          174,
+          1408747165,
+          {
+            "trim_frontplate": [
+              0,
+              34
+            ]
+          }
+        ]
+      ]
+    },
+    "lenses": {
+      "headlight_lenses": [
+        [
+          0.5429,
+          0.6719,
+          0.1299,
+          0.0723
+        ]
+      ]
+    }
+  },
+  "c10step66": {
+    "plates": {
+      "names": [
+        [
+          "trim_plate_front",
+          "chrome_plate_front"
+        ],
+        [
+          "trim_plate_rear",
+          "chrome_plate_rear"
+        ]
+      ],
+      "seats": [
+        [
+          514,
+          384,
+          206,
+          0
+        ],
+        [
+          497,
+          384,
+          206,
+          0
+        ]
+      ],
+      "cuts": []
+    },
+    "lenses": {
+      "headlight_lenses": [
+        [
+          0.7145,
+          0.6269,
+          0.094,
+          0.0905
+        ]
+      ]
+    }
+  },
+  "carry19": {
+    "lenses": {
+      "headlight_lenses": [
+        [
+          0.6086,
+          0.8759,
+          0.1364,
+          0.0762
+        ]
+      ]
+    }
+  },
+  "che3100": {
+    "lenses": {
+      "headlight_lenses": [
+        [
+          0.756,
+          0.7163,
+          0.0987,
+          0.0987
+        ]
+      ]
+    }
+  },
+  "cobra289": {
+    "plates": {
+      "names": [
+        [],
+        [
+          "trim_plate",
+          "chrome_plate"
+        ]
+      ],
+      "seats": [
+        null,
+        [
+          505,
+          241,
+          146,
+          0
+        ]
+      ],
+      "cuts": []
+    },
+    "lenses": {
+      "headlight_lenses": [
+        [
+          0.5487,
+          0.618,
+          0.1033,
+          0.1027
+        ]
+      ]
+    }
+  },
+  "golfii": {
+    "lenses": {
+      "headlight_lenses": [
+        [
+          0.6303,
+          0.7688,
+          0.0818,
+          0.0904
+        ]
+      ]
+    }
+  },
+  "kaj370z": {
+    "lenses": {
+      "headlight_lenses": [
+        [
+          0.648,
+          0.7345,
+          0.1585,
+          0.1199
+        ]
+      ]
+    }
+  },
+  "peu206h": {
+    "plates": {
+      "names": [
+        [
+          "trim_frontplate"
+        ],
+        [
+          "trim_plate"
+        ]
+      ],
+      "seats": [
+        [
+          375,
+          474,
+          108,
+          -36
+        ],
+        [
+          795,
+          474,
+          108,
+          -2
+        ]
+      ],
+      "cuts": [
+        [
+          "trim_plate",
+          8,
+          4,
+          2778130937,
+          {
+            "trim_frontplate": [
+              0,
+              2
+            ]
+          }
+        ]
+      ]
+    },
+    "lenses": {
+      "headlight_lenses": [
+        [
+          0.5432,
+          0.6717,
+          0.2223,
+          0.0948
+        ]
+      ]
+    }
+  },
+  "porterbox": {
+    "plates": {
+      "names": [
+        [
+          "trim_frontplate"
+        ],
+        [
+          "trim_plate"
+        ]
+      ],
+      "seats": [
+        [
+          534,
+          358,
+          114,
+          25
+        ],
+        [
+          577,
+          315,
+          101,
+          25
+        ]
+      ],
+      "cuts": [
+        [
+          "trim_plate",
+          48,
+          24,
+          1444217533,
+          {
+            "trim_frontplate": [
+              0,
+              11,
+              23,
+              24
+            ]
+          }
+        ]
+      ]
+    },
+    "lenses": {
+      "headlight_lenses": [
+        [
+          0.5924,
+          0.8535,
+          0.1195,
+          0.1526
+        ]
+      ]
+    }
+  },
+  "pv4saloon": {
+    "lenses": {
+      "headlight_lenses": [
+        [
+          0.306,
+          0.8744,
+          0.0685,
+          0.0689
+        ]
+      ]
+    }
+  },
+  "r107sl": {
+    "plates": {
+      "names": [
+        [],
+        [
+          "trim_plate"
+        ]
+      ],
+      "seats": [
+        null,
+        [
+          637,
+          607,
+          148,
+          0
+        ]
+      ],
+      "cuts": []
+    },
+    "lenses": {
+      "headlight_lenses": [
+        [
+          0.6127,
+          0.6218,
+          0.1474,
+          0.0848
+        ]
+      ]
+    }
+  },
+  "senna18": {
+    "plates": {
+      "names": [
+        [],
+        [
+          "trim_plate"
+        ]
+      ],
+      "seats": [
+        null,
+        [
+          386,
+          301,
+          122,
+          2
+        ]
+      ],
+      "cuts": []
+    },
+    "lenses": {
+      "headlight_lenses": [
+        [
+          0.7569,
+          0.6245,
+          0.1112,
+          0.0478
+        ]
+      ]
+    }
+  },
+  "silver33": {
+    "lenses": {
+      "headlight_lenses": [
+        [
+          0.5859,
+          0.8639,
+          0.1184,
+          0.1184
+        ]
+      ]
+    }
+  },
+  "special55": {
+    "lenses": {
+      "headlight_lenses": [
+        [
+          0.6835,
+          0.9305,
+          0.1063,
+          0.1063
+        ]
+      ]
+    }
+  },
+  "tudor30": {
+    "lenses": {
+      "headlight_lenses": [
+        [
+          0.3896,
+          1.0198,
+          0.105,
+          0.1086
+        ]
+      ]
+    }
+  },
+  "vaz2102": {
+    "plates": {
+      "names": [
+        [
+          "trim_frontplate"
+        ],
+        [
+          "trim_plate"
+        ]
+      ],
+      "seats": [
+        [
+          363,
+          445,
+          105,
+          -5
+        ],
+        [
+          703,
+          289,
+          156,
+          -5
+        ]
+      ],
+      "cuts": [
+        [
+          "trim_plate",
+          48,
+          24,
+          2389658729,
+          {
+            "trim_frontplate": [
+              11,
+              23
+            ]
+          }
+        ]
+      ]
+    },
+    "lenses": {
+      "headlight_lenses": [
+        [
+          0.5747,
+          0.6733,
+          0.0949,
+          0.094
+        ]
+      ]
+    }
+  }
+}
